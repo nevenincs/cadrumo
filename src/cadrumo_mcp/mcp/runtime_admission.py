@@ -195,6 +195,8 @@ def status_on_surface(status: ProfileAccessStatus, surface: McpSurface) -> Profi
     return status.model_copy(update={"effective_scope": narrowed})
 
 
+DOOR_MODULE: Final = "cadrumo_mcp.mcp.main"
+"""The module a development door runs under the runtime's interpreter, as a marked development root declares it."""
 DOOR_SECRET_BYTES: Final = 32
 """The length of a registration secret, and of each record on the door's starter pipe."""
 DOOR_REGISTRATION_SECONDS: Final = 30.0

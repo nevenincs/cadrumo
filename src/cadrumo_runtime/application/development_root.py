@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import sys
 from pathlib import Path
@@ -17,6 +18,8 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 _MARKER_NAME = ".cadrumo-development-root.json"
 _MARKER_PURPOSE = "runtime-development"
 _MAXIMUM_MARKER_BYTES = 4096
+_DOOR_DECLARATION_NAME = ".cadrumo-development-door.json"
+_DOOR_MODULE_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
 def _canonical_root(storage_root: Path) -> Path:
@@ -175,11 +178,17 @@ def mark_development_root(storage_root: Path) -> Path:
     if current is not None and _matches(current, root, identity):
         return marker
     _require_new_marker(marker)
+    _publish_new_document(root, marker, _marker_document(root, identity))
+    if not verify_development_root(root, identity):
+        raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED)
+    return marker
 
-    payload = _marker_document(root, identity)
+
+def _publish_new_document(root: Path, target: Path, payload: bytes) -> None:
+    """Publish ``payload`` at ``target`` once, owner-only and durable; a concurrent publisher's file stays."""
     if len(payload) > _MAXIMUM_MARKER_BYTES:
         raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED)
-    temporary = root / f".{_MARKER_NAME}.{uuid4().hex}.tmp"
+    temporary = root / f".{target.name}.{uuid4().hex}.tmp"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     descriptor = -1
     try:
@@ -191,20 +200,16 @@ def mark_development_root(storage_root: Path) -> Path:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.link(temporary, marker)
+        os.link(temporary, target)
         temporary.unlink()
         _sync_marker_directory(root)
     except FileExistsError:
-        if verify_development_root(root, identity):
-            return marker
-        raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED) from None
+        # Another publisher won; the caller verifies what is there now.
+        pass
     except OSError:
         raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED) from None
     finally:
         _cleanup_marker_temporary(descriptor, temporary)
-    if not verify_development_root(root, identity):
-        raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED)
-    return marker
 
 
 def _matches(document: dict[str, object], root: Path, storage_identity: str) -> bool:
@@ -241,3 +246,53 @@ def require_development_form(storage_root: Path, storage_identity: str, *, check
     """
     if not verify_development_root(storage_root, storage_identity):
         raise RefusalError(RefusalCode.PEER_UNTRUSTED, check=check)
+
+
+def _door_declaration_document(module: str) -> bytes:
+    return json.dumps({"version": 1, "door_module": module}, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+
+
+def _declared_door_module(document: dict[str, object] | None) -> str | None:
+    if (
+        document is None
+        or set(document) != {"version", "door_module"}
+        or type(document.get("version")) is not int
+        or document["version"] != 1
+    ):
+        return None
+    module = document["door_module"]
+    return module if type(module) is str and _DOOR_MODULE_PATTERN.fullmatch(module) else None
+
+
+def declare_development_door(storage_root: Path, module: str) -> Path:
+    """Declare, once, the module a development door on this marked root runs as ``<interpreter> -m module``.
+
+    The runtime knows no door product; the tooling that launches a
+    development door states its module here. An existing different
+    declaration is refused rather than replaced.
+    """
+    if not _DOOR_MODULE_PATTERN.fullmatch(module):
+        raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED)
+    root = _canonical_root(storage_root)
+    if not verify_development_root(root, _storage_identity(root)):
+        raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED)
+    declaration = root / _DOOR_DECLARATION_NAME
+    if _declared_door_module(_read_marker(declaration)) == module:
+        return declaration
+    _require_new_marker(declaration)
+    _publish_new_document(root, declaration, _door_declaration_document(module))
+    if _declared_door_module(_read_marker(declaration)) != module:
+        raise RefusalError(RefusalCode.ENDPOINT_UNTRUSTED)
+    return declaration
+
+
+def development_door_module(storage_root: Path, storage_identity: str, *, check: str) -> str:
+    """Return the door module declared on an exactly marked development root, or refuse with ``check``."""
+    require_development_form(storage_root, storage_identity, check=check)
+    try:
+        module = _declared_door_module(_read_marker(_canonical_root(storage_root) / _DOOR_DECLARATION_NAME))
+    except RefusalError:
+        module = None
+    if module is None:
+        raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="door_development_module_undeclared")
+    return module

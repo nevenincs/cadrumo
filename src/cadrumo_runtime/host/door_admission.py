@@ -44,7 +44,7 @@ from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.frame_io import read_secret, write_document, write_secret
 
 from ..adapters.native_peer import require_live_native_peer
-from ..application.development_root import require_development_form
+from ..application.development_root import development_door_module
 from .desktop_holder_identity import ApplicationAttachment, descends_from_this_runtime
 
 if TYPE_CHECKING:
@@ -53,8 +53,6 @@ if TYPE_CHECKING:
 
 DOOR_SERVICE_ID: Final = "cadrumo-mcp-door"
 """The installed service descriptor that names the door's image and invocation."""
-DOOR_MODULE: Final = "cadrumo_mcp.mcp.main"
-"""The module a development door runs under the runtime's own interpreter: ``<interpreter> -m DOOR_MODULE``."""
 DOOR_SECRET_BYTES: Final = 32
 """The length of the registration secret and of each ticket."""
 DOOR_CREDENTIAL_SECONDS: Final = 30.0
@@ -401,14 +399,14 @@ class ProfileConnectionDoorMixin:
             return
         if self._service_descriptors:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="door_descriptor_absent")
-        require_development_form(self.root, self.storage_identity, check="door_development_form_refused")
+        module = development_door_module(self.root, self.storage_identity, check="door_development_form_refused")
         owner = context.peer.os_owner_id
         try:
             interpreter = native_process_identity(os.getpid(), owner).image
             arguments = native_process_arguments(identity.pid, owner)
         except (RefusalError, OSError):
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="door_development_invocation_unverified") from None
-        if Path(identity.image).resolve() != Path(interpreter).resolve() or arguments[:2] != ("-m", DOOR_MODULE):
+        if Path(identity.image).resolve() != Path(interpreter).resolve() or arguments[:2] != ("-m", module):
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="door_development_invocation_unverified")
 
     def _require_door_parent(

@@ -30,10 +30,14 @@ from uuid import UUID
 import cadrumo
 from cadrumo_client.transport.door_admission import register_door
 from cadrumo_client.transport.framing import VerifiedConnection
-from cadrumo_mcp.mcp.runtime_admission import DOOR_REGISTRATION_SECONDS, DOOR_SECRET_BYTES, open_runtime_connection
+from cadrumo_mcp.mcp.runtime_admission import (
+    DOOR_MODULE,
+    DOOR_REGISTRATION_SECONDS,
+    DOOR_SECRET_BYTES,
+    open_runtime_connection,
+)
 from cadrumo_runtime.adapters.service_verification import native_process_identity
-from cadrumo_runtime.application.development_root import mark_development_root
-from cadrumo_runtime.host.door_admission import DOOR_MODULE
+from cadrumo_runtime.application.development_root import declare_development_door, mark_development_root
 from dev.runtime_lifecycle.caller_owned_root import (
     AcceptanceError,
     Programs,
@@ -110,6 +114,7 @@ def development_runtime(run_directory: Path, programs: Programs | None = None) -
     root = run_directory / "storage"
     root.mkdir(parents=True)
     mark_development_root(root)
+    declare_development_door(root, DOOR_MODULE)
     environment = product_environment(root)
     environment["CADRUMO_LOG_STDERR_LEVEL"] = "WARNING"
     # A checkout resolves its published authority through this root; a package carries it at its own path.

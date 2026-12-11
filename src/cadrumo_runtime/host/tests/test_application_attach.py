@@ -52,9 +52,9 @@ from ...adapters.login import capture_runtime_login
 from ...adapters.service_verification import native_process_identity
 from ...adapters.tests.profile_worker_support import PROFILE_INPUT, NativeRuntimeFixtureOwner, owner_id, worker_profiles
 from ...adapters.tests.retained_server import RetainedRuntimeTransportServer
-from ...application.development_root import mark_development_root
+from ...application.development_root import declare_development_door, mark_development_root
 from ...application.door_switch import DoorSwitchStore
-from ..door_admission import DOOR_MODULE, DOOR_SECRET_BYTES, DOOR_SERVICE_ID
+from ..door_admission import DOOR_SECRET_BYTES, DOOR_SERVICE_ID
 from ..profile_connections import RuntimeProfileConnections
 from .application_attach_peer import PEER_MODULE
 from .test_profile_connections import LoginObservation
@@ -144,12 +144,16 @@ class _DesktopImage:
         return False
 
 
+_DOOR_MODULE = "door_stand_in.main"
+"""The module these tests declare for, and run, the development door as."""
+
+
 def _descriptor(image: str, service_id: str = "desktop-session") -> InstalledServiceDescriptor:
     door = service_id == DOOR_SERVICE_ID
     return InstalledServiceDescriptor(
         service_id=service_id,
         launch_image=image,
-        launch_module=DOOR_MODULE if door else "cadrumo_runtime.host.bootstrap",
+        launch_module=_DOOR_MODULE if door else "cadrumo_runtime.host.bootstrap",
         launch_arguments=("--http",) if door else _ROLE,
         image_digest="1" * 64,
         descriptor_digest="2" * 64,
@@ -390,18 +394,20 @@ def test_with_no_descriptors_and_an_unmarked_root_the_attach_is_refused(
         assert runtime.profiles._application_attaches == {}
 
 
-def _door_arguments(door: int) -> Callable[[int, str], tuple[str, ...]]:
-    """Read every process's arguments for real, except that ``door`` runs the door's module."""
+def _door_arguments(door: int, module: str) -> Callable[[int, str], tuple[str, ...]]:
+    """Read every process's arguments for real, except that ``door`` runs as ``-m module``."""
     read = service_verification.native_process_arguments
-    return lambda process, owner: ("-m", DOOR_MODULE) if process == door else read(process, owner)
+    return lambda process, owner: ("-m", module) if process == door else read(process, owner)
 
 
-def _registered_door(runtime: _Runtime, monkeypatch: pytest.MonkeyPatch) -> tuple[_Desktop, str]:
-    """Attach a desktop, start its door and register it; return the desktop and the registration secret."""
+def _registered_door(
+    runtime: _Runtime, monkeypatch: pytest.MonkeyPatch, module: str = _DOOR_MODULE
+) -> tuple[_Desktop, str]:
+    """Attach a desktop, start its door running ``module`` and register it; return the desktop and the secret."""
     desktop = runtime.desktop()
     assert "attached" in desktop.ask("attach")
     door = int(str(desktop.ask("door")["door_pid"]))
-    monkeypatch.setattr(service_verification, "native_process_arguments", _door_arguments(door))
+    monkeypatch.setattr(service_verification, "native_process_arguments", _door_arguments(door, module))
     secret = secrets.token_hex(DOOR_SECRET_BYTES)
     born = native_process_identity(door, owner_id()).born
     assert "registered" in desktop.ask(f"register {born} {secret}")
@@ -412,6 +418,7 @@ def test_the_development_door_is_admitted_by_its_secret_then_by_tickets_and_revo
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     mark_development_root(tmp_path)
+    declare_development_door(tmp_path, _DOOR_MODULE)
     closed = {"refused": RefusalCode.CONNECTION_CLOSED.value}
     with (
         _served(tmp_path, descriptor=False) as runtime,
@@ -444,6 +451,34 @@ def test_the_development_door_is_admitted_by_its_secret_then_by_tickets_and_revo
         assert _until(lambda: runtime.profiles._doors._registrations == {} and runtime.profiles._doors._doors == {})
         # The control connection ended with the attach, so the door can mint nothing more.
         assert desktop.ask("to_door ticket 0") == closed
+
+
+@pytest.mark.parametrize(
+    ("declared", "running", "check"),
+    [
+        (_DOOR_MODULE, "another_module.main", "door_development_invocation_unverified"),
+        (None, _DOOR_MODULE, "door_development_module_undeclared"),
+    ],
+    ids=["another-module", "undeclared"],
+)
+def test_a_development_door_is_refused_unless_it_runs_the_module_its_root_declares(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    declared: str | None,
+    running: str,
+    check: str,
+) -> None:
+    mark_development_root(tmp_path)
+    if declared is not None:
+        declare_development_door(tmp_path, declared)
+    with (
+        _served(tmp_path, descriptor=False) as runtime,
+        caplog.at_level("INFO", logger="cadrumo_runtime.adapters.server_connection_handling"),
+    ):
+        desktop, secret = _registered_door(runtime, monkeypatch, running)
+        assert desktop.ask(f"to_door connect registration {secret}") == {"refused": RefusalCode.CONNECTION_CLOSED.value}
+        assert _until(lambda: _checks(caplog) == [check])
 
 
 def test_an_installed_package_without_the_door_descriptor_admits_no_door(
@@ -546,6 +581,7 @@ def test_the_door_hears_the_switch_on_admission_and_on_every_change_and_the_atta
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     mark_development_root(tmp_path)
+    declare_development_door(tmp_path, _DOOR_MODULE)
     with _served(tmp_path, descriptor=False) as runtime:
         desktop, secret = _registered_door(runtime, monkeypatch)
         assert desktop.ask(f"to_door connect registration {secret}") == {"connected": 0, "control": True}
