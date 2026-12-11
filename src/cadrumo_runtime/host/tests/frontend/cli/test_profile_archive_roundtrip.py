@@ -51,6 +51,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 )
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
+from cadrumo.tests.os_keychain_hook import require_os_credential_store
 from cadrumo.tests.privacy_helpers import assert_public_profile_id_not_leaked
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import native_cli_profile_server
 
@@ -226,8 +227,14 @@ def _ledger_row_count(database: sqlite3.Connection) -> int:
     return int(count)
 
 
+@pytest.mark.os_keychain
 def test_archive_export_restores_wal_rows_from_a_resumed_native_worker(tmp_path: Path) -> None:
-    """Export through resume while the original worker and a pre-commit reader are still live."""
+    """Export through resume while the original worker and a pre-commit reader are still live.
+
+    Every command after ``config login`` names only the profile, so each one resumes the
+    session the login custodied in the OS credential store.
+    """
+    require_os_credential_store()
     from cadrumo.core.config import load_settings
 
     name = "archive-wal-resume"
