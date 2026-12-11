@@ -137,16 +137,18 @@ class ModeloReconciliationHistoryRowPayload(OutputSchema):
 class ModeloReconciliationHistoryResult(OutputSchema):
     """Listing returned by ``aeat app modelo reconcile list``.
 
-    Enumerates the active bucket's recorded reconciliations (optionally narrowed
-    to one :obj:`WorkUnitId`). An empty ``reconciliations`` list is the clean "no
-    reconciliations recorded yet" signal, not an error.
+    One page of the active bucket's recorded reconciliations, newest recorded
+    first (optionally narrowed to one :obj:`WorkUnitId`), with the cursor of the
+    page after it and the total. An empty ``items`` list with a zero total is the
+    clean "no reconciliations recorded yet" signal, not an error.
     """
 
     operation: str = "modelo.reconcile.list"
     bucket_id: BucketId
     work_unit_id: WorkUnitId | None = None
-    reconciliation_count: NonNegativeInt
-    reconciliations: list[ModeloReconciliationHistoryRowPayload]
+    items: list[ModeloReconciliationHistoryRowPayload]
+    next_cursor: str | None = None
+    total: NonNegativeInt
 
 
 class IvaWalletCorrectResult(OutputSchema):

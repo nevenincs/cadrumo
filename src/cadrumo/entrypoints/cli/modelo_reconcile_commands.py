@@ -187,21 +187,40 @@ def _append_reconciliation_rows(lines: list[str], entries: tuple[ModeloReconcili
         )
 
 
-def reconcile_list_verb(ctx: typer.Context, work_unit_id: str | None = None) -> None:
-    """List past reconciliations recorded in the active profile."""
+def reconcile_list_verb(
+    ctx: typer.Context,
+    work_unit_id: str | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
+) -> None:
+    """List past reconciliations recorded in the active profile, newest recorded first, one page at a time."""
+    from ...application.modelo.reconciliation_list_operation import ModeloReconciliationListProjection
     from ...application.modelo.reconciliation_records import ModeloReconciliationAdvisory
     from .modelo_results_m036 import ModeloReconciliationHistoryResult, ModeloReconciliationHistoryRowPayload
     from .operation_modelo_reconciliation_list import read_modelo_reconciliation_list
+    from .page_options import page_more_line, read_cli_page
 
     work_unit_token = work_unit_id.strip() if (work_unit_id is not None and work_unit_id) else None
-    projection = read_modelo_reconciliation_list(ctx, work_unit_id=work_unit_token)
-    bucket_id = str(projection.profile_id)
-    entries = projection.reconciliations
+    projections: list[ModeloReconciliationListProjection] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> ModeloReconciliationListProjection:
+        projection = read_modelo_reconciliation_list(
+            ctx, work_unit_id=work_unit_token, limit=page_limit, cursor=page_cursor
+        )
+        projections.append(projection)
+        return projection
+
+    rows, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    bucket_id = str(projections[-1].profile_id)
+    total = projections[-1].total
+    entries = tuple(rows)
     result = ModeloReconciliationHistoryResult(
         bucket_id=bucket_id,
         work_unit_id=work_unit_token,
-        reconciliation_count=projection.reconciliation_count,
-        reconciliations=[
+        next_cursor=next_cursor,
+        total=total,
+        items=[
             ModeloReconciliationHistoryRowPayload(
                 event_id=entry.event_id,
                 calculation_revision_id=entry.calculation_revision_id,
@@ -231,7 +250,7 @@ def reconcile_list_verb(ctx: typer.Context, work_unit_id: str | None = None) -> 
     lines = [
         "operation\tmodelo.reconcile.list",
         f"bucket_id\t{bucket_id}",
-        f"reconciliation_count\t{projection.reconciliation_count}",
+        f"total\t{total}",
     ]
     _append_reconciliation_rows(lines, entries)
     for entry in entries:
@@ -242,6 +261,9 @@ def reconcile_list_verb(ctx: typer.Context, work_unit_id: str | None = None) -> 
         for advisory in entry.advisories:
             words = _advisory_message(code=advisory.code, message=advisory.message, context=advisory.context)
             lines.append(f"advisory\t{entry.event_id}\t{advisory.code}\t{words}")
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     emit_envelope(ctx, command="modelo.reconcile.list", result=result, lines=lines)
 
 

@@ -121,17 +121,17 @@ def test_public_projection_preserves_stored_differences_and_advisories() -> None
     projection = ModeloReconciliationListProjection(
         profile_id=_PROFILE,
         work_unit_id=None,
-        reconciliation_count=2,
-        reconciliations=(
+        items=(
             ModeloReconciliationListEntryProjection.from_history_entry(first),
             ModeloReconciliationListEntryProjection.from_history_entry(second),
         ),
+        total=2,
     )
 
     dumped = projection.model_dump(mode="json")
     assert ModeloReconciliationListProjection.model_validate_json(projection.model_dump_json()) == projection
-    assert set(dumped) == {"result_version", "profile_id", "work_unit_id", "reconciliation_count", "reconciliations"}
-    assert set(dumped["reconciliations"][0]) == {
+    assert set(dumped) == {"result_version", "profile_id", "work_unit_id", "items", "next_cursor", "total"}
+    assert set(dumped["items"][0]) == {
         "event_id",
         "bucket_id",
         "work_unit_id",
@@ -148,30 +148,27 @@ def test_public_projection_preserves_stored_differences_and_advisories() -> None
         "actor",
         "reconciled_at",
     }
-    assert dumped["reconciliations"][0]["source_path"] == first.source_path
-    assert dumped["reconciliations"][0]["calculation_revision_id"] == "c" * 64
-    assert dumped["reconciliations"][0]["registry_snapshot_ref"] == {
+    assert dumped["items"][0]["source_path"] == first.source_path
+    assert dumped["items"][0]["calculation_revision_id"] == "c" * 64
+    assert dumped["items"][0]["registry_snapshot_ref"] == {
         "modelo": "303",
         "revision_id": "2026-y-siguientes",
         "modelo_year": 2026,
         "period": "1T",
     }
-    assert dumped["reconciliations"][0]["advisory_count"] == 1
-    assert dumped["reconciliations"][1]["calculation_revision_id"] is None
-    assert dumped["reconciliations"][1]["registry_snapshot_ref"] is None
-    assert dumped["reconciliations"][1]["advisory_count"] == 0
-    assert dumped["reconciliations"][0]["diffs"][0]["work_unit_value"] == "100.00"
-    assert dumped["reconciliations"][0]["diffs"][0]["evidence_value"] == "101.00"
-    assert dumped["reconciliations"][0]["advisories"][0]["context"] == [["reason", "missing_total"]]
-    assert len(dumped["reconciliations"]) == 2
+    assert dumped["items"][0]["advisory_count"] == 1
+    assert dumped["items"][1]["calculation_revision_id"] is None
+    assert dumped["items"][1]["registry_snapshot_ref"] is None
+    assert dumped["items"][1]["advisory_count"] == 0
+    assert dumped["items"][0]["diffs"][0]["work_unit_value"] == "100.00"
+    assert dumped["items"][0]["diffs"][0]["evidence_value"] == "101.00"
+    assert dumped["items"][0]["advisories"][0]["context"] == [["reason", "missing_total"]]
+    assert len(dumped["items"]) == 2
 
 
-def test_public_projection_rejects_wrong_scope_duplicates_order_and_unbounded_fields() -> None:
+def test_public_projection_rejects_wrong_scope_duplicates_and_unbounded_fields() -> None:
     first = ModeloReconciliationListEntryProjection.from_history_entry(
         reconciliation_history_entry_fixture(event_id="a" * 64)
-    )
-    later = ModeloReconciliationListEntryProjection.from_history_entry(
-        reconciliation_history_entry_fixture(event_id="b" * 64, reconciled_at=datetime(2026, 3, 10, 13, tzinfo=UTC))
     )
     other_profile = ModeloReconciliationListEntryProjection.from_history_entry(
         reconciliation_history_entry_fixture(event_id="c" * 64, bucket_id=_OTHER)
@@ -179,21 +176,13 @@ def test_public_projection_rejects_wrong_scope_duplicates_order_and_unbounded_fi
     other_unit = ModeloReconciliationListEntryProjection.from_history_entry(
         reconciliation_history_entry_fixture(event_id="d" * 64, work_unit_id=_WORK_B)
     )
-    with pytest.raises(ValidationError):
-        ModeloReconciliationListProjection(profile_id=_PROFILE, reconciliation_count=0, reconciliations=(first,))
     for rows, filter_id in (
         ((other_profile,), None),
         ((other_unit,), _WORK_A),
         ((first, first), None),
-        ((later, first), None),
     ):
         with pytest.raises(ValidationError):
-            ModeloReconciliationListProjection(
-                profile_id=_PROFILE,
-                work_unit_id=filter_id,
-                reconciliation_count=len(rows),
-                reconciliations=rows,
-            )
+            ModeloReconciliationListProjection(profile_id=_PROFILE, work_unit_id=filter_id, items=rows, total=len(rows))
     too_long = reconciliation_history_entry_fixture(
         event_id="e" * 64, source_path="x" * (MAX_MODELO_RECONCILIATION_SOURCE_PATH_LENGTH + 1)
     )
@@ -262,20 +251,19 @@ def test_wrong_profile_is_refused_before_access_is_admitted() -> None:
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
-def test_executor_projects_saved_differences_with_existing_filter_and_order(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_executor_projects_one_page_of_saved_differences_with_its_filter(monkeypatch: pytest.MonkeyPatch) -> None:
     entries = (
-        reconciliation_history_entry_fixture(event_id="a" * 64),
         reconciliation_history_entry_fixture(event_id="b" * 64, reconciled_at=datetime(2026, 3, 10, 13, tzinfo=UTC)),
+        reconciliation_history_entry_fixture(event_id="a" * 64),
     )
-    calls: list[tuple[str, str | None, object]] = []
+    calls: list[tuple[str, str | None, int | None, int]] = []
 
-    def read_history(*, bucket_id: str, operation: PinnedAuthorityOperation, work_unit_id: str | None):
-        calls.append((bucket_id, work_unit_id, operation))
-        return entries
+    def read_page(*, bucket_id: str, work_unit_id: str | None, before_route_id: int | None, limit: int):
+        calls.append((bucket_id, work_unit_id, before_route_id, limit))
+        return tuple(zip((2, 1), entries, strict=True))
 
-    monkeypatch.setattr(
-        "cadrumo.application.modelo.reconciliation_list_operation.list_modelo_reconciliations", read_history
-    )
+    monkeypatch.setattr(operation_module, "page_modelo_reconciliations", read_page)
+    monkeypatch.setattr(operation_module, "count_modelo_reconciliations", lambda **_kwargs: len(entries))
     recorded: list[BaseModel] = []
     effects: list[OperationEffect] = []
 
@@ -314,20 +302,17 @@ def test_executor_projects_saved_differences_with_existing_filter_and_order(monk
         reference = asyncio.run(ModeloReconciliationListExecutor().execute(request, context))
 
     assert reference == "f" * 64
-    assert calls == [(str(_PROFILE), _WORK_A, pinned)]
+    assert calls == [(str(_PROFILE), _WORK_A, None, 51)]
     assert effects == [OperationEffect.NONE]
     projection = ModeloReconciliationListProjection.model_validate(recorded[0])
-    assert tuple(row.event_id for row in projection.reconciliations) == ("a" * 64, "b" * 64)
-    assert projection.work_unit_id == _WORK_A
-    assert projection.reconciliations[0].diffs == entries[0].diffs
+    assert tuple(row.event_id for row in projection.items) == ("b" * 64, "a" * 64)
+    assert (projection.work_unit_id, projection.total, projection.next_cursor) == (_WORK_A, 2, None)
+    assert projection.items[0].diffs == entries[0].diffs
 
 
 def test_executor_refuses_active_profile_mismatch_before_read(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[object] = []
-    monkeypatch.setattr(
-        "cadrumo.application.modelo.reconciliation_list_operation.list_modelo_reconciliations",
-        lambda **_kwargs: calls.append(object()),
-    )
+    monkeypatch.setattr(operation_module, "page_modelo_reconciliations", lambda **_kwargs: calls.append(object()))
     context = cast(
         OperationExecutorContext,
         cast(
@@ -359,7 +344,8 @@ def test_executor_refuses_oversized_public_result_without_truncating(
         if oversize_kind == "path"
         else "C:/synthetic/evidence.pdf",
     )
-    monkeypatch.setattr(operation_module, "list_modelo_reconciliations", lambda **_kwargs: (entry,))
+    monkeypatch.setattr(operation_module, "page_modelo_reconciliations", lambda **_kwargs: ((1, entry),))
+    monkeypatch.setattr(operation_module, "count_modelo_reconciliations", lambda **_kwargs: 1)
     if oversize_kind == "document":
         monkeypatch.setattr(operation_module, "PROJECTION_RESULT_MAX_BYTES", 1)
     effects: list[OperationEffect] = []

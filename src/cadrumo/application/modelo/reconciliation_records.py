@@ -257,6 +257,16 @@ class ModeloReconciliationPersistencePort(Protocol):
         """Iterate authenticated records for the active profile."""
         ...
 
+    def page_records(
+        self, *, bucket_id: BucketId, work_unit_id: WorkUnitId | None, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, ModeloReconciliationRecord], ...]:
+        """Return at most ``limit`` records of the profile or of one work unit, newest first, with their route ids."""
+        ...
+
+    def record_count(self, *, bucket_id: BucketId, work_unit_id: WorkUnitId | None) -> int:
+        """Return how many records the profile or one work unit holds."""
+        ...
+
 
 class ModeloReconciliationPersistenceFactory(Protocol):
     """Construct reconciliation persistence for one host context."""
@@ -330,25 +340,47 @@ def list_modelo_reconciliations(
     # order; the event id breaks a tie between two runs sharing an instant so
     # the listing is stable across reads.
     records.sort(key=lambda record: (record.reconciled_at, record.bucket_event_id))
+    return tuple(_history_entry(record) for record in records)
+
+
+def page_modelo_reconciliations(
+    *, bucket_id: BucketId, work_unit_id: WorkUnitId | None, before_route_id: int | None, limit: int
+) -> tuple[tuple[int, ModeloReconciliationHistoryEntry], ...]:
+    """Return one page of the profile's or one work unit's reconciliations, newest recorded first.
+
+    Each entry stands beside the route id a following page continues before.
+    Only the page's records are read.
+    """
     return tuple(
-        ModeloReconciliationHistoryEntry(
-            event_id=record.bucket_event_id,
-            calculation_revision_id=record.calculation_revision_id,
-            registry_snapshot_ref=record.registry_snapshot_ref,
-            bucket_id=record.bucket_id,
-            work_unit_id=record.work_unit_id,
-            source_kind=record.source_kind,
-            source_path=record.source_ref,
-            source_pdf_sha256=record.source_pdf_sha256,
-            verdict=record.verdict,
-            diff_count=len(record.diffs),
-            advisory_count=len(record.advisories),
-            diffs=record.diffs,
-            advisories=record.advisories,
-            actor=record.actor,
-            reconciled_at=record.reconciled_at,
+        (route_id, _history_entry(record))
+        for route_id, record in modelo_reconciliation_persistence().page_records(
+            bucket_id=bucket_id, work_unit_id=work_unit_id, before_route_id=before_route_id, limit=limit
         )
-        for record in records
+    )
+
+
+def count_modelo_reconciliations(*, bucket_id: BucketId, work_unit_id: WorkUnitId | None) -> int:
+    """Return how many reconciliations the profile or one work unit has recorded."""
+    return modelo_reconciliation_persistence().record_count(bucket_id=bucket_id, work_unit_id=work_unit_id)
+
+
+def _history_entry(record: ModeloReconciliationRecord) -> ModeloReconciliationHistoryEntry:
+    return ModeloReconciliationHistoryEntry(
+        event_id=record.bucket_event_id,
+        calculation_revision_id=record.calculation_revision_id,
+        registry_snapshot_ref=record.registry_snapshot_ref,
+        bucket_id=record.bucket_id,
+        work_unit_id=record.work_unit_id,
+        source_kind=record.source_kind,
+        source_path=record.source_ref,
+        source_pdf_sha256=record.source_pdf_sha256,
+        verdict=record.verdict,
+        diff_count=len(record.diffs),
+        advisory_count=len(record.advisories),
+        diffs=record.diffs,
+        advisories=record.advisories,
+        actor=record.actor,
+        reconciled_at=record.reconciled_at,
     )
 
 
@@ -358,6 +390,8 @@ __all__ = [
     "ModeloReconciliationPersistencePort",
     "ModeloReconciliationRecord",
     "bind_modelo_reconciliation_persistence_factory",
+    "count_modelo_reconciliations",
     "list_modelo_reconciliations",
     "modelo_reconciliation_persistence",
+    "page_modelo_reconciliations",
 ]

@@ -16,6 +16,7 @@ from uuid import UUID
 import pytest
 
 from ...adapters.persistence.profile.modelo_reconciliation import ModeloReconciliationPersistence
+from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from ...application.modelo.reconciliation_import_operation import (
     MODELO_RECONCILIATION_IMPORT_OPERATION_DEFINITION_ID,
@@ -78,6 +79,8 @@ def test_import_pull_and_list_release_the_recorded_evidence_reference_on_every_f
         subject_ref = profile_operation_subject(str(profile_id))
         released: dict[str, ModeloReconciliationImportProjection] = {}
         with override_settings(cadrumo_active_profile=str(profile_id)):
+            # The store is adopted as a profile worker adopts it when it opens the profile.
+            secure_object_repository_for_bucket(str(profile_id)).adopt_row_layout()
             unit = modelo_operation_test_support.seeded_modelo_work_unit(profile_id, operation=operation)
             snapshot = modelo_operation_test_support.captured_justificante_snapshot(profile_id, unit)
             for definition_id, payload in (
@@ -134,5 +137,5 @@ def test_import_pull_and_list_release_the_recorded_evidence_reference_on_every_f
     assert stored == {typed_path, handle}
     assert released[MODELO_RECONCILIATION_IMPORT_OPERATION_DEFINITION_ID].source_path == typed_path
     assert released[MODELO_RECONCILIATION_PULL_OPERATION_DEFINITION_ID].source_path == handle
-    assert listing.reconciliation_count == 2
-    assert {row.source_path for row in listing.reconciliations} == {typed_path, handle}
+    assert listing.total == 2
+    assert {row.source_path for row in listing.items} == {typed_path, handle}

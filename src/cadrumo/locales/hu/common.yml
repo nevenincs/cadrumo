@@ -11701,6 +11701,15 @@ operation:
         list:
           description: Listázza a bevallásaid AEAT-tal való egyeztetéseit.
           name: Egyeztetések
+          request:
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő egyeztetéseket olvashatod. Hagyd el, ha a legújabb egyeztetéstől
+                  szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány rögzített egyeztetést adjon vissza, 1 és
+                  500 között. Ha nem adod meg, 50 egyeztetést kapsz.
         pull:
           description: Egy bevallást az AEAT-tól beolvasott igazolással egyeztet.
           name: Egyeztetés AEAT-igazolással

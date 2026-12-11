@@ -11752,6 +11752,15 @@ operation:
         list:
           description: Llista les conciliacions de les teves declaracions amb l'AEAT.
           name: Conciliacions
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  les conciliacions que hi van després. Omet-lo per començar per la
+                  conciliació més recent.
+              PageLimit:
+                summary: Quantes conciliacions registrades retornar com a màxim, d'1
+                  a 500. Si no ho indiques, es retornen 50.
         pull:
           description: Concilia una declaració amb un justificant llegit de l'AEAT.
           name: Conciliar amb un justificant de l'AEAT

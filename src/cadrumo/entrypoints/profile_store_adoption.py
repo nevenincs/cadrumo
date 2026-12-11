@@ -23,6 +23,10 @@ def adopt_active_profile_store() -> None:
     from ..adapters.persistence.profile.extraction_drafts import ExtractionDraftRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
     from ..adapters.persistence.profile.justificante_capture_snapshots import adopt_justificante_lifecycle_routes
+    from ..adapters.persistence.profile.modelo_reconciliation import (
+        ModeloReconciliationRecordRepository,
+        adopt_modelo_reconciliation_routes,
+    )
     from ..adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.profile.verify_observations import VerifyObservationRepository
@@ -35,6 +39,9 @@ def adopt_active_profile_store() -> None:
     VerifyObservationRepository(
         bucket_id=bucket_id, objects=secure_object_repository_for_active_bucket()
     ).adopt_stored_layout()
+    adopt_modelo_reconciliation_routes(
+        ModeloReconciliationRecordRepository(objects=secure_object_repository_for_active_bucket()), bucket_id
+    )
     TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
     InvoiceCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
     LedgerEvidenceRepositoryAdapter(objects=secure_object_repository_for_active_bucket()).adopt_stored_layout(

@@ -27,7 +27,10 @@ from ..storage.calc_sheets.records import (
     TabName,
 )
 from ..storage.calc_sheets.theme import StyleRole
-from .reconciliation_list_operation import ModeloReconciliationListEntryProjection, ModeloReconciliationListProjection
+from .reconciliation_list_operation import (
+    ModeloReconciliationHistoryProjection,
+    ModeloReconciliationListEntryProjection,
+)
 from .reconciliation_records import ModeloReconciliationDiff, ModeloReconciliationDiffKind
 from .verification_report_public_facts import ModeloVerificationRegistrySnapshotProjection
 
@@ -132,7 +135,7 @@ def _keyed_words(label: Callable[[str], str], key: str, fallback: str) -> str:
 
 
 def _reconciliation_rows(
-    projection: ModeloReconciliationListProjection, label: Callable[[str], str]
+    projection: ModeloReconciliationHistoryProjection, label: Callable[[str], str]
 ) -> tuple[list[tuple[str, ...]], list[tuple[str, ...]], list[tuple[str, ...]]]:
     records: list[tuple[str, ...]] = []
     differences: list[tuple[str, ...]] = []
@@ -176,7 +179,7 @@ def _reconciliation_rows(
 
 
 def build_modelo_reconciliation_export_plan(
-    projection: ModeloReconciliationListProjection,
+    projection: ModeloReconciliationHistoryProjection,
     *,
     publication_id: UUID,
     exported_at: datetime,
@@ -190,7 +193,7 @@ def build_modelo_reconciliation_export_plan(
     Empty value strings remain missing rather than being translated to zero.
     """
     # Revalidate even when a caller used model_copy to construct a result.
-    projection = ModeloReconciliationListProjection.model_validate_json(projection.model_dump_json())
+    projection = ModeloReconciliationHistoryProjection.model_validate_json(projection.model_dump_json())
     layout = _ReconciliationWorkbook(label)
 
     records, differences, advisories = _reconciliation_rows(projection, label)

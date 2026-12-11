@@ -71,6 +71,14 @@ class _Records:
     def persist_with_event(self, record, event) -> None:
         pytest.fail("review export must not mutate saved history")
 
+    def page_records(
+        self, *, bucket_id: str, work_unit_id: str | None, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, ModeloReconciliationRecord], ...]:
+        pytest.fail("review export reads the whole selected history, not a page")
+
+    def record_count(self, *, bucket_id: str, work_unit_id: str | None) -> int:
+        pytest.fail("review export reads the whole selected history, not a count")
+
 
 def _run(
     payload: ReconciliationExportXlsxRequest, *, foreign: bool = False, change_profile_before_publish: bool = False

@@ -31,6 +31,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import text
 
 from .....application.modelo.reconciliation import (
     ModeloReconciliationCommand,
@@ -43,7 +44,9 @@ from .....application.modelo.reconciliation_records import (
     ModeloReconciliationDiffKind,
     ModeloReconciliationRecord,
     ModeloReconciliationVerdict,
+    count_modelo_reconciliations,
     list_modelo_reconciliations,
+    page_modelo_reconciliations,
 )
 from .....application.workflow.persistence import workflow_state_repository
 from .....core.period import Period
@@ -59,8 +62,13 @@ from ...storage.tests.active_profile_isolated_backend_fixture import (
     active_profile_isolated_backend_fixture,
 )
 from ..buckets import BucketEventHistoryRepository
-from ..modelo_reconciliation import ModeloReconciliationRecordRepository, modelo_reconciliation_record_key
+from ..modelo_reconciliation import (
+    ModeloReconciliationRecordRepository,
+    adopt_modelo_reconciliation_routes,
+    modelo_reconciliation_record_key,
+)
 from ..modelos_work_units import WorkUnitCatalogueRepository
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from .published_authority_support import published_authority_operation
 from .reconciliation_persist_support import (
     modelo_reconcile,
@@ -380,6 +388,59 @@ def test_repeated_reconciliation_of_one_work_unit_records_every_run(
     assert len(entries) == 3
     assert len({entry.event_id for entry in entries}) == 3
     assert [entry.reconciled_at for entry in entries] == sorted(entry.reconciled_at for entry in entries)
+
+
+def test_history_pages_newest_first_by_profile_and_by_work_unit_with_their_totals(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Real reconciliations page from their keyed lookups; each lookup's total is the store's own count.
+
+    A store whose records lost their lookups is refused until adoption gives
+    them back, and adopting twice changes nothing.
+    """
+    BucketEventHistoryRepository().secure_object_repository.adopt_row_layout()
+    unit_a = _seed_calculated_work_unit()
+    unit_b = _seed_work_unit()
+    for unit in (unit_a, unit_b, unit_a, unit_b, unit_a):
+        _reconcile(unit, operation=operation)
+    bucket_id = _active_bucket_id()
+
+    def listing(work_unit_id: str | None) -> list[str]:
+        served: list[str] = []
+        before: int | None = None
+        while page := page_modelo_reconciliations(
+            bucket_id=bucket_id, work_unit_id=work_unit_id, before_route_id=before, limit=2
+        ):
+            served.extend(entry.event_id for _route_id, entry in page)
+            before = page[-1][0]
+        return served
+
+    with bundled_indexed_authority().operation() as reading:
+        written = [entry.event_id for entry in list_modelo_reconciliations(bucket_id=bucket_id, operation=reading)]
+        by_unit = {
+            unit: [
+                entry.event_id
+                for entry in list_modelo_reconciliations(bucket_id=bucket_id, operation=reading, work_unit_id=unit)
+            ]
+            for unit in (unit_a, unit_b)
+        }
+    pages = {None: listing(None), unit_a: listing(unit_a), unit_b: listing(unit_b)}
+    totals = {scope: count_modelo_reconciliations(bucket_id=bucket_id, work_unit_id=scope) for scope in pages}
+
+    repository = ModeloReconciliationRecordRepository()
+    with repository.secure_object_repository.engine.begin() as connection:
+        connection.execute(text("DELETE FROM secure_object_route"))
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        count_modelo_reconciliations(bucket_id=bucket_id, work_unit_id=None)
+    adopt_modelo_reconciliation_routes(repository, bucket_id)
+    adopt_modelo_reconciliation_routes(repository, bucket_id)
+
+    assert pages[None] == written[::-1]
+    assert pages[unit_a] == by_unit[unit_a][::-1]
+    assert pages[unit_b] == by_unit[unit_b][::-1]
+    assert totals == {None: 5, unit_a: 3, unit_b: 2}
+    assert count_modelo_reconciliations(bucket_id=bucket_id, work_unit_id=unit_a) == 3
+    assert sorted(listing(None)) == sorted(written)
 
 
 def test_reconciliation_with_no_persisted_revision_still_persists_and_reads_back(

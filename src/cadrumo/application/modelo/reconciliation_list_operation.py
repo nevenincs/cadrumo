@@ -12,7 +12,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
-from ...core.hashing import canonical_json_bytes
+from ...core.hashing import canonical_json_bytes, sha256_hex
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
@@ -30,10 +30,12 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult, page_position
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.row_id_pages import row_id_page
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
@@ -42,7 +44,8 @@ from .reconciliation_records import (
     ModeloReconciliationDiff,
     ModeloReconciliationHistoryEntry,
     ModeloReconciliationVerdict,
-    list_modelo_reconciliations,
+    count_modelo_reconciliations,
+    page_modelo_reconciliations,
 )
 from .verification_report_public_facts import ModeloVerificationRegistrySnapshotProjection
 
@@ -52,8 +55,8 @@ MAX_MODELO_RECONCILIATION_SOURCE_PATH_LENGTH = 4_096
 _BoundedSourcePath = Annotated[str, Field(max_length=MAX_MODELO_RECONCILIATION_SOURCE_PATH_LENGTH)]
 
 
-class ModeloReconciliationListRequest(CredentialFreeOperationRequest):
-    """Select one profile's complete reconciliation history or one work unit."""
+class ModeloReconciliationListRequest(CredentialFreeOperationRequest, PageRequest):
+    """Select one page of one profile's reconciliation history, or of one work unit's."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -129,8 +132,8 @@ class ModeloReconciliationListEntryProjection(BaseModel):
         )
 
 
-class ModeloReconciliationListProjection(BaseModel):
-    """Bounded, encrypted result for one exact-profile reconciliation listing."""
+class ModeloReconciliationHistoryProjection(BaseModel):
+    """A complete, selected reconciliation history in canonical order, as an export renders it."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -145,7 +148,10 @@ class ModeloReconciliationListProjection(BaseModel):
         """Reject cross-profile, out-of-scope, duplicate, or reordered rows."""
         if self.reconciliation_count != len(self.reconciliations):
             raise ValueError("reconciliation history count does not match its rows")
-        _require_reconciliation_list_filter(self)
+        if any(row.bucket_id != str(self.profile_id) for row in self.reconciliations):
+            raise ValueError("reconciliation history contains another profile")
+        if self.work_unit_id is not None and any(row.work_unit_id != self.work_unit_id for row in self.reconciliations):
+            raise ValueError("reconciliation history exceeds its requested work unit")
         if len({row.event_id for row in self.reconciliations}) != len(self.reconciliations):
             raise ValueError("reconciliation history repeats an event")
         expected = tuple(sorted(self.reconciliations, key=lambda row: (row.reconciled_at, row.event_id)))
@@ -154,14 +160,43 @@ class ModeloReconciliationListProjection(BaseModel):
         return self
 
 
+class ModeloReconciliationListProjection(PageResult[ModeloReconciliationListEntryProjection]):
+    """One page of an exact profile's reconciliation history, newest recorded first.
+
+    ``total`` counts every reconciliation of the profile, or of the requested
+    work unit, from the count the store keeps as they are recorded.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    result_version: Literal[1] = 1
+    profile_id: UUID
+    work_unit_id: WorkUnitId | None = None
+    total: NonNegativeInt
+
+    @model_validator(mode="after")
+    def _bound_history(self) -> Self:
+        """Reject cross-profile, out-of-scope or duplicate rows."""
+        _require_reconciliation_list_filter(self)
+        if len({row.event_id for row in self.items}) != len(self.items):
+            raise ValueError("reconciliation history repeats an event")
+        return self
+
+
 def _require_reconciliation_list_filter(projection: ModeloReconciliationListProjection) -> None:
-    """Validate profile and optional work-unit scope before identity and order."""
-    if any(row.bucket_id != str(projection.profile_id) for row in projection.reconciliations):
+    """Validate profile and optional work-unit scope before identity."""
+    if any(row.bucket_id != str(projection.profile_id) for row in projection.items):
         raise ValueError("reconciliation history contains another profile")
     if projection.work_unit_id is not None and any(
-        row.work_unit_id != projection.work_unit_id for row in projection.reconciliations
+        row.work_unit_id != projection.work_unit_id for row in projection.items
     ):
         raise ValueError("reconciliation history exceeds its requested work unit")
+
+
+def _list_page_operation(request: ModeloReconciliationListRequest) -> str:
+    """The name a cursor is bound to: the operation and its work unit, so a cursor serves only its own listing."""
+    scope = sha256_hex(canonical_json_bytes([request.work_unit_id]))
+    return f"{MODELO_RECONCILIATION_LIST_OPERATION_DEFINITION_ID}:{scope}"
 
 
 class ModeloReconciliationListExecutor:
@@ -179,22 +214,23 @@ class ModeloReconciliationListExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_operation_profile(request, context, payload.profile_id)
         await context.events.phase(MODELO_RECONCILIATION_LIST_OPERATION_DEFINITION_ID)
+        position = page_position(payload, operation=_list_page_operation(payload), profile_id=payload.profile_id)
 
         def read() -> ModeloReconciliationListProjection:
-            entries = list_modelo_reconciliations(
-                bucket_id=profile_id,
-                operation=context.authority_operation,
-                work_unit_id=payload.work_unit_id,
+            entries, next_cursor = row_id_page(
+                lambda before, limit: page_modelo_reconciliations(
+                    bucket_id=profile_id, work_unit_id=payload.work_unit_id, before_route_id=before, limit=limit
+                ),
+                position=position,
             )
             if any(len(entry.source_path) > MAX_MODELO_RECONCILIATION_SOURCE_PATH_LENGTH for entry in entries):
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             projection = ModeloReconciliationListProjection(
                 profile_id=payload.profile_id,
                 work_unit_id=payload.work_unit_id,
-                reconciliation_count=len(entries),
-                reconciliations=tuple(
-                    ModeloReconciliationListEntryProjection.from_history_entry(entry) for entry in entries
-                ),
+                items=tuple(ModeloReconciliationListEntryProjection.from_history_entry(entry) for entry in entries),
+                next_cursor=next_cursor,
+                total=count_modelo_reconciliations(bucket_id=profile_id, work_unit_id=payload.work_unit_id),
             )
             if len(canonical_json_bytes(projection.model_dump(mode="json"))) > PROJECTION_RESULT_MAX_BYTES:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
@@ -243,6 +279,7 @@ def build_modelo_reconciliation_list_registration(
 __all__ = [
     "MAX_MODELO_RECONCILIATION_SOURCE_PATH_LENGTH",
     "MODELO_RECONCILIATION_LIST_OPERATION_DEFINITION_ID",
+    "ModeloReconciliationHistoryProjection",
     "ModeloReconciliationListEntryProjection",
     "ModeloReconciliationListExecutor",
     "ModeloReconciliationListProjection",
