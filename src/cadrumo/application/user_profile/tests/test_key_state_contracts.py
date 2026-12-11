@@ -3,19 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
 from enum import StrEnum
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from ..access_contracts import (
-    DOOR_ADMISSION_SECRET_BYTES,
-    DOOR_ADMISSION_SECRET_VALIDITY,
-    ClockState,
-    KeyState,
-    KeyStoreState,
-)
+from ..access_contracts import ClockState, KeyState, KeyStoreState
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -49,8 +42,3 @@ def test_each_state_is_closed_and_round_trips(state: type[StrEnum], values: tupl
 def test_a_state_outside_the_closed_set_is_refused(state: type[StrEnum], value: str) -> None:
     with pytest.raises(ValidationError):
         TypeAdapter(state).validate_json(json.dumps(value))
-
-
-def test_a_door_admission_secret_is_32_bytes_presented_within_30_seconds() -> None:
-    assert DOOR_ADMISSION_SECRET_BYTES == 32
-    assert timedelta(seconds=30) == DOOR_ADMISSION_SECRET_VALIDITY

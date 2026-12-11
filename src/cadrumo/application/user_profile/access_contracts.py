@@ -24,10 +24,6 @@ from ...core.time.utc import UtcInstant
 
 ACCESS_LEASE_MAXIMUM = timedelta(minutes=5)
 KEY_ROTATION_MAXIMUM_OVERLAP = timedelta(seconds=60)
-DOOR_ADMISSION_SECRET_VALIDITY = timedelta(seconds=30)
-"""How long a door registration secret or a connection ticket can be presented, once."""
-DOOR_ADMISSION_SECRET_BYTES = 32
-"""The length of a door registration secret and of a connection ticket."""
 
 
 class KeyState(StrEnum):

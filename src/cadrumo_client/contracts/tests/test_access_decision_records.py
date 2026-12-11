@@ -1,4 +1,4 @@
-"""An access decision is one typed bounded record, and an outside agent cannot tell refused keys apart."""
+"""An access decision is one typed bounded record, and each key outcome records its own typed refusal."""
 
 from __future__ import annotations
 
@@ -16,34 +16,11 @@ from cadrumo_client.contracts.access_refusals import (
     AccessDecisionRecord,
     AccessDenialCode,
     AccessDenied,
-    DoorAnswer,
     KeyVerificationOutcome,
     ServiceTreeOrigin,
-    door_answer,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
-
-
-_REFUSED_KEYS = (
-    KeyVerificationOutcome.KEY_ABSENT,
-    KeyVerificationOutcome.KEY_REMOVED,
-    KeyVerificationOutcome.KEY_MISMATCH,
-    KeyVerificationOutcome.KEY_EXPIRED,
-)
-
-
-def test_absent_removed_wrong_secret_and_expired_keys_get_one_and_the_same_answer() -> None:
-    answers = {door_answer(outcome) for outcome in _REFUSED_KEYS}
-    assert answers == {DoorAnswer.UNAUTHORIZED}
-
-
-@pytest.mark.parametrize("outcome", [member for member in KeyVerificationOutcome if member.denial is not None])
-def test_every_refused_key_is_unauthorized_and_only_a_verified_key_is_admitted(
-    outcome: KeyVerificationOutcome,
-) -> None:
-    assert door_answer(outcome) is DoorAnswer.UNAUTHORIZED
-    assert door_answer(KeyVerificationOutcome.VERIFIED) is DoorAnswer.ADMITTED
 
 
 def test_each_outcome_records_its_own_typed_refusal() -> None:

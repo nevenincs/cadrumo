@@ -101,22 +101,6 @@ _KEY_OUTCOME_DENIALS: Final[dict[KeyVerificationOutcome, AccessDenialCode | None
 }
 
 
-class DoorAnswer(StrEnum):
-    """The only answers an outside agent can tell apart for a presented key."""
-
-    ADMITTED = "admitted"
-    UNAUTHORIZED = "unauthorized"
-
-
-def door_answer(outcome: KeyVerificationOutcome) -> DoorAnswer:
-    """Return what the agent is told: every outcome but a verified key is the same unauthorized answer.
-
-    An absent, removed, expired or wrong-secret key, and one refused for the
-    clock or the key store, must not be told apart by the agent.
-    """
-    return DoorAnswer.ADMITTED if outcome is KeyVerificationOutcome.VERIFIED else DoorAnswer.UNAUTHORIZED
-
-
 class ServiceTreeOrigin(StrEnum):
     """Who started a service-tree session, read from the ancestry admission walks; attribution only."""
 
