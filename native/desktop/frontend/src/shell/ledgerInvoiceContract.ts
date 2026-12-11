@@ -521,9 +521,10 @@ export type InvoiceListProjection = {
  * Every invoice is read by following that cursor to its end. `issued_from` and
  * `issued_to` keep the invoices issued on those days and between them.
  *
- * `invoice_ids` narrows the list to those invoices, and `transaction_ids` to
- * the invoices that cite those movements; either is read by key and served
- * newest first in one page with no cursor.
+ * `invoice_ids` narrows the list to those invoices, `transaction_ids` to the
+ * invoices that cite those movements, and `invoice_numbers` to the invoices
+ * carrying exactly one of those numbers; each is read by key and served newest
+ * first in one page with no cursor.
  */
 export type InvoiceListRequest = {
   profile_id: string;
@@ -532,6 +533,7 @@ export type InvoiceListRequest = {
   issued_to?: string | null;
   invoice_ids?: InvoiceId[] | null;
   transaction_ids?: string[] | null;
+  invoice_numbers?: string[] | null;
   limit?: PageLimit;
   cursor?: PageCursor | null;
 };

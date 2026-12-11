@@ -46,6 +46,10 @@ class BoundInvoiceCatalogueReader(InvoiceCatalogueReader, Protocol):
         """Return, for each of ``transaction_ids``, the ordered ids of the stored invoices that cite it."""
         ...
 
+    def invoice_ids_with_numbers(self, invoice_numbers: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``invoice_numbers``, the ordered ids of the stored invoices carrying exactly it."""
+        ...
+
     def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored invoice ids starting with ``prefix``."""
         ...

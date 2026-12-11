@@ -90,11 +90,23 @@ def _citing_route(transaction_id: str) -> str:
     return f"invoice-citing:{transaction_id}"
 
 
+def _number_route(invoice_number: str) -> str:
+    """Return the lookup text the invoices carrying ``invoice_number`` are found by."""
+    return f"invoice-number:{invoice_number}"
+
+
+#: The lookup recording that every stored invoice carries its number lookup.
+_NUMBERS_BUILT_LOOKUP = "invoice-numbers-built"
+
+
 def _routes_of(invoice: Invoice) -> tuple[SecureObjectRoute, ...]:
-    """Return the keyed lookups of one invoice row: one for each movement it cites."""
-    return tuple(
-        SecureObjectRoute(lookup_key=_citing_route(transaction_id), value=invoice.invoice_id)
-        for transaction_id in dict.fromkeys(invoice.linked_transaction_ids)
+    """Return the keyed lookups of one invoice row: its number, and one for each movement it cites."""
+    return (
+        SecureObjectRoute(lookup_key=_number_route(invoice.invoice_number), value=invoice.invoice_id),
+        *(
+            SecureObjectRoute(lookup_key=_citing_route(transaction_id), value=invoice.invoice_id)
+            for transaction_id in dict.fromkeys(invoice.linked_transaction_ids)
+        ),
     )
 
 
@@ -391,6 +403,23 @@ class InvoiceCatalogueRepository:
         lookups = {_citing_route(transaction_id): transaction_id for transaction_id in transaction_ids}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         return {transaction_id: found[lookup] for lookup, transaction_id in lookups.items()}
+
+    def invoice_ids_with_numbers(self, invoice_numbers: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``invoice_numbers``, the ordered ids of the stored invoices carrying exactly it.
+
+        Every number is answered by one keyed read per key slice, whatever the
+        catalogue holds; a number no invoice carries has an empty entry.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: Invoices stored before the number
+                lookup have not been given theirs.
+        """
+        self._require_row_layout()
+        lookups = {_number_route(number): number for number in invoice_numbers}
+        found = self._objects.routed_values_many(_NAMESPACE, (_NUMBERS_BUILT_LOOKUP, *lookups))
+        if not found[_NUMBERS_BUILT_LOOKUP]:
+            raise ProfileStoreNeedsUpgradeError(store="invoices")
+        return {number: found[lookup] for lookup, number in lookups.items()}
 
     def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored invoice ids starting with ``prefix``, by index."""
@@ -712,9 +741,45 @@ class InvoiceCatalogueRepository:
         """Bring the stored invoices to the current layout: one row and one index entry each.
 
         One transaction that commits only when the index names exactly the
-        invoices that were stored. A store already adopted costs one probe.
+        invoices that were stored, and one that gives every invoice stored
+        before the number lookup its lookups. A store already adopted costs
+        one probe per part.
         """
         self._ensure_row_layout()
+        if self._objects.routed_values_many(_NAMESPACE, (_NUMBERS_BUILT_LOOKUP,))[_NUMBERS_BUILT_LOOKUP]:
+            return
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+
+        with self._objects.guarded_session_scope() as session:
+            stored = sorted(indexed_invoice_ids(session))
+        invoices = [invoice for invoice, _ in self._stored_rows(stored).values()]
+
+        def write_lookups(session: Connection) -> None:
+            # The rows were read before this transaction began: one removed since is
+            # left out, and one written since already carries its own lookups.
+            held = set(indexed_invoice_ids(session))
+            written = 0
+            for invoice in invoices:
+                if invoice.invoice_id not in held:
+                    continue
+                replace_object_routes(
+                    session,
+                    namespace=_NAMESPACE,
+                    object_key_digest=secure_object_key_digest(invoice_object_key(invoice.invoice_id)),
+                    routes=_routes_of(invoice),
+                )
+                written += 1
+            if len(invoices) != len(stored) or written > len(held):
+                raise InvoicePersistenceError("the invoices read do not match the invoices the index names")
+            replace_object_routes(
+                session,
+                namespace=_NAMESPACE,
+                object_key_digest=secure_object_key_digest(_NUMBERS_BUILT_LOOKUP),
+                routes=(SecureObjectRoute(lookup_key=_NUMBERS_BUILT_LOOKUP, value="built"),),
+            )
+
+        self._objects.rebuild_routing(_NAMESPACE, write_lookups)
+        _log.info("stored invoices given their number lookups entries=%d", len(invoices))
 
     def _require_row_layout(self) -> None:
         """Refuse a store whose invoices await adoption; a read never adopts them itself."""

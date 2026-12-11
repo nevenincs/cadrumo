@@ -436,6 +436,55 @@ def test_a_narrowing_to_movements_serves_the_invoices_that_cite_them(
     assert none.items == () and none.next_cursor is None
 
 
+def test_a_narrowing_to_invoice_numbers_serves_the_invoices_carrying_exactly_them(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _store(objects, range(1, 9), received=frozenset({4}))
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).adopt_stored_layout()
+    numbers = ("PAG-0002", "PAG-0004", "PAG-000", "PAG-9999")
+
+    both = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=numbers), operation)
+    received = _list(
+        InvoiceListRequest(profile_id=_PROFILE, kind=InvoiceKind.RECEIVED, invoice_numbers=numbers), operation
+    )
+    with _statements(objects._engine) as few:
+        _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=numbers), operation)
+    _store(objects, range(9, 129))
+    with _statements(objects._engine) as many:
+        again = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=numbers), operation)
+
+    assert [snapshot.invoice_number for snapshot in both.items] == ["PAG-0004", "PAG-0002"]
+    assert [snapshot.invoice_number for snapshot in received.items] == ["PAG-0004"]
+    assert both.next_cursor is None
+    assert again.items == both.items
+    assert many == few
+
+
+def test_invoices_stored_before_the_number_lookup_are_refused_until_adopted_once(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _store(objects, range(1, 6))
+    repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    # Invoices stored before the number lookup carry no lookup of it and no record that they do.
+    with objects._engine.begin() as connection:
+        connection.execute(delete(secure_object_route_table))
+
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        repository.invoice_ids_with_numbers(("PAG-0003",))
+    repository.adopt_stored_layout()
+    with objects._engine.begin() as connection:
+        adopted = len(connection.execute(secure_object_route_table.select()).all())
+    repository.adopt_stored_layout()
+    with objects._engine.begin() as connection:
+        readopted = len(connection.execute(secure_object_route_table.select()).all())
+    _store(objects, range(6, 8))
+    page = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=("PAG-0003", "PAG-0007")), operation)
+
+    # One lookup per invoice, and the record that every invoice has its own.
+    assert adopted == readopted == 5 + 1
+    assert [snapshot.invoice_number for snapshot in page.items] == ["PAG-0007", "PAG-0003"]
+
+
 def test_a_narrowing_reads_the_same_statements_whatever_else_is_stored(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
@@ -485,6 +534,10 @@ def test_a_narrowing_is_refused_with_a_cursor_a_second_narrowing_dates_or_a_repe
         InvoiceListRequest(profile_id=_PROFILE, invoice_ids=(one,), cursor=cursor)
     with pytest.raises(ValidationError):
         InvoiceListRequest(profile_id=_PROFILE, invoice_ids=(one,), transaction_ids=(other,))
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=("PAG-0001",), transaction_ids=(other,))
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, invoice_numbers=("PAG-0001", "PAG-0001"))
     with pytest.raises(ValidationError):
         InvoiceListRequest(profile_id=_PROFILE, transaction_ids=(one,), issued_from=_FIRST_DAY)
     with pytest.raises(ValidationError):

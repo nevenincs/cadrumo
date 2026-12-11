@@ -74,6 +74,8 @@ from .inspection_read_ports import InvoiceInspectionReadPorts, InvoiceInspection
 INVOICE_LIST_OPERATION_DEFINITION_ID = "ledger.invoice.list"
 INVOICE_VIEW_OPERATION_DEFINITION_ID = "ledger.invoice.view"
 INVOICE_VIEW_REFUSAL_CODE = "REFUSED_INVOICE_LOOKUP"
+#: Longest invoice number a list narrowing looks up; a longer one names no stored invoice's lookup worth a read.
+_INVOICE_NUMBER_MAX = 256
 
 
 class InvoiceListRequest(CredentialFreeOperationRequest):
@@ -85,9 +87,10 @@ class InvoiceListRequest(CredentialFreeOperationRequest):
     ``issued_from`` and ``issued_to`` keep the invoices issued on those days
     and between them.
 
-    ``invoice_ids`` narrows the list to those invoices, and
-    ``transaction_ids`` to the invoices that cite those movements; either is
-    read by key and served newest first in one page with no cursor.
+    ``invoice_ids`` narrows the list to those invoices, ``transaction_ids``
+    to the invoices that cite those movements, and ``invoice_numbers`` to the
+    invoices carrying exactly one of those numbers; each is read by key and
+    served newest first in one page with no cursor.
     """
 
     profile_id: UUID
@@ -96,13 +99,21 @@ class InvoiceListRequest(CredentialFreeOperationRequest):
     issued_to: date | None = None
     invoice_ids: tuple[InvoiceId, ...] | None = Field(default=None, min_length=1, max_length=KEYED_NARROWING_MAX)
     transaction_ids: tuple[Hex64Str, ...] | None = Field(default=None, min_length=1, max_length=KEYED_NARROWING_MAX)
+    invoice_numbers: tuple[Annotated[str, Field(min_length=1, max_length=_INVOICE_NUMBER_MAX)], ...] | None = Field(
+        default=None, min_length=1, max_length=KEYED_NARROWING_MAX
+    )
     limit: PageLimit = PAGE_LIMIT_DEFAULT
     cursor: PageCursor | None = None
 
     @model_validator(mode="after")
     def _narrowed_one_way(self) -> Self:
         narrowed = keyed_narrowing(
-            {"invoice_ids": self.invoice_ids, "transaction_ids": self.transaction_ids}, cursor=self.cursor
+            {
+                "invoice_ids": self.invoice_ids,
+                "transaction_ids": self.transaction_ids,
+                "invoice_numbers": self.invoice_numbers,
+            },
+            cursor=self.cursor,
         )
         if narrowed is not None and (self.issued_from is not None or self.issued_to is not None):
             raise ValueError(f"a narrowing by {narrowed} takes no issue dates")
@@ -373,10 +384,13 @@ def _named_invoice_ids(payload: InvoiceListRequest, ports: InvoiceInspectionRead
     """Return the ids a keyed narrowing names, each found by key, or ``None`` for a list that is not narrowed."""
     if payload.invoice_ids is not None:
         return payload.invoice_ids
-    if payload.transaction_ids is None:
+    if payload.transaction_ids is not None:
+        found = ports.invoices.invoice_ids_citing_transactions(payload.transaction_ids)
+    elif payload.invoice_numbers is not None:
+        found = ports.invoices.invoice_ids_with_numbers(payload.invoice_numbers)
+    else:
         return None
-    citing = ports.invoices.invoice_ids_citing_transactions(payload.transaction_ids)
-    return tuple(dict.fromkeys(invoice_id for ids in citing.values() for invoice_id in ids))
+    return tuple(dict.fromkeys(invoice_id for ids in found.values() for invoice_id in ids))
 
 
 def _capture_invoice_page(

@@ -7,7 +7,7 @@ import type { LedgerEvidenceUpdateWindowRequest } from "../../../shell/ledgerDoc
 import type { InvoiceKind } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerPort } from "../../../shell/ledger";
 import { readAnswer } from "../../../shell/ledgerWindow";
-import { readLedgerAllPages } from "../useLedgerPages";
+import { readLedgerKeyed } from "../useLedgerPages";
 import type { LandingCheck } from "../WritePause";
 import { holdsUpdate } from "./documentsModel";
 
@@ -63,16 +63,17 @@ export function confirmationLanding(
     const drafted = await pendingDraftedAt(port, reference);
     if (drafted === undefined) return null;
     if (drafted !== null) return "not_saved";
-    // The invoice is looked for by its number among every invoice of its
-    // kind, which one page cannot answer.
-    const answer = await readLedgerAllPages(port, "ledger.invoice.list", {
-      kind: sent.kind,
-    });
+    if (sent.number === null) return "untold";
+    // The invoice is read by its number, whatever the catalogue holds.
+    const answer = await readLedgerKeyed(
+      port,
+      "ledger.invoice.list",
+      { kind: sent.kind },
+      "invoice_numbers",
+      [sent.number],
+    );
     if (answer.kind !== "answer") return null;
-    return sent.number !== null &&
-      answer.result.some((invoice) => invoice.invoice_number === sent.number)
-      ? "saved"
-      : "untold";
+    return answer.result.length > 0 ? "saved" : "untold";
   };
 }
 

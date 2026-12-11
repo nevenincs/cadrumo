@@ -85,6 +85,13 @@ class InvoiceCatalogueReadAdapter(InvoiceCatalogueReader):
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
 
+    def invoice_ids_with_numbers(self, invoice_numbers: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each number, the ids of the stored invoices carrying exactly it, from their lookups."""
+        try:
+            return self._repository.invoice_ids_with_numbers(invoice_numbers)
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
+
     def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return the stored invoice ids starting with ``prefix``, from the index."""
         try:

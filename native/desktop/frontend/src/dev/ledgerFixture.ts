@@ -773,7 +773,10 @@ export function ledgerFixture(options: Options): LedgerPort {
       items: ledger.invoices
         .filter((invoice: CatalogueInvoiceSnapshot) => {
           // The same narrowings the ledger serves: a kind, issue days, the
-          // invoices named, or those that cite the movements named.
+          // invoices named, those that cite the movements named, or those
+          // carrying one of the numbers named.
+          const numbered = request.invoice_numbers as
+            string[] | null | undefined;
           const named = request.invoice_ids as string[] | null | undefined;
           const cited = request.transaction_ids as string[] | null | undefined;
           const from = request.issued_from as string | null | undefined;
@@ -781,6 +784,7 @@ export function ledgerFixture(options: Options): LedgerPort {
           return (
             (!request.kind || invoice.kind === request.kind) &&
             (!named || named.includes(invoice.invoice_id)) &&
+            (!numbered || numbered.includes(invoice.invoice_number)) &&
             (!cited ||
               invoice.linked_transaction_ids.some((id) =>
                 cited.includes(id),
