@@ -62,6 +62,15 @@ class _EmptySnapshotRepository:
     def list_snapshots(self) -> tuple[PersistedExpedientesSnapshot, ...]:
         return ()
 
+    def page_snapshots(
+        self, *, before_row_id: int | None, limit: int
+    ) -> tuple[tuple[int, PersistedExpedientesSnapshot], ...]:
+        del before_row_id, limit
+        return ()
+
+    def snapshot_count(self) -> int | None:
+        return 0
+
     def resolve(self, snapshot_id: str) -> PersistedExpedientesSnapshot:
         raise KeyError(snapshot_id)
 

@@ -152,6 +152,19 @@ class SnapshotRepository[TPayload: BaseModel](Protocol):
         ...
 
 
+@runtime_checkable
+class PagedSnapshotRepository[TPayload: BaseModel](SnapshotRepository[TPayload], Protocol):
+    """A snapshot store that also serves its snapshots a page at a time, newest first."""
+
+    def page_snapshots(self, *, before_row_id: int | None, limit: int) -> tuple[tuple[int, TPayload], ...]:
+        """Return at most ``limit`` snapshots stored before ``before_row_id``, newest first, with their row ids."""
+        ...
+
+    def snapshot_count(self) -> int | None:
+        """Return how many snapshots are stored, from a maintained count, or ``None`` while the store keeps none."""
+        ...
+
+
 def _enforce_active_snapshot_state(
     *,
     state: SnapshotLifecycleState,
@@ -413,12 +426,12 @@ class StatelessSnapshotService[TPayload: BaseModel, TCapture: BaseModel](ABC):
     def __init__(
         self,
         *,
-        repository_factory: Callable[[str], SnapshotRepository[TPayload]],
+        repository_factory: Callable[[str], PagedSnapshotRepository[TPayload]],
     ) -> None:
         """Initialize this public contract."""
         self._repository_factory = repository_factory
 
-    def _repository_for(self, bucket_id: str) -> SnapshotRepository[TPayload]:
+    def _repository_for(self, bucket_id: str) -> PagedSnapshotRepository[TPayload]:
         repository = self._repository_factory(bucket_id)
         if repository.bucket_id != bucket_id.strip():
             raise LiveApplicationInputError(
@@ -453,12 +466,23 @@ class StatelessSnapshotService[TPayload: BaseModel, TCapture: BaseModel](ABC):
         """Execute this public contract operation."""
         return self._repository_for(bucket_id).list_snapshots()
 
+    def page_snapshots(
+        self, *, bucket_id: str, before_row_id: int | None, limit: int
+    ) -> tuple[tuple[int, TPayload], ...]:
+        """Return at most ``limit`` of the bucket's snapshots stored before ``before_row_id``, newest first."""
+        return self._repository_for(bucket_id).page_snapshots(before_row_id=before_row_id, limit=limit)
+
+    def snapshot_count(self, *, bucket_id: str) -> int | None:
+        """Return how many of the bucket's snapshots are stored, or ``None`` while its store keeps no count."""
+        return self._repository_for(bucket_id).snapshot_count()
+
     def resolve_snapshot(self, *, bucket_id: str, snapshot_id: str) -> TPayload:
         """Execute this public contract operation."""
         return self._repository_for(bucket_id).resolve(snapshot_id)
 
 
 __all__ = [
+    "PagedSnapshotRepository",
     "SnapshotLifecycleState",
     "SnapshotNotFoundError",
     "SnapshotRepository",

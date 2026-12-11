@@ -313,7 +313,7 @@ class _RuntimeNotificationsListController(OperationController):
             NotificationsListPublicResultV1,
             result_version=1,
         )
-        if result.bucket_id != str(self.profile_id) or result.count != len(result.rows):
+        if result.bucket_id != str(self.profile_id):
             raise RefusalError(RefusalCode.INVALID_FRAME)
         return result
 

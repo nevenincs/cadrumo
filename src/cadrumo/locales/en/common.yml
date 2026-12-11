@@ -10453,6 +10453,14 @@ operation:
         list:
           description: List the stored readings of your notifications.
           name: Stored notifications
+          request:
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the snapshots
+                  after it. Leave it out to start from the newest snapshot.
+              PageLimit:
+                summary: How many notification snapshots to return at most, from 1
+                  to 500. Without it, 50 are returned.
         show:
           description: Show one stored reading of your notifications.
           name: View stored notifications

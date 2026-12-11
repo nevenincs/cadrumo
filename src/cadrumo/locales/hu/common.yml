@@ -10757,6 +10757,15 @@ operation:
         list:
           description: Listázza az értesítéseid tárolt beolvasásait.
           name: Tárolt értesítések
+          request:
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő pillanatképeket olvashatod. Hagyd el, ha a legújabb pillanatképtől
+                  szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány értesítés-pillanatképet adjon vissza, 1 és
+                  500 között. Ha nem adod meg, 50 pillanatképet kapsz.
         show:
           description: Megmutatja az értesítéseid egy tárolt beolvasását.
           name: Tárolt értesítések megtekintése

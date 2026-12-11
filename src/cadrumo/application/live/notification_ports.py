@@ -20,7 +20,7 @@ from ...core.identity.aeat_certificado import AeatCertificadoId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.notifications.sancion import SancionLiquidacion
 from ..auth.session_types import AeatSession
-from .snapshot_base import SnapshotRepository
+from .snapshot_base import PagedSnapshotRepository
 
 
 class NotificationType(StrEnum):
@@ -83,7 +83,7 @@ class NotificationSnapshotQueryProtocol(Protocol):
         ...
 
 
-NotificationSnapshotRepositoryFactory = Callable[[str], SnapshotRepository[Any]]
+NotificationSnapshotRepositoryFactory = Callable[[str], PagedSnapshotRepository[Any]]
 
 
 @dataclass(frozen=True, slots=True)

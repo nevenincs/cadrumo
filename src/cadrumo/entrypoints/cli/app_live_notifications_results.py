@@ -81,16 +81,17 @@ class NotificationsCaptureResult(OutputSchema):
 
 
 class NotificationsListResult(OutputSchema):
-    """Typed listing of persisted DEHu notification snapshots.
+    """Typed listing of persisted DEHu notification snapshots, newest first.
 
-    ``rows`` contains :class:`NotificationSnapshotListingPayload` summaries
-    returned by :class:`NotificationsService` ``list_snapshots``; message
-    detail stays on :class:`NotificationsViewResult`.
+    ``items`` contains the :class:`NotificationSnapshotListingPayload`
+    summaries of the rows read; ``next_cursor`` continues after them and is
+    ``None`` after the last row. Message detail stays on
+    :class:`NotificationsViewResult`.
     """
 
     bucket_id: BucketId
-    count: NonNegativeInt
-    rows: list[NotificationSnapshotListingPayload]
+    items: list[NotificationSnapshotListingPayload]
+    next_cursor: str | None
 
 
 class NotificationsViewResult(OutputSchema):

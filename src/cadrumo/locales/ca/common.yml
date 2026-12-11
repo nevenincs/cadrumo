@@ -10801,6 +10801,15 @@ operation:
         list:
           description: Llista les lectures desades de les teves notificacions.
           name: Notificacions desades
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  els snapshots que hi van després. Omet-lo per començar pel snapshot
+                  més recent.
+              PageLimit:
+                summary: Quants snapshots de notificacions retornar com a màxim, d'1
+                  a 500. Si no ho indiques, es retornen 50.
         show:
           description: Mostra una lectura desada de les teves notificacions.
           name: Veure notificacions desades

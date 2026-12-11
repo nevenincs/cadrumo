@@ -10865,6 +10865,15 @@ operation:
         list:
           description: Lista las lecturas guardadas de tus notificaciones.
           name: Notificaciones guardadas
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que ha devuelto la página anterior, para leer los
+                  snapshots que vienen después. Omítelo para empezar por el snapshot
+                  más reciente.
+              PageLimit:
+                summary: Cuántos snapshots de notificaciones devolver como máximo,
+                  de 1 a 500. Si no lo indicas, se devuelven 50.
         show:
           description: Muestra una lectura guardada de tus notificaciones.
           name: Ver notificaciones guardadas

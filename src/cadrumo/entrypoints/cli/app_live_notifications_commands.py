@@ -34,6 +34,7 @@ from ...application.live.notification_document_read_operation import (
     NotificationDocumentViewPublicResultV1,
 )
 from ...application.live.notification_ports import NotificationParseRefusal
+from ...application.live.notifications_read_operation import NotificationsListPublicResultV1
 from ...application.operator_output.text_transport import notice_lines
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
@@ -64,6 +65,7 @@ from .operation_notifications_read import (
     read_notifications_list_for_cli,
     read_notifications_show_for_cli,
 )
+from .page_options import page_more_line, read_cli_page
 
 
 def notifications_pull(ctx: typer.Context) -> None:
@@ -102,29 +104,41 @@ def notifications_pull(ctx: typer.Context) -> None:
     emit_envelope(ctx, command="app.live.notifications.pull", result=result, lines=lines)
 
 
-def notifications_list(ctx: typer.Context) -> None:
-    """List persisted DEHu notification snapshots without contacting AEAT.
+def notifications_list(
+    ctx: typer.Context, limit: int | None = None, cursor: str | None = None, all_rows: bool = False
+) -> None:
+    """List persisted DEHu notification snapshots, newest first, without contacting AEAT.
 
-    The registered exact-profile read emits :class:`NotificationsListResult`
-    summaries rather than expanding notification rows.
+    The registered exact-profile read serves one page; ``--all`` follows its
+    cursors. It emits :class:`NotificationsListResult` summaries rather than
+    expanding notification rows.
     """
-    projection = read_notifications_list_for_cli(ctx).projection
-    bucket_id = projection.bucket_id
+    bucket_id = active_bucket_id_or_refuse()
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> NotificationsListPublicResultV1:
+        read = read_notifications_list_for_cli(ctx, limit=page_limit, cursor=page_cursor)
+        if read.projection.bucket_id != bucket_id:
+            raise invalid_completion_error(read.completion)
+        return read.projection
+
+    rows, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
     result = NotificationsListResult(
         bucket_id=bucket_id,
-        count=projection.count,
-        rows=[
+        items=[
             NotificationSnapshotListingPayload(
                 snapshot_id=row.snapshot_id,
                 captured_at=row.captured_at,
                 row_count=row.row_count,
             )
-            for row in projection.rows
+            for row in rows
         ],
+        next_cursor=next_cursor,
     )
-    lines = [f"bucket\t{bucket_id}", f"count\t{projection.count}"]
-    for row in projection.rows:
-        lines.append(f"{row.snapshot_id}\t{row.captured_at.isoformat()}\trows={row.row_count}")
+    lines = [f"bucket\t{bucket_id}"]
+    lines.extend(f"{row.snapshot_id}\t{row.captured_at.isoformat()}\trows={row.row_count}" for row in rows)
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     emit_envelope(ctx, command="app.live.notifications.list", result=result, lines=lines)
 
 

@@ -34,7 +34,7 @@ from ...application.live.expedientes_capture_operation import (
     resolve_expedientes_bulk_capture_access,
 )
 from ...application.live.expedientes_ports import ExpedientesDeclaration, ExpedientesPorts
-from ...application.live.snapshot_base import SnapshotRepository
+from ...application.live.snapshot_base import PagedSnapshotRepository
 from ...application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...application.operations.frontend_requests import (
     OperationResultProjectionRequestV1,
@@ -146,7 +146,7 @@ def test_single_capture_is_profile_bound_guarded_deduplicated_and_supervised(
 
         ports = ExpedientesPorts(
             declaration_reader=cast(Any, Reader()),
-            snapshot_repository_factory=lambda bucket_id: cast(SnapshotRepository[Any], repository),
+            snapshot_repository_factory=lambda bucket_id: cast(PagedSnapshotRepository[Any], repository),
         )
         resources: list[RecordingResources] = []
         provider_calls: list[tuple[UUID, PinnedAuthorityOperation]] = []
@@ -294,7 +294,7 @@ def test_bulk_capture_projects_isolated_query_failures_after_all_remote_reads(
 
     ports = ExpedientesPorts(
         declaration_reader=cast(Any, Reader()),
-        snapshot_repository_factory=lambda _bucket_id: cast(SnapshotRepository[Any], repository),
+        snapshot_repository_factory=lambda _bucket_id: cast(PagedSnapshotRepository[Any], repository),
     )
     monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: str(_PROFILE_ID))
 

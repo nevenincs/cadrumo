@@ -61,6 +61,7 @@ from ..app_live_notifications_command_specs import (
 from ..app_live_portals_command_specs import LIVE_PORTALS_COMMAND_SPECS
 from ..app_live_sync_command_specs import LIVE_SYNC_COMMAND_SPECS
 from ..app_live_verify_command_specs import LIVE_VERIFY_COMMAND_SPECS, VERIFY_EXPECTED_OPTION
+from ..page_options import PAGE_OPTIONS
 from ..root_command_specs import ROOT_COMMAND_SPECS
 from .command_runtime_support import build_command_subtree
 
@@ -638,6 +639,8 @@ def test_live_specs_own_policy_schema_and_localised_parameter_contracts() -> Non
                 assert parameter.machine_secret_channel is not None
                 assert parameter.help_key is not None
                 assert parameter.help_key.value == f"cli.config.custody.{parameter.name}_help"
+                continue
+            if parameter in PAGE_OPTIONS:
                 continue
             assert parameter.help_key is None or parameter.help_key.value.startswith("cli.app.live.")
 

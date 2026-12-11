@@ -36,7 +36,7 @@ from ...application.live.notifications_capture_operation import (
     build_notifications_capture_registration,
     resolve_notifications_capture_access,
 )
-from ...application.live.snapshot_base import SnapshotRepository
+from ...application.live.snapshot_base import PagedSnapshotRepository
 from ...application.operations.access_resolution import resolve_operation_access
 from ...application.operations.frontend_requests import (
     OperationResultProjectionRequestV1,
@@ -197,7 +197,7 @@ def test_capture_executor_fetches_before_fresh_guard_and_projects_receipt(
 
     ports = NotificationsPorts(
         snapshot_query=cast(Any, Query()),
-        snapshot_repository_factory=lambda _bucket_id: cast(SnapshotRepository[Any], repository),
+        snapshot_repository_factory=lambda _bucket_id: cast(PagedSnapshotRepository[Any], repository),
     )
     composition = SimpleNamespace(
         notifications_ports=ports,
@@ -300,7 +300,7 @@ def _supervised_capture(
     profile_id = UUID(profile.bucket_id)
     ports = NotificationsPorts(
         snapshot_query=cast(Any, query),
-        snapshot_repository_factory=lambda _bucket_id: cast(SnapshotRepository[Any], repository),
+        snapshot_repository_factory=lambda _bucket_id: cast(PagedSnapshotRepository[Any], repository),
     )
     composition = SimpleNamespace(
         notifications_ports=ports,

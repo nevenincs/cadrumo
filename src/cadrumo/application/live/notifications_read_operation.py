@@ -23,8 +23,10 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult, page_position
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.row_id_pages import row_id_page
 from ..operator_actions.catalogue import OPERATOR_ACTION_CATALOGUE
 from ..operator_actions.models import ActionReference
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -50,8 +52,8 @@ _SnapshotIdPrefix = Annotated[
 ]
 
 
-class NotificationsListRequest(CredentialFreeOperationRequest):
-    """List persisted notification snapshot summaries for one profile."""
+class NotificationsListRequest(CredentialFreeOperationRequest, PageRequest):
+    """List one page of persisted notification snapshot summaries for one profile, newest first."""
 
     profile_id: UUID
 
@@ -79,19 +81,12 @@ class NotificationsSnapshotSummary(BaseModel):
     source_url: str
 
 
-class NotificationsListOperationReport(BaseModel):
-    """Private complete list report, bound to its source bucket."""
+class NotificationsListOperationReport(PageResult[NotificationsSnapshotSummary]):
+    """Private page of the list report, bound to its source bucket, with the maintained total when kept."""
 
     model_config = _PUBLIC_CONFIG
     bucket_id: BucketId
-    count: NonNegativeInt
-    rows: tuple[NotificationsSnapshotSummary, ...]
-
-    @model_validator(mode="after")
-    def _count_matches_rows(self) -> NotificationsListOperationReport:
-        if self.count != len(self.rows):
-            raise ValueError("notification snapshot count does not match its summaries")
-        return self
+    total: NonNegativeInt | None
 
 
 class NotificationsShowOperationReport(BaseModel):
@@ -137,19 +132,16 @@ class NotificationsSnapshotSummaryPublicV1(BaseModel):
     row_count: NonNegativeInt
 
 
-class NotificationsListPublicResultV1(BaseModel):
-    """Safe snapshot inventory for the exact active profile."""
+class NotificationsListPublicResultV1(PageResult[NotificationsSnapshotSummaryPublicV1]):
+    """One page of the safe snapshot inventory for the exact active profile, newest first.
+
+    ``total`` counts every stored snapshot from the store's maintained count,
+    and is ``None`` while the store keeps none.
+    """
 
     model_config = _PUBLIC_CONFIG
     bucket_id: BucketId
-    count: NonNegativeInt
-    rows: tuple[NotificationsSnapshotSummaryPublicV1, ...]
-
-    @model_validator(mode="after")
-    def _count_matches_rows(self) -> NotificationsListPublicResultV1:
-        if self.count != len(self.rows):
-            raise ValueError("public notification snapshot count does not match its summaries")
-        return self
+    total: NonNegativeInt | None
 
 
 class NotificationsShowPublicResultV1(BaseModel):
@@ -228,14 +220,21 @@ class NotificationsListExecutor:
         require_live_executor_identity(request, context, definition_id=NOTIFICATIONS_LIST_DEFINITION_ID)
         await context.events.phase(_LIST_PHASES[0])
 
+        position = page_position(payload, operation=NOTIFICATIONS_LIST_DEFINITION_ID, profile_id=payload.profile_id)
+
         def read() -> NotificationsListOperationReport:
-            snapshots = NotificationsService(ports=self._ports_factory()).list_snapshots(bucket_id=bucket_id)
+            service = NotificationsService(ports=self._ports_factory())
+            snapshots, next_cursor = row_id_page(
+                lambda before, limit: service.page_snapshots(bucket_id=bucket_id, before_row_id=before, limit=limit),
+                position=position,
+            )
             for snapshot in snapshots:
                 _require_snapshot_bucket(snapshot, bucket_id)
             return NotificationsListOperationReport(
                 bucket_id=bucket_id,
-                count=len(snapshots),
-                rows=tuple(_summary(snapshot) for snapshot in snapshots),
+                items=tuple(_summary(snapshot) for snapshot in snapshots),
+                next_cursor=next_cursor,
+                total=service.snapshot_count(bucket_id=bucket_id),
             )
 
         report = await asyncio.to_thread(read)
@@ -372,15 +371,16 @@ def _project_list(result: BaseModel, receipt: OperationTerminalReceipt, /) -> Ba
     )
     return NotificationsListPublicResultV1(
         bucket_id=report.bucket_id,
-        count=report.count,
-        rows=tuple(
+        items=tuple(
             NotificationsSnapshotSummaryPublicV1(
                 snapshot_id=row.snapshot_id,
                 captured_at=row.captured_at,
                 row_count=row.row_count,
             )
-            for row in report.rows
+            for row in report.items
         ),
+        next_cursor=report.next_cursor,
+        total=report.total,
     )
 
 

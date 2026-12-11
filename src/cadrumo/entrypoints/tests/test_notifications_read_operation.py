@@ -43,7 +43,7 @@ from cadrumo.application.live.notifications_read_operation import (
     build_notifications_show_definition,
     build_notifications_show_registration,
 )
-from cadrumo.application.live.snapshot_base import SnapshotRepository
+from cadrumo.application.live.snapshot_base import PagedSnapshotRepository
 from cadrumo.application.operations.access_resolution import resolve_operation_access
 from cadrumo.application.operations.frontend_requests import (
     OperationResultProjectionSuccessV1,
@@ -111,6 +111,16 @@ class _SnapshotRepository:
     def list_snapshots(self) -> tuple[PersistedNotificationsSnapshot, ...]:
         return tuple(self.snapshots)
 
+    def page_snapshots(
+        self, *, before_row_id: int | None, limit: int
+    ) -> tuple[tuple[int, PersistedNotificationsSnapshot], ...]:
+        numbered = tuple(enumerate(self.snapshots, start=1))
+        earlier = [row for row in reversed(numbered) if before_row_id is None or row[0] < before_row_id]
+        return tuple(earlier[:limit])
+
+    def snapshot_count(self) -> int | None:
+        return len(self.snapshots)
+
     def resolve(self, snapshot_id: str) -> PersistedNotificationsSnapshot:
         matches = tuple(
             snapshot
@@ -164,7 +174,7 @@ def _ports_factory(repository: _SnapshotRepository):
     def build() -> NotificationsPorts:
         return NotificationsPorts(
             snapshot_query=cast(NotificationSnapshotQueryProtocol, _NeverQuery()),
-            snapshot_repository_factory=lambda _bucket_id: cast(SnapshotRepository[Any], repository),
+            snapshot_repository_factory=lambda _bucket_id: cast(PagedSnapshotRepository[Any], repository),
         )
 
     return build
@@ -241,8 +251,9 @@ def _assert_listed_projection(list_projected, profile):
     listed = list_projected.projection
     assert isinstance(listed, NotificationsListPublicResultV1)
     assert listed.bucket_id == profile.bucket_id
-    assert listed.count == 2
-    assert tuple((row.snapshot_id, row.row_count) for row in listed.rows) == (("1" * 64, 1), ("2" * 64, 1))
+    assert listed.total == 2
+    assert listed.next_cursor is None
+    assert tuple((row.snapshot_id, row.row_count) for row in listed.items) == (("2" * 64, 1), ("1" * 64, 1))
     assert "source_url" not in listed.model_dump()
 
 
