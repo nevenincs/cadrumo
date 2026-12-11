@@ -179,6 +179,7 @@ def observe_native_runtime_failures(
         *,
         operation: bool = False,
         deadline: float | None = None,
+        received: bytearray | None = None,
     ) -> Result:
         try:
             return original_exchange(
@@ -188,6 +189,7 @@ def observe_native_runtime_failures(
                 secret,
                 operation=operation,
                 deadline=deadline,
+                received=received,
             )
         except BaseException as error:
             definition_id = getattr(request.root, "definition_id", None)
