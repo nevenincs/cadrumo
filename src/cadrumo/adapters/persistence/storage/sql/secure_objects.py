@@ -52,6 +52,8 @@ from .secure_object_row_codec import (
     secure_object_record_from_row,
 )
 from .secure_object_schema import (
+    install_namespace_row_counts,
+    namespace_row_count_triggers_installed,
     parse_revision_ancestor_ids,
 )
 from .secure_object_writes import (
@@ -62,11 +64,19 @@ from .secure_object_writes import (
     replace_object_routes,
 )
 from .session import session_scope
-from .tables import secure_namespace_generation_table, secure_objects_table
+from .tables import (
+    SECURE_OBJECTS_NAMESPACE_ROW_INDEX,
+    secure_namespace_generation_table,
+    secure_namespace_row_count_table,
+    secure_objects_table,
+)
 
 __all__ = ["SecureObjectUnreadable"]
 
 _log = get_logger(__name__)
+
+_ROW_ID_CEILING = 2**63 - 1
+"""Above every row id SQLite can store, so a first page starts at the newest row."""
 
 
 type _ArchiveColumns = tuple[
@@ -105,6 +115,10 @@ _ENGINES_WITH_TABLES: WeakSet[Engine] = WeakSet()
 """The engines whose store tables this process has already seen or created."""
 
 
+_ENGINES_WITH_ROW_COUNTS: WeakSet[Engine] = WeakSet()
+"""The engines whose store this process has seen keep maintained row counts."""
+
+
 def _ensure_tables(engine: Engine) -> None:
     """Create the store's tables on ``engine`` unless this process already did.
 
@@ -116,6 +130,7 @@ def _ensure_tables(engine: Engine) -> None:
     secure_objects_table.create(engine, checkfirst=True)
     # Every row write advances its namespace counter, so the two tables exist together.
     secure_namespace_generation_table.create(engine, checkfirst=True)
+    secure_namespace_row_count_table.create(engine, checkfirst=True)
     _ENGINES_WITH_TABLES.add(engine)
 
 
@@ -805,6 +820,125 @@ class SecureObjectRepository(SecureObjectWriteOperations):
                 yield item
                 continue
             raise SecureObjectUnreadableError(namespace, item.row_id)
+
+    def page_records(
+        self,
+        namespace: str,
+        *,
+        before_row_id: int | None,
+        limit: int,
+        expected_class: SensitivityClass,
+        max_supported_version: int,
+    ) -> tuple[tuple[int, SecureObjectRecord], ...]:
+        """Return at most ``limit`` rows of ``namespace``, newest first, each with its row id.
+
+        The rows are those stored before ``before_row_id``, or the newest when
+        it is ``None``. A row keeps its id when it is rewritten, so the order is
+        the order the rows were first stored in: a caller that pages by the id
+        of the last row it was served never meets a row twice. One indexed
+        query reads only the rows returned, so the cost does not grow with the
+        namespace. Like :meth:`list_records` it is fail-closed: an unreadable
+        row refuses the whole page.
+
+        Raises:
+            StorageValidationError: ``limit`` is less than 1.
+            SecureObjectUnreadableError: A row of the page cannot be read.
+        """
+        if limit < 1:
+            raise StorageValidationError(
+                context={"batch_size": limit},
+                translated_message="errors.integrity.integrity_storage_secure_object_batch_size",
+            )
+        self._check_session_freshness(namespace)
+        namespace_definition = self._enforce_registered_read_policy(
+            namespace=namespace,
+            expected_class=expected_class,
+        )
+        call_keys = SecureObjectCallKeys()
+        statement = text(
+            "SELECT id, object_key, classification, schema_version, "
+            "written_at, payload, revision_id, previous_revision_id, "
+            "payload_hash, ciphertext_hash, previous_payload_hash "
+            "FROM secure_objects WHERE namespace = :namespace AND id < :before_row_id "
+            "ORDER BY id DESC LIMIT :limit",
+        ).bindparams(
+            bindparam("namespace", value=namespace),
+            bindparam("before_row_id", value=_ROW_ID_CEILING if before_row_id is None else before_row_id),
+            bindparam("limit", value=limit),
+        )
+        with session_scope(self._engine) as session:
+            rows = (
+                cast(
+                    "Result[*_ListColumns]",
+                    session.execute(
+                        statement.columns(
+                            id=secure_objects_table.c.id.type,
+                            object_key=secure_objects_table.c.object_key.type,
+                            classification=secure_objects_table.c.classification.type,
+                            schema_version=secure_objects_table.c.schema_version.type,
+                            written_at=secure_objects_table.c.written_at.type,
+                        ),
+                    ),
+                )
+            ).all()
+            payload_key = call_keys.payload_key
+            items = tuple(
+                (
+                    int(row[0]),
+                    self._list_item_from_raw_row(
+                        row,
+                        namespace=namespace,
+                        expected_class=expected_class,
+                        max_supported_version=max_supported_version,
+                        namespace_definition=namespace_definition,
+                        payload_key=payload_key,
+                    ),
+                )
+                for row in rows
+            )
+        del payload_key
+        self._require_call_session_current(namespace, call_keys)
+        del call_keys
+        records: list[tuple[int, SecureObjectRecord]] = []
+        for row_id, item in items:
+            if not isinstance(item, SecureObjectRecord):
+                raise SecureObjectUnreadableError(namespace, item.row_id)
+            records.append((row_id, item))
+        return tuple(records)
+
+    def namespace_row_count(self, namespace: str) -> int | None:
+        """Return how many rows ``namespace`` stores, or ``None`` while its store keeps no count.
+
+        The count is one keyed read of the counter the store's triggers keep in
+        the transaction of every row change; nothing is decrypted or scanned.
+        A store not yet adopted keeps no count, and a caller then shows none.
+        """
+        self._check_session_freshness(namespace)
+        with session_scope(self._engine) as session:
+            if self._engine not in _ENGINES_WITH_ROW_COUNTS:
+                if not namespace_row_count_triggers_installed(session):
+                    return None
+                _ENGINES_WITH_ROW_COUNTS.add(self._engine)
+            counted = session.execute(
+                select(secure_namespace_row_count_table.c.row_count).where(
+                    secure_namespace_row_count_table.c.namespace == namespace
+                )
+            ).scalar_one_or_none()
+        return 0 if counted is None else int(counted)
+
+    def adopt_row_layout(self) -> None:
+        """Give a store its row index and its maintained row counts; a store holding both costs two probes.
+
+        The counts and the triggers that keep them are installed in one
+        transaction holding the write reservation, so no row is written
+        between the count and the first trigger.
+        """
+        index = next(
+            index for index in secure_objects_table.indexes if index.name == SECURE_OBJECTS_NAMESPACE_ROW_INDEX
+        )
+        index.create(self._engine, checkfirst=True)
+        with session_scope(self._engine, serializable=True) as session:
+            install_namespace_row_counts(session)
 
     def migrate_targets_atomically(
         self,

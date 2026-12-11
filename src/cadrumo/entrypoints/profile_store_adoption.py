@@ -10,7 +10,7 @@ _log = logging.getLogger(__name__)
 
 
 def adopt_active_profile_store() -> None:
-    """Give the active profile's stored ledger and invoices their indexes and lookups.
+    """Give the active profile's stored objects their row index and counts, and its ledger and invoices theirs.
 
     Each part commits in its own transaction only when it reproduces what was
     stored, and records that it is done: a store already adopted costs a
@@ -20,8 +20,10 @@ def adopt_active_profile_store() -> None:
     """
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
+    from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
 
     bucket_id = require_active_bucket_id()
+    secure_object_repository_for_active_bucket().adopt_row_layout()
     TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
     InvoiceCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
     _log.debug("profile store adoption checked")

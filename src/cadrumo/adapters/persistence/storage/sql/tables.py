@@ -228,6 +228,29 @@ Columns:
 - ``generation``: Number of committed transactions that changed the namespace.
 """
 
+secure_namespace_row_count_table = Table(
+    "secure_namespace_row_count",
+    metadata,
+    Column("namespace", String(128), primary_key=True),
+    Column("row_count", Integer, nullable=False),
+)
+"""How many rows each secure-object namespace stores.
+
+Triggers on ``secure_objects`` keep it, in the transaction of every insert,
+delete and change of namespace, whatever path writes the row, so a total is
+one keyed read. The triggers and the counts they start from are installed
+together when a profile's store is adopted; until then a namespace has no
+maintained count. The counter carries no content.
+"""
+
+SECURE_OBJECTS_NAMESPACE_ROW_INDEX = "ix_secure_objects_namespace_id"
+"""The index a namespace's rows are paged by, in row order.
+
+A row keeps its id when it is rewritten, so the order is the order the rows
+were first stored in, and a page cursor naming a row id stays valid while
+others write.
+"""
+
 secure_objects_table = Table(
     "secure_objects",
     metadata,
@@ -253,6 +276,7 @@ secure_objects_table = Table(
         "object_key",
         name="uq_secure_objects_identity",
     ),
+    Index(SECURE_OBJECTS_NAMESPACE_ROW_INDEX, "namespace", "id"),
     CheckConstraint(
         "schema_version >= 1",
         name="ck_secure_objects_schema_version_positive",
