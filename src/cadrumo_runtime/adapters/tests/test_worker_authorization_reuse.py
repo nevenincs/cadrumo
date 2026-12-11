@@ -51,6 +51,7 @@ from cadrumo_runtime.contracts.worker_authorization import (
 
 from ..worker_authorization import WorkerAuthorizationServer, worker_authorization_namespace
 from ..worker_transport import WorkerChannel, worker_endpoint
+from .child_markers import read_marker
 from .profile_worker_support import owner_id
 from .worker_authority_support import UnavailableApprovalAuthority
 from .worker_authorization_reuse_fixture import Mode, ReuseSeed
@@ -124,7 +125,7 @@ class Owner(UnavailableApprovalAuthority):
         with self.fence:
             if request.session_id == self.seed.paused_session:
                 (self.root / "authorizing").write_text("1", encoding="ascii")
-                _wait(self.root / "grant")
+                read_marker(self.root / "grant")
             if self.signed_out or request.session_id == self.seed.denied_session:
                 raise ProfileAccessRefusedError(AccessDenialCode.SESSION_INACTIVE)
             self.admitted.append(request.request.action)
@@ -198,18 +199,6 @@ class CountingServer(WorkerAuthorizationServer):
         super()._verify_worker_channel(channel)
 
 
-def _wait(path: Path, process_handle: int | None = None, timeout: float = 120.0) -> None:
-    """Wait for a marker while noticing a child that ended without writing it."""
-    import win32event
-
-    deadline = time.monotonic() + timeout
-    while not path.exists():
-        if process_handle is not None and win32event.WaitForSingleObject(process_handle, 0) == win32event.WAIT_OBJECT_0:
-            assert path.exists(), f"child ended before {path.name}"
-        assert time.monotonic() < deadline, f"no {path.name}"
-        time.sleep(0.01)
-
-
 def _exit_code(process_handle: int) -> int:
     import win32event
     import win32process
@@ -270,8 +259,7 @@ class Harness:
         self.contained = 0
 
     def wait(self, name: str) -> str:
-        _wait(self.root / name, self.handle)
-        return (self.root / name).read_text(encoding="ascii")
+        return read_marker(self.root / name, self.handle)
 
     def signal(self, name: str) -> None:
         (self.root / name).write_text("1", encoding="ascii")
@@ -300,8 +288,7 @@ def _worker(tmp_path: Path, mode: Mode, *, owns: list[bool] | None = None) -> Ge
             environment=os.environ.copy(),
         )
         handles.append(win32api.OpenProcess(0x100000 | 0x1000, False, process.pid))
-        _wait(tmp_path / "worker.pid", handles[0])
-        worker_pid = int((tmp_path / "worker.pid").read_text(encoding="ascii"))
+        worker_pid = int(read_marker(tmp_path / "worker.pid", handles[0]))
         handle = win32api.OpenProcess(0x100000 | 0x1000, False, worker_pid)
         handles.append(handle)
         harness_box: list[Harness] = []

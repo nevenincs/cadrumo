@@ -9,7 +9,6 @@ from __future__ import annotations
 import logging
 import os
 import sys
-import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import timedelta
@@ -41,6 +40,7 @@ from cadrumo_runtime.contracts.worker_authorization import (
 
 from .. import worker_authorization
 from ..worker_authorization import WorkerAuthorizationServer
+from .child_markers import read_marker
 from .profile_worker_support import owner_id
 from .worker_authority_support import UnavailableApprovalAuthority
 from .worker_authorization_close_fixture import CloseSeed, CloseStage
@@ -120,17 +120,6 @@ def _seed(stage: CloseStage) -> CloseSeed:
     return CloseSeed(identity=identity, request=request, parent_pid=os.getpid(), stage=stage)
 
 
-def _wait(path: Path, process_handle: int, timeout: float = 60.0) -> None:
-    import win32event
-
-    deadline = time.monotonic() + timeout
-    while not path.exists():
-        if win32event.WaitForSingleObject(process_handle, 0) == win32event.WAIT_OBJECT_0:
-            assert path.exists(), f"child ended before {path.name}"
-        assert time.monotonic() < deadline, f"no {path.name}"
-        time.sleep(0.01)
-
-
 @pytest.mark.parametrize(
     ("stage", "budget", "reason"),
     [
@@ -163,8 +152,7 @@ def test_each_unanswered_close_names_its_stage_bound_and_elapsed_time(
         )
         launcher = win32api.OpenProcess(0x100000 | 0x1000, False, process.pid)
         handles.append(launcher)
-        _wait(tmp_path / "worker.pid", launcher)
-        worker_pid = int((tmp_path / "worker.pid").read_text(encoding="ascii"))
+        worker_pid = int(read_marker(tmp_path / "worker.pid", launcher, timeout=60.0))
         worker = win32api.OpenProcess(0x100000 | 0x1000, False, worker_pid)
         handles.append(worker)
 
@@ -183,11 +171,11 @@ def test_each_unanswered_close_names_its_stage_bound_and_elapsed_time(
         servers.append(server)
         (tmp_path / "listening").write_text("1", encoding="ascii")
         if stage == "incarnation_check":
-            _wait(tmp_path / "connected", worker)
+            read_marker(tmp_path / "connected", worker, timeout=60.0)
             # The verified worker is no longer the process in the owned job.
             owned[0] = False
             (tmp_path / "changed").write_text("1", encoding="ascii")
-        _wait(tmp_path / "closed", worker)
+        read_marker(tmp_path / "closed", worker, timeout=60.0)
 
         closes = [record for record in delivered_records(caplog, worker_authorization.__name__) if record.msg == _EVENT]
         assert len(closes) == 1, [record.msg for record in delivered_records(caplog, worker_authorization.__name__)]
