@@ -84,7 +84,7 @@ def test_an_add_stating_clave_s_for_a_british_customer_is_refused_naming_why_and
     )
     assert error["message"] == f"{tr(_RULE_WORDS_KEY, locale='es')} {hint}"
     assert listed.exit_code == 0, listed.output
-    assert unwrap_cli_result(listed)["count"] == 0
+    assert unwrap_cli_result(listed)["items"] == []
 
 
 def test_an_update_adding_a_clave_to_a_british_customers_invoice_is_refused_naming_its_options(

@@ -26,6 +26,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
+from cadrumo.core.i18n.render import tr
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
@@ -113,7 +114,7 @@ def test_an_iva_rate_typed_as_a_percentage_is_refused_and_writes_nothing(request
 
     assert added.exit_code != 0, added.output
     assert "INTERNAL_CLI_UNEXPECTED_BOUNDARY" not in added.output, added.output
-    assert "Express 21% IVA as 0.21" in added.output, added.output
+    assert tr("errors.refused.transaction_iva_rate_not_fraction", value="21") in added.output, added.output
     assert _ledger_row_count() == 0
 
 

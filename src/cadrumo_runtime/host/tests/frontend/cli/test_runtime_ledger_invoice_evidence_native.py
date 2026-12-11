@@ -95,12 +95,12 @@ def _off_host_refusal_writes_nothing(run: _Run) -> None:
     before_off_host = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert before_off_host.exit_code == 0, (before_off_host.output, run.failures)
     before_off_host_catalogue = unwrap_cli_result(before_off_host)
-    assert before_off_host_catalogue["count"] == 0
+    assert before_off_host_catalogue["items"] == []
     before_off_host_evidence = _invoke(run.profile, "app", "ledger", "evidence", "view", run.evidence_id)
     assert before_off_host_evidence.exit_code == 0, (before_off_host_evidence.output, run.failures)
     before_off_host_drafts = _invoke(run.profile, "app", "ledger", "evidence", "review", "list")
     assert before_off_host_drafts.exit_code == 0, (before_off_host_drafts.output, run.failures)
-    assert unwrap_cli_result(before_off_host_drafts)["rows"] == []
+    assert unwrap_cli_result(before_off_host_drafts)["items"] == []
 
     off_host_refusal = _invoke(
         run.profile,
@@ -178,7 +178,7 @@ def _confirm_reviewed_draft(run: _Run, *, source_sha256: str, draft_review_sha25
     """Confirm the reviewed draft with an operator invoice number and check what was stamped."""
     unconfirmed = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert unconfirmed.exit_code == 0, (unconfirmed.output, run.failures)
-    assert unwrap_cli_result(unconfirmed)["count"] == 0
+    assert unwrap_cli_result(unconfirmed)["items"] == []
 
     confirmed = _invoke(
         run.profile,
