@@ -2256,6 +2256,9 @@ errors:
     refused_outbound_storage_validation: Els paràmetres de l'operació d'emmagatzematge
       no han superat la validació.
     refused_output_format: El format de sortida sol·licitat no és compatible.
+    refused_page_cursor: 'Aquesta posició de la llista no es pot fer servir aquí:
+      està mal formada, o la va servir una altra llista o un altre perfil. Torna a
+      llegir la llista des de la primera pàgina.'
     refused_pattern_search_overrun: La cerca amb el teu patró no ha acabat dins del
       seu límit, així que s'ha aturat.
     refused_pattern_search_unreadable: No s'ha pogut llegir el patró.

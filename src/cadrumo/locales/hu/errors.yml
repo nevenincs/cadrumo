@@ -2122,6 +2122,8 @@ errors:
     refused_outbound_storage_validation: A tárolási művelet paraméterei nem mentek
       át az érvényesítésen.
     refused_output_format: A kért kimeneti formátum nem támogatott.
+    refused_page_cursor: 'Ez a listapozíció itt nem használható: hibás, vagy egy másik
+      lista vagy profil adta ki. Olvasd be újra a listát az első oldaltól.'
     refused_pattern_search_overrun: A mintáddal végzett keresés nem fejeződött be
       a korláton belül, ezért leállítottuk.
     refused_pattern_search_unreadable: A mintát nem sikerült beolvasni.

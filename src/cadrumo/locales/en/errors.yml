@@ -2068,6 +2068,8 @@ errors:
       the quota is exhausted.
     refused_outbound_storage_validation: The storage operation parameters failed validation.
     refused_output_format: The requested output format is not supported.
+    refused_page_cursor: 'This list position cannot be used here: it is malformed,
+      or another list or profile served it. Read the list again from its first page.'
     refused_pattern_search_overrun: The search with your pattern did not finish within
       its bound, so it was stopped.
     refused_pattern_search_unreadable: The pattern could not be read.

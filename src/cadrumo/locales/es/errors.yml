@@ -2235,6 +2235,9 @@ errors:
     refused_outbound_storage_validation: Los parámetros de la operación de almacenamiento
       no superaron la validación.
     refused_output_format: El formato de salida solicitado no es compatible.
+    refused_page_cursor: 'Esta posición de la lista no se puede usar aquí: está mal
+      formada, o la sirvió otra lista u otro perfil. Vuelve a leer la lista desde
+      su primera página.'
     refused_pattern_search_overrun: La búsqueda con tu patrón no terminó dentro de
       su límite, así que se detuvo.
     refused_pattern_search_unreadable: No se pudo leer el patrón.

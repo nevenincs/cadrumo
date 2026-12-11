@@ -8,6 +8,16 @@ from ..error_codes import ErrorCategory, ErrorCode
 
 DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
     (
+        "cadrumo.application.operations.page_contract.PageCursorRefusedError",
+        ErrorCode(
+            code="REFUSED_PAGE_CURSOR",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_page_cursor",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.operator_surface.errors.OperatorSurfaceContractError",
         ErrorCode(
             code="REFUSED_OPERATOR_SURFACE_CONTRACT",
