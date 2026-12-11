@@ -1005,7 +1005,7 @@ def test_history_of_a_split_child_read_by_full_id_still_reaches_its_siblings(
     assert isinstance(without, LedgerHistoryProjection)
     assert set(with_siblings.object_ids) == {seeded.split_parent_id, *seeded.split_child_ids}
     assert without.object_ids == (child,)
-    assert len(with_siblings.events) > len(without.events)
+    assert len(with_siblings.items) > len(without.items)
 
     edited = _history(seeded.edited_id, authority_operation, include_split_siblings=False)(
         _Observer(widen=False, repositories=[])

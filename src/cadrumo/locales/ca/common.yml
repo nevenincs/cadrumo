@@ -3862,6 +3862,7 @@ desktop:
       from_value_date: la data valor
       fx_rate: Tipus {rate}
       history:
+        more: Mostra els esdeveniments anteriors
         none: Sense historial desat
         parts: 'Parts: {count}'
         reason_withheld: No es mostra el motiu del model
@@ -9314,9 +9315,27 @@ operation:
       history:
         description: Mostra tots els canvis d'un moviment.
         name: Canvis d'un moviment
+        request:
+          model:
+            PageCursor:
+              summary: El cursor que va retornar la pàgina anterior, per llegir els
+                esdeveniments més antics que hi van després. Omet-lo per començar
+                per l'esdeveniment més recent.
+            PageLimit:
+              summary: Quants esdeveniments retornar com a màxim, d'1 a 500. Si no
+                ho indiques, es retornen 50.
         typed:
           description: Mostra camp a camp tots els canvis d'un moviment.
           name: Canvis d'un moviment en detall
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  els esdeveniments més antics que hi van després. Omet-lo per començar
+                  per l'esdeveniment més recent.
+              PageLimit:
+                summary: Quants esdeveniments retornar com a màxim, d'1 a 500. Si
+                  no ho indiques, es retornen 50.
       import:
         description: Importa extractes bancaris o fitxers comptables als teus registres.
         name: Importar extractes bancaris

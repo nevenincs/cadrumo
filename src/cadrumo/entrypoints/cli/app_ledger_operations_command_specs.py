@@ -41,6 +41,7 @@ from .app_ledger_command_spec_support import (
     repeatable_text_option,
     required_text_argument,
 )
+from .page_options import PAGE_OPTIONS
 
 LEDGER_OPERATIONS_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
@@ -188,6 +189,7 @@ LEDGER_OPERATIONS_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 ("--include-split-siblings",),
                 "cli.ledger.history.include_split_siblings_help",
             ),
+            *PAGE_OPTIONS,
         ),
         policy=POLICY_5,
         handler=LazyBinding.available(DeferredTarget(".ledger_read_commands", "ledger_history", __package__)),

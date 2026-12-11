@@ -3784,6 +3784,7 @@ desktop:
       from_value_date: the value date
       fx_rate: Rate {rate}
       history:
+        more: Show earlier events
         none: No recorded history
         parts: 'Parts: {count}'
         reason_withheld: The model's reason is not shown
@@ -9039,9 +9040,25 @@ operation:
       history:
         description: Show every change made to one movement.
         name: Movement changes
+        request:
+          model:
+            PageCursor:
+              summary: The cursor the previous page returned, to read the older events
+                after it. Leave it out to start from the most recent event.
+            PageLimit:
+              summary: How many events to return at most, from 1 to 500. Without it,
+                50 are returned.
         typed:
           description: Show every change made to one movement, field by field.
           name: Movement changes in detail
+          request:
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the older
+                  events after it. Leave it out to start from the most recent event.
+              PageLimit:
+                summary: How many events to return at most, from 1 to 500. Without
+                  it, 50 are returned.
       import:
         description: Import bank statements or bookkeeping files into your records.
         name: Import bank statements

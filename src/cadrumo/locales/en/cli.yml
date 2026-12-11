@@ -4012,7 +4012,6 @@ cli:
       dialect: Detected format
       direction: Direction
       dry_run: DRY RUN MODE
-      event_count: Event count
       event_id: Event id
       export_id: Export ID
       id: ID

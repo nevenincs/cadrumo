@@ -61,8 +61,14 @@ from ....core.logging import get_logger
 from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
 from ....core.time.clock import now
 from ....domain.buckets.errors import BucketEventValidationError
-from ....domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue, verify_bucket_event_id
+from ....domain.buckets.event import (
+    BucketEvent,
+    BucketEventHistoryCatalogue,
+    bucket_event_order_key,
+    verify_bucket_event_id,
+)
 from ....domain.buckets.event_repository import BucketEventHistoryPersistenceError
+from ....domain.buckets.protocols import BucketEventPage
 from ..storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE
 from .bucket_event_segments import (
     SEGMENT_LOOKUP,
@@ -73,12 +79,13 @@ from .bucket_event_segments import (
     event_segment_object_key,
     event_segment_routes,
     named_transaction_id,
+    routed_event,
 )
 from .secure_enveloped_document import ProfileEnvelopedModelSecurePersistence
 from .store_upgrade import ProfileStoreNeedsUpgradeError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Collection, Iterable, Iterator
+    from collections.abc import Callable, Collection, Iterator, Sequence
     from datetime import datetime
 
     from ..storage.sql.secure_object_records import SecureObjectRecord
@@ -380,58 +387,98 @@ class BucketEventHistoryRepository:
             routes=event_segment_routes(segment.segment_id, appended.values()),
         )
 
-    def events_of_objects(self, object_ids: Collection[str]) -> tuple[BucketEvent, ...]:
-        """Return the events anchored on any of ``object_ids``, read by key.
+    def page_events(
+        self,
+        *,
+        object_ids: Collection[str],
+        named_transaction_ids: Collection[str],
+        keep: Callable[[BucketEvent], bool],
+        before: int | None,
+        limit: int,
+    ) -> BucketEventPage:
+        """Return one page of the kept events anchored on ``object_ids`` or naming ``named_transaction_ids``.
 
-        Only the segments that hold such an event are read, so the cost is
-        that of the objects asked about, however many events are recorded.
+        Every stored event has a route per object it is anchored on and per
+        transaction it names, so the page reads only those lookups' routes
+        from their index, newest first, and decrypts only the segments of the
+        events it serves: the cost is the page's, however many events the
+        history records. An event two of the lookups find is served once. The
+        events a writer stored whole since the profile was opened have no
+        route; they follow every routed event, newest first, at positions
+        below one.
 
         Raises:
             ProfileStoreNeedsUpgradeError: A stored segment has no lookup yet.
+            StorageValidationError: ``limit`` is less than 1.
         """
-        wanted = frozenset(object_ids)
-        return self._events_found(
-            (event_object_lookup(object_id) for object_id in sorted(wanted)),
-            lambda event: event.object_id in wanted,
-        )
-
-    def events_naming_transactions(self, transaction_ids: Collection[str]) -> tuple[BucketEvent, ...]:
-        """Return the events anchored elsewhere that name any of ``transaction_ids`` in their payload, read by key.
-
-        Raises:
-            ProfileStoreNeedsUpgradeError: A stored segment has no lookup yet.
-        """
-        wanted = frozenset(transaction_ids)
-        return self._events_found(
-            (event_named_transaction_lookup(transaction_id) for transaction_id in sorted(wanted)),
-            lambda event: named_transaction_id(event) in wanted,
-        )
-
-    def _events_found(self, lookups: Iterable[str], keep: Callable[[BucketEvent], bool]) -> tuple[BucketEvent, ...]:
         base = self._require_segment_lookups()
-        found: dict[str, tuple[SecureObjectRecord, BucketEventHistorySegment]] = {}
-        for lookup in lookups:
-            before: int | None = None
-            while page := self._objects.page_routed_records(
-                _NAMESPACE,
-                lookup,
-                before_route_id=before,
-                limit=_SEGMENT_PAGE,
-                expected_class=_CATALOGUE_SENSITIVITY,
-                max_supported_version=_CATALOGUE_VERSION,
-            ):
-                for _route_id, record in page:
-                    segment = self._decode(record, BucketEventHistorySegment)
-                    found.setdefault(segment.segment_id, (record, segment))
-                before = page[-1][0]
-        # A history some writer stored whole since the profile was opened is still read, at that history's cost.
-        events = {event_id: event for event_id, event in base.events.items() if keep(event)}
-        # The earliest record of an event stands, as it does in a whole load.
-        for _record, segment in sorted(found.values(), key=lambda item: (item[0].written_at, item[1].segment_id)):
-            for event_id, event in segment.events.items():
+        anchors, named = frozenset(object_ids), frozenset(named_transaction_ids)
+        lookups = [event_object_lookup(object_id) for object_id in sorted(anchors)]
+        lookups += [event_named_transaction_lookup(transaction_id) for transaction_id in sorted(named)]
+        served: list[tuple[int, BucketEvent]] = []
+        position = before
+        routed_done = not lookups or (position is not None and position <= 0)
+        while not routed_done and len(served) <= limit:
+            wanted = limit + 1 - len(served)
+            routes = self._objects.page_route_values(_NAMESPACE, lookups, before_route_id=position, limit=wanted)
+            segments = self._segments(sorted({routed_event(value)[0] for _route_id, value in routes}))
+            for route_id, value in routes:
+                segment_id, event_id = routed_event(value)
+                event = segments[segment_id].events.get(event_id) if segment_id in segments else None
+                if event is None:
+                    raise ProfileStoreNeedsUpgradeError(store=_STORE)
                 if keep(event):
-                    events.setdefault(event_id, event)
-        return tuple(events.values())
+                    served.append((route_id, event))
+                position = route_id
+            routed_done = len(routes) < wanted
+        if routed_done and len(served) <= limit and base.events:
+            # A writer of the whole history stores every event it loaded, so only those without a route of
+            # these lookups are served here; position 0 is the newest of them, then -1, -2, ...
+            routed = self._routed_event_ids(lookups)
+            unrouted = sorted(
+                (
+                    event
+                    for event in base.events.values()
+                    if (event.object_id in anchors or named_transaction_id(event) in named)
+                    and event.event_id not in routed
+                    and keep(event)
+                ),
+                key=bucket_event_order_key,
+                reverse=True,
+            )
+            start = 0 if position is None or position > 0 else 1 - position
+            served.extend((-index, unrouted[index]) for index in range(start, len(unrouted)))
+        page = served[:limit]
+        next_before = page[-1][0] if len(served) > limit else None
+        return BucketEventPage(events=tuple(event for _position, event in page), next_before=next_before)
+
+    def _routed_event_ids(self, lookups: Sequence[str]) -> frozenset[str]:
+        """Return the ids of every event the lookups' routes name: the events of the objects asked about."""
+        if not lookups:
+            return frozenset[str]()
+        found: set[str] = set()
+        before: int | None = None
+        while routes := self._objects.page_route_values(
+            _NAMESPACE, lookups, before_route_id=before, limit=_SEGMENT_PAGE
+        ):
+            found.update(routed_event(value)[1] for _route_id, value in routes)
+            before = routes[-1][0]
+        return frozenset(found)
+
+    def _segments(self, segment_ids: Sequence[str]) -> dict[str, BucketEventHistorySegment]:
+        """Read the named segments by key, a slice at a time, refusing one stored in an older form."""
+        found: dict[str, BucketEventHistorySegment] = {}
+        for start in range(0, len(segment_ids), _SEGMENT_PAGE):
+            for record in self._objects.load_many_current(
+                _NAMESPACE,
+                tuple(event_segment_object_key(segment) for segment in segment_ids[start : start + _SEGMENT_PAGE]),
+                expected_class=_CATALOGUE_SENSITIVITY,
+                current_version=_CATALOGUE_VERSION,
+                refuse_legacy=_refuse_older_segments,
+            ):
+                segment = self._decode(record, BucketEventHistorySegment)
+                found[segment.segment_id] = segment
+        return found
 
     def _segment_counts(self) -> tuple[int | None, int | None]:
         """Return how many objects the history stores and how many of them the segment lookup finds."""
@@ -507,21 +554,29 @@ class BucketEventHistoryRepository:
                 routes=event_segment_routes(segment.segment_id, events.values()),
             )
 
-        # A segment keeps the instant it was written at: a whole load orders segments by it.
-        writes = [
-            segment_write(dict(segment.events), record.written_at, str(record.revision_id))
-            for record, segment in segments
-        ]
+        # Routes are given ids in the order they are written, and a page is read in route order, so the
+        # events only the catalogue object holds are written first, oldest first, then the segments in
+        # the order they were appended. A segment keeps the instant it was written at: a whole load orders
+        # segments by it.
+        writes: list[SecureObjectWrite] = []
         if catalogue is not None:
-            by_object: dict[str, dict[str, BucketEvent]] = {}
-            for event_id, event in base.events.items():
-                if event_id not in segmented:
-                    by_object.setdefault(event.object_id, {})[event_id] = event
-            for _object_id, events in sorted(by_object.items()):
-                event_ids = sorted(events)
-                for start in range(0, len(event_ids), _SEGMENT_PAGE):
-                    chunk = {event_id: events[event_id] for event_id in event_ids[start : start + _SEGMENT_PAGE]}
-                    writes.append(segment_write(chunk, catalogue.written_at, ABSENT_SECURE_OBJECT_REVISION_ID))
+            unsegmented = sorted(
+                (event for event_id, event in base.events.items() if event_id not in segmented),
+                key=bucket_event_order_key,
+            )
+            for start in range(0, len(unsegmented), _SEGMENT_PAGE):
+                chunk = {event.event_id: event for event in unsegmented[start : start + _SEGMENT_PAGE]}
+                writes.append(segment_write(chunk, catalogue.written_at, ABSENT_SECURE_OBJECT_REVISION_ID))
+        writes.extend(
+            segment_write(dict(segment.events), record.written_at, str(record.revision_id))
+            for record, segment in sorted(
+                segments,
+                key=lambda item: (
+                    item[0].written_at,
+                    min(map(bucket_event_order_key, item[1].events.values()), default=(item[0].written_at, "")),
+                ),
+            )
+        )
         for start in range(0, len(writes), _SEGMENT_PAGE):
             self._write_many(tuple(writes[start : start + _SEGMENT_PAGE]))
         stored = {
@@ -651,6 +706,11 @@ class BucketEventHistoryRepository:
         if expected_revision_id is not None:
             return write.model_copy(update={"expected_revision_id": expected_revision_id})
         return write
+
+
+def _refuse_older_segments(_object_keys: tuple[str, ...]) -> None:
+    """Refuse segments stored under an older schema: the history must be adopted before it is paged."""
+    raise ProfileStoreNeedsUpgradeError(store=_STORE)
 
 
 def _identity_digest(event_ids: Collection[str]) -> str:

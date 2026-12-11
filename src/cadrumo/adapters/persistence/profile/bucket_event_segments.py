@@ -16,7 +16,7 @@ from ....core.hashing import sha256_hex
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.secure_object_write import SecureObjectRoute
 from ....domain.buckets.errors import BucketEventValidationError
-from ....domain.buckets.event import BucketEvent
+from ....domain.buckets.event import BucketEvent, bucket_event_order_key
 
 #: Object-key prefix of an appended segment; the rest of the key is the segment id.
 SEGMENT_KEY_PREFIX = "segment:"
@@ -32,8 +32,9 @@ def event_segment_object_key(segment_id: str) -> str:
     return f"{SEGMENT_KEY_PREFIX}{segment_id}"
 
 
-#: Lookup every segment carries, so the segments no lookup names yet can be counted.
-SEGMENT_LOOKUP = "bucket-event:segment"
+#: Lookup every segment carries, so the segments no lookup names yet can be counted. A store whose
+#: segments were written before each event carried its own routes does not have it, so it is adopted again.
+SEGMENT_LOOKUP = "bucket-event:segment-of-routed-events"
 
 #: Payload entry by which an event anchored on one object names a ledger transaction.
 _NAMED_TRANSACTION_ENTRY = "transaction_id"
@@ -55,15 +56,31 @@ def named_transaction_id(event: BucketEvent) -> str | None:
     return None if named is None or named in ("", event.object_id) else named
 
 
+def event_route_value(segment_id: str, event_id: str) -> str:
+    """Return the route value naming one event: its segment's id followed by its own, both 64 hex digits."""
+    return f"{segment_id}{event_id}"
+
+
+def routed_event(value: str) -> tuple[str, str]:
+    """Return the segment id and the event id an :func:`event_route_value` names."""
+    return value[:64], value[64:]
+
+
 def event_segment_routes(segment_id: str, events: Iterable[BucketEvent]) -> tuple[SecureObjectRoute, ...]:
-    """Return the lookups a segment is found by: its own, each object anchored, each transaction named."""
-    lookups = {SEGMENT_LOOKUP}
-    for event in events:
-        lookups.add(event_object_lookup(event.object_id))
+    """Return the lookups a segment is found by: its own, then one per event for its object and named transaction.
+
+    The event routes follow the events' order, so the route ids a write is
+    given keep the order the events occurred in, and a page of one object's
+    events read by route id is in that order.
+    """
+    routes = [SecureObjectRoute(lookup_key=SEGMENT_LOOKUP, value=segment_id)]
+    for event in sorted(events, key=bucket_event_order_key):
+        value = event_route_value(segment_id, event.event_id)
+        routes.append(SecureObjectRoute(lookup_key=event_object_lookup(event.object_id), value=value))
         named = named_transaction_id(event)
         if named is not None:
-            lookups.add(event_named_transaction_lookup(named))
-    return tuple(SecureObjectRoute(lookup_key=lookup, value=segment_id) for lookup in sorted(lookups))
+            routes.append(SecureObjectRoute(lookup_key=event_named_transaction_lookup(named), value=value))
+    return tuple(routes)
 
 
 class BucketEventHistorySegment(BaseModel):

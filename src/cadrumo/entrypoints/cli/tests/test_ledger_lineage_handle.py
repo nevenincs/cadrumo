@@ -76,9 +76,9 @@ def _active_repo() -> Any:
 
 
 def _list_rows() -> list[dict[str, Any]]:
-    listed = _invoke(["--format", "json", "app", "ledger", "list"])
+    listed = _invoke(["--format", "json", "app", "ledger", "list", "--all"])
     assert listed.exit_code == 0, listed.output
-    return unwrap_cli_result(listed)["rows"]
+    return unwrap_cli_result(listed)["items"]
 
 
 def _update_description(transaction_id: str, new_description: str) -> str:
@@ -133,9 +133,11 @@ def test_history_resolves_a_superseded_old_id() -> None:
     # Both handles surface the same lineage chain: the pre-edit create event
     # (anchored on the old id) AND the post-edit update event (anchored on the
     # new id) are present whichever handle the operator typed.
-    old_event_types = {event["event_type"] for event in old_payload["events"]}
-    new_event_types = {event["event_type"] for event in new_payload["events"]}
-    assert old_payload["event_count"] == new_payload["event_count"]
+    old_event_types = {event["event_type"] for event in old_payload["items"]}
+    new_event_types = {event["event_type"] for event in new_payload["items"]}
+    assert [event["event_id"] for event in old_payload["items"]] == [
+        event["event_id"] for event in new_payload["items"]
+    ]
     assert "ledger.transaction.created" in old_event_types
     assert any(t.endswith("updated") or t.endswith("correction") for t in old_event_types | new_event_types)
     assert old_event_types == new_event_types
@@ -243,7 +245,7 @@ def test_split_parent_id_still_resolves_after_split() -> None:
     # The split siblings (parent -> children) surface when opted in.
     history = _invoke(["--format", "json", "app", "ledger", "history", parent, "--include-split-siblings"])
     assert history.exit_code == 0, history.output
-    events = unwrap_cli_result(history)["events"]
+    events = unwrap_cli_result(history)["items"]
     assert any(e["event_type"] == "ledger.transaction.split" for e in events)
     # The child id is independently addressable.
     child_view = _invoke(["--format", "json", "app", "ledger", "view", child_a])
@@ -309,7 +311,7 @@ def test_merged_children_ids_still_resolve_after_merge() -> None:
     # The merge event chain is reachable from the parent handle.
     history = _invoke(["--format", "json", "app", "ledger", "history", parent])
     assert history.exit_code == 0, history.output
-    events = unwrap_cli_result(history)["events"]
+    events = unwrap_cli_result(history)["items"]
     assert any(e["event_type"] == "ledger.transaction.merged" for e in events)
 
     # The fresh merged row's id is its own content hash (content-addressing

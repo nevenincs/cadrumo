@@ -795,8 +795,8 @@ def assert_ledger_history_outcome(ctx: ExecutorOutcome) -> None:
     assert history.profile_id == ctx.profile_id
     assert history.transaction_prefix == ctx.payload.transaction_prefix
     assert history.include_split_siblings is False
-    assert history.event_count == 1
-    assert len(history.events) == 1
+    assert len(history.items) == 1
+    assert history.next_cursor is None
     assert history.transaction_id in history.object_ids
 
 

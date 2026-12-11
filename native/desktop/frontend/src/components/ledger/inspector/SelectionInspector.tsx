@@ -227,12 +227,12 @@ export function SelectionInspector({
   const textLimit = useTextLimit("entry_text");
 
   // A complete split cohort can be merged: the history of one part names
-  // its siblings.
+  // its siblings on every page, so one event is all it reads.
   const first = ids[0] ?? "";
   const history = useLedgerRead(
     port,
     "ledger.history.typed",
-    { transaction_prefix: first, include_split_siblings: true },
+    { transaction_prefix: first, include_split_siblings: true, limit: 1 },
     `${first}:${generation}`,
     mostParts !== null && ids.length >= 2 && ids.length <= mostParts,
   );

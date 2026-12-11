@@ -386,23 +386,46 @@ def ledger_preflight(ctx: typer.Context, period: str, year: int) -> None:
     )
 
 
-def ledger_history(ctx: typer.Context, transaction_id: str, include_split_siblings: bool = False) -> None:
-    """Emit the chronological event chain for one ledger transaction id."""
+def ledger_history(
+    ctx: typer.Context,
+    transaction_id: str,
+    include_split_siblings: bool = False,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
+) -> None:
+    """Emit one page of the event chain for one ledger transaction id, newest recorded first; ``--all`` reads it all."""
+    from ...application.ledger.history_operation import LedgerHistoryProjection
     from ...core.i18n.render import tr
     from .common import emit_envelope
     from .operation_ledger_history import read_ledger_history_for_cli
+    from .page_options import page_more_line, read_cli_page
 
-    history = read_ledger_history_for_cli(
-        ctx, transaction_id=transaction_id, include_split_siblings=include_split_siblings
-    ).to_history()
+    reads: list[LedgerHistoryProjection] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> LedgerHistoryProjection:
+        read = read_ledger_history_for_cli(
+            ctx,
+            transaction_id=transaction_id,
+            include_split_siblings=include_split_siblings,
+            limit=page_limit,
+            cursor=page_cursor,
+        )
+        reads.append(read)
+        return read
+
+    items, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    history = reads[-1].model_copy(update={"items": items, "next_cursor": next_cursor}).to_history()
     lines = [
         f"{tr('cli.ledger.labels.bucket')}	{history.bucket_id}",
         f"{tr('cli.ledger.labels.id')}	{history.transaction_id}",
-        f"{tr('cli.ledger.labels.event_count')}	{history.event_count}",
     ]
     lines.extend(
         f"{event.occurred_at.isoformat()}	{event.event_type.value}	{event.event_id}" for event in history.events
     )
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     from .ledger_results import LedgerHistoryResult
 
     emit_envelope(
@@ -412,8 +435,8 @@ def ledger_history(ctx: typer.Context, transaction_id: str, include_split_siblin
             {
                 "bucket_id": history.bucket_id,
                 "transaction_id": history.transaction_id,
-                "event_count": history.event_count,
-                "events": [event.model_dump(mode="json") for event in history.events],
+                "items": [event.model_dump(mode="json") for event in history.events],
+                "next_cursor": next_cursor,
             }
         ),
         lines=lines,

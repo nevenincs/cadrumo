@@ -37,6 +37,7 @@ from ..history_query import (
     LedgerHistoryQuery,
     ledger_history_object_ids,
     read_ledger_history,
+    read_whole_ledger_history,
 )
 from ..protocols import TransactionCatalogueCoCommitWriterProtocol
 from .in_memory_transaction_repository import InMemoryTransactionRepository
@@ -190,8 +191,8 @@ def test_split_siblings_are_excluded_unless_the_caller_opts_in() -> None:
     assert without == with_siblings == (transaction.transaction_id,)
 
 
-def test_a_history_read_reports_its_anchors_and_a_consistent_count() -> None:
-    """``event_count`` and ``events`` must not be able to disagree."""
+def test_a_history_read_reports_its_anchors_and_ends_with_its_only_page() -> None:
+    """A row without events answers one empty page that names no next page."""
     transaction = _transaction(provider_id="a")
     with _stored(transaction) as repository:
         history = read_ledger_history(
@@ -204,7 +205,8 @@ def test_a_history_read_reports_its_anchors_and_a_consistent_count() -> None:
     assert history.bucket_id == _BUCKET
     assert history.transaction_id == transaction.transaction_id
     assert history.object_ids == (transaction.transaction_id,)
-    assert history.event_count == len(history.events)
+    assert history.events == ()
+    assert history.next_before is None
 
 
 def test_the_assembled_chain_is_ordered_by_occurrence() -> None:
@@ -252,8 +254,20 @@ def test_merged_history_uses_event_id_to_order_same_instant_lineage_events() -> 
         BucketEventHistoryCatalogue(events={event.event_id: event for event in events}),
     )
     with _stored(transaction) as transaction_repository:
-        history = read_ledger_history(
+        history = read_whole_ledger_history(
             LedgerHistoryQuery(transaction_id=transaction.transaction_id),
+            bucket_id=_BUCKET,
+            transaction_repository=transaction_repository,
+            bucket_event_repository=event_repository,
+        )
+        newest = read_ledger_history(
+            LedgerHistoryQuery(transaction_id=transaction.transaction_id, limit=1),
+            bucket_id=_BUCKET,
+            transaction_repository=transaction_repository,
+            bucket_event_repository=event_repository,
+        )
+        older = read_ledger_history(
+            LedgerHistoryQuery(transaction_id=transaction.transaction_id, limit=1, before=newest.next_before),
             bucket_id=_BUCKET,
             transaction_repository=transaction_repository,
             bucket_event_repository=event_repository,
@@ -263,6 +277,7 @@ def test_merged_history_uses_event_id_to_order_same_instant_lineage_events() -> 
     assert current_event.event_id > previous_event.event_id
     assert history.events == tuple(sorted(events, key=bucket_event_order_key))
     assert history.events == (previous_event, current_event)
+    assert (newest.events, older.events, older.next_before) == ((current_event,), (previous_event,), None)
 
 
 def test_history_is_a_curated_subset_of_bucket_event_types() -> None:

@@ -3847,6 +3847,7 @@ desktop:
       from_value_date: az értéknap
       fx_rate: 'Árfolyam: {rate}'
       history:
+        more: Korábbi események megjelenítése
         none: Nincs mentett előzmény
         parts: 'Részek: {count}'
         reason_withheld: A modell indoklása nem látható
@@ -9287,9 +9288,27 @@ operation:
       history:
         description: Megmutatja egy tétel összes módosítását.
         name: Tétel módosításai
+        request:
+          model:
+            PageCursor:
+              summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                következő régebbi eseményeket olvashatod. Hagyd el, ha a legutóbbi
+                eseménytől szeretnéd kezdeni.
+            PageLimit:
+              summary: Legfeljebb hány eseményt adjon vissza, 1 és 500 között. Ha
+                nem adod meg, 50 eseményt kapsz.
         typed:
           description: Mezőnként megmutatja egy tétel összes módosítását.
           name: Tétel módosításai részletesen
+          request:
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő régebbi eseményeket olvashatod. Hagyd el, ha a legutóbbi
+                  eseménytől szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány eseményt adjon vissza, 1 és 500 között. Ha
+                  nem adod meg, 50 eseményt kapsz.
       import:
         description: Bankszámlakivonatokat vagy könyvelési fájlokat importál a nyilvántartásodba.
         name: Bankszámlakivonatok importálása

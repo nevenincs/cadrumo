@@ -4237,7 +4237,6 @@ cli:
       dialect: Észlelt formátum
       direction: Irány
       dry_run: PRÓBA MÓD
-      event_count: Események száma
       event_id: Eseményazonosító
       export_id: Export azonosítója
       id: Azonosító

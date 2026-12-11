@@ -211,10 +211,7 @@ def test_history_and_track_expose_lineage_for_one_transaction() -> None:
     assert history.exit_code == 0, history.output
     hist = unwrap_schema_envelope(history.output)
     assert hist.get("transaction_id"), hist
-    event_count_val = hist.get("event_count")
-    if isinstance(event_count_val, int):
-        assert event_count_val >= 1, hist
-    assert hist.get("events"), "an imported row must carry at least its creation event"
+    assert hist.get("items"), "an imported row must carry at least its creation event"
 
     track = _invoke(["--format", "json", "app", "ledger", "track", tx_val])
     assert track.exit_code == 0, track.output
@@ -236,15 +233,18 @@ def test_history_after_disposition_records_the_decision() -> None:
     tx_val = row.get("transaction_id")
     assert isinstance(tx_val, str)
     before_hist = unwrap_schema_envelope(_invoke(["--format", "json", "app", "ledger", "history", tx_val]).output)
-    before_val = before_hist.get("event_count")
-    before = before_val if isinstance(before_val, int) else 0
+    before_items = before_hist.get("items")
+    assert isinstance(before_items, list), before_hist
+    assert before_hist.get("next_cursor") is None, before_hist
+    before = len(before_items)
     archived = _invoke(
         ["app", "ledger", "archive", tx_val, "--reason", "personal expense", "--yes"],
     )
     assert archived.exit_code == 0, archived.output
     after_hist = unwrap_schema_envelope(_invoke(["--format", "json", "app", "ledger", "history", tx_val]).output)
-    after_val = after_hist.get("event_count")
-    after = after_val if isinstance(after_val, int) else 0
+    after_items = after_hist.get("items")
+    assert isinstance(after_items, list), after_hist
+    after = len(after_items)
     assert after > before, (before, after)
 
 

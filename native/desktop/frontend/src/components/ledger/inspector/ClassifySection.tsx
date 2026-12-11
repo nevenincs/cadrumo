@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/segmented-control";
 import { facts } from "@/shell/compose";
 import type {
-  LedgerHistoryTypedProjection,
+  LedgerHistoryTypedEvent,
   StageFieldName,
 } from "../../../shell/ledgerMovementCheckContract";
 import type { LedgerPort } from "../../../shell/ledger";
@@ -107,7 +107,8 @@ export function ClassifySection({
   /** The actions staged on this movement. */
   actions: readonly StagedAction[];
   rejectedBefore: boolean;
-  history: LedgerHistoryTypedProjection | null;
+  /** The movement's recorded events read so far, newest first; null before the first page. */
+  history: readonly LedgerHistoryTypedEvent[] | null;
   /** Opens the editor of one fact; false where the page has no editor for it. */
   onFocusField: (field: string) => boolean;
   say: (text: string) => void;
@@ -306,7 +307,7 @@ export function ClassifySection({
   const payeeOffer = row.public_payee_classification;
   const payeeKind = payeeOffer ? KIND_OF[payeeOffer.offered] : undefined;
   const stagedClass = changes?.business_classification;
-  const earlier = (history?.events ?? []).filter(
+  const earlier = (history ?? []).filter(
     (event) =>
       event.event_type === "ledger.transaction.classified" ||
       event.event_type === "ledger.transaction.llm_suggestion.rejected" ||

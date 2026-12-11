@@ -44,8 +44,8 @@ def _purchase() -> str:
 
 
 def _event_types(transaction: str) -> list[str]:
-    events: list[dict[str, Any]] = cli_result(["app", "ledger", "history", transaction])["events"]
-    return [str(event["event_type"]) for event in events]
+    events: list[dict[str, Any]] = cli_result(["app", "ledger", "history", transaction])["items"]
+    return [str(event["event_type"]) for event in reversed(events)]
 
 
 def _new_events(transaction: str, before: list[str]) -> list[str]:

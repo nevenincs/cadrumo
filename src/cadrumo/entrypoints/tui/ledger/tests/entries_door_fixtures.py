@@ -435,8 +435,7 @@ class MemoryEntriesLedger:
             include_split_siblings=request.include_split_siblings,
             transaction_id=transaction_id,
             object_ids=(transaction_id,),
-            events=events,
-            event_count=len(events),
+            items=events,
         )
 
     def history_typed(self, request: LedgerHistoryRequest) -> LedgerHistoryTypedProjection:
@@ -449,8 +448,7 @@ class MemoryEntriesLedger:
             include_split_siblings=request.include_split_siblings,
             transaction_id=transaction_id,
             object_ids=(transaction_id,),
-            events=events,
-            event_count=len(events),
+            items=events,
         )
 
     def track(self, request: LedgerTrackRequest) -> LedgerTrackProjection:

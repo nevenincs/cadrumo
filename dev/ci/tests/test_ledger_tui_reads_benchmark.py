@@ -503,7 +503,7 @@ def _single_entry(world: LedgerTuiWorld, projection: BaseModel) -> None:
 def _history(world: LedgerTuiWorld, projection: BaseModel) -> None:
     _owned(world, projection)
     assert _attribute(projection, "transaction_id") == world.selected_transaction_id
-    assert _rows(projection, "events")
+    assert _rows(projection, "items")
 
 
 def _counted(name: str, expected: int) -> Callable[[LedgerTuiWorld, BaseModel], None]:

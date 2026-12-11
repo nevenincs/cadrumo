@@ -12,7 +12,7 @@ from ...application.ledger.history_operation import (
     LedgerHistoryTypedProjection,
 )
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
-from ...domain.buckets.event import BucketEventObjectType
+from ...domain.buckets.event import BucketEventObjectType, bucket_event_order_key
 from .conformance_family_contract import (
     ConformanceFamily,
     ConformanceFamilyContext,
@@ -45,9 +45,10 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
         assert history.profile_id == profile_id
         assert history.transaction_id == transaction_id
         assert history.object_ids == (transaction_id,)
-        assert history.event_count == len(stored)
-        assert [event.event_id for event in history.events] == [event.event_id for event in stored]
-        for released, event in zip(history.events, stored, strict=True):
+        assert history.next_cursor is None
+        newest_first = sorted(stored, key=bucket_event_order_key, reverse=True)
+        assert [event.event_id for event in history.items] == [event.event_id for event in newest_first]
+        for released, event in zip(history.items, newest_first, strict=True):
             assert (released.event_type, released.occurred_at) == (event.event_type, event.occurred_at)
             assert (released.actor, released.object_id) == (SEED_ACTOR, transaction_id)
             assert released.details.model_dump(exclude_none=True) == dict(event.payload)

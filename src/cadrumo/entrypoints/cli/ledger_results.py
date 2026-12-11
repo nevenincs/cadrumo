@@ -1017,12 +1017,16 @@ class LedgerHistoryEventPayload(OutputSchema):
 
 
 class LedgerHistoryResult(OutputSchema):
-    """JSON envelope for ``aeat app ledger history``."""
+    """JSON envelope for ``aeat app ledger history``.
+
+    ``items`` holds one page of the transaction's events, newest recorded
+    first; ``next_cursor`` continues after them and is ``None`` after the last.
+    """
 
     bucket_id: BucketId
     transaction_id: TransactionId
-    event_count: int
-    events: list[LedgerHistoryEventPayload]
+    items: list[LedgerHistoryEventPayload]
+    next_cursor: str | None
 
 
 # ---------------------------------------------------------------------------

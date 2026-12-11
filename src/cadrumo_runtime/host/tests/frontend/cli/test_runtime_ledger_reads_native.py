@@ -347,11 +347,12 @@ def _assert_view_track_and_history_match_oracle(
 
     history_events = oracle.history_events
     assert reads.history["transaction_id"] == oracle.stored.transaction_id
-    assert reads.history["event_count"] == len(history_events) == 1
+    assert reads.history["next_cursor"] is None
+    assert len(history_events) == 1
     expected_history_events = redact_structured_for_cli_output(
         [event.model_dump(mode="json") for event in history_events], reveal_identifiers=False
     )
-    assert reads.history["events"] == expected_history_events
+    assert reads.history["items"] == expected_history_events
     assert history_events[0].event_id == oracle.stored.created_event_id
     assert history_events[0].event_type is BucketEventType.LEDGER_TRANSACTION_CREATED
     assert history_events[0].actor == "native-ledger-reader"

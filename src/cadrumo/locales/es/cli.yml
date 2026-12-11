@@ -4290,7 +4290,6 @@ cli:
       dialect: Formato detectado
       direction: Sentido
       dry_run: MODO DE PRUEBA (DRY RUN)
-      event_count: eventos
       event_id: id_evento
       export_id: ID de exportación
       id: ID

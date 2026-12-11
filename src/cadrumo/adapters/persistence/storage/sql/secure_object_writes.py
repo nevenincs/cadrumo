@@ -123,10 +123,11 @@ def replace_routes_of_objects(
     that object is found by from now on. A route an object no longer has is
     removed and a new one inserted, a slice of keys at a time; a route it keeps
     stays as stored, with its id, so a page of the objects one lookup finds
-    keeps its order while they are rewritten.
+    keeps its order while they are rewritten. New routes are inserted in the
+    order they are given, so their ids keep the order a writer chose for them.
     """
-    wanted: dict[tuple[str, bytes], set[tuple[bytes, str]]] = {
-        target: {(HashedLookup.compute(route.lookup_key), route.value) for route in routes}
+    wanted: dict[tuple[str, bytes], dict[tuple[bytes, str], None]] = {
+        target: dict.fromkeys((HashedLookup.compute(route.lookup_key), route.value) for route in routes)
         for target, routes in routes_by_object.items()
     }
     by_namespace: dict[str, list[bytes]] = {}
@@ -163,7 +164,8 @@ def replace_routes_of_objects(
     rows = [
         {"namespace": namespace, "object_key": object_key_digest, "lookup_key": lookup_key, "value": value}
         for (namespace, object_key_digest), routes in wanted.items()
-        for lookup_key, value in sorted(routes - kept[(namespace, object_key_digest)])
+        for lookup_key, value in routes
+        if (lookup_key, value) not in kept[(namespace, object_key_digest)]
     ]
     if rows:
         session.execute(insert(secure_object_route_table), rows)

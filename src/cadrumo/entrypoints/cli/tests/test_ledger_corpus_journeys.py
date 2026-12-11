@@ -293,7 +293,7 @@ def test_reclassify_retains_classification_event_chain(invoke_cli: Callable[...,
 
     history = invoke_corpus_cli(["--format", "json", "app", "ledger", "history", tx], invoke_cli=invoke_cli)
     assert history.exit_code == 0, history.output
-    events = json.loads(history.output)["result"]["events"]
+    events = json.loads(history.output)["result"]["items"]
     classified = [e for e in events if e["event_type"] == "ledger.transaction.classified"]
     # Both classification decisions are retained in the chain, not overwritten.
     assert len(classified) >= 2, events

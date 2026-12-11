@@ -4272,7 +4272,6 @@ cli:
       dialect: Format detectat
       direction: Sentit
       dry_run: MODE DE PROVA (DRY RUN)
-      event_count: esdeveniments
       event_id: id_esdeveniment
       export_id: ID d'exportació
       id: ID

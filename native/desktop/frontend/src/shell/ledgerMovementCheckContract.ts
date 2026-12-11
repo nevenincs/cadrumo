@@ -9,6 +9,8 @@ import type {
   CalculationRevisionId,
   ContentDigest,
   LedgerTransactionProjection,
+  PageCursor,
+  PageLimit,
   PublicPeriod,
   WorkUnitId,
 } from "./ledgerInvoiceContract";
@@ -239,12 +241,19 @@ export type LedgerHistoryEventDetails = {
 };
 
 /**
- * One profile-bound hexadecimal lineage handle and explicit sibling choice.
+ * One profile-bound hexadecimal lineage handle, explicit sibling choice, and
+ * the page asked for.
+ *
+ * A page holds at most `limit` events, newest recorded first; `cursor` is the
+ * `next_cursor` of the page before it, and names the transaction and sibling
+ * choice it was served for.
  */
 export type LedgerHistoryRequest = {
   profile_id: string;
   transaction_prefix: string;
   include_split_siblings?: boolean;
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
 };
 
 /**
@@ -269,7 +278,8 @@ export type LedgerHistoryTypedEvent = {
 };
 
 /**
- * Profile-bound chronological history in typed form, with its lineage anchors.
+ * One profile-bound page of a transaction's history in typed form, newest
+ * recorded first, with its anchors.
  */
 export type LedgerHistoryTypedProjection = {
   profile_id: string;
@@ -277,8 +287,8 @@ export type LedgerHistoryTypedProjection = {
   include_split_siblings: boolean;
   transaction_id: string;
   object_ids: string[];
-  events: LedgerHistoryTypedEvent[];
-  event_count: number;
+  items: LedgerHistoryTypedEvent[];
+  next_cursor: PageCursor | null;
 };
 
 /**

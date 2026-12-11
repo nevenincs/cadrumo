@@ -335,11 +335,7 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
             try:
                 current, invoice_revision_id = self._invoice_repository.load_revisioned()
                 updated = mutation(current)
-                events, event_revision_id = self._event_repository.load_revisioned()
-                event_write = self._event_repository.to_secure_object_write(
-                    append_bucket_event(events, event),
-                    expected_revision_id=event_revision_id,
-                )
+                event_write = self._event_write(event)
 
                 self._commit_prepared_invoice_batch(updated, invoice_revision_id, event_write)
             except SecureObjectRevisionConflictError as exc:

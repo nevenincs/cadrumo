@@ -126,7 +126,7 @@ def _history_projection(
     event: BucketEvent,
     *,
     profile_id: UUID = _PROFILE,
-    event_count: int = 1,
+    copies: int = 1,
     transaction_id: str = _TRANSACTION_ID,
     object_ids: tuple[str, ...] = (_TRANSACTION_ID,),
 ) -> LedgerHistoryProjection:
@@ -137,8 +137,7 @@ def _history_projection(
         include_split_siblings=False,
         transaction_id=transaction_id,
         object_ids=object_ids,
-        events=(BucketEventProjection.from_event(event),),
-        event_count=event_count,
+        items=(BucketEventProjection.from_event(event),) * copies,
     )
 
 
@@ -215,7 +214,7 @@ def test_history_projection_json_roundtrip_preserves_canonical_event_facts() -> 
     history = restored.to_history()
 
     assert restored == projection
-    assert history.event_count == 1
+    assert restored.next_cursor is None
     assert history.events == (event,)
     assert history.events[0].event_id == event.event_id
     assert history.events[0].payload_version == event.payload_version == 3
@@ -278,52 +277,18 @@ def test_history_event_projection_rejects_payload_values_that_bucket_events_woul
 
 
 def test_history_projection_rejects_a_foreign_profile_event() -> None:
-    with pytest.raises(ValidationError, match="ledger history events do not match their profile or count"):
+    with pytest.raises(ValidationError, match="ledger history events do not match their profile"):
         _history_projection(_event(bucket_id=_OTHER_PROFILE))
 
 
-def test_history_projection_rejects_an_inconsistent_event_count() -> None:
-    with pytest.raises(ValidationError, match="ledger history events do not match their profile or count"):
-        _history_projection(_event(), event_count=2)
+def test_history_projection_rejects_a_page_repeating_an_event() -> None:
+    with pytest.raises(ValidationError, match="ledger history repeats an event"):
+        _history_projection(_event(), copies=2)
 
 
 def test_history_projection_rejects_a_missing_transaction_anchor() -> None:
     with pytest.raises(ValidationError, match="ledger history has invalid lineage anchors"):
         _history_projection(_event(), transaction_id="d" * 64)
-
-
-def test_history_projection_requires_canonical_event_id_tie_order_across_anchors() -> None:
-    current_event = _event(object_id=_TRANSACTION_ID)
-    previous_event = _event(object_id="d" * 64)
-    current_event, previous_event = sorted(
-        (current_event, previous_event),
-        key=lambda event: event.event_id,
-        reverse=True,
-    )
-    assert current_event.event_id > previous_event.event_id
-    assert current_event.occurred_at == previous_event.occurred_at
-
-    ordered = LedgerHistoryProjection(
-        profile_id=_PROFILE,
-        transaction_prefix=current_event.object_id[:12],
-        include_split_siblings=False,
-        transaction_id=current_event.object_id,
-        object_ids=(current_event.object_id, previous_event.object_id),
-        events=tuple(BucketEventProjection.from_event(event) for event in (previous_event, current_event)),
-        event_count=2,
-    )
-    assert tuple(event.event_id for event in ordered.events) == (previous_event.event_id, current_event.event_id)
-
-    with pytest.raises(ValidationError, match="ledger history is not in canonical event order"):
-        LedgerHistoryProjection(
-            profile_id=_PROFILE,
-            transaction_prefix=current_event.object_id[:12],
-            include_split_siblings=False,
-            transaction_id=current_event.object_id,
-            object_ids=(current_event.object_id, previous_event.object_id),
-            events=tuple(BucketEventProjection.from_event(event) for event in (current_event, previous_event)),
-            event_count=2,
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -466,7 +431,7 @@ def test_the_person_history_still_releases_the_complete_payload_of_the_same_even
     assert _MODEL_REASON in person.model_dump_json()
 
 
-def test_the_typed_history_projection_round_trips_and_rejects_a_miscount_or_a_missing_anchor() -> None:
+def test_the_typed_history_projection_round_trips_and_rejects_a_repeat_or_a_missing_anchor() -> None:
     event = _rejection_event()
     projection = LedgerHistoryTypedProjection(
         profile_id=_PROFILE,
@@ -474,13 +439,12 @@ def test_the_typed_history_projection_round_trips_and_rejects_a_miscount_or_a_mi
         include_split_siblings=False,
         transaction_id=_TRANSACTION_ID,
         object_ids=(_TRANSACTION_ID,),
-        events=(LedgerHistoryTypedEvent.from_event(event),),
-        event_count=1,
+        items=(LedgerHistoryTypedEvent.from_event(event),),
     )
 
     assert LedgerHistoryTypedProjection.model_validate_json(projection.model_dump_json()) == projection
     with pytest.raises(ValidationError):
-        LedgerHistoryTypedProjection.model_validate({**projection.model_dump(), "event_count": 2})
+        LedgerHistoryTypedProjection.model_validate({**projection.model_dump(), "items": projection.items * 2})
     with pytest.raises(ValidationError):
         LedgerHistoryTypedProjection.model_validate({**projection.model_dump(), "object_ids": ("d" * 64,)})
 

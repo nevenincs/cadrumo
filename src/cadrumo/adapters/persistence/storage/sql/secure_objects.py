@@ -998,6 +998,52 @@ class SecureObjectRepository(SecureObjectWriteOperations):
             records.append((route_id, item))
         return tuple(records)
 
+    def page_route_values(
+        self,
+        namespace: str,
+        lookup_keys: Sequence[str],
+        *,
+        before_route_id: int | None,
+        limit: int,
+    ) -> tuple[tuple[int, str], ...]:
+        """Return at most ``limit`` values any of ``lookup_keys`` finds in ``namespace``, newest first, with route ids.
+
+        A value found by several of the lookups is served once, at the id of
+        the first route that names it, so a caller paging by the route id of
+        the last value it was served meets every value exactly once while
+        others write. Only the routes of the given lookups are read, from
+        their index; nothing is decrypted, so the cost depends on what those
+        lookups find, never on how many rows the namespace holds.
+
+        Raises:
+            StorageValidationError: ``limit`` is less than 1, or no lookup is given.
+        """
+        if limit < 1 or not lookup_keys:
+            raise StorageValidationError(
+                context={"batch_size": limit, "lookups": len(lookup_keys)},
+                translated_message="errors.integrity.integrity_storage_secure_object_batch_size",
+            )
+        self._check_session_freshness(namespace)
+        statement = text(
+            "SELECT first_id, value FROM ("
+            "SELECT MIN(id) AS first_id, value FROM secure_object_route "
+            "WHERE namespace = :namespace AND lookup_key IN :lookup_keys GROUP BY value"
+            ") WHERE first_id < :before_route_id ORDER BY first_id DESC LIMIT :limit",
+        ).bindparams(
+            bindparam("namespace", value=namespace),
+            bindparam(
+                "lookup_keys",
+                value=list(dict.fromkeys(lookup_keys)),
+                expanding=True,
+                type_=secure_object_route_table.c.lookup_key.type,
+            ),
+            bindparam("before_route_id", value=_ROW_ID_CEILING if before_route_id is None else before_route_id),
+            bindparam("limit", value=limit),
+        )
+        with session_scope(self._engine) as session:
+            rows = session.execute(statement).all()
+        return tuple((int(route_id), str(value)) for route_id, value in rows)
+
     def routed_row_count(self, namespace: str, lookup_key: str) -> int | None:
         """Return how many rows of ``namespace`` ``lookup_key`` finds, or ``None`` while the store keeps no count.
 

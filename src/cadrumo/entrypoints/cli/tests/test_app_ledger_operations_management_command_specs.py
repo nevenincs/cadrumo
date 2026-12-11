@@ -220,6 +220,22 @@ _EXPECTED_COMMANDS: Final[tuple[ExpectedCommand, ...]] = (
                 is_flag=True,
                 flag_value=True,
             ),
+            expected_option(
+                "limit",
+                "--limit",
+                "cli.page.limit_help",
+                annotation="builtins:int",
+                constraint=(1, PAGE_LIMIT_MAX, *DEFAULT_CONSTRAINT[2:]),
+            ),
+            expected_option("cursor", "--cursor", "cli.page.cursor_help"),
+            expected_option(
+                "all_rows",
+                "--all",
+                "cli.page.all_help",
+                annotation="builtins:bool",
+                default=FALSE_DEFAULT,
+                is_flag=True,
+            ),
         ),
     ),
     expected_command(

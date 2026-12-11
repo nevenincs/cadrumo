@@ -25,7 +25,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
-from .history_query import LedgerHistoryQuery, read_ledger_history
+from .history_query import LedgerHistoryQuery, read_whole_ledger_history
 from .id_resolution import resolve_lineage_transaction
 from .list_query import LLM_DECISION_EVENT_TYPES
 from .manual_read import get_manual_transaction, ledger_transaction_result_payload
@@ -93,7 +93,7 @@ class LedgerViewExecutor:
             canonical = ledger_transaction_result_payload(result)
             if canonical.bucket_id != bucket_id or canonical.transaction_id != selected:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            history = read_ledger_history(
+            history = read_whole_ledger_history(
                 LedgerHistoryQuery(transaction_id=selected),
                 bucket_id=bucket_id,
                 transaction_repository=ports.transaction_repository,

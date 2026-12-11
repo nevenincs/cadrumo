@@ -276,10 +276,10 @@ def test_history_events_are_typed_not_bare_dicts() -> None:
         "payload": {"source_command": "aeat app ledger add"},
     }
     result = LedgerHistoryResult.model_validate(
-        {"bucket_id": "default", "transaction_id": "a" * 64, "event_count": 1, "events": [event]},
+        {"bucket_id": "default", "transaction_id": "a" * 64, "items": [event], "next_cursor": None},
     )
-    assert isinstance(result.events[0], LedgerHistoryEventPayload)
-    assert result.events[0].payload == {"source_command": "aeat app ledger add"}
+    assert isinstance(result.items[0], LedgerHistoryEventPayload)
+    assert result.items[0].payload == {"source_command": "aeat app ledger add"}
     assert LedgerHistoryResult.model_validate_json(result.model_dump_json()) == result
 
 

@@ -44,7 +44,11 @@ import {
   statusWord,
 } from "../movements/movementWords";
 import type { ActionRequest } from "./ActionDialog";
-import type { AllPagesRead, PageItem } from "../useLedgerPages";
+import {
+  useLedgerPages,
+  type AllPagesRead,
+  type PageItem,
+} from "../useLedgerPages";
 import { ClassifySection } from "./ClassifySection";
 import { DetailsSection } from "./DetailsSection";
 import { DocumentsSection } from "./DocumentsSection";
@@ -174,12 +178,13 @@ export function MovementInspector({
   const prefix = isTransactionPrefix(id) ? { transaction_prefix: id } : null;
   const track = useLedgerRead(port, "ledger.track", prefix, key, true);
   const view = useLedgerRead(port, "ledger.view", prefix, key, true);
-  const history = useLedgerRead(
+  // The newest events first, a page at a time; older ones on request.
+  const history = useLedgerPages(
     port,
     "ledger.history.typed",
     prefix ? { ...prefix, include_split_siblings: true } : null,
     key,
-    true,
+    prefix !== null,
   );
   const tracked = track?.kind === "ready" ? track.result : null;
   const sealing = (tracked?.participated_in ?? []).filter(seals);
@@ -305,8 +310,8 @@ export function MovementInspector({
     </DropdownMenuItem>
   ));
   const cohort = useMemo(() => {
-    if (history?.kind !== "ready") return [];
-    return history.result.object_ids.filter((other) => {
+    if (history.page === null) return [];
+    return history.page.object_ids.filter((other) => {
       const state = byId.get(other)?.transaction.lifecycle_state;
       return state !== undefined && takesChanges(state);
     });
@@ -527,7 +532,7 @@ export function MovementInspector({
               view?.kind === "ready" &&
               view.result.latest_llm_rejection !== null
             }
-            history={history?.kind === "ready" ? history.result : null}
+            history={history.items}
             onFocusField={focusField}
             say={say}
           />,
