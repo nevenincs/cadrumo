@@ -334,11 +334,10 @@ def _window_start(
         filed = after[0].isoformat()
         position = ("", False, _DescendingKey(filed) if _date_descending(query) else filed, after[1])
         return bisect.bisect_right(ordered, position, key=key)
-    match query.after:
-        case (str() as transaction_id,):
-            for index, result in enumerate(ordered):
-                if result.transaction.transaction_id == transaction_id:
-                    return index + 1
+    if len(query.after) == 1:
+        for index, result in enumerate(ordered):
+            if result.transaction.transaction_id == query.after[0]:
+                return index + 1
     raise PageCursorRefusedError
 
 

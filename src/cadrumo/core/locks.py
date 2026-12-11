@@ -120,7 +120,7 @@ def _forget_gates_after_fork() -> None:
     _gates_guard = threading.Lock()
 
 
-if hasattr(os, "register_at_fork"):
+if sys.platform != "win32":
     os.register_at_fork(after_in_child=_forget_gates_after_fork)
 
 

@@ -298,7 +298,7 @@ def plan_batch_update(
         # An edit that gives a row a new identity is judged against whatever is
         # stored under it, so such a row joins the rows the plan is decided against.
         renamed = set(working.transactions) - set(opened.transactions)
-        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set()
+        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set[str]()
         if not taken:
             break
         named |= taken

@@ -177,9 +177,11 @@ def test_list_pages_join_into_the_whole_listing(_corpus_profile: NativeCliProfil
     while True:
         win = _list_payload(_corpus_profile, "--limit", "25", *(() if cursor is None else ("--cursor", cursor)))
         seen.extend(win["items"])
-        cursor = win["next_cursor"]
-        if cursor is None:
+        following = win["next_cursor"]
+        if following is None:
             break
+        assert isinstance(following, str)
+        cursor = following
         assert len(win["items"]) == 25
     assert seen == full["items"]
 

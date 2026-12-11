@@ -378,7 +378,7 @@ def _apply_bulk_classify_rows(
         # An edit that gives a row a new identity is judged against whatever is
         # stored under it, so such a row joins the rows the batch is decided against.
         renamed = set(working.transactions) - set(opened.transactions)
-        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set()
+        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set[str]()
         if not taken:
             break
         named |= taken
