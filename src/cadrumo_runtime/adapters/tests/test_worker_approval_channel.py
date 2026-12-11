@@ -49,7 +49,7 @@ from ...application.approval_binding import RuntimeApprovalBinding
 from ..worker_authorization import WorkerAuthorizationServer
 from .profile_worker_support import owner_id
 from .worker_approval_fixture import Seed
-from .worker_completion import wait_file, wait_process
+from .worker_completion import read_published, wait_process
 
 pytestmark = [
     pytest.mark.integration,
@@ -200,8 +200,7 @@ def test_held_commit_publication_reenters_owner_and_known_refusals_release(tmp_p
             directory=tmp_path,
             environment=os.environ.copy(),
         )
-        wait_file(tmp_path / "worker.pid", process)
-        worker_pid = int((tmp_path / "worker.pid").read_text(encoding="ascii"))
+        worker_pid = int(read_published(tmp_path / "worker.pid", process))
         assert worker_pid in scope.active_process_ids()
         authority = ApprovalAuthority(seed)
         server = WorkerAuthorizationServer(

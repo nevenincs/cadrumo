@@ -53,6 +53,7 @@ from cadrumo_runtime.contracts.worker_authorization import (
 )
 
 from ..profile_worker import ProfileWorkerProcess
+from .child_markers import published_bytes
 from .profile_worker_support import (
     PROFILE_INPUT,
     changed,
@@ -540,12 +541,11 @@ class _WindowsBrowserFixture:
 async def _windows_fixture_record[T: BaseModel](path: Path, model: type[T], owner: _WindowsBrowserFixture) -> T:
     deadline = time.monotonic() + HANG_GUARD_SECONDS
     failure = path.parent / "windows-worker-browser-failure.json"
-    while not path.exists():
+    while (encoded := published_bytes(path)) is None:
         assert not failure.exists(), "post-admission browser fixture reported failure"
         assert owner.process.returncode is None, "profile worker owner exited before its browser became ready"
         assert time.monotonic() < deadline, "post-admission browser fixture did not publish its record"
         await asyncio.sleep(0.05)
-    encoded = path.read_bytes()
     assert len(encoded) <= 4096
     return model.model_validate_json(encoded)
 

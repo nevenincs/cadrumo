@@ -15,9 +15,10 @@ def _ended(process_handle: int | None) -> bool:
     return win32event.WaitForSingleObject(process_handle, 0) == win32event.WAIT_OBJECT_0
 
 
-def _read(path: Path) -> str | None:
+def published_bytes(path: Path) -> bytes | None:
+    """Return what a child published at ``path``, or ``None`` while it has published nothing complete there."""
     try:
-        return path.read_text(encoding="ascii")
+        return path.read_bytes()
     except FileNotFoundError:
         return None
     except PermissionError:
@@ -34,13 +35,13 @@ def read_marker(path: Path, process_handle: int | None = None, timeout: float = 
     """
     deadline = time.monotonic() + timeout
     while True:
-        text = _read(path)
-        if text is not None:
-            return text
+        published = published_bytes(path)
+        if published is not None:
+            return published.decode("ascii")
         if _ended(process_handle):
             # Anything the child published before it ended is complete now.
-            text = _read(path)
-            assert text is not None, f"child ended before {path.name}"
-            return text
+            published = published_bytes(path)
+            assert published is not None, f"child ended before {path.name}"
+            return published.decode("ascii")
         assert time.monotonic() < deadline, f"no {path.name}"
         time.sleep(0.01)
