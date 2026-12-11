@@ -332,4 +332,4 @@ def test_history_accepts_the_id_positionally_like_view(
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)["result"]
     assert payload["transaction_id"] == txn
-    assert payload["event_count"] >= 1
+    assert len(payload["items"]) >= 1
