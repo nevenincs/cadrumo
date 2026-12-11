@@ -19,12 +19,14 @@ def adopt_active_profile_store() -> None:
     instead of presenting part of it, and nothing stored is lost.
     """
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+    from ..adapters.persistence.profile.justificante_capture_snapshots import adopt_justificante_lifecycle_routes
     from ..adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
 
     bucket_id = require_active_bucket_id()
     secure_object_repository_for_active_bucket().adopt_row_layout()
+    adopt_justificante_lifecycle_routes(secure_object_repository_for_active_bucket(), bucket_id)
     TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
     InvoiceCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
     LedgerEvidenceRepositoryAdapter(objects=secure_object_repository_for_active_bucket()).adopt_stored_layout(

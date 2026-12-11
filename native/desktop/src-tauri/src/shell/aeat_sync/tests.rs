@@ -2132,11 +2132,11 @@ fn the_outcome_table_reads_every_row_action_and_justificante_read() {
         Outcome::Unknown
     );
     assert_eq!(
-        table::succeeded("live.justificante.list", &json!({"count": 0})).0,
+        table::succeeded("live.justificante.list", &json!({"total": 0})).0,
         Outcome::NothingFound
     );
     assert_eq!(
-        table::succeeded("live.justificante.list", &json!({"count": 2})).0,
+        table::succeeded("live.justificante.list", &json!({"total": 2})).0,
         Outcome::Brought
     );
     assert_eq!(

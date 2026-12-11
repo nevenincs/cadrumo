@@ -40,11 +40,17 @@ class JustificanteShowRead:
     projection: JustificanteShowPublicResultV1
 
 
-def read_justificante_list_for_cli(ctx: typer.Context) -> JustificanteListRead:
-    """Read exact-profile local active justificante snapshot summaries."""
+def read_justificante_list_for_cli(
+    ctx: typer.Context, *, limit: int | None = None, cursor: str | None = None
+) -> JustificanteListRead:
+    """Read one page of exact-profile local active justificante snapshot summaries, newest first."""
     client = bound_profile_client(ctx)
     profile_id = client.profile_id
-    request = JustificanteListRequest(profile_id=profile_id)
+    request = (
+        JustificanteListRequest(profile_id=profile_id, cursor=cursor)
+        if limit is None
+        else JustificanteListRequest(profile_id=profile_id, limit=limit, cursor=cursor)
+    )
     completed = submit_profile_operation(
         client,
         profile_id,
@@ -54,9 +60,9 @@ def read_justificante_list_for_cli(ctx: typer.Context) -> JustificanteListRead:
     )
 
     def correlate(projection: JustificanteListPublicResultV1) -> None:
-        if projection.count != len(projection.rows):
-            raise ValueError("justificante list result does not match its rows")
-        for row in projection.rows:
+        if len(projection.items) > request.limit:
+            raise ValueError("justificante list result serves more rows than its page")
+        for row in projection.items:
             Modelo(row.modelo)
             if row.state != SnapshotLifecycleState.ACTIVE.value:
                 raise ValueError("justificante list result contains a non-active capture")

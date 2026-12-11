@@ -163,3 +163,54 @@ def install_namespace_row_counts(connection: Connection) -> None:
     )
     for _name, ddl in NAMESPACE_ROW_COUNT_TRIGGERS:
         connection.execute(text(ddl))
+
+
+ROUTE_ROW_COUNT_TRIGGERS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "tr_secure_object_route_count_insert",
+        "CREATE TRIGGER tr_secure_object_route_count_insert AFTER INSERT ON secure_object_route BEGIN "
+        "INSERT INTO secure_route_row_count (namespace, lookup_key, row_count) "
+        "VALUES (NEW.namespace, NEW.lookup_key, 1) "
+        "ON CONFLICT (namespace, lookup_key) DO UPDATE SET row_count = row_count + 1; END",
+    ),
+    (
+        "tr_secure_object_route_count_delete",
+        "CREATE TRIGGER tr_secure_object_route_count_delete AFTER DELETE ON secure_object_route BEGIN "
+        "UPDATE secure_route_row_count SET row_count = row_count - 1 "
+        "WHERE namespace = OLD.namespace AND lookup_key = OLD.lookup_key; END",
+    ),
+)
+"""The triggers that keep ``secure_route_row_count`` in the transaction of every route change.
+
+A route is only inserted and deleted, never updated in place.
+"""
+
+
+def route_row_count_triggers_installed(connection: Connection) -> bool:
+    """Return whether every route-count trigger is installed, so the counts are maintained."""
+    installed = connection.execute(
+        text("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'secure_object_route'"),
+    ).scalars()
+    return {name for name, _ddl in ROUTE_ROW_COUNT_TRIGGERS} <= set(installed)
+
+
+def install_route_row_counts(connection: Connection) -> None:
+    """Count the objects each lookup finds and install the triggers that keep the counts, in the caller's transaction.
+
+    The caller holds the write reservation, so no route changes between the
+    count and the triggers. A database whose triggers are all installed is
+    left as it is; one holding only some of them is counted again.
+    """
+    if route_row_count_triggers_installed(connection):
+        return
+    connection.execute(text("DROP TRIGGER IF EXISTS tr_secure_object_route_count_insert"))
+    connection.execute(text("DROP TRIGGER IF EXISTS tr_secure_object_route_count_delete"))
+    connection.execute(text("DELETE FROM secure_route_row_count"))
+    connection.execute(
+        text(
+            "INSERT INTO secure_route_row_count (namespace, lookup_key, row_count) "
+            "SELECT namespace, lookup_key, COUNT(*) FROM secure_object_route GROUP BY namespace, lookup_key",
+        ),
+    )
+    for _name, ddl in ROUTE_ROW_COUNT_TRIGGERS:
+        connection.execute(text(ddl))

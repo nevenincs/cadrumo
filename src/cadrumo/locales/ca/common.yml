@@ -10788,6 +10788,15 @@ operation:
         list:
           description: Llista els justificants de presentació desats aquí.
           name: Justificants de presentació
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  els justificants que hi van després. Omet-lo per començar pel justificant
+                  més recent.
+              PageLimit:
+                summary: Quants justificants actius retornar com a màxim, d'1 a 500.
+                  Si no ho indiques, es retornen 50.
         show:
           description: Mostra un justificant de presentació desat.
           name: Veure un justificant de presentació

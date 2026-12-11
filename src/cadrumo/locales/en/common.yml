@@ -10439,6 +10439,14 @@ operation:
         list:
           description: List the filing receipts stored here.
           name: Filing receipts
+          request:
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the receipts
+                  after it. Leave it out to start from the newest receipt.
+              PageLimit:
+                summary: How many active justificante receipts to return at most,
+                  from 1 to 500. Without it, 50 are returned.
         show:
           description: Show one stored filing receipt.
           name: View a filing receipt

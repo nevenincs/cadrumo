@@ -260,6 +260,30 @@ class SecureSnapshotRepository[TPayload: BaseModel]:
             )
         )
 
+    def page_routed_snapshots(
+        self, lookup_key: str, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, TPayload], ...]:
+        """Return at most ``limit`` snapshots ``lookup_key`` finds, newest route first, each with its route id.
+
+        Only the page's rows are read, so snapshots the lookup does not find
+        cost nothing. Each row is checked as :meth:`list_snapshots` checks it.
+        """
+        return tuple(
+            (route_id, self._checked_snapshot(record))
+            for route_id, record in self._objects.page_routed_records(
+                self._namespace_definition.namespace,
+                lookup_key,
+                before_route_id=before_route_id,
+                limit=limit,
+                expected_class=self._namespace_definition.sensitivity,
+                max_supported_version=self._namespace_definition.schema_version,
+            )
+        )
+
+    def routed_snapshot_count(self, lookup_key: str) -> int | None:
+        """Return how many snapshots ``lookup_key`` finds, from a maintained count, or ``None`` while none is kept."""
+        return self._objects.routed_row_count(self._namespace_definition.namespace, lookup_key)
+
     def snapshot_count(self) -> int | None:
         """Return how many snapshots are stored, from the store's maintained count, or ``None`` while it keeps none."""
         return self._objects.namespace_row_count(self._namespace_definition.namespace)

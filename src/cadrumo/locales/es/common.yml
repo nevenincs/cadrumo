@@ -10852,6 +10852,15 @@ operation:
         list:
           description: Lista los justificantes de presentación guardados aquí.
           name: Justificantes de presentación
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que ha devuelto la página anterior, para leer los
+                  justificantes que vienen después. Omítelo para empezar por el justificante
+                  más reciente.
+              PageLimit:
+                summary: Cuántos justificantes activos devolver como máximo, de 1
+                  a 500. Si no lo indicas, se devuelven 50.
         show:
           description: Muestra un justificante de presentación guardado.
           name: Ver un justificante de presentación

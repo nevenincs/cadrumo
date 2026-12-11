@@ -142,21 +142,37 @@ def _emit_capture(ctx: typer.Context, persisted: JustificanteImportPublicResultV
         emit_envelope(ctx, command="app.live.justificante.import", result=summary, lines=lines)
 
 
-def justificante_list(ctx: typer.Context) -> None:
-    """List the active receipt summaries returned by the registered profile read.
+def justificante_list(
+    ctx: typer.Context, limit: int | None = None, cursor: str | None = None, all_rows: bool = False
+) -> None:
+    """List the active receipt summaries returned by the registered profile read, newest first.
 
-    Rows are projected into the existing :class:`JustificanteListResult` envelope.
+    The read serves one page; ``--all`` follows its cursors. Rows are projected
+    into the :class:`JustificanteListResult` envelope.
     """
+    from ...application.live.justificante_read_operation import JustificanteListPublicResultV1
     from ...application.live.snapshot_base import SnapshotLifecycleState
     from .app_live_justificante_results import JustificanteListResult, JustificanteSnapshotSummaryPayload
     from .operation_justificante_read import read_justificante_list_for_cli
+    from .page_options import page_more_line, read_cli_page
 
-    projection = read_justificante_list_for_cli(ctx).projection
-    bucket_id = projection.bucket_id
+    totals: list[int] = []
+    bucket_ids: set[str] = set()
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> JustificanteListPublicResultV1:
+        projection = read_justificante_list_for_cli(ctx, limit=page_limit, cursor=page_cursor).projection
+        bucket_ids.add(projection.bucket_id)
+        totals.append(projection.total)
+        return projection
+
+    rows, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    (bucket_id,) = bucket_ids
+    total = totals[-1]
     result = JustificanteListResult(
         bucket_id=bucket_id,
-        count=projection.count,
-        rows=[
+        next_cursor=next_cursor,
+        total=total,
+        items=[
             JustificanteSnapshotSummaryPayload(
                 snapshot_id=row.snapshot_id,
                 modelo=Modelo(row.modelo),
@@ -166,12 +182,15 @@ def justificante_list(ctx: typer.Context) -> None:
                 state=SnapshotLifecycleState(row.state),
                 captured_at=row.captured_at,
             )
-            for row in projection.rows
+            for row in rows
         ],
     )
-    lines = [f"bucket\t{bucket_id}", f"count\t{projection.count}"]
-    for row in projection.rows:
+    lines = [f"bucket\t{bucket_id}", f"total\t{total}"]
+    for row in rows:
         lines.append(f"{row.snapshot_id}\t{row.modelo}\t{row.filing_year}\t{row.period}\t{row.captured_at.isoformat()}")
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     emit_envelope(ctx, command="app.live.justificante.list", result=result, lines=lines)
 
 

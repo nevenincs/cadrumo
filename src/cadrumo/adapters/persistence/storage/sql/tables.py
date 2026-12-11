@@ -113,6 +113,16 @@ Columns:
   it lets an add ask "is this provider id stored" as one index probe.
 """
 
+SECURE_OBJECT_ROUTE_LOOKUP_INDEX = "ix_secure_object_route_lookup"
+"""The index a lookup's routes are found and paged by.
+
+SQLite ends every index with the row id, which is the route's ``id``, so this
+index holds one lookup's routes in id order: a page of the objects one lookup
+finds, newest route first, is one search of it with no sort. An object keeps a
+route it is written with again, so a page cursor naming a route id stays valid
+while others write.
+"""
+
 secure_object_route_table = Table(
     "secure_object_route",
     metadata,
@@ -121,7 +131,7 @@ secure_object_route_table = Table(
     Column("object_key", HashedLookup(), nullable=False),
     Column("lookup_key", HashedLookup(), nullable=False),
     Column("value", String(128), nullable=False),
-    Index("ix_secure_object_route_lookup", "namespace", "lookup_key"),
+    Index(SECURE_OBJECT_ROUTE_LOOKUP_INDEX, "namespace", "lookup_key"),
     Index("ix_secure_object_route_object", "namespace", "object_key"),
 )
 """The keyed lookups stored objects are found by.
@@ -241,6 +251,22 @@ delete and change of namespace, whatever path writes the row, so a total is
 one keyed read. The triggers and the counts they start from are installed
 together when a profile's store is adopted; until then a namespace has no
 maintained count. The counter carries no content.
+"""
+
+secure_route_row_count_table = Table(
+    "secure_route_row_count",
+    metadata,
+    Column("namespace", String(255), primary_key=True),
+    Column("lookup_key", HashedLookup(), primary_key=True),
+    Column("row_count", Integer, nullable=False),
+)
+"""How many objects of a namespace each keyed lookup finds.
+
+Triggers on ``secure_object_route`` keep it in the transaction of every route
+insert and delete, so the number of objects a lookup finds is one keyed read.
+``lookup_key`` is the same keyed digest the route holds. The triggers and the
+counts they start from are installed together when a profile's store is
+adopted; until then no lookup has a maintained count.
 """
 
 SECURE_OBJECTS_NAMESPACE_ROW_INDEX = "ix_secure_objects_namespace_id"

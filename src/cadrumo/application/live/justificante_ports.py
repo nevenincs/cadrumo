@@ -69,6 +69,14 @@ class JustificanteSnapshotPersistencePort(Protocol):
         """Persist one capture snapshot through the encrypted store."""
         ...
 
+    def page_active(self, *, before_route_id: int | None, limit: int) -> Sequence[tuple[int, object]]:
+        """Return at most ``limit`` active snapshots before a route id, newest first, each with its route id."""
+        ...
+
+    def active_count(self) -> int:
+        """Return how many active snapshots are stored, from a maintained count."""
+        ...
+
 
 class JustificanteMetadataPort(Protocol):
     """Durable metadata registration for a parsed receipt."""

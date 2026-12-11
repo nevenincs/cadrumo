@@ -10744,6 +10744,15 @@ operation:
         list:
           description: Listázza az itt tárolt beadási igazolásokat.
           name: Beadási igazolások
+          request:
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő igazolásokat olvashatod. Hagyd el, ha a legújabb igazolástól
+                  szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány aktív igazolást adjon vissza, 1 és 500 között.
+                  Ha nem adod meg, 50 igazolást kapsz.
         show:
           description: Megmutat egy tárolt beadási igazolást.
           name: Beadási igazolás megtekintése

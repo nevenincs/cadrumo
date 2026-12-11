@@ -23,12 +23,15 @@ from ..adapters.outbound.aeat.verify.contract import (
 from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ..adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ..adapters.persistence.profile.justificante import JustificanteRepository
-from ..adapters.persistence.profile.justificante_capture_snapshots import justificante_capture_snapshot_repository
+from ..adapters.persistence.profile.justificante_capture_snapshots import (
+    active_justificante_capture_count,
+    justificante_capture_snapshot_repository,
+    justificante_capture_write,
+    page_active_justificante_captures,
+)
 from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
-from ..adapters.persistence.storage.envelope.contract import Envelope
 from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-from ..adapters.persistence.storage.secure_object_namespaces import LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE
 from ..application.auth.certificate_secret_backend import CertificateSecretBackendFactory
 from ..application.auth.operator_scope_ports import OperatorScopePorts
 from ..application.auth.session_types import AeatSession
@@ -39,7 +42,6 @@ from ..application.live.justificante import (
     JustificanteCaptureSnapshot,
     JustificanteCaptureSnapshotRepository,
     JustificanteCaptureSnapshotService,
-    justificante_capture_snapshot_object_key,
 )
 from ..application.live.justificante_ports import (
     CapturedJustificante,
@@ -53,7 +55,6 @@ from ..application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ..core.bucket_pointer import require_active_bucket_id
 from ..core.config import Settings
 from ..core.errors.hierarchy import InternalInvariantError
-from ..core.external_constants import UTF_8_ENCODING
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.justificante.schema import Justificante
 
@@ -82,20 +83,17 @@ class _SnapshotPersistence:
 
     def save(self, snapshot: object) -> None:
         typed_snapshot = cast(JustificanteCaptureSnapshot, snapshot)
-        envelope = Envelope[JustificanteCaptureSnapshot](
-            schema_version=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.schema_version,
-            written_at=typed_snapshot.captured_at,
-            classification=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.sensitivity,
-            payload=typed_snapshot,
+        self._objects.save_many((justificante_capture_write(self._bucket_id, typed_snapshot),))
+
+    def page_active(
+        self, *, before_route_id: int | None, limit: int
+    ) -> Sequence[tuple[int, JustificanteCaptureSnapshot]]:
+        return page_active_justificante_captures(
+            self._objects, self._bucket_id, before_route_id=before_route_id, limit=limit
         )
-        self._objects.save(
-            namespace=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.namespace,
-            object_key=justificante_capture_snapshot_object_key(self._bucket_id, typed_snapshot.snapshot_id),
-            classification=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.sensitivity,
-            schema_version=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.schema_version,
-            written_at=envelope.written_at,
-            payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
-        )
+
+    def active_count(self) -> int:
+        return active_justificante_capture_count(self._objects, self._bucket_id)
 
 
 class _JustificanteMetadata:

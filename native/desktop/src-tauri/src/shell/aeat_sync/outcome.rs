@@ -215,7 +215,7 @@ pub(crate) fn succeeded(definition: &str, document: &Value) -> (Outcome, Counts)
                 _ => unknown,
             }
         }
-        "live.justificante.list" => match count(&document["count"]) {
+        "live.justificante.list" => match count(&document["total"]) {
             Some(rows) => (found(rows > 0), Counts::default()),
             None => unknown,
         },

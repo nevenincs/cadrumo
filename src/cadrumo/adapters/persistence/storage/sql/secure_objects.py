@@ -53,8 +53,10 @@ from .secure_object_row_codec import (
 )
 from .secure_object_schema import (
     install_namespace_row_counts,
+    install_route_row_counts,
     namespace_row_count_triggers_installed,
     parse_revision_ancestor_ids,
+    route_row_count_triggers_installed,
 )
 from .secure_object_writes import (
     OBJECT_KEY_SELECT_CHUNK,
@@ -68,7 +70,9 @@ from .tables import (
     SECURE_OBJECTS_NAMESPACE_ROW_INDEX,
     secure_namespace_generation_table,
     secure_namespace_row_count_table,
+    secure_object_route_table,
     secure_objects_table,
+    secure_route_row_count_table,
 )
 
 __all__ = ["SecureObjectUnreadable"]
@@ -116,6 +120,7 @@ _ENGINES_WITH_TABLES: WeakSet[Engine] = WeakSet()
 
 
 _ENGINES_WITH_ROW_COUNTS: WeakSet[Engine] = WeakSet()
+_ENGINES_WITH_ROUTE_COUNTS: WeakSet[Engine] = WeakSet()
 """The engines whose store this process has seen keep maintained row counts."""
 
 
@@ -131,6 +136,7 @@ def _ensure_tables(engine: Engine) -> None:
     # Every row write advances its namespace counter, so the two tables exist together.
     secure_namespace_generation_table.create(engine, checkfirst=True)
     secure_namespace_row_count_table.create(engine, checkfirst=True)
+    secure_route_row_count_table.create(engine, checkfirst=True)
     _ENGINES_WITH_TABLES.add(engine)
 
 
@@ -906,6 +912,110 @@ class SecureObjectRepository(SecureObjectWriteOperations):
             records.append((row_id, item))
         return tuple(records)
 
+    def page_routed_records(
+        self,
+        namespace: str,
+        lookup_key: str,
+        *,
+        before_route_id: int | None,
+        limit: int,
+        expected_class: SensitivityClass,
+        max_supported_version: int,
+    ) -> tuple[tuple[int, SecureObjectRecord], ...]:
+        """Return at most ``limit`` rows of ``namespace`` that ``lookup_key`` finds, newest route first, with route ids.
+
+        The rows are those whose route was stored before ``before_route_id``,
+        or the newest when it is ``None``. A row keeps a route it is written
+        with again, so a caller that pages by the route id of the last row it
+        was served never meets a row twice. The query reads the lookup's routes
+        from their index and only the rows returned, so its cost depends on the
+        page size alone, never on how many rows the namespace holds that the
+        lookup does not find. Like :meth:`page_records` it is fail-closed.
+
+        Raises:
+            StorageValidationError: ``limit`` is less than 1.
+            SecureObjectUnreadableError: A row of the page cannot be read.
+        """
+        if limit < 1:
+            raise StorageValidationError(
+                context={"batch_size": limit},
+                translated_message="errors.integrity.integrity_storage_secure_object_batch_size",
+            )
+        self._check_session_freshness(namespace)
+        namespace_definition = self._enforce_registered_read_policy(
+            namespace=namespace,
+            expected_class=expected_class,
+        )
+        call_keys = SecureObjectCallKeys()
+        statement = text(
+            "SELECT o.id, o.object_key, o.classification, o.schema_version, "
+            "o.written_at, o.payload, o.revision_id, o.previous_revision_id, "
+            "o.payload_hash, o.ciphertext_hash, o.previous_payload_hash, r.id AS route_id "
+            "FROM secure_object_route AS r JOIN secure_objects AS o "
+            "ON o.namespace = r.namespace AND o.object_key = r.object_key "
+            "WHERE r.namespace = :namespace AND r.lookup_key = :lookup_key AND r.id < :before_route_id "
+            "ORDER BY r.id DESC LIMIT :limit",
+        ).bindparams(
+            bindparam("namespace", value=namespace),
+            bindparam("lookup_key", value=lookup_key, type_=secure_object_route_table.c.lookup_key.type),
+            bindparam("before_route_id", value=_ROW_ID_CEILING if before_route_id is None else before_route_id),
+            bindparam("limit", value=limit),
+        )
+        with session_scope(self._engine) as session:
+            rows = session.execute(
+                statement.columns(
+                    id=secure_objects_table.c.id.type,
+                    object_key=secure_objects_table.c.object_key.type,
+                    classification=secure_objects_table.c.classification.type,
+                    schema_version=secure_objects_table.c.schema_version.type,
+                    written_at=secure_objects_table.c.written_at.type,
+                ),
+            ).all()
+            payload_key = call_keys.payload_key
+            items = tuple(
+                (
+                    int(row[11]),
+                    self._list_item_from_raw_row(
+                        row,
+                        namespace=namespace,
+                        expected_class=expected_class,
+                        max_supported_version=max_supported_version,
+                        namespace_definition=namespace_definition,
+                        payload_key=payload_key,
+                    ),
+                )
+                for row in rows
+            )
+        del payload_key
+        self._require_call_session_current(namespace, call_keys)
+        del call_keys
+        records: list[tuple[int, SecureObjectRecord]] = []
+        for route_id, item in items:
+            if not isinstance(item, SecureObjectRecord):
+                raise SecureObjectUnreadableError(namespace, item.row_id)
+            records.append((route_id, item))
+        return tuple(records)
+
+    def routed_row_count(self, namespace: str, lookup_key: str) -> int | None:
+        """Return how many rows of ``namespace`` ``lookup_key`` finds, or ``None`` while the store keeps no count.
+
+        One keyed read of the counter the route triggers keep in the
+        transaction of every route change; a store not yet adopted keeps none.
+        """
+        self._check_session_freshness(namespace)
+        with session_scope(self._engine) as session:
+            if self._engine not in _ENGINES_WITH_ROUTE_COUNTS:
+                if not route_row_count_triggers_installed(session):
+                    return None
+                _ENGINES_WITH_ROUTE_COUNTS.add(self._engine)
+            counted = session.execute(
+                select(secure_route_row_count_table.c.row_count).where(
+                    secure_route_row_count_table.c.namespace == namespace,
+                    secure_route_row_count_table.c.lookup_key == lookup_key,
+                )
+            ).scalar_one_or_none()
+        return 0 if counted is None else int(counted)
+
     def namespace_row_count(self, namespace: str) -> int | None:
         """Return how many rows ``namespace`` stores, or ``None`` while its store keeps no count.
 
@@ -927,7 +1037,9 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         return 0 if counted is None else int(counted)
 
     def adopt_row_layout(self) -> None:
-        """Give a store its row index and its maintained row counts; a store holding both costs two probes.
+        """Give a store its row index and its maintained row and route counts.
+
+        A store already holding them costs a few probes.
 
         The counts and the triggers that keep them are installed in one
         transaction holding the write reservation, so no row is written
@@ -937,8 +1049,10 @@ class SecureObjectRepository(SecureObjectWriteOperations):
             index for index in secure_objects_table.indexes if index.name == SECURE_OBJECTS_NAMESPACE_ROW_INDEX
         )
         index.create(self._engine, checkfirst=True)
+        secure_route_row_count_table.create(self._engine, checkfirst=True)
         with session_scope(self._engine, serializable=True) as session:
             install_namespace_row_counts(session)
+            install_route_row_counts(session)
 
     def migrate_targets_atomically(
         self,

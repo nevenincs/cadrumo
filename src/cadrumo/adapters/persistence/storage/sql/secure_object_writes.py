@@ -25,6 +25,7 @@ from .....core.secure_object_write import (
 )
 from .....core.time.utc import validate_utc_aware
 from ..crypto.encrypted_columns import (
+    HashedLookup,
     encrypt_secure_object_payload,
     secure_object_key_digest,
     secure_object_payload_aad,
@@ -119,24 +120,50 @@ def replace_routes_of_objects(
     """Make each object's routes its keyed lookups, in statements that do not grow with the objects.
 
     ``routes_by_object`` maps ``(namespace, object key digest)`` to the routes
-    that object is found by from now on. The earlier routes of all of them are
-    removed a slice of keys at a time and the new ones inserted together.
+    that object is found by from now on. A route an object no longer has is
+    removed and a new one inserted, a slice of keys at a time; a route it keeps
+    stays as stored, with its id, so a page of the objects one lookup finds
+    keeps its order while they are rewritten.
     """
+    wanted: dict[tuple[str, bytes], set[tuple[bytes, str]]] = {
+        target: {(HashedLookup.compute(route.lookup_key), route.value) for route in routes}
+        for target, routes in routes_by_object.items()
+    }
     by_namespace: dict[str, list[bytes]] = {}
     for namespace, object_key_digest in routes_by_object:
         by_namespace.setdefault(namespace, []).append(object_key_digest)
+    dropped: list[int] = []
+    kept: dict[tuple[str, bytes], set[tuple[bytes, str]]] = {target: set() for target in routes_by_object}
     for namespace, digests in by_namespace.items():
         for start in range(0, len(digests), _ROUTE_KEY_CHUNK):
-            session.execute(
-                delete(secure_object_route_table).where(
+            stored = session.execute(
+                select(
+                    secure_object_route_table.c.id,
+                    secure_object_route_table.c.object_key,
+                    secure_object_route_table.c.lookup_key,
+                    secure_object_route_table.c.value,
+                ).where(
                     secure_object_route_table.c.namespace == namespace,
                     secure_object_route_table.c.object_key.in_(digests[start : start + _ROUTE_KEY_CHUNK]),
                 )
             )
+            for route_id, object_key, lookup_key, value in stored:
+                target = (namespace, bytes(object_key))
+                route = (bytes(lookup_key), value)
+                if route in wanted[target] and route not in kept[target]:
+                    kept[target].add(route)
+                else:
+                    dropped.append(route_id)
+    for start in range(0, len(dropped), _ROUTE_KEY_CHUNK):
+        session.execute(
+            delete(secure_object_route_table).where(
+                secure_object_route_table.c.id.in_(dropped[start : start + _ROUTE_KEY_CHUNK])
+            )
+        )
     rows = [
-        {"namespace": namespace, "object_key": object_key_digest, "lookup_key": route.lookup_key, "value": route.value}
-        for (namespace, object_key_digest), routes in routes_by_object.items()
-        for route in routes
+        {"namespace": namespace, "object_key": object_key_digest, "lookup_key": lookup_key, "value": value}
+        for (namespace, object_key_digest), routes in wanted.items()
+        for lookup_key, value in sorted(routes - kept[(namespace, object_key_digest)])
     ]
     if rows:
         session.execute(insert(secure_object_route_table), rows)
@@ -149,26 +176,12 @@ def replace_object_routes(
     object_key_digest: bytes,
     routes: Sequence[SecureObjectRoute],
 ) -> None:
-    """Make ``routes`` the keyed lookups of one stored object, inside the caller's transaction."""
-    session.execute(
-        delete(secure_object_route_table).where(
-            secure_object_route_table.c.namespace == namespace,
-            secure_object_route_table.c.object_key == object_key_digest,
-        )
-    )
-    if routes:
-        session.execute(
-            insert(secure_object_route_table),
-            [
-                {
-                    "namespace": namespace,
-                    "object_key": object_key_digest,
-                    "lookup_key": route.lookup_key,
-                    "value": route.value,
-                }
-                for route in routes
-            ],
-        )
+    """Make ``routes`` the keyed lookups of one stored object, inside the caller's transaction.
+
+    A route the object keeps stays as stored, with its id; see
+    :func:`replace_routes_of_objects`.
+    """
+    replace_routes_of_objects(session, {(namespace, object_key_digest): routes})
 
 
 class RowcountResult(Protocol):

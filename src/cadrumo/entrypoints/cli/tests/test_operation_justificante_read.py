@@ -54,7 +54,7 @@ def _summary(snapshot_id: str = _SNAPSHOT_ID) -> JustificanteSnapshotSummaryPubl
 
 
 def _list_projection(*, bucket_id: UUID = _PROFILE) -> JustificanteListPublicResultV1:
-    return JustificanteListPublicResultV1(bucket_id=str(bucket_id), count=1, rows=(_summary(),))
+    return JustificanteListPublicResultV1(bucket_id=str(bucket_id), items=(_summary(),), next_cursor=None, total=1)
 
 
 def _show_projection(*, bucket_id: UUID = _PROFILE, snapshot_id: str = _SNAPSHOT_ID) -> JustificanteShowPublicResultV1:
@@ -154,7 +154,7 @@ def test_handlers_keep_existing_json_and_text_fields(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(
         bridge,
         "read_justificante_list_for_cli",
-        lambda _ctx: bridge.JustificanteListRead(_completion(listed_projection), listed_projection),
+        lambda _ctx, *, limit, cursor: bridge.JustificanteListRead(_completion(listed_projection), listed_projection),
     )
     monkeypatch.setattr(
         bridge,
@@ -173,11 +173,11 @@ def test_handlers_keep_existing_json_and_text_fields(monkeypatch: pytest.MonkeyP
     listed, list_lines = emitted["app.live.justificante.list"]
     assert isinstance(listed, JustificanteListResult)
     assert listed.bucket_id == str(_PROFILE)
-    assert listed.count == 1
-    assert listed.rows[0].period == "1T"
+    assert (listed.total, listed.next_cursor) == (1, None)
+    assert listed.items[0].period == "1T"
     assert list_lines == [
         f"bucket\t{_PROFILE}",
-        "count\t1",
+        "total\t1",
         f"{_SNAPSHOT_ID}\t130\t2026\t1T\t{_CAPTURED_AT.isoformat()}",
     ]
 
