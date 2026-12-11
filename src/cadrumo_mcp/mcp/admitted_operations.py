@@ -691,10 +691,6 @@ def _observation_reply(client: FrontendClient, args: dict[str, Any], deadline: f
     )
 
 
-def _observe(client: FrontendClient, _binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
-    return {"outcome": "reply", "reply": public_value(_observation_reply(client, args, deadline))}
-
-
 def _refused_with_detail(reply: object) -> str | None:
     """Name the operation an observation shows refused with a refusal document its contract declares.
 
