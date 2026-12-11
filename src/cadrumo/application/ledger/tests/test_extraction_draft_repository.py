@@ -3,29 +3,48 @@
 from __future__ import annotations
 
 from contextvars import Context
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import pytest
 
 from ....core.config import load_settings
 from ....core.errors.hierarchy import InternalInvariantError
 from ..extraction_draft_repository import (
+    ExtractionDraftRepositoryProtocol,
     bind_extraction_draft_repository_factory,
     extraction_draft_repository,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
+
     from ....core.config import Settings
-    from ..extraction_draft_store import ExtractionDraftDocument
+    from ..extraction_draft_store import StoredExtractionDraft
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-class _Repository:
-    def load(self, identifier: str) -> ExtractionDraftDocument | None:
-        return None
+class _Repository(ExtractionDraftRepositoryProtocol):
+    """A binding fixture: composition hands it out, and no test reads or writes through it."""
 
-    def save(self, payload: ExtractionDraftDocument) -> None:
+    @override
+    def get(self, evidence_reference: str) -> StoredExtractionDraft | None:
+        raise AssertionError("binding fixtures do not read records")
+
+    @override
+    def get_many(self, evidence_references: Collection[str]) -> Mapping[str, StoredExtractionDraft]:
+        raise AssertionError("binding fixtures do not read records")
+
+    @override
+    def page(self, *, before_row_id: int | None, limit: int) -> tuple[tuple[int, StoredExtractionDraft], ...]:
+        raise AssertionError("binding fixtures do not read records")
+
+    @override
+    def load_all(self) -> tuple[StoredExtractionDraft, ...]:
+        raise AssertionError("binding fixtures do not read records")
+
+    @override
+    def put(self, draft: StoredExtractionDraft) -> None:
         raise AssertionError("binding fixtures do not persist records")
 
 

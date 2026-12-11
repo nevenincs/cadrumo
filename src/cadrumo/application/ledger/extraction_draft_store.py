@@ -43,8 +43,6 @@ __all__ = [
     "ExtractionDraftDocument",
     "StoredExtractionDraft",
     "StoredStructuredInvoiceClass",
-    "extraction_draft_object_key",
-    "load_extraction_drafts",
     "read_extraction_draft",
     "write_extraction_draft",
 ]
@@ -140,23 +138,12 @@ class StoredExtractionDraft(BaseModel):
 
 
 class ExtractionDraftDocument(BaseModel):
-    """One bucket's pending extraction drafts."""
+    """One bucket's drafts as one document, as a store written before drafts had their own rows holds them."""
 
     model_config = STRICT_FROZEN_CONFIG
 
     bucket_id: BucketId
     drafts: tuple[StoredExtractionDraft, ...] = ()
-
-
-def extraction_draft_object_key(document: ExtractionDraftDocument) -> str:
-    """Return the canonical natural object key for one draft document."""
-    return document.bucket_id
-
-
-def load_extraction_drafts(bucket_id: str, settings: Settings) -> ExtractionDraftDocument:
-    """Load a bucket's pending drafts, or an empty document when none exist."""
-    document = extraction_draft_repository.extraction_draft_repository(bucket_id, settings).load(bucket_id)
-    return document if document is not None else ExtractionDraftDocument(bucket_id=bucket_id)
 
 
 def read_extraction_draft(
@@ -165,9 +152,8 @@ def read_extraction_draft(
     evidence_reference: str,
     settings: Settings,
 ) -> StoredExtractionDraft | None:
-    """Return the pending draft for this evidence reference, or ``None``."""
-    document = load_extraction_drafts(bucket_id, settings)
-    return next((row for row in document.drafts if row.evidence_reference == evidence_reference), None)
+    """Return the pending draft for this evidence reference, read by its key, or ``None``."""
+    return extraction_draft_repository.extraction_draft_repository(bucket_id, settings).get(evidence_reference)
 
 
 def write_extraction_draft(
@@ -179,7 +165,7 @@ def write_extraction_draft(
     settings: Settings,
     read_transports: tuple[str, ...] = (),
     declared_kind: InvoiceKind | None = None,
-) -> ExtractionDraftDocument:
+) -> StoredExtractionDraft:
     """Persist a draft through the core's encrypted repository.
 
     Replaces any pending draft for the same evidence reference. Two drafts for
@@ -203,29 +189,19 @@ def write_extraction_draft(
     """
     fallback = draft.label_reading_fallback
     structured_class = draft.facturae_invoice_class
-    document = load_extraction_drafts(bucket_id, settings)
-    retained = tuple(row for row in document.drafts if row.evidence_reference != evidence_reference)
-    updated = ExtractionDraftDocument(
-        bucket_id=bucket_id,
-        drafts=(
-            *retained,
-            StoredExtractionDraft(
-                evidence_reference=evidence_reference,
-                draft=draft if fallback is None else draft.with_label_reading_fallback(None),
-                extractor=extractor,
-                read_transports=read_transports,
-                drafted_at=now(),
-                label_reading_fallback=fallback,
-                structured_invoice_class=(
-                    None
-                    if structured_class is None
-                    else StoredStructuredInvoiceClass(
-                        source_code=structured_class.source_code, kind=structured_class.kind
-                    )
-                ),
-                declared_kind=declared_kind,
-            ),
+    stored = StoredExtractionDraft(
+        evidence_reference=evidence_reference,
+        draft=draft if fallback is None else draft.with_label_reading_fallback(None),
+        extractor=extractor,
+        read_transports=read_transports,
+        drafted_at=now(),
+        label_reading_fallback=fallback,
+        structured_invoice_class=(
+            None
+            if structured_class is None
+            else StoredStructuredInvoiceClass(source_code=structured_class.source_code, kind=structured_class.kind)
         ),
+        declared_kind=declared_kind,
     )
-    extraction_draft_repository.extraction_draft_repository(bucket_id, settings).save(updated)
-    return updated
+    extraction_draft_repository.extraction_draft_repository(bucket_id, settings).put(stored)
+    return stored

@@ -64,9 +64,9 @@ def test_dispatch_is_persisted_and_attributed_to_the_operator(
         ),
     )
     assert projection.dispatch_member_state == (None if stated is None else str(stated))
-    record = confirmation_record_repository(BUCKET_ID, isolated_settings).load(BUCKET_ID)
-    assert record is not None
-    confirmation = next(item for item in record.records if item.confirmation_id == result.confirmation_id)
+    assert result.confirmation_id is not None
+    confirmation = confirmation_record_repository(BUCKET_ID, isolated_settings).get(result.confirmation_id)
+    assert confirmation is not None
     assertions = [assertion for assertion in confirmation.assertions if assertion.field == "dispatch_member_state"]
     if stated is None:
         assert assertions == []

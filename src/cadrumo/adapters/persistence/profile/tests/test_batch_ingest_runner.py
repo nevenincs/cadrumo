@@ -36,7 +36,7 @@ from cadrumo.application.ledger import tests as ledger_application_tests
 from cadrumo.application.ledger.batch_ingest import BatchItemResult, BatchRunResult, run_evidence_batch
 from cadrumo.application.ledger.evidence import PurchaseInvoiceEvidenceService
 from cadrumo.application.ledger.evidence_ports import LedgerEvidencePorts
-from cadrumo.application.ledger.extraction_draft_store import load_extraction_drafts
+from cadrumo.application.ledger.extraction_draft_repository import extraction_draft_repository
 from cadrumo.application.ledger.invoice_draft_extraction_ports import InvoiceDraftExtractionPorts
 from cadrumo.application.ledger.invoice_extraction_authority import default_invoice_extraction_period
 from cadrumo.application.ledger.preconditions import LedgerPreconditionCondition
@@ -227,7 +227,7 @@ def test_the_good_document_is_actually_persisted_not_merely_reported(
     """
     _run(runtime_profile, batch_dir)
 
-    drafts = load_extraction_drafts(_BUCKET_ID, runtime_profile.settings).drafts
+    drafts = extraction_draft_repository(_BUCKET_ID, runtime_profile.settings).load_all()
     assert len(drafts) == 1, "exactly the readable document should have left a draft"
     assert drafts[0].draft.supplier_tax_id is not None
 
@@ -253,7 +253,7 @@ def test_an_all_local_batch_ingest_surveys_as_on_host(
 
     _run(runtime_profile, batch_dir)
 
-    stored = load_extraction_drafts(_BUCKET_ID, runtime_profile.settings).drafts
+    stored = extraction_draft_repository(_BUCKET_ID, runtime_profile.settings).load_all()
     assert stored, "the batch must have written a draft for this gate to mean anything"
 
     survey = survey_cloud_consent(bucket_id=_BUCKET_ID, settings=runtime_profile.settings, consent_entries=())
@@ -280,7 +280,7 @@ def test_a_batch_draft_records_the_transport_that_carried_it(
     """
     _run(runtime_profile, batch_dir)
 
-    stored = load_extraction_drafts(_BUCKET_ID, runtime_profile.settings).drafts
+    stored = extraction_draft_repository(_BUCKET_ID, runtime_profile.settings).load_all()
     assert stored
     for row in stored:
         assert row.read_transports, f"{row.evidence_reference} recorded no transport at all"
@@ -303,7 +303,7 @@ def test_a_second_run_re_ingests_nothing_and_emits_no_second_event(
     service = _service(runtime_profile, operation=operation)
     records_after_first = len(service.list_all(bucket_id=_BUCKET_ID))
     events_after_first = len(_events(runtime_profile).load().events)
-    drafted_at_first = load_extraction_drafts(_BUCKET_ID, runtime_profile.settings).drafts[0].drafted_at
+    drafted_at_first = extraction_draft_repository(_BUCKET_ID, runtime_profile.settings).load_all()[0].drafted_at
 
     second = _run(runtime_profile, batch_dir)
 
@@ -311,9 +311,9 @@ def test_a_second_run_re_ingests_nothing_and_emits_no_second_event(
     assert any(item.status == "no_op" for item in second.items), "the completed document must report as a no-op"
     assert len(service.list_all(bucket_id=_BUCKET_ID)) == records_after_first, "no second evidence record"
     assert len(_events(runtime_profile).load().events) == events_after_first, "no second lifecycle event"
-    assert load_extraction_drafts(_BUCKET_ID, runtime_profile.settings).drafts[0].drafted_at == drafted_at_first, (
-        "a no-op must not re-stamp the draft it did not rewrite"
-    )
+    assert (
+        extraction_draft_repository(_BUCKET_ID, runtime_profile.settings).load_all()[0].drafted_at == drafted_at_first
+    ), "a no-op must not re-stamp the draft it did not rewrite"
 
     # Byte-identical from the second run on, which is the strongest form the
     # design permits rather than a weakened one: the FIRST run legitimately
@@ -492,7 +492,7 @@ def test_the_stored_draft_carries_the_direction_the_import_was_declared_under(
 
     _run_batch(runtime_profile, sources=[folder], direction=direction)
 
-    (stored,) = load_extraction_drafts(_BUCKET_ID, runtime_profile.settings).drafts
+    (stored,) = extraction_draft_repository(_BUCKET_ID, runtime_profile.settings).load_all()
     assert stored.declared_kind is direction
     assert stored.draft.suggested_kind is None
 
@@ -720,7 +720,7 @@ class TestInferencePacing:
         assert result.items[0].status in {"ingested", "pending_review"}, (
             f"a document with a reader available must be READ, not {result.items[0].status}"
         )
-        drafts = load_extraction_drafts(_BUCKET_ID, load_settings()).drafts
+        drafts = extraction_draft_repository(_BUCKET_ID, load_settings()).load_all()
         assert drafts and drafts[0].draft.invoice_number == "2026-0777", (
             "the draft must carry what the reader actually returned"
         )

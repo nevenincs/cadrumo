@@ -24,9 +24,9 @@ from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepos
 from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import (
     LedgerEvidenceAttachmentIngestor,
     LedgerEvidenceRepositoryAdapter,
-    PurchaseInvoiceEvidenceRepository,
 )
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
+from cadrumo.adapters.persistence.storage.secure_object_namespaces import LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.ledger.evidence import (
@@ -64,6 +64,8 @@ from cadrumo.domain.attachments.service import AttachmentBytesContent, Attachmen
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
+
+from .legacy_documents import store_legacy_document
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -125,8 +127,11 @@ def _evidence_ports(objects: SecureObjectRepository) -> LedgerEvidencePorts:
 
 def _save_legacy(objects: SecureObjectRepository, *records: PurchaseInvoiceEvidence) -> None:
     """Store records as a store written before records had their own rows, then open it as a profile is opened."""
-    PurchaseInvoiceEvidenceRepository(objects=objects).save(
-        PurchaseInvoiceEvidenceDocument(bucket_id=_BUCKET, records=records)
+    store_legacy_document(
+        objects,
+        LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE,
+        PurchaseInvoiceEvidenceDocument(bucket_id=_BUCKET, records=records),
+        bucket_id=_BUCKET,
     )
     LedgerEvidenceRepositoryAdapter(objects=objects).adopt_stored_layout(bucket_id=_BUCKET)
 

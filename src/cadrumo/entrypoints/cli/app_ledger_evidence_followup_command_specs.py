@@ -17,6 +17,7 @@ from cadrumo_client.commands.spec import CommandSpec, InvocationSpec
 from cadrumo_client.contracts.command_ports import CommandNodeKind
 
 from .app_ledger_command_spec_policies import POLICY_5
+from .page_options import PAGE_OPTIONS
 
 LEDGER_EVIDENCE_FOLLOWUP_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
@@ -111,6 +112,7 @@ LEDGER_EVIDENCE_FOLLOWUP_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 show_default=True,
                 hidden=False,
             ),
+            *PAGE_OPTIONS,
         ),
         policy=POLICY_5,
         handler=LazyBinding.available(DeferredTarget(".ledger_evidence_review_commands", "review_list", __package__)),

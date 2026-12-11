@@ -194,7 +194,7 @@ def test_batch_relative_sources_keep_breadcrumbs_with_different_worker_cwd(
     assert result.projection.run.items[0].source_name == "invoice.pdf"
     expected_path = str(Path(source) / "invoice.pdf") if source == "documents" else "invoice.pdf"
     assert subject.evidence.rows[0].source_path == expected_path
-    assert len(subject.shared_events.load().events) == 1 and not subject.drafts.document
+    assert len(subject.shared_events.load().events) == 1 and not subject.drafts.rows
 
 
 def test_changed_planned_source_refuses_before_any_custody_write(subject: Subject, tmp_path: Path) -> None:
@@ -227,7 +227,7 @@ def test_complete_batch_tracks_draft_then_replays_the_stored_reading_without_wri
     first = subject.operands.values[0]
     assert isinstance(first, LedgerEvidenceBatchExecutionResult)
     assert first.projection.effect is OperationEffect.UPDATED and first.projection.write_count == 4
-    assert subject.drafts.document is not None and len(subject.drafts.document.drafts) == 1
+    assert len(subject.drafts.rows) == 1
     assert not first.projection.run.to_run().any_failed
     _run(subject, request)
     second = subject.operands.values[1]
@@ -252,7 +252,7 @@ def test_batch_swallowed_reader_revocation_still_refuses_and_retains_partial(sub
             ),
         )
     assert subject.effects.effects[-1] is OperationEffect.PARTIAL
-    assert len(subject.evidence.rows) == 1 and not subject.operands.values and not subject.drafts.document
+    assert len(subject.evidence.rows) == 1 and not subject.operands.values and not subject.drafts.rows
 
 
 def test_foreign_profile_refuses_before_composition(subject: Subject, tmp_path: Path) -> None:

@@ -31,7 +31,8 @@ import pytest
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from cadrumo.application.ledger.action_ports import LedgerActionPorts
-from cadrumo.application.ledger.extraction_draft_store import load_extraction_drafts, read_extraction_draft
+from cadrumo.application.ledger.extraction_draft_repository import extraction_draft_repository
+from cadrumo.application.ledger.extraction_draft_store import read_extraction_draft
 from cadrumo.application.ledger.invoice_draft_records import InvoiceDraft
 from cadrumo.application.ledger.llm_review_workflow import (
     InvoiceDraftDeclineResult,
@@ -157,7 +158,7 @@ def test_reject_records_the_decline_and_writes_no_draft(profile: TestRuntimeProf
     assert isinstance(outcome, InvoiceDraftDeclineResult)
     assert outcome.bucket_event_id
     assert outcome.operator_reason == "the supplier is wrong"
-    assert load_extraction_drafts(profile.bucket_id, profile.settings).drafts == ()
+    assert extraction_draft_repository(profile.bucket_id, profile.settings).load_all() == ()
 
 
 def test_a_declined_draft_is_distinguishable_from_one_never_reviewed(

@@ -27,6 +27,7 @@ from ...application.ledger.evidence_followup_contracts import (
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
     ConsentWithdrawalSurveyProjection,
+    EvidenceReferenceKind,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,
     EvidenceReviewUnreadFieldsProjection,
@@ -47,8 +48,11 @@ from ...application.ledger.evidence_review_advisories import (
     PartyAttributionAdvisoryProjection,
     PartyAttributionWarningProjection,
 )
-from ...application.ledger.extraction_draft_repository import bind_extraction_draft_repository_factory
-from ...application.ledger.extraction_draft_store import load_extraction_drafts, write_extraction_draft
+from ...application.ledger.extraction_draft_repository import (
+    bind_extraction_draft_repository_factory,
+    extraction_draft_repository,
+)
+from ...application.ledger.extraction_draft_store import write_extraction_draft
 from ...application.ledger.filer_establishment import FILER_POSTCODE_FACT_PATH
 from ...application.ledger.invoice_draft_extraction import extract_invoice_draft_from_evidence
 from ...application.ledger.invoice_evidence_operation_dtos import (
@@ -58,6 +62,7 @@ from ...application.ledger.invoice_evidence_operation_dtos import (
 from ...application.ledger.invoice_extraction_authority import default_invoice_extraction_period
 from ...application.ledger.party_attribution import party_attribution_advisory
 from ...application.ledger.review_advisories import review_advisory_kinds
+from ...application.operations.host_path_name import host_path_file_name
 from ...application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from ...core.time.clock import now
 from ...domain.attachments.enums import AttachmentKind, AttachmentSource
@@ -149,8 +154,8 @@ def prepare_evidence_followup_conformance_case(
             settings=invoice_ports.settings,
             read_transports=("openai",),
         )
-        encrypted_drafts = load_extraction_drafts(bucket_id, invoice_ports.settings)
-    stored = next(row for row in encrypted_drafts.drafts if row.evidence_reference == evidence.evidence_id)
+        encrypted_drafts = extraction_draft_repository(bucket_id, invoice_ports.settings).load_all()
+    stored = next(row for row in encrypted_drafts if row.evidence_reference == evidence.evidence_id)
 
     consent_ledger = EvidenceConsentLedger()
     consent_ledger.append(
@@ -226,6 +231,8 @@ def prepare_evidence_followup_conformance_case(
             rows = tuple(
                 EvidenceReviewQueueRowProjection(
                     evidence_reference=row.evidence_reference,
+                    reference_kind=EvidenceReferenceKind.EVIDENCE,
+                    source_file_name=host_path_file_name(evidence.source_path),
                     extractor=row.extractor,
                     drafted_at=row.drafted_at,
                     blocking_count=len(blockers := confirmation_blockers(row.draft)),
@@ -233,9 +240,9 @@ def prepare_evidence_followup_conformance_case(
                     advisory_count=len(advisories := review_advisory_kinds(row.draft, operation=operation)),
                     advisories=advisories,
                 )
-                for row in sorted(encrypted_drafts.drafts, key=lambda item: item.evidence_reference)
+                for row in reversed(encrypted_drafts)
             )
-        expected = LedgerEvidenceReviewListProjection(profile_id=profile_id, filters=(), rows=rows)
+        expected = LedgerEvidenceReviewListProjection(profile_id=profile_id, filters=(), items=rows)
     elif definition_id == LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID:
         request = LedgerEvidenceReviewViewRequest(
             profile_id=profile_id,

@@ -61,10 +61,8 @@ __all__ = [
     "InvoiceConfirmationRecord",
     "ResolvedFinding",
     "build_confirmation_record",
-    "confirmation_record_object_key",
     "derive_confirmation_id",
     "field_assertions",
-    "load_confirmation_records",
     "re_stamped_provenance",
     "write_confirmation_record",
 ]
@@ -232,23 +230,12 @@ def derive_confirmation_id(
 
 
 class ConfirmationRecordDocument(BaseModel):
-    """One bucket's confirmation provenance records."""
+    """One bucket's records as one document, as a store written before records had their own rows holds them."""
 
     model_config = STRICT_FROZEN_CONFIG
 
     bucket_id: BucketId
     records: tuple[InvoiceConfirmationRecord, ...] = ()
-
-
-def confirmation_record_object_key(document: ConfirmationRecordDocument) -> str:
-    """Return the bucket-scoped natural key for one confirmation document."""
-    return document.bucket_id
-
-
-def load_confirmation_records(bucket_id: str, settings: Settings | None = None) -> ConfirmationRecordDocument:
-    """Load a bucket's confirmation records, or an empty document when none exist."""
-    document = confirmation_record_repository.confirmation_record_repository(bucket_id, settings).load(bucket_id)
-    return document if document is not None else ConfirmationRecordDocument(bucket_id=bucket_id)
 
 
 def write_confirmation_record(
@@ -263,20 +250,7 @@ def write_confirmation_record(
     returns it unchanged rather than appending a second account of one human
     decision.
     """
-    repository: confirmation_record_repository.ConfirmationRecordRepositoryProtocol = (
-        confirmation_record_repository.confirmation_record_repository(record.bucket_id, settings)
-    )
-    document = repository.load(record.bucket_id)
-    records = () if document is None else document.records
-    existing = next((row for row in records if row.confirmation_id == record.confirmation_id), None)
-    if existing is not None:
-        return existing
-    updated = ConfirmationRecordDocument(
-        bucket_id=record.bucket_id,
-        records=(*records, record),
-    )
-    repository.save(updated)
-    return record
+    return confirmation_record_repository.confirmation_record_repository(record.bucket_id, settings).insert(record)
 
 
 def _printed(value: object | None) -> str | None:

@@ -13,10 +13,8 @@ from pathlib import Path
 import pytest
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
-from cadrumo.application.ledger.confirmation_record import (
-    load_confirmation_records,
-    write_confirmation_record,
-)
+from cadrumo.application.ledger.confirmation_record import write_confirmation_record
+from cadrumo.application.ledger.confirmation_record_repository import confirmation_record_repository
 from cadrumo.application.ledger.tests.confirmation_record_support import (
     CONFIRMATION_BUCKET_ID,
     CONFIRMATION_EVIDENCE_SHA,
@@ -47,10 +45,14 @@ def test_the_confirmation_record_survives_the_real_encrypted_boundary(profile: T
     record = populated_confirmation_record().model_copy(update={"bucket_id": profile.bucket_id})
 
     write_confirmation_record(record=record, settings=profile.settings)
-    reloaded = load_confirmation_records(profile.bucket_id, profile.settings)
+    repository = confirmation_record_repository(profile.bucket_id, profile.settings)
+    stored = repository.get(record.confirmation_id)
 
-    assert reloaded.records == (record,), "the boundary must return exactly what crossed it"
-    stored = reloaded.records[0]
+    assert stored == record, "the boundary must return exactly what crossed it"
+    assert repository.for_invoice(record.invoice_id) == (record,)
+    assert repository.confirmed_references((record.evidence_reference, "unconfirmed-reference")) == frozenset(
+        {record.evidence_reference}
+    )
     assert stored.evidence_sha256 == CONFIRMATION_EVIDENCE_SHA
     assert stored.transcription_sha256 == CONFIRMATION_TRANSCRIPTION_SHA
     # The prior value and origin are the point of the record; they are nested two
@@ -71,4 +73,6 @@ def test_a_retried_confirmation_addresses_the_stored_record_rather_than_appendin
     write_confirmation_record(record=record, settings=profile.settings)
     write_confirmation_record(record=record, settings=profile.settings)
 
-    assert len(load_confirmation_records(profile.bucket_id, profile.settings).records) == 1
+    assert confirmation_record_repository(profile.bucket_id, profile.settings).for_invoice(record.invoice_id) == (
+        record,
+    )

@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.provenance_stamp import LOCAL_TRANSPORT_LABEL
 from ...core.time.utc import UtcInstant
-from .extraction_draft_store import load_extraction_drafts
+from .extraction_draft_repository import extraction_draft_repository
 
 if TYPE_CHECKING:
     from ...core.config import Settings
@@ -184,7 +184,7 @@ def survey_cloud_consent(
         The survey, including the standing statement that transmitted bytes
         cannot be recalled.
     """
-    drafts = load_extraction_drafts(bucket_id, settings).drafts
+    drafts = extraction_draft_repository(bucket_id, settings).load_all()
     artefacts = tuple(
         CloudDerivedArtefact(
             evidence_reference=stored.evidence_reference,

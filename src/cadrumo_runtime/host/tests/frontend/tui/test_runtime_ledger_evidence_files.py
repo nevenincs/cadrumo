@@ -38,10 +38,10 @@ from cadrumo.application.ledger.batch_ingest import BatchRunResult
 from cadrumo.application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from cadrumo.application.ledger.evidence import MediaKind
 from cadrumo.application.ledger.evidence_followup_contracts import (
-    AttachmentStoreFactory,
     ConsentWithdrawalSurveyProjection,
+    EvidenceAttachmentStoreFactory,
     EvidenceConsentEntriesFactory,
-    EvidenceRecordsFactory,
+    EvidenceRecordsReader,
     InvoiceCatalogueFactory,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
@@ -52,7 +52,7 @@ from cadrumo.application.ledger.evidence_followup_contracts import (
     LedgerEvidenceFollowupOperationPorts,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
-    LedgerTransactionsFactory,
+    LedgerHeldReferencesReader,
     OffHostReadAskable,
 )
 from cadrumo.application.ledger.evidence_followup_registration import (
@@ -152,7 +152,7 @@ def _registry() -> OperationRegistry:
     ingestion = cast(LedgerEvidenceIngestionPortsFactory, cast(object, lambda **_kwargs: None))
     followup_ports = LedgerEvidenceFollowupOperationPorts(
         settings=cast(Settings, object()),
-        attachment_store_factory=cast(AttachmentStoreFactory, cast(object, lambda _bucket: None)),
+        attachment_store_factory=cast(EvidenceAttachmentStoreFactory, cast(object, lambda _bucket: None)),
         extraction_draft_repository_factory=cast(
             ExtractionDraftRepositoryFactory, cast(object, lambda **_kwargs: None)
         ),
@@ -161,8 +161,8 @@ def _registry() -> OperationRegistry:
         ),
         consent_entries_factory=cast(EvidenceConsentEntriesFactory, cast(object, lambda **_kwargs: ())),
         off_host_read_askable=cast(OffHostReadAskable, cast(object, lambda **_kwargs: False)),
-        ledger_transactions_factory=cast(LedgerTransactionsFactory, cast(object, lambda _bucket: None)),
-        evidence_records_factory=cast(EvidenceRecordsFactory, cast(object, lambda _bucket: ())),
+        ledger_held_references=cast(LedgerHeldReferencesReader, cast(object, lambda _bucket, _references: frozenset())),
+        evidence_records_reader=cast(EvidenceRecordsReader, object()),
         invoice_catalogue_factory=cast(InvoiceCatalogueFactory, cast(object, lambda _bucket: None)),
     )
     attach = build_ledger_attach_definition(actions)

@@ -814,8 +814,11 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
   }
 
   function reviewRow(reference: string, reading: Reading): JsonObject {
+    const record = recordOf(reference);
     return {
       evidence_reference: reference,
+      reference_kind: record ? "evidence" : "attachment",
+      source_file_name: record ? fileName(record.source_path) : null,
       extractor: reading.extractor,
       drafted_at: reading.drafted_at,
       blocking_count: reading.blockers.length,
@@ -840,6 +843,8 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       .filter(
         ([reference, reading]) =>
           !held.has(reference) &&
+          (!request.evidence_reference ||
+            reference === request.evidence_reference) &&
           (request.blocking_only !== true || reading.blockers.length > 0) &&
           (!request.reason ||
             reading.blockers.some(
@@ -856,7 +861,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
     return {
       profile_id: profileId,
       filters: [],
-      rows,
+      ...fixturePage(rows, request),
       confirm_precondition:
         tools.missingPostcode && rows.length > 0
           ? {

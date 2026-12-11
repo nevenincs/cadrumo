@@ -477,10 +477,9 @@ class CatalogueCorrectionCommitAdapter:
                 context={"invoice_id": old_id, "cause": "withholding_observation_reference"},
             )
         document_ids = {manifest.attachment_id for manifest in manifests if old_id in manifest.linked_invoice_ids}
-        confirmation = self.confirmations.load(self.transactions.bucket_id)
-        if confirmation is not None and any(
-            record.invoice_id == old_id and (record.evidence_sha256 or record.evidence_reference) not in document_ids
-            for record in confirmation.records
+        if any(
+            (record.evidence_sha256 or record.evidence_reference) not in document_ids
+            for record in self.confirmations.for_invoice(old_id)
         ):
             raise InvoiceValidationError(
                 "invoice confirmation evidence has no preserved document anchor",

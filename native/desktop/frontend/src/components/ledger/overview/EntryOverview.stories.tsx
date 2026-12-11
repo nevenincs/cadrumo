@@ -242,7 +242,7 @@ function DocumentBody({ waiting, unknown = false, locale }: DocumentArgs) {
     {},
   );
   const list = records.read.value?.items ?? null;
-  const rows = queue.read.value?.rows ?? null;
+  const rows = queue.read.value?.items ?? null;
   if (list === null || rows === null || read.rows === null) return null;
   const waitingOn = new Set(rows.map((row) => row.evidence_reference));
   const record = list.find(

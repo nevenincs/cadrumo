@@ -25,6 +25,7 @@ from ....application.ledger.evidence_followup_contracts import (
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
     ConsentWithdrawalSurveyProjection,
+    EvidenceReferenceKind,
     EvidenceReviewQueueRowProjection,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
@@ -121,9 +122,11 @@ def _projection(definition_id: str, *, profile_id: UUID) -> BaseModel:
     if definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         return LedgerEvidenceReviewListProjection(
             profile_id=profile_id,
-            rows=(
+            items=(
                 EvidenceReviewQueueRowProjection(
                     evidence_reference=_EVIDENCE_REFERENCE,
+                    reference_kind=EvidenceReferenceKind.EVIDENCE,
+                    source_file_name="supplier-invoice.pdf",
                     extractor="fixture-reader",
                     drafted_at=_CAPTURED_AT,
                     blocking_count=0,
@@ -230,11 +233,13 @@ def test_each_bridge_submits_its_exact_profile_request_and_preserves_complete_re
         assert result.consented_dispatches[0].evidence_content_address == "b" * 64
         assert result.cloud_derived_artefacts[0].transport == "openai"
     elif isinstance(result, EvidenceReviewListResult):
-        assert result.rows[0].evidence_reference == _EVIDENCE_REFERENCE
-        assert result.rows[0].reason_words == []
-        assert result.rows[0].reason_words_language is None
+        assert result.items[0].evidence_reference == _EVIDENCE_REFERENCE
+        assert result.items[0].source_file_name == "supplier-invoice.pdf"
+        assert result.items[0].reason_words == []
+        assert result.items[0].reason_words_language is None
         assert isinstance(projection, LedgerEvidenceReviewListProjection)
-        assert result.rows[0].model_dump(mode="json") == projection.rows[0].model_dump(mode="json")
+        assert result.items[0].model_dump(mode="json") == projection.items[0].model_dump(mode="json")
+        assert result.next_cursor is None
     else:
         assert isinstance(result, LedgerEvidenceReviewViewProjection)
         assert isinstance(projection, LedgerEvidenceReviewViewProjection)
@@ -288,6 +293,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
     words = tuple(sentence for sentence, _language in served)
     row = EvidenceReviewQueueRowProjection(
         evidence_reference=_EVIDENCE_REFERENCE,
+        reference_kind=EvidenceReferenceKind.ATTACHMENT,
         extractor="fixture-reader",
         drafted_at=_CAPTURED_AT,
         blocking_count=len(reasons),
@@ -298,7 +304,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
         advisories=(ReviewAdvisoryKind.PARTY_ATTRIBUTION,),
         unread_fields=("currency", "supplier_name"),
     )
-    projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, filters=("blocking_only",), rows=(row,))
+    projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, filters=("blocking_only",), items=(row,))
     submitted: list[BaseModel] = []
     _bind(
         monkeypatch,
@@ -313,18 +319,21 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
     assert submitted == [LedgerEvidenceReviewListRequest(profile_id=_PROFILE, blocking_only=True)]
     assert result.bucket_id == str(_PROFILE)
     assert result.filters == ["blocking_only"]
-    assert len(result.rows) == 1
-    assert result.rows[0].model_dump(mode="json") == row.model_dump(mode="json")
-    assert result.rows[0].reasons == [reason.value for reason in reasons]
-    assert result.rows[0].reason_words == list(words)
-    assert result.rows[0].reason_words_language == language.value
-    assert result.rows[0].advisories == [ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
-    assert result.rows[0].unread_fields == ["currency", "supplier_name"]
+    assert len(result.items) == 1
+    assert result.items[0].model_dump(mode="json") == row.model_dump(mode="json")
+    assert result.items[0].reference_kind == "attachment"
+    assert result.items[0].source_file_name is None
+    assert result.items[0].reasons == [reason.value for reason in reasons]
+    assert result.items[0].reason_words == list(words)
+    assert result.items[0].reason_words_language == language.value
+    assert result.items[0].advisories == [ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
+    assert result.items[0].unread_fields == ["currency", "supplier_name"]
 
 
 def _review_row_wire(**changes: object) -> dict[str, object]:
     return {
         "evidence_reference": _EVIDENCE_REFERENCE,
+        "reference_kind": "evidence",
         "extractor": "fixture-reader",
         "drafted_at": _CAPTURED_AT.isoformat(),
         "blocking_count": 1,

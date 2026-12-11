@@ -26,9 +26,11 @@ const PAGE_LIMIT_MAX = 500;
 export type PageItem<D extends LedgerDefinitionId> =
   LedgerResult<D> extends ServedPage<infer Item> ? Item : never;
 
-export type LedgerPages<Item> = {
+export type LedgerPages<Item, Page = unknown> = {
   /** The rows of every page read so far, in the order served; null before the first page answers. */
   items: readonly Item[] | null;
+  /** The page answered last, for what a list says beside its rows; null before the first page answers. */
+  page: Page | null;
   /** Whether a page is being read. */
   reading: boolean;
   /** Why the page asked for last could not be read, or null. */
@@ -39,9 +41,10 @@ export type LedgerPages<Item> = {
   reread(): void;
 };
 
-type Held<Item> = {
+type Held<Item, Page> = {
   key: string;
   items: Item[] | null;
+  page: Page | null;
   next: string | null;
   reading: boolean;
   failure: LedgerReadFailure | null;
@@ -57,9 +60,9 @@ export function useLedgerPages<D extends LedgerDefinitionId>(
   request: LedgerRequest<D> | null,
   key: string,
   wanted: boolean,
-): LedgerPages<PageItem<D>> {
+): LedgerPages<PageItem<D>, LedgerResult<D>> {
   type Item = PageItem<D>;
-  const [held, setHeld] = useState<Held<Item> | null>(null);
+  const [held, setHeld] = useState<Held<Item, LedgerResult<D>> | null>(null);
   const [round, setRound] = useState(0);
   // The request is named by the key; its object is new on every render.
   const latest = useRef(request);
@@ -77,6 +80,7 @@ export function useLedgerPages<D extends LedgerDefinitionId>(
       setHeld((before) => ({
         key: readKey,
         items: before?.key === readKey && cursor !== null ? before.items : null,
+        page: before?.key === readKey && cursor !== null ? before.page : null,
         next: before?.key === readKey ? before.next : null,
         reading: true,
         failure: null,
@@ -84,12 +88,14 @@ export function useLedgerPages<D extends LedgerDefinitionId>(
       const asking = { ...payload, cursor } as LedgerRequest<D>;
       void (async () => {
         let page: ServedPage<Item> | null = null;
+        let served: LedgerResult<D> | null = null;
         let failure: LedgerReadFailure | null = null;
         try {
           const answer = readAnswer(await port.submit(definition, asking));
-          if (answer.kind === "answer")
+          if (answer.kind === "answer") {
+            served = answer.result;
             page = answer.result as unknown as ServedPage<Item>;
-          else failure = answer.failure;
+          } else failure = answer.failure;
         } catch (error) {
           failure = readFailure(error);
         }
@@ -103,6 +109,7 @@ export function useLedgerPages<D extends LedgerDefinitionId>(
             ? {
                 key: readKey,
                 items: cursor === null ? null : kept,
+                page: cursor === null ? null : (before?.page ?? null),
                 next: cursor,
                 reading: false,
                 failure,
@@ -110,6 +117,7 @@ export function useLedgerPages<D extends LedgerDefinitionId>(
             : {
                 key: readKey,
                 items: [...kept, ...page.items],
+                page: served,
                 next: page.next_cursor ?? null,
                 reading: false,
                 failure: null,
@@ -136,6 +144,7 @@ export function useLedgerPages<D extends LedgerDefinitionId>(
   const reread = useCallback(() => setRound((count) => count + 1), []);
   return {
     items: mine?.items ?? null,
+    page: mine?.page ?? null,
     reading: on && (mine === null || mine.reading),
     failure: mine?.failure ?? null,
     more: next === null ? null : more,

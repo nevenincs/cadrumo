@@ -31,6 +31,7 @@ from ...application.ledger.evidence_followup_contracts import (
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
 )
+from ...application.operations.page_contract import PAGE_LIMIT_DEFAULT
 from ...core.confirmation_gate import ConfirmationBlockReason, ReviewAdvisoryKind
 from ...core.draft_discrepancy import DraftDiscrepancyKind
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
@@ -179,15 +180,19 @@ def run_ledger_evidence_consent_list(ctx: typer.Context) -> EvidenceConsentListR
 def run_ledger_evidence_review_list(
     ctx: typer.Context,
     *,
+    limit: int | None = None,
+    cursor: str | None = None,
     reason: ConfirmationBlockReason | None = None,
     finding: DraftDiscrepancyKind | None = None,
     advisory: ReviewAdvisoryKind | None = None,
     blocking_only: bool = False,
 ) -> EvidenceReviewListResult:
-    """Read the active profile's complete queue after applying typed filters."""
+    """Read one page of the active profile's queue, newest draft first, after applying typed filters."""
     client = _client(ctx)
     request = LedgerEvidenceReviewListRequest(
         profile_id=client.profile_id,
+        limit=PAGE_LIMIT_DEFAULT if limit is None else limit,
+        cursor=cursor,
         reason=reason,
         finding=finding,
         advisory=advisory,
@@ -204,15 +209,14 @@ def run_ledger_evidence_review_list(
         completed,
         profile_id=client.profile_id,
     )
-    if tuple(row.evidence_reference for row in projection.rows) != tuple(
-        sorted({row.evidence_reference for row in projection.rows})
-    ):
+    if len(projection.items) > request.limit:
         raise invalid_completion_error(completed)
     return EvidenceReviewListResult.model_validate(
         {
             "bucket_id": str(client.profile_id),
             "filters": list(projection.filters),
-            "rows": [row.model_dump(mode="json") for row in projection.rows],
+            "items": [row.model_dump(mode="json") for row in projection.items],
+            "next_cursor": projection.next_cursor,
         }
     )
 

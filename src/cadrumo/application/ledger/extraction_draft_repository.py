@@ -10,8 +10,10 @@ from typing import TYPE_CHECKING, Protocol
 from ...core.errors.hierarchy import InternalInvariantError
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
+
     from ...core.config import Settings
-    from .extraction_draft_store import ExtractionDraftDocument
+    from .extraction_draft_store import StoredExtractionDraft
 
 __all__ = [
     "ExtractionDraftRepositoryFactory",
@@ -22,14 +24,26 @@ __all__ = [
 
 
 class ExtractionDraftRepositoryProtocol(Protocol):
-    """Persistence operations required by extraction-draft application policy."""
+    """One profile's pending extraction drafts, one stored row per evidence reference."""
 
-    def load(self, identifier: str) -> ExtractionDraftDocument | None:
-        """Load the document stored under ``identifier``, when present."""
+    def get(self, evidence_reference: str) -> StoredExtractionDraft | None:
+        """Return the draft read from ``evidence_reference``, read by its key, or ``None``."""
         ...
 
-    def save(self, payload: ExtractionDraftDocument) -> None:
-        """Persist one complete extraction-draft document."""
+    def get_many(self, evidence_references: Collection[str]) -> Mapping[str, StoredExtractionDraft]:
+        """Return the drafts among ``evidence_references`` by key, one read per batch; absent ones are left out."""
+        ...
+
+    def page(self, *, before_row_id: int | None, limit: int) -> tuple[tuple[int, StoredExtractionDraft], ...]:
+        """Return at most ``limit`` drafts stored before ``before_row_id``, newest first, with their row ids."""
+        ...
+
+    def load_all(self) -> tuple[StoredExtractionDraft, ...]:
+        """Return every draft, oldest first, read a bounded batch at a time."""
+        ...
+
+    def put(self, draft: StoredExtractionDraft) -> None:
+        """Store ``draft``, replacing the one stored for the same evidence reference."""
         ...
 
 

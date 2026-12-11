@@ -22,6 +22,8 @@ from textual.worker import NoActiveWorker, get_current_worker
 
 from .....application.ledger.confirmation_block_words import served_block_reason_words
 from .....application.ledger.evidence_followup_contracts import (
+    LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
+    EvidenceReferenceKind,
     EvidenceReviewQueueRowProjection,
     LedgerEvidenceReviewListProjection,
     LedgerEvidenceReviewListRequest,
@@ -32,6 +34,7 @@ from .....application.ledger.review_operation import (
     LedgerReviewRowProjection,
 )
 from .....application.ledger.workspace import LedgerWorkspaceProjectionV1
+from .....application.operations.page_contract import page_position, served_page
 from .....application.review.filter import LedgerReviewStatus
 from .....core.confirmation_gate import ConfirmationBlockReason, ReviewAdvisoryKind
 from .....core.errors.hierarchy import CadrumoError
@@ -86,6 +89,8 @@ def synthetic_draft(
     served = tuple(served_block_reason_words(reason) for reason in reasons)
     return EvidenceReviewQueueRowProjection(
         evidence_reference=f"{index:016x}",
+        reference_kind=EvidenceReferenceKind.EVIDENCE,
+        source_file_name=f"supplier-invoice-{index}.pdf",
         extractor="local-reader",
         drafted_at=_DRAFTED_AT + timedelta(minutes=index),
         blocking_count=len(reasons),
@@ -183,7 +188,15 @@ class MemoryEvidenceReviewListDoor(_RecordingDoor):
 
     def _answer(self, request: LedgerEvidenceReviewListRequest) -> LedgerEvidenceReviewListProjection:
         self._transported()
-        return LedgerEvidenceReviewListProjection(profile_id=request.profile_id, rows=self.rows)
+        position = page_position(
+            request, operation=LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID, profile_id=request.profile_id
+        )
+        after = None if position.after is None else str(position.after[0])
+        remaining = [row for row in self.rows if after is None or row.evidence_reference > after]
+        items, next_cursor = served_page(
+            remaining[: position.limit + 1], position=position, key=lambda row: (row.evidence_reference,)
+        )
+        return LedgerEvidenceReviewListProjection(profile_id=request.profile_id, items=items, next_cursor=next_cursor)
 
 
 __all__ = [

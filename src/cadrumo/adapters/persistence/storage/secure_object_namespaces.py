@@ -638,7 +638,11 @@ LEDGER_EXTRACTION_DRAFT_NAMESPACE = SecureObjectNamespaceDefinition(
     # the confirmed invoice would.
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="{bucket_id}",
+    # One row per draft keyed draft:{evidence_reference}, and the head every
+    # mutation rewrites; a store written before they had rows holds them all
+    # in one document under the bucket id until the profile's opening turns
+    # it into rows.
+    object_key_grammar="draft:{evidence_reference}; draft-head; {bucket_id}",
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )
@@ -654,7 +658,11 @@ LEDGER_CONFIRMATION_RECORD_NAMESPACE = SecureObjectNamespaceDefinition(
     # the base and the cuota exactly as the confirmed invoice would.
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="{bucket_id}",
+    # One row per confirmation keyed confirmation:{confirmation_id}, and the head every
+    # mutation rewrites; a store written before they had rows holds them all
+    # in one document under the bucket id until the profile's opening turns
+    # it into rows.
+    object_key_grammar="confirmation:{confirmation_id}; confirmation-head; {bucket_id}",
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )

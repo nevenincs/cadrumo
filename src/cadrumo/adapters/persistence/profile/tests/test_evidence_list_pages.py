@@ -26,10 +26,10 @@ from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepos
 from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import (
     LedgerEvidenceAttachmentIngestor,
     LedgerEvidenceRepositoryAdapter,
-    PurchaseInvoiceEvidenceRepository,
 )
 from cadrumo.adapters.persistence.profile.store_upgrade import ProfileStoreNeedsUpgradeError
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
+from cadrumo.adapters.persistence.storage.secure_object_namespaces import LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.ledger.evidence import MediaKind, PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceDocument
@@ -49,6 +49,7 @@ from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from .evidence_test_support import store_evidence
+from .legacy_documents import store_legacy_document
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -253,8 +254,11 @@ def test_a_store_written_as_one_document_is_refused_until_adopted_and_then_pages
     objects: SecureObjectRepository,
 ) -> None:
     records = tuple(_record(number) for number in range(1, 4))
-    PurchaseInvoiceEvidenceRepository(objects=objects).save(
-        PurchaseInvoiceEvidenceDocument(bucket_id=_BUCKET, records=records)
+    store_legacy_document(
+        objects,
+        LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE,
+        PurchaseInvoiceEvidenceDocument(bucket_id=_BUCKET, records=records),
+        bucket_id=_BUCKET,
     )
     repository = LedgerEvidenceRepositoryAdapter(objects=objects)
 

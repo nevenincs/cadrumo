@@ -20,11 +20,6 @@ from ....application.calculations.observations_repository import (
 )
 from ....application.filing.history_ports import FilingHistoryPorts
 from ....application.filing.history_repository import ModeloHistoryRepository
-from ....application.ledger.confirmation_record import (
-    ConfirmationRecordDocument,
-    confirmation_record_object_key,
-)
-from ....application.ledger.extraction_draft_store import ExtractionDraftDocument, extraction_draft_object_key
 from ....application.ledger.rule_repository import ledger_classification_rule_object_key
 from ....application.live.borrador_100 import Borrador100Snapshot, borrador_100_snapshot_object_key
 from ....application.live.expedientes import PersistedExpedientesSnapshot, expedientes_snapshot_object_key
@@ -73,6 +68,8 @@ from ..profile.m232_related_party_records import (
 from ..profile.modelo_reconciliation import ModeloReconciliationRecordRepository
 from ..profile.percepciones_observations import PercepcionObservationRepositoryAdapter
 from ..profile.prevision_social_contribution_records import PrevisionSocialContributionRecordRepositoryAdapter
+from ..profile.confirmation_records import confirmation_record_namespace_object_key
+from ..profile.extraction_drafts import extraction_draft_namespace_object_key
 from ..profile.purchase_invoice_evidence import evidence_namespace_object_key
 from ..profile.retencion_observations import RetencionObservationRepositoryAdapter
 from ..profile.retencion_soportada_records import (
@@ -513,15 +510,15 @@ def _sede_natural_key_resolvers() -> dict[str, NaturalKeyResolver]:
 def _ledger_extraction_natural_key_resolvers() -> dict[str, NaturalKeyResolver]:
     resolvers: dict[str, NaturalKeyResolver] = {}
 
-    def _extraction_draft_key(record: SecureObjectRecord, _bucket_id: str) -> str:
-        document = _envelope_payload(record, ExtractionDraftDocument)
-        return extraction_draft_object_key(document)
+    def _extraction_draft_key(record: SecureObjectRecord, bucket_id: str) -> str:
+        # The namespace holds a row per draft and the head, so the key is read from the object carried.
+        return extraction_draft_namespace_object_key(record.payload, bucket_id)
 
     resolvers["cadrumo.application.ledger.extraction_draft"] = _extraction_draft_key
 
-    def _confirmation_record_key(record: SecureObjectRecord, _bucket_id: str) -> str:
-        document = _envelope_payload(record, ConfirmationRecordDocument)
-        return confirmation_record_object_key(document)
+    def _confirmation_record_key(record: SecureObjectRecord, bucket_id: str) -> str:
+        # The namespace holds a row per record and the head, so the key is read from the object carried.
+        return confirmation_record_namespace_object_key(record.payload, bucket_id)
 
     resolvers["cadrumo.application.ledger.confirmation_record"] = _confirmation_record_key
 

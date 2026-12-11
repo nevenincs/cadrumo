@@ -44,6 +44,7 @@ from .evidence_field_notices import label_reading_fallback_notices
 from .ledger_business_payloads import (
     EvidenceReviewBlockerPayload,
     EvidenceReviewFieldPayload,
+    EvidenceReviewListResult,
     EvidenceReviewRowPayload,
     EvidenceReviewViewResult,
 )
@@ -51,6 +52,7 @@ from .operation_ledger_evidence_followup import (
     run_ledger_evidence_review_list,
     run_ledger_evidence_review_view,
 )
+from .page_options import page_more_line, read_cli_page
 
 
 def _printed(value: object | None) -> str | None:
@@ -344,24 +346,42 @@ def review_list(
     finding: DraftDiscrepancyKind | None = None,
     advisory: ReviewAdvisoryKind | None = None,
     blocking_only: bool = False,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
 ) -> None:
-    """List the review queue, optionally narrowed to one blocking reason, check or advisory."""
-    result = run_ledger_evidence_review_list(
-        ctx,
-        reason=reason,
-        finding=finding,
-        advisory=advisory,
-        blocking_only=blocking_only,
+    """List the review queue, newest draft first, optionally narrowed: one page, or every page with ``--all``."""
+    pages: list[EvidenceReviewListResult] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> EvidenceReviewListResult:
+        page = run_ledger_evidence_review_list(
+            ctx,
+            limit=page_limit,
+            cursor=page_cursor,
+            reason=reason,
+            finding=finding,
+            advisory=advisory,
+            blocking_only=blocking_only,
+        )
+        pages.append(page)
+        return page
+
+    items, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    result = EvidenceReviewListResult(
+        bucket_id=pages[-1].bucket_id, filters=pages[-1].filters, items=list(items), next_cursor=next_cursor
     )
-    rows = result.rows
-    lines = [f"bucket_id\t{result.bucket_id}", f"pending\t{len(rows)}"]
+    rows = result.items
+    lines = [f"bucket_id\t{result.bucket_id}"]
     lines.extend(
-        f"{row.evidence_reference}\t{row.blocking_count}\t"
+        f"{row.evidence_reference}\t{row.source_file_name or '-'}\t{row.blocking_count}\t"
         f"{','.join(row.reasons) or '-'}\t{row.extractor}\t"
         f"{row.advisory_count}\t{','.join(row.advisories) or '-'}\t"
         f"{', '.join(tr(f'desktop.ledger.documents.field.{field}') for field in row.unread_fields) or '-'}"
         for row in rows
     )
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     notices = _review_queue_notices(rows)
     emit_envelope(
         ctx,

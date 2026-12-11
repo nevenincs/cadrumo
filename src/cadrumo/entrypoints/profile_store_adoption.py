@@ -10,7 +10,7 @@ _log = logging.getLogger(__name__)
 
 
 def adopt_active_profile_store() -> None:
-    """Give the active profile's stored objects their row index and counts, and its ledger, invoices and evidence rows.
+    """Give the active profile's stored objects their row index and counts, and each grown store its rows.
 
     Each part commits in its own transaction only when it reproduces what was
     stored, and records that it is done: a store already adopted costs a
@@ -18,6 +18,8 @@ def adopt_active_profile_store() -> None:
     failure is raised to the caller; the affected reads then refuse the store
     instead of presenting part of it, and nothing stored is lost.
     """
+    from ..adapters.persistence.profile.confirmation_records import ConfirmationRecordRepository
+    from ..adapters.persistence.profile.extraction_drafts import ExtractionDraftRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
     from ..adapters.persistence.profile.justificante_capture_snapshots import adopt_justificante_lifecycle_routes
     from ..adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
@@ -36,6 +38,8 @@ def adopt_active_profile_store() -> None:
     LedgerEvidenceRepositoryAdapter(objects=secure_object_repository_for_active_bucket()).adopt_stored_layout(
         bucket_id=bucket_id
     )
+    ExtractionDraftRepository(bucket_id=bucket_id, settings=None).adopt_stored_layout()
+    ConfirmationRecordRepository(bucket_id=bucket_id, settings=None).adopt_stored_layout()
     _log.debug("profile store adoption checked")
 
 

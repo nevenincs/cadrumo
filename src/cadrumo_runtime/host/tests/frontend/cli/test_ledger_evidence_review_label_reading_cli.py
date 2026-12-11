@@ -27,10 +27,10 @@ import pytest
 
 from cadrumo.adapters.outbound.llm.preconditions import LLMPreconditionCondition
 from cadrumo.adapters.persistence.profile.extraction_drafts import ExtractionDraftRepository
+from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
+from cadrumo.adapters.persistence.storage.secure_object_namespaces import LEDGER_EXTRACTION_DRAFT_NAMESPACE
 from cadrumo.application.ledger.extraction_draft_store import (
-    ExtractionDraftDocument,
     StoredExtractionDraft,
-    load_extraction_drafts,
     write_extraction_draft,
 )
 from cadrumo.application.ledger.invoice_draft_records import (
@@ -133,7 +133,8 @@ def _label_reading_codes(codes: list[str]) -> list[str]:
 def test_a_stored_degraded_draft_names_its_reason_in_review(session: str, cause: LabelReadingFallbackCause) -> None:
     """The stored record, not the draft, is what review must read, and it reaches both output modes."""
     _store(session, _draft().with_label_reading_fallback(_fallback(cause)))
-    (stored,) = load_extraction_drafts(session, load_settings()).drafts
+    stored = ExtractionDraftRepository(bucket_id=session, settings=load_settings()).get(_REFERENCE)
+    assert stored is not None
     # Positive control: the fact lives on the stored record and nowhere else,
     # so a review reading the draft alone would show nothing.
     assert stored.label_reading_fallback == _fallback(cause)
@@ -164,30 +165,35 @@ def test_a_draft_read_in_full_names_no_label_reading_reason_in_review(session: s
 def test_a_draft_stored_before_the_degradation_was_kept_names_none_in_review(session: str) -> None:
     """A stored row of the earlier shape reviews without inventing a degradation."""
     settings = load_settings()
-    repository = ExtractionDraftRepository(bucket_id=session, settings=settings)
-    current = ExtractionDraftDocument(
-        bucket_id=session,
-        drafts=(
-            StoredExtractionDraft(
-                evidence_reference=_REFERENCE,
-                draft=_draft(),
-                extractor="extract_invoice_draft_from_evidence",
-                drafted_at=datetime(2026, 9, 1, 9, 0, tzinfo=UTC),
-                label_reading_fallback=_fallback(LabelReadingFallbackCause.LOAD_HEADROOM_REFUSED),
-            ),
-        ),
+    ExtractionDraftRepository(bucket_id=session, settings=settings).put(
+        StoredExtractionDraft(
+            evidence_reference=_REFERENCE,
+            draft=_draft(),
+            extractor="extract_invoice_draft_from_evidence",
+            drafted_at=datetime(2026, 9, 1, 9, 0, tzinfo=UTC),
+            label_reading_fallback=_fallback(LabelReadingFallbackCause.LOAD_HEADROOM_REFUSED),
+        )
     )
-    prepared = repository.to_secure_object_write(current)
-    envelope = json.loads(prepared.payload)
+    objects = secure_object_repository_for_bucket(session, settings)
+    namespace = LEDGER_EXTRACTION_DRAFT_NAMESPACE
+    row_key = f"draft:{_REFERENCE}"
+    record = objects.load(
+        namespace.namespace,
+        row_key,
+        expected_class=namespace.sensitivity,
+        max_supported_version=namespace.schema_version,
+    )
+    assert record is not None
+    envelope = json.loads(record.payload)
     # Positive control: the key is really there to remove, so the review below
     # reads the earlier shape rather than an unchanged one.
-    assert envelope["payload"]["drafts"][0].pop("label_reading_fallback") is not None
-    repository.secure_object_repository.save(
-        namespace=prepared.namespace,
-        object_key=prepared.object_key,
-        classification=prepared.classification,
-        schema_version=prepared.schema_version,
-        written_at=prepared.written_at,
+    assert envelope["payload"].pop("label_reading_fallback") is not None
+    objects.save(
+        namespace=namespace.namespace,
+        object_key=row_key,
+        classification=record.classification,
+        schema_version=record.schema_version,
+        written_at=record.written_at,
         payload=json.dumps(envelope).encode("utf-8"),
     )
 

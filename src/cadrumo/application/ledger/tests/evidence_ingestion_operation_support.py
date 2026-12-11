@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Never, override
@@ -25,7 +25,7 @@ from ..evidence_input_ports import EvidenceInputPorts
 from ..evidence_ports import EvidenceAttachmentIngestRequest, LedgerEvidencePorts
 from ..evidence_textlayer_ports import EvidenceTextLayerPorts
 from ..extraction_draft_repository import ExtractionDraftRepositoryProtocol
-from ..extraction_draft_store import ExtractionDraftDocument
+from ..extraction_draft_store import StoredExtractionDraft
 from ..invoice_draft_extraction_ports import InvoiceDraftExtractionPorts, StructuredInvoiceReadError
 from ..structured_invoice_ports import StructuredInvoiceRecord
 from .bulk_classify_operation_support import PROFILE_ID
@@ -171,21 +171,42 @@ class Ingestor:
         ).attachment_id
 
 
-class Drafts:
+class Drafts(ExtractionDraftRepositoryProtocol):
     """Exact draft factory detects every actual draft save."""
 
     def __init__(self, subject: Subject) -> None:
         self.subject = subject
-        self.document: ExtractionDraftDocument | None = None
+        self.rows: dict[str, StoredExtractionDraft] = {}
 
-    def load(self, identifier: str) -> ExtractionDraftDocument | None:
-        assert identifier == str(PROFILE_ID) and not self.subject.fence.active
-        return self.document
+    def _read(self) -> None:
+        assert not self.subject.fence.active
 
-    def save(self, payload: ExtractionDraftDocument) -> None:
+    @override
+    def get(self, evidence_reference: str) -> StoredExtractionDraft | None:
+        self._read()
+        return self.rows.get(evidence_reference)
+
+    @override
+    def get_many(self, evidence_references: Collection[str]) -> Mapping[str, StoredExtractionDraft]:
+        self._read()
+        return {reference: self.rows[reference] for reference in evidence_references if reference in self.rows}
+
+    @override
+    def page(self, *, before_row_id: int | None, limit: int) -> tuple[tuple[int, StoredExtractionDraft], ...]:
+        self._read()
+        numbered = tuple(enumerate(self.rows.values(), start=1))
+        return tuple(item for item in reversed(numbered) if before_row_id is None or item[0] < before_row_id)[:limit]
+
+    @override
+    def load_all(self) -> tuple[StoredExtractionDraft, ...]:
+        self._read()
+        return tuple(self.rows.values())
+
+    @override
+    def put(self, draft: StoredExtractionDraft) -> None:
         def write() -> None:
-            assert self.subject.fence.active and payload.bucket_id == str(PROFILE_ID)
-            self.document = payload
+            assert self.subject.fence.active
+            self.rows[draft.evidence_reference] = draft
 
         self.subject.write(write)
 

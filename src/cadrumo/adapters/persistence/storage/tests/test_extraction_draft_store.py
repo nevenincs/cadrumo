@@ -24,10 +24,9 @@ from .consent_profile_fixture import consent_profile
 
 __all__ = ["consent_profile"]
 
+from .....application.ledger.extraction_draft_repository import extraction_draft_repository
 from .....application.ledger.extraction_draft_store import (
-    ExtractionDraftDocument,
     StoredExtractionDraft,
-    load_extraction_drafts,
     read_extraction_draft,
     write_extraction_draft,
 )
@@ -119,10 +118,10 @@ def test_a_line_carrying_draft_roundtrips_with_both_rates_intact(profile: TestRu
         settings=profile.settings,
     )
 
-    reloaded = load_extraction_drafts(profile.bucket_id, profile.settings)
+    reloaded = extraction_draft_repository(profile.bucket_id, profile.settings).load_all()
 
-    assert reloaded == written, "the boundary must return exactly what crossed it"
-    stored = reloaded.drafts[0]
+    assert reloaded == (written,), "the boundary must return exactly what crossed it"
+    stored = reloaded[0]
     assert len(stored.draft.lines) == 2
     assert len(stored.draft.iva_breakdown) == 2
     rates = [b.iva_rate for b in stored.draft.iva_breakdown]
@@ -166,9 +165,9 @@ def test_a_correction_replaces_the_pending_draft_rather_than_forking_a_second(
         settings=profile.settings,
     )
 
-    document = load_extraction_drafts(profile.bucket_id, profile.settings)
+    drafts = extraction_draft_repository(profile.bucket_id, profile.settings).load_all()
 
-    assert len(document.drafts) == 2, "one pending draft per evidence reference"
+    assert len(drafts) == 2, "one pending draft per evidence reference"
     pending = read_extraction_draft(
         bucket_id=profile.bucket_id,
         evidence_reference=_REFERENCE,
@@ -194,16 +193,11 @@ def test_deleting_a_persisted_field_makes_the_load_refuse() -> None:
 
     from .....application.ledger.extraction_draft_store import StoredExtractionDraft
 
-    payload = ExtractionDraftDocument(
-        bucket_id=_BUCKET_ID,
-        drafts=(
-            StoredExtractionDraft(
-                evidence_reference=_REFERENCE,
-                draft=_two_rate_draft(),
-                extractor="en16931-ubl",
-                drafted_at=datetime(2024, 11, 15, 9, 0, tzinfo=UTC),
-            ),
-        ),
+    payload = StoredExtractionDraft(
+        evidence_reference=_REFERENCE,
+        draft=_two_rate_draft(),
+        extractor="en16931-ubl",
+        drafted_at=datetime(2024, 11, 15, 9, 0, tzinfo=UTC),
     )
     # A JSON round-trip, not `model_validate` on a dumped dict. The model is
     # strict, so a dumped dict presents lists where tuples are declared and is
@@ -211,15 +205,15 @@ def test_deleting_a_persisted_field_makes_the_load_refuse() -> None:
     # nothing deleted at all. The refusal has to be attributable to the missing
     # field or it proves nothing.
     intact = json.loads(payload.model_dump_json())
-    assert ExtractionDraftDocument.model_validate_json(json.dumps(intact)) == payload, (
+    assert StoredExtractionDraft.model_validate_json(json.dumps(intact)) == payload, (
         "positive control: the intact payload must survive the round-trip"
     )
 
     corrupted = json.loads(payload.model_dump_json())
-    del corrupted["drafts"][0]["extractor"]
+    del corrupted["extractor"]
 
     with pytest.raises(ValidationError, match="extractor"):
-        ExtractionDraftDocument.model_validate_json(json.dumps(corrupted))
+        StoredExtractionDraft.model_validate_json(json.dumps(corrupted))
 
 
 def test_a_dropped_line_set_is_not_silently_re_defaulted_to_empty() -> None:
@@ -235,23 +229,18 @@ def test_a_dropped_line_set_is_not_silently_re_defaulted_to_empty() -> None:
 
     from .....application.ledger.extraction_draft_store import StoredExtractionDraft
 
-    payload = ExtractionDraftDocument(
-        bucket_id=_BUCKET_ID,
-        drafts=(
-            StoredExtractionDraft(
-                evidence_reference=_REFERENCE,
-                draft=_two_rate_draft(),
-                extractor="en16931-ubl",
-                drafted_at=datetime(2024, 11, 15, 9, 0, tzinfo=UTC),
-            ),
-        ),
+    payload = StoredExtractionDraft(
+        evidence_reference=_REFERENCE,
+        draft=_two_rate_draft(),
+        extractor="en16931-ubl",
+        drafted_at=datetime(2024, 11, 15, 9, 0, tzinfo=UTC),
     )
 
-    revived = ExtractionDraftDocument.model_validate_json(payload.model_dump_json())
+    revived = StoredExtractionDraft.model_validate_json(payload.model_dump_json())
 
     assert revived == payload
-    assert len(revived.drafts[0].draft.lines) == 2
-    assert len(revived.drafts[0].draft.iva_breakdown) == 2
+    assert len(revived.draft.lines) == 2
+    assert len(revived.draft.iva_breakdown) == 2
 
 
 def _provenance_bearing_draft() -> InvoiceDraft:
@@ -323,10 +312,10 @@ def test_field_provenance_survives_the_real_encrypted_boundary(profile: TestRunt
         settings=profile.settings,
     )
 
-    reloaded = load_extraction_drafts(profile.bucket_id, profile.settings)
+    reloaded = extraction_draft_repository(profile.bucket_id, profile.settings).load_all()
 
-    assert reloaded == written, "the boundary must return exactly what crossed it"
-    stored = reloaded.drafts[0].draft
+    assert reloaded == (written,), "the boundary must return exactly what crossed it"
+    stored = reloaded[0].draft
     assert len(stored.provenance) == 3, f"an envelope was dropped in transit: {stored.provenance}"
 
     by_field = {entry.field: entry for entry in stored.provenance}
@@ -366,19 +355,14 @@ def test_deleting_a_persisted_provenance_field_makes_the_load_refuse() -> None:
 
     from pydantic import ValidationError
 
-    payload = ExtractionDraftDocument(
-        bucket_id=_BUCKET_ID,
-        drafts=(
-            StoredExtractionDraft(
-                evidence_reference=_REFERENCE,
-                draft=_provenance_bearing_draft(),
-                extractor="en16931-ubl",
-                drafted_at=datetime(2024, 11, 15, 9, 0, tzinfo=UTC),
-            ),
-        ),
+    payload = StoredExtractionDraft(
+        evidence_reference=_REFERENCE,
+        draft=_provenance_bearing_draft(),
+        extractor="en16931-ubl",
+        drafted_at=datetime(2024, 11, 15, 9, 0, tzinfo=UTC),
     )
     corrupted = json.loads(payload.model_dump_json())
-    del corrupted["drafts"][0]["draft"]["provenance"][0]["grounding"]
+    del corrupted["draft"]["provenance"][0]["grounding"]
 
     # Re-validated as JSON TEXT, not as a Python dict. The models are strict, so
     # a dict round trip refuses the dumped Decimal as a string long before it
@@ -386,7 +370,7 @@ def test_deleting_a_persisted_provenance_field_makes_the_load_refuse() -> None:
     # refusal and prove nothing about provenance. Only the genuine JSON parse
     # path reaches the field this test is about.
     with pytest.raises(ValidationError, match="grounding"):
-        ExtractionDraftDocument.model_validate_json(json.dumps(corrupted))
+        StoredExtractionDraft.model_validate_json(json.dumps(corrupted))
 
 
 def _degraded_fallback() -> LabelReadingFallback:
@@ -415,12 +399,12 @@ def test_a_degraded_reading_is_stored_with_its_draft_across_the_encrypted_bounda
         settings=profile.settings,
     )
 
-    reloaded = load_extraction_drafts(profile.bucket_id, profile.settings)
+    reloaded = extraction_draft_repository(profile.bucket_id, profile.settings).load_all()
 
-    assert reloaded == written, "the boundary must return exactly what crossed it"
-    assert reloaded.drafts[0].label_reading_fallback == _degraded_fallback()
+    assert reloaded == (written,), "the boundary must return exactly what crossed it"
+    assert reloaded[0].label_reading_fallback == _degraded_fallback()
     # One home once stored: the record, not a second copy on the draft.
-    assert reloaded.drafts[0].draft.label_reading_fallback is None
+    assert reloaded[0].draft.label_reading_fallback is None
 
 
 def test_a_draft_read_in_full_records_no_degradation(profile: TestRuntimeProfile) -> None:
@@ -453,39 +437,45 @@ def test_a_draft_stored_before_the_degradation_was_kept_reads_as_none_recorded(p
     import json
 
     from ...profile.extraction_drafts import ExtractionDraftRepository
+    from ..runtime_repository import secure_object_repository_for_bucket
+    from ..secure_object_namespaces import LEDGER_EXTRACTION_DRAFT_NAMESPACE
 
-    repository = ExtractionDraftRepository(bucket_id=profile.bucket_id, settings=profile.settings)
-    current = ExtractionDraftDocument(
-        bucket_id=profile.bucket_id,
-        drafts=(
-            StoredExtractionDraft(
-                evidence_reference=_REFERENCE,
-                draft=_two_rate_draft(),
-                extractor="extract_invoice_draft_from_evidence",
-                drafted_at=datetime(2026, 9, 1, 9, 0, tzinfo=UTC),
-                label_reading_fallback=_degraded_fallback(),
-            ),
-        ),
+    current = StoredExtractionDraft(
+        evidence_reference=_REFERENCE,
+        draft=_two_rate_draft(),
+        extractor="extract_invoice_draft_from_evidence",
+        drafted_at=datetime(2026, 9, 1, 9, 0, tzinfo=UTC),
+        label_reading_fallback=_degraded_fallback(),
     )
-    prepared = repository.to_secure_object_write(current)
-    envelope = json.loads(prepared.payload)
+    ExtractionDraftRepository(bucket_id=profile.bucket_id, settings=profile.settings).put(current)
+    objects = secure_object_repository_for_bucket(profile.bucket_id, profile.settings)
+    namespace = LEDGER_EXTRACTION_DRAFT_NAMESPACE
+    row_key = f"draft:{_REFERENCE}"
+    record = objects.load(
+        namespace.namespace,
+        row_key,
+        expected_class=namespace.sensitivity,
+        max_supported_version=namespace.schema_version,
+    )
+    assert record is not None
+    envelope = json.loads(record.payload)
     # Positive control: the key is really there to remove, so the load below
     # reads the earlier shape rather than an unchanged one.
-    assert envelope["payload"]["drafts"][0].pop("label_reading_fallback") is not None
-    repository.secure_object_repository.save(
-        namespace=prepared.namespace,
-        object_key=prepared.object_key,
-        classification=prepared.classification,
-        schema_version=prepared.schema_version,
-        written_at=prepared.written_at,
+    assert envelope["payload"].pop("label_reading_fallback") is not None
+    objects.save(
+        namespace=namespace.namespace,
+        object_key=row_key,
+        classification=record.classification,
+        schema_version=record.schema_version,
+        written_at=record.written_at,
         payload=json.dumps(envelope).encode("utf-8"),
     )
 
-    loaded = load_extraction_drafts(profile.bucket_id, profile.settings)
+    loaded = extraction_draft_repository(profile.bucket_id, profile.settings).load_all()
 
-    (stored,) = loaded.drafts
+    (stored,) = loaded
     assert stored.label_reading_fallback is None
-    assert stored == current.drafts[0].model_copy(update={"label_reading_fallback": None})
+    assert stored == current.model_copy(update={"label_reading_fallback": None})
 
 
 def test_the_class_a_structured_reader_stated_and_the_direction_a_person_declared_survive_the_boundary(

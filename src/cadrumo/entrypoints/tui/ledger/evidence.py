@@ -22,6 +22,7 @@ from ....application.ledger.evidence_followup_contracts import (
     LedgerEvidenceReviewListRequest,
 )
 from ....application.ledger.workspace import LedgerWorkspaceArea
+from ....application.operations.page_contract import PAGE_LIMIT_MAX
 from ....core.confirmation_gate import ReviewAdvisoryKind
 from ....core.errors.hierarchy import CadrumoError
 from ....core.i18n.render import tr
@@ -81,6 +82,20 @@ def review_queue_detail_lines(row: EvidenceReviewQueueRowProjection) -> tuple[st
         tr("tui.ledger.evidence.review_queue.advisories", count=row.advisory_count),
         *(f"  - {tr(_ADVISORY_LOCALE_KEYS[advisory])}" for advisory in row.advisories),
     )
+
+
+async def _read_review_queue(door: LedgerEvidenceReviewListDoorV1) -> tuple[EvidenceReviewQueueRowProjection, ...]:
+    """Read every waiting draft, newest first, following the queue's pages."""
+    rows: list[EvidenceReviewQueueRowProjection] = []
+    cursor: str | None = None
+    while True:
+        page = await door(
+            LedgerEvidenceReviewListRequest(profile_id=door.profile_id, limit=PAGE_LIMIT_MAX, cursor=cursor)
+        )
+        rows.extend(page.items)
+        if page.next_cursor is None:
+            return tuple(rows)
+        cursor = page.next_cursor
 
 
 class LedgerEvidenceScreen(LedgerEvidenceRecordActions):
@@ -209,7 +224,7 @@ class LedgerEvidenceScreen(LedgerEvidenceRecordActions):
     async def _load_review_queue(self, door: LedgerEvidenceReviewListDoorV1) -> None:
         status = self.query_one(f"#{_REVIEW_QUEUE}-status", Static)
         try:
-            result = await door(LedgerEvidenceReviewListRequest(profile_id=door.profile_id))
+            rows = await _read_review_queue(door)
         except AccountSessionExpiredError as error:
             self._forget_review_queue()
             status.update(tr("tui.ledger.evidence.review_queue.failed"))
@@ -219,8 +234,8 @@ class LedgerEvidenceScreen(LedgerEvidenceRecordActions):
             status.update(tr("tui.ledger.evidence.review_queue.failed"))
             self.query_one("#ledger-refusal", Static).update(door_refusal_text(error))
             return
-        self.review_queue.load(result.rows)
-        status.update("" if result.rows else tr("tui.ledger.evidence.review_queue.empty"))
+        self.review_queue.load(rows)
+        status.update("" if rows else tr("tui.ledger.evidence.review_queue.empty"))
         self._paint_review_queue()
 
     def _paint_review_queue(self) -> None:

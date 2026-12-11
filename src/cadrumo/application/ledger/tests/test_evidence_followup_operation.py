@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import cast, get_args
+from typing import cast, get_args, override
 from uuid import UUID, uuid4
 
 import pytest
@@ -17,6 +17,7 @@ from ....application.ledger.attachment_review import AttachmentReviewItem
 from ....application.ledger.confirmation_gate import confirmation_blockers
 from ....application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from ....application.ledger.consent_withdrawal import ConsentedDispatch
+from ....application.ledger.evidence import PurchaseInvoiceEvidence
 from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
@@ -24,12 +25,13 @@ from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
-    AttachmentStoreFactory,
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
     ConsentWithdrawalSurveyProjection,
+    EvidenceAttachmentStoreFactory,
     EvidenceConsentEntriesFactory,
-    EvidenceRecordsFactory,
+    EvidenceRecordsReader,
+    EvidenceReferenceKind,
     EvidenceReviewQueueRowProjection,
     InvoiceCatalogueFactory,
     LedgerEvidenceAttachmentQueueExecutionResult,
@@ -49,7 +51,7 @@ from ....application.ledger.evidence_followup_contracts import (
     LedgerEvidenceReviewViewExecutionResult,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
-    LedgerTransactionsFactory,
+    LedgerHeldReferencesReader,
 )
 from ....application.ledger.evidence_followup_registration import (
     build_ledger_evidence_followup_definitions,
@@ -139,6 +141,7 @@ def _cloud_derived_artefact_projection(instant: datetime) -> BaseModel:
 def _evidence_review_queue_row_projection(instant: datetime) -> BaseModel:
     return EvidenceReviewQueueRowProjection(
         evidence_reference=_EVIDENCE_REFERENCE,
+        reference_kind=EvidenceReferenceKind.EVIDENCE,
         extractor="fixture-reader",
         drafted_at=instant,
         blocking_count=0,
@@ -241,16 +244,26 @@ def _unused_off_host_read_askable(*, bucket_id: str) -> bool:
     raise AssertionError(bucket_id)
 
 
+class _UnopenedEvidenceRecords(EvidenceRecordsReader):
+    @override
+    def by_ids(self, bucket_id: str, evidence_ids: Collection[str], /) -> Mapping[str, PurchaseInvoiceEvidence]:
+        raise AssertionError((bucket_id, evidence_ids))
+
+    @override
+    def by_documents(self, bucket_id: str, digests: Collection[str], /) -> Mapping[str, PurchaseInvoiceEvidence]:
+        raise AssertionError((bucket_id, digests))
+
+
 def _unopened_ports() -> LedgerEvidenceFollowupOperationPorts:
     return LedgerEvidenceFollowupOperationPorts(
         settings=load_settings(),
-        attachment_store_factory=cast(AttachmentStoreFactory, _unused_attachment_store),
+        attachment_store_factory=cast(EvidenceAttachmentStoreFactory, _unused_attachment_store),
         extraction_draft_repository_factory=cast(ExtractionDraftRepositoryFactory, _unused_draft_store),
         confirmation_record_repository_factory=cast(ConfirmationRecordRepositoryFactory, _unused_confirmation_records),
         consent_entries_factory=cast(EvidenceConsentEntriesFactory, _unused_consent_entries),
         off_host_read_askable=_unused_off_host_read_askable,
-        ledger_transactions_factory=cast(LedgerTransactionsFactory, _unused_attachment_store),
-        evidence_records_factory=cast(EvidenceRecordsFactory, _unused_attachment_store),
+        ledger_held_references=cast(LedgerHeldReferencesReader, _unused_attachment_store),
+        evidence_records_reader=_UnopenedEvidenceRecords(),
         invoice_catalogue_factory=cast(InvoiceCatalogueFactory, _unused_attachment_store),
     )
 
@@ -363,7 +376,7 @@ def _projection_and_projector(definition_id: str) -> tuple[BaseModel, BaseModel,
             project_consent_list_result,
         )
     if definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
-        projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE)
+        projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, items=())
         return (
             LedgerEvidenceReviewListExecutionResult(profile_id=_PROFILE, result=projection),
             projection,

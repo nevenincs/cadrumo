@@ -9,8 +9,10 @@ every finding, status and amount, and with that text left out.
 
 from __future__ import annotations
 
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
@@ -25,13 +27,14 @@ from ...core.external_constants import OutputLanguage
 from ...core.hex import Hex16Str
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import validate_utc_aware
+from ...domain.attachments.models import Attachment
 from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.party_limits import INVOICE_COUNTERPARTY_NAME_MAX_LENGTH
 from ...domain.iva.schema import InvoiceKind
-from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..operations.error_detail import MAX_OPERATION_ERROR_WORDS_LENGTH
 from ..operations.next_step import OperationNextStepV1
+from ..operations.page_contract import PageRequest, PageResult
 from .attachment_review import AttachmentReviewItem
 from .confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, ConsentWithdrawalSurvey
@@ -77,21 +80,32 @@ MAX_EVIDENCE_FOLLOWUP_READ_ROWS = 4_096
 _AttachmentId = Annotated[str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
 
 
-_ReviewRows = Annotated[
-    tuple["EvidenceReviewQueueRowProjection", ...], Field(max_length=MAX_EVIDENCE_FOLLOWUP_READ_ROWS)
-]
-
-
 _AttachmentRows = Annotated[tuple[AttachmentReviewItem, ...], Field(max_length=MAX_EVIDENCE_FOLLOWUP_READ_ROWS)]
 
 
 _BlockerRows = Annotated[tuple[ConfirmationBlockerProjectionV1, ...], Field(max_length=128)]
 
 
+class EvidenceAttachmentStoreProtocol(AttachmentStoreProtocol, Protocol):
+    """The attachment store of the evidence follow-ups, which also reads a page's manifests by key."""
+
+    def manifests_many(self, attachment_ids: Collection[str]) -> Mapping[str, Attachment]:
+        """Return the stored manifests among ``attachment_ids``, one keyed read per batch; absent ids are left out."""
+        ...
+
+
 class AttachmentStoreFactory(Protocol):
     """Compose the encrypted attachment capability for one active profile."""
 
     def __call__(self, bucket_id: str, /) -> AttachmentStoreProtocol:
+        """Return the attachment store bound to ``bucket_id``."""
+        ...
+
+
+class EvidenceAttachmentStoreFactory(Protocol):
+    """Compose the encrypted attachment capability, with batched manifest reads, for one active profile."""
+
+    def __call__(self, bucket_id: str, /) -> EvidenceAttachmentStoreProtocol:
         """Return the attachment store bound to ``bucket_id``."""
         ...
 
@@ -112,19 +126,23 @@ class OffHostReadAskable(Protocol):
         ...
 
 
-class LedgerTransactionsFactory(Protocol):
-    """Compose the transaction catalogue of one active profile, for the evidence its movements hold."""
+class LedgerHeldReferencesReader(Protocol):
+    """Which evidence a ledger movement of one active profile holds, found by key."""
 
-    def __call__(self, bucket_id: str, /) -> TransactionCatalogueRepositoryProtocol:
-        """Return the transaction catalogue repository bound to ``bucket_id``."""
+    def __call__(self, bucket_id: str, references: Collection[str], /) -> frozenset[str]:
+        """Return the ids among ``references`` a stored movement holds as its evidence or one of its attachments."""
         ...
 
 
-class EvidenceRecordsFactory(Protocol):
-    """Read the purchase-invoice evidence records of one active profile."""
+class EvidenceRecordsReader(Protocol):
+    """Read purchase-invoice evidence records of one active profile by key, a batch at a time."""
 
-    def __call__(self, bucket_id: str, /) -> tuple[PurchaseInvoiceEvidence, ...]:
-        """Return every evidence record kept for ``bucket_id``."""
+    def by_ids(self, bucket_id: str, evidence_ids: Collection[str], /) -> Mapping[str, PurchaseInvoiceEvidence]:
+        """Return the stored records among ``evidence_ids``; absent ids are left out."""
+        ...
+
+    def by_documents(self, bucket_id: str, digests: Collection[str], /) -> Mapping[str, PurchaseInvoiceEvidence]:
+        """Return, for each of ``digests`` some record keeps the bytes of, the oldest such record."""
         ...
 
 
@@ -141,13 +159,13 @@ class LedgerEvidenceFollowupOperationPorts:
     """Explicit capabilities needed by the evidence follow-up reads."""
 
     settings: Settings
-    attachment_store_factory: AttachmentStoreFactory
+    attachment_store_factory: EvidenceAttachmentStoreFactory
     extraction_draft_repository_factory: ExtractionDraftRepositoryFactory
     confirmation_record_repository_factory: ConfirmationRecordRepositoryFactory
     consent_entries_factory: EvidenceConsentEntriesFactory
     off_host_read_askable: OffHostReadAskable
-    ledger_transactions_factory: LedgerTransactionsFactory
-    evidence_records_factory: EvidenceRecordsFactory
+    ledger_held_references: LedgerHeldReferencesReader
+    evidence_records_reader: EvidenceRecordsReader
     invoice_catalogue_factory: InvoiceCatalogueFactory
 
 
@@ -173,11 +191,17 @@ class LedgerEvidenceConsentListRequest(BaseModel):
     profile_id: UUID
 
 
-class LedgerEvidenceReviewListRequest(BaseModel):
-    """Private request for a typed, optionally narrowed pending-review queue."""
+class LedgerEvidenceReviewListRequest(PageRequest):
+    """Private request for one page of a profile's pending-review queue, newest draft first, optionally narrowed.
+
+    ``evidence_reference`` narrows the queue to the one document's draft,
+    read by its key: the page then holds that draft while it still waits for
+    review and matches the other narrowings, or nothing.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
+    evidence_reference: EvidenceFollowupReference | None = None
     reason: ConfirmationBlockReason | None = None
     finding: DraftDiscrepancyKind | None = None
     advisory: ReviewAdvisoryKind | None = None
@@ -315,11 +339,26 @@ ServedReasonSentence = Annotated[str, Field(min_length=1, max_length=MAX_OPERATI
 EvidenceReviewReasonWordsWire = Annotated[list[ServedReasonSentence], Field(max_length=_MAX_ROW_REASONS)]
 
 
+class EvidenceReferenceKind(StrEnum):
+    """What a draft's evidence reference names: an evidence record, or an attachment no record keeps."""
+
+    EVIDENCE = "evidence"
+    ATTACHMENT = "attachment"
+
+
 class EvidenceReviewQueueRowProjection(BaseModel):
-    """One pending draft with its complete blocker/advisory summary."""
+    """One pending draft with its complete blocker/advisory summary.
+
+    ``reference_kind`` says what ``evidence_reference`` names, and
+    ``source_file_name`` is the file name of the document as its evidence
+    record keeps it, or ``None`` when no record keeps one, so a list can name
+    the document without reading the evidence records.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     evidence_reference: EvidenceFollowupReference
+    reference_kind: EvidenceReferenceKind
+    source_file_name: Annotated[str, Field(min_length=1, max_length=4_096)] | None = None
     extractor: EvidenceFollowupText
     drafted_at: datetime
     blocking_count: NonNegativeInt
@@ -373,9 +412,13 @@ class EvidenceConfirmPreconditionProjection(BaseModel):
     next_step: OperationNextStepV1
 
 
-class LedgerEvidenceReviewListProjection(BaseModel):
-    """Complete bounded queue result and the request's displayed filters.
+class LedgerEvidenceReviewListProjection(PageResult[EvidenceReviewQueueRowProjection]):
+    """One page of the pending-review queue, newest draft first, and the request's displayed filters.
 
+    A page reads a bounded number of drafts, so when most of them are
+    already settled or filtered out it can hold fewer rows than asked for,
+    even none, while ``next_cursor`` names where reading continues; the
+    queue has no more rows only when ``next_cursor`` is ``None``.
     ``confirm_precondition`` names the profile fact that stops every confirm,
     or is ``None`` when the profile states what a confirm reads from it.
     """
@@ -383,14 +426,13 @@ class LedgerEvidenceReviewListProjection(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
     filters: Annotated[tuple[str, ...], Field(max_length=16)] = ()
-    rows: _ReviewRows = ()
     confirm_precondition: EvidenceConfirmPreconditionProjection | None = None
 
     @model_validator(mode="after")
-    def _ordered_unique_rows(self) -> LedgerEvidenceReviewListProjection:
-        references = tuple(row.evidence_reference for row in self.rows)
-        if references != tuple(sorted(set(references))):
-            raise ValueError("review queue rows must have unique stable reference order")
+    def _unique_rows(self) -> LedgerEvidenceReviewListProjection:
+        references = tuple(row.evidence_reference for row in self.items)
+        if len(set(references)) != len(references):
+            raise ValueError("review queue rows name each reference once")
         return self
 
 
@@ -674,9 +716,12 @@ __all__ = [
     "CloudDerivedArtefactProjection",
     "ConsentWithdrawalSurveyProjection",
     "ConsentedDispatchProjection",
+    "EvidenceAttachmentStoreFactory",
+    "EvidenceAttachmentStoreProtocol",
     "EvidenceConfirmPreconditionProjection",
     "EvidenceConsentEntriesFactory",
-    "EvidenceRecordsFactory",
+    "EvidenceRecordsReader",
+    "EvidenceReferenceKind",
     "EvidenceReviewDirectionProjection",
     "EvidenceReviewKnownPartyNamesProjection",
     "EvidenceReviewNifIvaPrefixCountryProjection",
@@ -701,7 +746,7 @@ __all__ = [
     "LedgerEvidenceReviewViewExecutionResult",
     "LedgerEvidenceReviewViewProjection",
     "LedgerEvidenceReviewViewRequest",
-    "LedgerTransactionsFactory",
+    "LedgerHeldReferencesReader",
     "OffHostReadAskable",
     "project_consent_withdrawal_survey",
 ]

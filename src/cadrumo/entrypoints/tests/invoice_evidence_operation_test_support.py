@@ -11,7 +11,8 @@ from pydantic import BaseModel
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ...application.invoices.catalogue_read_projection import InvoiceDocumentIndex
-from ...application.ledger.confirmation_record import load_confirmation_records, re_stamped_provenance
+from ...application.ledger.confirmation_record import re_stamped_provenance
+from ...application.ledger.confirmation_record_repository import confirmation_record_repository
 from ...application.ledger.evidence import PurchaseInvoiceEvidenceService
 from ...application.ledger.evidence_draft import printed_total_discrepancy
 from ...application.ledger.filer_establishment import FILER_POSTCODE_FACT_PATH
@@ -140,7 +141,7 @@ def assert_invoice_evidence_confirmation_persisted(
     assert stored == prepared.candidate.model_copy(
         update={"created_at": stored.created_at, "updated_at": stored.updated_at}
     )
-    records = load_confirmation_records(prepared.bucket_id).records
+    records = confirmation_record_repository(prepared.bucket_id, None).for_invoice(stored.invoice_id)
     assert len(records) == 1
     record = records[0]
     assert record.confirmation_id == result.confirmation.confirmation_id
