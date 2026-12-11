@@ -37,6 +37,10 @@ class ProfileConnection:
     owner_scope: tuple[OperationPublicContractSetV1, UUID, AccessScope] | None = field(
         default=None, repr=False, compare=False
     )
+    key_ceiling: tuple[OperationPublicContractSetV1, AccessScope, AccessScope] | None = field(
+        default=None, repr=False, compare=False
+    )
+    """A key session's resolved ceiling, with the contract set and the stored key scope it was resolved from."""
     disconnecting: bool = False
     human_admission_deadline: float | None = None
     human_proof_attempt_id: UUID | None = None

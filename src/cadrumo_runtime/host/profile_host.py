@@ -503,9 +503,18 @@ class RuntimeProfileHost:
         if connection.method == DOOR_KEY_METHOD:
             # The key's own scope is the ceiling of what its session may do, its categories resolved
             # against the registered projections now; the session holds the key's scope as stored.
-            if connection.requested_scope is None:
+            stored = connection.requested_scope
+            if stored is None:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            return key_profile_scope(self._contracts, connection.requested_scope)
+            resolved = connection.key_ceiling
+            if resolved is not None and resolved[0] is self._contracts and resolved[1] is stored:
+                # The ceiling is a pure function of these two, and resolving it builds one permission per
+                # category and registered projection. The key itself and the door's gate are still read
+                # at every boundary; only this derivation is kept.
+                return resolved[2]
+            ceiling = key_profile_scope(self._contracts, stored)
+            connection.key_ceiling = (self._contracts, stored, ceiling)
+            return ceiling
         cached = connection.owner_scope
         if (
             connection.method != "api_key"
