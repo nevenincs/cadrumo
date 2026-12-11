@@ -554,9 +554,11 @@ def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_a
             reads.append(read_id)
             return await original_read(read_id, require_idle=require_idle)
 
-        def counted_guard(identity: OperationIdentity, action: AccessAction, binding: Any) -> Any:
+        def counted_guard(
+            identity: OperationIdentity, action: AccessAction, binding: Any, *, authorized_on_output: bool = False
+        ) -> Any:
             guards.append(action)
-            return original_guard(identity, action, binding)
+            return original_guard(identity, action, binding, authorized_on_output=authorized_on_output)
 
         patch = pytest.MonkeyPatch()
         patch.setattr(host, "stored_invocation", counted_read)
@@ -795,6 +797,63 @@ def test_a_subject_held_by_an_unsettled_operation_is_refused_as_busy(tmp_path: P
         # A receipt the holder's own session takes is released as before.
         async with worker.host.release_submission(worker.person.session_id, held, _CLI) as receipt:
             assert receipt.request.frontend is _CLI
+
+    _exercise(tmp_path, scenario)
+
+
+def test_a_disclosure_is_authorized_once_by_the_runtime_that_sends_it_and_withheld_when_that_refuses(
+    tmp_path: Path,
+) -> None:
+    """A session revoked while its observation and result were prepared receives neither.
+
+    The worker takes no permit of its own for a reply it only prepares: it
+    names the release, and the runtime's fence over the reply is the one
+    authorization. Revoked in between, that fence refuses and nothing is sent.
+    """
+
+    async def scenario(worker: _Worker) -> None:
+        operation_id = await worker.run(worker.person, _CLI)
+        request = await worker.result_request(operation_id)
+        execution = worker.host.execution
+        assert execution is not None
+        permits: list[AccessAction] = []
+        original_guard = execution.client.guard
+
+        def counted_permit(asked: WorkerAuthorityRequest) -> Any:
+            permits.append(asked.request.action)
+            return original_guard(asked)
+
+        patch = pytest.MonkeyPatch()
+        patch.setattr(execution.client, "guard", counted_permit)
+        revoked = ProfileAccessRefusedError(AccessDenialCode.SESSION_INACTIVE)
+
+        @contextmanager
+        def withheld(_release: WorkerAuthorityRequest) -> Generator[None]:
+            raise revoked
+            yield
+
+        parent = cast(RuntimeProfileHost, SimpleNamespace(authorize=withheld))
+        connection = cast(ProfileConnection, SimpleNamespace(frontend=_CLI))
+
+        def final_fence(release: WorkerAuthorityRequest) -> None:
+            with ExitStack() as guard, pytest.raises(ProfileAccessRefusedError) as refused:
+                authorize_operation_release(parent, connection, release, guard, None)
+            assert refused.value is revoked
+
+        observation = OperationObservationRequestV1(operation_id=operation_id, after_cursor=0, page_limit=32)
+        session_id = worker.person.session_id
+        async with worker.host.observe(session_id, observation, frontend=_CLI) as (_observed, release):
+            assert release.request.action is AccessAction.OBSERVE and release.session_id == session_id
+            await asyncio.to_thread(final_fence, release)
+        async with worker.host.project(session_id, request, frontend=_CLI) as (_document, release):
+            assert release.request.action is AccessAction.RESULT and release.session_id == session_id
+            await asyncio.to_thread(final_fence, release)
+        page = ProjectionPageRequest(offset=0, expected_digest=None)
+        async with worker.host.project_page(session_id, request, frontend=_CLI, page=page) as (_page, release):
+            assert release.request.action is AccessAction.RESULT and release.session_id == session_id
+            await asyncio.to_thread(final_fence, release)
+        assert permits == []
+        patch.undo()
 
     _exercise(tmp_path, scenario)
 

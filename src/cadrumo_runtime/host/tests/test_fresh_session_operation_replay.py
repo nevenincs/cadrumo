@@ -169,7 +169,8 @@ def test_a_fresh_session_on_another_frontend_resumes_and_observes_admitted_work(
             assert settled.terminal_condition is OperationTerminalCondition.SUCCEEDED
             assert authority.calls[0] is AccessAction.SUBMIT
             assert AccessAction.RESUME in authority.calls
-            assert AccessAction.OBSERVE in authority.calls
+            # An observation is authorized by the runtime as it sends the reply, not by a permit of the worker's.
+            assert AccessAction.OBSERVE not in authority.calls
         finally:
             worker.close()
             worker.settle()

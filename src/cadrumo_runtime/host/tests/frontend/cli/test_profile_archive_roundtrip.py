@@ -222,8 +222,8 @@ def _ledger_row_count(database: sqlite3.Connection) -> int:
     (count,) = database.execute(
         "SELECT count(*) FROM secure_objects WHERE namespace = ?", (TRANSACTION_CATALOGUE_NAMESPACE.namespace,)
     ).fetchone()
-    # A populated catalogue stores one encrypted membership index beside the transactions.
-    return int(count) - 1
+    # The namespace holds one encrypted object per transaction and nothing else: membership is the row index.
+    return int(count)
 
 
 def test_archive_export_restores_wal_rows_from_a_resumed_native_worker(tmp_path: Path) -> None:

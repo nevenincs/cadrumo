@@ -524,14 +524,27 @@ class ProfileWorkerOperationAuthority:
 
     @asynccontextmanager
     async def guard_binding(
-        self, identity: OperationIdentity, action: AccessAction, binding: WorkerOperationBinding
+        self,
+        identity: OperationIdentity,
+        action: AccessAction,
+        binding: WorkerOperationBinding,
+        *,
+        authorized_on_output: bool = False,
     ) -> AsyncGenerator[WorkerAuthorityRequest]:
-        """Authorize stored operands for an observer without retargeting execution."""
+        """Authorize stored operands for an observer without retargeting execution.
+
+        ``authorized_on_output`` is for a body that only prepares a reply the
+        runtime sends: the runtime authorizes the request yielded here itself,
+        and holds that fence while it writes the reply. Asking it here as well
+        would be the same question a moment earlier, so no permit is taken and
+        the body runs under this worker's own policy and custody alone.
+        """
         task = asyncio.current_task()
         if task is None or task in self._held:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         request = await self._resolve_binding_off_loop(identity, action, binding)
-        async with self._acquired(request) as lease:
+        async with AsyncExitStack() as permit:
+            lease = None if authorized_on_output else await permit.enter_async_context(self._acquired(request))
             custody_exit_started = False
             try:
                 if action is AccessAction.COMMIT:
@@ -544,7 +557,8 @@ class ProfileWorkerOperationAuthority:
                 async with self.custody.section_off_loop(request.session_id):
                     with validating_governed_facts(self._authority_operation):
                         self._held[task] = (identity, action)
-                        self._held_leases[task] = lease
+                        if lease is not None:
+                            self._held_leases[task] = lease
                         try:
                             if action is AccessAction.COMMIT:
                                 diagnostic_timing_event(
@@ -556,7 +570,7 @@ class ProfileWorkerOperationAuthority:
                             yield request
                         finally:
                             del self._held[task]
-                            del self._held_leases[task]
+                            self._held_leases.pop(task, None)
                             custody_exit_started = action is AccessAction.COMMIT
                             if action is AccessAction.COMMIT:
                                 diagnostic_timing_event(

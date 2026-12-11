@@ -502,7 +502,9 @@ async def _handle_operation(
     else:
         operation_id = await operations.start(request.operation_id, request.session_id)
         action = AccessAction.START
-    async with operations.release(request.session_id, operation_id, request.frontend, action) as release:
+    async with operations.release(
+        request.session_id, operation_id, request.frontend, action, authorized_on_output=True
+    ) as release:
         write_document(
             channel,
             ProfileWorkerOperationReceipt(

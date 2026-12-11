@@ -772,7 +772,9 @@ class ProfileWorkerOperationHost:
         self, session_id: UUID, request: OperationObservationRequestV1, *, frontend: OperationFrontendProjection
     ) -> AsyncGenerator[tuple[OperationObservationResultV1, WorkerAuthorityRequest]]:
         """Lend a canonical projection only while its native disclosure guard is held."""
-        async with self.release(session_id, request.operation_id, frontend, AccessAction.OBSERVE) as authorization:
+        async with self.release(
+            session_id, request.operation_id, frontend, AccessAction.OBSERVE, authorized_on_output=True
+        ) as authorization:
             observed = await await_cancellation_complete(
                 self.composed().observation.observe(request), task_name="profile-operation-observation"
             )
@@ -780,10 +782,23 @@ class ProfileWorkerOperationHost:
 
     @asynccontextmanager
     async def release(
-        self, session_id: UUID, operation_id: OperationId, frontend: OperationFrontendProjection, action: AccessAction
+        self,
+        session_id: UUID,
+        operation_id: OperationId,
+        frontend: OperationFrontendProjection,
+        action: AccessAction,
+        *,
+        authorized_on_output: bool = False,
     ) -> AsyncGenerator[WorkerAuthorityRequest]:
-        """Bind each internal projection to policy the runtime must recheck on final output."""
-        async with self._release_invocation(session_id, operation_id, frontend, action) as (authorization, _invocation):
+        """Bind each internal projection to policy the runtime must recheck on final output.
+
+        ``authorized_on_output`` names a body that changes nothing and whose
+        reply only the runtime sends on: that recheck is then the one
+        authorization, taken as the reply is written.
+        """
+        async with self._release_invocation(
+            session_id, operation_id, frontend, action, authorized_on_output=authorized_on_output
+        ) as (authorization, _invocation):
             yield authorization
 
     @asynccontextmanager
@@ -795,6 +810,7 @@ class ProfileWorkerOperationHost:
         action: AccessAction,
         *,
         retained: OperationStoredInvocation | None = None,
+        authorized_on_output: bool = False,
     ) -> AsyncGenerator[tuple[WorkerAuthorityRequest, OperationStoredInvocation]]:
         """Hold the release guard over ``retained``, or over the invocation read afresh."""
         await self.custody.require_off_loop(session_id)
@@ -814,7 +830,9 @@ class ProfileWorkerOperationHost:
         try:
             invocation = retained if retained is not None else await self.stored_invocation(operation_id)
             binding = WorkerOperationBinding(session_id, frontend, invocation.request, invocation.provenance)
-            async with execution.guard_binding(invocation.identity, action, binding) as authorization:
+            async with execution.guard_binding(
+                invocation.identity, action, binding, authorized_on_output=authorized_on_output
+            ) as authorization:
                 # The full-owner workbench projection is released only to the
                 # session that generated it; observing its lifecycle discloses
                 # operation metadata alone and stays caller-independent.
@@ -840,7 +858,9 @@ class ProfileWorkerOperationHost:
         """
         released = False
         try:
-            async with self.release(session_id, operation_id, frontend, AccessAction.SUBMIT) as authorization:
+            async with self.release(
+                session_id, operation_id, frontend, AccessAction.SUBMIT, authorized_on_output=True
+            ) as authorization:
                 released = True
                 yield authorization
         except (ProfileAccessRefusedError, AutomationCustodyError) as refusal:
@@ -912,7 +932,7 @@ class ProfileWorkerOperationHost:
     ) -> AsyncGenerator[tuple[dict[str, JsonValue], WorkerAuthorityRequest]]:
         """Serialize only the canonical registered public projection under consent."""
         operation_id, action = projection_target(request)
-        async with self.release(session_id, operation_id, frontend, action) as authorization:
+        async with self.release(session_id, operation_id, frontend, action, authorized_on_output=True) as authorization:
             result = await self._resolve_projection(request, session_id, frontend, page=None)
             yield projection_document(result, paged=False), authorization
 
@@ -947,6 +967,7 @@ class ProfileWorkerOperationHost:
             frontend,
             action,
             retained=None if continued is None else continued.invocation,
+            authorized_on_output=True,
         ) as (authorization, invocation):
             result = await self._resolve_projection(request, session_id, frontend, page=page)
             if continued is not None and continued.result is result:

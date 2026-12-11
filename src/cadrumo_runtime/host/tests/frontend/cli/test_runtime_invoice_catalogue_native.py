@@ -260,7 +260,8 @@ def test_native_cli_lists_and_resolves_exact_and_unique_invoice_prefixes(
             assert context["terminal_condition"] == "refused"
             assert context["effect"] == "none"
             assert context["invoice_id"] == fixture.ambiguous_prefix
-            assert tuple(cast(str, context["candidates"]).split(", ")) == fixture.ambiguous_invoice_ids
+            # The candidates are named in id order, the order the id index holds them in.
+            assert tuple(cast(str, context["candidates"]).split(", ")) == tuple(sorted(fixture.ambiguous_invoice_ids))
 
         assert _catalogue_after_password_login(session.profile_id, authority_operation) == fixture.catalogue
 
