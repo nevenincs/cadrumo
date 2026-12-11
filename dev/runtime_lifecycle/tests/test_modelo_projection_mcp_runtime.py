@@ -15,8 +15,10 @@ from mcp import ClientSession
 from mcp.types import CallToolResult
 from pydantic import BaseModel, JsonValue
 
-from cadrumo.application.modelo.history import assemble_modelo_lifecycle_history
+from cadrumo.adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
+from cadrumo.application.modelo.history import read_modelo_lifecycle_history_page
 from cadrumo.application.modelo.history_timeline_operation import (
+    MODELO_HISTORY_TIMELINE_OPERATION_DEFINITION_ID,
     ModeloHistoryTimelineProjection,
     ModeloHistoryTimelineRequest,
     ModeloTimelineEvent,
@@ -36,6 +38,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationResultProjectionSuccessV1,
     OperationSubmissionReceiptV1,
 )
+from cadrumo.application.operations.page_contract import PageRequest
 from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1
 from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
 from cadrumo.core.operations import (
@@ -143,11 +146,17 @@ def _prepare_projections(
         ports=build_calculation_action_ports(bucket_id=str(profile_id), operation=authority_operation),
         operation=authority_operation,
     )
-    history = assemble_modelo_lifecycle_history(
+    # The seed wrote its events here rather than through the worker, which adopts a store at admission;
+    # adopt it as the worker does, then read the first page the timeline serves when no limit or cursor is named.
+    adopt_event_history(str(profile_id))
+    history = read_modelo_lifecycle_history_page(
         "130",
         filing_year=seeded_year,
         period="1T",
         ports=build_modelo_history_ports(bucket_id=str(profile_id), operation=authority_operation),
+        page=PageRequest(),
+        operation=MODELO_HISTORY_TIMELINE_OPERATION_DEFINITION_ID,
+        profile_id=profile_id,
     )
     timeline = ModeloHistoryTimelineProjection(
         authority_generation=authority_operation.generation.logical_generation,
@@ -155,10 +164,10 @@ def _prepare_projections(
         modelo=str(history.modelo),
         year=history.filing_year,
         period=history.period,
-        count=len(history.events),
-        events=tuple(ModeloTimelineEvent.from_event(event) for event in history.events),
+        items=tuple(ModeloTimelineEvent.from_event(event) for event in history.events),
+        next_cursor=history.next_cursor,
     )
-    assert timeline.count >= 2
+    assert len(timeline.items) >= 2
     return (
         ModeloProjectOperationProjection.from_service(
             profile_id, projected, authority_generation=authority_operation.generation.logical_generation
