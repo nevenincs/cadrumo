@@ -1,12 +1,4 @@
-"""Fork and pull request safety of the workflows, read from the files themselves.
-
-The live workflows must satisfy every rule in :mod:`dev.ci.workflow_trust`,
-and each rule is paired with a planted defect, built in isolation, that it
-must report. The two lanes are also pinned to their sides of the split: the
-merge gate runs on hosted runners only, the native lane on self-hosted
-runners only. The merge gate's concurrency is pinned in both directions: a
-pull request's superseded run is cancelled, and no landed head's run is.
-"""
+"""Fork and pull request safety of the workflows, read from the files themselves."""
 
 from __future__ import annotations
 
@@ -24,7 +16,6 @@ from ..workflow_trust import (
     HOSTED_RUNNERS,
     admission_violations,
     checkout_credential_violations,
-    is_hosted,
     landed_head_violations,
     pull_request_reachable,
     pull_request_target_violations,
@@ -36,7 +27,6 @@ from ..workflow_trust import (
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _WORKFLOWS_DIR: Final = REPO_ROOT / ".github" / "workflows"
-_MERGE_GATE: Final = "merge-gate.yml"
 _NATIVE: Final = "native.yml"
 #: Below this the walk has stopped covering the workflow directory.
 _MINIMUM_WORKFLOWS: Final = 7
@@ -73,7 +63,7 @@ def _pull_request_workflow(job: str, *, head: str = "") -> str:
 def test_some_workflow_is_reachable_by_a_pull_request() -> None:
     """Anchor: with no pull request workflow every rule below would hold of nothing."""
     reachable = {name for name, document in _live() if pull_request_reachable(document)}
-    assert {_MERGE_GATE, _NATIVE} <= reachable
+    assert _NATIVE in reachable
 
 
 def test_no_workflow_runs_on_pull_request_target() -> None:
@@ -105,27 +95,6 @@ def test_a_superseded_pull_request_run_is_cancelled() -> None:
     assert superseded_run_violations(_live()) == []
 
 
-def test_every_landed_head_keeps_its_own_run() -> None:
-    """A push to the development branch neither cancels nor replaces an earlier head's run."""
-    documents = _live()
-    assert landed_head_violations(documents) == []
-    # Anchor: the merge gate is the workflow the rule judges, and it still
-    # runs on a push to the development branch alone.
-    assert triggers(_workflow(_MERGE_GATE))["push"] == {"branches": ["dev"]}
-    judged = [name for name, document in documents if (triggers(document).get("push") or {}).get("branches")]
-    assert _MERGE_GATE in judged
-
-
-def test_the_merge_gate_runs_on_hosted_runners_only() -> None:
-    """The headless lane never touches a self-hosted machine, so a fork may run all of it."""
-    jobs = _workflow(_MERGE_GATE)["jobs"]
-    assert len(jobs) >= 8
-    assert [name for name, job in jobs.items() if not is_hosted(job)] == []
-    # Hosted jobs need no admission, and carrying one would withhold the
-    # verdict from the fork pull requests this lane exists to serve.
-    assert [name for name, job in jobs.items() if ADMISSION in str(job.get("if", ""))] == []
-
-
 def test_the_native_lane_runs_on_self_hosted_runners_only_and_never_decides_a_merge() -> None:
     """Native work stays off hosted runners, and its jobs cannot satisfy the required check."""
     document = _workflow(_NATIVE)
@@ -135,13 +104,6 @@ def test_the_native_lane_runs_on_self_hosted_runners_only_and_never_decides_a_me
     assert "Check: Merge gate (Linux)" not in {job.get("name") for job in jobs.values()}
     assert set(triggers(document)) == {"pull_request", "workflow_dispatch", "workflow_call"}
     assert triggers(document)["pull_request"].get("paths"), "an unfiltered native lane would run on every pull request"
-
-
-def test_the_headless_lane_builds_no_native_code() -> None:
-    """No hosted job configures CMake, builds Rust or drives a desktop window."""
-    text = yaml.safe_dump(_workflow(_MERGE_GATE)["jobs"])
-    for token in ("cmake", "rustup", "cargo", "tauri", "test-native", "test-frontend", "test-windows", "xvfb"):
-        assert token not in text.lower(), f"the headless lane names {token}"
 
 
 # --- teeth --------------------------------------------------------------------

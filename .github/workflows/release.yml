@@ -51,17 +51,6 @@ jobs:
           gh api "repos/${GITHUB_REPOSITORY}/commits/${INPUT_REF}"
           --jq "if .sha == \"${GITHUB_SHA}\" then .sha else error(\"prove ref resolves to \" + .sha + \", not ${GITHUB_SHA}\") end"
 
-  merge-gate:
-    name: "Check: Merge gate (Linux)"
-    needs: check-prove-ref
-    if: inputs.phase == 'prove'
-    # A called workflow may hold no more than its caller grants, and the gate
-    # declares the read of pull request metadata its plan job uses.
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/merge-gate.yml
-
   # Compiling the authority costs minutes and every prove job below reads the
   # same one, so it is compiled once here and restored everywhere else. Each
   # consumer still runs the currency check against its own checkout, which
@@ -332,7 +321,7 @@ jobs:
 
   build-cohort:
     name: "Build: Release cohort (Linux)"
-    needs: [merge-gate, test-full, check-conformance]
+    needs: [test-full, check-conformance]
     if: inputs.phase == 'prove'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 180
@@ -878,7 +867,6 @@ jobs:
     name: "Check: Release proven (Linux)"
     needs:
       - check-prove-ref
-      - merge-gate
       - publish-authority
       - runtime-inventory
       - test-full

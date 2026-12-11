@@ -47,29 +47,29 @@ def _run(node: str) -> CommandResult:
 
 
 def _proofs() -> tuple[Proof, ...]:
-    workflow = REPO_ROOT / ".github" / "workflows" / "merge-gate.yml"
+    workflow = REPO_ROOT / ".github" / "workflows" / "release.yml"
     push_workflow = REPO_ROOT / ".github" / "workflows" / "release-please.yml"
     source = REPO_ROOT / "src" / "cadrumo" / "core" / "file_permissions.py"
     return (
         Proof(
             "test_no_command_runs_twice_in_one_workflow_run",
             workflow,
-            "        run: just check-workflows\n",
-            "        run: just check-workflows\n"
-            "      - name: Workflow definitions again\n        run: just check-workflows\n",
+            "        run: just check-data-format\n",
+            "        run: just check-data-format\n"
+            "      - name: Data format again\n        run: just check-data-format\n",
             "duplicate commands",
         ),
         Proof(
             "test_every_job_name_describes_coverage_with_the_shared_vocabulary",
             workflow,
-            '    name: "Check: Lint (Linux)"',
+            '    name: "Check: Prove ref commit (Linux)"',
             '    name: "actionlint"',
             "job naming contract violations",
         ),
         Proof(
             "test_every_self_hosted_job_has_a_timeout",
             workflow,
-            "    timeout-minutes: 5\n",
+            "    timeout-minutes: 125\n",
             "",
             "self-hosted jobs without timeout-minutes",
         ),

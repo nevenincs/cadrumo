@@ -76,9 +76,6 @@ def test_every_job_name_describes_coverage_with_the_shared_vocabulary() -> None:
     """Job rows use ``<Kind>: <Subject> [(Platform)]`` and never tool or marker subjects.
 
     Both names of a job withheld from untrusted pull requests are checked.
-    Proved able to fail: renaming the merge gate verdict's withheld name to
-    `merge gate withheld` and running this test alone failed on its assertion;
-    restoring the name made it pass.
     """
     forbidden = _tool_names() | _registered_markers()
     groups = _just_groups()

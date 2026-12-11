@@ -37,7 +37,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _WORKFLOWS_DIR: Final = REPO_ROOT / ".github" / "workflows"
 _SETUP_ACTION_FILE: Final = REPO_ROOT / ".github" / "actions" / "setup" / "action.yml"
-_MERGE_GATE: Final = "merge-gate.yml"
 _SETUP_ACTION: Final = "./.github/actions/setup"
 _INPUT: Final = "worker-containment"
 _STEP_CONDITION: Final = f"inputs.{_INPUT} == 'true'"
@@ -65,9 +64,6 @@ _TOLERATED_FAILURE: Final = re.compile(r"\|\|(?!\s*refuse\b)")
 #: deals test files into shards. The CI contracts read workflows, recipes and
 #: release metadata and launch no profile worker.
 _RECIPES_LAUNCHING_NO_WORKER: Final = frozenset({"test-gate-plan", "test-ci-contracts-gate"})
-#: The merge gate jobs whose tests start the runtime today.
-_RUNTIME_BACKED_JOBS: Final = frozenset({"goldens", "tests", "harness"})
-
 type _Documents = Sequence[tuple[str, Mapping[str, Any]]]
 
 
@@ -178,27 +174,6 @@ def test_containment_is_proven_before_anything_else_is_set_up() -> None:
     """A job that cannot contain a worker says so before it spends minutes on the toolchain."""
     action = _action()
     assert action["runs"]["steps"][0] is _containment_step(action)
-
-
-def test_every_hosted_job_that_starts_the_runtime_proves_containment_first() -> None:
-    documents = _live()
-    assert _request_violations(documents) == []
-    # Anchor: the rule reads real test recipes, and the jobs known to start
-    # the runtime are the ones that ask.
-    merge_gate = dict(documents)[_MERGE_GATE]
-    asking = {
-        job_name
-        for job_name, job in merge_gate["jobs"].items()
-        if any(_requests_containment(step) for step in job.get("steps") or [])
-    }
-    assert asking == _RUNTIME_BACKED_JOBS
-    judged = {
-        recipe
-        for job in merge_gate["jobs"].values()
-        for step in job.get("steps") or []
-        for recipe in _worker_recipes(step)
-    }
-    assert judged == {"test-gate-shard", "test-pytest-harness", "test-sequence-goldens-gate"}
 
 
 # --- teeth --------------------------------------------------------------------

@@ -24,7 +24,7 @@ soak:
   applies_to: "non-hotfix"
   minimum_hours: 48
   maximum_hours: 72
-  vehicle: "the open release pull request, kept green by the automated release.yml phase=prove run release-please dispatches against its head (merge gate, full suites, conformance, the sealed release cohort, and macOS-mandatory Linux/Windows/macOS smoke plus Homebrew and Scoop acquisition), re-verified by the readiness gate before merge"
+  vehicle: "the open release pull request, kept green by the automated release.yml phase=prove run release-please dispatches against its head (full suites, conformance, the sealed release cohort, and macOS-mandatory Linux/Windows/macOS smoke plus Homebrew and Scoop acquisition), re-verified by the readiness gate before merge"
   exit_gates:
     - "release.yml phase=prove succeeds against the release PR's head"
     - "no priority:P0-blocker issue opened against the release PR during the soak window"

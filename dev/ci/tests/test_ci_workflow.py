@@ -24,8 +24,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 _MERGE_GATE = _WORKFLOWS_DIR / "merge-gate.yml"
-#: The three lanes every change and release passes through.
-_LANES = tuple(_WORKFLOWS_DIR / name for name in ("merge-gate.yml", "release.yml", "release-please.yml"))
+#: Release workflow surfaces inspected by the contracts below.
+_LANES = tuple(_WORKFLOWS_DIR / name for name in ("release.yml", "release-please.yml"))
 _JUSTFILE = REPO_ROOT / "justfile"
 #: The one tool-dependent module the unit lane must not collect. Named here so
 #: the lane's exclusion is asserted against the module's real marker rather
@@ -98,16 +98,6 @@ def test_workflow_lint_is_a_standalone_blocking_verdict_over_every_workflow() ->
     Ordering is load-bearing in the same way the checksum is: verifying an
     archive after executing it verifies nothing.
     """
-    job = yaml.safe_load(_MERGE_GATE.read_text(encoding="utf-8"))["jobs"]["lint"]
-    assert "needs" not in job, "an independent verdict must not be gated behind another job"
-    assert job.get("continue-on-error") is not True
-
-    executed = executed_text(step.get("run") for step in job["steps"])
-    assert "just check-workflows" in executed, (
-        "the workflow lint is dispatched by recipe; a gate re-listed in YAML "
-        "cannot be proven to match the gate a developer can run"
-    )
-
     # The provisioner must read every workflow, pin the archive by content and
     # check its digest before the binary is executed.
     from dev import actionlint
@@ -441,40 +431,6 @@ def test_product_integration_parallel_recipe_carries_the_canonical_selection() -
     assert "not perf and not external_tool and not os_keychain" in body
 
 
-def test_the_merge_gate_runs_the_goldens_gate_in_a_job_of_its_own_and_keeps_no_verdict() -> None:
-    """The goldens gate reaches pull requests in its own job, and no run can clear a later one.
-
-    Inside a test shard a selected change would share that shard's budget. The
-    hosted runner starts empty, and the job restores no verdict record: a
-    record a pull request could write would let it clear its own later run.
-    """
-    document = yaml.safe_load(_MERGE_GATE.read_text(encoding="utf-8"))
-    job = document["jobs"]["goldens"]
-    names = [step.get("name") for step in job["steps"]]
-    step = next((step for step in job["steps"] if step.get("name") == "Committed sequence goldens"), None)
-    assert step is not None, "the merge gate no longer runs the committed-goldens gate"
-
-    assert 'just test-sequence-goldens-gate --changed-files "$CHANGED_FILES"' in step["run"]
-    assert "else" in step["run"] and "just test-sequence-goldens-gate\n" in step["run"]
-    assert "var/ci/changed-paths.txt" in step["env"]["CHANGED_FILES"], (
-        "the goldens gate must read the changed paths the plan was made from"
-    )
-    assert names.index("Set up toolchain") < names.index("Committed sequence goldens"), (
-        "the goldens gate reads the published authority the setup step provides"
-    )
-    assert step.get("continue-on-error") is not True
-    assert "goldens" in document["jobs"]["verdict"]["needs"]
-    assert not any("actions/cache" in str(item.get("uses", "")) for item in job["steps"]), (
-        "a verdict cache on a hosted runner is written by the pull request it would later clear"
-    )
-    assert "CADRUMO_DEV_CACHE_ROOT" not in yaml.safe_dump(job)
-
-    commands = resolved_recipe_commands(_REPOSITORY_ROOT, "test-sequence-goldens-gate")
-    assert any("python -m dev.ci.sequence_goldens_gate" in command for command in commands), (
-        f"the recipe the step delegates to must run the goldens gate entry point: {commands}"
-    )
-
-
 #: Below these the lanes have stopped carrying a surface to inspect. Floors,
 #: not pinned counts.
 _MINIMUM_LANE_JOBS = 1
@@ -571,11 +527,6 @@ def _input_selected_checkouts(documents: tuple[tuple[Path, dict[str, Any]], ...]
     return offenders
 
 
-def test_the_merge_gate_checks_out_only_the_ref_it_runs_on() -> None:
-    """The merge gate executes its checkout, so the checkout is never input-selected."""
-    assert _input_selected_checkouts(_lane_documents((_MERGE_GATE,))) == []
-
-
 def test_the_checkout_gate_refuses_an_input_selected_ref(tmp_path: Path) -> None:
     """Teeth: a dispatch that checks out an input-named ref and runs its code is reported."""
     workflow = tmp_path / "poisonable.yml"
@@ -618,16 +569,7 @@ def _dispatched_fields(workflow_name: str, documents: tuple[tuple[Path, dict[str
 
 
 def test_nothing_dispatches_the_merge_gate() -> None:
-    """The release pull request reports the gate from its own events, never from a dispatch.
-
-    A dispatched run's checks attach to no pull request, so the required check
-    stays expected while the dispatch looks like proof. The release App writes
-    the release pull request, whose events run the gate like any other.
-
-    Proved able to fail: restoring a `gh workflow run merge-gate.yml --ref
-    "${HEAD_BRANCH}"` step in `release-please.yml` and running this test alone
-    failed on its assertion; removing the step made it pass.
-    """
+    """Release workflows must not dispatch the removed merge gate."""
     assert _dispatched_fields(_MERGE_GATE.name, _lane_documents()) == [], "a lane dispatches the merge gate"
 
 

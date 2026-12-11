@@ -235,7 +235,7 @@ def _delegated_pytest_lines(
 
 @pytest.mark.parametrize(
     "workflow",
-    ("merge-gate.yml", "release.yml", "aeat-drift-detector.yml"),
+    ("release.yml", "aeat-drift-detector.yml"),
 )
 def test_ci_pytest_invocations_carry_explicit_worker_counts(workflow: str) -> None:
     """Every CI pytest run line declares an explicit ``-n <int>``.

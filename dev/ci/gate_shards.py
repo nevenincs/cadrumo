@@ -1,11 +1,10 @@
-"""Partition the merge gate's test files into deterministic shards.
+"""Partition a change-scoped test selection into deterministic shards.
 
-The headless merge gate runs on small hosted runners, so its test population is
-spread over a job matrix instead of one long job. Two commands share one
-selection, so the matrix a run plans is the matrix its jobs execute:
+Two commands share one selection, so the shards a run plans are the shards it
+executes:
 
 - ``plan`` reads the change scope (:mod:`dev.ci.change_scope`), counts the test
-  files it selects, and prints the shard list a workflow matrix expands;
+  files it selects, and prints the shard list;
 - ``select`` writes the test files of one shard, one path per line, for pytest
   to run by name.
 

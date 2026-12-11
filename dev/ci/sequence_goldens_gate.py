@@ -1,8 +1,8 @@
-"""Run the committed cli-sequence goldens gate for a merge-gate change set.
+"""Run the committed cli-sequence goldens check for a change set.
 
-The gate re-executes every documented CLI sequence and compares each transcript
-with its committed golden. A pull request pays for it only when a changed path
-can alter documented output (:func:`dev.ci.change_scope.selects_sequence_goldens`),
+The check re-executes every documented CLI sequence and compares each transcript
+with its committed golden. It runs only when a changed path can alter
+documented output (:func:`dev.ci.change_scope.selects_sequence_goldens`),
 and even then each sequence whose identical inputs already carry a recorded
 clean verdict is reused instead of executing again
 (:mod:`dev.docs.sequences.verdict_cache`).

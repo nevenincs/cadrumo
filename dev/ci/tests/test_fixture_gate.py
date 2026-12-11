@@ -13,7 +13,6 @@ import pytest
 
 from dev.fixture_projections.cli import Workspace, check
 from dev.fixture_projections.registry import FAMILIES, PYTHON, Command, FixtureFamily, InputGroup
-from dev.paths import REPO_ROOT
 
 from ..fixture_gate import run, stored_comparison_families
 
@@ -120,12 +119,3 @@ def test_the_declared_families_give_the_gate_something_to_produce_and_nothing_co
 
     assert selected
     assert all(not declared[name].committed for name in selected)
-
-
-def test_the_merge_gate_runs_the_fixture_gate_recipe() -> None:
-    workflow = (REPO_ROOT / ".github" / "workflows" / "merge-gate.yml").read_text(encoding="utf-8")
-    justfile = (REPO_ROOT / "justfile").read_text(encoding="utf-8")
-
-    assert "run: just fixtures-gate\n" in workflow
-    assert "run: just fixtures-check\n" not in workflow
-    assert f"fixtures-gate:\n    @uv run --no-sync python -m {run.__module__}\n" in justfile
