@@ -189,7 +189,8 @@ def _write_operation_refusal(
 ) -> None:
     """Write only the established correlated refusal and registered fault fields."""
     if isinstance(refusal, ProfileAccessRefusedError):
-        _LOGGER.warning("worker operation access refused code=%s", refusal.reason, exc_info=refusal)
+        # A typed access refusal is an expected outcome the caller receives correlated; a stack trace adds nothing.
+        _LOGGER.warning("worker operation access refused code=%s", refusal.reason)
     write_document(
         channel,
         ProfileWorkerRefusal(
