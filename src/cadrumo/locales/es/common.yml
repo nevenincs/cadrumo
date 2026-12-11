@@ -9243,6 +9243,13 @@ operation:
                     que el operador responda.
                 DraftDiscrepancyKind:
                   summary: Qué identidad determinista no superó un documento leído.
+                PageCursor:
+                  summary: El cursor que devolvió la página anterior, para leer los
+                    justificantes que vienen después. Omítelo para empezar por el
+                    justificante más reciente.
+                PageLimit:
+                  summary: Cuántos justificantes devolver como máximo, de 1 a 500.
+                    Si no lo indicas, se devuelven 50.
                 ReviewAdvisoryKind:
                   summary: 'Lo que lleva un borrador que merece la atención del operador
                     pero no bloquea nada.

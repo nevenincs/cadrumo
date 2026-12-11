@@ -8941,6 +8941,12 @@ operation:
                     answers.
                 DraftDiscrepancyKind:
                   summary: Which deterministic identity a read document failed.
+                PageCursor:
+                  summary: The cursor the previous page returned, to read the documents
+                    after it. Leave it out to start from the newest document.
+                PageLimit:
+                  summary: How many documents to return at most, from 1 to 500. Without
+                    it, 50 are returned.
                 ReviewAdvisoryKind:
                   summary: 'What a draft carries that is worth an operator''s attention
                     but blocks nothing.

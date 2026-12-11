@@ -9183,6 +9183,13 @@ operation:
                 DraftDiscrepancyKind:
                   summary: Melyik determinisztikus azonosságon bukott meg egy beolvasott
                     dokumentum.
+                PageCursor:
+                  summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                    következő igazoló dokumentumokat olvashatod. Hagyd el, ha a legújabb
+                    igazoló dokumentumtól szeretnéd kezdeni.
+                PageLimit:
+                  summary: Legfeljebb hány igazoló dokumentumot adjon vissza, 1 és
+                    500 között. Ha nem adod meg, 50 dokumentumot kapsz.
                 ReviewAdvisoryKind:
                   summary: 'Amit egy tervezet hordoz, ami megérdemli az üzemeltető
                     figyelmét, de semmit sem blokkol.

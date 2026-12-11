@@ -9210,6 +9210,13 @@ operation:
                 DraftDiscrepancyKind:
                   summary: Quina identitat determinista no va superar un document
                     llegit.
+                PageCursor:
+                  summary: El cursor que va retornar la pàgina anterior, per llegir
+                    els justificants que hi van després. Omet-lo per començar pel
+                    justificant més recent.
+                PageLimit:
+                  summary: Quants justificants retornar com a màxim, d'1 a 500. Si
+                    no ho indiques, es retornen 50.
                 ReviewAdvisoryKind:
                   summary: 'Allò que porta un esborrany que mereix l''atenció de l''operador
                     però no bloqueja res.
