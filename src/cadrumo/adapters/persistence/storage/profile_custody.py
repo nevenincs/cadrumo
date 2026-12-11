@@ -61,7 +61,7 @@ from ....application.user_profile.custody_record_ports import (
 )
 from ....application.user_profile.kdf_strength import ProfileKdfStrength
 from ....application.user_profile.proof_cancellation import ProfileProofCancellation
-from ....core.config import Settings
+from ....core.config import settings_for_profile_at_root
 from ....core.hashing import prefixed_digest
 from ....core.profile_publication import ProfilePublicationKindValue
 from ....core.storage_taxonomy import StorageCategory, StorageCustodyProfile
@@ -1013,8 +1013,9 @@ class _PersistenceProfileCustody:
 
         active = current_active_bucket_session()
         if database_file is None and session_serves_bucket(active, str(profile_id)):
-            settings = Settings(cadrumo_storage_root=root, cadrumo_active_profile=str(profile_id))
-            yield secure_object_repository_for_bucket(str(profile_id), settings)
+            yield secure_object_repository_for_bucket(
+                str(profile_id), settings_for_profile_at_root(root, str(profile_id))
+            )
             return
 
         if database_file is None:

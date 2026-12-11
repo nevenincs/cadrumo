@@ -953,6 +953,17 @@ def constructed_settings(
         _settings_pointer_observation.reset(token)
 
 
+@lru_cache(maxsize=8)
+def settings_for_profile_at_root(root: Path, bucket_id: str) -> Settings:
+    """Build the settings that route to ``bucket_id`` beneath ``root`` and hold them.
+
+    A caller that names both the storage root and the profile needs no pointer,
+    so these are held on the two alone. Every read of a profile's own record
+    asks for them, and building them anew each time cost more than the read.
+    """
+    return Settings(cadrumo_storage_root=root, cadrumo_active_profile=bucket_id)
+
+
 def reset_settings_cache() -> None:
     """Drop every held settings instance so the next load rebuilds.
 
@@ -962,6 +973,7 @@ def reset_settings_cache() -> None:
     does not disturb the cache at all.
     """
     constructed_settings.cache_clear()
+    settings_for_profile_at_root.cache_clear()
 
 
 def load_settings() -> Settings:
@@ -1033,10 +1045,25 @@ def override_settings(**overrides: object) -> Generator[Settings]:
         clear_output_language_cache_for_settings_override()
 
 
+def _holds_value(current: Settings, field: str, value: object) -> bool:
+    """Whether ``current`` already holds exactly ``value``, of the same type, in ``field``."""
+    if field not in type(current).model_fields:
+        return False
+    held: object = getattr(current, field)
+    return type(held) is type(value) and bool(held == value)
+
+
 def _settings_with_overrides(current: Settings, overrides: dict[str, object]) -> Settings:
     language = overrides.get("cadrumo_output_language")
     if len(overrides) == 1 and isinstance(language, OutputLanguage):
         return current.model_copy(update={"cadrumo_output_language": language})
+
+    if all(_holds_value(current, field, value) for field, value in overrides.items()):
+        # An override that restates what already holds changes no value and derives nothing anew,
+        # so there is nothing to validate: only the fields it names become explicitly set.
+        restated = current.model_copy()
+        object.__setattr__(restated, "__pydantic_fields_set__", current.model_fields_set | overrides.keys())
+        return restated
 
     # ``model_copy(update=)`` skips validators in Pydantic v2; route the
     # merged dict through ``model_validate`` so a malformed override
