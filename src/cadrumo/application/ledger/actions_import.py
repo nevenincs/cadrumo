@@ -2,8 +2,9 @@
 
 Provider rows arrive through the
 :class:`~cadrumo.application.ledger.protocols.ParsedLedgerRowProtocol` port.
-This module classifies them against a loaded :class:`TransactionCatalogue`,
-persists imported :class:`~cadrumo.domain.transactions.models.Transaction` instances,
+This module classifies them against what the stored ledger holds of their
+keys, read by key whatever the ledger's size, persists imported
+:class:`~cadrumo.domain.transactions.models.Transaction` instances,
 records ``LEDGER_TRANSACTION_IMPORTED`` bucket events, and returns
 :class:`~cadrumo.application.ledger.models.LedgerImportOperationResult` or
 :class:`~cadrumo.application.ledger.models.LedgerSourceImportResult`.
@@ -23,6 +24,7 @@ from typing import Final, NamedTuple
 from pydantic import ValidationError
 
 from ...core.directory_scan import DirectoryEntryKind, scan_directory
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.errors.severity import BaseSeverity
 from ...core.external_constants import (
     CSV_EXTENSIONS,
@@ -46,11 +48,11 @@ from ...domain.currency.models import CurrencyNormalizationStatus, MonetaryAmoun
 from ...domain.currency.service import CurrencyNormalizationService
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.import_fingerprints import (
+    StoredImportKeys,
     derive_import_fingerprint,
     derive_movement_day_key,
-    existing_transaction_import_fingerprints,
 )
-from ...domain.transactions.models import BucketTransactionRef, Transaction, TransactionCatalogue, derive_transaction_id
+from ...domain.transactions.models import BucketTransactionRef, Transaction, derive_transaction_id
 from ...domain.transactions.own_accounts import (
     OwnAccountRegister,
     OwnBankAccount,
@@ -66,11 +68,11 @@ from ..transactions.import_classification import classify_import_row
 from ..transactions.import_diagnostics import import_ledger_with_diagnostics
 from .actions_common import (
     build_ledger_bucket_event,
+    commit_with_guarded_events,
     normalise_timestamp,
     require_registered_own_account,
     resolve_bucket_event_repository,
     resolve_transaction_repository,
-    save_transaction_catalogue_and_events,
 )
 from .fx_value_consistency import require_consistent_fx_value
 from .import_ports import (
@@ -97,8 +99,8 @@ from .protocols import (
     FinancialProviderProtocol,
     ParsedLedgerRowProtocol,
     ProviderValidationProtocol,
-    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
+    TransactionInsertWriterProtocol,
 )
 
 #: Refusal message of a statement that names another own account than the chosen one.
@@ -191,15 +193,6 @@ class _PreparedSourceImport(NamedTuple):
     source_verification: LedgerSourceVerificationReport
     statement_account: str | None = None
     """The canonical IBAN the whole statement names, held privately; never projected whole."""
-
-
-class _LoadedSourceCatalogue(NamedTuple):
-    """The optional repository and catalogue used for import previewing."""
-
-    repository: TransactionCatalogueCoCommitWriterProtocol | None
-    catalogue: TransactionCatalogue
-    revision: str | None
-    """The whole-catalogue revision ``catalogue`` was read at, when the store keeps one."""
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -315,7 +308,7 @@ def _refused_row_field(error: Exception) -> LedgerImportRowField | None:
 def evaluate_import_rows(
     *,
     bucket_id: str,
-    catalogue: TransactionCatalogue,
+    stored: StoredImportKeys,
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
     currency_normalizer: CurrencyNormalizationService | None = None,
     occurred_at: datetime | None = None,
@@ -335,15 +328,9 @@ def evaluate_import_rows(
     ``--verify`` diagnostics path consumes too, so the persisting path, the
     ``--dry-run`` preview and the verify report all agree on what a row is.
 
-    Core types:
-    :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
+    ``stored`` is what the stored ledger holds of the batch's keys, from
+    :func:`stored_import_keys_of_batch`.
     """
-    existing_fingerprints = {
-        fingerprint
-        for transaction in catalogue.values()
-        for fingerprint in existing_transaction_import_fingerprints(transaction)
-    }
-    existing_day_keys = {derive_movement_day_key(transaction.raw) for transaction in catalogue.values()}
     imported: list[Transaction] = []
     skipped_refs: list[BucketTransactionRef] = []
     likely_duplicate_refs: list[BucketTransactionRef] = []
@@ -377,7 +364,8 @@ def evaluate_import_rows(
         verdict = classify_import_row(
             fingerprint=fingerprint,
             transaction_id=transaction_id,
-            stored_fingerprints=existing_fingerprints,
+            stored_fingerprints=stored.fingerprints,
+            stored_transaction_ids=stored.transaction_ids,
             batch_fingerprints=batch_fingerprints,
             batch_transaction_ids=batch_transaction_ids,
         )
@@ -419,7 +407,7 @@ def evaluate_import_rows(
         # later one is surfaced: a bank export that repeats a line is otherwise
         # indistinguishable from two genuine movements.
         day_key = derive_movement_day_key(raw)
-        if day_key in existing_day_keys or day_key in batch_day_keys:
+        if day_key in stored.day_keys or day_key in batch_day_keys:
             likely_duplicate_refs.append(
                 BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
             )
@@ -610,28 +598,39 @@ def _rows_in_period(
     return tuple(parsed for parsed in parsed_rows if period.contains(parsed.raw.value_date or parsed.raw.booked_date))
 
 
-def _load_source_catalogue(
-    command: LedgerSourceImportCommand,
-    repository: TransactionCatalogueCoCommitWriterProtocol | None,
-) -> _LoadedSourceCatalogue:
-    """Load the existing bucket catalogue when this invocation has one."""
-    resolved_repository = (
-        resolve_transaction_repository(bucket_id=command.bucket_id, repository=repository)
-        if command.bucket_id is not None
-        else repository
+def _row_inserts(repository: TransactionCatalogueCoCommitWriterProtocol) -> TransactionInsertWriterProtocol:
+    """Return ``repository`` as the row-insert port an import reads its keys from and writes through."""
+    if not isinstance(repository, TransactionInsertWriterProtocol):
+        raise InternalInvariantError("a ledger import requires row-insert persistence")
+    return repository
+
+
+def stored_import_keys_of_batch(
+    repository: TransactionInsertWriterProtocol | None,
+    parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
+) -> StoredImportKeys:
+    """Return what the stored ledger holds of the batch's ids, fingerprints and day keys, read by key.
+
+    Without a repository nothing is stored. The cost is that of the batch, not
+    of the ledger it is read against.
+    """
+    if repository is None:
+        return StoredImportKeys(transaction_ids=frozenset(), fingerprints=frozenset(), day_keys=frozenset())
+    return repository.stored_import_keys(
+        [derive_transaction_id(parsed.raw, own_account_id=parsed.own_account_id) for parsed in parsed_rows],
+        [
+            derive_import_fingerprint(parsed.raw, direction=parsed.direction, own_account_id=parsed.own_account_id)
+            for parsed in parsed_rows
+        ],
+        [derive_movement_day_key(parsed.raw) for parsed in parsed_rows],
     )
-    if isinstance(resolved_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-        catalogue, revision = resolved_repository.load_revisioned()
-        return _LoadedSourceCatalogue(repository=resolved_repository, catalogue=catalogue, revision=revision)
-    catalogue = resolved_repository.load() if resolved_repository is not None else TransactionCatalogue()
-    return _LoadedSourceCatalogue(repository=resolved_repository, catalogue=catalogue, revision=None)
 
 
 def _source_import_diagnostics(
     *,
     command: LedgerSourceImportCommand,
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
-    existing_catalogue: TransactionCatalogue,
+    stored: StoredImportKeys,
     source_verification: LedgerSourceVerificationReport,
 ) -> tuple[tuple[LedgerImportDiagnostic, ...], tuple[LedgerImportDiagnosticReport, ...]]:
     """Run optional verification from staged facts and return raw/report rows."""
@@ -640,7 +639,7 @@ def _source_import_diagnostics(
     result = import_ledger_with_diagnostics(
         command.path,
         tuple(parsed.raw for parsed in parsed_rows),
-        existing_catalogue,
+        stored,
         # ``original_source_path`` probes and reopens a caller-controlled path.
         # Source verification was already completed during preparation; never
         # repeat that read inside the commit fence.
@@ -669,7 +668,7 @@ def _build_dry_run_source_result(
     *,
     command: LedgerSourceImportCommand,
     parsed_rows: tuple[ParsedLedgerRowProtocol, ...],
-    existing_catalogue: TransactionCatalogue,
+    stored: StoredImportKeys,
     currency_normalizer: CurrencyNormalizationService | None,
     validation: ProviderValidationProtocol,
     source_verification: LedgerSourceVerificationReport,
@@ -678,7 +677,7 @@ def _build_dry_run_source_result(
     """Project the real deduplication outcome without persisting any row."""
     dry_run_plan = evaluate_import_rows(
         bucket_id=command.bucket_id or "preview",
-        catalogue=existing_catalogue,
+        stored=stored,
         parsed_rows=parsed_rows,
         currency_normalizer=currency_normalizer,
     )
@@ -746,8 +745,7 @@ def _persist_source_import(
     validation: ProviderValidationProtocol,
     source_verification: LedgerSourceVerificationReport,
     diagnostics: tuple[LedgerImportDiagnosticReport, ...],
-    catalogue: TransactionCatalogue,
-    catalogue_revision: str | None,
+    stored: StoredImportKeys,
 ) -> LedgerSourceImportResult:
     """Persist imported rows, then append verification diagnostics as events."""
     result = import_ledger_transactions(
@@ -759,8 +757,7 @@ def _persist_source_import(
         actor=command.actor,
         source_command=command.source_command,
         currency_normalizer=currency_normalizer,
-        catalogue=catalogue,
-        catalogue_revision=catalogue_revision,
+        stored=stored,
     )
     summary = result.summary
     diagnostic_events = _diagnostic_events(
@@ -806,8 +803,7 @@ def import_ledger_transactions(
     source_command: str = "aeat app ledger import",
     occurred_at: datetime | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
-    catalogue: TransactionCatalogue | None = None,
-    catalogue_revision: str | None = None,
+    stored: StoredImportKeys | None = None,
 ) -> LedgerImportOperationResult:
     """Import provider rows into one bucket catalogue and emit events.
 
@@ -816,31 +812,26 @@ def import_ledger_transactions(
     plus the authoritative ``direction`` the provider derived at the parse
     boundary, so the import path never re-derives flow from a sign.
 
-    ``catalogue`` is the bucket's already-loaded catalogue when the caller read
-    one to diagnose the source against, with ``catalogue_revision`` the revision
-    it was read at; otherwise it is loaded here. The write commits only while the
-    stored catalogue is still at that revision, so a row added or edited
-    meanwhile is never overwritten or dropped by this import's whole-catalogue
-    write; a store that keeps no revision is written unguarded.
+    ``stored`` is what the stored ledger held of the rows' keys when the caller
+    diagnosed the source against it; otherwise it is read here. Neither reads
+    the ledger: the keys are looked up, and the new rows and their events are
+    added in one transaction under an absent-row guard, so the cost is that of
+    the rows imported. A row of the batch stored meanwhile refuses the whole
+    batch rather than being overwritten.
 
     Returns a :class:`~cadrumo.application.ledger.models.LedgerImportOperationResult`
     summarising the imported, skipped, and likely-duplicate transactions.
 
-    Core types:
-    :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     now = normalise_timestamp(occurred_at)
-    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
+    repository = _row_inserts(resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository))
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    if catalogue is None:
-        if isinstance(repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
-            catalogue, catalogue_revision = repository.load_revisioned()
-        else:
-            catalogue, catalogue_revision = repository.load(), None
     rows = tuple(parsed_rows)
+    if stored is None:
+        stored = stored_import_keys_of_batch(repository, rows)
     plan = evaluate_import_rows(
         bucket_id=bucket_id,
-        catalogue=catalogue,
+        stored=stored,
         parsed_rows=rows,
         currency_normalizer=currency_normalizer,
         occurred_at=now,
@@ -851,9 +842,6 @@ def import_ledger_transactions(
         for transaction in imported_transactions
     ]
     skipped_refs = list(plan.skipped_refs)
-    updated_transactions = dict(catalogue.transactions)
-    for transaction in imported_transactions:
-        updated_transactions[transaction.transaction_id] = transaction
     import_batch_id = _import_batch_id(
         bucket_id=bucket_id,
         source_command=source_command,
@@ -892,12 +880,12 @@ def import_ledger_transactions(
         )
         for transaction in imported_transactions
     )
-    save_transaction_catalogue_and_events(
-        transaction_repository=repository,
+    commit_with_guarded_events(
         event_repository=event_repository,
-        catalogue=TransactionCatalogue.model_validate({"transactions": updated_transactions}),
         events=events,
-        expected_catalogue_revision=catalogue_revision,
+        commit=lambda event_write: repository.insert_with_secure_object_writes(
+            tuple(imported_transactions), (event_write,)
+        ),
     )
     return LedgerImportOperationResult(
         summary=summary,
@@ -943,28 +931,32 @@ def persist_prepared_ledger_source_import(
     """Evaluate and persist a previously parsed source without reopening it."""
     command = staged.command
     prepared = staged.source
-    loaded = _load_source_catalogue(command, transaction_repository)
+    repository = (
+        resolve_transaction_repository(bucket_id=command.bucket_id, repository=transaction_repository)
+        if command.bucket_id is not None
+        else transaction_repository
+    )
+    stored = stored_import_keys_of_batch(None if repository is None else _row_inserts(repository), prepared.parsed_rows)
     raw_diagnostics, diagnostics = _source_import_diagnostics(
         command=command,
         parsed_rows=prepared.parsed_rows,
-        existing_catalogue=loaded.catalogue,
+        stored=stored,
         source_verification=prepared.source_verification,
     )
     if command.dry_run:
         return _build_dry_run_source_result(
             command=command,
             parsed_rows=prepared.parsed_rows,
-            existing_catalogue=loaded.catalogue,
+            stored=stored,
             currency_normalizer=currency_normalizer,
             validation=prepared.validation,
             source_verification=prepared.source_verification,
             diagnostics=diagnostics,
         )
-    if command.bucket_id is None:
+    if command.bucket_id is None or repository is None:
         raise TransactionValidationError(
             translated_message="errors.transaction.ledger_import_requires_bucket",
         )
-    repository = resolve_transaction_repository(bucket_id=command.bucket_id, repository=loaded.repository)
     event_repository = resolve_bucket_event_repository(bucket_id=command.bucket_id, repository=bucket_event_repository)
     return _persist_source_import(
         command=command,
@@ -978,11 +970,10 @@ def persist_prepared_ledger_source_import(
         validation=prepared.validation,
         source_verification=prepared.source_verification,
         diagnostics=diagnostics,
-        # The catalogue this source was diagnosed against is the one it is
-        # imported into; loading it again would make the persisted plan differ
-        # from the exact snapshot used for diagnosis.
-        catalogue=loaded.catalogue,
-        catalogue_revision=loaded.revision,
+        # The keys this source was diagnosed against are the ones it is planned
+        # against; reading them again could make the persisted plan differ from
+        # the one the diagnosis reported.
+        stored=stored,
     )
 
 

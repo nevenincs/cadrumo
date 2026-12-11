@@ -20,9 +20,8 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.currency.models import CurrencyNormalizationStatus, MonetaryAmount, NormalizedAmount
 from ....domain.currency.service import CurrencyNormalizationService
 from ....domain.transactions.enums import TransactionDirection
-from ....domain.transactions.models import TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from ...tests.parsed_ledger_row_support import ParsedLedgerRowFake
+from ...tests.parsed_ledger_row_support import ParsedLedgerRowFake, stored_import_keys_holding
 from ..actions_import import evaluate_import_rows
 from ..import_finding_words import row_finding_words
 from ..import_ports import (
@@ -80,7 +79,7 @@ def test_a_row_the_ledger_refuses_is_named_by_row_and_field_and_the_rest_are_cou
     with pytest.raises(LedgerImportInvalidRowsError) as refused:
         evaluate_import_rows(
             bucket_id="preview",
-            catalogue=TransactionCatalogue(),
+            stored=stored_import_keys_holding(()),
             parsed_rows=(_row(2, "EUR"), _row(3, "USD")),
             currency_normalizer=_RateDisagreeingWithItsEuros(),
         )

@@ -15,15 +15,15 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import date
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 
-from sqlalchemy import and_, delete, func, insert, or_, select, update
+from sqlalchemy import and_, delete, func, insert, or_, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.engine import CursorResult
 
 from ....core.hashing import sha256_hex
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import Transaction
+from ..storage.crypto.encrypted_columns import HashedLookup
 from ..storage.sql.tables import (
     ledger_transaction_day_count_table,
     ledger_transaction_facet_table,
@@ -64,16 +64,20 @@ def _facets_built_row(bucket_id: str) -> dict[str, object]:
 
 
 def _facet_rows(bucket_id: str, transactions: Iterable[Transaction]) -> list[dict[str, object]]:
-    """The facet rows of ``transactions``: one per fact a listing keeps rows by."""
-    return [
-        {
-            "bucket_id": bucket_id,
-            "transaction_id": transaction.transaction_id,
-            "facet_key": facet_lookup_plaintext(bucket_id, facet, value),
-            "filing_date": IndexedTransactionDates.for_transaction(transaction).filing_date,
-        }
+    """The facet rows of ``transactions``: one per fact a listing keeps rows by, each distinct fact digested once."""
+    facts = [
+        (
+            transaction.transaction_id,
+            facet_lookup_plaintext(bucket_id, facet, value),
+            IndexedTransactionDates.for_transaction(transaction).filing_date,
+        )
         for transaction in transactions
         for facet, value in transaction_facets(transaction).items()
+    ]
+    digests = HashedLookup.compute_many(lookup for _, lookup, _ in facts)
+    return [
+        {"bucket_id": bucket_id, "transaction_id": transaction_id, "facet_key": digests[lookup], "filing_date": filed}
+        for transaction_id, lookup, filed in facts
     ]
 
 
@@ -244,6 +248,21 @@ def indexed_transaction_ids(session: Connection, bucket_id: str) -> set[str]:
     return set(session.execute(select(_INDEX.c.transaction_id).where(_INDEX.c.bucket_id == bucket_id)).scalars())
 
 
+def indexed_among(session: Connection, bucket_id: str, transaction_ids: Sequence[str]) -> set[str]:
+    """Return the ones among ``transaction_ids`` that ``bucket_id`` holds, one keyed read per id slice."""
+    held: set[str] = set()
+    for start in range(0, len(transaction_ids), _ID_CHUNK):
+        held.update(
+            session.execute(
+                select(_INDEX.c.transaction_id).where(
+                    _INDEX.c.bucket_id == bucket_id,
+                    _INDEX.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+                )
+            ).scalars()
+        )
+    return held
+
+
 def indexed_ids_with_prefix(session: Connection, bucket_id: str, prefix: str) -> tuple[str, ...]:
     """Return, in order, the ids of ``bucket_id`` that start with the lowercase-hex ``prefix``.
 
@@ -402,19 +421,21 @@ def transaction_ids_for_provider_id(session: Connection, bucket_id: str, provide
 
 
 def _adjust_day_counts(session: Connection, bucket_id: str, deltas: Counter[date]) -> None:
-    for filing_date, delta in sorted(deltas.items()):
-        if not delta:
-            continue
-        adjusted = cast(
-            CursorResult[Any],
-            session.execute(
-                update(_DAYS)
-                .where(_DAYS.c.bucket_id == bucket_id, _DAYS.c.filing_date == filing_date)
-                .values(row_count=_DAYS.c.row_count + delta)
+    rows = [
+        {"bucket_id": bucket_id, "filing_date": filing_date, "row_count": delta}
+        for filing_date, delta in sorted(deltas.items())
+        if delta
+    ]
+    if rows:
+        # One statement for every day the batch touches: a day already counted is adjusted, a new one starts.
+        upsert = sqlite_insert(_DAYS)
+        session.execute(
+            upsert.on_conflict_do_update(
+                index_elements=[_DAYS.c.bucket_id, _DAYS.c.filing_date],
+                set_={"row_count": _DAYS.c.row_count + upsert.excluded.row_count},
             ),
+            rows,
         )
-        if adjusted.rowcount == 0:
-            session.execute(insert(_DAYS).values(bucket_id=bucket_id, filing_date=filing_date, row_count=delta))
 
 
 def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequence[str]) -> int:
@@ -449,6 +470,9 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
     rows: list[dict[str, object]] = []
     added: Counter[date] = Counter()
     indexed = tuple(transactions)
+    provider_keys = HashedLookup.compute_many(
+        provider_lookup_plaintext(bucket_id, transaction.raw.provider_transaction_id) for transaction in indexed
+    )
     for transaction in indexed:
         dates = IndexedTransactionDates.for_transaction(transaction)
         rows.append(
@@ -458,7 +482,9 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
                 "filing_date": dates.filing_date,
                 "eligible_from": dates.eligible_from,
                 "eligible_to": dates.eligible_to,
-                "provider_key": provider_lookup_plaintext(bucket_id, transaction.raw.provider_transaction_id),
+                "provider_key": provider_keys[
+                    provider_lookup_plaintext(bucket_id, transaction.raw.provider_transaction_id)
+                ],
             }
         )
         added[dates.filing_date] += 1

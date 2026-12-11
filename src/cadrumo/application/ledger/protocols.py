@@ -7,7 +7,7 @@ depends only on these protocol types, not on concrete adapter classes.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -19,6 +19,7 @@ from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.invoices.protocols import InvoiceCatalogueRepositoryProtocol
 from ...domain.transactions.enums import TransactionDirection
+from ...domain.transactions.import_fingerprints import StoredImportKeys
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.transactions.raw_transaction import RawTransaction
@@ -184,6 +185,12 @@ class TransactionInsertWriterProtocol(Protocol):
 
     def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
         """Return the stored transaction carrying ``provider_transaction_id``, if any."""
+        ...
+
+    def stored_import_keys(
+        self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
+    ) -> StoredImportKeys:
+        """Return the ones among an import batch's keys that a stored movement carries, without reading the ledger."""
         ...
 
     def insert_with_secure_object_writes(

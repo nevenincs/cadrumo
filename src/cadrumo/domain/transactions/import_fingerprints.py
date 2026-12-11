@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ...core.hashing import content_hash_hex
@@ -115,3 +116,16 @@ def existing_transaction_import_fingerprints(transaction: Transaction) -> frozen
     if transaction.import_fingerprint is not None and transaction.import_fingerprint:
         fingerprints.add(transaction.import_fingerprint)
     return frozenset(fingerprints)
+
+
+@dataclass(frozen=True, slots=True)
+class StoredImportKeys:
+    """What the stored ledger already holds of one import batch's keys.
+
+    Each set holds only the batch's own keys a stored movement carries: its
+    transaction ids, its re-import fingerprints and its day and amount keys.
+    """
+
+    transaction_ids: frozenset[str]
+    fingerprints: frozenset[str]
+    day_keys: frozenset[str]

@@ -31,6 +31,7 @@ from ....domain.transactions.errors import (
     TransactionValidationError,
 )
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
+from ....domain.transactions.import_fingerprints import StoredImportKeys
 from ....domain.transactions.models import (
     Transaction,
     TransactionCatalogue,
@@ -76,6 +77,7 @@ from .transaction_row_index import (
     heirs_of_superseded_prefix,
     identified_date_page,
     index_rows_unchanged,
+    indexed_among,
     indexed_ids_in_filing_window,
     indexed_ids_with_prefix,
     indexed_transaction_count,
@@ -93,9 +95,11 @@ from .transaction_row_writes import (
     FigureDrop,
     evidence_reference_lookup,
     evidence_references_built_lookup,
-    held_evidence_references,
+    import_fingerprint_lookup,
+    import_keys_built_lookup,
     invoice_citation_lookup,
     invoice_citations_built_lookup,
+    movement_day_lookup,
     stored_rows_holding_figures,
     transaction_row_deletion,
     transaction_row_routes,
@@ -617,11 +621,9 @@ class TransactionCatalogueRepository:
         writes = tuple(
             transaction_row_write(
                 bucket_id=self._bucket_id,
-                transaction_id=transaction.transaction_id,
+                transaction=transaction,
                 written_at=transaction.modified_at,
                 payload=self._serialise_transaction(transaction),
-                invoice_id=transaction.invoice_id,
-                evidence_references=held_evidence_references(transaction),
                 expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
             )
             for transaction in transactions
@@ -696,11 +698,9 @@ class TransactionCatalogueRepository:
         writes: list[SecureObjectWrite] = [
             transaction_row_write(
                 bucket_id=self._bucket_id,
-                transaction_id=new_id,
+                transaction=replacement,
                 written_at=replacement.modified_at,
                 payload=self._serialise_transaction(replacement),
-                invoice_id=replacement.invoice_id,
-                evidence_references=held_evidence_references(replacement),
                 expected_revision_id=(old_revision if old_id == new_id else ABSENT_SECURE_OBJECT_REVISION_ID),
             )
         ]
@@ -743,11 +743,7 @@ class TransactionCatalogueRepository:
         rows were written before rows carried the lookup is refused until its
         store is upgraded.
         """
-        self._require_row_layout()
-        if not self._objects.routed_values(_NAMESPACE, invoice_citations_built_lookup(self._bucket_id)):
-            with self._objects.guarded_session_scope() as session:
-                if bucket_holds_transactions(session, self._bucket_id):
-                    raise ProfileStoreNeedsUpgradeError(store="ledger")
+        self._require_lookups_built(invoice_citations_built_lookup(self._bucket_id))
         lookups = {invoice_citation_lookup(self._bucket_id, invoice_id): invoice_id for invoice_id in invoice_ids}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         return {invoice_id: found[lookup] for lookup, invoice_id in lookups.items()}
@@ -760,15 +756,44 @@ class TransactionCatalogueRepository:
         slice. A bucket whose rows were written before rows carried the lookup
         is refused until its store is upgraded.
         """
-        self._require_row_layout()
-        if not self._objects.routed_values(_NAMESPACE, evidence_references_built_lookup(self._bucket_id)):
-            with self._objects.guarded_session_scope() as session:
-                if bucket_holds_transactions(session, self._bucket_id):
-                    raise ProfileStoreNeedsUpgradeError(store="ledger")
+        self._require_lookups_built(evidence_references_built_lookup(self._bucket_id))
         lookups = {evidence_reference_lookup(self._bucket_id, reference): reference for reference in references}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         held = [reference for lookup, reference in lookups.items() if found[lookup]]
         return frozenset[str](held)
+
+    def stored_import_keys(
+        self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
+    ) -> StoredImportKeys:
+        """Return the ones among an import batch's keys that a stored movement carries.
+
+        ``transaction_ids`` are the batch's derived ids, read from the id index;
+        ``fingerprints`` are re-import fingerprints and ``day_keys`` the day and
+        amount keys of :func:`~cadrumo.domain.transactions.import_fingerprints.derive_movement_day_key`.
+        Answered by keyed lookup, one read for whether the bucket's rows carry
+        the lookups and one for every key asked about per key slice, whatever
+        the number of stored rows. A bucket whose rows were written before rows
+        carried them is refused until its store is upgraded.
+        """
+        self._require_lookups_built(import_keys_built_lookup(self._bucket_id))
+        by_fingerprint = {import_fingerprint_lookup(self._bucket_id, key): key for key in fingerprints}
+        by_day = {movement_day_lookup(self._bucket_id, key): key for key in day_keys}
+        found = self._objects.routed_values_many(_NAMESPACE, (*by_fingerprint, *by_day))
+        with self._objects.guarded_session_scope() as session:
+            held = indexed_among(session, self._bucket_id, tuple(dict.fromkeys(transaction_ids)))
+        return StoredImportKeys(
+            transaction_ids=frozenset(held),
+            fingerprints=frozenset(key for lookup, key in by_fingerprint.items() if found[lookup]),
+            day_keys=frozenset(key for lookup, key in by_day.items() if found[lookup]),
+        )
+
+    def _require_lookups_built(self, built: str) -> None:
+        """Refuse a bucket holding rows written before rows carried the lookup ``built`` records."""
+        self._require_row_layout()
+        if not self._objects.routed_values(_NAMESPACE, built):
+            with self._objects.guarded_session_scope() as session:
+                if bucket_holds_transactions(session, self._bucket_id):
+                    raise ProfileStoreNeedsUpgradeError(store="ledger")
 
     def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored ids that carry a superseded id starting with ``prefix``.
@@ -872,11 +897,9 @@ class TransactionCatalogueRepository:
             writes.append(
                 transaction_row_write(
                     bucket_id=self._bucket_id,
-                    transaction_id=transaction_id,
+                    transaction=row,
                     written_at=row.modified_at,
                     payload=self._serialise_transaction(row),
-                    invoice_id=row.invoice_id,
-                    evidence_references=held_evidence_references(row),
                     expected_revision_id=expected_revision,
                 )
             )
@@ -971,11 +994,9 @@ class TransactionCatalogueRepository:
         corrected = stored.model_copy(update={"invoice_id": corrected_invoice_id, "modified_at": occurred_at})
         return transaction_row_write(
             bucket_id=self._bucket_id,
-            transaction_id=stored.transaction_id,
+            transaction=corrected,
             written_at=occurred_at,
             payload=self._serialise_transaction(corrected),
-            invoice_id=corrected.invoice_id,
-            evidence_references=held_evidence_references(corrected),
             expected_revision_id=revision,
         )
 
@@ -1445,11 +1466,9 @@ class TransactionCatalogueRepository:
             writes.append(
                 transaction_row_write(
                     bucket_id=self._bucket_id,
-                    transaction_id=transaction_id,
+                    transaction=transaction,
                     written_at=transaction.modified_at,
                     payload=payload,
-                    invoice_id=transaction.invoice_id,
-                    evidence_references=held_evidence_references(transaction),
                 ),
             )
             written.append(transaction)
@@ -1524,7 +1543,7 @@ class TransactionCatalogueRepository:
             self._seen_unindexed = False
 
     def _mark_row_lookups_built(self, session: Connection) -> None:
-        """Record that every stored row of this bucket carries its invoice citation and evidence lookups."""
+        """Record that every stored row of this bucket carries its invoice, evidence, import and day lookups."""
         from ....core.secure_object_write import SecureObjectRoute
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_writes import replace_object_routes
@@ -1532,6 +1551,7 @@ class TransactionCatalogueRepository:
         for built in (
             invoice_citations_built_lookup(self._bucket_id),
             evidence_references_built_lookup(self._bucket_id),
+            import_keys_built_lookup(self._bucket_id),
         ):
             replace_object_routes(
                 session,
@@ -1556,7 +1576,11 @@ class TransactionCatalogueRepository:
         lookups_built = all(
             self._objects.routed_values_many(
                 _NAMESPACE,
-                (invoice_citations_built_lookup(self._bucket_id), evidence_references_built_lookup(self._bucket_id)),
+                (
+                    invoice_citations_built_lookup(self._bucket_id),
+                    evidence_references_built_lookup(self._bucket_id),
+                    import_keys_built_lookup(self._bucket_id),
+                ),
             ).values()
         )
         if lineage_built and lookups_built and facets_built:
@@ -1584,14 +1608,9 @@ class TransactionCatalogueRepository:
         # left out, and one written since already carries its own lookup.
         held = indexed_transaction_ids(session, self._bucket_id)
         for transaction in transactions:
-            routes = transaction_row_routes(
-                self._bucket_id,
-                transaction.transaction_id,
-                transaction.invoice_id,
-                held_evidence_references(transaction),
-            )
-            if not routes or transaction.transaction_id not in held:
+            if transaction.transaction_id not in held:
                 continue
+            routes = transaction_row_routes(self._bucket_id, transaction)
             replace_object_routes(
                 session,
                 namespace=_NAMESPACE,

@@ -20,6 +20,10 @@ from ....domain.buckets.event import (
     BucketEventType,
 )
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
+from ....domain.transactions.import_fingerprints import (
+    derive_movement_day_key,
+    existing_transaction_import_fingerprints,
+)
 from ....domain.transactions.models import Transaction, validate_stored_transaction_json
 from ....domain.transactions.repository import transaction_object_key
 from ....domain.transactions.withheld_figures import (
@@ -66,6 +70,21 @@ def evidence_references_built_lookup(bucket_id: str) -> str:
     return f"movement-evidence-references-built:{bucket_id}"
 
 
+def import_fingerprint_lookup(bucket_id: str, fingerprint: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` a re-import would recognise by ``fingerprint`` carry."""
+    return f"movement-import-fingerprint:{bucket_id}:{fingerprint}"
+
+
+def movement_day_lookup(bucket_id: str, day_key: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` sharing one day and amount are found by."""
+    return f"movement-day-amount:{bucket_id}:{day_key}"
+
+
+def import_keys_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its import and day lookups."""
+    return f"movement-import-keys-built:{bucket_id}"
+
+
 def held_evidence_references(transaction: Transaction) -> tuple[str, ...]:
     """Return the evidence a movement holds: its purchase-invoice evidence and its attachments, each once."""
     references = (
@@ -75,52 +94,50 @@ def held_evidence_references(transaction: Transaction) -> tuple[str, ...]:
     return tuple(dict.fromkeys(references))
 
 
-def transaction_row_routes(
-    bucket_id: str, transaction_id: str, invoice_id: str | None, evidence_references: tuple[str, ...]
-) -> tuple[SecureObjectRoute, ...]:
-    """Return the keyed lookups of one transaction row: the invoice it cites and the evidence it holds."""
+def transaction_row_routes(bucket_id: str, transaction: Transaction) -> tuple[SecureObjectRoute, ...]:
+    """Return the keyed lookups of one transaction row.
+
+    The row is found by the invoice it cites, the evidence it holds, every
+    fingerprint a re-import of its movement would carry, and its day and
+    amount, each without any row being decrypted.
+    """
     from ....core.secure_object_write import SecureObjectRoute
 
     lookups = (
-        *(() if invoice_id is None else (invoice_citation_lookup(bucket_id, invoice_id),)),
-        *(evidence_reference_lookup(bucket_id, reference) for reference in evidence_references),
+        *(() if transaction.invoice_id is None else (invoice_citation_lookup(bucket_id, transaction.invoice_id),)),
+        *(evidence_reference_lookup(bucket_id, reference) for reference in held_evidence_references(transaction)),
+        *(
+            import_fingerprint_lookup(bucket_id, fingerprint)
+            for fingerprint in sorted(existing_transaction_import_fingerprints(transaction))
+        ),
+        movement_day_lookup(bucket_id, derive_movement_day_key(transaction.raw)),
     )
-    return tuple(SecureObjectRoute(lookup_key=lookup, value=transaction_id) for lookup in lookups)
+    return tuple(SecureObjectRoute(lookup_key=lookup, value=transaction.transaction_id) for lookup in lookups)
 
 
 def transaction_row_write(
     *,
     bucket_id: str,
-    transaction_id: str,
+    transaction: Transaction,
     written_at: datetime,
     payload: bytes,
-    invoice_id: str | None,
-    evidence_references: tuple[str, ...],
     expected_revision_id: str | None = None,
 ) -> SecureObjectWrite:
-    """The encrypted-row write of one transaction, optionally guarded on its expected revision.
+    """The encrypted-row write of ``transaction``, optionally guarded on its expected revision.
 
-    ``invoice_id`` is the invoice the written transaction cites and
-    ``evidence_references`` the evidence it holds: the row is then found by
-    either without any row being decrypted.
+    The row carries the keyed lookups of :func:`transaction_row_routes`.
     """
-    from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
+    from ....core.secure_object_write import SecureObjectWrite
 
-    routes: tuple[SecureObjectRoute, ...] | None = transaction_row_routes(
-        bucket_id, transaction_id, invoice_id, evidence_references
-    )
-    if not routes and expected_revision_id == ABSENT_SECURE_OBJECT_REVISION_ID:
-        # A row that must not exist yet has no earlier lookup to clear.
-        routes = None
     return SecureObjectWrite(
         namespace=TRANSACTION_CATALOGUE_NAMESPACE.namespace,
-        object_key=transaction_object_key(bucket_id, transaction_id),
+        object_key=transaction_object_key(bucket_id, transaction.transaction_id),
         classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
         schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
         written_at=written_at,
         payload=payload,
         expected_revision_id=expected_revision_id,
-        routes=routes,
+        routes=transaction_row_routes(bucket_id, transaction),
     )
 
 

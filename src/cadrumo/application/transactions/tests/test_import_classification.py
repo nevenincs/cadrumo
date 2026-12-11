@@ -23,6 +23,7 @@ _TX = "tx-a"
 def _classify(
     *,
     stored: set[str] | None = None,
+    stored_ids: set[str] | None = None,
     batch_fps: set[str] | None = None,
     batch_ids: set[str] | None = None,
 ) -> ImportRowVerdict:
@@ -30,6 +31,7 @@ def _classify(
         fingerprint=_FP,
         transaction_id=_TX,
         stored_fingerprints=stored or set(),
+        stored_transaction_ids=stored_ids or set(),
         batch_fingerprints=batch_fps or set(),
         batch_transaction_ids=batch_ids or set(),
     )
@@ -47,6 +49,18 @@ def test_a_stored_fingerprint_is_a_reimport_and_is_skipped() -> None:
     verdict = _classify(stored={_FP})
     assert verdict is ImportRowVerdict.DUPLICATE_OF_STORED
     assert not verdict.imports
+
+
+def test_a_stored_transaction_id_is_a_reimport_and_is_skipped() -> None:
+    """The same id already stored is a re-import even when its fingerprint is not."""
+    verdict = _classify(stored_ids={_TX})
+    assert verdict is ImportRowVerdict.DUPLICATE_OF_STORED
+    assert not verdict.imports
+
+
+def test_a_stored_transaction_id_outranks_a_batch_id_collision() -> None:
+    """A stored id is a re-import whatever the batch holds under the same id."""
+    assert _classify(stored_ids={_TX}, batch_ids={_TX}) is ImportRowVerdict.DUPLICATE_OF_STORED
 
 
 def test_an_intra_batch_fingerprint_repeat_still_imports() -> None:
