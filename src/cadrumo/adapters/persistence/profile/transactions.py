@@ -30,6 +30,7 @@ from ....domain.transactions.errors import (
     StoredTransactionDriftError,
     TransactionValidationError,
 )
+from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import (
     Transaction,
     TransactionCatalogue,
@@ -65,9 +66,12 @@ from .transaction_row_contracts import (
 )
 from .transaction_row_index import (
     bucket_holds_transactions,
+    build_facet_index,
     build_lineage_index,
     day_counted_transaction_count,
     delete_index_rows,
+    facet_date_page,
+    facet_index_built,
     filing_date_page,
     heirs_of_superseded_prefix,
     index_rows_unchanged,
@@ -77,6 +81,7 @@ from .transaction_row_index import (
     indexed_transaction_ids,
     insert_index_rows,
     lineage_index_built,
+    mark_facets_built_while_unindexed,
     mark_lineage_built_while_unindexed,
     membership_digest,
     replace_index_rows,
@@ -1032,6 +1037,49 @@ class TransactionCatalogueRepository:
         return tuple(found[identity] for identity, _ in selected), total
 
     @translating_transaction_storage_failures
+    def load_facet_page(
+        self,
+        start: date,
+        end: date,
+        *,
+        facets: Sequence[tuple[TransactionFacet, str | None]],
+        descending: bool,
+        after: tuple[date, str] | None,
+        limit: int,
+    ) -> tuple[tuple[Transaction, ...], int] | None:
+        """Read up to ``limit`` rows of a filing-date window that carry every one of ``facets``, and their count.
+
+        The keyed facet rows name the page and only its rows are decrypted.
+        ``None`` when a row read no longer carries what the facet rows hold
+        for it, so the caller reads the catalogue instead of serving a page
+        the index misplaced.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: The bucket's rows have not been read into the facet rows.
+        """
+        self._require_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            if not facet_index_built(session, self._bucket_id) and bucket_holds_transactions(session, self._bucket_id):
+                raise ProfileStoreNeedsUpgradeError(store="ledger")
+            selected, total = facet_date_page(
+                session, self._bucket_id, start, end, facets=facets, descending=descending, after=after, limit=limit
+            )
+        found = {
+            row.transaction_id: row
+            for row in self._load_transactions_by_ids(
+                (identity for identity, _ in selected), read_context="ledger page"
+            )
+        }
+        for identity, filing_date in selected:
+            row = found.get(identity)
+            if row is None or transaction_filing_date(row) != filing_date:
+                return None
+            held = transaction_facets(row)
+            if any(held[facet] != value for facet, value in facets):
+                return None
+        return tuple(found[identity] for identity, _ in selected), total
+
+    @translating_transaction_storage_failures
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
         """Return only the securely addressed transaction rows.
 
@@ -1451,6 +1499,7 @@ class TransactionCatalogueRepository:
             if not bucket_holds_transactions(session, self._bucket_id):
                 self._mark_row_lookups_built(session)
             mark_lineage_built_while_unindexed(session, self._bucket_id)
+            mark_facets_built_while_unindexed(session, self._bucket_id)
             self._seen_unindexed = False
 
     def _mark_row_lookups_built(self, session: Connection) -> None:
@@ -1471,7 +1520,7 @@ class TransactionCatalogueRepository:
             )
 
     def adopt_stored_layout(self) -> None:
-        """Bring this bucket's stored rows to the current layout: their index, lineage and keyed lookups.
+        """Bring this bucket's stored rows to the current layout: their index, lineage, facets and keyed lookups.
 
         Each part is one transaction that commits only when it reproduces the
         stored rows, and each records that it is done, so a store already
@@ -1481,6 +1530,7 @@ class TransactionCatalogueRepository:
         self._ensure_row_layout()
         with self._objects.guarded_session_scope() as session:
             lineage_built = lineage_index_built(session, self._bucket_id)
+            facets_built = facet_index_built(session, self._bucket_id)
         # A row's lookups are stored together, so rows lacking either kind have both written again.
         lookups_built = all(
             self._objects.routed_values_many(
@@ -1488,9 +1538,14 @@ class TransactionCatalogueRepository:
                 (invoice_citations_built_lookup(self._bucket_id), evidence_references_built_lookup(self._bucket_id)),
             ).values()
         )
-        if lineage_built and lookups_built:
+        if lineage_built and lookups_built and facets_built:
             return
         transactions = tuple(self._load_catalogue(authenticated=False).values())
+        if not facets_built:
+            self._objects.rebuild_routing(
+                _NAMESPACE,
+                lambda session: build_facet_index(session, self._bucket_id, transactions),
+            )
         if not lineage_built:
             self._objects.rebuild_routing(
                 _NAMESPACE,

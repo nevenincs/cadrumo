@@ -22,9 +22,11 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import CursorResult
 
 from ....core.hashing import sha256_hex
+from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import Transaction
 from ..storage.sql.tables import (
     ledger_transaction_day_count_table,
+    ledger_transaction_facet_table,
     ledger_transaction_index_table,
     ledger_transaction_lineage_table,
 )
@@ -41,6 +43,128 @@ _DAYS = ledger_transaction_day_count_table
 _LINEAGE = ledger_transaction_lineage_table
 #: The lineage row recording that a bucket's earlier rows have been read into the lineage table.
 _LINEAGE_BUILT = ""
+_FACETS = ledger_transaction_facet_table
+#: The facet row recording that a bucket's earlier rows have been read into the facet table.
+_FACETS_BUILT = ""
+
+
+def facet_lookup_plaintext(bucket_id: str, facet: TransactionFacet, value: str | None) -> str:
+    """Return the bucket-qualified text a facet digest is computed over; a row stating no value has its own."""
+    stated = "-" if value is None else f"={value}"
+    return f"ledger-facet:{bucket_id}:{facet.value}:{stated}"
+
+
+def _facets_built_row(bucket_id: str) -> dict[str, object]:
+    return {
+        "bucket_id": bucket_id,
+        "transaction_id": _FACETS_BUILT,
+        "facet_key": f"ledger-facet-built:{bucket_id}",
+        "filing_date": date.min,
+    }
+
+
+def _facet_rows(bucket_id: str, transactions: Iterable[Transaction]) -> list[dict[str, object]]:
+    """The facet rows of ``transactions``: one per fact a listing keeps rows by."""
+    return [
+        {
+            "bucket_id": bucket_id,
+            "transaction_id": transaction.transaction_id,
+            "facet_key": facet_lookup_plaintext(bucket_id, facet, value),
+            "filing_date": IndexedTransactionDates.for_transaction(transaction).filing_date,
+        }
+        for transaction in transactions
+        for facet, value in transaction_facets(transaction).items()
+    ]
+
+
+def _insert_facet_rows(session: Connection, rows: list[dict[str, object]]) -> None:
+    if rows:
+        session.execute(sqlite_insert(_FACETS).on_conflict_do_nothing(), rows)
+
+
+def facet_index_built(session: Connection, bucket_id: str) -> bool:
+    """Return whether the bucket's rows written before the facet table existed have been read into it."""
+    built = select(_FACETS.c.id).where(_FACETS.c.bucket_id == bucket_id, _FACETS.c.transaction_id == _FACETS_BUILT)
+    return session.execute(built.limit(1)).first() is not None
+
+
+def build_facet_index(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+    """Record the facets of those of ``transactions`` the bucket still holds, and that they have been built.
+
+    The rows were read before this transaction began, so one removed since is
+    left out, and one written since already recorded its own facets.
+    """
+    held = indexed_transaction_ids(session, bucket_id)
+    _insert_facet_rows(
+        session,
+        [
+            *_facet_rows(bucket_id, (row for row in transactions if row.transaction_id in held)),
+            _facets_built_row(bucket_id),
+        ],
+    )
+
+
+def mark_facets_built_while_unindexed(session: Connection, bucket_id: str) -> None:
+    """Record the facets as built when the bucket holds no rows yet: every row to come records its own."""
+    if not bucket_holds_transactions(session, bucket_id):
+        _insert_facet_rows(session, [_facets_built_row(bucket_id)])
+
+
+def facet_date_page(
+    session: Connection,
+    bucket_id: str,
+    start: date,
+    end: date,
+    *,
+    facets: Sequence[tuple[TransactionFacet, str | None]],
+    descending: bool,
+    after: tuple[date, str] | None,
+    limit: int,
+) -> tuple[list[tuple[str, date]], int]:
+    """Return up to ``limit`` ``(transaction id, filing date)`` of the rows carrying every one of ``facets``.
+
+    The order, the window and ``after`` are those of :func:`filing_date_page`.
+    The page is one range read of the first facet's rows, each kept when the
+    transaction also carries the others, and the count is the same selection
+    counted in the table: neither reads a transaction.
+
+    Raises:
+        ValueError: ``facets`` is empty; an unfiltered page is :func:`filing_date_page`'s.
+    """
+    if not facets:
+        raise ValueError("a facet page names at least one facet")
+    (first, *others) = (facet_lookup_plaintext(bucket_id, facet, value) for facet, value in facets)
+    scope = [
+        _FACETS.c.bucket_id == bucket_id,
+        _FACETS.c.facet_key == first,
+        _FACETS.c.filing_date >= start,
+        _FACETS.c.filing_date <= end,
+    ]
+    for other in others:
+        also = _FACETS.alias()
+        scope.append(
+            select(also.c.id)
+            .where(
+                also.c.bucket_id == bucket_id,
+                also.c.transaction_id == _FACETS.c.transaction_id,
+                also.c.facet_key == other,
+            )
+            .exists()
+        )
+    total = session.execute(select(func.count()).select_from(_FACETS).where(*scope)).scalar_one()
+    statement = select(_FACETS.c.transaction_id, _FACETS.c.filing_date).where(*scope)
+    if after is not None:
+        after_date, after_id = after
+        later_day = _FACETS.c.filing_date < after_date if descending else _FACETS.c.filing_date > after_date
+        statement = statement.where(
+            or_(later_day, and_(_FACETS.c.filing_date == after_date, _FACETS.c.transaction_id > after_id))
+        )
+    rows = session.execute(
+        statement.order_by(
+            _FACETS.c.filing_date.desc() if descending else _FACETS.c.filing_date.asc(), _FACETS.c.transaction_id.asc()
+        ).limit(max(0, limit))
+    ).all()
+    return [(str(transaction_id), filing_date) for transaction_id, filing_date in rows], int(total)
 
 
 def provider_lookup_plaintext(bucket_id: str, provider_transaction_id: str) -> str:
@@ -243,6 +367,12 @@ def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequ
                 _LINEAGE.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
             )
         )
+        session.execute(
+            delete(_FACETS).where(
+                _FACETS.c.bucket_id == bucket_id,
+                _FACETS.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+            )
+        )
     _adjust_day_counts(session, bucket_id, removed)
     return -sum(removed.values())
 
@@ -269,6 +399,7 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
         session.execute(insert(_INDEX), rows)
         _adjust_day_counts(session, bucket_id, added)
         _insert_lineage_rows(session, _lineage_rows(bucket_id, indexed))
+        _insert_facet_rows(session, _facet_rows(bucket_id, indexed))
 
 
 def replace_index_rows(
@@ -289,11 +420,13 @@ def rewrite_bucket_index(session: Connection, bucket_id: str, transactions: Sequ
     session.execute(delete(_INDEX).where(_INDEX.c.bucket_id == bucket_id))
     session.execute(delete(_DAYS).where(_DAYS.c.bucket_id == bucket_id))
     session.execute(delete(_LINEAGE).where(_LINEAGE.c.bucket_id == bucket_id))
+    session.execute(delete(_FACETS).where(_FACETS.c.bucket_id == bucket_id))
     insert_index_rows(session, bucket_id, transactions)
-    # Every row of the bucket was just indexed, so its lineage is complete.
+    # Every row of the bucket was just indexed, so its lineage and facets are complete.
     _insert_lineage_rows(
         session, [{"bucket_id": bucket_id, "superseded_transaction_id": _LINEAGE_BUILT, "transaction_id": ""}]
     )
+    _insert_facet_rows(session, [_facets_built_row(bucket_id)])
 
 
 def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool:
@@ -304,6 +437,7 @@ def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool
         and IndexedTransactionDates.for_transaction(current) == IndexedTransactionDates.for_transaction(replacement)
         and {entry.previous_transaction_id for entry in current.edit_lineage}
         == {entry.previous_transaction_id for entry in replacement.edit_lineage}
+        and transaction_facets(current) == transaction_facets(replacement)
     )
 
 

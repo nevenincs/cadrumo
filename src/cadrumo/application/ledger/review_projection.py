@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from ...core.period import Period
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
-from ...domain.transactions.enums import BusinessClassification, is_classified
+from ...domain.transactions.facets import transaction_review_status
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..review.filter import LedgerReviewStatus
 from .actions_common import display_decimal, require_transaction
@@ -62,13 +62,7 @@ def project_ledger_review_query(
 
 def ledger_transaction_review_status(transaction: Transaction) -> LedgerReviewStatus:
     """Return the :class:`~cadrumo.application.review.filter.LedgerReviewStatus` of one bucket transaction."""
-    if transaction.business_classification is BusinessClassification.SKIPPED_BY_RULE:
-        return LedgerReviewStatus.SKIPPED
-    if transaction.business_classification is BusinessClassification.REVIEWED_EXCLUDED:
-        return LedgerReviewStatus.EXCLUDED
-    if is_classified(transaction.business_classification):
-        return LedgerReviewStatus.REVIEWED
-    return LedgerReviewStatus.PENDING
+    return LedgerReviewStatus(transaction_review_status(transaction))
 
 
 def filter_ledger_review_rows(

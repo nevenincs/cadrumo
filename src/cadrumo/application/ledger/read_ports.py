@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.invoices.catalogue import InvoiceCatalogue
+    from ...domain.transactions.facets import TransactionFacet
     from ...domain.transactions.models import Transaction, TransactionCatalogue
     from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
 
@@ -25,6 +26,24 @@ class DatedMovementPageReader(Protocol):
         self, start: date, end: date, *, descending: bool, after: tuple[date, str] | None, limit: int
     ) -> tuple[tuple[Transaction, ...], int] | None:
         """Return up to ``limit`` rows after ``after`` and the window's total, or None for the catalogue fallback."""
+        ...
+
+
+@runtime_checkable
+class FacetMovementPageReader(Protocol):
+    """Offer a bounded date-ordered page of the rows carrying named facets, read from their keyed index."""
+
+    def load_facet_page(
+        self,
+        start: date,
+        end: date,
+        *,
+        facets: Sequence[tuple[TransactionFacet, str | None]],
+        descending: bool,
+        after: tuple[date, str] | None,
+        limit: int,
+    ) -> tuple[tuple[Transaction, ...], int] | None:
+        """Return up to ``limit`` rows after ``after`` and the selection's total, or None for the catalogue."""
         ...
 
 

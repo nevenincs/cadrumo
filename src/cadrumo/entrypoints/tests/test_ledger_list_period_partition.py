@@ -196,9 +196,10 @@ def transactions(authority_operation: PinnedAuthorityOperation) -> dict[str, Tra
 def seeded_profile(tmp_path: Path, transactions: dict[str, Transaction]) -> Iterator[TestRuntimeProfile]:
     """Yield a real bucket holding the boundary rows with a complete date index."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        TransactionCatalogueRepository(bucket_id=_BUCKET).save(
-            TransactionCatalogue.from_transactions(transactions.values())
-        )
+        stored = TransactionCatalogueRepository(bucket_id=_BUCKET)
+        stored.save(TransactionCatalogue.from_transactions(transactions.values()))
+        # The profile worker adopts the stored layout at admission, before any read.
+        stored.adopt_stored_layout()
         yield profile
 
 

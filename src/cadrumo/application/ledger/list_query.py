@@ -29,12 +29,13 @@ from pydantic import BaseModel, NonNegativeInt, PositiveInt
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
+from ...domain.transactions.facets import TransactionFacet
 from ..operations.page_contract import PAGE_LIMIT_DEFAULT, PageCursorRefusedError, PageSortKey
 from ..review.filter import LedgerReviewFilterKey, LedgerReviewFilterSpec
 from .actions_common import resolve_transaction_repository
 from .manual_read import catalogue_member_result, list_manual_transactions
 from .models import ManualLedgerTransactionResult
-from .read_ports import DatedMovementPageReader, LedgerReadPorts
+from .read_ports import DatedMovementPageReader, FacetMovementPageReader, LedgerReadPorts
 from .review_filter import ledger_review_query_for_spec
 from .review_projection import filter_ledger_review_rows
 
@@ -396,46 +397,75 @@ def _listing_catalogue(
     return repository.partition_by_date_range(period.start_date, period.end_date).in_window
 
 
+#: The filter clauses an index answers: the period's own, and those a keyed facet records.
+_INDEXED_FILTER_KEYS: Final = frozenset(
+    {
+        LedgerReviewFilterKey.PERIOD,
+        LedgerReviewFilterKey.YEAR,
+        LedgerReviewFilterKey.STATUS,
+        LedgerReviewFilterKey.CLASSIFICATION,
+        LedgerReviewFilterKey.DIRECTION,
+        LedgerReviewFilterKey.ACCOUNT,
+    }
+)
+
+
+def _selected_facets(query: LedgerTransactionListQuery) -> tuple[tuple[TransactionFacet, str | None], ...]:
+    """Return the facts the query keeps rows by, each as the facet and value a row carries."""
+    spec = query.spec
+    stated: list[tuple[TransactionFacet, str | None]] = [
+        (facet, value)
+        for facet, value in (
+            (TransactionFacet.STATUS, spec.status.value if spec.status is not None else None),
+            (TransactionFacet.CLASSIFICATION, spec.classification.value if spec.classification is not None else None),
+            (TransactionFacet.DIRECTION, spec.direction.value if spec.direction is not None else None),
+            (TransactionFacet.ACCOUNT, spec.account),
+        )
+        if value is not None
+    ]
+    if query.group is not None:
+        # A blank group asks for the rows no group holds.
+        stated.append((TransactionFacet.GROUP, query.group.strip() or None))
+    return tuple(stated)
+
+
 def _dated_page(
     query: LedgerTransactionListQuery, bucket_id: str, ports: LedgerReadPorts
 ) -> LedgerTransactionListPageV1 | None:
+    """Serve a date-ordered page from the ledger's indexes, or ``None`` for a selection they cannot place.
+
+    The filing-date index places an unfiltered page, and the keyed facet rows
+    one that keeps a review status, classification, direction, own account or
+    group; either decrypts only the page. An issue, an import, a text search,
+    a hidden model rejection, a group partition or another order reads the
+    catalogue.
+    """
     period = query.spec.period
     if (
         (period is not None and not period.has_date_span())
-        or (period is None and bool(query.spec.clauses))
-        or query.group is not None
         or query.by_group
         or query.exclude_llm_rejected
-        or any(
-            value is not None
-            for value in (
-                query.spec.status,
-                query.spec.issue,
-                query.spec.import_id,
-                query.spec.classification,
-                query.spec.text,
-                query.spec.direction,
-                query.spec.account,
-            )
-        )
+        or any(value is not None for value in (query.spec.issue, query.spec.import_id, query.spec.text))
         or query.sort_by not in (None, LedgerSortField.DATE)
-        or any(
-            clause.key not in (LedgerReviewFilterKey.PERIOD, LedgerReviewFilterKey.YEAR)
-            for clause in query.spec.clauses
-        )
+        or any(clause.key not in _INDEXED_FILTER_KEYS for clause in query.spec.clauses)
     ):
         return None
+    facets = _selected_facets(query)
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    if not isinstance(repository, DatedMovementPageReader):
+    start = period.start_date if period is not None else date.min
+    end = period.end_date if period is not None else date.max
+    descending = _date_descending(query)
+    after = _dated_after(query)
+    # One row past the window tells whether rows follow it.
+    limit = query.limit + 1
+    if facets:
+        if not isinstance(repository, FacetMovementPageReader):
+            return None
+        page = repository.load_facet_page(start, end, facets=facets, descending=descending, after=after, limit=limit)
+    elif isinstance(repository, DatedMovementPageReader):
+        page = repository.load_date_page(start, end, descending=descending, after=after, limit=limit)
+    else:
         return None
-    page = repository.load_date_page(
-        period.start_date if period is not None else date.min,
-        period.end_date if period is not None else date.max,
-        descending=_date_descending(query),
-        after=_dated_after(query),
-        # One row past the window tells whether rows follow it.
-        limit=query.limit + 1,
-    )
     if page is None:
         return None
     fetched, total = page

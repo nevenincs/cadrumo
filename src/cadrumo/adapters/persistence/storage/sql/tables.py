@@ -197,6 +197,49 @@ Columns:
 - ``transaction_id``: The stored transaction that now carries that content.
 """
 
+ledger_transaction_facet_table = Table(
+    "ledger_transaction_facet",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("transaction_id", String(64), nullable=False),
+    Column("facet_key", HashedLookup(), nullable=False),
+    Column("filing_date", Date(), nullable=False),
+    UniqueConstraint(
+        "bucket_id",
+        "transaction_id",
+        "facet_key",
+        name="uq_ledger_transaction_facet_identity",
+    ),
+    Index(
+        "ix_ledger_transaction_facet_bucket_key_date",
+        "bucket_id",
+        "facet_key",
+        "filing_date",
+        "transaction_id",
+    ),
+)
+"""Which stored ledger transactions carry a fact a listing keeps rows by, in filing-date order.
+
+A listing of one review status, classification, direction, own account or
+group cannot search the encrypted rows. Each transaction has one row here per
+such fact, holding a keyed digest of the fact's name and value, so the
+listing is one range read of this table and decrypts only its page. The
+digest is keyed: the table says neither which fact a row records nor its
+value. It is maintained with ``ledger_transaction_index`` in the same
+transaction and can be rebuilt from the rows.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``transaction_id``: The stored transaction. The one row with the empty
+  string here records that the bucket's rows written before this table
+  existed have been read into it.
+- ``facet_key``: Keyed digest of the bucket, the fact's name and its value.
+- ``filing_date``: The transaction's ledger filing date, as the index holds it.
+"""
+
 ledger_transaction_day_count_table = Table(
     "ledger_transaction_day_count",
     metadata,
