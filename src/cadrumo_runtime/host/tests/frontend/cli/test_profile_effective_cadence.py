@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-from contextlib import suppress
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from cadrumo.application.user_profile.projections import record_to_path_values
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 
 from ...native_commands.runtime_profile_cli_fixture import native_cli_profile_scope
 from .cli_runner import cadrumo_click_command, structured_result_channel
@@ -39,11 +39,8 @@ def test_cli_sets_bounded_cadence_in_the_native_worker(
     label = "synthetic-effective-cadence"
     with native_cli_profile_scope(tmp_path) as profile:
         profile.register(label=label, facts={"identity.tax_id": "00000000T", _PATH: "false"})
-        reader, writer = os.pipe()
         input_reader, input_writer = os.pipe()
-        try:
-            with os.fdopen(writer, "wb") as stream:
-                stream.write(json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8"))
+        with handed_pipe_descriptor(json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8")) as reader:
             fact = {
                 "path": _PATH,
                 "value": "true",
@@ -67,9 +64,6 @@ def test_cli_sets_bounded_cadence_in_the_native_worker(
                 result = structured_result_channel(
                     CliRunner().invoke(cadrumo_click_command(), args, input=source), args
                 )
-        finally:
-            with suppress(OSError):
-                os.close(reader)
         assert result.exit_code == 0, result.output
         receipt = unwrap_schema_envelope(result.output)
         assert isinstance(receipt, dict)

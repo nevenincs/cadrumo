@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Generator
-from contextlib import contextmanager, suppress
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -22,6 +20,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 from cadrumo.core.config import load_settings
 from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import invoke_filing_import
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.inventory import FIXTURES_DIR
 from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes, text_pdf_bytes
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import native_cli_profile_scope
@@ -238,19 +237,6 @@ def _receipt_import_args(source: Path) -> tuple[str, ...]:
     )  # fmt: skip
 
 
-@contextmanager
-def _protected_input(payload: str) -> Generator[int]:
-    reader, writer = os.pipe()
-    try:
-        with os.fdopen(writer, "wb") as stream:
-            stream.write(payload.encode("utf-8"))
-        yield reader
-    finally:
-        # A selected descriptor is closed by the CLI after reading it.
-        with suppress(OSError):
-            os.close(reader)
-
-
 def _store_receipt(
     source: Path,
     *,
@@ -263,8 +249,8 @@ def _store_receipt(
     if passphrase is None:
         passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
     with (
-        _protected_input(json.dumps({"profile_passphrase": passphrase})) as profile_fd,
-        _protected_input(json.dumps({"csv": csv})) as csv_fd,
+        handed_pipe_descriptor(json.dumps({"profile_passphrase": passphrase}).encode("utf-8")) as profile_fd,
+        handed_pipe_descriptor(json.dumps({"csv": csv}).encode("utf-8")) as csv_fd,
     ):
         args = (
             "--format", output_format, "--language", "en", "--profile", label,

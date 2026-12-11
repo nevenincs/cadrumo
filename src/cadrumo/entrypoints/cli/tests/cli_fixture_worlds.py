@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import AbstractContextManager, contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Literal, Protocol, Unpack
@@ -19,6 +18,7 @@ from cadrumo_client.contracts.enrollment_proposal import EnrollmentProposal
 from ....application.user_profile.automation_custody_port import AutomationSecretStore
 from ....core.config import load_settings
 from ....tests.cli_fixture_ports import ClickInvokeKwargs, CliInvocation
+from ....tests.handed_pipe import handed_pipe_descriptor
 
 type BackendKind = Literal["active", "recorded_fx", "inventory", "surface", "validation", "sessionless"]
 
@@ -132,18 +132,6 @@ def invoke_joined_cli(args: Sequence[str], **kwargs: Unpack[ClickInvokeKwargs]) 
     return invoke(args, **kwargs)
 
 
-@contextmanager
-def _secret_test_pipe(payload: Mapping[str, str]) -> Generator[int]:
-    read_end, write_end = os.pipe()
-    try:
-        with os.fdopen(write_end, "w", encoding="utf-8") as stream:
-            json.dump(dict(payload), stream)
-        yield read_end
-    finally:
-        with suppress(OSError):
-            os.close(read_end)
-
-
 def invoke_filing_import(
     invoke: CliInvocation,
     *,
@@ -159,7 +147,10 @@ def invoke_filing_import(
     payload = {"evidence_reference_id": evidence_reference_id}
     if casilla_values is not None:
         payload["casilla_values"] = casilla_values
-    with _secret_test_pipe({"profile_passphrase": passphrase}) as profile_fd, _secret_test_pipe(payload) as command_fd:
+    with (
+        handed_pipe_descriptor(json.dumps({"profile_passphrase": passphrase}).encode("utf-8")) as profile_fd,
+        handed_pipe_descriptor(json.dumps(payload).encode("utf-8")) as command_fd,
+    ):
         result = invoke(
             [
                 "--profile", "operator", "--profile-secrets-fd", str(profile_fd), "--format", output_format,

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-from contextlib import suppress
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -28,6 +26,7 @@ from cadrumo.domain.contribuyente.inventory.closing_foundations import (
 from cadrumo.domain.contribuyente.inventory.records import InventoryHistoryKind
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
 from cadrumo.tests.cli_envelope import unwrap_cli_result
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import (
     NativeCliProfileFixture,
@@ -96,16 +95,9 @@ def _invoke(
         cli_input = profile_secret.decode("utf-8")
         result = invoke_cached_cli((*arguments, *command), input=cli_input)
     else:
-        profile_secrets_read_fd, profile_secrets_write_fd = os.pipe()
-        try:
-            os.write(profile_secrets_write_fd, profile_secret)
-            os.close(profile_secrets_write_fd)
+        with handed_pipe_descriptor(profile_secret) as profile_secrets_read_fd:
             arguments.extend(("--profile-secrets-fd", str(profile_secrets_read_fd)))
             result = invoke_cached_cli((*arguments, *command), input=input_text)
-        finally:
-            for descriptor in (profile_secrets_write_fd, profile_secrets_read_fd):
-                with suppress(OSError):
-                    os.close(descriptor)
     assert profile.passphrase not in result.output
     return result
 
