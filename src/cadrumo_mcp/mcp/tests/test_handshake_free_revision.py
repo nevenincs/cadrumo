@@ -17,7 +17,7 @@ import pytest
 from mcp.types import LATEST_PROTOCOL_VERSION, CallToolResult, Tool
 
 from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEFINITION_ID
-from cadrumo_client.contracts.operation_access import OperationControl, OperationSubmit
+from cadrumo_client.contracts.operation_access import OperationRun
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ..protocol_contract import MCP_TOOL_CATALOGUE
@@ -180,12 +180,12 @@ async def test_execute_on_a_read_operation_is_submitted_and_started_for_a_handsh
     assert executed.is_error is False and described.is_error is False
     document = executed.structured_content
     assert document["outcome"] == "submitted" and document["start"]["kind"] == "operation_acknowledged"
-    # The runtime was sent the same two exchanges it is sent for a client that shook hands.
-    submitted, started = modern_lease.exchanges
-    assert isinstance(submitted, OperationSubmit) and isinstance(started, OperationControl)
+    # The runtime was sent the same one run it is sent for a client that shook hands.
+    (submitted,) = modern_lease.exchanges
+    assert isinstance(submitted, OperationRun)
     assert submitted.definition_id == AUTH_READ_OPERATION_DEFINITION_ID
     assert submitted.subject_ref == f"profile:{modern_lease.profile_id}"
-    assert [type(item) for item in legacy_lease.exchanges] == [OperationSubmit, OperationControl]
+    assert [type(item) for item in legacy_lease.exchanges] == [OperationRun]
     assert _without_identities(document) == _without_identities(executed_after_handshake.structured_content)
     assert document["page"]["url"] == "cadrumo://view/profile/aeat-access"
     assert unfit.is_error is True

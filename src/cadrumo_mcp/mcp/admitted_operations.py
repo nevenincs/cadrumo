@@ -47,13 +47,16 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
 from cadrumo_client.contracts.navigation import view_link
 from cadrumo_client.contracts.operation_access import (
+    OPERATION_RUN_SETTLE_WAIT_MAX_MS,
     OperationAcknowledged,
     OperationControl,
     OperationFinancialInput,
     OperationManage,
     OperationObserve,
     OperationObserved,
+    OperationRan,
     OperationReview,
+    OperationRun,
     OperationSubmit,
     OperationSubmitted,
 )
@@ -61,6 +64,7 @@ from cadrumo_client.contracts.projection_pages import ProjectionPageRequest
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.operation_changes import OperationChanges
+from cadrumo_client.transport.operation_transport import operation_run
 
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import search_operations
@@ -350,12 +354,39 @@ def _person_act_refusal(contract: OperationPublicDefinitionContractV1, language:
     return refused
 
 
+# The part of a call's deadline a run leaves for its own exchange after the runtime's settlement wait.
+_RUN_EXCHANGE_MARGIN_SECONDS: Final = 1.0
+
+
+def _run_of(
+    contract: OperationPublicDefinitionContractV1,
+    submission: OperationSubmit | OperationFinancialInput,
+    args: dict[str, Any],
+    deadline: float,
+) -> OperationRun | None:
+    """Join submission, start and first observation into one exchange when the call allows it.
+
+    A call that does not start, a typed input, an operation that may ask for
+    review and a submission too large for one frame keep their separate frames.
+    """
+    if not isinstance(submission, OperationSubmit) or not args.get("start", True) or contract.interaction_kinds:
+        return None
+    budget = deadline - time.monotonic() - _RUN_EXCHANGE_MARGIN_SECONDS
+    settle_wait_ms = int(max(0.0, min(float(args.get("wait_seconds", 0)), budget)) * 1000)
+    return operation_run(submission, settle_wait_ms=min(settle_wait_ms, OPERATION_RUN_SETTLE_WAIT_MAX_MS))
+
+
 def _submit_runtime(
-    client: FrontendClient, submission: OperationSubmit | OperationFinancialInput, deadline: float
-) -> OperationSubmitted:
-    """Require the runtime's submitted receipt before any start or observation."""
-    reply = client.operation(submission, deadline=deadline)
-    if not isinstance(reply, OperationSubmitted):
+    client: FrontendClient,
+    contract: OperationPublicDefinitionContractV1,
+    submission: OperationSubmit | OperationFinancialInput,
+    args: dict[str, Any],
+    deadline: float,
+) -> OperationSubmitted | OperationRan:
+    """Require the runtime's submitted receipt, or a run's, before any start or observation."""
+    run = _run_of(contract, submission, args, deadline)
+    reply = client.operation(submission if run is None else run, deadline=deadline)
+    if not isinstance(reply, OperationSubmitted if run is None else OperationRan):
         raise RefusalError(RefusalCode.INVALID_FRAME)
     return reply
 
@@ -373,8 +404,9 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
     except _ContractRefusedError as refused:
         # Nothing was submitted, and the wording quotes only the public contract.
         return {"outcome": "refused", "code": "invalid_request", "message": str(refused)}
+    submitted_at = time.monotonic()
     try:
-        reply = _submit_runtime(client, submission, deadline)
+        reply = _submit_runtime(client, contract, submission, args, deadline)
     except FrontendRefusedError as refused:
         if refused.request_faults:
             # The validators' own reasons, as the runtime returned them and the command line shows them.
@@ -398,23 +430,49 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
         return _unresolved_submission(RefusalCode.TIMEOUT.value, submission.request_id, definition_id)
     except OSError:
         return _unresolved_submission(RefusalCode.CONNECTION_CLOSED.value, submission.request_id, definition_id)
-    return _submitted_response(client, binding, args, reply, deadline)
+    return _submitted_response(client, binding, args, reply, deadline, submitted_at)
 
 
 def _submitted_response(
-    client: FrontendClient, binding: _Binding, args: dict[str, Any], reply: OperationSubmitted, deadline: float
+    client: FrontendClient,
+    binding: _Binding,
+    args: dict[str, Any],
+    reply: OperationSubmitted | OperationRan,
+    deadline: float,
+    submitted_at: float,
 ) -> dict[str, Any]:
-    """Retain the receipt while optionally starting and briefly observing the operation."""
+    """Retain the receipt while optionally starting and briefly observing the operation.
+
+    A run already carries the start and the first observation; they are answered
+    as the separate frames would have answered them. The call's wait counts
+    from ``submitted_at``, so a run's settlement wait is part of it.
+    """
     response: dict[str, Any] = {"outcome": "submitted", "receipt": public_value(reply.receipt)}
-    if args.get("start", True):
+    if not args.get("start", True):
+        return response
+    observed = None
+    if isinstance(reply, OperationRan) and (acknowledged := reply.acknowledged()) is not None:
+        response["start"] = public_value(acknowledged)
+        observed = reply.observed()
+    elif isinstance(reply, OperationRan) and reply.start_refusal is not None:
+        response["start"] = {"outcome": "unresolved", "code": reply.start_refusal.value}
+    else:
+        # A run whose submission waits for a secret starts it through its own frame, as a submission does.
         response["start"] = _start_submitted_operation(client, reply.receipt.operation_id, deadline)
-        if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
-            _complete_short_operation(client, binding, response, args["wait_seconds"], deadline)
+    if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
+        until = min(deadline, submitted_at + args["wait_seconds"])
+        _complete_short_operation(client, binding, response, until, deadline, first=observed)
     return response
 
 
 def _complete_short_operation(
-    client: FrontendClient, binding: _Binding, response: dict[str, Any], wait_seconds: int, deadline: float
+    client: FrontendClient,
+    binding: _Binding,
+    response: dict[str, Any],
+    until: float,
+    deadline: float,
+    *,
+    first: OperationObserved | None = None,
 ) -> None:
     """Wait on runtime cues and disclose a settled result without another model turn.
 
@@ -424,17 +482,18 @@ def _complete_short_operation(
     submission already happened and must never be mistaken for a failed write.
     """
     operation_id = response["receipt"]["operation_id"]
-    until = min(deadline, time.monotonic() + wait_seconds)
     try:
         with OperationChanges(client) as changes:
             while time.monotonic() < until:
                 if changes.armed:
                     changes.arm()
-                reply = _observation_reply(
+                # A run's own observation stands for the first read.
+                reply = first or _observation_reply(
                     client,
                     {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}},
                     deadline,
                 )
+                first = None
                 response["reply"] = public_value(reply)
                 observation = response["reply"].get("observation", {})
                 projection = observation.get("projection", {})

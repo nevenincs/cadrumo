@@ -42,6 +42,8 @@ from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
     OperationObserve,
+    OperationRan,
+    OperationRun,
     OperationSubmit,
     OperationSubmitted,
 )
@@ -81,7 +83,7 @@ class _DecodingLease:
         self.profile_id = profile_id
         self.frontend = OperationFrontendProjection.EXTERNAL_CLIENT
         self.session_id = uuid4()
-        self.accepted: list[OperationSubmit] = []
+        self.accepted: list[OperationSubmit | OperationRun] = []
         self._refusal = refusal
 
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
@@ -98,17 +100,23 @@ class _DecodingLease:
                 connection_id=connection,
                 operation_id=request.operation_id,
             )
-        assert isinstance(request, OperationSubmit), request
+        assert isinstance(request, OperationSubmit | OperationRun), request
         try:
             self.registry.decode_request_payload(request.definition_id, request.payload_json)
         except (ValueError, TypeError):
             raise FrontendRefusedError(self._refusal) from None
         self.accepted.append(request)
+        receipt = OperationSubmissionReceiptV1(operation_id=new_operation_id(), secret_requirement=None)
+        if isinstance(request, OperationRun):
+            return OperationRan(
+                request_id=request.request_id,
+                runtime_boot_id=boot,
+                connection_id=connection,
+                receipt=receipt,
+                started=True,
+            )
         return OperationSubmitted(
-            request_id=request.request_id,
-            runtime_boot_id=boot,
-            connection_id=connection,
-            receipt=OperationSubmissionReceiptV1(operation_id=new_operation_id(), secret_requirement=None),
+            request_id=request.request_id, runtime_boot_id=boot, connection_id=connection, receipt=receipt
         )
 
     def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:

@@ -49,6 +49,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationResult,
     OperationResultPage,
     OperationReview,
+    OperationRun,
     OperationSecret,
     OperationSubmit,
     OperationSubmitPayload,
@@ -126,6 +127,7 @@ type _ProfileConnectionRequest = (
 
 _DOOR_KEY_SESSION_REQUESTS: Final = (
     OperationSubmit,
+    OperationRun,
     OperationSubmitPayload,
     OperationControl,
     OperationObserve,
@@ -417,6 +419,7 @@ class RuntimeConnectionHandling:
         if isinstance(
             request,
             OperationSubmit
+            | OperationRun
             | OperationSubmitPayload
             | OperationControl
             | OperationObserve

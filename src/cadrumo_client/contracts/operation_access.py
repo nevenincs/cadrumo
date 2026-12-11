@@ -21,6 +21,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationSubmissionReceiptV1,
 )
 from cadrumo.application.operations.models import OperationDefinitionId, OperationId, OperationReference
+from cadrumo.application.operations.persistence.replay import OperationReplayLimit
 from cadrumo.application.operations.registry import (
     OperationPublicDefinitionContractV1,
     OperationPublicDefinitionDescriptionV1,
@@ -32,6 +33,8 @@ from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
 from .access_refusals import AccessDenialCode
 from .access_vocabulary import AccessAction
+from .automation_codes import AutomationCustodyCode
+from .contracts import RefusalCode
 from .projection_pages import ProjectionPage, ProjectionPageRequest
 from .submission_payload import (
     MINIMUM_JSON_DOCUMENT_BYTES,
@@ -70,10 +73,9 @@ class OperationTarget(BaseModel):
     session_id: UUID
 
 
-class OperationSubmit(OperationTarget):
-    """Private operands decoded only by the worker's current registered owner."""
+class OperationSubmitFields(OperationTarget):
+    """The registered request one submission carries, whichever exchange carries it."""
 
-    action: Literal["operation_submit"] = "operation_submit"
     definition_id: OperationDefinitionId
     subject_ref: OperationReference
     payload_json: str = Field(
@@ -81,6 +83,31 @@ class OperationSubmit(OperationTarget):
     )
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=256, repr=False)
     omit_failure_detail: bool = Field(default=False, exclude_if=lambda omit: not omit)
+
+
+class OperationSubmit(OperationSubmitFields):
+    """Private operands decoded only by the worker's current registered owner."""
+
+    action: Literal["operation_submit"] = "operation_submit"
+
+
+OPERATION_RUN_SETTLE_WAIT_MAX_MS: Final = 10_000
+"""The longest a run may ask the runtime to wait for its operation to settle before observing it."""
+
+
+class OperationRun(OperationSubmitFields):
+    """Submit, start and observe one operation in a single exchange.
+
+    It is the same submission, start and observation the separate frames make,
+    each authorized as they are, joined so a short operation costs one round
+    trip. The runtime waits up to ``settle_wait_ms`` for the operation to settle
+    before it observes it. A submission that needs a secret is answered with its
+    receipt alone, so the secret keeps its own frame and the start follows it.
+    """
+
+    action: Literal["operation_run"] = "operation_run"
+    settle_wait_ms: Annotated[int, Field(ge=0, le=OPERATION_RUN_SETTLE_WAIT_MAX_MS)] = 0
+    page_limit: OperationReplayLimit = 1
 
 
 class OperationFinancialInput(OperationTarget):
@@ -198,6 +225,7 @@ class OperationManage(OperationTarget):
 
 type OperationRequest = (
     OperationSubmit
+    | OperationRun
     | OperationFinancialInput
     | OperationSubmitPayload
     | OperationSecret
@@ -240,6 +268,61 @@ class OperationAcknowledged(OperationReplyIdentity):
 
     kind: Literal["operation_acknowledged"] = "operation_acknowledged"
     operation_id: OperationId
+
+
+class OperationRan(OperationReplyIdentity):
+    """A run's durable receipt, whether its start was admitted, and its first observation.
+
+    ``start_refusal`` names why a submitted operation was not started; it stays
+    submitted, as after a refused start frame. ``observation`` is absent when the
+    operation was not started or its observation was not released; the separate
+    observe frame then asks again and is answered with its own refusal.
+    """
+
+    kind: Literal["operation_ran"] = "operation_ran"
+    receipt: OperationSubmissionReceiptV1
+    started: bool
+    start_refusal: AccessDenialCode | AutomationCustodyCode | RefusalCode | None = None
+    observation: OperationObservationResultV1 | None = None
+
+    @model_validator(mode="after")
+    def _observed_only_once_started(self) -> OperationRan:
+        if self.started and self.start_refusal is not None:
+            raise ValueError("a started operation has no start refusal")
+        if not self.started and self.observation is not None:
+            raise ValueError("only a started operation is observed")
+        return self
+
+    def submitted(self) -> OperationSubmitted:
+        """The submission's reply, as its own frame answers it."""
+        return OperationSubmitted(
+            request_id=self.request_id,
+            runtime_boot_id=self.runtime_boot_id,
+            connection_id=self.connection_id,
+            receipt=self.receipt,
+        )
+
+    def acknowledged(self) -> OperationAcknowledged | None:
+        """The start's acknowledgement, as its own frame answers it; None when it was not started."""
+        if not self.started:
+            return None
+        return OperationAcknowledged(
+            request_id=self.request_id,
+            runtime_boot_id=self.runtime_boot_id,
+            connection_id=self.connection_id,
+            operation_id=self.receipt.operation_id,
+        )
+
+    def observed(self) -> OperationObserved | None:
+        """The first observation, as the observe frame answers it; None when none was released."""
+        if self.observation is None:
+            return None
+        return OperationObserved(
+            request_id=self.request_id,
+            runtime_boot_id=self.runtime_boot_id,
+            connection_id=self.connection_id,
+            observation=self.observation,
+        )
 
 
 class OperationObserved(OperationReplyIdentity):
@@ -331,6 +414,7 @@ type OperationReply = (
     OperationSubmitted
     | OperationPayloadReady
     | OperationAcknowledged
+    | OperationRan
     | OperationObserved
     | OperationContractReply
     | OperationContractsReply

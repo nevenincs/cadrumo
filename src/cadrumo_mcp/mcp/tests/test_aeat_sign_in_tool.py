@@ -30,7 +30,7 @@ from cadrumo.application.auth.sync_readiness import AuthSyncReadiness, AuthSyncR
 from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
-from cadrumo_client.contracts.operation_access import OperationSubmit
+from cadrumo_client.contracts.operation_access import OperationRun, OperationSubmit
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ..protocol_contract import public_value
@@ -65,11 +65,11 @@ class _RecordingClient(AdmittedClient):
 
     def __init__(self) -> None:
         super().__init__(_PROFILE, _registry())
-        self.submitted: list[OperationSubmit] = []
+        self.submitted: list[OperationSubmit | OperationRun] = []
 
     @override
     def operation(self, request: object, *, deadline: float) -> NoReturn:
-        if isinstance(request, OperationSubmit):
+        if isinstance(request, OperationSubmit | OperationRun):
             self.submitted.append(request)
         super().operation(request, deadline=deadline)
 

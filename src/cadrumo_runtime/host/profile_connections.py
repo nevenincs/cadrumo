@@ -73,6 +73,7 @@ from .login_inventory_reading import (
 from .login_sign_in_sweep import sweep_observed_sign_ins
 from .notice_observation import NoticeObservation, start_notice_observation
 from .notice_upgrade import flush_upgrade_notices
+from .operation_settlement_waits import OperationSettlementWaits
 from .profile_connection import ProfileConnection
 from .profile_connection_access import ProfileConnectionAccessMixin
 from .profile_connection_admission import ProfileConnectionAdmissionMixin
@@ -81,6 +82,7 @@ from .profile_connection_drain import ProfileConnectionDrainMixin, ProfileDrainR
 from .profile_connection_extension_records import ProfileConnectionExtensionRecordsMixin
 from .profile_connection_login import PendingProfileLogin, ProfileConnectionLoginMixin
 from .profile_connection_model_runs import PendingModelRun, ProfileConnectionModelRunsMixin
+from .profile_connection_operation_run import ProfileConnectionOperationRunMixin
 from .profile_connection_operations import ProfileConnectionOperationMixin
 from .profile_connection_person_acts import ProfileConnectionPersonActMixin
 from .profile_connection_services import ProfileConnectionServicesMixin
@@ -127,6 +129,7 @@ class RuntimeProfileConnections(
     ProfileConnectionAttendanceMixin,
     ProfileConnectionSessionMixin,
     ProfileConnectionOperationMixin,
+    ProfileConnectionOperationRunMixin,
     ProfileConnectionDrainMixin,
     ProfileConnectionDoorMixin,
     ProfileConnectionDoorKeyMixin,
@@ -188,6 +191,8 @@ class RuntimeProfileConnections(
         self._operation_watches: dict[UUID, dict[OperationId, UUID]] = {}
         # A person's submitted changes not yet observed settled, with the connection and session that submitted them.
         self._person_writes: dict[OperationId, tuple[UUID, UUID]] = {}
+        # Runs waiting for their operation's settlement report before they observe it.
+        self._settlement_waits = OperationSettlementWaits()
         self._attended: dict[UUID, AttendedConnection] = {}
         # Connections whose approval ended with the person's session; only a new connection may ask again.
         self._attendance_spent: set[UUID] = set()

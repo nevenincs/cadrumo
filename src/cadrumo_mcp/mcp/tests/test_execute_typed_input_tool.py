@@ -39,7 +39,9 @@ from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
     OperationFinancialInput,
+    OperationRan,
     OperationReply,
+    OperationRun,
     OperationSubmit,
     OperationSubmitted,
 )
@@ -97,8 +99,12 @@ class AnsweringClient:
         self._boot, self._connection = uuid4(), uuid4()
 
     @property
-    def submissions(self) -> list[OperationSubmit | OperationFinancialInput]:
-        return [item for item in self.exchanges if isinstance(item, OperationSubmit | OperationFinancialInput)]
+    def submissions(self) -> list[OperationSubmit | OperationRun | OperationFinancialInput]:
+        return [
+            item
+            for item in self.exchanges
+            if isinstance(item, OperationSubmit | OperationRun | OperationFinancialInput)
+        ]
 
     def status(self) -> SimpleNamespace:
         return self._lease.status()
@@ -115,6 +121,15 @@ class AnsweringClient:
     def operation(self, request: object, *, deadline: float) -> OperationReply:
         assert deadline > 0
         self.exchanges.append(request)
+        if isinstance(request, OperationRun):
+            # A run is submitted and started at once; this transport observes nothing.
+            return OperationRan(
+                request_id=request.request_id,
+                runtime_boot_id=self._boot,
+                connection_id=self._connection,
+                receipt=OperationSubmissionReceiptV1(operation_id=new_operation_id(), secret_requirement=None),
+                started=True,
+            )
         if isinstance(request, OperationSubmit | OperationFinancialInput):
             return OperationSubmitted(
                 request_id=request.request_id,

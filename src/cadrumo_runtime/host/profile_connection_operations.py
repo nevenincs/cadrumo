@@ -11,7 +11,10 @@ from importlib.metadata import version
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
-from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
+from cadrumo.application.operations.frontend_requests import (
+    OperationObservationResultV1,
+    OperationObservationSuccessV1,
+)
 from cadrumo.application.operations.models import OperationId
 from cadrumo.application.operations.person_acts import eligible_for_outside_agent
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
@@ -36,11 +39,13 @@ from cadrumo_client.contracts.operation_access import (
     OperationObserve,
     OperationObserved,
     OperationProjected,
+    OperationRan,
     OperationReply,
     OperationRequest,
     OperationResult,
     OperationResultPage,
     OperationReview,
+    OperationRun,
     OperationSecret,
     OperationSubmit,
     OperationSubmitPayload,
@@ -220,7 +225,7 @@ def log_operation_refusal(
         "runtime operation refused code=%s request=%s definition=%s faults=%s effect=%s",
         error.reason if lost is None else lost.reason,
         type(request).__name__,
-        request.definition_id if isinstance(request, OperationSubmit) else "-",
+        request.definition_id if isinstance(request, OperationSubmit | OperationRun) else "-",
         ",".join(fault.type for fault in error.request_faults)
         if isinstance(error, AutomationCustodyError) and error.request_faults
         else "-",
@@ -390,6 +395,10 @@ class ProfileConnectionOperationMixin:
                     reply, expires_at = self._observe_and_watch_operation(
                         connection, host, context, channel, request, release_guard=release_guard
                     )
+                elif isinstance(request, OperationRun):
+                    reply, expires_at = self._operation_run_reply(
+                        connection, host, context, channel, request, release_guard=release_guard
+                    )
                 else:
                     reply, expires_at = self._operation_reply(
                         connection,
@@ -419,9 +428,16 @@ class ProfileConnectionOperationMixin:
         # served in order, so a submission is remembered before its own
         # connection can observe it.
         if isinstance(request, OperationObserve):
-            self._renew_after_person_write(served_by, context, request, reply)
-        else:
-            self._note_person_write(served_by, context, channel, request, reply)
+            observed = reply.observation if isinstance(reply, OperationObserved) else None
+            self._renew_after_person_write(
+                served_by, context, request.session_id, request.observation.operation_id, observed
+            )
+            return
+        self._note_person_write(served_by, context, channel, request, reply)
+        if isinstance(request, OperationRun) and isinstance(reply, OperationRan):
+            self._renew_after_person_write(
+                served_by, context, request.session_id, reply.receipt.operation_id, reply.observation
+            )
 
     def _observe_and_watch_operation(
         self: RuntimeProfileConnections,
@@ -502,8 +518,8 @@ class ProfileConnectionOperationMixin:
         never remembered. The renewal itself still requires the live human
         session that submitted the change.
         """
-        if not isinstance(request, OperationSubmit | OperationSubmitPayload) or not isinstance(
-            reply, OperationSubmitted
+        if not isinstance(request, OperationSubmit | OperationSubmitPayload | OperationRun) or not isinstance(
+            reply, OperationSubmitted | OperationRan
         ):
             return
         with self._guard:
@@ -533,8 +549,9 @@ class ProfileConnectionOperationMixin:
         self: RuntimeProfileConnections,
         host: RuntimeProfileHost,
         context: ConnectionContext,
-        request: OperationObserve,
-        reply: OperationReply | AccessRefusal,
+        session_id: UUID,
+        operation_id: OperationId,
+        observation: OperationObservationResultV1 | None,
     ) -> None:
         """Renew the person's session once the same session observes its remembered change settled as saved.
 
@@ -543,14 +560,13 @@ class ProfileConnectionOperationMixin:
         that saved nothing, or settled with an unknown effect, is forgotten
         unrenewed.
         """
-        if not isinstance(reply, OperationObserved) or not isinstance(reply.observation, OperationObservationSuccessV1):
+        if not isinstance(observation, OperationObservationSuccessV1):
             return
-        projection = reply.observation.projection
+        projection = observation.projection
         if projection.lifecycle is not OperationLifecycle.TERMINAL:
             return
-        operation_id = request.observation.operation_id
         with self._guard:
-            if self._person_writes.get(operation_id) != (context.connection_id, request.session_id):
+            if self._person_writes.get(operation_id) != (context.connection_id, session_id):
                 return
             del self._person_writes[operation_id]
         if projection.effect not in _SAVED_EFFECTS:
@@ -560,7 +576,7 @@ class ProfileConnectionOperationMixin:
                 return
             try:
                 # An expired or retired session is refused here and stays ended.
-                self._note_person_activity(host, context.connection_id, request.session_id)
+                self._note_person_activity(host, context.connection_id, session_id)
             except (AutomationCustodyError, RefusalError, ProfileAccessRefusedError) as error:
                 # The change stands and its reply was sent; only this renewal is lost.
                 diagnostic_event(
@@ -579,6 +595,7 @@ class ProfileConnectionOperationMixin:
     ) -> None:
         """Cue each connection of this profile still observing one of the operations its worker reported."""
         log_operation_cue_timing("fanout_start", operation_ids, settled=settled)
+        self._settlement_waits.settled(profile_id, settled)
         cue_attempt_count = 0
         if records_changed:
             with self._guard:
