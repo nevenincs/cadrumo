@@ -52,13 +52,18 @@ impl Package {
     pub fn installed(exe: &Path) -> Result<Self, String> {
         let package = Self::locate(exe)?;
         if !package.packaged {
-            return Err(format!(
-                "{} is not part of an installed CADRUMO package: {PACKAGE_MANIFEST} is \
-                 missing. Reinstall CADRUMO.",
-                exe.display()
-            ));
+            return Err(Self::not_installed(exe));
         }
         Ok(package)
+    }
+
+    /// What an executable whose package lacks its manifest is told, for the operator.
+    pub fn not_installed(exe: &Path) -> String {
+        format!(
+            "{} is not part of an installed CADRUMO package: {PACKAGE_MANIFEST} is \
+             missing. Reinstall CADRUMO.",
+            exe.display()
+        )
     }
 }
 

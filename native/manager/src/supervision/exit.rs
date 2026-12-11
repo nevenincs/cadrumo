@@ -1,18 +1,23 @@
 //! Runtime exit codes, read through the exit-reason table the contract generator projects.
 
 use crate::contract::{
-    LAUNCH_PROFILE_REFUSED_EXIT, RUNTIME_EXIT_DRAIN_WATCHDOG, RUNTIME_EXIT_ELEVATED_TOKEN_REFUSED,
-    RUNTIME_EXIT_LOGIN_WITNESS_LOSS, RUNTIME_EXIT_OWNER_BUSY, RUNTIME_EXIT_ROOT_MISMATCH,
-    RUNTIME_EXIT_SESSION_END_SETTLE, RUNTIME_EXIT_SIGNAL_STOP, RUNTIME_EXIT_SUPERVISOR_STOP,
-    RUNTIME_EXIT_UNEXPECTED_FAILURE, RUNTIME_EXIT_VERSION_MISMATCH,
+    INSTALLATION_UNAVAILABLE_EXIT, LAUNCH_PROFILE_REFUSED_EXIT, RUNTIME_EXIT_DRAIN_WATCHDOG,
+    RUNTIME_EXIT_ELEVATED_TOKEN_REFUSED, RUNTIME_EXIT_LOGIN_WITNESS_LOSS, RUNTIME_EXIT_OWNER_BUSY,
+    RUNTIME_EXIT_ROOT_MISMATCH, RUNTIME_EXIT_SESSION_END_SETTLE, RUNTIME_EXIT_SIGNAL_STOP,
+    RUNTIME_EXIT_SUPERVISOR_STOP, RUNTIME_EXIT_UNEXPECTED_FAILURE, RUNTIME_EXIT_VERSION_MISMATCH,
 };
 
 /// The NTSTATUS a console process reports when Ctrl+C ended it before its handlers ran.
 pub const STATUS_CONTROL_C_EXIT: u32 = 0xC000_013A;
 
 /// Python's uncaught-exception code, argparse's usage code, and the native host's
-/// launch-profile refusal, all before runtime code runs.
-const LAUNCH_FAILURE_CODES: [u32; 3] = [1, 2, LAUNCH_PROFILE_REFUSED_EXIT];
+/// installation and launch-profile refusals, all before runtime code runs.
+const LAUNCH_FAILURE_CODES: [u32; 4] = [
+    1,
+    2,
+    INSTALLATION_UNAVAILABLE_EXIT,
+    LAUNCH_PROFILE_REFUSED_EXIT,
+];
 
 /// One reason a runtime names by its exit code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,11 +106,16 @@ impl RuntimeExit {
         }
     }
 
-    /// Whether the native host refused the role with its declared launch refusal,
-    /// before any runtime code ran. The refusal depends only on the image and its
-    /// arguments, so it is terminal; other launch failures may be transient.
+    /// Whether the native host refused the role with one of its declared refusals,
+    /// before any runtime code ran. A launch-profile refusal depends only on the image
+    /// and its arguments, and an installation refusal on the installed package, which
+    /// only a reinstall repairs, so both are terminal; other launch failures may be
+    /// transient.
     pub fn is_launch_refusal(self) -> bool {
-        self == Self::LaunchFailure(LAUNCH_PROFILE_REFUSED_EXIT)
+        matches!(
+            self,
+            Self::LaunchFailure(LAUNCH_PROFILE_REFUSED_EXIT | INSTALLATION_UNAVAILABLE_EXIT)
+        )
     }
 
     /// Whether the code means the runtime ended through a graceful stop signal or command.
@@ -155,9 +165,10 @@ mod tests {
     }
 
     #[test]
-    fn only_the_declared_host_refusal_is_terminal() {
+    fn only_the_declared_host_refusals_are_terminal() {
         assert!(RuntimeExit::from_code(LAUNCH_PROFILE_REFUSED_EXIT).is_launch_refusal());
-        for code in [1, 2, 3, 124, 126] {
+        assert!(RuntimeExit::from_code(INSTALLATION_UNAVAILABLE_EXIT).is_launch_refusal());
+        for code in [1, 2, 3, 120, 124, 126] {
             assert!(!RuntimeExit::from_code(code).is_launch_refusal(), "{code}");
         }
     }
@@ -170,6 +181,10 @@ mod tests {
         assert_eq!(RuntimeExit::from_code(3), RuntimeExit::Crash(3));
         assert_eq!(RuntimeExit::from_code(120), RuntimeExit::Crash(120));
         assert_eq!(RuntimeExit::from_code(124), RuntimeExit::Crash(124));
+        assert_eq!(
+            RuntimeExit::from_code(INSTALLATION_UNAVAILABLE_EXIT),
+            RuntimeExit::LaunchFailure(119)
+        );
         assert_eq!(
             RuntimeExit::from_code(LAUNCH_PROFILE_REFUSED_EXIT),
             RuntimeExit::LaunchFailure(125)

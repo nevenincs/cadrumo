@@ -6453,6 +6453,8 @@ desktop:
       host_limit: Este ordenador no puede aportar la memoria ni los procesadores que
         necesita el inicio de sesión. Abre los registros para ver los detalles.
       installation_cancelled: Se ha cancelado la instalación.
+      installation_damaged: La instalación de Cadrumo está dañada, así que no puede
+        iniciarse. Reinstala Cadrumo.
       installation_failed: No se pudieron instalar los servicios en segundo plano.
       installation_refused: No se pudo verificar el paquete de instalación. Usa una
         distribución completa de la misma versión.

@@ -63,7 +63,7 @@ static int run_python(bridge_main run, const host_role *role, int argc, wchar_t 
     wchar_t *interpreter = calloc(size, sizeof(wchar_t));
     wchar_t *marker = calloc(marker_size, sizeof(wchar_t));
     wchar_t **forwarded = calloc((size_t)argc + 4, sizeof(wchar_t *));
-    int result = 123;
+    int result = CADRUMO_HOST_BOOTSTRAP_FAILED_EXIT;
     if (command && interpreter && marker && forwarded
         && (!subject || swprintf_s(command, command_size, format, subject) >= 0)
 #ifdef CADRUMO_LINKED_HOST
@@ -102,15 +102,24 @@ static int host_main(const host_role *role, int argc, wchar_t **argv) {
     wchar_t *paths[CADRUMO_PATH_KEYS] = {0};
     wchar_t library[32768];
     int interpreter = !role->entrypoint && !role->bundled;
-    int result = 120;
-    if (cadrumo_platform_abi() != CADRUMO_PLATFORM_ABI ||
-        cadrumo_platform_create(CADRUMO_PLATFORM_ABI, &ctx, &error)) goto failure;
+    int result = CADRUMO_HOST_BOOTSTRAP_FAILED_EXIT;
+    /* Set when the installed package cannot start this image; reported last, at exit. */
+    const char *installation = NULL;
+    if (cadrumo_platform_abi() != CADRUMO_PLATFORM_ABI) {
+        fprintf(stderr, "CADRUMO: the bundled platform library does not match this program\n");
+        installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
+        goto done;
+    }
+    uint32_t created = cadrumo_platform_create(CADRUMO_PLATFORM_ABI, &ctx, &error);
+    if (created == 5) installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
+    if (created) goto failure;
     for (uint32_t i = 0; i < CADRUMO_PATH_KEYS; ++i) {
         paths[i] = path(ctx, i);
         if (!paths[i]) goto failure;
     }
     if (!acquire_launch_guard(ctx, &version_guard)) {
         fprintf(stderr, "CADRUMO: installed package is unavailable for launch\n");
+        installation = CADRUMO_INSTALLATION_REFUSAL_PACKAGE_UNAVAILABLE;
         goto done;
     }
     if (interpreter && argc == 2 && (!wcscmp(argv[1], L"--version") || !wcscmp(argv[1], L"-V"))) {
@@ -120,19 +129,27 @@ static int host_main(const host_role *role, int argc, wchar_t **argv) {
         result = 0;
         goto done;
     }
-    if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS) ||
-        !AddDllDirectory(paths[5])) goto failure;
+    if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS)) goto failure;
+    if (!AddDllDirectory(paths[5])) {
+        fprintf(stderr, "CADRUMO: missing bundled native library directory (Windows error %lu)\n", GetLastError());
+        installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
+        goto done;
+    }
     if (swprintf_s(library, 32768, L"%ls\\%ls", paths[5], WIDE_LITERAL(CADRUMO_RUNTIME)) < 0) goto failure;
     if (!LoadLibraryExW(library, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32)) {
         fprintf(stderr, "CADRUMO: missing or incompatible bundled CPython DLL (Windows error %lu)\n", GetLastError());
+        installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
         goto done;
     }
     if (swprintf_s(library, 32768, L"%ls\\%ls", paths[5], WIDE_LITERAL(CADRUMO_BRIDGE)) < 0) goto failure;
     HMODULE bridge = LoadLibraryExW(library, NULL,
         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!bridge) goto failure;
-    bridge_main run = (bridge_main)(void *)GetProcAddress(bridge, "cadrumo_python_main");
-    if (!run) goto failure;
+    bridge_main run = bridge ? (bridge_main)(void *)GetProcAddress(bridge, "cadrumo_python_main") : NULL;
+    if (!run) {
+        fprintf(stderr, "CADRUMO: missing or damaged bundled interpreter bridge (Windows error %lu)\n", GetLastError());
+        installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
+        goto done;
+    }
     /* The launch profile defines the environment before Python starts. A declared
      * invocation may select its own profile; context paths, isolated Python and
      * package verification are identical for every profile. */
@@ -163,6 +180,7 @@ failure:
     if (error.data) fprintf(stderr, "CADRUMO: %.*s\n", (int)error.len, error.data);
     else fprintf(stderr, "CADRUMO: native bootstrap failed (Windows error %lu)\n", GetLastError());
 done:
+    if (installation) result = refuse_installation(installation, role->image);
     /* Keep the single version guard alive through DLL detach and process exit.
      * The OS closes its lease handle after all package exit code has finished. */
     cadrumo_platform_release(&error);

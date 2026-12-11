@@ -67,7 +67,25 @@ fn buffer(s: String) -> Buffer {
     }
 }
 
-fn context() -> Result<Context, String> {
+/// The create status of an executable that is not part of an installed package.
+const NOT_INSTALLED: u32 = 5;
+
+/// Why no context could be created for this process's executable.
+#[derive(Debug)]
+enum ContextError {
+    /// The executable's package lacks its manifest: the installation is damaged.
+    NotInstalled(String),
+    /// Any other platform or storage failure.
+    Failed(String),
+}
+
+impl From<String> for ContextError {
+    fn from(message: String) -> Self {
+        Self::Failed(message)
+    }
+}
+
+fn context() -> Result<Context, ContextError> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
     context_for(&exe, &|name| env::var_os(name))
 }
@@ -75,8 +93,14 @@ fn context() -> Result<Context, String> {
 fn context_for(
     exe: &Path,
     lookup: &dyn Fn(&str) -> Option<std::ffi::OsString>,
-) -> Result<Context, String> {
-    let package = storage::Package::installed(exe)?.root;
+) -> Result<Context, ContextError> {
+    let located = storage::Package::locate(exe)?;
+    if !located.packaged {
+        return Err(ContextError::NotInstalled(storage::Package::not_installed(
+            exe,
+        )));
+    }
+    let package = located.root;
     let user = storage::resolve_storage_root_with(lookup)
         .map_err(|refused| refused.to_string())?
         .root;
@@ -247,9 +271,15 @@ pub unsafe extern "C" fn cadrumo_platform_create(
             }
             0
         }
-        Err(e) => {
+        Err(ContextError::NotInstalled(message)) => {
             unsafe {
-                *error = buffer(e);
+                *error = buffer(message);
+            }
+            NOT_INSTALLED
+        }
+        Err(ContextError::Failed(message)) => {
+            unsafe {
+                *error = buffer(message);
             }
             3
         }

@@ -185,6 +185,7 @@ export type HostErrorCode =
   | "installation_cancelled"
   | "installation_failed"
   | "installation_unsettled"
+  | "installation_damaged"
   | "panic";
 
 /** `Operation` in `native/application/src/error/application.rs`. */

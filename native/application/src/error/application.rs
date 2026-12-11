@@ -43,6 +43,10 @@ pub enum ErrorCode {
     InstallationCancelled,
     InstallationFailed,
     InstallationUnsettled,
+    /// The installed package cannot start one of its programs: a file it needs is missing
+    /// or unusable, it is being replaced, or its bundled interpreter does not match. Only
+    /// a reinstall repairs it; the host's refusal code is the reason.
+    InstallationDamaged,
     Panic,
 }
 
@@ -469,6 +473,9 @@ impl ApplicationError {
             ErrorCode::InstallationFailed => "Native background-services installation failed",
             ErrorCode::InstallationUnsettled => {
                 "Background-services installation could not be confirmed"
+            }
+            ErrorCode::InstallationDamaged => {
+                "The installed package is damaged and cannot start its programs"
             }
             ErrorCode::Panic => "An unexpected application failure occurred",
         };

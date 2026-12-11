@@ -6319,6 +6319,8 @@ desktop:
       host_limit: This computer can't provide the memory or processors that signing
         in needs. Open Logs for details.
       installation_cancelled: Installation was cancelled.
+      installation_damaged: The Cadrumo installation is damaged, so it cannot start.
+        Reinstall Cadrumo.
       installation_failed: Background services could not be installed.
       installation_refused: The installation kit could not be verified. Use a complete
         matching distribution.

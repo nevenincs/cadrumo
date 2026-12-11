@@ -64,6 +64,7 @@ _IDENTITY_HEADING_KEYS = {
 # key is an entry for three locales and not for the fourth.
 _PROSE_KEYS = {
     "ca": {
+        "desktop.signin.refused.installation_damaged",
         "operation.definition.user-profile.api-key.add.description",
         "operation.definition.user-profile.api-key.list.description",
         "errors.refused.refused_door_switch",
@@ -367,6 +368,7 @@ _PROSE_KEYS = {
         "live.errors.year_range_outside_support_envelope",
     },
     "en": {
+        "desktop.signin.refused.installation_damaged",
         "operation.definition.user-profile.api-key.add.description",
         "operation.definition.user-profile.api-key.list.description",
         "errors.refused.refused_door_switch",
@@ -668,6 +670,7 @@ _PROSE_KEYS = {
         "live.errors.year_range_outside_support_envelope",
     },
     "es": {
+        "desktop.signin.refused.installation_damaged",
         "operation.definition.user-profile.api-key.add.description",
         "operation.definition.user-profile.api-key.list.description",
         "errors.refused.refused_door_switch",
@@ -969,6 +972,7 @@ _PROSE_KEYS = {
         "live.errors.year_range_outside_support_envelope",
     },
     "hu": {
+        "desktop.signin.refused.installation_damaged",
         "desktop.external_apps.act_add_unknown",
         "desktop.external_apps.act_invalid",
         "desktop.external_apps.act_refused",

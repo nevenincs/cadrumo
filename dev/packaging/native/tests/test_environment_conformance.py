@@ -491,7 +491,7 @@ def _without_the_gateways_worker_port_slot(text: str) -> str:
 
 # The same real installed components, held to a declaration that says something else.
 _PLANTED_DECLARATIONS: list[tuple[str, _Edit, str, str]] = [
-    ("native-range-start", _replace("first = 120", "first = 119"), "native-host", "reserves 119-125"),
+    ("native-range-start", _replace("first = 119", "first = 118"), "native-host", "reserves 118-125"),
     (
         "kind-wider-than-the-setting",
         _replace(

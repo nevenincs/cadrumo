@@ -6446,6 +6446,8 @@ desktop:
       host_limit: Aquest ordinador no pot aportar la memòria ni els processadors que
         necessita l'inici de sessió. Obre els registres per veure'n els detalls.
       installation_cancelled: S’ha cancel·lat la instal·lació.
+      installation_damaged: La instal·lació de Cadrumo està malmesa, per això no es
+        pot iniciar. Reinstal·la Cadrumo.
       installation_failed: No s’han pogut instal·lar els serveis en segon pla.
       installation_refused: No s’ha pogut verificar el paquet d’instal·lació. Fes
         servir una distribució completa de la mateixa versió.

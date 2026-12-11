@@ -86,6 +86,8 @@ def compile_section(declaration: ApplicationEnvironment, layout: Mapping[str, An
         "native_host": {
             "launch_profile_refused": declaration.native_host["launch_profile_refused"],
             "refusals": list(declaration.native_host["refusals"]),
+            "installation_unavailable": declaration.native_host["installation_unavailable"],
+            "installation_refusals": list(declaration.native_host["installation_refusals"]),
         },
     }
 
@@ -247,6 +249,9 @@ def rust_lines(section: Mapping[str, Any]) -> list[str]:
         f"pub const LAUNCH_SCHEMA: u32 = {section['schema']};",
         f"pub const LAUNCH_PROFILE_REFUSED_EXIT: u32 = {section['native_host']['launch_profile_refused']};",
         f"pub const LAUNCH_REFUSALS: &[&str] = {_rust_strings(section['native_host']['refusals'])};",
+        f"pub const INSTALLATION_UNAVAILABLE_EXIT: u32 = {section['native_host']['installation_unavailable']};",
+        "pub const INSTALLATION_REFUSALS: &[&str] = "
+        f"{_rust_strings(section['native_host']['installation_refusals'])};",
         f"pub const LAUNCH_IMAGES: &[&str] = {_rust_strings(section['images'])};",
         f"pub const LAUNCH_PACKAGE_FIXED: &[(&str, &str)] = {_rust_pairs(tuple(section['package_fixed'].items()))};",
         f"pub const LAUNCH_TEMPORARY_PINS: &[&str] = {_rust_strings(section['pins']['temporary'])};",
@@ -346,8 +351,11 @@ def rust_vector_lines(vectors: Sequence[Mapping[str, Any]]) -> list[str]:
 
 
 def c_lines(section: Mapping[str, Any]) -> list[str]:
-    """Emit the launch refusal status and the image identities a C host passes to the platform library."""
+    """Emit the refusal statuses and codes and the image identities a C host passes to the platform library."""
+    installation = section["native_host"]["installation_refusals"]
     return [
         f"#define CADRUMO_LAUNCH_PROFILE_REFUSED_EXIT {section['native_host']['launch_profile_refused']}",
+        f"#define CADRUMO_INSTALLATION_UNAVAILABLE_EXIT {section['native_host']['installation_unavailable']}",
+        *(f'#define CADRUMO_INSTALLATION_REFUSAL_{code.upper()} "{code}"' for code in installation),
         *(f'#define CADRUMO_LAUNCH_IMAGE_{image.upper().replace("-", "_")} "{image}"' for image in section["images"]),
     ]

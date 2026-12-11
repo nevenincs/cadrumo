@@ -621,7 +621,15 @@ impl Children {
                 (written, stdout, stderr)
             };
             cleanup?;
-            let success = status?.success();
+            let status = status?;
+            let success = status.success();
+            let stderr = stderr?;
+            // The installed package could not start the helper at all: no envelope
+            // follows, and only a reinstall repairs it.
+            if let Some(code) = crate::package_refusal::installation_refusal(status.code(), &stderr)
+            {
+                return Err(failure(ErrorCode::InstallationDamaged).with_reason(code));
+            }
             // Refusal envelopes are still useful when the child exited before
             // consuming stdin. Successful login must have consumed the write.
             if success {
@@ -630,7 +638,7 @@ impl Children {
             Ok(Output {
                 success,
                 stdout: stdout?,
-                stderr: stderr?,
+                stderr,
             })
         });
         measurement.stdout_bytes = stdout_bytes.load(Ordering::Relaxed);
@@ -1106,6 +1114,61 @@ pub(crate) mod tests {
                 .unwrap()
                 .contains("secret-channel-probe")
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_helper_the_installed_package_cannot_start_is_a_damaged_installation() {
+        let children = Children::default();
+        let script = format!(
+            "[Console]::Error.WriteLine('CADRUMO: synthetic package is missing its manifest'); \
+             [Console]::Error.WriteLine('{{\"native_refusal\":\"installation_damaged\",\"subject\":\"cadrumo\"}}'); \
+             exit {}",
+            cadrumo_platform::INSTALLATION_UNAVAILABLE_EXIT
+        );
+        let Err(error) = children.run(TEST_IDENTITY, powershell(&script), None) else {
+            panic!("a damaged installation must not read as a helper answer");
+        };
+        assert_installation_damaged(&children, &error);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_the_installed_package_cannot_start_is_a_damaged_installation() {
+        let children = Children::default();
+        let script = format!(
+            "echo 'CADRUMO: synthetic package is missing its manifest' >&2; \
+             echo '{{\"native_refusal\":\"installation_damaged\",\"subject\":\"cadrumo\"}}' >&2; \
+             exit {}",
+            cadrumo_platform::INSTALLATION_UNAVAILABLE_EXIT
+        );
+        let Err(error) = children.run(TEST_IDENTITY, shell(&script), None) else {
+            panic!("a damaged installation must not read as a helper answer");
+        };
+        assert_installation_damaged(&children, &error);
+    }
+
+    /// The typed state the window shows, logged once as a failure that carries the code.
+    fn assert_installation_damaged(children: &Children, error: &ApplicationError) {
+        assert_eq!(error.code, ErrorCode::InstallationDamaged);
+        assert_eq!(error.reason.as_deref(), Some("installation_damaged"));
+        let logged: Vec<_> = children
+            .diagnostics
+            .snapshot(0)
+            .events
+            .into_iter()
+            .filter(|event| {
+                matches!(
+                    event.kind,
+                    cadrumo_application::diagnostics::EventKind::Failure
+                )
+            })
+            .filter_map(|event| event.failure)
+            .collect();
+        assert_eq!(logged.len(), 1);
+        assert_eq!(logged[0].code, ErrorCode::InstallationDamaged);
+        assert_eq!(logged[0].reason.as_deref(), Some("installation_damaged"));
+        assert!(!serde_json::to_string(&logged).unwrap().contains("manifest"));
     }
 
     #[cfg(windows)]

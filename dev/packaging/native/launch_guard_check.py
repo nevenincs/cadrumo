@@ -14,11 +14,29 @@ from .build_directory import require_enrolled_build
 from .build_paths import build_paths
 
 
+def _installation_refusal(result: CommandResult) -> str | None:
+    """Return the installation refusal code a host's last standard-error line names, if it is one."""
+    lines = [line for line in result.stderr.splitlines() if line.strip()]
+    try:
+        document = json.loads(lines[-1]) if lines else None
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(document, dict) or set(document) != {"native_refusal", "subject"}:
+        return None
+    code = document["native_refusal"]
+    return code if isinstance(code, str) else None
+
+
 def check(executable: Path, contract_path: Path, *, scratch_root: Path) -> None:
-    """A structural installation must never fall through to portable launch."""
+    """A structural installation must never fall through to portable launch.
+
+    A package the host cannot run is refused with the declared installation status and a
+    machine-readable last line, never with a status CPython itself can exit with.
+    """
     scratch_root = scratch_root.resolve(strict=True)
     contract = json.loads(contract_path.read_text(encoding="utf-8"))
     layout = contract["layout"]
+    unavailable = contract["native_host"]["installation_unavailable"]
     with tempfile.TemporaryDirectory(prefix="cadrumo-launch-admission-", dir=scratch_root) as temporary:
         prefix = Path(temporary).resolve()
         storage = prefix / "storage"
@@ -77,7 +95,7 @@ def check(executable: Path, contract_path: Path, *, scratch_root: Path) -> None:
                 marker_path.unlink()
             for arguments in (("-c", "raise AssertionError"), ("--version",), ("-V",)):
                 result = invoke(*arguments)
-                if result.returncode != 120 or "installed package is unavailable for launch" not in result.stderr:
+                if result.returncode != unavailable or _installation_refusal(result) != "package_unavailable":
                     raise RuntimeError(f"Native interpreter admission did not refuse {arguments!r}: {result!r}")
 
         marker.pop("publication")
@@ -86,6 +104,13 @@ def check(executable: Path, contract_path: Path, *, scratch_root: Path) -> None:
         result = invoke("--version")
         if result.returncode != 0 or not result.stdout.startswith("CADRUMO "):
             raise RuntimeError(f"Explicit portable metadata admission failed: {result!r}")
+
+        # Without its package manifest the program is not part of an installed package.
+        manifest.unlink()
+        for arguments in (("--version",), ("-c", "raise SystemExit(0)")):
+            result = invoke(*arguments)
+            if result.returncode != unavailable or _installation_refusal(result) != "installation_damaged":
+                raise RuntimeError(f"A package without its manifest was not refused as damaged: {result!r}")
 
 
 def main() -> None:

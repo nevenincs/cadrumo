@@ -10,6 +10,7 @@ mod external_agents;
 mod launch;
 mod logs;
 mod manager;
+mod package_refusal;
 #[cfg(test)]
 mod process_creation_audit;
 mod role;

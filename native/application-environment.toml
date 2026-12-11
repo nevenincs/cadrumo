@@ -267,16 +267,22 @@ cleared_names = ["VIRTUAL_ENV", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "__PYVENV_L
 namespace_prefix = "CADRUMO_"
 
 # ---------------------------------------------------------------------------
-# The native interpreter host's reserved exit statuses. The host exits with
-# launch_profile_refused after writing one refusal line, before Python starts.
+# The native interpreter host's reserved exit statuses. Before Python starts, the
+# host exits with launch_profile_refused after writing one refusal line naming
+# one of refusals, and with installation_unavailable after writing one naming one
+# of installation_refusals: the installed package cannot run this image, so the
+# same launch refuses again until Cadrumo is reinstalled. 120 is CPython's own
+# flush failure, so no host refusal uses it.
 # ---------------------------------------------------------------------------
 
 [native_host]
 owner = "native_host"
-first = 120
+first = 119
 last = 125
 launch_profile_refused = 125
 refusals = ["launch_value_missing", "launch_value_malformed", "invocation_undeclared"]
+installation_unavailable = 119
+installation_refusals = ["installation_damaged", "package_unavailable", "runtime_incompatible"]
 
 # ---------------------------------------------------------------------------
 # Locations of package components under the storage root, and the defaults the
