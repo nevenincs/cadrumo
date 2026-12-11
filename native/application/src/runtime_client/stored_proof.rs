@@ -14,6 +14,8 @@ pub(super) const RECEIPT_FILENAME: &str = "session.v2.json";
 
 pub(super) const KEYSTORE_DIRECTORY: &str = "keystore";
 
+// Read only where the stored key is read from the native credential store.
+#[cfg(any(windows, target_os = "macos"))]
 pub(super) const RECEIPT_KEYCHAIN_SERVICE: &str = "cadrumo:profile-session:v2";
 
 pub(super) const RECEIPT_KEY_BYTES: usize = 32;
