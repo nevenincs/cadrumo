@@ -18,6 +18,7 @@ def adopt_active_profile_store() -> None:
     failure is raised to the caller; the affected reads then refuse the store
     instead of presenting part of it, and nothing stored is lost.
     """
+    from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
     from ..adapters.persistence.profile.confirmation_records import ConfirmationRecordRepository
     from ..adapters.persistence.profile.extraction_drafts import ExtractionDraftRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -29,6 +30,7 @@ def adopt_active_profile_store() -> None:
 
     bucket_id = require_active_bucket_id()
     secure_object_repository_for_active_bucket().adopt_row_layout()
+    BucketEventHistoryRepository(objects=secure_object_repository_for_active_bucket()).adopt_stored_layout()
     adopt_justificante_lifecycle_routes(secure_object_repository_for_active_bucket(), bucket_id)
     VerifyObservationRepository(
         bucket_id=bucket_id, objects=secure_object_repository_for_active_bucket()

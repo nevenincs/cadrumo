@@ -17,7 +17,6 @@ from ....application.modelo.reconciliation_records import (
 )
 from ....core.classification.policies import SensitivityClass
 from ....domain.buckets.event import BucketEvent
-from ....domain.buckets.event_repository import append_bucket_event
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
 from ..storage.path_safety import safe_repository_id
 from ..storage.secure_object_namespaces import MODELO_RECONCILIATION_RECORDS_NAMESPACE
@@ -57,15 +56,11 @@ class ModeloReconciliationPersistence(ModeloReconciliationPersistencePort):
     @override
     def persist_with_event(self, record: ModeloReconciliationRecord, event: BucketEvent) -> None:
         event_repository = BucketEventHistoryRepository()
-        event_catalogue, event_revision_id = event_repository.load_revisioned()
-        next_catalogue = append_bucket_event(event_catalogue, event)
         objects = event_repository.secure_object_repository
         objects.save_many(
             (
-                event_repository.to_secure_object_write(
-                    next_catalogue,
-                    expected_revision_id=event_revision_id,
-                ),
+                # The event is stored as an object of its own: nothing recorded is read or rewritten.
+                event_repository.append_write((event,)),
                 ModeloReconciliationRecordRepository(objects=objects).to_secure_object_write(record),
             ),
         )

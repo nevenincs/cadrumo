@@ -14,6 +14,7 @@ services to emit :class:`BucketEvent` history without importing the concrete
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Protocol, runtime_checkable
 
 from ...core.secure_object_write import SecureObjectWrite
@@ -83,4 +84,21 @@ class BucketEventAppendRepositoryProtocol(Protocol):
         ...
 
 
-__all__ = ["BucketEventAppendRepositoryProtocol", "BucketEventHistoryRepositoryProtocol"]
+@runtime_checkable
+class BucketEventKeyedReaderProtocol(Protocol):
+    """Capability of a history repository that finds the events of named objects without reading the rest."""
+
+    def events_of_objects(self, object_ids: Collection[str]) -> tuple[BucketEvent, ...]:
+        """Return the events anchored on any of ``object_ids``."""
+        ...
+
+    def events_naming_transactions(self, transaction_ids: Collection[str]) -> tuple[BucketEvent, ...]:
+        """Return the events anchored elsewhere whose payload names any of ``transaction_ids``."""
+        ...
+
+
+__all__ = [
+    "BucketEventAppendRepositoryProtocol",
+    "BucketEventHistoryRepositoryProtocol",
+    "BucketEventKeyedReaderProtocol",
+]

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...application.ledger.history_operation import (
     LEDGER_HISTORY_TYPED_OPERATION_DEFINITION_ID,
     LedgerHistoryRequest,
@@ -37,6 +38,7 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
         .for_object(object_type=BucketEventObjectType.LEDGER_TRANSACTION, object_id=transaction_id)
     )
     assert stored
+    adopt_event_history(str(profile_id))
 
     def verify(outcome: ConformanceOutcome) -> None:
         history = outcome.resolve_result(LedgerHistoryTypedProjection)

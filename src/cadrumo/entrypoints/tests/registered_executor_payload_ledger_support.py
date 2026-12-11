@@ -8,6 +8,7 @@ from decimal import Decimal
 from pydantic import BaseModel
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...application.actividad_asset.activity_asset_contracts import (
     ActivityAssetAcquisitionPart,
     ActivityAssetKeptPart,
@@ -539,6 +540,7 @@ def _ledger_preflight(ctx: PayloadContext) -> PayloadResult:
 
 
 def _ledger_history(ctx: PayloadContext) -> PayloadResult:
+    adopt_event_history(str(ctx.profile_id))
     ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
     created = _seed_unprocessed_outgoing(
         ctx, ports, booked_date=date(2025, 1, 15), amount="12.00", description="conformance history seed"
@@ -554,6 +556,7 @@ def _ledger_history(ctx: PayloadContext) -> PayloadResult:
 
 
 def _ledger_view(ctx: PayloadContext) -> PayloadResult:
+    adopt_event_history(str(ctx.profile_id))
     ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
     created = _seed_unprocessed_outgoing(
         ctx, ports, booked_date=date(2025, 1, 15), amount="12.00", description="conformance view seed"

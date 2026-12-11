@@ -25,7 +25,6 @@ from ...core.logging import get_logger
 from ...core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
 from ...core.time.clock import now as utc_now
 from ...domain.buckets.event import BucketEvent
-from ...domain.buckets.event_repository import append_bucket_event
 from .storage.envelope.contract import Envelope
 from .storage.errors import (
     ClassificationError,
@@ -216,14 +215,8 @@ class _PersistenceWorkflow:
     ) -> SecureObjectWrite:
         from .profile.buckets import BucketEventHistoryRepository
 
-        repository = BucketEventHistoryRepository(objects=_secure_objects(store))
-        catalogue, revision_id = repository.load_revisioned()
-        for event in events:
-            catalogue = append_bucket_event(catalogue, event)
-        return repository.to_secure_object_write(
-            catalogue,
-            expected_revision_id=revision_id,
-        )
+        # The events are stored as an object of their own: nothing recorded is read or rewritten.
+        return BucketEventHistoryRepository(objects=_secure_objects(store)).append_write(events)
 
     def save_run(self, store: WorkflowSecureObjectStorePort, result: WorkflowResult) -> None:
         from ...application.workflow.run_models import WorkflowResult

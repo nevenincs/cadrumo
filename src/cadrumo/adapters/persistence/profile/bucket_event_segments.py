@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, model_validator
 from ....core.errors.hierarchy import pydantic_validation_boundary
 from ....core.hashing import sha256_hex
 from ....core.models import STRICT_FROZEN_CONFIG
+from ....core.secure_object_write import SecureObjectRoute
 from ....domain.buckets.errors import BucketEventValidationError
 from ....domain.buckets.event import BucketEvent
 
@@ -29,6 +30,40 @@ def event_segment_id(event_ids: Iterable[str]) -> str:
 def event_segment_object_key(segment_id: str) -> str:
     """Return the object key a segment is stored under."""
     return f"{SEGMENT_KEY_PREFIX}{segment_id}"
+
+
+#: Lookup every segment carries, so the segments no lookup names yet can be counted.
+SEGMENT_LOOKUP = "bucket-event:segment"
+
+#: Payload entry by which an event anchored on one object names a ledger transaction.
+_NAMED_TRANSACTION_ENTRY = "transaction_id"
+
+
+def event_object_lookup(object_id: str) -> str:
+    """Return the lookup that finds the segments holding an event anchored on ``object_id``."""
+    return f"bucket-event:object:{object_id}"
+
+
+def event_named_transaction_lookup(transaction_id: str) -> str:
+    """Return the lookup that finds the segments holding an event that names ``transaction_id`` in its payload."""
+    return f"bucket-event:names-transaction:{transaction_id}"
+
+
+def named_transaction_id(event: BucketEvent) -> str | None:
+    """Return the ledger transaction ``event`` names in its payload while anchored on another object."""
+    named = event.payload.get(_NAMED_TRANSACTION_ENTRY)
+    return None if named is None or named in ("", event.object_id) else named
+
+
+def event_segment_routes(segment_id: str, events: Iterable[BucketEvent]) -> tuple[SecureObjectRoute, ...]:
+    """Return the lookups a segment is found by: its own, each object anchored, each transaction named."""
+    lookups = {SEGMENT_LOOKUP}
+    for event in events:
+        lookups.add(event_object_lookup(event.object_id))
+        named = named_transaction_id(event)
+        if named is not None:
+            lookups.add(event_named_transaction_lookup(named))
+    return tuple(SecureObjectRoute(lookup_key=lookup, value=segment_id) for lookup in sorted(lookups))
 
 
 class BucketEventHistorySegment(BaseModel):

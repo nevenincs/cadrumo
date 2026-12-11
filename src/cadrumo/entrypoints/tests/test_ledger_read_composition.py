@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ...application.ledger.history_query import LedgerHistoryQuery, read_ledger_history
@@ -25,6 +26,7 @@ def test_read_composition_and_history_reuse_real_encrypted_catalogue(
 ) -> None:
     """Observe real calls: no evidence hydration and no second transaction load."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
+        adopt_event_history(_BUCKET)
         profile = cProfile.Profile()
         with profile:
             ports = compose_ledger_read_ports(bucket_id=_BUCKET, operation=authority_operation)

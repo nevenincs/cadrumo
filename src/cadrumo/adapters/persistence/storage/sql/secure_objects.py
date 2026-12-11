@@ -136,6 +136,8 @@ def _ensure_tables(engine: Engine) -> None:
     # Every row write advances its namespace counter, so the two tables exist together.
     secure_namespace_generation_table.create(engine, checkfirst=True)
     secure_namespace_row_count_table.create(engine, checkfirst=True)
+    # A write may carry lookups in any store, a profile's first database included.
+    secure_object_route_table.create(engine, checkfirst=True)
     secure_route_row_count_table.create(engine, checkfirst=True)
     _ENGINES_WITH_TABLES.add(engine)
 

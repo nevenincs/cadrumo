@@ -32,6 +32,8 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 
 from ...adapters.persistence.profile.participation_index import TransactionParticipationIndexRepository
+from ...adapters.persistence.profile.store_upgrade import ProfileStoreNeedsUpgradeError
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from ...adapters.persistence.storage.sql.session import session_scope
@@ -301,6 +303,7 @@ def seeded(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Ite
         assert edited.ref.transaction_id != original.ref.transaction_id, (
             "the edit must re-derive the id for the superseded handle to mean anything"
         )
+        adopt_event_history(_BUCKET)
         yield _Seeded(
             profile=profile,
             direct=direct,
@@ -562,14 +565,14 @@ def test_preflight_reads_the_period_partition_and_reports_what_a_full_scan_repor
     assert seeded.split_parent_id not in issue_ids
 
 
-def test_preflight_over_a_store_without_its_index_reports_as_before_once_rebuilt(
+def test_preflight_over_a_store_without_its_index_is_refused_until_adopted_and_then_reports_as_before(
     seeded: _Seeded,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """A store that lost its index costs one rebuild, never a row: every report matches the one before.
+    """A store that lost its index is refused, and once adopted every report matches the one before.
 
     A read trusting an empty index would decrypt nothing and the preflight
-    would silently check no row at all.
+    would silently check no row at all; a read never rebuilds the index itself.
     """
     written = [_preflight(period, authority_operation)(_Observer(widen=False, repositories=[])) for period in _PERIODS]
     indexed = _indexed_count(seeded.profile)
@@ -577,6 +580,11 @@ def test_preflight_over_a_store_without_its_index_reports_as_before_once_rebuilt
 
     _lose_index(seeded.profile)
     assert _indexed_count(seeded.profile) == 0
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        _preflight(_PERIODS[0], authority_operation)(_Observer(widen=False, repositories=[]))
+    assert _indexed_count(seeded.profile) == 0
+
+    TransactionCatalogueRepository(bucket_id=_BUCKET).adopt_stored_layout()
 
     for period, expected in zip(_PERIODS, written, strict=True):
         outcome, _calls, reference = _paired(_preflight(period, authority_operation))

@@ -22,6 +22,7 @@ from pydantic import BaseModel, NonNegativeInt
 
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType, bucket_event_order_key
+from ...domain.buckets.protocols import BucketEventKeyedReaderProtocol
 from .actions_common import resolve_bucket_event_repository, resolve_transaction_repository
 
 if TYPE_CHECKING:
@@ -156,24 +157,23 @@ def read_ledger_history(
         include_split_siblings=query.include_split_siblings,
         catalogue=transaction_catalogue,
     )
-    catalogue = event_repo.load()
     anchored = set(object_ids)
-
-    events: list[BucketEvent] = []
-    for object_id in object_ids:
-        events.extend(
-            event
-            for event in catalogue.for_object(
-                object_type=BucketEventObjectType.LEDGER_TRANSACTION,
-                object_id=object_id,
-            )
-            if event.event_type in LEDGER_HISTORY_EVENT_TYPES
-        )
-    events.extend(
+    if isinstance(event_repo, BucketEventKeyedReaderProtocol):
+        # The chain's events are found by the ids that anchor or name them, whatever else the history records.
+        found = (*event_repo.events_of_objects(anchored), *event_repo.events_naming_transactions(anchored))
+        candidates = tuple({event.event_id: event for event in found}.values())
+    else:
+        candidates = tuple(event_repo.load().values())
+    events = [
         event
-        for event in catalogue.values()
-        if event.event_type in LEDGER_EVIDENCE_HISTORY_EVENT_TYPES and event.payload.get("transaction_id") in anchored
-    )
+        for event in candidates
+        if (
+            event.object_type is BucketEventObjectType.LEDGER_TRANSACTION
+            and event.object_id in anchored
+            and event.event_type in LEDGER_HISTORY_EVENT_TYPES
+        )
+        or (event.event_type in LEDGER_EVIDENCE_HISTORY_EVENT_TYPES and event.payload.get("transaction_id") in anchored)
+    ]
     events.sort(key=bucket_event_order_key)
 
     return LedgerHistoryV1(
