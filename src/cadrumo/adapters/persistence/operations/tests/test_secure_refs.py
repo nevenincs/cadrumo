@@ -54,6 +54,22 @@ def test_secure_reference_round_trip_is_content_addressed_and_encrypted(tmp_path
         assert b'"amount":73' not in encrypted_database
 
 
+def test_the_same_operand_stored_many_times_at_once_is_one_object_under_one_reference(tmp_path: Path) -> None:
+    """Submissions of identical content race to store one operand; every one of them gets its reference."""
+    operand = _Operand(subject="stored-at-once", amount=5)
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        store = operation_secure_reference_repository(objects=profile.repository)
+
+        async def together() -> list[str]:
+            return list(await asyncio.gather(*(store.put(operand, written_at=_WRITTEN_AT) for _ in range(8))))
+
+        for _round in range(5):
+            references = asyncio.run(together())
+            assert len(set(references)) == 1
+            assert asyncio.run(store.resolve(references[0], _Operand)) == operand
+            profile.repository.delete(OPERATION_SECURE_REFERENCE_NAMESPACE.namespace, references[0])
+
+
 def test_secure_reference_refuses_absent_wrong_type_and_digest_corruption(tmp_path: Path) -> None:
     """An addressed object must exist, match its bytes, and hydrate the requested type."""
     operand = _Operand(subject="integrity-subject", amount=12)

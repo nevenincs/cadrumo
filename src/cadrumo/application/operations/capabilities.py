@@ -57,10 +57,15 @@ class OperationConflictScope(StrEnum):
     """Lease scope used to exclude conflicting operation owners.
 
     ``NONE`` excludes no other invocation: the invocation's owner lease covers
-    itself alone.
+    itself alone. ``ROW_GUARDED`` excludes none either, for an operation that
+    changes records: every write it commits is guarded on its row being
+    absent or still at the revision it was read at, and is retried a bounded
+    number of times, so two invocations decide a conflict row by row instead
+    of one refusing the other for its whole run.
     """
 
     NONE = "none"
+    ROW_GUARDED = "row_guarded"
     DEFINITION_SUBJECT = "definition_subject"
 
 
@@ -116,7 +121,8 @@ class OperationCapabilities(BaseModel):
         ):
             # A read leaves nothing for another invocation to conflict with, so
             # it may hold an owner lease that excludes none; anything that may
-            # change records excludes its definition's other invocations.
+            # change records excludes its definition's other invocations or
+            # declares that its writes are guarded row by row.
             raise ValueError("recorded and resumable operations that may change records require a conflict scope")
 
         resumable = self.durability is OperationDurability.RESUMABLE
@@ -294,6 +300,19 @@ RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES = OperationCapabilities(
     permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
 )
+RECORDED_IDEMPOTENT_SECURE_INPUT_ROW_GUARDED_UPDATE_CAPABILITIES = OperationCapabilities(
+    durability=OperationDurability.RECORDED,
+    cancellation=OperationCancellation.UNSUPPORTED,
+    deadline=OperationDeadline.ABSENT,
+    replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
+    baseline=OperationBaselinePolicy.NONE,
+    request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
+    sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
+    conflict_scope=OperationConflictScope.ROW_GUARDED,
+    owned_resources=frozenset(),
+    permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
+    close_policy=OperationClosePolicy.DETACH_ALLOWED,
+)
 RECORDED_IDEMPOTENT_SECURE_INPUT_REQUIRED_UPDATE_CAPABILITIES = OperationCapabilities(
     durability=OperationDurability.RECORDED,
     cancellation=OperationCancellation.UNSUPPORTED,
@@ -411,6 +430,7 @@ __all__ = [
     "RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_INPUT_REQUIRED_UPDATE_CAPABILITIES",
+    "RECORDED_IDEMPOTENT_SECURE_INPUT_ROW_GUARDED_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES",
     "RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_CAPABILITIES",

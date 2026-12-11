@@ -125,7 +125,7 @@ def test_resumable_contained_operation_declares_exact_resources_and_policies() -
 _PROFILE_NAMES = tuple(name for name in capabilities_module.__all__ if name.endswith("_CAPABILITIES"))
 _PROFILE_NAME_GRAMMAR = re.compile(
     r"RECORDED_(?P<cooperative>COOPERATIVE_)?(?P<replay>NON_IDEMPOTENT|IDEMPOTENT)_(?P<bound>REQUEST_BOUND_)?"
-    r"(?P<custody>JOURNALED|SECURE_INPUT|SECURE_STORED)_(?P<process>PROCESS_)?"
+    r"(?P<custody>JOURNALED|SECURE_INPUT|SECURE_STORED)_(?P<process>PROCESS_)?(?P<row_guarded>ROW_GUARDED_)?"
     r"(?P<effects>READ|UPDATE|PARTIAL_UPDATE|REQUIRED_UPDATE)_CAPABILITIES"
 )
 
@@ -192,7 +192,11 @@ def _capabilities_named_by(profile_name: str) -> OperationCapabilities:
         sensitive_input=custody[1],
         # A read leaves nothing another invocation could conflict with.
         conflict_scope=(
-            OperationConflictScope.NONE if parsed["effects"] == "READ" else OperationConflictScope.DEFINITION_SUBJECT
+            OperationConflictScope.NONE
+            if parsed["effects"] == "READ"
+            else OperationConflictScope.ROW_GUARDED
+            if parsed["row_guarded"]
+            else OperationConflictScope.DEFINITION_SUBJECT
         ),
         owned_resources=frozenset({OperationOwnedResource.PROCESS}) if parsed["process"] else frozenset(),
         permitted_effects=effects,
