@@ -363,12 +363,14 @@ def _linked_movements(
     if not isinstance(movements, InvoiceCitingMovementsReaderProtocol):
         transactions = movements.load().transactions
         return {invoice.invoice_id: transactions for invoice in invoices}
+    # One keyed read answers for every invoice listed; a read per invoice made a page cost its length in queries.
+    citing = movements.transaction_ids_citing_invoices(tuple(invoice.invoice_id for invoice in invoices))
     named: dict[str, list[str]] = {}
     for invoice in invoices:
         ids = list(invoice.linked_transaction_ids)
         if invoice.payment_id is not None:
             ids.append(invoice.payment_id)
-        ids.extend(movements.transaction_ids_citing_invoice(invoice.invoice_id))
+        ids.extend(citing[invoice.invoice_id])
         named[invoice.invoice_id] = list(dict.fromkeys(ids))
     wanted = {transaction_id for ids in named.values() for transaction_id in ids}
     stored: Mapping[str, Transaction] = movements.load_by_ids(wanted).transactions

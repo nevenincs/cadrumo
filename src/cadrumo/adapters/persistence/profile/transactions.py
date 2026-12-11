@@ -723,18 +723,23 @@ class TransactionCatalogueRepository:
         with self._objects.guarded_session_scope() as session:
             return indexed_ids_with_prefix(session, self._bucket_id, prefix)
 
-    def transaction_ids_citing_invoice(self, invoice_id: str) -> tuple[str, ...]:
-        """Return, in order, the stored ids of the transactions that cite ``invoice_id``.
+    def transaction_ids_citing_invoices(self, invoice_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``invoice_ids``, the ordered stored ids of the transactions that cite it.
 
-        Answered by keyed lookup. A bucket whose rows were written before rows
-        carried the lookup has them read into it once, here.
+        Answered by keyed lookup, the same number of reads whatever the number
+        of invoices up to one key slice: one for whether the bucket's rows
+        carry the lookup, one for every invoice asked about. A bucket whose
+        rows were written before rows carried the lookup is refused until its
+        store is upgraded.
         """
         self._require_row_layout()
         if not self._objects.routed_values(_NAMESPACE, invoice_citations_built_lookup(self._bucket_id)):
             with self._objects.guarded_session_scope() as session:
                 if bucket_holds_transactions(session, self._bucket_id):
                     raise ProfileStoreNeedsUpgradeError(store="ledger")
-        return self._objects.routed_values(_NAMESPACE, invoice_citation_lookup(self._bucket_id, invoice_id))
+        lookups = {invoice_citation_lookup(self._bucket_id, invoice_id): invoice_id for invoice_id in invoice_ids}
+        found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
+        return {invoice_id: found[lookup] for lookup, invoice_id in lookups.items()}
 
     def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored ids that carry a superseded id starting with ``prefix``.

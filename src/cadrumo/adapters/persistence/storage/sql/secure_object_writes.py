@@ -346,6 +346,35 @@ class SecureObjectWriteOperations:
             )
             return tuple(dict.fromkeys(str(value) for value in session.execute(statement).scalars()))
 
+    def routed_values_many(self, namespace: str, lookup_keys: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``lookup_keys``, the ordered values :meth:`routed_values` returns for it.
+
+        One indexed ``IN (...)`` read per key slice answers every lookup, where
+        a :meth:`routed_values` call per key costs one session and one
+        statement each. Each lookup text is digested as the ``lookup_key``
+        column stores it, and a row is handed back to the text whose digest it
+        carries. A lookup nothing is found by maps to an empty tuple.
+        """
+        self._check_session_freshness(namespace)
+        digest_to_lookup = {secure_object_key_digest(lookup_key): lookup_key for lookup_key in lookup_keys}
+        found: dict[str, list[str]] = {lookup_key: [] for lookup_key in digest_to_lookup.values()}
+        if not digest_to_lookup:
+            return dict[str, tuple[str, ...]]()
+        digests = tuple(digest_to_lookup)
+        with session_scope(self._engine) as session:
+            for start in range(0, len(digests), OBJECT_KEY_SELECT_CHUNK):
+                statement = (
+                    select(secure_object_route_table.c.lookup_key, secure_object_route_table.c.value)
+                    .where(
+                        secure_object_route_table.c.namespace == namespace,
+                        secure_object_route_table.c.lookup_key.in_(digests[start : start + OBJECT_KEY_SELECT_CHUNK]),
+                    )
+                    .order_by(secure_object_route_table.c.value)
+                )
+                for digest, value in session.execute(statement):
+                    found[digest_to_lookup[bytes(digest)]].append(str(value))
+        return {lookup_key: tuple(dict.fromkeys(values)) for lookup_key, values in found.items()}
+
     def apply_batch(
         self,
         writes: tuple[SecureObjectWrite, ...],

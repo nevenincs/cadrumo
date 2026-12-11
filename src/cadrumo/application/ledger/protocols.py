@@ -279,8 +279,8 @@ class RevisionGuardedTransactionRowWriterProtocol(
 class InvoiceCitingMovementsReaderProtocol(Protocol):
     """Capability of a ledger repository that finds the movements citing an invoice without reading the ledger."""
 
-    def transaction_ids_citing_invoice(self, invoice_id: str) -> tuple[str, ...]:
-        """Return, in order, the stored ids of the transactions that cite ``invoice_id``."""
+    def transaction_ids_citing_invoices(self, invoice_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``invoice_ids``, the ordered stored ids of the transactions that cite it."""
         ...
 
 
