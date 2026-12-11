@@ -430,14 +430,13 @@ def _complete_short_operation(
             while time.monotonic() < until:
                 if changes.armed:
                     changes.arm()
-                observed = _observe(
+                reply = _observation_reply(
                     client,
-                    binding,
                     {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}},
                     deadline,
                 )
-                response["reply"] = observed["reply"]
-                observation = observed["reply"].get("observation", {})
+                response["reply"] = public_value(reply)
+                observation = response["reply"].get("observation", {})
                 projection = observation.get("projection", {})
                 if observation.get("outcome") != "success":
                     return
@@ -445,7 +444,11 @@ def _complete_short_operation(
                     raise RefusalError(RefusalCode.INVALID_FRAME)
                 if projection.get("lifecycle") == "terminal":
                     response["completion"] = _result(
-                        client, binding, {"result": {"operation_id": operation_id}}, deadline
+                        client,
+                        binding,
+                        {"result": {"operation_id": operation_id}},
+                        deadline,
+                        observed=reply if isinstance(reply, OperationObserved) else None,
                     )
                     return
                 if projection.get("pending_interaction", {}).get("disposition") != "none":
@@ -666,14 +669,28 @@ def _observe_tool(client: FrontendClient, binding: _Binding, args: dict[str, Any
     if operation_id is None:
         return observed
     try:
-        completion = _result(client, binding, {"result": {"operation_id": operation_id}}, deadline)
+        completion = _result(
+            client,
+            binding,
+            {"result": {"operation_id": operation_id}},
+            deadline,
+            observed=reply if isinstance(reply, OperationObserved) else None,
+        )
     except Exception:
         return observed
     return {**observed, "completion": completion}
 
 
-def _result(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
-    request = resolve_result_request(client, binding.contracts, args["result"], deadline)
+def _result(
+    client: FrontendClient,
+    binding: _Binding,
+    args: dict[str, Any],
+    deadline: float,
+    *,
+    observed: OperationObserved | None = None,
+) -> dict[str, Any]:
+    """Read a settled result; ``observed`` is the concluded observation a caller has just read."""
+    request = resolve_result_request(client, binding.contracts, args["result"], deadline, observed=observed)
     document = client.read_result_document(request, deadline=deadline)
     reply: dict[str, Any] = {"outcome": "reply", "document": document}
     if (record := record_link(request.result_schema.schema_id, document)) is not None:
