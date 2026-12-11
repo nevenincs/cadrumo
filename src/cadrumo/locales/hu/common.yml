@@ -11460,9 +11460,27 @@ operation:
       history:
         description: Megmutatja egy Modelo előzményeit.
         name: Bevallás előzményei
+        request:
+          model:
+            PageCursor:
+              summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                következő régebbi eseményeket olvashatod. Hagyd el, ha a legutóbbi
+                eseménytől szeretnéd kezdeni.
+            PageLimit:
+              summary: Legfeljebb hány eseményt adjon vissza, 1 és 500 között. Ha
+                nem adod meg, 50 eseményt kapsz.
         timeline:
           description: Idővonalon mutatja a bevallásaidat.
           name: Bevallások idővonala
+          request:
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő régebbi eseményeket olvashatod. Hagyd el, ha a legutóbbi
+                  eseménytől szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány eseményt adjon vissza, 1 és 500 között. Ha
+                  nem adod meg, 50 eseményt kapsz.
       iva-wallet:
         balance:
           description: Megmutatja egy év továbbvihető áfaegyenlegét.
@@ -12450,6 +12468,13 @@ operation:
                 fokozatosan, a hozzájuk tartozó megvalósításokkal kerülnek be; új
                 típus csak akkor kerül ide, ha egy megfelelő specifikáció jóváhagyja
                 a kibocsátást.'
+            PageCursor:
+              summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                következő régebbi eseményeket olvashatod. Hagyd el, ha a legutóbbi
+                eseménytől szeretnéd kezdeni.
+            PageLimit:
+              summary: Legfeljebb hány eseményt adjon vissza, 1 és 500 között. Ha
+                nem adod meg, 50 eseményt kapsz.
         timeline:
           description: Idővonalon mutatja a profil módosításait.
           name: Profil idővonala
@@ -12464,6 +12489,13 @@ operation:
                   fokozatosan, a hozzájuk tartozó megvalósításokkal kerülnek be; új
                   típus csak akkor kerül ide, ha egy megfelelő specifikáció jóváhagyja
                   a kibocsátást.'
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő régebbi eseményeket olvashatod. Hagyd el, ha a legutóbbi
+                  eseménytől szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány eseményt adjon vissza, 1 és 500 között. Ha
+                  nem adod meg, 50 eseményt kapsz.
     reference:
       corpus:
         search:

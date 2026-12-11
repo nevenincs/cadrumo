@@ -11509,9 +11509,27 @@ operation:
       history:
         description: Mostra l'historial d'un model.
         name: Historial d'una declaració
+        request:
+          model:
+            PageCursor:
+              summary: El cursor que va retornar la pàgina anterior, per llegir els
+                esdeveniments més antics que hi van després. Omet-lo per començar
+                per l'esdeveniment més recent.
+            PageLimit:
+              summary: Quants esdeveniments retornar com a màxim, d'1 a 500. Si no
+                ho indiques, es retornen 50.
         timeline:
           description: Mostra les teves declaracions en una línia de temps.
           name: Cronologia de declaracions
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  els esdeveniments més antics que hi van després. Omet-lo per començar
+                  per l'esdeveniment més recent.
+              PageLimit:
+                summary: Quants esdeveniments retornar com a màxim, d'1 a 500. Si
+                  no ho indiques, es retornen 50.
       iva-wallet:
         balance:
           description: Mostra el teu saldo d'IVA a compensar d'un any.
@@ -12507,6 +12525,13 @@ operation:
                 emissors s''incorporen de manera progressiva amb les seves implementacions;
                 només s''hi afegeixen nous tipus quan una especificació corresponent
                 autoritza l''emissió.'
+            PageCursor:
+              summary: El cursor que va retornar la pàgina anterior, per llegir els
+                esdeveniments més antics que hi van després. Omet-lo per començar
+                per l'esdeveniment més recent.
+            PageLimit:
+              summary: Quants esdeveniments retornar com a màxim, d'1 a 500. Si no
+                ho indiques, es retornen 50.
         timeline:
           description: Mostra els canvis d'aquest perfil en una línia de temps.
           name: Cronologia del perfil
@@ -12521,6 +12546,13 @@ operation:
                   Els emissors s''incorporen de manera progressiva amb les seves implementacions;
                   només s''hi afegeixen nous tipus quan una especificació corresponent
                   autoritza l''emissió.'
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  els esdeveniments més antics que hi van després. Omet-lo per començar
+                  per l'esdeveniment més recent.
+              PageLimit:
+                summary: Quants esdeveniments retornar com a màxim, d'1 a 500. Si
+                  no ho indiques, es retornen 50.
     reference:
       corpus:
         search:

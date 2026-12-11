@@ -11586,9 +11586,27 @@ operation:
       history:
         description: Muestra el historial de un modelo.
         name: Historial de una declaración
+        request:
+          model:
+            PageCursor:
+              summary: El cursor que devolvió la página anterior, para leer los eventos
+                más antiguos que vienen después. Omítelo para empezar por el evento
+                más reciente.
+            PageLimit:
+              summary: Cuántos eventos devolver como máximo, de 1 a 500. Si no lo
+                indicas, se devuelven 50.
         timeline:
           description: Muestra tus declaraciones en una línea de tiempo.
           name: Cronología de declaraciones
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que devolvió la página anterior, para leer los
+                  eventos más antiguos que vienen después. Omítelo para empezar por
+                  el evento más reciente.
+              PageLimit:
+                summary: Cuántos eventos devolver como máximo, de 1 a 500. Si no lo
+                  indicas, se devuelven 50.
       iva-wallet:
         balance:
           description: Muestra tu saldo de IVA a compensar de un año.
@@ -12610,6 +12628,13 @@ operation:
                 se incorporan de forma progresiva con sus implementaciones; solo se
                 añaden nuevos tipos aquí cuando una especificación correspondiente
                 autoriza la emisión.'
+            PageCursor:
+              summary: El cursor que devolvió la página anterior, para leer los eventos
+                más antiguos que vienen después. Omítelo para empezar por el evento
+                más reciente.
+            PageLimit:
+              summary: Cuántos eventos devolver como máximo, de 1 a 500. Si no lo
+                indicas, se devuelven 50.
         timeline:
           description: Muestra los cambios de este perfil en una línea de tiempo.
           name: Cronología del perfil
@@ -12624,6 +12649,13 @@ operation:
                   se incorporan de forma progresiva con sus implementaciones; solo
                   se añaden nuevos tipos aquí cuando una especificación correspondiente
                   autoriza la emisión.'
+              PageCursor:
+                summary: El cursor que devolvió la página anterior, para leer los
+                  eventos más antiguos que vienen después. Omítelo para empezar por
+                  el evento más reciente.
+              PageLimit:
+                summary: Cuántos eventos devolver como máximo, de 1 a 500. Si no lo
+                  indicas, se devuelven 50.
     reference:
       corpus:
         search:

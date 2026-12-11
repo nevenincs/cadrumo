@@ -11116,9 +11116,25 @@ operation:
       history:
         description: Show the history of one modelo.
         name: Declaration history
+        request:
+          model:
+            PageCursor:
+              summary: The cursor the previous page returned, to read the older events
+                after it. Leave it out to start from the most recent event.
+            PageLimit:
+              summary: How many events to return at most, from 1 to 500. Without it,
+                50 are returned.
         timeline:
           description: Show your declarations on a timeline.
           name: Declarations timeline
+          request:
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the older
+                  events after it. Leave it out to start from the most recent event.
+              PageLimit:
+                summary: How many events to return at most, from 1 to 500. Without
+                  it, 50 are returned.
       iva-wallet:
         balance:
           description: Show your IVA balance to carry forward for a year.
@@ -12069,6 +12085,12 @@ operation:
                 event history specification. Emitters land incrementally with their
                 owning implementations; new kinds are added here only when a corresponding
                 specification sanctions the emission.'
+            PageCursor:
+              summary: The cursor the previous page returned, to read the older events
+                after it. Leave it out to start from the most recent event.
+            PageLimit:
+              summary: How many events to return at most, from 1 to 500. Without it,
+                50 are returned.
         timeline:
           description: Show this profile's changes on a timeline.
           name: Profile timeline
@@ -12082,6 +12104,12 @@ operation:
                   bucket event history specification. Emitters land incrementally
                   with their owning implementations; new kinds are added here only
                   when a corresponding specification sanctions the emission.'
+              PageCursor:
+                summary: The cursor the previous page returned, to read the older
+                  events after it. Leave it out to start from the most recent event.
+              PageLimit:
+                summary: How many events to return at most, from 1 to 500. Without
+                  it, 50 are returned.
     reference:
       corpus:
         search:
