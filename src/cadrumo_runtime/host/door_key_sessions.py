@@ -109,10 +109,8 @@ class ProfileConnectionDoorKeyMixin:
         state, key = KeyStoreState.AVAILABLE, None
         if connection is not None:
             try:
-                key = next(
-                    (entry.key for entry in self._api_keys().keys(connection.profile_id) if entry.key.key_id == key_id),
-                    None,
-                )
+                entry = self._api_keys().key(connection.profile_id, key_id)
+                key = None if entry is None else entry.key
             except ApiKeyStoreError as error:
                 if error.reason is ApiKeyStoreRefusal.KEY_STORE_UNAVAILABLE:
                     state = KeyStoreState.KEY_STORE_UNAVAILABLE

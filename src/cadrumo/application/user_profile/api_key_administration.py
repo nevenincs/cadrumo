@@ -435,7 +435,7 @@ class ApiKeyAdministrationExecutor:
 
     async def _remove(self, payload: ApiKeyRequest, context: OperationExecutorContext) -> str:
         def remove() -> bool:
-            held = any(entry.key.key_id == payload.key_id for entry in self._store.keys(payload.profile_id))
+            held = self._store.key(payload.profile_id, payload.key_id) is not None
             # The one place a removal happens; ending the key's live sessions hooks here.
             self._store.remove(profile_id=payload.profile_id, key_id=payload.key_id)
             return held

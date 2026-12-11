@@ -20,7 +20,7 @@ import base64
 import json
 import secrets
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, Literal
@@ -64,7 +64,7 @@ from .filesystem import (
     read_optional_profile_custody_local_record,
     write_profile_custody_local_record,
 )
-from .filesystem_primitives import is_real_directory
+from .filesystem_primitives import anchor_directory, is_real_directory, shared_directory_anchors
 from .paths import profile_custody_path
 from .sentinel_contract import verify_profile_custody_sentinel
 from .zeroise import zeroise
@@ -225,10 +225,12 @@ class ApiKeyCustodyStore:
     def _record_path(self, profile_id: UUID, key_id: UUID) -> Path:
         return self._keys_directory(profile_id) / f"{key_id}{_RECORD_SUFFIX}"
 
+    def _buckets_directory(self) -> Path:
+        return self._root / storage_location(StorageCategory.BUCKETS).relative_path()
+
     def _profiles(self) -> tuple[UUID, ...]:
-        buckets = self._root / storage_location(StorageCategory.BUCKETS).relative_path()
         try:
-            names = profile_custody_local_entry_names(buckets)
+            names = profile_custody_local_entry_names(self._buckets_directory())
         except ProfileCustodyRecordError:
             raise ApiKeyStoreError(ApiKeyStoreRefusal.INVALID) from None
         profiles = tuple(sorted(profile for name in names if (profile := canonical_profile_id(name)) is not None))
@@ -248,12 +250,24 @@ class ApiKeyCustodyStore:
             raise ApiKeyStoreError(ApiKeyStoreRefusal.INVALID) from None
 
     def _find(self, key_id: UUID) -> tuple[UUID, bytes] | None:
-        """Probe every profile directory for the key id, without stopping at a hit."""
+        """Probe every profile directory for the key id, without stopping at a hit.
+
+        Every request verifies its key, so the probes hold the verified chain
+        down to the profiles once and each opens only its own directories,
+        rather than verifying every component of the storage root again.
+        """
         found: tuple[UUID, bytes] | None = None
-        for profile_id in self._profiles():
-            raw = self._read_record(profile_id, key_id)
-            if raw is not None and found is None:
-                found = (profile_id, raw)
+        with shared_directory_anchors(), ExitStack() as shared_chain:
+            profiles = self._profiles()
+            if profiles:
+                try:
+                    anchor_directory(shared_chain, self._buckets_directory())
+                except ProfileCustodyRecordError:
+                    raise ApiKeyStoreError(ApiKeyStoreRefusal.INVALID) from None
+            for profile_id in profiles:
+                raw = self._read_record(profile_id, key_id)
+                if raw is not None and found is None:
+                    found = (profile_id, raw)
         return found
 
     def issue(self, *, binding: ProfileAccessBinding, dek: bytes, metadata: ApiKeyMetadata) -> IssuedApiKey:
@@ -396,16 +410,18 @@ class ApiKeyCustodyStore:
             key_ids.append(key_id)
         if len(key_ids) > MAXIMUM_KEYS_PER_PROFILE:
             raise ApiKeyStoreError(ApiKeyStoreRefusal.INVALID)
-        entries: list[ApiKeyEntry] = []
-        for key_id in key_ids:
-            raw = self._read_record(profile_id, key_id)
-            if raw is None:
-                continue
-            record = _decode_record(raw)
-            if record.key_id != key_id or record.binding.profile_id != profile_id:
-                raise ApiKeyStoreError(ApiKeyStoreRefusal.INVALID)
-            entries.append(ApiKeyEntry(key=record.stored_key(), metadata=record.metadata))
+        entries = tuple(entry for key_id in key_ids if (entry := self.key(profile_id, key_id)) is not None)
         return tuple(sorted(entries, key=lambda entry: (entry.metadata.created_at, str(entry.key.key_id))))
+
+    def key(self, profile_id: UUID, key_id: UUID) -> ApiKeyEntry | None:
+        """Read one of the profile's keys from custody alone: its record only, not the profile's other keys."""
+        raw = self._read_record(profile_id, key_id)
+        if raw is None:
+            return None
+        record = _decode_record(raw)
+        if record.key_id != key_id or record.binding.profile_id != profile_id:
+            raise ApiKeyStoreError(ApiKeyStoreRefusal.INVALID)
+        return ApiKeyEntry(key=record.stored_key(), metadata=record.metadata)
 
     def remove(self, *, profile_id: UUID, key_id: UUID) -> None:
         """Destroy the wrap key first, so a record left by a crash names a key that can no longer open anything."""

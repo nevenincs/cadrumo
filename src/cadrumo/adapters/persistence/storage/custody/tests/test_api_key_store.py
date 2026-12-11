@@ -376,6 +376,21 @@ def test_a_key_without_expiry_and_a_data_key_of_another_profile(subject: _Subjec
     assert [entry.key.key_id for entry in subject.store.keys(subject.binding.profile_id)] == [issued.key_id]
 
 
+def test_one_key_is_read_alone_as_the_listing_shows_it_and_not_under_another_profile(subject: _Subject) -> None:
+    first, second = _issue(subject), _issue(subject)
+    profile_id = subject.binding.profile_id
+    listed = {entry.key.key_id: entry for entry in subject.store.keys(profile_id)}
+    assert set(listed) == {first.key_id, second.key_id}
+    assert subject.store.key(profile_id, first.key_id) == listed[first.key_id]
+    assert subject.store.key(profile_id, second.key_id) == listed[second.key_id]
+    assert subject.store.key(profile_id, uuid4()) is None
+    assert subject.store.key(uuid4(), first.key_id) is None
+    subject.store.remove(profile_id=profile_id, key_id=first.key_id)
+    assert subject.store.key(profile_id, first.key_id) is None
+    assert subject.store.key(profile_id, second.key_id) == listed[second.key_id]
+    subject.store.remove(profile_id=profile_id, key_id=second.key_id)
+
+
 def test_the_signed_in_person_reads_the_key_again_with_the_profile_data_key(subject: _Subject) -> None:
     issued = _issue(subject)
     revealed = subject.store.reveal(profile_id=subject.binding.profile_id, key_id=issued.key_id, dek=subject.dek)

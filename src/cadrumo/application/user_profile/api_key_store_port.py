@@ -133,6 +133,10 @@ class ApiKeyStorePort(Protocol):
         """List one profile's stored keys without reading the OS store."""
         ...
 
+    def key(self, profile_id: UUID, key_id: UUID) -> ApiKeyEntry | None:
+        """Read one of the profile's stored keys, ``None`` when it holds no such key; reads no OS store."""
+        ...
+
     def remove(self, *, profile_id: UUID, key_id: UUID) -> None:
         """Destroy one key's wrap key, then its record."""
         ...
