@@ -10869,6 +10869,13 @@ operation:
           name: Comprovacions d'identitat
           request:
             model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  les comprovacions que hi van després. Omet-lo per començar per la
+                  comprovació més recent.
+              PageLimit:
+                summary: Quantes comprovacions de NIF desades retornar com a màxim,
+                  d'1 a 500. Si no ho indiques, es retornen 50.
               VerifySurface:
                 summary: Catàleg tancat de les superfícies de verificació admeses.
         nif-iva:

@@ -10933,6 +10933,13 @@ operation:
           name: Comprobaciones de identidad
           request:
             model:
+              PageCursor:
+                summary: El cursor que ha devuelto la página anterior, para leer las
+                  comprobaciones que vienen después. Omítelo para empezar por la comprobación
+                  más reciente.
+              PageLimit:
+                summary: Cuántas comprobaciones de NIF guardadas devolver como máximo,
+                  de 1 a 500. Si no lo indicas, se devuelven 50.
               VerifySurface:
                 summary: Catálogo cerrado de las superficies de verificación admitidas.
         nif-iva:

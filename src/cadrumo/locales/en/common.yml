@@ -10515,6 +10515,12 @@ operation:
           name: Identity checks
           request:
             model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the checks
+                  after it. Leave it out to start from the newest check.
+              PageLimit:
+                summary: How many stored NIF checks to return at most, from 1 to 500.
+                  Without it, 50 are returned.
               VerifySurface:
                 summary: Closed catalogue of supported verify surfaces.
         nif-iva:

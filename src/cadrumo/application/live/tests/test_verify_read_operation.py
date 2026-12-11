@@ -107,6 +107,35 @@ class _MemoryPersistence:
     def list_observations(self, *, bucket_id: str) -> tuple[VerifyObservation, ...]:
         return tuple(row for row in self.observations if row.bucket_id == bucket_id)
 
+    def _matching(
+        self, *, bucket_id: str, surface: VerifySurface | None, nif: str | None
+    ) -> list[tuple[int, VerifyObservation]]:
+        return [
+            (position, row)
+            for position, row in enumerate(self.observations, start=1)
+            if row.bucket_id == bucket_id
+            and (surface is None or row.surface is surface)
+            and (nif is None or row.nif == nif)
+        ]
+
+    def page_observations(
+        self,
+        *,
+        bucket_id: str,
+        surface: VerifySurface | None,
+        nif: str | None,
+        before_route_id: int | None,
+        limit: int,
+    ) -> tuple[tuple[int, VerifyObservation], ...]:
+        return tuple(
+            (position, row)
+            for position, row in reversed(self._matching(bucket_id=bucket_id, surface=surface, nif=nif))
+            if before_route_id is None or position < before_route_id
+        )[:limit]
+
+    def observation_count(self, *, bucket_id: str, surface: VerifySurface | None, nif: str | None) -> int:
+        return len(self._matching(bucket_id=bucket_id, surface=surface, nif=nif))
+
     def save(self, observation: VerifyObservation) -> None:
         self.observations += (observation,)
 
@@ -224,14 +253,14 @@ def test_projectors_preserve_existing_fields_and_hide_raw_evidence_locator() -> 
         matched_expectation=observation.matched_expectation,
         checked_at=observation.checked_at,
     )
-    list_report = VerifyListOperationReport(bucket_id=str(_PROFILE), rows=(summary,))
+    list_report = VerifyListOperationReport(bucket_id=str(_PROFILE), items=(summary,), next_cursor=None, total=1)
     list_registration = _registration(VERIFY_LIST_DEFINITION_ID)
     assert list_registration.result_projector is not None
     listed = list_registration.result_projector(list_report, _receipt(VERIFY_LIST_DEFINITION_ID))
 
     assert isinstance(listed, VerifyListPublicResultV1)
-    assert listed.count == 1
-    assert listed.rows[0].model_dump(mode="json") == {
+    assert (listed.total, listed.next_cursor) == (1, None)
+    assert listed.items[0].model_dump(mode="json") == {
         "observation_id": "a" * 64,
         "surface": "nif_iva",
         "nif": _NIF,
@@ -304,7 +333,7 @@ def _executor_context(
     return context, operands
 
 
-def test_list_executor_preserves_service_filtering_and_capture_order(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_list_executor_serves_the_filtered_observations_newest_first(monkeypatch: pytest.MonkeyPatch) -> None:
     import cadrumo.application.live.verify_read_operation as operation
 
     observations = (
@@ -333,7 +362,8 @@ def test_list_executor_preserves_service_filtering_and_capture_order(monkeypatch
     assert len(operands.values) == 1
     report = operands.values[0]
     assert isinstance(report, VerifyListOperationReport)
-    assert [row.observation_id for row in report.rows] == ["a" * 64, "c" * 64]
+    assert [row.observation_id for row in report.items] == ["c" * 64, "a" * 64]
+    assert report.total == 2
 
 
 @pytest.mark.parametrize(
@@ -418,28 +448,29 @@ def test_list_executor_preserves_missing_profile_precedence_before_work(monkeypa
     assert operands.values == []
 
 
-def test_list_executor_refuses_overflow_without_truncating(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_list_executor_serves_one_bounded_page_with_the_matching_total(monkeypatch: pytest.MonkeyPatch) -> None:
     import cadrumo.application.live.verify_read_operation as operation
 
     persistence = _MemoryPersistence((_observation("a" * 64), _observation("b" * 64)))
     monkeypatch.setattr(operation, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation, "MAX_VERIFY_LIST_ROWS", 1)
     context, operands = _executor_context(VERIFY_LIST_DEFINITION_ID)
 
-    with pytest.raises(ProfileAccessRefusedError) as error:
-        asyncio.run(
-            VerifyListExecutor(lambda _bucket_id: persistence).execute(
-                OperationRequest[VerifyListRequest](
-                    definition_id=VERIFY_LIST_DEFINITION_ID,
-                    subject_ref=profile_operation_subject(str(_PROFILE)),
-                    payload=VerifyListRequest(profile_id=_PROFILE),
-                ),
-                context,
-            )
+    asyncio.run(
+        VerifyListExecutor(lambda _bucket_id: persistence).execute(
+            OperationRequest[VerifyListRequest](
+                definition_id=VERIFY_LIST_DEFINITION_ID,
+                subject_ref=profile_operation_subject(str(_PROFILE)),
+                payload=VerifyListRequest(profile_id=_PROFILE, limit=1),
+            ),
+            context,
         )
+    )
 
-    assert error.value.reason is AccessDenialCode.OPERATION_DENIED
-    assert operands.values == []
+    (report,) = operands.values
+    assert isinstance(report, VerifyListOperationReport)
+    assert [row.observation_id for row in report.items] == ["b" * 64]
+    assert report.total == 2
+    assert report.next_cursor is not None
 
 
 def test_latest_executor_records_an_explicit_empty_result(monkeypatch: pytest.MonkeyPatch) -> None:

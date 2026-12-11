@@ -48,15 +48,18 @@ class VerifyObservationSummaryPayload(OutputSchema):
 
 
 class VerifyListResult(OutputSchema):
-    """Typed listing of persisted NIF verification observations.
+    """Typed listing of persisted NIF verification observations, newest first.
 
-    ``rows`` contains :class:`VerifyObservationSummaryPayload` projections read
+    ``items`` contains :class:`VerifyObservationSummaryPayload` projections read
     through :class:`VerifyService`; the command does not contact AEAT.
+    ``next_cursor`` continues after them and is ``None`` after the last;
+    ``total`` counts every observation matching the filters.
     """
 
     bucket_id: BucketId
-    count: int
-    rows: list[VerifyObservationSummaryPayload]
+    items: list[VerifyObservationSummaryPayload]
+    next_cursor: str | None
+    total: int
 
 
 class VerifyViewResult(VerifyObservationPayload):

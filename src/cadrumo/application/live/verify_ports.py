@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from .verify import VerifyObservation
+    from .verify import VerifyObservation, VerifySurface
 
 
 class VerifyObservationPersistencePort(Protocol):
@@ -38,6 +38,26 @@ class VerifyObservationPersistencePort(Protocol):
         bucket_id: str,
     ) -> tuple[VerifyObservation, ...]:
         """Return every observation in ``bucket_id`` in deterministic capture order."""
+        ...
+
+    def page_observations(
+        self,
+        *,
+        bucket_id: str,
+        surface: VerifySurface | None,
+        nif: str | None,
+        before_route_id: int | None,
+        limit: int,
+    ) -> tuple[tuple[int, VerifyObservation], ...]:
+        """Return at most ``limit`` observations matching the filters, newest first, each with its position id.
+
+        ``None`` for ``surface`` or ``nif`` matches any; only the page's
+        observations are read.
+        """
+        ...
+
+    def observation_count(self, *, bucket_id: str, surface: VerifySurface | None, nif: str | None) -> int:
+        """Return how many observations match the filters, from a maintained count."""
         ...
 
     def save(self, observation: VerifyObservation) -> None:

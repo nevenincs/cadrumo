@@ -77,11 +77,17 @@ def read_verify_list_for_cli(
     *,
     surface: VerifySurface | None = None,
     nif: str | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
 ) -> VerifyListRead:
-    """Read filtered exact-profile local verify rows."""
+    """Read one page of filtered exact-profile local verify rows, newest first."""
     client = bound_profile_client(ctx)
     profile_id = client.profile_id
-    request = VerifyListRequest(profile_id=profile_id, surface=surface, nif=nif)
+    request = (
+        VerifyListRequest(profile_id=profile_id, surface=surface, nif=nif, cursor=cursor)
+        if limit is None
+        else VerifyListRequest(profile_id=profile_id, surface=surface, nif=nif, limit=limit, cursor=cursor)
+    )
     completed = submit_profile_operation(
         client,
         profile_id,
@@ -91,9 +97,9 @@ def read_verify_list_for_cli(
     )
 
     def correlate(projection: VerifyListPublicResultV1) -> None:
-        if projection.count != len(projection.rows):
-            raise ValueError("verify list result does not match its rows")
-        for row in projection.rows:
+        if len(projection.items) > request.limit:
+            raise ValueError("verify list result serves more rows than its page")
+        for row in projection.items:
             VerifySurface(row.surface)
             _require_known_verdicts(row)
             if (surface is not None and row.surface is not surface) or (nif is not None and row.nif != nif):

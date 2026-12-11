@@ -57,7 +57,7 @@ def _summary() -> VerifyObservationSummaryPublicV1:
 
 
 def _list_projection(*, bucket_id: UUID = _PROFILE) -> VerifyListPublicResultV1:
-    return VerifyListPublicResultV1(bucket_id=str(bucket_id), count=1, rows=(_summary(),))
+    return VerifyListPublicResultV1(bucket_id=str(bucket_id), items=(_summary(),), next_cursor=None, total=1)
 
 
 def _view_projection(*, bucket_id: UUID = _PROFILE) -> VerifyObservationPublicV1:
@@ -158,7 +158,7 @@ def test_scope_or_receipt_mismatch_is_a_correlated_invalid_frame(
 
 def test_cli_bridge_rejects_a_list_row_outside_its_filter(monkeypatch: pytest.MonkeyPatch) -> None:
     projection = _list_projection().model_copy(
-        update={"rows": (_summary().model_copy(update={"surface": VerifySurface.TGVI}),)}
+        update={"items": (_summary().model_copy(update={"surface": VerifySurface.TGVI}),)}
     )
     _bind(monkeypatch, {VERIFY_LIST_DEFINITION_ID: projection})
 

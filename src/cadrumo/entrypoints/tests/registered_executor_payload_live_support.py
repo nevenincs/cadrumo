@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from ...adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ...adapters.persistence.profile.verify_observations import VerifyObservationRepository
+from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...application.live.verify import VerifyService, VerifySurface
 from ...core.identity_check_verdict import IdentityCheckVerdict
 from ...core.iva_compensation_provenance import IvaCompensationStateProvenance
@@ -163,6 +164,8 @@ def _live_verify_remote(ctx: PayloadContext) -> PayloadResult:
 
 
 def _live_verify_recorded(ctx: PayloadContext) -> PayloadResult:
+    # The store is adopted as a profile worker adopts it when it opens the profile.
+    secure_object_repository_for_bucket(str(ctx.profile_id)).adopt_row_layout()
     observation = VerifyService(persistence=VerifyObservationRepository(bucket_id=str(ctx.profile_id))).record(
         bucket_id=str(ctx.profile_id),
         surface=VerifySurface.NIF_IVA,

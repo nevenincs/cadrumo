@@ -10825,6 +10825,13 @@ operation:
           name: Azonosító-ellenőrzések
           request:
             model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő ellenőrzéseket olvashatod. Hagyd el, ha a legújabb ellenőrzéstől
+                  szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány tárolt NIF-ellenőrzést adjon vissza, 1 és
+                  500 között. Ha nem adod meg, 50 ellenőrzést kapsz.
               VerifySurface:
                 summary: A támogatott ellenőrzési felületek zárt katalógusa.
         nif-iva:

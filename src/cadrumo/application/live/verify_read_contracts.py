@@ -14,6 +14,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.identity_check_verdict import IdentityCheckVerdictValue
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import validate_utc_aware
+from ..operations.page_contract import PageRequest, PageResult
 from .verify import VerifyObservation, VerifySurface
 
 _OBSERVATION_ID_PREFIX = Annotated[
@@ -23,8 +24,8 @@ _OBSERVATION_ID_PREFIX = Annotated[
 _NIF = Annotated[str, Field(min_length=1, max_length=32)]
 
 
-class VerifyListRequest(BaseModel):
-    """Filter one exact profile's local verify history."""
+class VerifyListRequest(PageRequest):
+    """Read one page of one exact profile's local verify history, optionally filtered by surface and NIF."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -80,13 +81,13 @@ class VerifyObservationSummaryPublicV1(BaseModel):
         return self
 
 
-class VerifyListOperationReport(BaseModel):
-    """Private, profile-scoped list operand with only existing list summary fields."""
+class VerifyListOperationReport(PageResult[VerifyObservationSummaryPublicV1]):
+    """Private, profile-scoped page of the list with only existing list summary fields, and the matching total."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     bucket_id: BucketId
-    rows: tuple[VerifyObservationSummaryPublicV1, ...]
+    total: NonNegativeInt
 
 
 class VerifyViewOperationReport(BaseModel):
@@ -124,20 +125,17 @@ class VerifyObservationPublicV1(VerifyObservationSummaryPublicV1):
     bucket_id: BucketId
 
 
-class VerifyListPublicResultV1(BaseModel):
-    """Closed local verify inventory for an authorized whole-profile read."""
+class VerifyListPublicResultV1(PageResult[VerifyObservationSummaryPublicV1]):
+    """One page of the local verify history of the exact profile, newest first.
+
+    ``total`` counts every observation matching the request's filters, from the
+    count the store keeps as observations are written.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     bucket_id: BucketId
-    count: NonNegativeInt
-    rows: tuple[VerifyObservationSummaryPublicV1, ...]
-
-    @model_validator(mode="after")
-    def _count_matches_rows(self) -> Self:
-        if self.count != len(self.rows):
-            raise ValueError("verify observation count disagrees with its rows")
-        return self
+    total: NonNegativeInt
 
 
 def _require_latest_empty_fields_agree(

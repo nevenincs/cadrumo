@@ -67,26 +67,45 @@ def verify_list(
     ctx: typer.Context,
     surface: VerifySurface | None = None,
     nif: str | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
 ) -> None:
-    """List persisted NIF verification observations.
+    """List persisted NIF verification observations, newest first.
 
     Optional ``--surface`` filtering maps to :class:`VerifySurface`; rows are
     stored observations returned by :class:`VerifyService`, not fresh live
-    checks, and are emitted through :class:`VerifyListResult`.
+    checks, and are emitted through :class:`VerifyListResult`. The read serves
+    one page; ``--all`` follows its cursors.
     """
+    from ...application.live.verify_read_contracts import VerifyListPublicResultV1
     from .app_live_verify_results import VerifyListResult, VerifyObservationSummaryPayload
+    from .page_options import page_more_line, read_cli_page
 
-    projection = read_verify_list_for_cli(ctx, surface=surface, nif=nif).projection
-    bucket_id = projection.bucket_id
-    rows = projection.rows
+    projections: list[VerifyListPublicResultV1] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> VerifyListPublicResultV1:
+        projection = read_verify_list_for_cli(
+            ctx, surface=surface, nif=nif, limit=page_limit, cursor=page_cursor
+        ).projection
+        projections.append(projection)
+        return projection
+
+    rows, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    bucket_id = projections[-1].bucket_id
+    total = projections[-1].total
     result = VerifyListResult(
         bucket_id=bucket_id,
-        count=len(rows),
-        rows=[VerifyObservationSummaryPayload(**_verify_row(r)) for r in rows],
+        items=[VerifyObservationSummaryPayload(**_verify_row(r)) for r in rows],
+        next_cursor=next_cursor,
+        total=total,
     )
-    lines = [f"bucket\t{bucket_id}", f"count\t{len(rows)}"]
+    lines = [f"bucket\t{bucket_id}", f"total\t{total}"]
     for r in rows:
         lines.append(f"{r.observation_id}\t{r.surface.value}\t{r.nif}\t{r.verdict}\t{r.checked_at.isoformat()}")
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     emit_envelope(ctx, command="app.live.verify.list", result=result, lines=lines)
 
 
