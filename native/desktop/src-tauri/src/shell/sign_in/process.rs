@@ -102,6 +102,10 @@ struct Active {
     busy: bool,
     pending_readers: usize,
     child: Option<Child>,
+    /// The running child's own process group, which it and everything it starts are
+    /// created into, so they end when it is settled however it ended.
+    #[cfg(unix)]
+    group: Option<cadrumo_platform::process_scope::ProcessScope>,
     process: Option<u64>,
     /// What the running child was started for, while it runs.
     identity: Option<HelperIdentity>,
@@ -170,6 +174,10 @@ impl Children {
         let outcome = active.child.as_mut().map(settle).transpose();
         match outcome {
             Ok(Some((status, phase))) => {
+                // What the child started may still hold its output open; its group
+                // ends with it.
+                #[cfg(unix)]
+                drop(active.group.take());
                 if let Some(process) = active.process.take() {
                     self.diagnostics
                         .finish_helper(process, status.code(), phase);
@@ -489,8 +497,11 @@ impl Children {
             }
             measurement.timing.outcome = HelperOutcome::SpawnFailed;
             let spawn_started = Instant::now();
-            // The window's process scope holds the child and what it starts.
-            // Inherited ends are passed only inside the creation lock.
+            // On Windows the window's process scope holds the child and what it
+            // starts. Groups do not nest on Linux and macOS, so there the child gets
+            // a scope of its own, whose guardian ends it and its descendants when the
+            // child is settled or the window ends, however it ends. Inherited ends
+            // are passed only inside the creation lock.
             let create = |command: &mut Command| {
                 cadrumo_application::process::creation::run(|| match inheritance {
                     Some(inheritance) => inheritance
@@ -500,8 +511,14 @@ impl Children {
                 })
             };
             #[cfg(unix)]
-            let spawned = cadrumo_application::process::group::place(&mut command)
-                .and_then(|()| create(&mut command));
+            let mut group = None;
+            #[cfg(unix)]
+            let spawned = cadrumo_platform::process_scope::ProcessScope::new()
+                .and_then(|scope| {
+                    scope.join(&mut command)?;
+                    Ok(group.insert(scope))
+                })
+                .and_then(|_| create(&mut command));
             #[cfg(windows)]
             let spawned = create(&mut command);
             measurement.timing.spawn_ms = Some(milliseconds(spawn_started.elapsed()));
@@ -528,6 +545,10 @@ impl Children {
             let pid = child.id();
             active.busy = true;
             active.child = Some(child);
+            #[cfg(unix)]
+            {
+                active.group = group;
+            }
             active.identity = Some(identity);
             drop(fence);
             let child = active.child.as_mut().unwrap();
@@ -659,6 +680,8 @@ impl Children {
                     .finish_helper(process, status.code(), ProcessPhase::Exited);
             }
             active.child = None;
+            #[cfg(unix)]
+            drop(active.group.take());
             active.identity = None;
             active.busy = false;
             lane.changed.notify_all();
@@ -900,6 +923,20 @@ pub(crate) mod tests {
         children.stop().unwrap();
         assert!(failures(&children).is_empty());
         assert_eq!(timings(&children)[0].outcome, HelperOutcome::Completed);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn what_a_helper_started_ends_with_it_and_does_not_hold_its_output() {
+        let children = Children::default();
+        let started = Instant::now();
+        let output = children
+            .run(CHANGE, shell("sleep 60 & printf done"), None)
+            .unwrap();
+        assert!(output.success);
+        assert_eq!(&output.stdout[..], b"done");
+        assert!(started.elapsed() < Duration::from_secs(10));
+        children.stop().unwrap();
     }
 
     #[cfg(unix)]

@@ -156,14 +156,10 @@ mod tests {
     struct Run(PathBuf);
     impl Run {
         fn new() -> Self {
-            // The CMake host-test runner sets TMPDIR inside the enrolled build.
-            let build = PathBuf::from(std::env::var_os("CADRUMO_CMAKE_BINARY_DIR").unwrap())
-                .canonicalize()
-                .unwrap();
-            let temporary = PathBuf::from(std::env::var_os("TMPDIR").unwrap())
-                .canonicalize()
-                .unwrap();
-            assert!(temporary.starts_with(build));
+            // Inside the enrolled build, whatever temporary directory the caller set.
+            let temporary = PathBuf::from(std::env::var_os("CADRUMO_CMAKE_BINARY_DIR").unwrap())
+                .join("desktop/testing/temporary");
+            fs::create_dir_all(&temporary).unwrap();
             let root = temporary.join(format!(
                 "picker-test-{}-{}",
                 std::process::id(),

@@ -1190,33 +1190,35 @@ fn run_setup(
             });
             continue;
         }
-        let failed = shared.update(|window| {
+        shared.update(|window| {
             if !report.rows.is_empty() {
                 window.rows = Some((CheckMode::Quick, report.rows.clone()));
             }
             // A setup cancelled before anything was approved has already ended.
-            let track = window.setup_of(id).filter(|track| track.live())?;
+            let Some(track) = window.setup_of(id).filter(|track| track.live()) else {
+                return;
+            };
             if report.outcome == Ended::Busy {
                 // A removal changes the item, or the window stopped following
                 // another setup as it closed; this one set nothing up.
                 window.drop_setup(id);
-                return None;
+                return;
+            }
+            // No command returns how a setup ended, so a setup that failed, in its
+            // planning or later, records why here, once, before anyone can read it
+            // settled.
+            if let Some(category) = report.failure
+                && matches!(report.outcome, Ended::Refused | Ended::Failed)
+            {
+                shared.reports.error(&setup_failed(
+                    track.item,
+                    category,
+                    report.failure_cause.as_deref(),
+                    report.download_failure.as_deref(),
+                ));
             }
             settle(track, &report);
-            let category = report.failure?;
-            matches!(report.outcome, Ended::Refused | Ended::Failed)
-                .then_some((track.item, category))
         });
-        // No command returns how a setup ended, so a setup that failed, in its planning
-        // or later, records why here, once.
-        if let Some((item, category)) = failed {
-            shared.reports.error(&setup_failed(
-                item,
-                category,
-                report.failure_cause.as_deref(),
-                report.download_failure.as_deref(),
-            ));
-        }
         return;
     }
 }
