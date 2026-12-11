@@ -25,6 +25,7 @@ from .....domain.buckets.event import (
     derive_bucket_event_id,
 )
 from .....domain.buckets.event_repository import BucketEventHistoryPersistenceError
+from ...storage.crypto.encrypted_columns import secure_object_key_digest
 from ...storage.envelope.contract import Envelope
 from ...storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE
 from ...storage.tests.secure_sql import (
@@ -105,7 +106,8 @@ def test_bucket_event_history_survives_encrypted_storage_roundtrip(
         repo.save(catalogue)
         loaded = repo.load()
 
-        assert loaded == catalogue
+        # The profile's own lifecycle events stand beside what this test stored.
+        assert {event_id: loaded.events[event_id] for event_id in catalogue.events} == dict(catalogue.events)
         loaded_a = loaded.events[event_a.event_id]
         assert loaded_a.payload == {"modelo": "303", "filing_year": "2025", "period": "1T"}
         assert loaded_a.event_type is BucketEventType.MODELO_CALCULATION_CREATED
@@ -157,6 +159,8 @@ def test_bucket_event_payload_tampering_surfaces_at_load(tmp_path: Path) -> None
 
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == _NAMESPACE,
+            secure_objects_table.c.object_key
+            == secure_object_key_digest(BUCKET_EVENT_HISTORY_NAMESPACE.require_default_object_key()),
         )
 
         def mutate(envelope):

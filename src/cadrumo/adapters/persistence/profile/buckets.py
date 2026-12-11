@@ -196,6 +196,51 @@ class BucketEventHistoryRepository:
         # Every member was validated when its object was decoded; the key-match invariant holds by construction.
         return BucketEventHistoryCatalogue.model_construct(events=events), revision_id
 
+    def event(self, event_id: str) -> BucketEvent | None:
+        """Return the recorded event ``event_id``, or ``None`` when the history holds none.
+
+        The catalogue object and the object of a write that appended this
+        event alone are each read by their key, so the cost does not grow with
+        the events recorded since. Only an event appended together with others
+        is found by reading every object.
+        """
+        catalogue = self._keyed(_OBJECT_KEY)
+        if catalogue is not None:
+            # The earliest record of an event stands, as it does in a whole load.
+            recorded = self._decode(catalogue, BucketEventHistoryCatalogue).events.get(event_id)
+            if recorded is not None:
+                return recorded
+        own = self._keyed(event_segment_object_key(event_segment_id((event_id,))))
+        if own is not None:
+            recorded = self._decode(own, BucketEventHistorySegment).events.get(event_id)
+            if recorded is not None:
+                return recorded
+        return self.load().get(event_id)
+
+    def catalogue_revision(self) -> str:
+        """Return the revision of the catalogue object, which every writer of the whole history advances."""
+        catalogue = self._keyed(_OBJECT_KEY)
+        return ABSENT_SECURE_OBJECT_REVISION_ID if catalogue is None else str(catalogue.revision_id)
+
+    def _keyed(self, object_key: str) -> SecureObjectRecord | None:
+        """Read one object of the history by its key, refusing one that cannot be read."""
+        from ..storage.errors import ClassificationError, EnvelopeVersionError
+
+        try:
+            return self._objects.load(
+                _NAMESPACE,
+                object_key,
+                expected_class=_CATALOGUE_SENSITIVITY,
+                max_supported_version=_CATALOGUE_VERSION,
+            )
+        except (ClassificationError, EnvelopeVersionError) as exc:
+            _LOGGER.error("bucket-event-history object integrity error", exc_info=True)
+            raise BucketEventHistoryPersistenceError(
+                context={"namespace": _NAMESPACE, "error": type(exc).__name__},
+                translated_message=getattr(exc, "translated_message", None)
+                or "errors.integrity.integrity_storage_validation",
+            ) from exc
+
     def _stored_objects(self) -> Iterator[SecureObjectRecord]:
         """Yield every stored object of the history, refusing one that cannot be read."""
         from ..storage.errors import ClassificationError, EnvelopeVersionError

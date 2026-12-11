@@ -65,7 +65,8 @@ _PROFILE_ID = "13a00000-0000-4000-8000-0000000000a1"
 _TAX_ID = identity_catalogue().role("fontanero.titular").value
 _T0 = datetime(2026, 1, 15, 12, 0, 0, tzinfo=UTC)
 _T1 = datetime(2026, 1, 15, 13, 0, 0, tzinfo=UTC)
-_STALE_REVISION_ID = "0" * 64
+# Neither the revision stored nor the one that names an absent object, wherever the history stands.
+_STALE_REVISION_ID = "f" * 64
 #: Doubles as the justificante CSV, which AEAT prints as an unbroken
 #: alphanumeric run -- the model enforces ^[A-Z0-9]{8,32}$, so the
 #: hyphenated form this used to carry could never be a real CSV.

@@ -218,6 +218,59 @@ def test_an_appended_object_that_no_longer_names_its_events_refuses_the_history(
             repository.load()
 
 
+def test_one_event_is_found_wherever_the_history_holds_it_and_an_unrecorded_one_is_absent(tmp_path: Path) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        repository = BucketEventHistoryRepository(objects=secure_object_repository_for_active_bucket())
+        _with_earlier_history(repository, profile.bucket_id)
+        in_catalogue = _event(profile.bucket_id, "earlier-7", minutes=7)
+        alone = _event(profile.bucket_id, "appended-alone")
+        together = (_event(profile.bucket_id, "appended-with-a"), _event(profile.bucket_id, "appended-with-b"))
+        repository.append_events((alone,))
+        repository.append_events(together)
+
+        assert repository.event(in_catalogue.event_id) == in_catalogue
+        assert repository.event(alone.event_id) == alone
+        assert [repository.event(event.event_id) for event in together] == list(together)
+        assert repository.event(_event(profile.bucket_id, "never-recorded").event_id) is None
+        whole = repository.load()
+        assert all(repository.event(event_id) == event for event_id, event in whole.events.items())
+
+
+def test_an_event_appended_alone_is_read_by_its_key_without_reading_the_rest_of_the_history(tmp_path: Path) -> None:
+    """A profile record names one event as its witness; reading it must not cost the whole history."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        objects = secure_object_repository_for_active_bucket()
+        repository = BucketEventHistoryRepository(objects=objects)
+        revision = _with_earlier_history(repository, profile.bucket_id)
+        wanted = _event(profile.bucket_id, "appended-wanted")
+        other = (_event(profile.bucket_id, "appended-other"),)
+        repository.append_events((wanted,))
+        repository.append_events(other)
+        digest = secure_object_key_digest(event_segment_object_key(event_segment_id(e.event_id for e in other)))
+
+        def _rename(document: dict[str, object]) -> None:
+            payload = document["payload"]
+            assert isinstance(payload, dict)
+            payload["segment_id"] = "0" * 64
+
+        mutate_encrypted_secure_object_json(
+            objects.engine,
+            row_statement=select(secure_objects_table).where(
+                secure_objects_table.c.namespace == _NAMESPACE,
+                secure_objects_table.c.object_key == digest,
+            ),
+            mutate=_rename,
+        )
+
+        # The other append's object no longer reads, which refuses any read of the whole history.
+        with pytest.raises(BucketEventHistoryPersistenceError):
+            repository.load()
+        assert repository.event(wanted.event_id) == wanted
+        assert repository.event(_event(profile.bucket_id, "earlier-3", minutes=3).event_id) is not None
+        # An append leaves the catalogue object as it was, so its revision is read without the appends too.
+        assert repository.catalogue_revision() == revision
+
+
 def test_a_full_profile_export_carries_each_appended_object_under_its_stored_key(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:

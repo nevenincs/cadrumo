@@ -33,7 +33,7 @@ from ...core.storage_taxonomy_locations import storage_location
 if TYPE_CHECKING:
     from typing import BinaryIO
 
-    from ...domain.buckets.event import BucketEventHistoryCatalogue
+    from ...domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
     from ...domain.user_profile.portable_export import CarriedSecureObject
 
@@ -365,6 +365,18 @@ class ProfileCustodyBucketEventHistoryPort(Protocol):
 
     def load(self) -> BucketEventHistoryCatalogue:
         """Load the current bucket event catalogue."""
+        ...
+
+    def event(self, event_id: str) -> BucketEvent | None:
+        """Return one recorded event by its id, read by key where the history allows."""
+        ...
+
+    def catalogue_revision(self) -> str:
+        """Return the secure-object CAS revision of the catalogue object alone."""
+        ...
+
+    def append_write(self, events: tuple[BucketEvent, ...]) -> SecureObjectWrite:
+        """Prepare the write that appends ``events`` as one object of their own."""
         ...
 
     def save(self, catalogue: BucketEventHistoryCatalogue) -> None:
