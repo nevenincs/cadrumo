@@ -364,6 +364,7 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
+        "live.errors.year_range_outside_support_envelope",
     },
     "en": {
         "operation.definition.user-profile.api-key.add.description",
@@ -664,6 +665,7 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
+        "live.errors.year_range_outside_support_envelope",
     },
     "es": {
         "operation.definition.user-profile.api-key.add.description",
@@ -964,6 +966,7 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
+        "live.errors.year_range_outside_support_envelope",
     },
     "hu": {
         "desktop.external_apps.act_add_unknown",
@@ -1220,6 +1223,7 @@ _PROSE_KEYS = {
         "workspace.modelo.review.operator_entries_at_risk",
         "workspace.modelo.review.operator_entries_unknown",
         "workspace.modelo.write_hold.unresolved",
+        "live.errors.year_range_outside_support_envelope",
     },
 }
 
