@@ -38,10 +38,12 @@ def _public_year_ledger_rows(reader: _StoreReader, prefix: str) -> tuple[list[di
     """Public year ledger rows."""
     invoices = [
         row
-        for row in reader.rows("app", "ledger", "invoice", "list")
+        for row in reader.rows("app", "ledger", "invoice", "list", "--all")
         if str(row.get("issued_at", "")).startswith(prefix)
     ]
-    transactions = [row for row in reader.rows("app", "ledger", "list") if str(row.get("date", "")).startswith(prefix)]
+    transactions = [
+        row for row in reader.rows("app", "ledger", "list", "--all") if str(row.get("date", "")).startswith(prefix)
+    ]
     return invoices, transactions
 
 
@@ -126,7 +128,7 @@ class _StoreReader:
         return self._cache[args]
 
     def rows(self, *args: str) -> list[dict[str, Any]]:
-        rows = self.result(*args).get("rows")
+        rows = self.result(*args).get("items")
         return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
 

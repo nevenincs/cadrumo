@@ -696,7 +696,6 @@ def _ledger_list(ctx: PayloadContext) -> PayloadResult:
             "filters": ("period=1T", "year=2025", "classification=not_yet_processed"),
             "group": LEDGER_LIST_PRIVATE_FILTER_SENTINEL,
             "limit": 2,
-            "offset": 1,
             "sort_by": LedgerSortField.DESCRIPTION,
         },
     )

@@ -4297,15 +4297,11 @@ cli:
         és év (pl. year=2026), besorolás, eltérés, import, irány (bevétel/kiadás),
         számla (saját bankszámla azonosítója, pl. account=acc-01) vagy szöveg szerint.
         Csoportcímke szerinti szűréshez használd a külön --group kapcsolót.
-      footer_truncated: '{start}-{end}. sor megjelenítése, összesen {total} (eltolás
-        {offset}). Lapozáshoz használd a --offset/--limit kapcsolót.'
       group_filter_help: Csak az adott csoportcímkéhez tartozó sorok megjelenítése.
       header: TRANZAKCIÓK A NYILVÁNTARTÁSBAN
       help: Tranzakciók listázása az aktív profil nyilvántartásában.
       hide_llm_rejected_help: Elrejti azokat a sorokat, amelyek legutóbbi modelljavaslatát
         elutasították (a felülvizsgált és elutasított sor kikerül a függő sorból).
-      limit_help: 'Megjelenítendő sorok maximális száma (alapértelmezett: az összes).'
-      offset_help: 'Ennyi sor kihagyása a listázás előtt (alapértelmezett: 0).'
       sort_by_help: A listázott sorok rendezése e mező szerint (`date`, `amount`,
         `description`, `created_at`, `modified_at`, ...).
       sort_order_help: 'Rendezési sorrend: `asc` (növekvő) vagy `desc` (csökkenő).'

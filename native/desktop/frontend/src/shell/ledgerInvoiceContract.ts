@@ -504,27 +504,27 @@ export type InvoiceLinkedPaymentSnapshot = {
 };
 
 /**
- * Independent authorized frontend inventory schema.
+ * Independent authorized frontend schema of one page of the inventory.
  */
 export type InvoiceListProjection = {
+  items: CatalogueInvoiceSnapshot[];
+  next_cursor: PageCursor | null;
   profile_id: string;
   kind: InvoiceKind | null;
-  invoices: CatalogueInvoiceSnapshot[];
-  next_cursor: string | null;
 };
 
 /**
- * Inspect the canonical catalogue, optionally one kind and one page of it.
+ * Inspect one page of the canonical catalogue, optionally of one kind.
  *
- * With `limit` the list returns at most that many invoices, newest issue date
- * first, and the result names the `cursor` of the page after it; only that
- * page is read. Without `limit` every invoice is returned.
+ * The list returns at most `limit` invoices, newest issue date first, and the
+ * result names the `cursor` of the page after it; only that page is read.
+ * Every invoice is read by following that cursor to its end.
  */
 export type InvoiceListRequest = {
   profile_id: string;
   kind?: InvoiceKind | null;
-  limit?: number | null;
-  cursor?: string | null;
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
 };
 
 /**
@@ -1262,6 +1262,16 @@ export type LinkInconsistencyDirection = "invoice-only" | "transaction-only";
  * gates remain in sync.
  */
 export type OutputLanguage = "es" | "en" | "ca" | "hu";
+
+/**
+ * Where the page starts: the next_cursor of the page before it.
+ */
+export type PageCursor = string;
+
+/**
+ * Rows to serve at most.
+ */
+export type PageLimit = number;
 
 export type PaymentCoverage = "none" | "partial" | "whole" | "exceeds";
 

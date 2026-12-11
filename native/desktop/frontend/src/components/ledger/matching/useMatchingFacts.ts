@@ -15,6 +15,7 @@ import {
   readFailure,
   type LedgerReadFailure,
 } from "../../../shell/ledgerWindow";
+import { readLedgerAllPages } from "../useLedgerPages";
 
 export type Facts<T> =
   | { phase: "reading"; value: T | null }
@@ -86,10 +87,14 @@ export function useMatchingFacts(
         if (mine !== asked.current) return;
         setFacts((held) => ({ ...held, [key]: value }));
       };
-    void read(
-      () => port.submit("ledger.invoice.list", {}),
-      (result: { invoices: CatalogueInvoiceSnapshot[] }) => result.invoices,
-    ).then(settle("invoices"));
+    // Matching looks among every invoice, so every page is read.
+    void readLedgerAllPages(port, "ledger.invoice.list", {})
+      .then((answer): Facts<CatalogueInvoiceSnapshot[]> =>
+        answer.kind === "answer"
+          ? { phase: "ready", value: answer.result }
+          : { phase: "failed", failure: answer.failure, value: null },
+      )
+      .then(settle("invoices"));
     void read(
       () => port.submit("ledger.check", {}),
       (result: LedgerCheckProjection) => result.link_inconsistencies,

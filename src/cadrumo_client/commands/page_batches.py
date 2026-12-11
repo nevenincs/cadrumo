@@ -9,10 +9,10 @@ request, its ``limit`` and the checks of each completion stay with the caller.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from typing import Protocol
 
-__all__ = ["Page", "PageCursorRepeatedError", "page_items", "pages"]
+__all__ = ["Page", "PageCursorRepeatedError", "awaited_page_items", "page_items", "pages"]
 
 
 class Page[ItemT](Protocol):
@@ -56,3 +56,24 @@ def pages[PageT: Page[object]](fetch: Callable[[str | None], PageT]) -> Iterator
 def page_items[ItemT](fetch: Callable[[str | None], Page[ItemT]]) -> tuple[ItemT, ...]:
     """Every row of every page, in the listing's order."""
     return tuple(item for page in pages(fetch) for item in page.items)
+
+
+async def awaited_page_items[ItemT](fetch: Callable[[str | None], Awaitable[Page[ItemT]]]) -> tuple[ItemT, ...]:
+    """Every row of every page, in the listing's order, for a caller whose one-page read is awaited.
+
+    Raises:
+        PageCursorRepeatedError: A page names a cursor an earlier page already
+            named.
+    """
+    items: list[ItemT] = []
+    seen: set[str] = set()
+    cursor: str | None = None
+    while True:
+        page = await fetch(cursor)
+        items.extend(page.items)
+        cursor = page.next_cursor
+        if cursor is None:
+            return tuple(items)
+        if cursor in seen:
+            raise PageCursorRepeatedError("a paged read served the same cursor twice")
+        seen.add(cursor)

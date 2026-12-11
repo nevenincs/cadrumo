@@ -43,6 +43,7 @@ from .categorisation_common import (
 from .categorisation_doors import LedgerBulkClassifyDoorV1, LedgerSelectionDoorV1
 from .controller import LedgerWorkspaceController
 from .entries_common import classification_label, entry_amount_words, entry_date_words
+from .page_trail import PageTrailV1
 from .served_periods import ServedPeriodPicker, served_options
 from .text_values import blank_to_none
 
@@ -127,7 +128,9 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
         self.bulk_door = bulk_door
         self.rows: tuple[LedgerTransactionReviewProjection, ...] = ()
         self.total = 0
-        self.page_offset = 0
+        self.cursor: str | None = None
+        self.next_cursor: str | None = None
+        self.trail = PageTrailV1()
         self.filters: tuple[str, ...] = ()
         self.reviewed: tuple[LedgerTransactionReviewProjection, ...] = ()
         """The rows the staged batch sends: the whole page that was on screen when it was reviewed."""
@@ -212,7 +215,7 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
                     key=transaction.transaction_id,
                 )
         self.query_one("#categorisation-bulk-page", Static).update(
-            page_label(self.page_offset, len(self.rows), self.total)
+            page_label(self.trail.rows_before, len(self.rows), self.total)
         )
 
     def _typed_filters(self) -> tuple[str, ...]:
@@ -228,22 +231,25 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
             clauses.append(f"text={text}")
         return tuple(clauses)
 
-    def _page_request(self, offset: int) -> LedgerListRequest:
+    def _page_request(self, cursor: str | None) -> LedgerListRequest:
         return LedgerListRequest(
             profile_id=self.selection_door.profile_id,
             filters=self.filters,
             limit=BULK_PAGE_SIZE,
-            offset=offset,
+            cursor=cursor,
             sort_by=LedgerSortField.DATE,
             sort_order=LedgerSortOrder.ASC,
             output_language=OutputLanguage(output_language()),
         )
 
-    async def _read_page(self, offset: int = 0) -> None:
-        result = await self.selection_door(self._page_request(offset))
-        self.rows = result.rows
+    async def _read_page(self, cursor: str | None = None, trail: PageTrailV1 | None = None) -> None:
+        """Read the page ``cursor`` names, the first one by default; ``trail`` names the pages before it."""
+        result = await self.selection_door(self._page_request(cursor))
+        self.rows = result.items
         self.total = result.total
-        self.page_offset = result.offset
+        self.cursor = cursor
+        self.next_cursor = result.next_cursor
+        self.trail = trail or PageTrailV1()
         self.reviewed = ()
         self.query_one("#categorisation-bulk-changing", DataTable).display = False
         self.paint_tables()
@@ -264,17 +270,19 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
             self.filters = filters
             self.run_read(self._read_page)
         elif button_id == "categorisation-bulk-previous":
-            self._turn(self.page_offset - BULK_PAGE_SIZE)
+            turned = self.trail.back()
+            self._turn(None if turned is None else (turned[1], turned[0]))
         elif button_id == "categorisation-bulk-next":
-            self._turn(self.page_offset + BULK_PAGE_SIZE)
+            following = self.next_cursor
+            self._turn(None if following is None else (following, self.trail.forward(self.cursor, len(self.rows))))
         elif button_id == "categorisation-bulk-review":
             self.stage_from(self._stage)
 
-    def _turn(self, offset: int) -> None:
-        if offset < 0 or offset >= self.total:
+    def _turn(self, page: tuple[str | None, PageTrailV1] | None) -> None:
+        if page is None:
             self.status("tui.ledger.categorisation.page.none")
             return
-        self.run_read(lambda: self._read_page(offset))
+        self.run_read(lambda: self._read_page(*page))
 
     def _stage(self) -> StagedChangeV1:
         classification = BusinessClassification(
@@ -296,13 +304,13 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
         self.reviewed = reviewed
         self.paint_tables()
         self.query_one("#categorisation-bulk-changing", DataTable).display = True
-        offset = self.page_offset
+        cursor, trail = self.cursor, self.trail
 
         async def write() -> bool:
             projection = await self.bulk_door(request)
             self.show_outcome(lambda: bulk_result_text(projection))
             outcome = projection.result
-            await self._read_page(offset)
+            await self._read_page(cursor, trail)
             self.show_outcome(lambda: bulk_result_text(projection))
             return outcome is not None and outcome.applied > 0
 
@@ -331,7 +339,8 @@ class LedgerBulkClassifyScreen(CategorisationScreen):
         super().clear_private_view()
         self.rows = ()
         self.total = 0
-        self.page_offset = 0
+        self.cursor = self.next_cursor = None
+        self.trail = PageTrailV1()
         self.paint_tables()
 
 

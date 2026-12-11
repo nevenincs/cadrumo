@@ -41,6 +41,7 @@ from .....domain.calculations.registry.tests.authored_editions import filing_yea
 from .....domain.transactions.classification_effects import takes_expense_category
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .categorisation_fixtures import CATEGORISATION_PROFILE_ID, synthetic_id
+from .memory_pages import memory_page_window
 
 _YEAR = filing_year_envelope().horizon
 _STAMP = datetime(_YEAR, 3, 1, 9, tzinfo=UTC).isoformat()
@@ -150,12 +151,10 @@ class MemoryLedger:
             if (spec.status is None or self._status(transaction) is spec.status)
             and (spec.text is None or spec.text.lower() in transaction.description.lower())
         ]
-        window = (
-            rows[request.offset :] if request.limit is None else rows[request.offset : request.offset + request.limit]
-        )
+        start, end, following = memory_page_window(request, len(rows))
         return LedgerListProjection(
             profile_id=request.profile_id,
-            rows=tuple(
+            items=tuple(
                 LedgerTransactionReviewProjection(
                     transaction=row,
                     review_status=self._status(row),
@@ -170,12 +169,10 @@ class MemoryLedger:
                     classification_reason_words="",
                     classification_reason_words_language=None,
                 )
-                for row in window
+                for row in rows[start:end]
             ),
+            next_cursor=following,
             total=len(rows),
-            truncated=request.offset > 0 or (request.limit is not None and request.offset + request.limit < len(rows)),
-            offset=request.offset,
-            limit=request.limit,
             by_group=request.by_group,
         )
 

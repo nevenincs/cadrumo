@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -45,6 +45,12 @@ from ....application.ledger.actions_manual import link_manual_transaction_invoic
 from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ....application.operations.models import OperationRequest
+from ....application.operations.page_contract import (
+    PAGE_LIMIT_DEFAULT,
+    PAGE_LIMIT_MAX,
+    PageCursorRefusedError,
+    encode_page_cursor,
+)
 from ....application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
     RecordingEvents,
@@ -154,7 +160,7 @@ def _pages(
     cursor: str | None = None
     while True:
         page = _list(InvoiceListRequest(profile_id=_PROFILE, kind=kind, limit=limit, cursor=cursor), operation)
-        pages.append(page.invoices)
+        pages.append(page.items)
         if page.next_cursor is None:
             return pages
         cursor = page.next_cursor
@@ -181,7 +187,7 @@ def test_the_pages_hold_the_whole_list_newest_issue_date_first(
     invoices = _store(objects, range(1, 6))
     _linked_transfer(objects, invoices[1], "cobro-2")
     whole = {
-        snapshot.invoice_id: snapshot for snapshot in _list(InvoiceListRequest(profile_id=_PROFILE), operation).invoices
+        snapshot.invoice_id: snapshot for snapshot in _list(InvoiceListRequest(profile_id=_PROFILE), operation).items
     }
     assert len(whole) == 5
 
@@ -300,7 +306,7 @@ def test_a_page_executes_the_same_statements_whatever_is_stored(
     with _statements(objects._engine) as many:
         second = _list(request, operation)
 
-    assert len(first.invoices) == len(second.invoices) == 3
+    assert len(first.items) == len(second.items) == 3
     assert many == few
 
 
@@ -318,19 +324,78 @@ def test_a_longer_page_executes_no_more_statements_than_a_short_one(
     with _statements(objects._engine) as long:
         forty = _list(InvoiceListRequest(profile_id=_PROFILE, limit=40), operation)
 
-    assert len(two.invoices) == 2
+    assert len(two.items) == 2
     assert len(long) == len(short)
-    listed = {snapshot.invoice_id: snapshot.linked_payment for snapshot in forty.invoices}
+    listed = {snapshot.invoice_id: snapshot.linked_payment for snapshot in forty.items}
     assert {
         invoice_id: [movement.transaction_id for movement in payment.movements] if payment is not None else None
         for invoice_id, payment in listed.items()
     } == {invoice_id: [transfer] for invoice_id, transfer in transfers.items()}
 
 
-def test_a_cursor_needs_a_limit_and_names_an_issue_date_and_an_invoice() -> None:
-    with pytest.raises(ValidationError):
-        InvoiceListRequest(profile_id=_PROFILE, cursor=f"{_FIRST_DAY.isoformat()}:{'a' * 64}")
-    with pytest.raises(ValidationError):
-        InvoiceListRequest(profile_id=_PROFILE, limit=10, cursor="not-a-position")
+def test_a_request_naming_no_limit_reads_the_default_page_and_its_cursor_reaches_the_rest(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _store(objects, range(1, PAGE_LIMIT_DEFAULT + 8))
+
+    first = _list(InvoiceListRequest(profile_id=_PROFILE), operation)
+
+    assert len(first.items) == PAGE_LIMIT_DEFAULT
+    assert first.next_cursor is not None
+    rest = _list(InvoiceListRequest(profile_id=_PROFILE, cursor=first.next_cursor), operation)
+    assert rest.next_cursor is None
+    assert [snapshot.invoice_id for snapshot in (*first.items, *rest.items)] == [
+        invoice.invoice_id for invoice in reversed(stored)
+    ]
+
+
+def test_every_invoice_is_served_once_while_others_are_stored_between_pages(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _store(objects, range(10, 16))
+    arriving = [20, 1, 21]
+    served: list[str] = []
+    cursor: str | None = None
+    while True:
+        page = _list(InvoiceListRequest(profile_id=_PROFILE, limit=2, cursor=cursor), operation)
+        served.extend(snapshot.invoice_id for snapshot in page.items)
+        cursor = page.next_cursor
+        if cursor is None:
+            break
+        if arriving:
+            # Invoices newer and older than the rows served arrive while the listing is read.
+            number = arriving.pop(0)
+            _store(objects, range(number, number + 1))
+
+    assert not arriving
+    expected = [invoice.invoice_id for invoice in reversed(stored)]
+    assert served[: len(expected)] == expected
+    assert len(served) == len(set(served))
+
+
+def test_a_cursor_of_another_profile_or_listing_or_an_altered_one_is_refused(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _store(objects, range(1, 6))
+    own = _list(InvoiceListRequest(profile_id=_PROFILE, limit=2), operation).next_cursor
+    assert own is not None
+    position = (_FIRST_DAY.isoformat(), "a" * 64)
+    refused = (
+        encode_page_cursor(position, operation="ledger.list", profile_id=_PROFILE),
+        encode_page_cursor(position, operation=INVOICE_LIST_OPERATION_DEFINITION_ID, profile_id=uuid4()),
+        encode_page_cursor((7,), operation=INVOICE_LIST_OPERATION_DEFINITION_ID, profile_id=_PROFILE),
+        encode_page_cursor(
+            ("not-a-date", "a" * 64), operation=INVOICE_LIST_OPERATION_DEFINITION_ID, profile_id=_PROFILE
+        ),
+        own[:-1] + ("0" if own[-1] != "0" else "1"),
+    )
+    for cursor in refused:
+        with pytest.raises(PageCursorRefusedError):
+            _list(InvoiceListRequest(profile_id=_PROFILE, limit=2, cursor=cursor), operation)
+
+
+def test_a_limit_outside_the_page_bounds_is_refused() -> None:
     with pytest.raises(ValidationError):
         InvoiceListRequest(profile_id=_PROFILE, limit=0)
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, limit=PAGE_LIMIT_MAX + 1)

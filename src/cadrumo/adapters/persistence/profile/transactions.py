@@ -1004,13 +1004,19 @@ class TransactionCatalogueRepository:
 
     @translating_transaction_storage_failures
     def load_date_page(
-        self, start: date, end: date, *, descending: bool, offset: int, limit: int
+        self, start: date, end: date, *, descending: bool, after: tuple[date, str] | None, limit: int
     ) -> tuple[tuple[Transaction, ...], int] | None:
-        """Read one filing-date page through the index, decrypting only the rows of that page."""
+        """Read up to ``limit`` rows of a filing-date window after ``after``, and the window's row count.
+
+        The index names the page and only its rows are decrypted. ``None``
+        when a row read differs from what the index holds for it, so the
+        caller reads the catalogue instead of serving a page the index
+        misplaced.
+        """
         self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             selected, total = filing_date_page(
-                session, self._bucket_id, start, end, descending=descending, offset=offset, limit=limit
+                session, self._bucket_id, start, end, descending=descending, after=after, limit=limit
             )
         found = {
             row.transaction_id: row
@@ -1018,7 +1024,7 @@ class TransactionCatalogueRepository:
                 (identity for identity, _ in selected), read_context="ledger page"
             )
         }
-        if len(selected) != min(limit, max(0, total - offset)) or any(
+        if any(
             identity not in found or transaction_filing_date(found[identity]) != filing_date
             for identity, filing_date in selected
         ):

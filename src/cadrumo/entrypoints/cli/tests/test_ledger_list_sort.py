@@ -1,9 +1,8 @@
 """Real-behaviour sort-stability suite for ``aeat app ledger list`` (D5).
 
-Exercises the ledger-interface-contract D5 sort directly against the pure
-``_sort_results`` projection helper and end-to-end through
-``project_ledger_list`` over a real encrypted ``TransactionCatalogueRepository``
-(no CLI runner, no mocks). The load-bearing contract under test is: the sort is
+Exercises the ledger-interface-contract D5 sort through the canonical list
+query and ``project_ledger_list`` over a real encrypted
+``TransactionCatalogueRepository`` (no CLI runner, no mocks). The load-bearing contract under test is: the sort is
 stable, an optional missing key always sorts last under both orders, and
 equal-key rows fall back to the content-addressed ``transaction_id`` so the
 order is fixed across runs.
@@ -14,18 +13,15 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from uuid import UUID
 
 import pytest
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from ....application.ledger.list_operation import LedgerListProjection as LedgerListSnapshot
 from ....application.ledger.list_operation import ledger_list_row
 from ....application.ledger.list_query import (
     LedgerTransactionListQuery,
     query_ledger_transaction_list,
-    sort_ledger_results,
 )
 from ....application.ledger.models import ManualLedgerTransactionResult
 from ....application.review.filter import LedgerReviewFilterSpec
@@ -86,7 +82,33 @@ def _result(transaction: Transaction) -> ManualLedgerTransactionResult:
     )
 
 
-def test_sort_by_equal_key_falls_back_to_transaction_id_ascending() -> None:
+def _ordered(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    rows: tuple[ManualLedgerTransactionResult, ...],
+    *orders: tuple[LedgerSortField, LedgerSortOrder],
+) -> list[tuple[ManualLedgerTransactionResult, ...]]:
+    """Store ``rows`` in real encrypted storage and list them once per order through the canonical query."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="65853d4f-9e30-443f-9f91-b048ef4d292e") as profile:
+        TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
+            TransactionCatalogue.from_transactions([row.transaction for row in rows])
+        )
+        ports = compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=operation)
+        return [
+            query_ledger_transaction_list(
+                LedgerTransactionListQuery(
+                    spec=LedgerReviewFilterSpec.from_strings([]), sort_by=sort_by, sort_order=sort_order
+                ),
+                bucket_id=profile.bucket_id,
+                ports=ports,
+            ).results
+            for sort_by, sort_order in orders
+        ]
+
+
+def test_sort_by_equal_key_falls_back_to_transaction_id_ascending(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """Rows sharing an equal sort key keep a fixed transaction_id tie-break order.
 
     Three rows share an identical ``description`` sort key. Under both ascending
@@ -108,15 +130,20 @@ def test_sort_by_equal_key_falls_back_to_transaction_id_ascending() -> None:
     )
     ascending_tids = sorted(r.transaction.transaction_id for r in rows)
 
-    asc = sort_ledger_results(rows, sort_by=LedgerSortField.DESCRIPTION, sort_order=LedgerSortOrder.ASC)
-    desc = sort_ledger_results(rows, sort_by=LedgerSortField.DESCRIPTION, sort_order=LedgerSortOrder.DESC)
+    asc, desc = _ordered(
+        tmp_path,
+        authority_operation,
+        rows,
+        (LedgerSortField.DESCRIPTION, LedgerSortOrder.ASC),
+        (LedgerSortField.DESCRIPTION, LedgerSortOrder.DESC),
+    )
 
     # Equal primary key -> identical tie-break order under both directions.
     assert [r.transaction.transaction_id for r in asc] == ascending_tids
     assert [r.transaction.transaction_id for r in desc] == ascending_tids
 
 
-def test_sort_is_stable_and_orders_distinct_keys() -> None:
+def test_sort_is_stable_and_orders_distinct_keys(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> None:
     """Distinct keys order correctly and the sort is stable on the chosen axis."""
     high = _result(
         _transaction(
@@ -144,19 +171,24 @@ def test_sort_is_stable_and_orders_distinct_keys() -> None:
     )
     rows = (high, mid, low)
 
-    by_amount_asc = sort_ledger_results(rows, sort_by=LedgerSortField.AMOUNT, sort_order=LedgerSortOrder.ASC)
+    by_amount_asc, by_amount_desc, by_created_asc = _ordered(
+        tmp_path,
+        authority_operation,
+        rows,
+        (LedgerSortField.AMOUNT, LedgerSortOrder.ASC),
+        (LedgerSortField.AMOUNT, LedgerSortOrder.DESC),
+        (LedgerSortField.CREATED_AT, LedgerSortOrder.ASC),
+    )
     assert [r.transaction.raw.amount for r in by_amount_asc] == [
         Decimal("100.00"),
         Decimal("200.00"),
         Decimal("300.00"),
     ]
-    by_amount_desc = sort_ledger_results(rows, sort_by=LedgerSortField.AMOUNT, sort_order=LedgerSortOrder.DESC)
     assert [r.transaction.raw.amount for r in by_amount_desc] == [
         Decimal("300.00"),
         Decimal("200.00"),
         Decimal("100.00"),
     ]
-    by_created_asc = sort_ledger_results(rows, sort_by=LedgerSortField.CREATED_AT, sort_order=LedgerSortOrder.ASC)
     assert [r.transaction.created_at for r in by_created_asc] == [
         datetime(2024, 1, 1, tzinfo=UTC),
         datetime(2024, 2, 1, tzinfo=UTC),
@@ -164,7 +196,9 @@ def test_sort_is_stable_and_orders_distinct_keys() -> None:
     ]
 
 
-def test_optional_sort_key_sorts_last_under_both_orders() -> None:
+def test_optional_sort_key_sorts_last_under_both_orders(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A row with a missing optional value_date sorts last in both orders."""
     with_key_early = _result(
         _transaction(
@@ -195,8 +229,13 @@ def test_optional_sort_key_sorts_last_under_both_orders() -> None:
     )
     rows = (missing, with_key_late, with_key_early)
 
-    asc = sort_ledger_results(rows, sort_by=LedgerSortField.VALUE_DATE, sort_order=LedgerSortOrder.ASC)
-    desc = sort_ledger_results(rows, sort_by=LedgerSortField.VALUE_DATE, sort_order=LedgerSortOrder.DESC)
+    asc, desc = _ordered(
+        tmp_path,
+        authority_operation,
+        rows,
+        (LedgerSortField.VALUE_DATE, LedgerSortOrder.ASC),
+        (LedgerSortField.VALUE_DATE, LedgerSortOrder.DESC),
+    )
 
     # Missing key trails in BOTH orders.
     assert asc[-1].transaction.raw.value_date is None
@@ -241,16 +280,13 @@ def test_project_ledger_list_renders_canonical_sort_from_real_encrypted_reposito
             bucket_id=profile.bucket_id,
             ports=ports,
         )
-        snapshot = LedgerListSnapshot(
-            profile_id=UUID(profile.bucket_id),
-            rows=tuple(ledger_list_row(item.transaction) for item in canonical_page.results),
+        projection = project_ledger_list(
+            tuple(ledger_list_row(item.transaction) for item in canonical_page.results),
+            bucket_id=profile.bucket_id,
             total=canonical_page.total,
-            truncated=canonical_page.truncated,
-            offset=0,
-            limit=None,
             by_group=False,
+            next_cursor=None,
         )
-        projection = project_ledger_list(snapshot)
 
     # D2: projection.rows are typed LedgerListRowPayload objects, not bare dicts.
     # The display projection normalises the magnitude (no forced trailing cents),
@@ -296,15 +332,11 @@ def test_project_ledger_list_renders_imported_terminal_controls_inert(
             ports=ports,
         )
         projection = project_ledger_list(
-            LedgerListSnapshot(
-                profile_id=UUID(profile.bucket_id),
-                rows=tuple(ledger_list_row(item.transaction) for item in canonical_page.results),
-                total=canonical_page.total,
-                truncated=canonical_page.truncated,
-                offset=0,
-                limit=None,
-                by_group=False,
-            ),
+            tuple(ledger_list_row(item.transaction) for item in canonical_page.results),
+            bucket_id=profile.bucket_id,
+            total=canonical_page.total,
+            by_group=False,
+            next_cursor=None,
         )
 
     rendered = render_command_output(format_name="text", payload=None, lines=projection.lines)

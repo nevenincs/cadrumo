@@ -105,7 +105,7 @@ def test_a_store_held_as_one_document_becomes_rows_holding_the_same_invoices(tmp
         assert list(loaded.invoices) == list(original.invoices)
         assert not _stored(profile, _DOCUMENT_KEY)
         assert all(_stored(profile, invoice_object_key(invoice_id)) for invoice_id in original.invoices)
-        assert first.invoice_ids_citing(_MOVEMENT_A) == (linked.invoice_id,)
+        assert first.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A] == (linked.invoice_id,)
         assert first.invoice_ids_with_prefix(linked.invoice_id[:12]) == (linked.invoice_id,)
 
         again = InvoiceCatalogueRepository()
@@ -130,11 +130,11 @@ def test_adding_many_invoices_executes_the_same_statements_as_adding_a_few(tmp_p
             )
 
         assert many == few
-        assert len(repo.invoice_ids_citing(_MOVEMENT_A)) == 3
-        assert len(repo.invoice_ids_citing(_MOVEMENT_B)) == 200
+        assert len(repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A]) == 3
+        assert len(repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B]) == 200
         repo.save(_catalogue(*(_invoice(number) for number in range(1, 205))))
-        assert repo.invoice_ids_citing(_MOVEMENT_A) == ()
-        assert repo.invoice_ids_citing(_MOVEMENT_B) == ()
+        assert repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A] == ()
+        assert repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B] == ()
 
 
 def test_adding_one_invoice_executes_the_same_statements_whatever_is_stored(tmp_path: Path) -> None:
@@ -201,15 +201,18 @@ def test_the_invoices_citing_a_movement_follow_every_write_and_removal(tmp_path:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
         repo.save(_catalogue(first, second, _invoice(3)))
-        assert set(repo.invoice_ids_citing(_MOVEMENT_A)) == {first.invoice_id, second.invoice_id}
-        assert repo.invoice_ids_citing(_MOVEMENT_B) == (second.invoice_id,)
+        assert set(repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A]) == {
+            first.invoice_id,
+            second.invoice_id,
+        }
+        assert repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B] == (second.invoice_id,)
 
         opened = repo.load_by_ids((second.invoice_id,)).invoices[second.invoice_id]
         unlinked = opened.model_copy(update={"linked_transaction_ids": (_MOVEMENT_B,)})
         profile.repository.apply_batch(repo.guarded_row_writes((opened,), (unlinked,)))
-        assert repo.invoice_ids_citing(_MOVEMENT_A) == (first.invoice_id,)
+        assert repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A] == (first.invoice_id,)
 
         repo.remove_with_secure_object_writes(repo.load_by_ids((first.invoice_id,)).invoices[first.invoice_id], ())
-        assert repo.invoice_ids_citing(_MOVEMENT_A) == ()
-        assert repo.invoice_ids_citing(_MOVEMENT_B) == (second.invoice_id,)
+        assert repo.invoice_ids_citing_transactions((_MOVEMENT_A,))[_MOVEMENT_A] == ()
+        assert repo.invoice_ids_citing_transactions((_MOVEMENT_B,))[_MOVEMENT_B] == (second.invoice_id,)
         assert set(repo.load().invoices) == {second.invoice_id, _invoice(3).invoice_id}

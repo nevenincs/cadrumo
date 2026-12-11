@@ -35,6 +35,7 @@ import {
   rowsById,
   type LedgerReadFailure,
 } from "../../../shell/ledgerWindow";
+import { readLedgerAllPages } from "../useLedgerPages";
 import { useStrings, type Translate } from "../../../shell/strings";
 import type { SealedProgress, SealedRead } from "../useSealedMovements";
 import type { Finding, WritePause } from "../WritePause";
@@ -127,12 +128,8 @@ function stepName(
 async function readInvoices(
   port: LedgerPort,
 ): Promise<CatalogueInvoiceSnapshot[] | null> {
-  try {
-    const listed = readAnswer(await port.submit("ledger.invoice.list", {}));
-    return listed.kind === "answer" ? listed.result.invoices : null;
-  } catch {
-    return null;
-  }
+  const listed = await readLedgerAllPages(port, "ledger.invoice.list", {});
+  return listed.kind === "answer" ? listed.result : null;
 }
 
 /** Reads the rows of `ids` not in `rows` one by one, as the movements

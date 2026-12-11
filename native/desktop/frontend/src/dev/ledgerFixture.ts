@@ -769,7 +769,8 @@ export function ledgerFixture(options: Options): LedgerPort {
     "ledger.invoice.list": (request) => ({
       profile_id: LEDGER_FIXTURE_PROFILE_ID,
       kind: (request.kind as string | null | undefined) ?? null,
-      invoices: ledger.invoices
+      next_cursor: null,
+      items: ledger.invoices
         .filter((invoice: CatalogueInvoiceSnapshot) =>
           request.kind ? invoice.kind === request.kind : true,
         )
@@ -784,7 +785,6 @@ export function ledgerFixture(options: Options): LedgerPort {
             ledger.movements.map((movement) => movement.transaction),
           ),
         })) as unknown as JsonValue,
-      next_cursor: null,
     }),
     "ledger.status": status,
     "ledger.preflight": preflight,

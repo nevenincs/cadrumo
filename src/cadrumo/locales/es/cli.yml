@@ -4352,15 +4352,11 @@ cli:
         importación, dirección (ingreso/gasto), cuenta (el id de una cuenta bancaria
         propia, p. ej. account=acc-01) o texto. Para filtrar por etiqueta de grupo
         usa la opción --group.
-      footer_truncated: Mostrando filas {start}-{end} de {total} (desplazamiento {offset}).
-        Usa --offset/--limit para paginar.
       group_filter_help: Mostrar solo las filas de esta etiqueta de grupo.
       header: MOVIMIENTOS DE TUS REGISTROS
       help: Listar movimientos de tus registros en el perfil activo
       hide_llm_rejected_help: Oculta las filas cuya sugerencia del modelo más reciente
         fue rechazada (una fila revisada y descartada sale de la cola pendiente).
-      limit_help: 'Número máximo de filas a mostrar (por defecto: todas).'
-      offset_help: 'Omitir este número de filas antes de listar (por defecto: 0).'
       sort_by_help: Ordena las filas listadas por este campo (`date`, `amount`, `description`,
         `created_at`, `modified_at`, ...).
       sort_order_help: 'Orden: `asc` (ascendente) o `desc` (descendente).'

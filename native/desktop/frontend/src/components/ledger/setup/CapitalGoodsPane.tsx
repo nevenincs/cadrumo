@@ -121,7 +121,7 @@ export function CapitalGoodsPane({ port, reader, locale, rows }: SetupProps) {
   const purchases = useMemo(() => {
     const used = new Set(declared?.map((good) => good.acquisition_ledger_id));
     const pool: readonly LedgerTransactionReviewProjection[] =
-      acquired === null ? (rows ?? []) : (yearResult?.rows ?? []);
+      acquired === null ? (rows ?? []) : (yearResult?.items ?? []);
     return pool
       .map((row) => row.transaction)
       .filter(
@@ -384,7 +384,7 @@ export function CapitalGoodsPane({ port, reader, locale, rows }: SetupProps) {
             <EditorField
               label={t("desktop.ledger.capital.movement")}
               hint={
-                yearResult?.truncated
+                yearResult != null && yearResult.next_cursor !== null
                   ? t("desktop.ledger.capital.movement_cut", {
                       count: LEDGER_PAGE_SIZE,
                     })

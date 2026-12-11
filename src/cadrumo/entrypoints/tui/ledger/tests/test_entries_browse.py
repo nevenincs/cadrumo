@@ -28,7 +28,6 @@ from ..entries_browse_model import BROWSE_PAGE_SIZE, LedgerBrowseStateV1
 from ..entries_common import entry_label, joined
 from ..entries_trace import LedgerEntryTraceScreen
 from .entries_door_fixtures import (
-    ENTRIES_PROFILE_ID,
     ENTRIES_REFUSAL_KEY,
     MemoryEntriesLedger,
     entries_controller,
@@ -89,7 +88,7 @@ async def test_a_thousand_entries_show_one_page_and_page_forward_and_back() -> N
         async with WorkspaceHostApp(screen).run_test(size=(120, 40)) as pilot:
             await settle(pilot)
             assert screen.page is not None
-            assert len(screen.page.rows) == BROWSE_PAGE_SIZE
+            assert len(screen.page.items) == BROWSE_PAGE_SIZE
             assert _keys(screen) == [entry_id(index) for index in range(BROWSE_PAGE_SIZE)]
             assert _text(screen, "#entries-browse-window") == tr(
                 "tui.ledger.entry_tools.browse.window", first=1, last=200, total=1000
@@ -103,23 +102,23 @@ async def test_a_thousand_entries_show_one_page_and_page_forward_and_back() -> N
             assert _keys(screen)[0] == entry_id(0)
 
     requests = _list_requests(ledger)
-    assert [request.offset for request in requests] == [0, 200, 0]
+    assert [request.cursor is None for request in requests] == [True, False, True]
     assert all(request.limit == BROWSE_PAGE_SIZE for request in requests)
 
 
 @pytest.mark.asyncio
 async def test_the_last_page_holds_the_remainder_and_offers_no_next_page() -> None:
     ledger = MemoryEntriesLedger.with_entries(1000)
-    screen = _screen(
-        ledger,
-        LedgerBrowseStateV1(
-            request=LedgerListRequest(profile_id=ENTRIES_PROFILE_ID, limit=BROWSE_PAGE_SIZE, offset=800)
-        ),
-    )
+    screen = _screen(ledger)
     with override_settings(cadrumo_output_language="en"):
         async with WorkspaceHostApp(screen).run_test(size=(120, 40)) as pilot:
             await settle(pilot)
+            for _ in range(4):
+                await _press(pilot, screen, "entries-browse-next")
             assert _keys(screen)[-1] == entry_id(999)
+            assert _text(screen, "#entries-browse-window") == tr(
+                "tui.ledger.entry_tools.browse.window", first=801, last=1000, total=1000
+            )
             assert screen.query_one("#entries-browse-next", Button).disabled
             assert not screen.query_one("#entries-browse-previous", Button).disabled
 
@@ -148,7 +147,7 @@ async def test_archive_is_confirmed_by_name_and_the_selection_survives_the_rerea
             assert screen.selected_id == entry_id(5)
             screen.query_one("#entries-browse-reason", Input).value = "duplicate import"
             await _press(pilot, screen, "entries-browse-archive")
-            row = screen.page.rows[5] if screen.page is not None else None
+            row = screen.page.items[5] if screen.page is not None else None
             assert row is not None
             message = await _answer(pilot, accept=True)
             assert message == joined(
@@ -165,7 +164,7 @@ async def test_archive_is_confirmed_by_name_and_the_selection_survives_the_rerea
             table = cast("DataTable[str]", screen.query_one("#entries-browse", DataTable))
             assert table.ordered_rows[table.cursor_row].key.value == entry_id(5)
             assert screen.page is not None
-            assert screen.page.rows[5].transaction.lifecycle_state == "ARCHIVED"
+            assert screen.page.items[5].transaction.lifecycle_state == "ARCHIVED"
             assert len(_list_requests(ledger)) == 2
 
 
@@ -200,7 +199,7 @@ async def test_restore_and_exclude_submit_through_their_own_operations() -> None
             await _press(pilot, screen, "entries-browse-exclude")
             await _answer(pilot, accept=True)
             assert screen.page is not None
-            assert screen.page.rows[0].transaction.business_classification == "REVIEWED_EXCLUDED"
+            assert screen.page.items[0].transaction.business_classification == "REVIEWED_EXCLUDED"
     assert [name for name, _ in ledger.requests if name not in {"list", "options"}] == [
         "ledger.stash",
         "ledger.restore",
@@ -223,7 +222,7 @@ async def test_a_lifecycle_validation_refusal_is_shown_and_writes_nothing() -> N
             assert tr("tui.ledger.entry_tools.browse.refused") in refusal
             assert "entry is cited by a filed declaration" in refusal
             assert screen.page is not None
-            assert screen.page.rows[0].transaction.lifecycle_state == "ACTIVE"
+            assert screen.page.items[0].transaction.lifecycle_state == "ACTIVE"
             assert not screen.busy
 
 
@@ -248,7 +247,7 @@ async def test_removal_is_previewed_by_a_dry_run_before_the_confirmed_run() -> N
             await settle(pilot)
             await _choose(pilot, screen, 2)
             assert screen.page is not None
-            label = entry_label(screen.page.rows[2].transaction)
+            label = entry_label(screen.page.items[2].transaction)
             await _press(pilot, screen, "entries-browse-remove")
             message = await _answer(pilot, accept=True)
             assert tr("tui.ledger.entry_tools.browse.remove_consequence", entry=label) in message
@@ -288,7 +287,7 @@ async def test_merge_submits_every_marked_entry_and_chooses_the_merged_one() -> 
                 await _press(pilot, screen, "entries-browse-mark")
             assert set(screen.marked) == {entry_id(1), entry_id(3)}
             assert screen.page is not None
-            labels = [entry_label(screen.page.rows[row].transaction) for row in (1, 3)]
+            labels = [entry_label(screen.page.items[row].transaction) for row in (1, 3)]
             await _press(pilot, screen, "entries-browse-merge")
             message = await _answer(pilot, accept=True)
             assert all(label in message for label in labels)
@@ -328,7 +327,7 @@ async def test_the_filters_build_the_operations_own_request() -> None:
     assert applied.sort_by is LedgerSortField.AMOUNT
     assert applied.sort_order is LedgerSortOrder.DESC
     assert applied.exclude_llm_rejected
-    assert applied.offset == 0
+    assert applied.cursor is None
 
 
 @pytest.mark.asyncio

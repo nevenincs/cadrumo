@@ -221,7 +221,7 @@ def _payment(invoice_id: str, operation: PinnedAuthorityOperation) -> InvoiceLin
     assert isinstance(listed, InvoiceListResult)
     assert isinstance(viewed, InvoiceViewResult)
     assert isinstance(viewed.outcome, InvoiceViewSuccess)
-    (found,) = (invoice for invoice in listed.invoices if invoice.invoice_id == invoice_id)
+    (found,) = (invoice for invoice in listed.items if invoice.invoice_id == invoice_id)
     assert found.linked_payment is not None
     assert viewed.outcome.invoice.linked_payment == found.linked_payment
     return found.linked_payment

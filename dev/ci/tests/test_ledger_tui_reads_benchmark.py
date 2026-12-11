@@ -481,7 +481,7 @@ def _rows(projection: BaseModel, name: str) -> tuple[object, ...]:
 
 def _unfiltered_page(world: LedgerTuiWorld, projection: BaseModel) -> None:
     _owned(world, projection)
-    assert len(_rows(projection, "rows")) == _PAGE_SIZE
+    assert len(_rows(projection, "items")) == _PAGE_SIZE
     assert _attribute(projection, "total") == _TOTAL_TRANSACTIONS + 1
 
 
@@ -490,7 +490,7 @@ def _period_page(world: LedgerTuiWorld, projection: BaseModel) -> None:
     total = _attribute(projection, "total")
     assert isinstance(total, int)
     assert _PAGE_SIZE < total < _TRANSACTIONS_PER_YEAR
-    assert len(_rows(projection, "rows")) == _PAGE_SIZE
+    assert len(_rows(projection, "items")) == _PAGE_SIZE
 
 
 def _single_entry(world: LedgerTuiWorld, projection: BaseModel) -> None:
@@ -619,8 +619,8 @@ READ_CASES: Final[tuple[ReadCase, ...]] = (
     ReadCase(
         "ledger.invoice.list",
         "ledger.invoice.list",
-        lambda w: InvoiceListRequest(profile_id=w.profile_id),
-        _listed("invoices", _INVOICES),
+        lambda w: InvoiceListRequest(profile_id=w.profile_id, limit=_PAGE_SIZE),
+        _listed("items", min(_INVOICES, _PAGE_SIZE)),
         InvoiceListProjection,
     ),
     ReadCase(

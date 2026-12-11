@@ -642,8 +642,8 @@ def _control_cli(*, executable: Path, authority_root: Path, storage_root: Path, 
 
 def _assert_reopened_ledger(cli: InstalledCli, ingested: IngestedLedgerEvidence) -> int:
     """Prove the next process can read every persisted transaction identity."""
-    listed = command_result(cli.run(("app", "ledger", "list")))
-    rows = listed.get("rows")
+    listed = command_result(cli.run(("app", "ledger", "list", "--all")))
+    rows = listed.get("items")
     if not isinstance(rows, list):
         raise JourneyError("ledger list returned no transaction collection")
     actual_ids = {str(row.get("transaction_id")) for row in rows if isinstance(row, dict)}
@@ -1011,8 +1011,8 @@ def _run_cli_journey_served(
     ingested = ingest_income_fixture(cli, year=year)
     # A new child process reads the store after all ingestion; no in-memory
     # object crosses this boundary.
-    listed = command_result(cli.run(("app", "ledger", "list")))
-    rows = listed.get("rows")
+    listed = command_result(cli.run(("app", "ledger", "list", "--all")))
+    rows = listed.get("items")
     if not isinstance(rows, list):
         raise JourneyError("ledger list returned no transaction collection")
     if {str(row.get("transaction_id")) for row in rows if isinstance(row, dict)} != set(ingested.transaction_ids):

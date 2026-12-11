@@ -20,7 +20,6 @@ import { RightPanel, type RightPanelMode } from "./RightPanel";
 import { SelectionInspector } from "./SelectionInspector";
 import { SplitDialog } from "./SplitDialog";
 import { useLedgerAllPages } from "../useLedgerPages";
-import { useLedgerRead } from "./useInspectorReads";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
 /**
@@ -141,7 +140,7 @@ export function LedgerInspector({
     `evidence:${generation}`,
     one !== null,
   );
-  const invoices = useLedgerRead(
+  const invoices = useLedgerAllPages(
     port,
     "ledger.invoice.list",
     {},

@@ -2993,6 +2993,7 @@ desktop:
         image: Kép
         pdf: PDF
       more_records: További bizonylatok megjelenítése
+      more_to_review: További áttekintendő dokumentumok megjelenítése
       no_default: Nincs alapértelmezés
       no_movement: Egyik tétel sem egyenlíti ki
       no_movement_to_attach: Nincs tétele, amelyhez csatolni lehetne.
@@ -9733,6 +9734,13 @@ operation:
 
                   Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
                   RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő számlákat olvashatod. Hagyd el, ha a legújabb számlától
+                  szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány számlát adjon vissza, 1 és 500 között. Ha
+                  nem adod meg, 50 számlát kapsz.
         match:
           description: Javasolja, melyik számla melyik tételhez tartozik.
           name: Számlakapcsolások javaslata
@@ -9984,6 +9992,13 @@ operation:
                 katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
                 a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
                 a betöltő oldali ellenőrzések szinkronban maradjanak.'
+            PageCursor:
+              summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                következő tételeket olvashatod. Hagyd el, ha a lista első tételétől
+                szeretnéd kezdeni.
+            PageLimit:
+              summary: Legfeljebb hány tételt adjon vissza, 1 és 500 között. Ha nem
+                adod meg, 50 tételt kapsz.
       llm-diagnostics:
         description: Megmutatja, hogyan használták a nyelvi modelleket adott napok
           között.

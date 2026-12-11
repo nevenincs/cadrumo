@@ -10,6 +10,8 @@ import type {
   LedgerCheckIssueProjection,
   LedgerReviewStatus,
   LedgerTransactionProjection,
+  PageCursor,
+  PageLimit,
   PublicPeriod,
 } from "./ledgerInvoiceContract";
 
@@ -103,15 +105,14 @@ export type LedgerLinkedInvoiceClassificationProjection = {
 };
 
 /**
- * Canonical selected rows and truthful paging facts captured in custody.
+ * One page of the selected rows, in the listing's order, and how many rows the
+ * selection holds.
  */
 export type LedgerListProjection = {
+  items: LedgerTransactionReviewProjection[];
+  next_cursor: PageCursor | null;
   profile_id: string;
-  rows: LedgerTransactionReviewProjection[];
   total: number;
-  truncated: boolean;
-  offset: number;
-  limit: number | null;
   by_group: boolean;
 };
 
@@ -123,8 +124,8 @@ export type LedgerListRequest = {
   filters?: string[];
   group?: string | null;
   by_group?: boolean;
-  limit?: number | null;
-  offset?: number;
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
   sort_by?: LedgerSortField | null;
   sort_order?: LedgerSortOrder;
   exclude_llm_rejected?: boolean;

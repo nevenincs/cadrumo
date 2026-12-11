@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 import pytest
 
-from cadrumo_client.commands.page_batches import PageCursorRepeatedError, page_items, pages
+from cadrumo_client.commands.page_batches import PageCursorRepeatedError, awaited_page_items, page_items, pages
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -46,3 +47,25 @@ def test_a_repeated_cursor_stops_the_reading() -> None:
 
     with pytest.raises(PageCursorRepeatedError):
         list(pages(fetch))
+
+
+def test_an_awaited_read_serves_every_row_once_in_order() -> None:
+    asked: list[str | None] = []
+    rows = tuple(range(11))
+
+    async def fetch(cursor: str | None) -> _Page:
+        asked.append(cursor)
+        start = 0 if cursor is None else int(cursor)
+        end = start + 4
+        return _Page(items=rows[start:end], next_cursor=str(end) if end < len(rows) else None)
+
+    assert asyncio.run(awaited_page_items(fetch)) == rows
+    assert asked == [None, "4", "8"]
+
+
+def test_an_awaited_read_stops_at_a_repeated_cursor() -> None:
+    async def fetch(cursor: str | None) -> _Page:
+        return _Page(items=(1,), next_cursor="same")
+
+    with pytest.raises(PageCursorRepeatedError):
+        asyncio.run(awaited_page_items(fetch))

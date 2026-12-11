@@ -41,9 +41,9 @@ def test_cli_readback_uses_fresh_stdin_proof_and_preserves_provenance(refused: b
             if refused:
                 raise InstalledCliError("synthetic fresh-proof refusal")
             if command == "ledger.list":
-                result = {"rows": []}
+                result = {"items": []}
             elif command == "ledger.invoice.list":
-                result = {"rows": [{"invoice_number": case.target_key, "invoice_id": "synthetic-invoice"}]}
+                result = {"items": [{"invoice_number": case.target_key, "invoice_id": "synthetic-invoice"}]}
             else:
                 assert command == "ledger.invoice.view"
                 result = {"source_filename": case.filename, "source_row_index": case.locator, "kind": case.invoice_kind}

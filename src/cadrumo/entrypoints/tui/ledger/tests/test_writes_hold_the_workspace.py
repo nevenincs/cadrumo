@@ -574,7 +574,7 @@ def _entry_removal(gate: Gate, _tmp_path: Path) -> _Flow:
 
     def saved(_pilot: Pilot[None], _shown: LedgerWorkspaceScreen) -> None:
         assert body.page is not None
-        assert entry_id(2) not in {row.transaction.transaction_id for row in body.page.rows}
+        assert entry_id(2) not in {row.transaction.transaction_id for row in body.page.items}
 
     return _Flow(body, submit, saved)
 

@@ -208,16 +208,14 @@ class CatalogueInvoiceDocumentAttachPayload(OutputSchema):
 class CatalogueInvoiceListResult(OutputSchema):
     """JSON envelope for ``aeat app ledger invoice list``.
 
-    Each row is a
-    :class:`CatalogueInvoiceRecordPayload`
-    projected from the
-    active bucket's :class:`InvoiceCatalogue`; ``kind``
-    filtering stays in the CLI query before this envelope is validated.
+    ``items`` holds a :class:`CatalogueInvoiceRecordPayload` for each invoice
+    read from the active bucket, newest issue date first; ``next_cursor``
+    continues after them and is ``None`` after the last invoice.
     """
 
     bucket_id: BucketId
-    rows: list[CatalogueInvoiceRecordPayload]
-    count: NonNegativeInt
+    items: list[CatalogueInvoiceRecordPayload]
+    next_cursor: str | None
 
 
 class BulkInvoiceImportRowFailurePayload(OutputSchema):

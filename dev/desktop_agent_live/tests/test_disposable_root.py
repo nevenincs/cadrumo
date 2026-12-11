@@ -189,7 +189,7 @@ def test_the_seed_carries_the_password_on_standard_input_only(tmp_path: Path) ->
         calls.append((arguments, secret))
         if "import" in arguments:
             return 0, {"status": "success", "result": {}}
-        return 0, {"status": "success", "result": {"total": 5, "rows": [{}] * 5}}
+        return 0, {"status": "success", "result": {"total": 5, "items": [{}] * 5}}
 
     csv_path = tmp_path / "seed.csv"
     assert seed_ledger(run, csv_path, password) == 5
@@ -207,7 +207,7 @@ def test_the_seed_refuses_a_ledger_with_too_few_rows_without_naming_the_password
     def run(*arguments: str, secret: dict[str, str] | None = None) -> tuple[int, dict[str, Any]]:
         if "import" in arguments:
             return 0, {"status": "warning", "result": {}}
-        return 0, {"status": "success", "result": {"total": MINIMUM_SEEDED_ROWS - 1, "rows": [{}, {}]}}
+        return 0, {"status": "success", "result": {"total": MINIMUM_SEEDED_ROWS - 1, "items": [{}, {}]}}
 
     with pytest.raises(AcceptanceError, match=f"holds {MINIMUM_SEEDED_ROWS - 1} movements") as refused:
         seed_ledger(run, Path("seed.csv"), password)
@@ -226,9 +226,9 @@ def test_a_refused_import_names_its_code_and_not_the_password() -> None:
 
 
 def test_the_row_count_reads_the_total_before_the_shown_rows() -> None:
-    assert seeded_rows({"result": {"total": 7, "rows": [{}]}}) == 7
-    assert seeded_rows({"result": {"rows": [{}, {}, {}]}}) == 3
-    assert seeded_rows({"result": {"total": True, "rows": [{}]}}) == 1
+    assert seeded_rows({"result": {"total": 7, "items": [{}]}}) == 7
+    assert seeded_rows({"result": {"items": [{}, {}, {}]}}) == 3
+    assert seeded_rows({"result": {"total": True, "items": [{}]}}) == 1
     assert seeded_rows({"result": None}) == 0
     assert seeded_rows({}) == 0
 

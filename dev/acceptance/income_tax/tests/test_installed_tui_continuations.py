@@ -70,13 +70,13 @@ class _PublicReadbackCli:
 
     def run(self, args: tuple[str, ...]) -> dict[str, object]:
         self.calls.append(args)
-        if args == ("app", "ledger", "list"):
-            return {"result": {"rows": [{"transaction_id": str(index)} for index in range(8)]}}
-        if args == ("app", "ledger", "invoice", "list"):
+        if args == ("app", "ledger", "list", "--all"):
+            return {"result": {"items": [{"transaction_id": str(index)} for index in range(8)]}}
+        if args == ("app", "ledger", "invoice", "list", "--all"):
             return {
                 "result": {
-                    "count": 8,
-                    "rows": [{"linked_transaction_ids": [str(index)]} for index in range(8)],
+                    "items": [{"linked_transaction_ids": [str(index)]} for index in range(8)],
+                    "next_cursor": None,
                 }
             }
         return {"result": {"work_units": self.work_units}}
@@ -116,8 +116,8 @@ def test_cli_readback_uses_public_ledger_and_work_list_collections() -> None:
     state = cli_public_readback(cast("InstalledCli", cli), generation=_GENERATION, year=_year())
 
     assert cli.calls == [
-        ("app", "ledger", "list"),
-        ("app", "ledger", "invoice", "list"),
+        ("app", "ledger", "list", "--all"),
+        ("app", "ledger", "invoice", "list", "--all"),
         ("app", "modelo", "work", "list"),
     ]
     assert state.transactions == state.invoices == state.links == 8

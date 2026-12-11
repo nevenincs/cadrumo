@@ -283,7 +283,7 @@ async def test_a_thousand_entries_are_read_one_page_at_a_time() -> None:
             assert text(screen, "#ledger-flow-status") == tr("tui.ledger.categorisation.page.none")
             for _ in range(4):
                 await press(pilot, screen, "categorisation-bulk-next")
-            assert selection.requests[-1].offset == 4 * BULK_PAGE_SIZE
+            assert selection.requests[-1].cursor is not None
             assert keys(screen, "#categorisation-bulk-entries")[0] == synthetic_id(4 * BULK_PAGE_SIZE + 1)
             assert text(screen, "#categorisation-bulk-page") == tr(
                 "tui.ledger.categorisation.page.window", first=801, last=1000, total=1000
@@ -291,5 +291,5 @@ async def test_a_thousand_entries_are_read_one_page_at_a_time() -> None:
             await press(pilot, screen, "categorisation-bulk-next")
             assert text(screen, "#ledger-flow-status") == tr("tui.ledger.categorisation.page.none")
             await press(pilot, screen, "categorisation-bulk-previous")
-            assert selection.requests[-1].offset == 3 * BULK_PAGE_SIZE
+            assert keys(screen, "#categorisation-bulk-entries")[0] == synthetic_id(3 * BULK_PAGE_SIZE + 1)
             assert len(screen.rows) == BULK_PAGE_SIZE

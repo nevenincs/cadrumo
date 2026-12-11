@@ -537,13 +537,14 @@ def assert_invoice_list_outcome(ctx: ExecutorOutcome) -> None:
     assert inventory.profile_id == ctx.profile_id
     assert inventory.kind is None
     assert ctx.invoice_catalogue_before is not None
-    assert tuple(inventory.invoices) == tuple(
+    assert tuple(inventory.items) == tuple(
         CatalogueInvoiceSnapshot.from_invoice(
             invoice, documents=_stored_documents(ctx), transactions=_stored_movements(ctx)
         )
         for invoice in ctx.invoice_catalogue_before.values()
     )
-    assert len(inventory.invoices) == 1
+    assert len(inventory.items) == 1
+    assert inventory.next_cursor is None
     assert_invoice_catalogue_unchanged(ctx)
 
 
@@ -757,15 +758,14 @@ def assert_ledger_list_outcome(ctx: ExecutorOutcome) -> None:
     assert isinstance(selection, LedgerListProjection)
     assert selection.profile_id == ctx.profile_id
     assert selection.total == 3
-    assert selection.truncated is True
-    assert selection.offset == ctx.payload.offset == 1
-    assert selection.limit == ctx.payload.limit == 2
+    assert ctx.payload.limit == 2
+    assert selection.next_cursor is not None
     assert selection.by_group is False
-    assert [row.transaction.description for row in selection.rows] == [
+    assert [row.transaction.description for row in selection.items] == [
+        "ledger list page A",
         "ledger list page B",
-        "ledger list page C",
     ]
-    assert all(row.group_label == LEDGER_LIST_PRIVATE_FILTER_SENTINEL for row in selection.rows)
+    assert all(row.group_label == LEDGER_LIST_PRIVATE_FILTER_SENTINEL for row in selection.items)
     materialization = asyncio.run(
         ctx.driver.services.observation.reader.read_observation(
             ctx.submitted.receipt.operation_id,

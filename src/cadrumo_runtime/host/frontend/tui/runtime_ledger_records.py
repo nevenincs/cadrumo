@@ -62,6 +62,7 @@ from cadrumo.application.ledger.view_operation import (
     LedgerViewRequest,
 )
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
+from cadrumo.application.operations.page_contract import PAGE_LIMIT_MAX
 from cadrumo.application.operator_actions.catalogue import lookup_action
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import output_language
@@ -74,6 +75,7 @@ from cadrumo.entrypoints.tui.ledger.models import (
     LedgerLinkSubmitterV1,
     LedgerRecordDoorsV1,
 )
+from cadrumo_client.commands.page_batches import awaited_page_items
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.transport.frontend_client import FrontendClient
 
@@ -148,8 +150,11 @@ class RuntimeLedgerRecordDoorsV1:
         return self._session.profile_id
 
     async def invoices(self) -> tuple[CatalogueInvoiceSnapshot, ...]:
-        """List the whole invoice catalogue through ``ledger.invoice.list``."""
-        request = InvoiceListRequest(profile_id=self.profile_id)
+        """Read every invoice, newest issue date first, following the pages of ``ledger.invoice.list``."""
+        return await awaited_page_items(self._invoice_page)
+
+    async def _invoice_page(self, cursor: str | None) -> InvoiceListProjection:
+        request = InvoiceListRequest(profile_id=self.profile_id, limit=PAGE_LIMIT_MAX, cursor=cursor)
 
         def settle(
             result: InvoiceListProjection,
@@ -161,11 +166,11 @@ class RuntimeLedgerRecordDoorsV1:
                 _succeeded(condition, terminal, OperationEffect.NONE)
                 and result.profile_id == request.profile_id
                 and result.kind is request.kind
+                and len(result.items) <= request.limit
             ):
                 raise _invalid()
 
-        result = await self._run(request, INVOICE_LIST_OPERATION_DEFINITION_ID, InvoiceListProjection, settle)
-        return result.invoices
+        return await self._run(request, INVOICE_LIST_OPERATION_DEFINITION_ID, InvoiceListProjection, settle)
 
     async def invoice(self, invoice_id: str) -> CatalogueInvoiceSnapshot:
         """Resolve one invoice through ``ledger.invoice.view``, raising its lookup refusal."""

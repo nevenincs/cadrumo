@@ -105,7 +105,6 @@ class InvoiceCatalogueListRead:
     """Keep the completed inventory receipt through CLI presentation."""
 
     completion: RegisteredOperationCompletion[InvoiceListProjection]
-    invoices: tuple[CatalogueInvoiceSnapshot, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,12 +143,19 @@ def add_invoice_catalogue(
     return completed, result
 
 
-def read_invoice_catalogue(ctx: typer.Context, *, kind: InvoiceKind | None) -> InvoiceCatalogueListRead:
-    """Read an ordered whole-profile catalogue inside its selected worker."""
+def read_invoice_catalogue(
+    ctx: typer.Context, *, kind: InvoiceKind | None, limit: int | None = None, cursor: str | None = None
+) -> InvoiceCatalogueListRead:
+    """Read one page of the profile's catalogue, newest issue date first, inside its selected worker."""
     client = require_profile_client(ctx, expected_profile_id=UUID(require_active_bucket_id()))
+    request = (
+        InvoiceListRequest(profile_id=client.profile_id, kind=kind, cursor=cursor)
+        if limit is None
+        else InvoiceListRequest(profile_id=client.profile_id, kind=kind, limit=limit, cursor=cursor)
+    )
     completed = run_registered_operation(
         client,
-        InvoiceListRequest(profile_id=client.profile_id, kind=kind),
+        request,
         definition_id=INVOICE_LIST_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(client.profile_id)),
         result_type=InvoiceListProjection,
@@ -161,14 +167,15 @@ def read_invoice_catalogue(ctx: typer.Context, *, kind: InvoiceKind | None) -> I
     if (
         projection.profile_id != client.profile_id
         or projection.kind is not kind
-        or any(invoice_has_wrong_profile(row, client.profile_id) for row in projection.invoices)
-        or any(invoice_has_wrong_kind(row, kind) for row in projection.invoices)
+        or len(projection.items) > request.limit
+        or any(invoice_has_wrong_profile(row, client.profile_id) for row in projection.items)
+        or any(invoice_has_wrong_kind(row, kind) for row in projection.items)
         or (completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED)
         or (completed.effect is not OperationEffect.NONE)
         or (completed.refusal_code is not None)
     ):
         raise invalid_completion_error(completed)
-    return InvoiceCatalogueListRead(completion=completed, invoices=projection.invoices)
+    return InvoiceCatalogueListRead(completion=completed)
 
 
 def view_invoice_catalogue(ctx: typer.Context, *, invoice_id: str) -> InvoiceCatalogueViewRead:

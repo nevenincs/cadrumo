@@ -161,7 +161,10 @@ def test_date_page_decodes_only_its_window(tmp_path: Path, monkeypatch: pytest.M
             (row for row in rows if start <= row.raw.booked_date <= end),
             key=lambda row: ((-1 if descending else 1) * row.raw.booked_date.toordinal(), row.transaction_id),
         )
-        result = repo.load_date_page(start, end, descending=descending, offset=3, limit=5)
+        held = expected[2]
+        result = repo.load_date_page(
+            start, end, descending=descending, after=(held.raw.booked_date, held.transaction_id), limit=5
+        )
         assert result is not None
         page, total = result
         assert total == len(expected)

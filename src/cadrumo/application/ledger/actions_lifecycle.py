@@ -366,7 +366,9 @@ def remove_manual_transaction(
     if invoice_repository is not None or current.purchase_invoice_evidence_id is not None:
         invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=invoice_repository)
         # Only the invoices that cite this movement are read, found by keyed lookup.
-        invoice_catalogue = invoices.load_by_ids(invoices.invoice_ids_citing(current.transaction_id))
+        invoice_catalogue = invoices.load_by_ids(
+            invoices.invoice_ids_citing_transactions((current.transaction_id,))[current.transaction_id]
+        )
         purchase_evidence_ids, updated_invoice_catalogue = _detach_transaction_from_purchase_evidence(
             invoice_catalogue,
             bucket_id=bucket_id,

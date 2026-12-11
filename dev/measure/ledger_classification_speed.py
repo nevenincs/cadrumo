@@ -1211,7 +1211,7 @@ def import_movements(
     if code != 0:
         raise AcceptanceError(f"ledger import refused: exit {code}, code {error_code(envelope)}")
     fields["phase"] = "list"
-    seconds, code, envelope = cli("app", "ledger", "list")
+    seconds, code, envelope = cli("app", "ledger", "list", "--all")
     timings["list_seconds"] = seconds
     identifiers = transaction_ids(envelope.get("result"))
     if len(identifiers) < len(rows):

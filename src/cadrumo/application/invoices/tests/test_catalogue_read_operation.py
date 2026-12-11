@@ -190,7 +190,7 @@ def test_registration_uses_independent_closed_request_and_result_schemas() -> No
 
     with pytest.raises(ValidationError):
         InvoiceListProjection.model_validate(
-            {"profile_id": _PROFILE, "kind": None, "invoices": (), "future_fact": "not silently dropped"}
+            {"profile_id": _PROFILE, "kind": None, "items": (), "future_fact": "not silently dropped"}
         )
 
 
@@ -288,7 +288,7 @@ def test_read_executor_refuses_foreign_active_profile_before_phase_or_factory(mo
 
 
 def test_invoice_list_projector_preserves_result_and_requires_success_none_receipt() -> None:
-    private = InvoiceListResult(profile_id=_PROFILE, kind=None, invoices=())
+    private = InvoiceListResult(profile_id=_PROFILE, kind=None, items=())
     receipt = _receipt(definition_id=INVOICE_LIST_OPERATION_DEFINITION_ID)
 
     projection = project_invoice_list_result(private, receipt)

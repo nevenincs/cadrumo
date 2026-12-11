@@ -362,10 +362,16 @@ class InvoiceCatalogueRepository:
         self._assert_catalogue_bucket(catalogue, direction="read from")
         return catalogue
 
-    def invoice_ids_citing(self, transaction_id: str) -> tuple[str, ...]:
-        """Return, in order, the ids of the stored invoices that cite ``transaction_id``, by keyed lookup."""
+    def invoice_ids_citing_transactions(self, transaction_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``transaction_ids``, the ordered ids of the stored invoices that cite it.
+
+        Every id is answered by one keyed read per key slice, whatever the
+        catalogue holds; a movement no invoice cites has an empty entry.
+        """
         self._require_row_layout()
-        return self._objects.routed_values(_NAMESPACE, _citing_route(transaction_id))
+        lookups = {_citing_route(transaction_id): transaction_id for transaction_id in transaction_ids}
+        found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
+        return {transaction_id: found[lookup] for lookup, transaction_id in lookups.items()}
 
     def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored invoice ids starting with ``prefix``, by index."""

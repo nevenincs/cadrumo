@@ -97,13 +97,13 @@ def test_list_bridge_keeps_order_and_exact_filter(monkeypatch: pytest.MonkeyPatc
         submitted.append(request)
         return RegisteredOperationCompletion(
             operation_id=_OPERATION_ID,
-            projection=InvoiceListProjection(profile_id=_PROFILE, kind=InvoiceKind.RECEIVED, invoices=(invoice,)),
+            projection=InvoiceListProjection(profile_id=_PROFILE, kind=InvoiceKind.RECEIVED, items=(invoice,)),
             effect=OperationEffect.NONE,
         )
 
     monkeypatch.setattr(bridge, "run_registered_operation", submit)
     result = bridge.read_invoice_catalogue(cast(typer.Context, cast(object, None)), kind=InvoiceKind.RECEIVED)
-    assert result.invoices == (invoice,)
+    assert result.completion.projection.items == (invoice,)
     assert result.completion.operation_id == _OPERATION_ID
     assert len(submitted) == 1
     assert submitted[0].profile_id == _PROFILE
@@ -180,7 +180,7 @@ def test_list_bad_result_retains_receipt(
         "run_registered_operation",
         lambda *_args, **_kwargs: RegisteredOperationCompletion(
             operation_id=_OPERATION_ID,
-            projection=InvoiceListProjection(profile_id=profile, kind=None, invoices=()),
+            projection=InvoiceListProjection(profile_id=profile, kind=None, items=()),
             effect=effect,
             terminal_condition=condition,
         ),

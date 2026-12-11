@@ -27,8 +27,6 @@ import {
 } from "./DocumentPanels";
 import { DraftReview } from "./DraftReview";
 import {
-  fileName,
-  referenceOf,
   typedEdits,
   type ReviewEdits,
 } from "./documentsModel";
@@ -119,28 +117,31 @@ export function DocumentsSection({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const queue = useLedgerRead(
+  const { round } = useWritePause();
+  // The queue is read a page at a time, newest first, and each row names
+  // its document and says whether an evidence record keeps it.
+  const queue = useLedgerPages(
     port,
-    reader,
-    shown,
     "ledger.evidence.review.list",
     {},
+    `${reader}:${round}`,
+    reader !== null && shown,
   );
+  const queueFailed = queue.failure !== null && queue.items === null;
   const pending = useMemo(
     () =>
       new Map(
-        (queue.read.value?.rows ?? []).map((row) => [
+        (queue.items ?? []).map((row) => [
           row.evidence_reference,
           row.drafted_at,
         ]),
       ),
-    [queue.read.value],
+    [queue.items],
   );
-  const reviewHasRows = (queue.read.value?.rows?.length ?? 0) > 0;
-  // The records tab shows the records a page at a time. The review and
-  // sent tabs look records up by reference, which a page alone cannot
-  // answer, so they read every page.
-  const { round } = useWritePause();
+  const reviewHasRows = (queue.items?.length ?? 0) > 0;
+  // The records tab shows the records a page at a time. The sent tab looks
+  // records up by reference, which a page alone cannot answer, so it reads
+  // every page.
   const [recordsRound, setRecordsRound] = useState(0);
   const recordPages = useLedgerPages(
     port,
@@ -154,9 +155,7 @@ export function DocumentsSection({
     "ledger.evidence.list",
     {},
     `${reader}:${round}:${recordsRound}`,
-    reader !== null &&
-      shown &&
-      ((tab === "review" && reviewHasRows) || tab === "sent"),
+    reader !== null && shown && tab === "sent",
   );
   const paged = tab === "records";
   const recordsFailed = paged
@@ -171,12 +170,18 @@ export function DocumentsSection({
       setRecordsRound((count) => count + 1);
     },
   };
-  const invoices = useLedgerRead(
+  // A document in review is matched against every invoice of the profile.
+  const [invoicesRound, setInvoicesRound] = useState(0);
+  const invoicesAll = useLedgerAllPages(
     port,
-    reader,
-    shown && tab === "review" && reviewHasRows,
     "ledger.invoice.list",
     {},
+    `${reader}:${round}:${invoicesRound}`,
+    reader !== null && shown && tab === "review" && reviewHasRows,
+  );
+  const invoices = useMemo(
+    () => ({ reread: () => setInvoicesRound((count) => count + 1) }),
+    [],
   );
   const attachments = useLedgerRead(
     port,
@@ -214,15 +219,12 @@ export function DocumentsSection({
     rereadInvoices();
   }, [settledRows, rereadQueue, rereadRecords, rereadInvoices]);
 
-  const waiting = useMemo(
-    () => queue.read.value?.rows ?? [],
-    [queue.read.value],
-  );
+  const waiting = useMemo(() => queue.items ?? [], [queue.items]);
   // A profile fact every confirm needs and the profile does not state: said
   // once for the whole queue, in the backend's words, with the step that
   // supplies it. A draft with no finding of its own is not ready while it
   // stands.
-  const precondition = queue.read.value?.confirm_precondition ?? null;
+  const precondition = queue.page?.confirm_precondition ?? null;
   const recordList = useMemo(
     () =>
       paged
@@ -264,19 +266,23 @@ export function DocumentsSection({
     waiting.find((row) => row.evidence_reference === current) ??
     waiting[0] ??
     null;
-  const names = useMemo(() => {
-    const byReference = new Map<string, string>();
-    for (const record of recordList) {
-      const name = fileName(record.source_path);
-      for (const id of [record.evidence_id, record.attachment_id]) {
-        if (id && !byReference.has(id)) byReference.set(id, name);
-      }
-    }
-    return byReference;
-  }, [recordList]);
+  // The selected document's evidence record, read by its key.
+  const selectedRecord = useLedgerRead(
+    port,
+    reader,
+    shown && tab === "review" && selected?.reference_kind === "evidence",
+    "ledger.evidence.view",
+    selected?.reference_kind === "evidence"
+      ? { evidence_id: selected.evidence_reference }
+      : null,
+    selected?.evidence_reference ?? "",
+  );
+  const selectedOutcome = selectedRecord.read.value?.outcome;
   const nameOf = (reference: string, index?: number) => {
-    const found = names.get(reference);
-    if (found !== undefined) return found;
+    const found = waiting.find(
+      (row) => row.evidence_reference === reference,
+    )?.source_file_name;
+    if (found) return found;
     // A document with no name is told apart by its place in the queue.
     const place =
       index ?? waiting.findIndex((row) => row.evidence_reference === reference);
@@ -311,8 +317,8 @@ export function DocumentsSection({
 
   let review;
   if (
-    queue.read.phase === "failed" ||
-    ((reviewHasRows || tab === "records") && recordsFailed)
+    queueFailed ||
+    (tab === "records" && recordsFailed)
   ) {
     review = (
       <EmptyState
@@ -328,8 +334,8 @@ export function DocumentsSection({
       </EmptyState>
     );
   } else if (
-    !queue.read.value ||
-    ((reviewHasRows || tab === "records") && !recordsRead)
+    queue.items === null ||
+    (tab === "records" && !recordsRead)
   )
     review = (
       <EmptyState
@@ -485,6 +491,26 @@ export function DocumentsSection({
                   </li>
                 );
               })}
+              {queue.more !== null && (
+                <li>
+                  <Button
+                    variant="ghost"
+                    className="ledger-review-more w-full"
+                    onClick={queue.more}
+                  >
+                    {listOpen ? (
+                      t("desktop.ledger.documents.more_to_review")
+                    ) : (
+                      <>
+                        <Icon name="forward" size="sm" />
+                        <span className="sr-only">
+                          {t("desktop.ledger.documents.more_to_review")}
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                </li>
+              )}
             </ul>
           </div>
           <div className="flex min-h-0 min-w-0 flex-1">
@@ -495,17 +521,21 @@ export function DocumentsSection({
                 reader={reader}
                 locale={locale}
                 evidenceReference={selected.evidence_reference}
-                reference={referenceOf(selected.evidence_reference, recordList)}
+                reference={{
+                  kind: selected.reference_kind,
+                  id: selected.evidence_reference,
+                }}
                 record={
-                  recordList.find(
-                    (found) =>
-                      found.evidence_id === selected.evidence_reference,
-                  ) ?? null
+                  selectedOutcome?.kind === "success"
+                    ? selectedOutcome.record
+                    : null
                 }
                 fileName={nameOf(selected.evidence_reference)}
                 held={held.get(selected.evidence_reference)}
                 onHold={(edits) => hold(selected.evidence_reference, edits)}
-                invoices={invoices.read.value?.invoices ?? null}
+                invoices={
+                  invoicesAll?.kind === "ready" ? invoicesAll.items : null
+                }
                 rows={rows}
                 stage={stage}
                 onStage={onStage}
@@ -569,7 +599,7 @@ export function DocumentsSection({
             rows={rows}
             inReview={inReview}
             pending={pending}
-            readings={queue.read.phase === "failed" ? null : waiting}
+            readings={queueFailed ? null : waiting}
             precondition={precondition?.words ?? null}
             selected={record}
             onSelect={setRecord}

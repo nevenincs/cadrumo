@@ -123,6 +123,9 @@ export type LedgerWindow = {
   rows: LedgerTransactionReviewProjection[];
   /** How many rows the period has, once the first page said. */
   total: number | null;
+  /** The cursor that reads the rows after the ones read, or null before
+   * the first page and after the last row. */
+  next: string | null;
   /** How many rows to read before stopping. */
   wanted: number;
   restarts: number;
@@ -146,7 +149,8 @@ export type LedgerWindowEvent =
   | {
       type: "page";
       generation: number;
-      offset: number;
+      /** The cursor the page was asked with; null for the first page. */
+      cursor: string | null;
       result: LedgerResult<"ledger.list">;
     }
   | { type: "failed"; generation: number; failure: LedgerReadFailure }
@@ -168,6 +172,7 @@ export function openWindow(
     phase: "reading",
     rows: [],
     total: null,
+    next: null,
     wanted: wantedFor(period, wanted),
     restarts: 0,
     failure: null,
@@ -189,6 +194,7 @@ function restart(current: LedgerWindow): LedgerWindow {
     ...current,
     rows: [],
     total: null,
+    next: null,
     restarts: current.restarts + 1,
   };
 }
@@ -232,7 +238,7 @@ export function reduceWindow(
   if (event.type === "more") {
     if (current.phase !== "ready" || event.wanted <= current.wanted)
       return current;
-    const done = current.total !== null && current.rows.length >= current.total;
+    const done = current.total !== null && current.next === null;
     return done
       ? { ...current, wanted: event.wanted }
       : {
@@ -242,27 +248,36 @@ export function reduceWindow(
           held: heldOf(current),
         };
   }
-  if (current.phase !== "reading" || event.offset !== current.rows.length)
+  // Only the page asked for after the rows read joins them.
+  if (
+    current.phase !== "reading" ||
+    event.cursor !== current.next ||
+    (event.cursor === null && current.rows.length > 0)
+  )
     return current;
   const result = event.result;
-  if (result.offset !== event.offset) return restart(current);
-  // A total that moved, or a row seen twice, means the ledger changed
-  // between pages: the pages no longer join into one window.
-  if (current.total !== null && result.total !== current.total)
-    return restart(current);
   const seen = new Set(
     current.rows.map((row) => row.transaction.transaction_id),
   );
-  if (result.rows.some((row) => seen.has(row.transaction.transaction_id)))
+  if (result.items.some((row) => seen.has(row.transaction.transaction_id)))
     return restart(current);
-  const rows = [...current.rows, ...result.rows];
+  const rows = [...current.rows, ...result.items];
   const total = result.total;
-  if (result.rows.length === 0 && rows.length < total) return restart(current);
-  const done = rows.length >= Math.min(total, current.wanted);
+  // A cursor continues after the rows read whatever is stored meanwhile,
+  // so a window read to its end that does not hold every row of the
+  // period missed one stored behind it: it is read again.
+  if (
+    result.next_cursor === null
+      ? rows.length !== total
+      : result.items.length === 0
+  )
+    return restart(current);
+  const done = result.next_cursor === null || rows.length >= current.wanted;
   return {
     ...current,
     rows,
     total,
+    next: result.next_cursor,
     phase: done ? "ready" : "reading",
     held: done ? null : current.held,
   };
@@ -275,10 +290,7 @@ export function nextPageRequest(
   current: LedgerWindow,
 ): LedgerRequest<"ledger.list"> | null {
   if (current.phase !== "reading") return null;
-  const remaining =
-    current.total === null
-      ? current.wanted
-      : Math.min(current.total, current.wanted) - current.rows.length;
+  const remaining = current.wanted - current.rows.length;
   if (remaining <= 0) return null;
   const scope = current.scope;
   return {
@@ -293,7 +305,7 @@ export function nextPageRequest(
     ...(scope.output_language
       ? { output_language: scope.output_language }
       : {}),
-    offset: current.rows.length,
+    ...(current.next === null ? {} : { cursor: current.next }),
     limit: Math.min(LEDGER_PAGE_SIZE, remaining),
   };
 }
@@ -396,12 +408,12 @@ export async function readWindow(
     request;
     request = nextPageRequest(state)
   ) {
-    const offset = request.offset ?? 0;
+    const cursor = request.cursor ?? null;
     const answer = await readPage(port, request);
     state = reduceWindow(
       state,
       answer.kind === "answer"
-        ? { type: "page", generation: 1, offset, result: answer.result }
+        ? { type: "page", generation: 1, cursor, result: answer.result }
         : { type: "failed", generation: 1, failure: answer.failure },
     );
   }
@@ -473,12 +485,12 @@ export function useLedgerWindow(
     if (!request) return;
     let active = true;
     const mine = state.generation;
-    const offset = request.offset ?? 0;
+    const cursor = request.cursor ?? null;
     void readPage(port, request).then((answer) => {
       if (!active) return;
       dispatch(
         answer.kind === "answer"
-          ? { type: "page", generation: mine, offset, result: answer.result }
+          ? { type: "page", generation: mine, cursor, result: answer.result }
           : { type: "failed", generation: mine, failure: answer.failure },
       );
     });

@@ -176,11 +176,11 @@ def _import_through_cli(cli: InstalledCli, case: ProvenanceCase, path: Path) -> 
 
 
 def _public_rows(
-    cli: InstalledCli, arguments: Sequence[str], *, command: str, key: str, authenticated: bool
+    cli: InstalledCli, arguments: Sequence[str], *, command: str, key: str, authenticated: bool, field: str = "rows"
 ) -> dict[str, dict[str, Any]]:
-    """Index one public list envelope by its unique public key."""
+    """Index one public list envelope, whose rows are under ``field``, by its unique public key."""
     listed = _cli(cli, arguments, command=command, stage=f"{command} discovery", authenticated=authenticated)
-    rows = listed.get("rows")
+    rows = listed.get(field)
     if not isinstance(rows, list):
         raise LedgerInstalledTuiError(f"{command} omitted public rows")
     indexed: dict[str, dict[str, Any]] = {}
@@ -223,14 +223,20 @@ def _host_free_memory_gb() -> float | None:
 def cli_readback(cli: InstalledCli, cases: Sequence[ProvenanceCase]) -> dict[str, list[str]]:
     """Read every imported target using fresh stdin proof and return per-case surfaces."""
     transactions = _public_rows(
-        cli, ("app", "ledger", "list"), command="ledger.list", key="description", authenticated=True
+        cli,
+        ("app", "ledger", "list", "--all"),
+        command="ledger.list",
+        key="description",
+        authenticated=True,
+        field="items",
     )
     invoices = _public_rows(
         cli,
-        ("app", "ledger", "invoice", "list"),
+        ("app", "ledger", "invoice", "list", "--all"),
         command="ledger.invoice.list",
         key="invoice_number",
         authenticated=True,
+        field="items",
     )
     surfaces: dict[str, list[str]] = {}
     for case in cases:

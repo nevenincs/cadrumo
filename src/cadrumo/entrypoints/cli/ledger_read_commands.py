@@ -21,6 +21,7 @@ import typer
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 
 if TYPE_CHECKING:
+    from ...application.ledger.list_operation import LedgerListProjection as LedgerListPage
     from ...application.ledger.llm_diagnostics import (
         LlmConfidenceProviderMetrics,
         LlmDiagnosticsReport,
@@ -425,7 +426,8 @@ def ledger_list(
     period: str | None = None,
     year: int | None = None,
     limit: int | None = None,
-    offset: int = 0,
+    cursor: str | None = None,
+    all_rows: bool = False,
     group: str | None = None,
     by_group: bool = False,
     sort_by: LedgerSortField | None = None,
@@ -433,13 +435,17 @@ def ledger_list(
     hide_llm_rejected: bool = False,
     account: str | None = None,
 ) -> None:
-    """List bucket-scoped ledger rows through :func:`~cadrumo.entrypoints.cli.ledger_list.project_ledger_list`."""
+    """List one page of bucket-scoped ledger rows; ``--all`` reads every row by following the cursors.
+
+    Rendered through :func:`~cadrumo.entrypoints.cli.ledger_list.project_ledger_list`.
+    """
     from ...application.review.errors import FilterParseError
     from ...application.review.filter import LedgerReviewFilterSpec
     from .common import emit_envelope
     from .ledger_list import project_ledger_list
     from .ledger_support import ledger_cli_no_recovery
     from .operation_ledger_list import read_ledger_list_for_cli
+    from .page_options import read_cli_page
 
     resolved_filters = list(filters)
     if period is not None:
@@ -458,18 +464,28 @@ def ledger_list(
             condition=CliExceptionPrecondition.LEDGER_FILTER_VALID,
             facts={"ledger_filter_valid": False, "reason": exc.reason},
         ) from None
-    snapshot = read_ledger_list_for_cli(
-        ctx,
-        spec=spec,
-        group=group,
-        by_group=by_group,
-        limit=limit,
-        offset=offset,
-        sort_by=sort_by,
-        sort_order=sort_order,
-        exclude_llm_rejected=hide_llm_rejected,
+    pages: list[LedgerListPage] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> LedgerListPage:
+        page = read_ledger_list_for_cli(
+            ctx,
+            spec=spec,
+            group=group,
+            by_group=by_group,
+            limit=page_limit,
+            cursor=page_cursor,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            exclude_llm_rejected=hide_llm_rejected,
+        )
+        pages.append(page)
+        return page
+
+    results, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    last = pages[-1]
+    projection = project_ledger_list(
+        results, bucket_id=str(last.profile_id), total=last.total, by_group=by_group, next_cursor=next_cursor
     )
-    projection = project_ledger_list(snapshot)
     from .ledger_results import LedgerListResult
 
     emit_envelope(
@@ -478,12 +494,9 @@ def ledger_list(
         result=LedgerListResult.model_validate(
             {
                 "bucket_id": projection.bucket_id,
-                "rows": projection.rows,
+                "items": projection.rows,
                 "total": projection.total,
-                "shown": projection.shown,
-                "offset": projection.offset,
-                "limit": projection.limit,
-                "truncated": projection.truncated,
+                "next_cursor": projection.next_cursor,
             }
         ),
         lines=projection.lines,

@@ -39,6 +39,7 @@ from .app_ledger_invoice_common_command_parameters import (
     STATED_IVA_AMOUNT_OPTION,
     STATED_TOTAL_OPTION,
 )
+from .page_options import PAGE_OPTIONS
 
 REQUIRED_INVOICE_ID_ARGUMENT: Final[ArgumentSpec] = ArgumentSpec(
     name="invoice_id",
@@ -113,6 +114,7 @@ LEDGER_INVOICE_LIFECYCLE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 show_default=True,
                 hidden=False,
             ),
+            *PAGE_OPTIONS,
         ),
         policy=POLICY_5,
         handler=LazyBinding.available(DeferredTarget(".ledger_business_invoice_commands", "invoice_list", __package__)),

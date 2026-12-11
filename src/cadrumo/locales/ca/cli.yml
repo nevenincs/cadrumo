@@ -4333,16 +4333,12 @@ cli:
         importació, direcció (ingrés/despesa), compte (l'id d'un compte bancari propi,
         p. ex. account=acc-01) o text. Per filtrar per etiqueta de grup fes servir
         l'opció --group.
-      footer_truncated: Mostrant files {start}-{end} de {total} (desplaçament {offset}).
-        Fes servir --offset/--límit per paginar.
       group_filter_help: Mostra només les files d'aquesta etiqueta de grup.
       header: MOVIMENTS DELS TEUS REGISTRES
       help: Llistar moviments dels teus registres al perfil actiu
       hide_llm_rejected_help: Amaga les files el suggeriment del model més recent
         de les quals s'ha rebutjat (una fila revisada i descartada surt de la cua
         pendent).
-      limit_help: 'Nombre màxim de files a mostrar (per defecte: totes).'
-      offset_help: 'Omet aquest nombre de files abans de llistar (per defecte: 0).'
       sort_by_help: Ordena les files llistades per aquest camp (`date`, `amount`,
         `description`, `created_at`, `modified_at`, ...).
       sort_order_help: 'Ordre: `asc` (ascendent) o `desc` (descendent).'

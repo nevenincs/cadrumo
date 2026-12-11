@@ -34,9 +34,15 @@ from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueReposi
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.application.ledger.list_operation import LedgerListProjection, LedgerListRequest, ledger_list_row
+from cadrumo.application.ledger.list_operation import (
+    LEDGER_LIST_OPERATION_DEFINITION_ID,
+    LedgerListProjection,
+    LedgerListRequest,
+    ledger_list_row,
+)
 from cadrumo.application.ledger.list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from cadrumo.application.ledger.read_ports import LedgerReadPorts
+from cadrumo.application.operations.page_contract import encode_page_cursor
 from cadrumo.core.ledger_sort import LedgerSortField
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -135,7 +141,6 @@ def _read_page(
             group=request.group,
             by_group=request.by_group,
             limit=request.limit,
-            offset=request.offset,
             sort_by=request.sort_by,
             sort_order=request.sort_order,
             exclude_llm_rejected=request.exclude_llm_rejected,
@@ -145,11 +150,15 @@ def _read_page(
     )
     return LedgerListProjection(
         profile_id=request.profile_id,
-        rows=tuple(ledger_list_row(item.transaction) for item in page.results),
+        items=tuple(ledger_list_row(item.transaction) for item in page.results),
+        next_cursor=(
+            None
+            if page.next_after is None
+            else encode_page_cursor(
+                page.next_after, operation=LEDGER_LIST_OPERATION_DEFINITION_ID, profile_id=request.profile_id
+            )
+        ),
         total=page.total,
-        truncated=page.truncated,
-        offset=request.offset,
-        limit=request.limit,
         by_group=request.by_group,
     )
 
@@ -176,9 +185,9 @@ def test_period_filtered_list_page_p95_cpu_within_budget(
         wall.append(time.perf_counter() - wall_started)
         # One quarter of one year: roughly a quarter of that year's rows, and one page of them.
         assert 0 < page.total < _TRANSACTIONS_PER_YEAR
-        assert len(page.rows) == _PAGE_SIZE
-        assert page.truncated
-        assert all(row.transaction.date.startswith(str(_LAST_YEAR)) for row in page.rows)
+        assert len(page.items) == _PAGE_SIZE
+        assert page.next_cursor is not None
+        assert all(row.transaction.date.startswith(str(_LAST_YEAR)) for row in page.items)
 
     cpu_p95 = p95(cpu)
     wall_p95 = p95(wall)
@@ -211,7 +220,7 @@ def test_unfiltered_list_page_reports_full_ledger_latency(
         page = _read_page(request, scale_bucket, authority_operation)
         cpu.append(time.process_time() - started)
         assert page.total == _TOTAL_TRANSACTIONS
-        assert len(page.rows) == _PAGE_SIZE
+        assert len(page.items) == _PAGE_SIZE
     print(
         f"\n[bench] ledger_list_unfiltered_page_diagnostic: n={_DIAGNOSTIC_SAMPLE_COUNT} "
         f"cpu_p95={p95(cpu):.3f}s cpu_mean={statistics.mean(cpu):.3f}s (outside the period budget)"

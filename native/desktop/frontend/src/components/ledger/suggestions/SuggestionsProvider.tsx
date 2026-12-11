@@ -41,6 +41,7 @@ import {
 import type { StagedContent } from "../../../shell/ledgerStage";
 import { useStrings, type Translate } from "../../../shell/strings";
 import { useLedgerRead } from "../documents/useLedgerRead";
+import { useLedgerAllPages } from "../useLedgerPages";
 import { tokenText } from "../setup/setupWords";
 import {
   capitalGoodOptions,
@@ -237,14 +238,15 @@ export function LedgerSuggestions({
   const [wanted, setWanted] = useState<ReadonlySet<WantedRead>>(
     () => new Set(),
   );
-  const { read } = useLedgerRead(
+  // A suggestion draws on every invoice of the profile, not one page.
+  const invoiceRead = useLedgerAllPages(
     port,
-    reader,
-    wanted.has("invoices"),
     "ledger.invoice.list",
     NO_REQUEST,
+    `invoices:${reader}`,
+    reader !== null && wanted.has("invoices"),
   );
-  const invoices = read.value?.invoices ?? null;
+  const invoices = invoiceRead?.kind === "ready" ? invoiceRead.items : null;
   const { read: movementRead } = useLedgerRead(
     port,
     reader,

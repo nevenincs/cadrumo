@@ -3009,6 +3009,7 @@ desktop:
         image: Imagen
         pdf: PDF
       more_records: Mostrar más registros de justificantes
+      more_to_review: Mostrar más documentos por revisar
       no_default: No hay valor por defecto
       no_movement: Ningún movimiento la salda
       no_movement_to_attach: No tiene ningún movimiento al que adjuntarlo.
@@ -9804,6 +9805,13 @@ operation:
 
                   Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
                   autónomo es el destinatario (compra).'
+              PageCursor:
+                summary: El cursor que devolvió la página anterior, para leer las
+                  facturas que vienen después. Omítelo para empezar por la factura
+                  más reciente.
+              PageLimit:
+                summary: Cuántas facturas devolver como máximo, de 1 a 500. Si no
+                  lo indicas, se devuelven 50.
         match:
           description: Sugiere qué facturas corresponden a qué movimientos.
           name: Sugerir vínculos de facturas
@@ -10063,6 +10071,13 @@ operation:
                 operador hay que incorporar primero el catálogo y después ampliar
                 esta enumeración, de modo que las comprobaciones del cargador sigan
                 sincronizadas.'
+            PageCursor:
+              summary: El cursor que devolvió la página anterior, para leer los movimientos
+                que vienen después. Omítelo para empezar por el primer movimiento
+                del listado.
+            PageLimit:
+              summary: Cuántos movimientos devolver como máximo, de 1 a 500. Si no
+                lo indicas, se devuelven 50.
       llm-diagnostics:
         description: Muestra cómo se usaron los modelos de lenguaje entre unas fechas.
         name: Informe de uso de modelos

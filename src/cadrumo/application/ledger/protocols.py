@@ -299,8 +299,8 @@ class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol,
         """Return, in order, the stored invoice ids starting with ``prefix``."""
         ...
 
-    def invoice_ids_citing(self, transaction_id: str) -> tuple[str, ...]:
-        """Return, in order, the ids of the stored invoices that cite ``transaction_id``."""
+    def invoice_ids_citing_transactions(self, transaction_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``transaction_ids``, the ordered ids of the stored invoices that cite it."""
         ...
 
     def guarded_row_writes(

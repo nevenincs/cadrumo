@@ -4,7 +4,7 @@ Drives the real CLI against the isolated profile + hand-authored ledger-corpus
 fixture and asserts that ``ledger list --filter KEY=VALUE`` narrows the listing
 through the same typed :class:`LedgerReviewFilterSpec` that ``ledger review``
 uses. Before this verb the only ``ledger list`` controls were paging
-(``--limit``/``--offset``) and the organisational ``--group`` label, forcing an
+(``--limit``/``--cursor``) and the organisational ``--group`` label, forcing an
 operator to dump the whole ledger and grep; these tests lock the filter axes
 (period incl. bare-year, classification, text) and the parse-error surface.
 """
@@ -94,20 +94,20 @@ def _invoke_cli(profile: NativeCliProfileFixture, args: list[str]) -> Result:
 
 
 def _list_rows(profile: NativeCliProfileFixture, *filters: str) -> list[dict[str, Any]]:
-    args = ["--format", "json", "app", "ledger", "list"]
+    args = ["--format", "json", "app", "ledger", "list", "--all"]
     for clause in filters:
         args += ["--filter", clause]
     listed = _invoke_cli(profile, args)
     assert listed.exit_code == 0, listed.output
     payload = json.loads(listed.output)
-    return payload.get("result", payload).get("rows", [])
+    return payload["result"]["items"]
 
 
 def _list_rows_with_options(profile: NativeCliProfileFixture, *args: str) -> list[dict[str, Any]]:
-    listed = _invoke_cli(profile, ["--format", "json", "app", "ledger", "list", *args])
+    listed = _invoke_cli(profile, ["--format", "json", "app", "ledger", "list", "--all", *args])
     assert listed.exit_code == 0, listed.output
     payload = json.loads(listed.output)
-    return payload.get("result", payload).get("rows", [])
+    return payload["result"]["items"]
 
 
 def test_list_without_filter_returns_full_ledger(_corpus_profile: NativeCliProfileFixture) -> None:

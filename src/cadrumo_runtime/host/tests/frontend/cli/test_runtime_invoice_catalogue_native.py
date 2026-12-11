@@ -237,8 +237,9 @@ def test_native_cli_lists_and_resolves_exact_and_unique_invoice_prefixes(
                     pytrace=False,
                 )
             inventory = unwrap_cli_result(listed)
-            assert inventory["count"] == 3
-            rows = cast(list[dict[str, object]], inventory["rows"])
+            assert inventory["next_cursor"] is None
+            rows = cast(list[dict[str, object]], inventory["items"])
+            assert len(rows) == 3
             assert {cast(str, row["invoice_id"]) for row in rows} == set(fixture.catalogue.invoices)
 
             exact = session.invoke_password("app", "ledger", "invoice", "view", fixture.unique_invoice_id)

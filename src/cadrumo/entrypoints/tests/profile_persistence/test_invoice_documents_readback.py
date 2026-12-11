@@ -168,7 +168,7 @@ def _read(
 def _listed(operation: PinnedAuthorityOperation) -> dict[str, CatalogueInvoiceSnapshot]:
     result, _ = _read(InvoiceListRequest(profile_id=UUID(_BUCKET)), operation=operation)
     assert isinstance(result, InvoiceListResult)
-    return {invoice.invoice_id: invoice for invoice in result.invoices}
+    return {invoice.invoice_id: invoice for invoice in result.items}
 
 
 def _viewed(invoice_id: str, operation: PinnedAuthorityOperation) -> CatalogueInvoiceSnapshot:
@@ -253,7 +253,7 @@ def test_the_list_reads_the_document_manifests_once_for_every_invoice(
     assert isinstance(result, InvoiceListResult)
     assert manifests.reads == 1
     assert [
-        len(invoice.documents) for invoice in sorted(result.invoices, key=lambda row: invoice_ids.index(row.invoice_id))
+        len(invoice.documents) for invoice in sorted(result.items, key=lambda row: invoice_ids.index(row.invoice_id))
     ] == [1, 0, 1]
 
 

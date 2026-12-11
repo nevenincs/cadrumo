@@ -156,5 +156,5 @@ def test_date_edit_is_atomic_and_never_opens_the_full_catalogue(
             repo.replace_if_current_with_secure_object_writes(old, new, ())
         expected = old if fail_routing else new
         assert repo.load_by_ids((old.transaction_id, new.transaction_id)).get(expected.transaction_id) == expected
-        result = repo.load_date_page(date(_YEAR, 1, 1), date(_YEAR, 12, 31), descending=False, offset=0, limit=1)
+        result = repo.load_date_page(date(_YEAR, 1, 1), date(_YEAR, 12, 31), descending=False, after=None, limit=1)
         assert result == ((expected,), 1)

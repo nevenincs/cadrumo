@@ -55,7 +55,6 @@ def form_request(
             group=text("#entries-browse-group") or None,
             by_group=checkbox("#entries-browse-by-group"),
             limit=BROWSE_PAGE_SIZE,
-            offset=0,
             sort_by=None if sort is None else LedgerSortField(sort),
             sort_order=LedgerSortOrder(str(select("#entries-browse-order").value)),
             exclude_llm_rejected=checkbox("#entries-browse-hide-rejected"),

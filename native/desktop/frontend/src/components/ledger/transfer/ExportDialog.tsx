@@ -43,6 +43,7 @@ import {
   readWindow,
   type Readiness,
 } from "../../../shell/ledgerWindow";
+import { readLedgerAllPages } from "../useLedgerPages";
 import { useStrings } from "../../../shell/strings";
 import { formatCount } from "../../../shared/numbers";
 import { periodText } from "../ledgerWords";
@@ -389,13 +390,14 @@ export function ExportDialog({
   const copyInvoices = async () => {
     setCopied(null);
     try {
-      const read = readAnswer(await port.submit("ledger.invoice.list", {}));
+      // A copy holds every invoice, read in batches.
+      const read = await readLedgerAllPages(port, "ledger.invoice.list", {});
       if (read.kind !== "answer") throw new Error("unread");
       const span = period ? periodBounds(period) : null;
       // A period whose days are not served cannot be told from every
       // period: nothing is copied for it.
       if (period && span === null) throw new Error("period not served");
-      const invoices = read.result.invoices.filter(
+      const invoices = read.result.filter(
         (invoice) =>
           !span ||
           (invoice.issued_at >= span.from && invoice.issued_at <= span.to),

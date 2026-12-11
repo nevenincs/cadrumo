@@ -246,7 +246,7 @@ def _listing(count: int) -> dict[str, Any]:
         )
         for index in range(count)
     ]
-    return _success("ledger.list", LedgerListResult(bucket_id="synthetic-bucket", rows=rows, total=count, shown=count))
+    return _success("ledger.list", LedgerListResult(bucket_id="synthetic-bucket", items=rows, total=count))
 
 
 @dataclass(frozen=True)
@@ -2036,7 +2036,7 @@ class _RecordedJobs:
             )
             for movement, description in zip(self.movements, self.descriptions, strict=True)
         ]
-        listed = LedgerListResult(bucket_id="synthetic-bucket", rows=rows, total=len(rows), shown=len(rows))
+        listed = LedgerListResult(bucket_id="synthetic-bucket", items=rows, total=len(rows))
         return _success("ledger.list", listed)
 
     def log_run(self) -> None:

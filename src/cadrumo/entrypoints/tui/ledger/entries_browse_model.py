@@ -10,6 +10,7 @@ from ....application.ledger.list_operation import LedgerListRequest
 from ....application.ledger.remove_operation import LedgerRemoveOperationResult
 from ....core.i18n.render import tr
 from .entries_common import joined
+from .page_trail import PageTrailV1
 
 #: The most rows one page holds; the list never reads more than this at once.
 BROWSE_PAGE_SIZE: Final = 200
@@ -17,9 +18,11 @@ BROWSE_PAGE_SIZE: Final = 200
 
 @dataclass(frozen=True, slots=True)
 class LedgerBrowseStateV1:
-    """Where Browse entries stands: the request it reads, the chosen entry and the marked ones."""
+    """Where Browse entries stands: the page it reads, the pages before it, the chosen entry and the marked ones."""
 
     request: LedgerListRequest | None = None
+    trail: PageTrailV1 = field(default_factory=PageTrailV1)
+    """The pages read before the one ``request`` names."""
     selected_id: str | None = None
     marked: tuple[tuple[str, str], ...] = field(default=())
     """Marked entries as ``(transaction id, label)``, in the order they were marked."""

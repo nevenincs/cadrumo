@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from hashlib import sha256 as compute_sha256
 from pathlib import Path
@@ -110,12 +110,17 @@ class EmptyInvoiceRepository(InvoiceCatalogueCoCommitWriterProtocol):
         return tuple(sorted(key for key in self._catalogue.invoices if key.startswith(prefix)))
 
     @override
-    def invoice_ids_citing(self, transaction_id: str) -> tuple[str, ...]:
-        return tuple(
-            sorted(
-                key for key, value in self._catalogue.invoices.items() if transaction_id in value.linked_transaction_ids
+    def invoice_ids_citing_transactions(self, transaction_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        return {
+            transaction_id: tuple(
+                sorted(
+                    key
+                    for key, value in self._catalogue.invoices.items()
+                    if transaction_id in value.linked_transaction_ids
+                )
             )
-        )
+            for transaction_id in transaction_ids
+        }
 
     @override
     def guarded_row_writes(

@@ -35,7 +35,11 @@ from .....application.aggregation.received_invoice_withholding import (
     ReceivedInvoiceWithholdingFindingKind,
     received_invoice_withholding,
 )
-from .....application.ledger.list_operation import ledger_list_row, listed_movement_withholding
+from .....application.ledger.list_operation import (
+    ledger_list_row,
+    listed_movement_invoices,
+    listed_movement_withholding,
+)
 from .....application.ledger.list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from .....application.ledger.read_ports import LedgerReadPorts
 from .....application.ledger.transaction_projection import LedgerTransactionReviewProjection
@@ -63,7 +67,10 @@ def _listed(
 ) -> dict[str, LedgerTransactionReviewProjection]:
     """List every movement the way the ledger list operation does, from encrypted stores."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(movements)
+        stored = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
+        stored.save(movements)
+        # The profile worker adopts the stored layout at admission, before any read.
+        stored.adopt_stored_layout()
         InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(invoices)
         ports = LedgerReadPorts(
             operation=authority_operation,
@@ -78,7 +85,7 @@ def _listed(
         )
         listed: tuple[Transaction, ...] = tuple(item.transaction for item in page.results)
         withholding = listed_movement_withholding(
-            listed, bucket_id=_BUCKET_ID, ports=ports, invoices=ports.invoice_repository.load()
+            listed, bucket_id=_BUCKET_ID, ports=ports, invoices=listed_movement_invoices(listed, ports=ports)
         )
     return {
         transaction.transaction_id: ledger_list_row(

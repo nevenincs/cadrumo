@@ -444,7 +444,7 @@ def test_invoice_inventory_evidence_and_rule_apply_lists_use_typed_rows() -> Non
     invoice_list = CatalogueInvoiceListResult.model_validate(
         {
             "bucket_id": "default",
-            "rows": [
+            "items": [
                 {
                     "invoice_id": "b" * 64,
                     "kind": InvoiceKind.RECEIVED,
@@ -472,10 +472,10 @@ def test_invoice_inventory_evidence_and_rule_apply_lists_use_typed_rows() -> Non
                     ],
                 },
             ],
-            "count": 1,
+            "next_cursor": None,
         },
     )
-    assert isinstance(invoice_list.rows[0], CatalogueInvoiceRecordPayload)
+    assert isinstance(invoice_list.items[0], CatalogueInvoiceRecordPayload)
 
     inventory = InventoryListResult.model_validate(
         {

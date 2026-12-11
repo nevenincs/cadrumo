@@ -7,6 +7,7 @@ import type { LedgerEvidenceUpdateWindowRequest } from "../../../shell/ledgerDoc
 import type { InvoiceKind } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerPort } from "../../../shell/ledger";
 import { readAnswer } from "../../../shell/ledgerWindow";
+import { readLedgerAllPages } from "../useLedgerPages";
 import type { LandingCheck } from "../WritePause";
 import { holdsUpdate } from "./documentsModel";
 
@@ -20,13 +21,14 @@ export async function pendingDraftedAt(
 ): Promise<string | null | undefined> {
   try {
     const answer = readAnswer(
-      await port.submit("ledger.evidence.review.list", {}),
+      await port.submit("ledger.evidence.review.list", {
+        evidence_reference: reference,
+      }),
     );
     if (answer.kind !== "answer") return undefined;
     return (
-      (answer.result.rows ?? []).find(
-        (row) => row.evidence_reference === reference,
-      )?.drafted_at ?? null
+      answer.result.items.find((row) => row.evidence_reference === reference)
+        ?.drafted_at ?? null
     );
   } catch {
     return undefined;
@@ -61,20 +63,16 @@ export function confirmationLanding(
     const drafted = await pendingDraftedAt(port, reference);
     if (drafted === undefined) return null;
     if (drafted !== null) return "not_saved";
-    try {
-      const answer = readAnswer(
-        await port.submit("ledger.invoice.list", { kind: sent.kind }),
-      );
-      if (answer.kind !== "answer") return null;
-      return sent.number !== null &&
-        answer.result.invoices.some(
-          (invoice) => invoice.invoice_number === sent.number,
-        )
-        ? "saved"
-        : "untold";
-    } catch {
-      return null;
-    }
+    // The invoice is looked for by its number among every invoice of its
+    // kind, which one page cannot answer.
+    const answer = await readLedgerAllPages(port, "ledger.invoice.list", {
+      kind: sent.kind,
+    });
+    if (answer.kind !== "answer") return null;
+    return sent.number !== null &&
+      answer.result.some((invoice) => invoice.invoice_number === sent.number)
+      ? "saved"
+      : "untold";
   };
 }
 

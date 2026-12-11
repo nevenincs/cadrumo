@@ -64,10 +64,10 @@ def optional_link_id(value: object, *, stage: str) -> str | None:
 def compare_export(cli: InstalledCli, *, output_path: Path, stage: str) -> tuple[int, str]:
     """Compare the installed JSONL export with public persisted rows and links."""
     persisted = installed_tui_cli_transport_result(
-        cli_command(cli, ("app", "ledger", "list"), stage=stage, command="ledger.list"),
+        cli_command(cli, ("app", "ledger", "list", "--all"), stage=stage, command="ledger.list"),
         stage=stage,
     )
-    rows = persisted.get("rows")
+    rows = persisted.get("items")
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
         raise LedgerInstalledTuiError(f"{stage} did not expose public persisted transaction rows")
     exported = installed_tui_cli_transport_result(

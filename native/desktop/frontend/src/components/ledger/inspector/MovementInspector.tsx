@@ -21,7 +21,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { chordAria, chordText } from "@/shared/chords";
 import { INSPECTOR_CHORD } from "../ledgerChords";
 import { facts, listed, noted } from "../../../shell/compose";
-import type { LedgerPort, LedgerResult } from "../../../shell/ledger";
+import type { LedgerPort } from "../../../shell/ledger";
 import { isTransactionPrefix } from "../../../shell/ledgerGrammar";
 import type { ClassifySelection } from "../../../shell/ledgerCommands";
 import { takesChanges } from "../../../shell/ledgerContract";
@@ -64,7 +64,7 @@ import {
   sectionNames,
 } from "./inspectorWords";
 import { JumpIndex } from "./JumpIndex";
-import { useLedgerRead, type InspectorRead } from "./useInspectorReads";
+import { useLedgerRead } from "./useInspectorReads";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { formatAmount } from "../../../shared/numbers";
 import { formatDay } from "../../../shared/dateFormats";
@@ -122,7 +122,7 @@ export function MovementInspector({
   row: LedgerTransactionReviewProjection;
   /** The profile's documents and invoices, as the panel read them. */
   evidence: AllPagesRead<PageItem<"ledger.evidence.list">> | null;
-  invoices: InspectorRead<LedgerResult<"ledger.invoice.list">> | null;
+  invoices: AllPagesRead<PageItem<"ledger.invoice.list">> | null;
   /** The window's movements. */
   rows: readonly LedgerTransactionReviewProjection[];
   /** Which read of the window `row` comes from. */

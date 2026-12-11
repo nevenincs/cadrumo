@@ -2940,6 +2940,7 @@ desktop:
         image: Image
         pdf: PDF
       more_records: Show more evidence records
+      more_to_review: Show more documents to review
       no_default: There is no default
       no_movement: No movement settles it
       no_movement_to_attach: It has no movement to attach this to.
@@ -9466,6 +9467,12 @@ operation:
 
                   Attributes: ISSUED: The autónomo is the issuer (sale). RECEIVED:
                   The autónomo is the recipient (purchase).'
+              PageCursor:
+                summary: The cursor the previous page returned, to read the invoices
+                  after it. Leave it out to start from the newest invoice.
+              PageLimit:
+                summary: How many invoices to return at most, from 1 to 500. Without
+                  it, 50 are returned.
         match:
           description: Suggest which invoices belong to which movements.
           name: Suggest invoice links
@@ -9700,6 +9707,12 @@ operation:
                 Adding a new operator-facing language requires landing the catalogue
                 first and then extending this enum so the loader-side gates remain
                 in sync.'
+            PageCursor:
+              summary: The cursor the previous page returned, to read the movements
+                after it. Leave it out to start from the first movement of the listing.
+            PageLimit:
+              summary: How many movements to return at most, from 1 to 500. Without
+                it, 50 are returned.
       llm-diagnostics:
         description: Show how the language models were used over some dates.
         name: Model use report

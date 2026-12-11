@@ -9,13 +9,11 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from uuid import UUID
 
 import pytest
 
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from ....application.ledger.list_operation import LedgerListProjection as LedgerListSnapshot
 from ....application.ledger.list_operation import ledger_list_row
 from ....application.ledger.list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from ....application.ledger.manual_read import ledger_transaction_payload
@@ -84,15 +82,11 @@ def _listed(tmp_path: Path, operation: PinnedAuthorityOperation, rows: list[Tran
             ports=compose_ledger_action_ports(bucket_id=profile.bucket_id, operation=operation),
         )
         return project_ledger_list(
-            LedgerListSnapshot(
-                profile_id=UUID(profile.bucket_id),
-                rows=tuple(ledger_list_row(item.transaction) for item in page.results),
-                total=page.total,
-                truncated=page.truncated,
-                offset=0,
-                limit=None,
-                by_group=False,
-            ),
+            tuple(ledger_list_row(item.transaction) for item in page.results),
+            bucket_id=profile.bucket_id,
+            total=page.total,
+            by_group=False,
+            next_cursor=None,
         )
 
 

@@ -17,7 +17,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date
 from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import and_, delete, func, insert, or_, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import CursorResult
 
@@ -165,46 +165,37 @@ def filing_date_page(
     end: date,
     *,
     descending: bool,
-    offset: int,
+    after: tuple[date, str] | None,
     limit: int,
 ) -> tuple[list[tuple[str, date]], int]:
-    """Return one page of ``(transaction id, filing date)`` in a filing-date window, and the window's total.
+    """Return up to ``limit`` ``(transaction id, filing date)`` of a filing-date window, and the window's row count.
 
     Rows are ordered by filing date (descending when asked) and then by
-    transaction id. The per-day counts give the total and the day the offset
-    falls on, so neither is found by walking index rows: the page reads one
-    count row per calendar day of the window and then the index rows of the
-    days it shows.
+    transaction id, and start strictly after ``after``, the position of the
+    last row a caller already holds. The page is one range read of the index
+    and the count one sum of the window's per-day counts, so neither walks
+    the rows before the page.
     """
-    days = session.execute(
-        select(_DAYS.c.filing_date, _DAYS.c.row_count)
-        .where(
-            _DAYS.c.bucket_id == bucket_id,
-            _DAYS.c.filing_date >= start,
-            _DAYS.c.filing_date <= end,
-            _DAYS.c.row_count > 0,
+    total = session.execute(
+        select(func.coalesce(func.sum(_DAYS.c.row_count), 0)).where(
+            _DAYS.c.bucket_id == bucket_id, _DAYS.c.filing_date >= start, _DAYS.c.filing_date <= end
         )
-        .order_by(_DAYS.c.filing_date.desc() if descending else _DAYS.c.filing_date.asc())
+    ).scalar_one()
+    statement = select(_INDEX.c.transaction_id, _INDEX.c.filing_date).where(
+        _INDEX.c.bucket_id == bucket_id, _INDEX.c.filing_date >= start, _INDEX.c.filing_date <= end
+    )
+    if after is not None:
+        after_date, after_id = after
+        later_day = _INDEX.c.filing_date < after_date if descending else _INDEX.c.filing_date > after_date
+        statement = statement.where(
+            or_(later_day, and_(_INDEX.c.filing_date == after_date, _INDEX.c.transaction_id > after_id))
+        )
+    rows = session.execute(
+        statement.order_by(
+            _INDEX.c.filing_date.desc() if descending else _INDEX.c.filing_date.asc(), _INDEX.c.transaction_id.asc()
+        ).limit(max(0, limit))
     ).all()
-    total = sum(int(row_count) for _, row_count in days)
-    page: list[tuple[str, date]] = []
-    skip = max(0, offset)
-    for filing_date, row_count in days:
-        if len(page) >= limit:
-            break
-        if skip >= row_count:
-            skip -= int(row_count)
-            continue
-        ids = session.execute(
-            select(_INDEX.c.transaction_id)
-            .where(_INDEX.c.bucket_id == bucket_id, _INDEX.c.filing_date == filing_date)
-            .order_by(_INDEX.c.transaction_id)
-            .offset(skip)
-            .limit(limit - len(page))
-        ).scalars()
-        page.extend((transaction_id, filing_date) for transaction_id in ids)
-        skip = 0
-    return page, total
+    return [(str(transaction_id), filing_date) for transaction_id, filing_date in rows], int(total)
 
 
 def transaction_ids_for_provider_id(session: Connection, bucket_id: str, provider_transaction_id: str) -> list[str]:

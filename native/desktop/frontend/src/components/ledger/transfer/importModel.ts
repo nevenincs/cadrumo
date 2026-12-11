@@ -813,11 +813,10 @@ export async function readBatchSpan(
         filters: importBatchFilters(batch),
         sort_by: "date",
         sort_order: order,
-        offset: 0,
         limit: 1,
       });
       if (read.kind !== "answer") return null;
-      const day = read.result.rows[0]?.transaction.date;
+      const day = read.result.items[0]?.transaction.date;
       if (!day) continue;
       if (from === null || day < from) from = day;
       if (to === null || day > to) to = day;
@@ -881,24 +880,23 @@ export async function readExisting(
   const month = (await readPeriodsHolding(imported.date))?.monthly;
   if (!month) return null;
   const found: LedgerTransactionProjection[] = [];
-  for (let offset = 0; ;) {
+  for (let cursor: string | null = null; ;) {
     const read = await readPage(port, {
       filters: periodFilters(month),
       sort_by: "date",
       sort_order: "asc",
-      offset,
+      ...(cursor === null ? {} : { cursor }),
       limit: 250,
     });
     if (read.kind !== "answer") return null;
-    for (const row of read.result.rows)
+    for (const row of read.result.items)
       if (
         row.transaction.transaction_id !== imported.transaction_id &&
         row.transaction.date === imported.date &&
         sameDecimal(row.transaction.amount, imported.amount)
       )
         found.push(row.transaction);
-    offset += read.result.rows.length;
-    if (read.result.rows.length === 0 || offset >= read.result.total)
-      return found;
+    cursor = read.result.next_cursor;
+    if (cursor === null) return found;
   }
 }

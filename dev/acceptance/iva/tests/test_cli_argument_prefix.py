@@ -82,12 +82,12 @@ def test_bootstrap_prefix_survives_both_reopens_without_accepting_incomplete_ver
             result = {"transaction_id": "sale-1" if "INCOMING" in args else "purchase-1"}
         elif args[:4] == ["app", "ledger", "invoice", "add"]:
             result = {"invoice_id": "issued-1" if "issued" in args else "received-1"}
-        elif args == ["app", "ledger", "list"]:
-            result = {"rows": [{"transaction_id": "sale-1"}, {"transaction_id": "purchase-1"}]}
-        elif args == ["app", "ledger", "invoice", "list"]:
-            result = {"rows": [{"invoice_id": "issued-1"}, {"invoice_id": "received-1"}]}
-        elif args == ["app", "ledger", "evidence", "list"]:
-            result = {"rows": [{"evidence_id": "evidence-1"}]}
+        elif args == ["app", "ledger", "list", "--all"]:
+            result = {"items": [{"transaction_id": "sale-1"}, {"transaction_id": "purchase-1"}]}
+        elif args == ["app", "ledger", "invoice", "list", "--all"]:
+            result = {"items": [{"invoice_id": "issued-1"}, {"invoice_id": "received-1"}]}
+        elif args == ["app", "ledger", "evidence", "list", "--all"]:
+            result = {"items": [{"evidence_id": "evidence-1"}]}
         elif args[:4] == ["app", "modelo", "work", "create"]:
             result = {"work_unit_id": "work-1"}
         elif args[:4] == ["app", "modelo", "work", "calculate"]:
@@ -121,7 +121,7 @@ def test_bootstrap_prefix_survives_both_reopens_without_accepting_incomplete_ver
 
     assert len(clients) == 3
     assert all(cli.cli_argument_prefix == prefix for cli in clients)
-    assert clients[1].commands[0].command == "app ledger list"
+    assert clients[1].commands[0].command == "app ledger list --all"
     assert clients[2].commands[-1].command == "app modelo work verify"
     assert all(receipt.argv[:4] == (*prefix, "--format", "json") for receipt in receipts)
     secret = clients[0].passphrase

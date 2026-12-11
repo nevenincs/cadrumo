@@ -15,6 +15,7 @@ from ...application.ledger.list_operation import (
     LedgerListProjection,
     LedgerListRequest,
 )
+from ...application.operations.page_contract import PAGE_LIMIT_DEFAULT
 from ...application.review.filter import LedgerReviewFilterSpec
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.external_constants import OutputLanguage
@@ -30,27 +31,31 @@ def read_ledger_list_for_cli(
     group: str | None,
     by_group: bool,
     limit: int | None,
-    offset: int,
+    cursor: str | None,
     sort_by: LedgerSortField | None,
     sort_order: LedgerSortOrder,
     exclude_llm_rejected: bool,
 ) -> LedgerListProjection:
-    """Keep private filter text in encrypted request storage and correlate the result."""
+    """Read one page, keeping private filter text in encrypted request storage, and correlate the result.
+
+    ``limit`` of ``None`` reads the operation's default page.
+    """
     client = require_profile_client(ctx, expected_profile_id=UUID(require_active_bucket_id()))
+    request = LedgerListRequest(
+        profile_id=client.profile_id,
+        filters=tuple(f"{clause.key}={clause.value}" for clause in spec.clauses),
+        group=group,
+        by_group=by_group,
+        limit=PAGE_LIMIT_DEFAULT if limit is None else limit,
+        cursor=cursor,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        exclude_llm_rejected=exclude_llm_rejected,
+        output_language=OutputLanguage(active_output_language()),
+    )
     completed = run_registered_operation(
         client,
-        LedgerListRequest(
-            profile_id=client.profile_id,
-            filters=tuple(f"{clause.key}={clause.value}" for clause in spec.clauses),
-            group=group,
-            by_group=by_group,
-            limit=limit,
-            offset=offset,
-            sort_by=sort_by,
-            sort_order=sort_order,
-            exclude_llm_rejected=exclude_llm_rejected,
-            output_language=OutputLanguage(active_output_language()),
-        ),
+        request,
         definition_id=LEDGER_LIST_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(client.profile_id)),
         result_type=LedgerListProjection,
@@ -61,8 +66,7 @@ def read_ledger_list_for_cli(
     result = completed.projection
     if (
         result.profile_id != client.profile_id
-        or result.offset != offset
-        or result.limit != limit
+        or len(result.items) > request.limit
         or result.by_group != by_group
         or completed.effect is not OperationEffect.NONE
     ):

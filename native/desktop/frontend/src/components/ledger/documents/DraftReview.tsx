@@ -155,7 +155,7 @@ export function DraftReview({
   held: ReviewEdits | undefined;
   /** Keeps what the person typed here, or drops it once nothing is. */
   onHold(edits: ReviewEdits | null): void;
-  invoices: CatalogueInvoiceSnapshot[] | null;
+  invoices: readonly CatalogueInvoiceSnapshot[] | null;
   rows: LedgerTransactionReviewProjection[] | null;
   stage: StageState;
   onStage(event: StageEvent): void;
@@ -507,10 +507,12 @@ export function DraftReview({
     setBusy("checking");
     try {
       const answer = readAnswer(
-        await port.submit("ledger.evidence.review.list", {}),
+        await port.submit("ledger.evidence.review.list", {
+          evidence_reference: evidenceReference,
+        }),
       );
       if (answer.kind === "answer") {
-        const waiting = (answer.result.rows ?? []).some(
+        const waiting = answer.result.items.some(
           (row) => row.evidence_reference === evidenceReference,
         );
         setNotice({ kind: "checked", saved: !waiting });

@@ -164,8 +164,7 @@ def selection_matches(
     """One page of the requested window, read without effect."""
     return (
         result.profile_id == request.profile_id
-        and result.offset == request.offset
-        and result.limit == request.limit
+        and len(result.items) <= request.limit
         and _succeeded(condition, terminal, OperationEffect.NONE)
     )
 

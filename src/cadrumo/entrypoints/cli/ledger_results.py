@@ -887,19 +887,16 @@ class LedgerKnownValuesResult(OutputSchema):
 class LedgerListResult(OutputSchema):
     """JSON envelope for ``aeat app ledger list``.
 
-    ``rows`` is the page actually rendered; ``total`` is the full bucket row
-    count. When ``--limit`` clips the page, ``truncated`` is ``True`` and
-    ``offset`` / ``limit`` describe the window so a large ledger is never
-    silently capped — the consumer can always see that more rows exist.
+    ``items`` holds the rows read, in the listing's order; ``total`` is how
+    many rows the selection holds. ``next_cursor`` continues after the rows
+    read and is ``None`` after the last one, so a large ledger is never
+    silently capped: the consumer can always see that more rows exist.
     """
 
     bucket_id: BucketId
-    rows: list[LedgerListRowPayload]
+    items: list[LedgerListRowPayload]
     total: int = 0
-    shown: int = 0
-    offset: int = 0
-    limit: int | None = None
-    truncated: bool = False
+    next_cursor: str | None = None
 
 
 class LedgerViewResult(OutputSchema):

@@ -78,7 +78,7 @@ export function MovementClaimForm({
   ).read;
   const options = useMemo(
     () =>
-      (rows?.kind === "done" ? rows.result.rows : []).map(
+      (rows?.kind === "done" ? rows.result.items : []).map(
         ({ transaction: found }) => ({
           value: found.transaction_id,
           label: facts(t, [
@@ -152,7 +152,7 @@ export function MovementClaimForm({
         <EditorField
           label={t("desktop.ledger.stock.claim.transaction")}
           hint={
-            rows?.kind === "done" && rows.result.truncated
+            rows?.kind === "done" && rows.result.next_cursor !== null
               ? t("desktop.ledger.capital.movement_cut", {
                   count: LEDGER_PAGE_SIZE,
                 })

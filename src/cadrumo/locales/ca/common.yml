@@ -3010,6 +3010,7 @@ desktop:
         image: Imatge
         pdf: PDF
       more_records: Mostra més registres de justificants
+      more_to_review: Mostra més documents per revisar
       no_default: No hi ha valor per defecte
       no_movement: Cap moviment no la salda
       no_movement_to_attach: No té cap moviment on adjuntar-lo.
@@ -9763,6 +9764,13 @@ operation:
 
                   Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
                   és el destinatari (compra).'
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  les factures que hi van després. Omet-lo per començar per la factura
+                  més recent.
+              PageLimit:
+                summary: Quantes factures retornar com a màxim, d'1 a 500. Si no ho
+                  indiques, es retornen 50.
         match:
           description: Suggereix quines factures corresponen a quins moviments.
           name: Suggerir vincles de factures
@@ -10016,6 +10024,13 @@ operation:
                 a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l''operador
                 cal incorporar primer el catàleg i després ampliar aquesta enumeració,
                 de manera que les comprovacions del carregador es mantinguin sincronitzades.'
+            PageCursor:
+              summary: El cursor que va retornar la pàgina anterior, per llegir els
+                moviments que hi van després. Omet-lo per començar pel primer moviment
+                del llistat.
+            PageLimit:
+              summary: Quants moviments retornar com a màxim, d'1 a 500. Si no ho
+                indiques, es retornen 50.
       llm-diagnostics:
         description: Mostra com es van fer servir els models de llenguatge entre unes
           dates.

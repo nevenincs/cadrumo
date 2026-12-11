@@ -58,6 +58,7 @@ from cadrumo.application.ledger.view_operation import (
     LedgerViewRequest,
 )
 from cadrumo.application.operations.error_detail import OperationErrorDetailKind, OperationErrorDetailV1
+from cadrumo.application.operations.page_contract import PAGE_LIMIT_MAX
 from cadrumo.application.operator_actions.catalogue import lookup_action
 from cadrumo.application.operator_actions.models import ActionReference
 from cadrumo.application.review.filter import LedgerReviewStatus
@@ -132,7 +133,7 @@ def _unscoped(snapshot: CatalogueInvoiceSnapshot) -> CatalogueInvoiceSnapshot:
 
 def _list(profile: UUID = INVOICES_PROFILE_ID) -> InvoiceListProjection:
     invoices = (_INVOICE,) if profile == INVOICES_PROFILE_ID else (_unscoped(_INVOICE),)
-    return InvoiceListProjection(profile_id=profile, kind=None, invoices=invoices)
+    return InvoiceListProjection(profile_id=profile, kind=None, items=invoices)
 
 
 def _view(snapshot: CatalogueInvoiceSnapshot = _INVOICE, profile: UUID = INVOICES_PROFILE_ID) -> InvoiceViewProjection:
@@ -265,7 +266,7 @@ def _run(call: _Call, boundary: Boundary) -> object:
 def test_invoices_lists_the_catalogue_for_the_pinned_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     boundary = install(monkeypatch, Settled(INVOICE_LIST_OPERATION_DEFINITION_ID, _list()))
     assert asyncio.run(_doors(boundary).invoices()) == (_INVOICE,)
-    assert boundary.payloads == [InvoiceListRequest(profile_id=INVOICES_PROFILE_ID)]
+    assert boundary.payloads == [InvoiceListRequest(profile_id=INVOICES_PROFILE_ID, limit=PAGE_LIMIT_MAX)]
     assert boundary.reads == [(InvoiceListProjection, False)]
 
 

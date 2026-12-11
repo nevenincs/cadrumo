@@ -296,8 +296,8 @@ export function list(ledger: FixtureLedger, request: JsonObject): JsonObject {
   const language = outputLanguage(request.output_language);
   const sortBy = request.sort_by ?? null;
   const order = request.sort_order ?? "asc";
-  const limit = request.limit ?? null;
-  const offset = request.offset ?? 0;
+  const limit = request.limit ?? 50;
+  const cursor = request.cursor ?? null;
   const SORTS: readonly string[] = [
     "date",
     "value_date",
@@ -312,11 +312,11 @@ export function list(ledger: FixtureLedger, request: JsonObject): JsonObject {
   if (
     (sortBy !== null && !SORTS.includes(sortBy as string)) ||
     (order !== "asc" && order !== "desc") ||
-    (limit !== null &&
-      (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1)) ||
-    typeof offset !== "number" ||
-    !Number.isInteger(offset) ||
-    offset < 0
+    typeof limit !== "number" ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 500 ||
+    (cursor !== null && typeof cursor !== "string")
   )
     return invalid();
   let rows = ledger.movements.filter(
@@ -369,11 +369,20 @@ export function list(ledger: FixtureLedger, request: JsonObject): JsonObject {
       .map(({ movement }) => movement);
   }
   const total = rows.length;
-  const end =
-    limit === null ? total : Math.min(offset + (limit as number), total);
+  // The fixture's cursor names the last row of the page before; the
+  // product's is opaque and a client reads neither.
+  const after =
+    cursor === null
+      ? -1
+      : rows.findIndex(
+          (movement) => movement.transaction.transaction_id === cursor,
+        );
+  if (cursor !== null && after < 0) return invalid();
+  const start = after + 1;
+  const end = Math.min(start + limit, total);
   return {
     profile_id: LEDGER_FIXTURE_PROFILE_ID,
-    rows: rows.slice(offset, end).map((movement) => {
+    items: rows.slice(start, end).map((movement) => {
       const shown = row(movement, language);
       return {
         ...shown,
@@ -384,10 +393,9 @@ export function list(ledger: FixtureLedger, request: JsonObject): JsonObject {
         ),
       };
     }) as unknown as JsonValue,
+    next_cursor:
+      end < total ? (rows[end - 1]?.transaction.transaction_id ?? null) : null,
     total,
-    truncated: offset > 0 || end < total,
-    offset,
-    limit: limit as number | null,
     by_group: request.by_group === true,
   };
 }

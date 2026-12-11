@@ -59,7 +59,7 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     def invoice_ids_with_prefix(self, prefix: str) -> Never:
         raise AssertionError("this unit test does not resolve an invoice selector")
 
-    def invoice_ids_citing(self, transaction_id: str) -> Never:
+    def invoice_ids_citing_transactions(self, transaction_ids: object) -> Never:
         raise AssertionError("this unit test does not look up citing invoices")
 
     def guarded_row_writes(self, opened: object, written: object) -> Never:
