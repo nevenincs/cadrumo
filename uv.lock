@@ -236,9 +236,11 @@ dependencies = [
     { name = "secretstorage", marker = "sys_platform == 'linux'" },
     { name = "snowballstemmer" },
     { name = "sqlalchemy" },
+    { name = "starlette" },
     { name = "textual" },
     { name = "typer" },
     { name = "tzdata" },
+    { name = "uvicorn" },
     { name = "xlrd" },
 ]
 
@@ -396,9 +398,11 @@ requires-dist = [
     { name = "secretstorage", marker = "sys_platform == 'linux'", specifier = ">=3.5,<3.6" },
     { name = "snowballstemmer", specifier = ">=2.2,<4" },
     { name = "sqlalchemy", specifier = ">=2.1.4,<3" },
+    { name = "starlette", specifier = ">=1.10,<2" },
     { name = "textual", specifier = ">=8.2.8,<9" },
     { name = "typer", specifier = ">=0.29,<0.30" },
     { name = "tzdata", specifier = ">=2026.2" },
+    { name = "uvicorn", specifier = ">=0.54,<1" },
     { name = "xlrd", specifier = ">=2.0.1,<3" },
 ]
 provides-extras = ["workbook-windows", "google", "browser", "ofx", "pdf", "all"]
