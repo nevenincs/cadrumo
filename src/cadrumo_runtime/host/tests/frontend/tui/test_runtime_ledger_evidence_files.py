@@ -36,10 +36,10 @@ from cadrumo.application.ledger.attachment_mutation_operation import (
 from cadrumo.application.ledger.attachment_review import AttachmentReviewItem
 from cadrumo.application.ledger.batch_ingest import BatchRunResult
 from cadrumo.application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
+from cadrumo.application.ledger.consent_history_part import ConsentHistoryPart
 from cadrumo.application.ledger.evidence import MediaKind
 from cadrumo.application.ledger.evidence_followup_contracts import (
     ConsentDispatchPageReader,
-    ConsentHistoryPart,
     EvidenceAttachmentStoreFactory,
     EvidenceRecordsReader,
     InvoiceCatalogueFactory,

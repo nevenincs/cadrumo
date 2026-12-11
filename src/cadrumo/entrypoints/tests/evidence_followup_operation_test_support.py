@@ -15,6 +15,7 @@ from ...adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ...application.ledger.attachment_review import get_attachment_review_item, list_attachment_review_queue
 from ...application.ledger.confirmation_gate import confirmation_blockers
+from ...application.ledger.consent_history_part import ConsentHistoryPart
 from ...application.ledger.country_vocabulary_advisory import country_vocabulary_advisory
 from ...application.ledger.evidence import PurchaseInvoiceEvidenceService
 from ...application.ledger.evidence_followup_contracts import (
@@ -24,7 +25,6 @@ from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     ConsentedDispatchProjection,
-    ConsentHistoryPart,
     EvidenceReferenceKind,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,

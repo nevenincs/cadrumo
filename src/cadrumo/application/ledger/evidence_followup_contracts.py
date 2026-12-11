@@ -37,6 +37,7 @@ from ..operations.next_step import OperationNextStepV1
 from ..operations.page_contract import PageRequest, PageResult
 from .attachment_review import AttachmentReviewItem
 from .confirmation_record_repository import ConfirmationRecordRepositoryFactory
+from .consent_history_part import ConsentHistoryPart
 from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch
 from .evidence import PurchaseInvoiceEvidence
 from .evidence_draft import UnreadConfirmField
@@ -188,18 +189,6 @@ class LedgerEvidenceAttachmentViewRequest(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
     attachment_id: _AttachmentId
-
-
-class ConsentHistoryPart(StrEnum):
-    """Which half of the consent history a page lists.
-
-    ``DISPATCHES`` are the documents sent off this computer to be read;
-    ``ARTEFACTS`` are the stored readings an off-host read made, or whose
-    reader cannot be established.
-    """
-
-    DISPATCHES = "dispatches"
-    ARTEFACTS = "artefacts"
 
 
 class LedgerEvidenceConsentListRequest(PageRequest):
@@ -743,7 +732,6 @@ __all__ = [
     "AttachmentStoreFactory",
     "CloudDerivedArtefactProjection",
     "ConsentDispatchPageReader",
-    "ConsentHistoryPart",
     "ConsentHistoryRowProjection",
     "ConsentedDispatchProjection",
     "EvidenceAttachmentStoreFactory",

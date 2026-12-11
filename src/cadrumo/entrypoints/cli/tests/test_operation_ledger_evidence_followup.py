@@ -16,6 +16,7 @@ from cadrumo_client.contracts.contracts import RefusalCode
 
 from ....application.ledger.attachment_review import AttachmentReviewItem
 from ....application.ledger.confirmation_block_words import served_block_reason_words
+from ....application.ledger.consent_history_part import ConsentHistoryPart
 from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
@@ -23,7 +24,6 @@ from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     ConsentedDispatchProjection,
-    ConsentHistoryPart,
     EvidenceReferenceKind,
     EvidenceReviewQueueRowProjection,
     LedgerEvidenceAttachmentQueueProjection,

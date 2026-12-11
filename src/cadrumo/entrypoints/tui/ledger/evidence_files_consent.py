@@ -13,10 +13,10 @@ from typing import cast, override
 from textual.app import ComposeResult
 from textual.widgets import Button, DataTable, Static
 
+from ....application.ledger.consent_history_part import ConsentHistoryPart
 from ....application.ledger.evidence_followup_contracts import (
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentHistoryPart,
     ConsentHistoryRowProjection,
     LedgerEvidenceConsentListRequest,
 )

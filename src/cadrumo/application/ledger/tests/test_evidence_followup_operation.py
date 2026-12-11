@@ -16,6 +16,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 from ....application.ledger.attachment_review import AttachmentReviewItem
 from ....application.ledger.confirmation_gate import confirmation_blockers
 from ....application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
+from ....application.ledger.consent_history_part import ConsentHistoryPart
 from ....application.ledger.consent_withdrawal import ConsentedDispatch
 from ....application.ledger.evidence import PurchaseInvoiceEvidence
 from ....application.ledger.evidence_followup_contracts import (
@@ -27,7 +28,6 @@ from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentHistoryPart,
     EvidenceAttachmentStoreFactory,
     EvidenceRecordsReader,
     EvidenceReferenceKind,

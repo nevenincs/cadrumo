@@ -38,6 +38,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .attachment_review import get_attachment_review_item, list_attachment_review_queue
 from .confirmation_block_words import served_block_reason_words
 from .confirmation_gate import ConfirmationBlocker, confirmation_blockers
+from .consent_history_part import ConsentHistoryPart
 from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, artefact_is_cloud_derived, off_host_transport
 from .country_vocabulary_advisory import CountryVocabularyAdvisory, country_vocabulary_advisory
 from .evidence_draft import unread_confirm_fields, withheld_confirm_fields
@@ -51,7 +52,6 @@ from .evidence_followup_contracts import (
     MAX_EVIDENCE_FOLLOWUP_READ_ROWS,
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentHistoryPart,
     ConsentHistoryRowProjection,
     EvidenceConfirmPreconditionProjection,
     EvidenceReferenceKind,

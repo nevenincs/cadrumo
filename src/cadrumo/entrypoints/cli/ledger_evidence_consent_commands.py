@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import typer
 
-from ...application.ledger.evidence_followup_contracts import ConsentHistoryPart
+from ...application.ledger.consent_history_part import ConsentHistoryPart
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
 from .common import emit_envelope

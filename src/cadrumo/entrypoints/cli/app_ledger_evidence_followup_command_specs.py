@@ -33,9 +33,7 @@ LEDGER_EVIDENCE_FOLLOWUP_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 name="part",
                 declarations=("--part",),
                 value=ValueContract(
-                    DeferredTarget(
-                        "...application.ledger.evidence_followup_contracts", "ConsentHistoryPart", __package__
-                    )
+                    DeferredTarget("...application.ledger.consent_history_part", "ConsentHistoryPart", __package__)
                 ),
                 default=ParameterDefault.value("dispatches"),
                 help_key=TranslationKey("cli.app.ledger.evidence.consent.part_help"),

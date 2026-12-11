@@ -41,11 +41,11 @@ from .....application.ledger.batch_ingest import (
     UnresolvedBatchSource,
 )
 from .....application.ledger.confirmation_block_words import served_block_reason_words
+from .....application.ledger.consent_history_part import ConsentHistoryPart
 from .....application.ledger.evidence import MediaKind
 from .....application.ledger.evidence_followup_contracts import (
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentHistoryPart,
     ConsentHistoryRowProjection,
     EvidenceReferenceKind,
     LedgerEvidenceAttachmentQueueProjection,

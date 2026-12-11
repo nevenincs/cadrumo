@@ -36,12 +36,12 @@ from ...adapters.persistence.storage.secure_object_namespaces import (
     LLM_EVIDENCE_CONSENT_LEDGER_NAMESPACE,
 )
 from ...adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
+from ...application.ledger.consent_history_part import ConsentHistoryPart
 from ...application.ledger.evidence import MediaKind, PurchaseInvoiceEvidence
 from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentHistoryPart,
     EvidenceReferenceKind,
     LedgerEvidenceConsentListExecutionResult,
     LedgerEvidenceConsentListProjection,
