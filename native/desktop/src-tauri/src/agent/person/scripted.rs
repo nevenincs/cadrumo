@@ -154,9 +154,9 @@ impl ScriptedHold {
 
     /// The child's own registered error document, for a reply stream that
     /// ended without a refusal line to carry it. The child closes standard
-    /// error only by exiting; the deadline bounds one that hangs instead.
+    /// error only by exiting; the reply deadline bounds one that hangs instead.
     fn with_child_report(&self, error: ApplicationError) -> ApplicationError {
-        let _ = self.stderr_closed.recv_timeout(Duration::from_secs(2));
+        let _ = self.stderr_closed.recv_timeout(self.reply_limit);
         let kept = self.stderr.lock().unwrap_or_else(|e| e.into_inner());
         match ChildRefusal::reported(&kept) {
             Some(report) if error.causes.is_empty() => error.caused_by(report),

@@ -882,29 +882,53 @@ mod failure_tests {
         let identity = format!(
             r#"{{"kind":"session_held","profile_id":"{PROFILE}","session_id":"{session}","runtime_boot_id":"{session}","connection_id":"{session}"}}"#
         );
-        // The hold refuses this request, writes no report and keeps holding.
+        // Created only after the refusal is answered: until then the hold
+        // keeps standard error open, so an answer that waited for its report
+        // could not arrive first.
+        let release =
+            std::env::temp_dir().join(format!("cadrumo-person-release-{}", request_id().unwrap()));
+        let release_path = release.display();
+        // The hold refuses this request, writes no report and keeps holding until released.
         let script = format!(
             "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); \
              $request = [Console]::In.ReadLine() | ConvertFrom-Json; \
              [Console]::Out.WriteLine((@{{kind='session_refused'; request_id=$request.request_id; code='unavailable'}} | ConvertTo-Json -Compress)); \
-             [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null }}"
+             [Console]::Out.Flush(); \
+             while (-not (Test-Path -LiteralPath '{release_path}')) {{ Start-Sleep -Milliseconds 20 }}; exit 0 }}"
         );
         let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
-        let started = std::time::Instant::now();
+        let released = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (answered, heard) = std::sync::mpsc::channel::<()>();
+        let releaser = std::thread::spawn({
+            let released = released.clone();
+            let release = release.clone();
+            move || {
+                // Without an answer the hold is released anyway, so a refusal
+                // that waits for the report ends, answered after the release.
+                // The hold's own reply limit outlasts this guard.
+                let _ = heard.recv_timeout(Duration::from_secs(60));
+                released.store(true, std::sync::atomic::Ordering::SeqCst);
+                std::fs::write(&release, b"").unwrap();
+            }
+        });
         let error = person.exchange(json!({"action": "activity"})).unwrap_err();
-        // No refusal waits on standard error, which this hold keeps open.
+        let answered_while_held = !released.load(std::sync::atomic::Ordering::SeqCst);
+        let open_while_held = person.is_open();
+        // A releaser that already released the hold no longer listens.
+        let _ = answered.send(());
+        releaser.join().unwrap();
+        let _ = std::fs::remove_file(&release);
         assert!(
-            started.elapsed() < Duration::from_millis(1500),
-            "{:?}",
-            started.elapsed()
+            answered_while_held,
+            "the refusal waited for the hold's report"
         );
+        assert!(open_while_held);
         assert_eq!(error.reason.as_deref(), Some("person_request_refused"));
         let [Cause::Child(refusal)] = &error.causes[..] else {
             panic!("expected one child refusal, got {:?}", error.causes);
         };
         assert_eq!(refusal.code.as_deref(), Some("unavailable"));
         assert_eq!(refusal.trace_id, None);
-        assert!(person.is_open());
         assert!(person.failures().borrow().is_none());
     }
 
