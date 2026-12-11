@@ -1,4 +1,4 @@
-"""A register listing reaching a year the support envelope refuses is refused before any session opens.
+"""A register walk reaching a year the support envelope refuses is refused before any session opens.
 
 Each year of a listing is one authenticated walk of the AEAT register, so the
 range is checked against the registry's declared filing years first. The port
@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import override
 
 import pytest
@@ -18,6 +19,7 @@ from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..errors import LiveApplicationInputError
 from ..filed_capture_queries import list_filed_data, list_filed_data_bulk
+from ..filed_data_capture import capture_filed_data_bulk
 from ..filed_data_ports import (
     DeferredFiledObservation,
     FiledArtefactSink,
@@ -25,7 +27,7 @@ from ..filed_data_ports import (
     FiledRegisterDeclarationProtocol,
 )
 from ..filed_observation_ports import FiledObservationProtocol
-from .filed_observation_test_support import UnavailableFiledDataCapturePort
+from .filed_observation_test_support import UnavailableFiledDataCapturePort, in_memory_filed_observation_test_bundle
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -121,3 +123,53 @@ def test_a_range_inside_the_envelope_opens_its_register_session() -> None:
 
     assert port.opened == 1
     assert report.year_from == report.year_to == envelope.horizon
+
+
+def test_a_capture_range_reaching_below_the_floor_is_refused_before_any_register_session(tmp_path: Path) -> None:
+    envelope = filing_year_envelope()
+    port = _CountingRegisterPort()
+
+    with bundled_indexed_authority().operation() as operation, pytest.raises(LiveApplicationInputError) as refused:
+        asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=port,
+                output_root=tmp_path,
+                ports=in_memory_filed_observation_test_bundle().ports,
+                year_from=envelope.floor - 1,
+                year_to=envelope.floor,
+                modelos=("303",),
+                operation=operation,
+            )
+        )
+
+    assert port.opened == 0
+    assert refused.value.translated_message == "live.errors.year_range_outside_support_envelope"
+
+
+def test_a_discovered_pair_below_the_floor_is_reported_and_never_walked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from .. import filed_data_capture as capture_module
+
+    monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
+    envelope = filing_year_envelope()
+    port = _CountingRegisterPort()
+
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=port,
+                output_root=tmp_path,
+                ports=in_memory_filed_observation_test_bundle().ports,
+                pairs=(("303", envelope.horizon), ("303", envelope.floor - 1)),
+                dry_run=True,
+                operation=operation,
+            )
+        )
+
+    (failure,) = report.failures
+    assert (failure.modelo, failure.year) == ("303", envelope.floor - 1)
+    assert "outside the filing years" in failure.message
+    walked = {(outcome.modelo, outcome.year) for outcome in report.pair_outcomes if outcome.walk_attempted}
+    assert walked == {("303", envelope.horizon)}
+    assert port.opened == 1

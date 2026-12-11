@@ -141,6 +141,12 @@ def filed_capture_unsupported_reason(
     if operation is None:
         with bundled_indexed_authority().operation() as indexed_operation:
             return filed_capture_unsupported_reason(modelo=modelo, year=year, operation=indexed_operation)
+    envelope = operation.supported_filing_years()
+    if not envelope.admits_filing_year(year):
+        return (
+            f"filing year {year} lies outside the filing years this deployment's registry supports "
+            f"(from {envelope.floor}), so the declarations register was not queried for it"
+        )
     revisions = _registered_modelo_revisions(modelo, operation=operation)
     if revisions is None:
         return f"registry has no modelo definition for {modelo!r}"
@@ -208,7 +214,17 @@ def plan_filed_capture_queries(
     Returns:
         The queryable ``(modelo, year)`` pairs and the unsupported failure rows,
         each in walk order.
+
+    Raises:
+        LiveApplicationInputError: When the range reaches a year outside the
+            registry's supported filing years; nothing is planned or walked.
     """
+    if operation is None:
+        with bundled_indexed_authority().operation() as indexed_operation:
+            return plan_filed_capture_queries(
+                resolved_modelos, year_from=year_from, year_to=year_to, operation=indexed_operation
+            )
+    require_filed_years_supported(year_from=year_from, year_to=year_to, operation=operation)
     return plan_filed_capture_pair_queries(
         tuple((code, year) for code in resolved_modelos for year in range(year_to, year_from - 1, -1)),
         operation=operation,
@@ -400,7 +416,6 @@ async def list_filed_data_bulk(
                 effect_guard=effect_guard,
                 on_session_write=on_session_write,
             )
-    require_filed_years_supported(year_from=year_from, year_to=year_to, operation=operation)
     resolved_modelos = modelos if modelos is not None else operation.modelo_ids()
     rows: list[FiledDataListingRow] = []
     query_pairs, failures = plan_filed_capture_queries(
