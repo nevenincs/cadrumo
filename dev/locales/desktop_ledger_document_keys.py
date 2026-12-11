@@ -452,6 +452,8 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.documents.link_offer_note",
         "desktop.ledger.documents.media.image",
         "desktop.ledger.documents.media.pdf",
+        "desktop.ledger.documents.more_records",
+        "desktop.ledger.documents.more_to_review",
         "desktop.ledger.documents.no_default",
         "desktop.ledger.documents.no_movement_to_attach",
         "desktop.ledger.documents.no_provenance",

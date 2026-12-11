@@ -493,11 +493,15 @@ _EXTERNAL_RESULT_FIELDS: dict[str, dict[str, frozenset[str]]] = {
         ),
     },
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID: {
-        "LedgerEvidenceReviewListProjection": frozenset({"profile_id", "filters", "rows", "confirm_precondition"}),
+        "LedgerEvidenceReviewListProjection": frozenset(
+            {"items", "next_cursor", "profile_id", "filters", "confirm_precondition"}
+        ),
         "EvidenceConfirmPreconditionProjection": frozenset({"condition", "words", "words_language", "next_step"}),
         "EvidenceReviewQueueRowProjection": frozenset(
             {
                 "evidence_reference",
+                "reference_kind",
+                "source_file_name",
                 "extractor",
                 "drafted_at",
                 "blocking_count",

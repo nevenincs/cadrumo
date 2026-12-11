@@ -52,7 +52,7 @@ __all__ = ["ROW_CHUNK", "KeyedRowHead", "KeyedRowLayout", "KeyedRowStore", "keye
 _log = get_logger(__name__)
 #: Rows per read when every record or a batch of records is read, under SQLite's bound-variable ceiling.
 ROW_CHUNK: Final = 500
-_REVISION_CONFLICT: Final = "errors.fail.fail_storage_secure_object_revision_conflict"
+_REVISION_CONFLICT_LOCALE_KEY: Final = "errors.fail.fail_storage_secure_object_revision_conflict"
 
 
 class KeyedRowHead(BaseModel):
@@ -296,14 +296,14 @@ class KeyedRowStore[RowT: BaseModel]:
         head, revision = self._head()
         if revision != expected_revision_id:
             raise SecureObjectRevisionConflictError(
-                tr(_REVISION_CONFLICT),
+                tr(_REVISION_CONFLICT_LOCALE_KEY),
                 context={
                     "namespace": self._namespace,
                     "expected_revision_id": expected_revision_id,
                     "current_revision_id": revision,
                     "reason": f"the {layout.store} store changed since it was read",
                 },
-                translated_message=_REVISION_CONFLICT,
+                translated_message=_REVISION_CONFLICT_LOCALE_KEY,
             )
         count = head.row_count + len(inserted) - len(removed)
         writes = (

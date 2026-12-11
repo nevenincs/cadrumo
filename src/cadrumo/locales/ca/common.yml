@@ -9214,12 +9214,12 @@ operation:
                   summary: Quina identitat determinista no va superar un document
                     llegit.
                 PageCursor:
-                  summary: El cursor que va retornar la pàgina anterior, per llegir
-                    els justificants que hi van després. Omet-lo per començar pel
-                    justificant més recent.
+                  summary: El cursor que ha retornat la pàgina anterior, per llegir
+                    els documents que hi van després. Omet-lo per començar pel document
+                    més recent.
                 PageLimit:
-                  summary: Quants justificants retornar com a màxim, d'1 a 500. Si
-                    no ho indiques, es retornen 50.
+                  summary: Quants documents s'han de retornar com a màxim, d'1 a 500.
+                    Si no ho indiques, se'n retornen 50.
                 ReviewAdvisoryKind:
                   summary: 'Allò que porta un esborrany que mereix l''atenció de l''operador
                     però no bloqueja res.

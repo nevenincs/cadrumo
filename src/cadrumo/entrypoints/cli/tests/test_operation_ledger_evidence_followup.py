@@ -403,7 +403,7 @@ def test_review_list_text_names_unread_fields_in_words_not_tokens(monkeypatch: p
         _review_row_wire(blocking_count=0, reasons=[], reason_words=[], reason_words_language=None)
         | {"unread_fields": ["supplier_tax_id", "currency"]}
     )
-    result = EvidenceReviewListResult(bucket_id=str(_PROFILE), rows=[row])
+    result = EvidenceReviewListResult(bucket_id=str(_PROFILE), items=[row])
     captured: dict[str, object] = {}
     monkeypatch.setattr(commands, "run_ledger_evidence_review_list", lambda *_a, **_k: result)
     monkeypatch.setattr(commands, "emit_envelope", lambda _ctx, **kwargs: captured.update(kwargs))

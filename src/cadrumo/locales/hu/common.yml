@@ -9188,11 +9188,11 @@ operation:
                     dokumentum.
                 PageCursor:
                   summary: Az előző oldal által visszaadott kurzor, amellyel az utána
-                    következő igazoló dokumentumokat olvashatod. Hagyd el, ha a legújabb
-                    igazoló dokumentumtól szeretnéd kezdeni.
+                    következő dokumentumokat olvashatod. Hagyd el, ha a legújabb dokumentumtól
+                    szeretnéd kezdeni.
                 PageLimit:
-                  summary: Legfeljebb hány igazoló dokumentumot adjon vissza, 1 és
-                    500 között. Ha nem adod meg, 50 dokumentumot kapsz.
+                  summary: Legfeljebb hány dokumentumot adjon vissza, 1 és 500 között.
+                    Ha nem adod meg, 50 dokumentumot ad vissza.
                 ReviewAdvisoryKind:
                   summary: 'Amit egy tervezet hordoz, ami megérdemli az üzemeltető
                     figyelmét, de semmit sem blokkol.
