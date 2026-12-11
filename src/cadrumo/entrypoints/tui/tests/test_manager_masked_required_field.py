@@ -60,7 +60,7 @@ _LABEL = "Masked Required Subject"
 
 #: A real masked path, so the write door and storage below are the real ones.
 _MASKED_PATH = "auth.numero_soporte"
-_MASKED_VALUE = "E00000042"
+_MASKED_VALUE = "E00010421"
 
 #: Unmasked and optional, for the comparison that measures what the
 #: narrowed reading costs an empty field rather than reasoning about it.
