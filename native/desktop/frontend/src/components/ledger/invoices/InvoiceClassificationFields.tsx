@@ -2,7 +2,10 @@ import { NotesEditor } from "@/components/editors/NotesEditor";
 import { NativeSelect } from "@/components/ui/native-select";
 import { OPERATION_TYPES } from "../../../shell/ledgerContract";
 import { useStrings } from "../../../shell/strings";
-import { ivaCategoryLabel, operationKeyLabel } from "../movements/movementWords";
+import {
+  ivaCategoryLabel,
+  operationKeyLabel,
+} from "../movements/movementWords";
 import { ServedOptions } from "../suggestions/ServedOptions";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { FormField, wired } from "./InvoiceFields";

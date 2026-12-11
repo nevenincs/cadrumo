@@ -180,9 +180,9 @@ export function WithholdingPane({
       ? documents.failure !== null
         ? t("desktop.ledger.form.failed")
         : t("desktop.ledger.form.reading")
-        : documentChoices.length === 0
-          ? t("desktop.ledger.withholding.document_none")
-          : null;
+      : documentChoices.length === 0
+        ? t("desktop.ledger.withholding.document_none")
+        : null;
 
   const figures = readFigures(vocabulary, incomeClass, amounts);
   const clean = () => {

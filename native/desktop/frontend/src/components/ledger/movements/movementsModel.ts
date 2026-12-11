@@ -379,7 +379,10 @@ const REASON_FIXES: Record<LedgerPreflightReason, ReasonFix> = {
     preset: "review",
     column: "classification",
   },
-  missing_deduction_reagp_receipt: { preset: "review", column: "classification" },
+  missing_deduction_reagp_receipt: {
+    preset: "review",
+    column: "classification",
+  },
   missing_deduction_rectification_document: {
     preset: "review",
     column: "classification",
