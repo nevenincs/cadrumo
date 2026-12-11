@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from datetime import datetime, timedelta
@@ -104,6 +105,8 @@ if TYPE_CHECKING:
 
 _log = get_logger(__name__)
 _PRIVATE_RESULT_RELEASE_ACTIONS = frozenset({AccessAction.RESULT, AccessAction.REVIEW})
+_HELD_INVOCATIONS = 64
+"""Operations whose invocation is held at once; a release of any other reads its record again."""
 
 
 # What the first composition imports: its own entry points, the persistence and
@@ -162,6 +165,8 @@ class ProfileWorkerOperationHost:
         self._drain_result: OperationDrainResult | None = None
         self._output_tasks: dict[asyncio.Task[object], OperationId] = {}
         self._paged_delivery: PagedDelivery | None = None
+        # What each recently released operation was asked to do, as its record pins it.
+        self._invocations: OrderedDict[OperationId, OperationStoredInvocation] = OrderedDict()
         self.submissions: dict[OperationId, tuple[UUID, OperationSubmission]] = {}
         self.inventory_lock = asyncio.Lock()
         self.inventory_verified = False
@@ -577,6 +582,7 @@ class ProfileWorkerOperationHost:
         delivery = self._paged_delivery
         if delivery is not None and delivery.operation_id == operation_id:
             self._paged_delivery = None
+        self._invocations.pop(operation_id, None)
         services = self.services
         if services is not None:
             services.release_ephemeral_result(operation_id)
@@ -587,6 +593,7 @@ class ProfileWorkerOperationHost:
     def forget_settled_ephemeral(self) -> None:
         """Forget pending private projections: the worker outlives its last session, its reads do not."""
         self._paged_delivery = None
+        self._invocations.clear()
         services = self.services
         if services is not None:
             services.forget_settled_ephemeral()
@@ -828,7 +835,7 @@ class ProfileWorkerOperationHost:
         from .worker_operation_binding import WorkerOperationBinding
 
         try:
-            invocation = retained if retained is not None else await self.stored_invocation(operation_id)
+            invocation = retained if retained is not None else await self._pinned_invocation(operation_id)
             binding = WorkerOperationBinding(session_id, frontend, invocation.request, invocation.provenance)
             async with execution.guard_binding(
                 invocation.identity, action, binding, authorized_on_output=authorized_on_output
@@ -907,8 +914,28 @@ class ProfileWorkerOperationHost:
         if original[1].response_capability is not None:
             original[1].response_capability.close()
         self.submissions.pop(operation_id, None)
+        self._invocations.pop(operation_id, None)
         if self.execution is not None:
             self.execution.discard(operation_id)
+
+    async def _pinned_invocation(self, operation_id: OperationId) -> OperationStoredInvocation:
+        """Return what ``operation_id`` was asked to do, read from its record once for its releases.
+
+        An operation's record pins its identity, request and admission provenance
+        by digest when it is admitted, and no advance changes them, so every
+        release of one operation resolves the same three. Each release still
+        takes its own authority guard over them; only the repeated read of the
+        record and its two encrypted operands is spared.
+        """
+        held = self._invocations.get(operation_id)
+        if held is not None:
+            self._invocations.move_to_end(operation_id)
+            return held
+        invocation = await self.stored_invocation(operation_id)
+        self._invocations[operation_id] = invocation
+        while len(self._invocations) > _HELD_INVOCATIONS:
+            self._invocations.popitem(last=False)
+        return invocation
 
     async def stored_invocation(
         self, operation_id: OperationId, *, require_idle: bool = False
@@ -1065,6 +1092,7 @@ class ProfileWorkerOperationHost:
         if self._drain_result is not None:
             return self._drain_result
         self.closed = True
+        self._invocations.clear()
         # A composition an operation already started finishes, off the loop, and
         # is drained like any other; none can start once the host is closed.
         await await_cancellation_complete(

@@ -536,8 +536,12 @@ def test_every_frontend_reads_the_same_result_and_page_whichever_frontend_admitt
     _exercise(tmp_path, scenario)
 
 
-def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_authority(tmp_path: Path) -> None:
-    """Paging spares the invocation read, never the disclosure guard or a reader's own read."""
+def test_releases_of_one_operation_read_its_invocation_once_and_each_rechecks_authority(tmp_path: Path) -> None:
+    """A release spares the read of what its operation was asked to do, never its own disclosure guard.
+
+    The record pins the invocation when the operation is admitted, so it is
+    read once for every reader; it is forgotten with the delivered result.
+    """
 
     async def scenario(worker: _Worker) -> None:
         operation_id = await worker.run(worker.person, _CLI)
@@ -569,6 +573,7 @@ def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_a
             async with host.project_page(session.session_id, request, frontend=_CLI, page=wanted) as (released, _):
                 return released
 
+        host.release_delivered_result(operation_id)
         first = await page(worker.person, 0, None)
         whole = first.decode()
         assert (await page(worker.person, 1, first.document_digest)).decode() == whole[1:]
@@ -577,11 +582,17 @@ def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_a
         assert guards == [AccessAction.RESULT] * 3
 
         assert (await page(worker.key, 1, first.document_digest)).decode() == whole[1:]
-        assert reads == [operation_id, operation_id]
+        assert reads == [operation_id]
+        assert guards == [AccessAction.RESULT] * 4
 
         host.release_delivered_result(operation_id)
         assert (await page(worker.key, 1, first.document_digest)).decode() == whole[1:]
+        assert reads == [operation_id, operation_id]
+
+        host.forget_settled_ephemeral()
+        assert (await page(worker.key, 1, first.document_digest)).decode() == whole[1:]
         assert reads == [operation_id, operation_id, operation_id]
+        assert guards == [AccessAction.RESULT] * 6
         patch.undo()
 
     _exercise(tmp_path, scenario)
