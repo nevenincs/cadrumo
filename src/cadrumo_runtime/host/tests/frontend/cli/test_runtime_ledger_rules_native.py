@@ -18,6 +18,7 @@ from cadrumo.application.ledger.action_ports import LedgerActionPorts
 from cadrumo.application.ledger.actions_classification import add_classification_rule
 from cadrumo.application.ledger.rule_contracts import LedgerRuleRowProjection
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation, resolve_login_target
+from cadrumo.core.config import override_settings
 from cadrumo.core.decimal.formatting import format_decimal
 from cadrumo.domain.buckets.event import (
     BucketEvent,
@@ -42,7 +43,8 @@ from cadrumo.tests.cli_envelope import unwrap_cli_result
 
 from ...native_commands.runtime_profile_cli_fixture import NativeCliProfileFixture, native_cli_profile_scope
 from ...native_profile_facts import native_general_iva_facts
-from .machine_secret_pipe import machine_secret_descriptor_option
+from .cli_runner import invoke_cached_cli
+from .machine_secret_pipe import machine_secret_descriptor_option, profile_secret_descriptor_option
 from .profile_cli_support import invoke_native_profile_revealing
 
 pytestmark = [
@@ -345,6 +347,29 @@ def test_native_rule_add_list_dry_run_and_apply_preserve_encrypted_meaning(
         )
 
 
+def _invoke_with_command_secret(
+    profile: NativeCliProfileFixture, command: tuple[str, ...], secret: dict[str, str]
+) -> Result:
+    """Run one revealing JSON command whose own payload travels on a descriptor beside the passphrase.
+
+    The gate admits two secret channels only when it can verify they are distinct objects; the
+    runner's in-memory stdin has no descriptor to compare, so the passphrase gets its own pipe too.
+    """
+    assert profile.label is not None
+    close_active_bucket_session()
+    with override_settings(cadrumo_cli_reveal_identifiers=True):
+        result = invoke_cached_cli(
+            (
+                *("--language", "en", "--format", "json", "--profile", profile.label),
+                *profile_secret_descriptor_option(profile.passphrase),
+                *command,
+                *machine_secret_descriptor_option(secret),
+            )
+        )
+    assert profile.passphrase not in result.output
+    return result
+
+
 def test_native_catastrophic_pattern_is_answered_typed_by_the_real_worker_on_trial_and_apply(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
@@ -358,15 +383,10 @@ def test_native_catastrophic_pattern_is_answered_typed_by_the_real_worker_on_tri
         transaction_id = _seed_transaction(profile, bucket_id, "a" * 27 + "!")
 
         started = time.monotonic()
-        trial = invoke_native_profile_revealing(
+        trial = _invoke_with_command_secret(
             profile,
-            "app",
-            "ledger",
-            "rule",
-            "trial",
-            "--transaction-id",
-            transaction_id,
-            *machine_secret_descriptor_option({"description_pattern": catastrophic}),
+            ("app", "ledger", "rule", "trial", "--transaction-id", transaction_id),
+            {"description_pattern": catastrophic},
         )
         trial_seconds = time.monotonic() - started
         assert trial.exit_code == 0, trial.output
