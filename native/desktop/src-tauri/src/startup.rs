@@ -173,8 +173,15 @@ pub fn plugin<R: tauri::Runtime>(diagnostics: Arc<Diagnostics>) -> tauri::plugin
     #[cfg(windows)]
     let builder = builder.on_webview_ready(move |webview| {
         if webview.label() == "startup" {
-            shell::webview::restrict(&webview, diagnostics.clone());
-            shell::webview::observe(&webview, diagnostics.clone());
+            shell::webview::webview2::restrict(&webview, diagnostics.clone());
+            shell::webview::webview2::observe(&webview, diagnostics.clone());
+        }
+    });
+    #[cfg(target_os = "linux")]
+    let builder = builder.on_webview_ready(move |webview| {
+        if webview.label() == "startup" {
+            shell::webview::gtk::restrict(&webview, diagnostics.clone());
+            shell::webview::gtk::observe(&webview, diagnostics.clone());
         }
     });
     builder.build()

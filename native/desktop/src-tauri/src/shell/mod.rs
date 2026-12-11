@@ -33,11 +33,9 @@ pub mod token;
 #[cfg(target_os = "macos")]
 pub mod traffic_lights;
 pub mod user_profile;
-#[cfg(windows)]
 pub mod webview;
 #[cfg(windows)]
 pub mod webview_environment;
-pub mod webview_recovery;
 pub mod window_controls;
 pub mod window_state;
 
@@ -171,7 +169,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
             app.manage(channel::Deliveries::default());
             app.manage(window_controls::Controls::default());
             app.manage(window_controls::CloseGuard::default());
-            app.manage(webview_recovery::Notices::default());
+            app.manage(webview::Notices::default());
             app.manage(task_windows.clone());
             app.manage(placement.clone());
             Ok(())
@@ -245,8 +243,16 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
     let builder = {
         let ready = launch.diagnostics.clone();
         builder.on_webview_ready(move |webview| {
-            webview::restrict(&webview, ready.clone());
-            webview::observe(&webview, ready.clone());
+            webview::webview2::restrict(&webview, ready.clone());
+            webview::webview2::observe(&webview, ready.clone());
+        })
+    };
+    #[cfg(target_os = "linux")]
+    let builder = {
+        let ready = launch.diagnostics.clone();
+        builder.on_webview_ready(move |webview| {
+            webview::gtk::restrict(&webview, ready.clone());
+            webview::gtk::observe(&webview, ready.clone());
         })
     };
     builder.build()

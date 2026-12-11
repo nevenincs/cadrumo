@@ -85,6 +85,9 @@ cadrumo-interpreter-host = { path = "../../interpreter_host" }
 # The shared manager core the window hosts, and the login session binding the
 # runtime applies to the window, read here to say why sign-in is unavailable.
 cadrumo-manager = { path = "../../manager" }
+# The WebKitGTK view Tauri hands out, as the version and features wry builds it with,
+# so the shell restricts it and recovers its page process as it does WebView2's.
+webkit2gtk = { version = "=2.0.2", features = ["v2_38"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The graphical login session the window and its instance lock belong to,
