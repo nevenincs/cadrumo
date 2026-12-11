@@ -2064,6 +2064,7 @@ class _RecordedJobs:
         dispatches = [
             ConsentedDispatchPayload(
                 evidence_content_address=f"sha256:{index:064x}",
+                reference_kind="attachment",
                 provider="deepseek",
                 model="deepseek-flash",
                 surface="ledger.classify.job.run",
@@ -2073,9 +2074,9 @@ class _RecordedJobs:
         ]
         listed = EvidenceConsentListResult(
             bucket_id="synthetic-bucket",
+            part="dispatches",
             transmitted_bytes_are_unrecallable=True,
-            consented_dispatches=dispatches,
-            cloud_derived_artefacts=[],
+            items=dispatches,
         )
         return _success("ledger.evidence.consent.list", listed)
 

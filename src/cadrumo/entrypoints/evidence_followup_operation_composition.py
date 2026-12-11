@@ -55,20 +55,26 @@ def _confirmation_records(*, bucket_id: str, settings: Settings | None) -> Confi
     return ConfirmationRecordRepository(bucket_id=_require_profile(bucket_id), settings=settings)
 
 
-def _consent_entries(*, bucket_id: str) -> tuple[ConsentedDispatch, ...]:
+def _consent_dispatch_pages(
+    bucket_id: str, *, before_row_id: int | None, limit: int
+) -> tuple[tuple[int, ConsentedDispatch | None], ...]:
     _require_profile(bucket_id)
     return tuple(
-        ConsentedDispatch(
-            profile_bucket_id=entry.profile_bucket_id,
-            evidence_content_address=entry.evidence_content_address,
-            provider=entry.provider,
-            model=entry.model,
-            surface=entry.surface,
-            recorded_at=entry.recorded_at,
+        (
+            row_id,
+            ConsentedDispatch(
+                profile_bucket_id=entry.profile_bucket_id,
+                evidence_content_address=entry.evidence_content_address,
+                provider=entry.provider,
+                model=entry.model,
+                surface=entry.surface,
+                recorded_at=entry.recorded_at,
+            )
+            # A grant or a revocation transmitted nothing; only a dispatch is a read that left this computer.
+            if entry.record_kind is EvidenceConsentRecordKind.DISPATCH
+            else None,
         )
-        for entry in EvidenceConsentLedger().load_entries()
-        # A grant or a revocation transmitted nothing; only a dispatch is a read that left this computer.
-        if entry.record_kind is EvidenceConsentRecordKind.DISPATCH
+        for row_id, entry in EvidenceConsentLedger().page(before_row_id=before_row_id, limit=limit)
     )
 
 
@@ -120,7 +126,7 @@ def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> Led
         attachment_store_factory=_attachment_store,
         extraction_draft_repository_factory=_extraction_drafts,
         confirmation_record_repository_factory=_confirmation_records,
-        consent_entries_factory=_consent_entries,
+        consent_dispatch_pages=_consent_dispatch_pages,
         off_host_read_askable=_off_host_read_askable(settings),
         ledger_held_references=_ledger_held_references,
         evidence_records_reader=_EvidenceRecordsReader(),

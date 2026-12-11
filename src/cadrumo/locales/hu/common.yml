@@ -2992,7 +2992,9 @@ desktop:
       media:
         image: Kép
         pdf: PDF
+      more_derived: További, belőlük készült beolvasások megjelenítése
       more_records: További bizonylatok megjelenítése
+      more_sent: További elküldött dokumentumok megjelenítése
       more_to_review: További áttekintendő dokumentumok megjelenítése
       no_default: Nincs alapértelmezés
       no_movement: Egyik tétel sem egyenlíti ki
@@ -9127,6 +9129,19 @@ operation:
             description: Listázza az engedélyeket, amelyeket online modelles dokumentumolvasásra
               adtál.
             name: Dokumentumolvasási engedélyek
+            request:
+              model:
+                ConsentHistoryPart:
+                  summary: 'Az előzmények melyik felét listázza: a gépen kívülre beolvasásra
+                    küldött dokumentumokat, vagy az ezekből készült beolvasásokat.
+                    Ha nem adod meg, az elküldött dokumentumokat listázza.'
+                PageCursor:
+                  summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                    következő sorokat olvashatod. Hagyd el, ha a legújabb sortól szeretnéd
+                    kezdeni.
+                PageLimit:
+                  summary: Legfeljebb hány sort adjon vissza, 1 és 500 között. Ha
+                    nem adod meg, 50 sort kapsz.
         extract:
           description: Kiolvassa egy tárolt dokumentum adatait, igény szerint online
             modellel.

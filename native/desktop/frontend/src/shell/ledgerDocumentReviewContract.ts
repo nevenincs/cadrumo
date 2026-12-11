@@ -2,6 +2,7 @@
 // registered Python models; do not edit. Regenerate with
 // `node scripts/ledger-operation-contract.mjs`; `--check` fails when it is stale.
 import type {
+  EvidenceReferenceKind,
   LabelReadingFallbackProjectionV1,
   OperationEffect,
   OperationNextStepV1,
@@ -294,12 +295,6 @@ export type EvidenceConfirmPreconditionProjection = {
   words_language: OutputLanguage;
   next_step: OperationNextStepV1;
 };
-
-/**
- * What a draft's evidence reference names: an evidence record, or an
- * attachment no record keeps.
- */
-export type EvidenceReferenceKind = "evidence" | "attachment";
 
 /**
  * What the operator and the reading each say about which side of the invoice

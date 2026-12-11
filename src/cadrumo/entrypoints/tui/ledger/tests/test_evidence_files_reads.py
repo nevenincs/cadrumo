@@ -165,7 +165,7 @@ async def test_consent_history_lists_the_synthetic_events_read_only() -> None:
             assert dispatches.row_count == 2
             assert list(dispatches.get_row_at(0)) == [
                 "2026-03-14 10:30",
-                store.dispatches[0].evidence_content_address[:12],
+                "factura-1.pdf",
                 "provider-a",
                 "model-a",
                 "invoice-extraction",

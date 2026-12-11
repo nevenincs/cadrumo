@@ -20,6 +20,7 @@ from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
+    ConsentHistoryPart,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
@@ -148,12 +149,24 @@ def run_ledger_evidence_attachment_view(
     )
 
 
-def run_ledger_evidence_consent_list(ctx: typer.Context) -> EvidenceConsentListResult:
-    """Read the consent survey for the exact active profile."""
+def run_ledger_evidence_consent_list(
+    ctx: typer.Context,
+    *,
+    part: ConsentHistoryPart = ConsentHistoryPart.DISPATCHES,
+    limit: int | None = None,
+    cursor: str | None = None,
+) -> EvidenceConsentListResult:
+    """Read one page of one half of the exact active profile's consent history."""
     client = _client(ctx)
+    request = LedgerEvidenceConsentListRequest(
+        profile_id=client.profile_id,
+        part=part,
+        limit=PAGE_LIMIT_DEFAULT if limit is None else limit,
+        cursor=cursor,
+    )
     completed = _submit(
         ctx,
-        LedgerEvidenceConsentListRequest(profile_id=client.profile_id),
+        request,
         definition_id=LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
         result_type=LedgerEvidenceConsentListProjection,
         result_version=1,
@@ -162,17 +175,15 @@ def run_ledger_evidence_consent_list(ctx: typer.Context) -> EvidenceConsentListR
         completed,
         profile_id=client.profile_id,
     )
-    survey = projection.survey
-    if any(row.profile_bucket_id != str(client.profile_id) for row in survey.consented_dispatches):
+    if projection.part is not part or len(projection.items) > request.limit:
         raise invalid_completion_error(completed)
     return EvidenceConsentListResult.model_validate(
         {
             "bucket_id": str(client.profile_id),
-            "transmitted_bytes_are_unrecallable": survey.transmitted_bytes_are_unrecallable,
-            "consented_dispatches": [
-                row.model_dump(mode="json", exclude={"profile_bucket_id"}) for row in survey.consented_dispatches
-            ],
-            "cloud_derived_artefacts": [row.model_dump(mode="json") for row in survey.cloud_derived_artefacts],
+            "part": projection.part.value,
+            "transmitted_bytes_are_unrecallable": projection.transmitted_bytes_are_unrecallable,
+            "items": [row.model_dump(mode="json", exclude={"profile_bucket_id"}) for row in projection.items],
+            "next_cursor": projection.next_cursor,
         }
     )
 

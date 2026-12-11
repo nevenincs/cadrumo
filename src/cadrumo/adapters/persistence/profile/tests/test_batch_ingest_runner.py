@@ -249,20 +249,18 @@ def test_an_all_local_batch_ingest_surveys_as_on_host(
     listing documents that never left the machine trains the operator to skim
     it, and the one row that matters is then the one they skim past.
     """
-    from cadrumo.application.ledger.consent_withdrawal import survey_cloud_consent
+    from cadrumo.application.ledger.consent_withdrawal import artefact_is_cloud_derived
 
     _run(runtime_profile, batch_dir)
 
     stored = extraction_draft_repository(_BUCKET_ID, runtime_profile.settings).load_all()
     assert stored, "the batch must have written a draft for this gate to mean anything"
 
-    survey = survey_cloud_consent(bucket_id=_BUCKET_ID, settings=runtime_profile.settings, consent_entries=())
-
-    assert survey.cloud_derived_artefacts == (), (
-        "an all-local batch ingest was reported as cloud-derived; the survey is classifying by "
+    derived = [row.evidence_reference for row in stored if artefact_is_cloud_derived(row.read_transports)]
+    assert derived == [], (
+        "an all-local batch ingest was reported as cloud-derived; the history is classifying by "
         f"something other than the recorded transports {[row.read_transports for row in stored]}"
     )
-    assert survey.transmitted_bytes_are_unrecallable is True
 
 
 def test_a_batch_draft_records_the_transport_that_carried_it(

@@ -26,10 +26,7 @@ import {
   ReaderReadiness,
 } from "./DocumentPanels";
 import { DraftReview } from "./DraftReview";
-import {
-  typedEdits,
-  type ReviewEdits,
-} from "./documentsModel";
+import { typedEdits, type ReviewEdits } from "./documentsModel";
 import { reasonLabel, unreadFieldsText } from "./documentWords";
 import { EvidenceRecords } from "./EvidenceRecords";
 import { ServedStep } from "./ServedStep";
@@ -139,10 +136,7 @@ export function DocumentsSection({
     [queue.items],
   );
   const reviewHasRows = (queue.items?.length ?? 0) > 0;
-  // The records tab shows the records a page at a time. The sent tab looks
-  // records up by reference, which a page alone cannot answer, so it reads
-  // every page.
-  const [recordsRound, setRecordsRound] = useState(0);
+  // The records tab shows the records a page at a time.
   const recordPages = useLedgerPages(
     port,
     "ledger.evidence.list",
@@ -150,26 +144,10 @@ export function DocumentsSection({
     `${reader}:${round}`,
     reader !== null && shown && tab === "records",
   );
-  const recordsAll = useLedgerAllPages(
-    port,
-    "ledger.evidence.list",
-    {},
-    `${reader}:${round}:${recordsRound}`,
-    reader !== null && shown && tab === "sent",
-  );
-  const paged = tab === "records";
-  const recordsFailed = paged
-    ? recordPages.failure !== null && recordPages.items === null
-    : recordsAll?.kind === "failed";
-  const recordsRead = paged
-    ? recordPages.items !== null
-    : recordsAll?.kind === "ready";
-  const records = {
-    reread: () => {
-      recordPages.reread();
-      setRecordsRound((count) => count + 1);
-    },
-  };
+  const recordsFailed =
+    recordPages.failure !== null && recordPages.items === null;
+  const recordsRead = recordPages.items !== null;
+  const records = { reread: recordPages.reread };
   // A document in review is matched against every invoice of the profile.
   const [invoicesRound, setInvoicesRound] = useState(0);
   const invoicesAll = useLedgerAllPages(
@@ -190,12 +168,22 @@ export function DocumentsSection({
     "ledger.evidence.attachment_queue",
     {},
   );
-  const consent = useLedgerRead(
+  // Each half of what left this computer, a page at a time, each row named
+  // by the backend.
+  const sentShown = reader !== null && shown && tab === "sent";
+  const dispatches = useLedgerPages(
     port,
-    reader,
-    shown && tab === "sent",
     "ledger.evidence.consent.list",
-    {},
+    { part: "dispatches" },
+    `${reader}:${round}:dispatches`,
+    sentShown,
+  );
+  const artefacts = useLedgerPages(
+    port,
+    "ledger.evidence.consent.list",
+    { part: "artefacts" },
+    `${reader}:${round}:artefacts`,
+    sentShown,
   );
   const rereadAll = () => {
     queue.reread();
@@ -226,13 +214,8 @@ export function DocumentsSection({
   // stands.
   const precondition = queue.page?.confirm_precondition ?? null;
   const recordList = useMemo(
-    () =>
-      paged
-        ? (recordPages.items ?? [])
-        : recordsAll?.kind === "ready"
-          ? recordsAll.items
-          : [],
-    [paged, recordPages.items, recordsAll],
+    () => recordPages.items ?? [],
+    [recordPages.items],
   );
   const inReview = useMemo(
     () =>
@@ -316,10 +299,7 @@ export function DocumentsSection({
   };
 
   let review;
-  if (
-    queueFailed ||
-    (tab === "records" && recordsFailed)
-  ) {
+  if (queueFailed || (tab === "records" && recordsFailed)) {
     review = (
       <EmptyState
         className="ledger-documents-failed"
@@ -333,10 +313,7 @@ export function DocumentsSection({
         </Button>
       </EmptyState>
     );
-  } else if (
-    queue.items === null ||
-    (tab === "records" && !recordsRead)
-  )
+  } else if (queue.items === null || (tab === "records" && !recordsRead))
     review = (
       <EmptyState
         className="ledger-documents-loading"
@@ -627,9 +604,12 @@ export function DocumentsSection({
       <TabsContent value="sent" className="overflow-y-auto">
         <ConsentHistory
           locale={locale}
-          read={consent.read}
-          records={recordList}
-          onRetry={consent.reread}
+          dispatches={dispatches}
+          artefacts={artefacts}
+          onRetry={() => {
+            dispatches.reread();
+            artefacts.reread();
+          }}
         />
       </TabsContent>
       <TabsContent value="readers" className="overflow-y-auto">

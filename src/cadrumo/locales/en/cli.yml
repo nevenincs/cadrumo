@@ -243,6 +243,9 @@ cli:
           list_help: List every off-host dispatch and the files derived from one.
           no_history: 'No evidence bytes have left this host: this profile has no
             recorded off-host dispatch.'
+          part_help: 'Which half of the history to list: dispatches, the documents
+            sent off this computer to be read, or artefacts, the readings made from
+            them.'
         evidence_id_help: Evidence id (exact match)
         extract_acknowledge_off_host_help: Acknowledge, for this one read, that the
           document leaves this machine.

@@ -16,8 +16,11 @@ from textual.widgets import Button, DataTable, Static
 from ....application.ledger.evidence_followup_contracts import (
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
+    ConsentHistoryPart,
+    ConsentHistoryRowProjection,
     LedgerEvidenceConsentListRequest,
 )
+from ....application.operations.page_contract import PAGE_LIMIT_MAX
 from ....core.i18n.render import tr
 from ..components.language import localized, repaint_tables
 from ..components.widgets import ContentDataTable
@@ -117,7 +120,7 @@ class LedgerEvidenceFilesConsentScreen(EvidenceFilesToolScreen):
         for row, key in zip(page, _unique_keys([dispatch_key(row) for row in page]), strict=True):
             table.add_row(
                 row.recorded_at.strftime("%Y-%m-%d %H:%M"),
-                short_identity(row.evidence_content_address),
+                row.source_file_name or short_identity(row.evidence_content_address),
                 row.provider,
                 row.model,
                 row.surface,
@@ -136,7 +139,7 @@ class LedgerEvidenceFilesConsentScreen(EvidenceFilesToolScreen):
         for row, key in zip(page, _unique_keys([artefact_key(row) for row in page]), strict=True):
             table.add_row(
                 row.drafted_at.strftime("%Y-%m-%d %H:%M"),
-                short_identity(row.evidence_reference),
+                row.source_file_name or short_identity(row.evidence_reference),
                 row.provenance_stamp,
                 shown(row.transport),
                 key=key,
@@ -158,18 +161,38 @@ class LedgerEvidenceFilesConsentScreen(EvidenceFilesToolScreen):
 
     async def _load(self) -> None:
         self.status(tr("tui.ledger.evidence_files.loading"))
-        result = await self.ask(
-            self.doors.consent_list(LedgerEvidenceConsentListRequest(profile_id=self.doors.profile_id))
-        )
-        if result is None:
+        dispatches = await self._read(ConsentHistoryPart.DISPATCHES)
+        if dispatches is None:
+            return
+        artefacts = await self._read(ConsentHistoryPart.ARTEFACTS)
+        if artefacts is None:
             return
         self.read_once = True
-        self.dispatches.load(result.survey.consented_dispatches)
-        self.artefacts.load(result.survey.cloud_derived_artefacts)
+        self.dispatches.load(tuple(row for row in dispatches if isinstance(row, ConsentedDispatchProjection)))
+        self.artefacts.load(tuple(row for row in artefacts if isinstance(row, CloudDerivedArtefactProjection)))
         self._paint_dispatches()
         self._paint_artefacts()
         self._paint_statement()
         self.status("")
+
+    async def _read(self, part: ConsentHistoryPart) -> list[ConsentHistoryRowProjection] | None:
+        """Read every page of one half, following the cursors; ``None`` when a page is refused."""
+        rows: list[ConsentHistoryRowProjection] = []
+        cursor: str | None = None
+        while True:
+            result = await self.ask(
+                self.doors.consent_list(
+                    LedgerEvidenceConsentListRequest(
+                        profile_id=self.doors.profile_id, part=part, limit=PAGE_LIMIT_MAX, cursor=cursor
+                    )
+                )
+            )
+            if result is None:
+                return None
+            rows.extend(result.items)
+            if result.next_cursor is None:
+                return rows
+            cursor = result.next_cursor
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Page either history table."""

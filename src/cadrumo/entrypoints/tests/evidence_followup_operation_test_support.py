@@ -15,7 +15,6 @@ from ...adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ...application.ledger.attachment_review import get_attachment_review_item, list_attachment_review_queue
 from ...application.ledger.confirmation_gate import confirmation_blockers
-from ...application.ledger.consent_withdrawal import ConsentedDispatch, survey_cloud_consent
 from ...application.ledger.country_vocabulary_advisory import country_vocabulary_advisory
 from ...application.ledger.evidence import PurchaseInvoiceEvidenceService
 from ...application.ledger.evidence_followup_contracts import (
@@ -24,9 +23,8 @@ from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
-    CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentWithdrawalSurveyProjection,
+    ConsentHistoryPart,
     EvidenceReferenceKind,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,
@@ -164,17 +162,7 @@ def prepare_evidence_followup_conformance_case(
         model="fixture-model",
         surface="app.ledger.evidence.extract",
     )
-    consent_entries = tuple(
-        ConsentedDispatch(
-            profile_bucket_id=entry.profile_bucket_id,
-            evidence_content_address=entry.evidence_content_address,
-            provider=entry.provider,
-            model=entry.model,
-            surface=entry.surface,
-            recorded_at=entry.recorded_at,
-        )
-        for entry in consent_ledger.load_entries()
-    )
+    (consent_entry,) = consent_ledger.load_entries()
 
     if definition_id == LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID:
         request: BaseModel = LedgerEvidenceAttachmentQueueRequest(profile_id=profile_id)
@@ -191,38 +179,24 @@ def prepare_evidence_followup_conformance_case(
             item=get_attachment_review_item(attachment_store, attachment_id),
         )
     elif definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
+        # The first page of off-host dispatches: the one recorded above, named
+        # by the evidence record keeping the document it sent.
         request = LedgerEvidenceConsentListRequest(profile_id=profile_id)
-        with bind_extraction_draft_repository_factory(followup_ports.extraction_draft_repository_factory):
-            survey = survey_cloud_consent(
-                bucket_id=bucket_id,
-                settings=invoice_ports.settings,
-                consent_entries=consent_entries,
-            )
-        assert survey.transmitted_bytes_are_unrecallable is True
         expected = LedgerEvidenceConsentListProjection(
             profile_id=profile_id,
-            survey=ConsentWithdrawalSurveyProjection(
-                consented_dispatches=tuple(
-                    ConsentedDispatchProjection(
-                        profile_bucket_id=row.profile_bucket_id,
-                        evidence_content_address=row.evidence_content_address,
-                        provider=row.provider,
-                        model=row.model,
-                        surface=row.surface,
-                        recorded_at=row.recorded_at,
-                    )
-                    for row in survey.consented_dispatches
+            part=ConsentHistoryPart.DISPATCHES,
+            items=(
+                ConsentedDispatchProjection(
+                    kind="dispatch",
+                    profile_bucket_id=consent_entry.profile_bucket_id,
+                    evidence_content_address=evidence.source_sha256,
+                    reference_kind=EvidenceReferenceKind.ATTACHMENT,
+                    source_file_name=host_path_file_name(evidence.source_path),
+                    provider="openai",
+                    model="fixture-model",
+                    surface="app.ledger.evidence.extract",
+                    recorded_at=consent_entry.recorded_at,
                 ),
-                cloud_derived_artefacts=tuple(
-                    CloudDerivedArtefactProjection(
-                        evidence_reference=row.evidence_reference,
-                        provenance_stamp=row.provenance_stamp,
-                        transport=row.transport,
-                        drafted_at=row.drafted_at,
-                    )
-                    for row in survey.cloud_derived_artefacts
-                ),
-                transmitted_bytes_are_unrecallable=True,
             ),
         )
     elif definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:

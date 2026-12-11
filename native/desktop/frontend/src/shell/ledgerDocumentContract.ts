@@ -47,30 +47,36 @@ export type AttachmentSource =
   "LOCAL_FILE" | "GMAIL" | "GOOGLE_DRIVE" | "URL" | "INLINE";
 
 /**
- * Closed draft-history row with a plain public UTC datetime schema.
+ * One stored reading an off-host read made, and what its reference names.
  */
 export type CloudDerivedArtefactProjection = {
+  kind: "artefact";
   evidence_reference: string;
+  reference_kind: EvidenceReferenceKind;
+  source_file_name: string | null;
   provenance_stamp: string;
   transport: string | null;
   drafted_at: string;
 };
 
 /**
- * Complete consent survey copied into schema-safe public snapshots.
+ * Which half of the consent history a page lists.
+ *
+ * `DISPATCHES` are the documents sent off this computer to be read;
+ * `ARTEFACTS` are the stored readings an off-host read made, or whose reader
+ * cannot be established.
  */
-export type ConsentWithdrawalSurveyProjection = {
-  consented_dispatches: ConsentedDispatchProjection[];
-  cloud_derived_artefacts: CloudDerivedArtefactProjection[];
-  transmitted_bytes_are_unrecallable: true;
-};
+export type ConsentHistoryPart = "dispatches" | "artefacts";
 
 /**
- * Closed consent-ledger row with a plain public UTC datetime schema.
+ * One document sent off this computer to be read, and what its address names.
  */
 export type ConsentedDispatchProjection = {
+  kind: "dispatch";
   profile_bucket_id: string;
   evidence_content_address: string;
+  reference_kind: EvidenceReferenceKind;
+  source_file_name: string | null;
   provider: string;
   model: string;
   surface: string;
@@ -111,6 +117,12 @@ export type EvidenceKindProposalV1 = {
  */
 export type EvidencePageMediaType =
   "application/pdf" | "image/jpeg" | "image/png" | "application/xml";
+
+/**
+ * What a draft's evidence reference names: an evidence record, or an
+ * attachment no record keeps.
+ */
+export type EvidenceReferenceKind = "evidence" | "attachment";
 
 /**
  * One fact a structured e-invoice states, under the served key of the word
@@ -298,18 +310,30 @@ export type LedgerEvidenceBatchSnapshot = {
 };
 
 /**
- * Consent history and cloud-derived artifacts for one exact profile.
+ * One page of one half of a profile's consent history, newest first.
+ *
+ * A page reads a bounded run of stored rows, so it can hold fewer rows than
+ * asked for, even none, while `next_cursor` names where reading continues.
+ * `transmitted_bytes_are_unrecallable` is always `True`: a withdrawal stops
+ * later reads but cannot recall what was sent.
  */
 export type LedgerEvidenceConsentListProjection = {
+  items: (ConsentedDispatchProjection | CloudDerivedArtefactProjection)[];
+  next_cursor: PageCursor | null;
   profile_id: string;
-  survey: ConsentWithdrawalSurveyProjection;
+  part: ConsentHistoryPart;
+  transmitted_bytes_are_unrecallable: true;
 };
 
 /**
- * Private request for one profile's consent and derived-artifact survey.
+ * Private request for one page of one half of a profile's consent history,
+ * newest first.
  */
 export type LedgerEvidenceConsentListRequest = {
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
   profile_id: string;
+  part?: ConsentHistoryPart;
 };
 
 /**

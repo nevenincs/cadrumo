@@ -2939,7 +2939,9 @@ desktop:
       media:
         image: Image
         pdf: PDF
+      more_derived: Show more readings made from them
       more_records: Show more evidence records
+      more_sent: Show more documents sent
       more_to_review: Show more documents to review
       no_default: There is no default
       no_movement: No movement settles it
@@ -8887,6 +8889,18 @@ operation:
             description: List the permissions you gave to read documents with an online
               model.
             name: Document reading permissions
+            request:
+              model:
+                ConsentHistoryPart:
+                  summary: 'Which half of the history to list: the documents sent
+                    off this computer to be read, or the readings made from them.
+                    Without it, the documents sent are listed.'
+                PageCursor:
+                  summary: The cursor the previous page returned, to read the rows
+                    after it. Leave it out to start from the most recent row.
+                PageLimit:
+                  summary: How many rows to return at most, from 1 to 500. Without
+                    it, 50 are returned.
         extract:
           description: Read the facts of a stored document, optionally with an online
             model.
@@ -11339,6 +11353,14 @@ operation:
         list:
           description: List the reconciliations of your declarations with AEAT.
           name: Reconciliations
+          request:
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the reconciliations
+                  after it. Leave it out to start from the newest reconciliation.
+              PageLimit:
+                summary: How many recorded reconciliations to return at most, from
+                  1 to 500. Without it, 50 are returned.
         pull:
           description: Match a declaration with a receipt read from AEAT.
           name: Reconcile with an AEAT receipt

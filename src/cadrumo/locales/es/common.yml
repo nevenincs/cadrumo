@@ -3008,7 +3008,9 @@ desktop:
       media:
         image: Imagen
         pdf: PDF
+      more_derived: Mostrar más lecturas generadas a partir de ellos
       more_records: Mostrar más registros de justificantes
+      more_sent: Mostrar más documentos enviados
       more_to_review: Mostrar más documentos por revisar
       no_default: No hay valor por defecto
       no_movement: Ningún movimiento la salda
@@ -9187,6 +9189,19 @@ operation:
             description: Lista los permisos que diste para leer documentos con un
               modelo en línea.
             name: Permisos de lectura de documentos
+            request:
+              model:
+                ConsentHistoryPart:
+                  summary: 'Qué mitad del historial listar: los documentos enviados
+                    fuera de este equipo para ser leídos, o las lecturas hechas a
+                    partir de ellos. Si no lo indicas, se listan los documentos enviados.'
+                PageCursor:
+                  summary: El cursor que devolvió la página anterior, para leer las
+                    filas que vienen después. Omítelo para empezar por la fila más
+                    reciente.
+                PageLimit:
+                  summary: Cuántas filas devolver como máximo, de 1 a 500. Si no lo
+                    indicas, se devuelven 50.
         extract:
           description: Lee los datos de un documento guardado, si quieres con un modelo
             en línea.

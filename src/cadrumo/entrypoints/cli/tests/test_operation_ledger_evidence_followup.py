@@ -22,9 +22,8 @@ from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
-    CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentWithdrawalSurveyProjection,
+    ConsentHistoryPart,
     EvidenceReferenceKind,
     EvidenceReviewQueueRowProjection,
     LedgerEvidenceAttachmentQueueProjection,
@@ -50,6 +49,7 @@ from .. import operation_ledger_evidence_followup as bridge
 from ..ledger_business_payloads import (
     AttachmentReviewQueueResult,
     AttachmentReviewViewResult,
+    ConsentedDispatchPayload,
     EvidenceConsentListResult,
     EvidenceReviewListResult,
     EvidenceReviewRowPayload,
@@ -98,24 +98,17 @@ def _projection(definition_id: str, *, profile_id: UUID) -> BaseModel:
     if definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
         return LedgerEvidenceConsentListProjection(
             profile_id=profile_id,
-            survey=ConsentWithdrawalSurveyProjection(
-                consented_dispatches=(
-                    ConsentedDispatchProjection(
-                        profile_bucket_id=str(profile_id),
-                        evidence_content_address="b" * 64,
-                        provider="openai",
-                        model="fixture-model",
-                        surface="app.ledger.evidence.extract",
-                        recorded_at=_CAPTURED_AT,
-                    ),
-                ),
-                cloud_derived_artefacts=(
-                    CloudDerivedArtefactProjection(
-                        evidence_reference=_EVIDENCE_REFERENCE,
-                        provenance_stamp="fixture-reader",
-                        transport="openai",
-                        drafted_at=_CAPTURED_AT,
-                    ),
+            part=ConsentHistoryPart.DISPATCHES,
+            items=(
+                ConsentedDispatchProjection(
+                    profile_bucket_id=str(profile_id),
+                    evidence_content_address="b" * 64,
+                    reference_kind=EvidenceReferenceKind.ATTACHMENT,
+                    source_file_name="supplier-invoice.pdf",
+                    provider="openai",
+                    model="fixture-model",
+                    surface="app.ledger.evidence.extract",
+                    recorded_at=_CAPTURED_AT,
                 ),
             ),
         )
@@ -230,8 +223,11 @@ def test_each_bridge_submits_its_exact_profile_request_and_preserves_complete_re
         assert result.provider_locator == _DRIVE_FILE_ID
     elif isinstance(result, EvidenceConsentListResult):
         assert result.transmitted_bytes_are_unrecallable is True
-        assert result.consented_dispatches[0].evidence_content_address == "b" * 64
-        assert result.cloud_derived_artefacts[0].transport == "openai"
+        assert result.part == "dispatches"
+        (row,) = result.items
+        assert isinstance(row, ConsentedDispatchPayload)
+        assert (row.evidence_content_address, row.source_file_name) == ("b" * 64, "supplier-invoice.pdf")
+        assert result.next_cursor is None
     elif isinstance(result, EvidenceReviewListResult):
         assert result.items[0].evidence_reference == _EVIDENCE_REFERENCE
         assert result.items[0].source_file_name == "supplier-invoice.pdf"

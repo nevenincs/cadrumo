@@ -37,7 +37,7 @@ from ..operations.next_step import OperationNextStepV1
 from ..operations.page_contract import PageRequest, PageResult
 from .attachment_review import AttachmentReviewItem
 from .confirmation_record_repository import ConfirmationRecordRepositoryFactory
-from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, ConsentWithdrawalSurvey
+from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch
 from .evidence import PurchaseInvoiceEvidence
 from .evidence_draft import UnreadConfirmField
 from .evidence_followup_types import EvidenceFollowupReference, EvidenceFollowupText
@@ -110,11 +110,17 @@ class EvidenceAttachmentStoreFactory(Protocol):
         ...
 
 
-class EvidenceConsentEntriesFactory(Protocol):
-    """Project adapter-side consent entries for the consent survey."""
+class ConsentDispatchPageReader(Protocol):
+    """Read one run of the consent ledger, newest stored first, by row id."""
 
-    def __call__(self, *, bucket_id: str) -> tuple[ConsentedDispatch, ...]:
-        """Load consent entries; the application survey scopes them to the profile."""
+    def __call__(
+        self, bucket_id: str, *, before_row_id: int | None, limit: int
+    ) -> tuple[tuple[int, ConsentedDispatch | None], ...]:
+        """Return at most ``limit`` entries stored before ``before_row_id``, each with its row id.
+
+        An entry that records no dispatch, a grant or a revocation, is
+        ``None``: it transmitted nothing. Only the rows returned are read.
+        """
         ...
 
 
@@ -162,7 +168,7 @@ class LedgerEvidenceFollowupOperationPorts:
     attachment_store_factory: EvidenceAttachmentStoreFactory
     extraction_draft_repository_factory: ExtractionDraftRepositoryFactory
     confirmation_record_repository_factory: ConfirmationRecordRepositoryFactory
-    consent_entries_factory: EvidenceConsentEntriesFactory
+    consent_dispatch_pages: ConsentDispatchPageReader
     off_host_read_askable: OffHostReadAskable
     ledger_held_references: LedgerHeldReferencesReader
     evidence_records_reader: EvidenceRecordsReader
@@ -184,11 +190,24 @@ class LedgerEvidenceAttachmentViewRequest(BaseModel):
     attachment_id: _AttachmentId
 
 
-class LedgerEvidenceConsentListRequest(BaseModel):
-    """Private request for one profile's consent and derived-artifact survey."""
+class ConsentHistoryPart(StrEnum):
+    """Which half of the consent history a page lists.
+
+    ``DISPATCHES`` are the documents sent off this computer to be read;
+    ``ARTEFACTS`` are the stored readings an off-host read made, or whose
+    reader cannot be established.
+    """
+
+    DISPATCHES = "dispatches"
+    ARTEFACTS = "artefacts"
+
+
+class LedgerEvidenceConsentListRequest(PageRequest):
+    """Private request for one page of one half of a profile's consent history, newest first."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
+    part: ConsentHistoryPart = ConsentHistoryPart.DISPATCHES
 
 
 class LedgerEvidenceReviewListRequest(PageRequest):
@@ -242,12 +261,26 @@ class LedgerEvidenceAttachmentViewProjection(BaseModel):
     item: AttachmentReviewItem
 
 
+class EvidenceReferenceKind(StrEnum):
+    """What a draft's evidence reference names: an evidence record, or an attachment no record keeps."""
+
+    EVIDENCE = "evidence"
+    ATTACHMENT = "attachment"
+
+
+#: A document's file name as a row names it.
+_RowFileName = Annotated[str, Field(min_length=1, max_length=4_096)]
+
+
 class ConsentedDispatchProjection(BaseModel):
-    """Closed consent-ledger row with a plain public UTC datetime schema."""
+    """One document sent off this computer to be read, and what its address names."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    kind: Literal["dispatch"] = "dispatch"
     profile_bucket_id: str
     evidence_content_address: str
+    reference_kind: EvidenceReferenceKind
+    source_file_name: _RowFileName | None = None
     provider: str
     model: str
     surface: str
@@ -260,16 +293,21 @@ class ConsentedDispatchProjection(BaseModel):
         return validate_utc_aware(value)
 
     @classmethod
-    def from_dispatch(cls, value: ConsentedDispatch) -> ConsentedDispatchProjection:
-        """Copy every canonical consent fact into the schema-safe DTO."""
-        return cls(**value.model_dump())
+    def from_dispatch(
+        cls, value: ConsentedDispatch, *, reference_kind: EvidenceReferenceKind, source_file_name: str | None
+    ) -> ConsentedDispatchProjection:
+        """Copy every canonical consent fact into the schema-safe DTO, with what its address names."""
+        return cls(**value.model_dump(), reference_kind=reference_kind, source_file_name=source_file_name)
 
 
 class CloudDerivedArtefactProjection(BaseModel):
-    """Closed draft-history row with a plain public UTC datetime schema."""
+    """One stored reading an off-host read made, and what its reference names."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    kind: Literal["artefact"] = "artefact"
     evidence_reference: str
+    reference_kind: EvidenceReferenceKind
+    source_file_name: _RowFileName | None = None
     provenance_stamp: str
     transport: str | None = None
     drafted_at: datetime
@@ -281,50 +319,47 @@ class CloudDerivedArtefactProjection(BaseModel):
         return validate_utc_aware(value)
 
     @classmethod
-    def from_artefact(cls, value: CloudDerivedArtefact) -> CloudDerivedArtefactProjection:
-        """Copy every canonical derived-artifact fact into the schema-safe DTO."""
-        return cls(**value.model_dump())
+    def from_artefact(
+        cls, value: CloudDerivedArtefact, *, reference_kind: EvidenceReferenceKind, source_file_name: str | None
+    ) -> CloudDerivedArtefactProjection:
+        """Copy every canonical derived-artifact fact into the schema-safe DTO, with what its reference names."""
+        return cls(**value.model_dump(), reference_kind=reference_kind, source_file_name=source_file_name)
 
 
-class ConsentWithdrawalSurveyProjection(BaseModel):
-    """Complete consent survey copied into schema-safe public snapshots."""
-
-    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    consented_dispatches: Annotated[
-        tuple[ConsentedDispatchProjection, ...], Field(max_length=MAX_EVIDENCE_FOLLOWUP_READ_ROWS)
-    ] = ()
-    cloud_derived_artefacts: Annotated[
-        tuple[CloudDerivedArtefactProjection, ...], Field(max_length=MAX_EVIDENCE_FOLLOWUP_READ_ROWS)
-    ] = ()
-    transmitted_bytes_are_unrecallable: Literal[True] = True
+#: One row of the consent history: a dispatch or a derived reading, told apart by ``kind``.
+ConsentHistoryRowProjection = Annotated[
+    ConsentedDispatchProjection | CloudDerivedArtefactProjection, Field(discriminator="kind")
+]
 
 
-def project_consent_withdrawal_survey(value: ConsentWithdrawalSurvey) -> ConsentWithdrawalSurveyProjection:
-    """Copy every consent and derived-artifact row into the bounded public DTO."""
-    if value.transmitted_bytes_are_unrecallable is not True:
-        raise ValueError("consent survey must retain the canonical unrecallable-bytes statement")
-    return ConsentWithdrawalSurveyProjection(
-        consented_dispatches=tuple(
-            ConsentedDispatchProjection.from_dispatch(row) for row in value.consented_dispatches
-        ),
-        cloud_derived_artefacts=tuple(
-            CloudDerivedArtefactProjection.from_artefact(row) for row in value.cloud_derived_artefacts
-        ),
-        transmitted_bytes_are_unrecallable=True,
-    )
+class LedgerEvidenceConsentListProjection(PageResult[ConsentHistoryRowProjection]):
+    """One page of one half of a profile's consent history, newest first.
 
-
-class LedgerEvidenceConsentListProjection(BaseModel):
-    """Consent history and cloud-derived artifacts for one exact profile."""
+    A page reads a bounded run of stored rows, so it can hold fewer rows than
+    asked for, even none, while ``next_cursor`` names where reading continues.
+    ``transmitted_bytes_are_unrecallable`` is always ``True``: a withdrawal
+    stops later reads but cannot recall what was sent.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
-    survey: ConsentWithdrawalSurveyProjection
+    part: ConsentHistoryPart
+    transmitted_bytes_are_unrecallable: Literal[True] = True
 
     @model_validator(mode="after")
-    def _correlate_consent_dispatches(self) -> LedgerEvidenceConsentListProjection:
-        if any(row.profile_bucket_id != str(self.profile_id) for row in self.survey.consented_dispatches):
-            raise ValueError("consent survey contains a dispatch from another profile")
+    def _rows_belong_to_the_part_and_profile(self) -> LedgerEvidenceConsentListProjection:
+        wanted = (
+            ConsentedDispatchProjection
+            if self.part is ConsentHistoryPart.DISPATCHES
+            else CloudDerivedArtefactProjection
+        )
+        if any(not isinstance(row, wanted) for row in self.items):
+            raise ValueError("a consent history page holds rows of another part")
+        if any(
+            isinstance(row, ConsentedDispatchProjection) and row.profile_bucket_id != str(self.profile_id)
+            for row in self.items
+        ):
+            raise ValueError("consent history contains a dispatch from another profile")
         return self
 
 
@@ -337,13 +372,6 @@ KNOWN_PARTY_NAME_SAMPLE_SIZE = 4
 ServedReasonSentence = Annotated[str, Field(min_length=1, max_length=MAX_OPERATION_ERROR_WORDS_LENGTH)]
 #: Wire form of a review-queue row's served reason sentences, capped like the reasons they describe.
 EvidenceReviewReasonWordsWire = Annotated[list[ServedReasonSentence], Field(max_length=_MAX_ROW_REASONS)]
-
-
-class EvidenceReferenceKind(StrEnum):
-    """What a draft's evidence reference names: an evidence record, or an attachment no record keeps."""
-
-    EVIDENCE = "evidence"
-    ATTACHMENT = "attachment"
 
 
 class EvidenceReviewQueueRowProjection(BaseModel):
@@ -714,12 +742,13 @@ __all__ = [
     "MAX_EVIDENCE_FOLLOWUP_READ_ROWS",
     "AttachmentStoreFactory",
     "CloudDerivedArtefactProjection",
-    "ConsentWithdrawalSurveyProjection",
+    "ConsentDispatchPageReader",
+    "ConsentHistoryPart",
+    "ConsentHistoryRowProjection",
     "ConsentedDispatchProjection",
     "EvidenceAttachmentStoreFactory",
     "EvidenceAttachmentStoreProtocol",
     "EvidenceConfirmPreconditionProjection",
-    "EvidenceConsentEntriesFactory",
     "EvidenceRecordsReader",
     "EvidenceReferenceKind",
     "EvidenceReviewDirectionProjection",
@@ -748,5 +777,4 @@ __all__ = [
     "LedgerEvidenceReviewViewRequest",
     "LedgerHeldReferencesReader",
     "OffHostReadAskable",
-    "project_consent_withdrawal_survey",
 ]

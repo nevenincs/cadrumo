@@ -821,7 +821,10 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
   "ledger.evidence.attachment_view": LedgerEvidenceAttachmentViewWindowRequest;
   "ledger.evidence.page": LedgerEvidencePageWindowRequest;
   "ledger.evidence.probe": LedgerEvidenceProbeWindowRequest;
-  "ledger.evidence.consent.list": Record<string, never>;
+  "ledger.evidence.consent.list": Omit<
+    LedgerDocumentContracts["ledger.evidence.consent.list"]["request"],
+    "profile_id"
+  >;
   "ledger.evidence.verify": LedgerEvidenceVerifyWindowRequest;
   "ledger.link": LedgerLinkWindowRequest;
   "ledger.unlink": LedgerUnlinkWindowRequest;

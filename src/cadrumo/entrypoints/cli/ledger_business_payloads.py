@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from pydantic import AfterValidator, NonNegativeInt, field_validator
+from pydantic import AfterValidator, Field, NonNegativeInt, field_validator
 
 from ...application.ledger.evidence_draft import UnreadConfirmField
 from ...application.ledger.evidence_followup_contracts import EvidenceReviewReasonWordsWire
@@ -486,9 +486,12 @@ class EvidencePageResult(OutputSchema):
 
 
 class ConsentedDispatchPayload(OutputSchema):
-    """One recorded off-host dispatch on the consent surface."""
+    """One recorded off-host dispatch on the consent surface, and what its address names."""
 
+    kind: Literal["dispatch"] = "dispatch"
     evidence_content_address: str
+    reference_kind: Literal["evidence", "attachment"]
+    source_file_name: str | None = None
     provider: str
     model: str
     surface: str
@@ -496,27 +499,33 @@ class ConsentedDispatchPayload(OutputSchema):
 
 
 class CloudDerivedArtefactPayload(OutputSchema):
-    """One artefact a withdrawal marks as derived from an off-host read."""
+    """One stored reading derived from an off-host read, and what its reference names."""
 
+    kind: Literal["artefact"] = "artefact"
     evidence_reference: str
+    reference_kind: Literal["evidence", "attachment"]
+    source_file_name: str | None = None
     provenance_stamp: str
     transport: str | None = None
     drafted_at: str
 
 
 class EvidenceConsentListResult(OutputSchema):
-    """JSON envelope for ``aeat app ledger evidence consent list``.
+    """JSON envelope for ``aeat app ledger evidence consent list``: one page of one half of the history.
 
-    ``transmitted_bytes_are_unrecallable`` is carried in the payload rather than
-    only in the rendered text. A caveat that exists only in prose is invisible
-    to the script consuming this envelope, and this is the one caveat
-    on this surface that must never be missed.
+    ``part`` names the half, the documents sent off this computer or the
+    readings made from them. ``transmitted_bytes_are_unrecallable`` is carried
+    in the payload rather than only in the rendered text. A caveat that exists
+    only in prose is invisible to the script consuming this envelope, and this
+    is the one caveat on this surface that must never be missed.
     """
 
     bucket_id: BucketId
+    part: Literal["dispatches", "artefacts"]
     transmitted_bytes_are_unrecallable: bool
-    consented_dispatches: list[ConsentedDispatchPayload]
-    cloud_derived_artefacts: list[CloudDerivedArtefactPayload]
+    items: list[Annotated[ConsentedDispatchPayload | CloudDerivedArtefactPayload, Field(discriminator="kind")]] = []
+    # Where the next page starts; ``None`` only when this half has no more rows.
+    next_cursor: str | None = None
 
 
 class EvidenceConfirmResult(OutputSchema):

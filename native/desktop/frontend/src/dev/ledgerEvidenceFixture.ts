@@ -64,6 +64,8 @@ import { knownPartyNames } from "./ledgerEvidenceKnownParties";
 import { attachDocument, heldReferences } from "./ledgerEvidenceHeld";
 import { fixtureDay, fixtureInstant } from "@/dev/fixtureDates";
 import { fixturePage } from "./fixturePages";
+import { consentHistoryPage } from "./ledgerConsentHistory";
+import type { FixtureArtefact, FixtureDispatch } from "./ledgerConsentHistory";
 
 declare global {
   interface Window {
@@ -306,20 +308,9 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
   /** Whether the deployment and the profile permit a read off this
    * computer. */
   let offHostOpen = true;
-  const dispatches: {
-    profile_bucket_id: string;
-    evidence_content_address: string;
-    provider: string;
-    model: string;
-    surface: string;
-    recorded_at: string;
-  }[] = [];
-  const artefacts: {
-    evidence_reference: string;
-    provenance_stamp: string;
-    transport: string | null;
-    drafted_at: string;
-  }[] = [];
+  const dispatches: FixtureDispatch[] = [];
+  const artefacts: FixtureArtefact[] = [];
+  const history = { dispatches, artefacts };
   const keyed = new Map<string, string>();
   const blockerId = (blocker: SeedBlocker) =>
     hex64(
@@ -1283,16 +1274,6 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       image_data_url: drawn.image_data_url,
     };
   }
-  function consentList(): JsonObject {
-    return {
-      profile_id: profileId,
-      survey: {
-        consented_dispatches: dispatches,
-        cloud_derived_artefacts: artefacts,
-        transmitted_bytes_are_unrecallable: true,
-      },
-    };
-  }
   // ---- Links -------------------------------------------------------------------
 
   function movementOf(id: JsonValue | undefined): FixtureMovement {
@@ -1499,7 +1480,8 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
       "ledger.evidence.attachment_view": attachmentView,
       "ledger.evidence.page": page,
       "ledger.evidence.probe": probe,
-      "ledger.evidence.consent.list": consentList,
+      "ledger.evidence.consent.list": (request: JsonObject) =>
+        consentHistoryPage(ledger, profileId, history, request),
       "ledger.check": check,
     } satisfies Record<string, (request: JsonObject) => JsonObject>,
     writes: {

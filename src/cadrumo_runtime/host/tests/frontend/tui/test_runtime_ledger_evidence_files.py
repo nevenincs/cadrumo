@@ -38,9 +38,9 @@ from cadrumo.application.ledger.batch_ingest import BatchRunResult
 from cadrumo.application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryFactory
 from cadrumo.application.ledger.evidence import MediaKind
 from cadrumo.application.ledger.evidence_followup_contracts import (
-    ConsentWithdrawalSurveyProjection,
+    ConsentDispatchPageReader,
+    ConsentHistoryPart,
     EvidenceAttachmentStoreFactory,
-    EvidenceConsentEntriesFactory,
     EvidenceRecordsReader,
     InvoiceCatalogueFactory,
     LedgerEvidenceAttachmentQueueProjection,
@@ -159,7 +159,7 @@ def _registry() -> OperationRegistry:
         confirmation_record_repository_factory=cast(
             ConfirmationRecordRepositoryFactory, cast(object, lambda **_kwargs: None)
         ),
-        consent_entries_factory=cast(EvidenceConsentEntriesFactory, cast(object, lambda **_kwargs: ())),
+        consent_dispatch_pages=cast(ConsentDispatchPageReader, cast(object, lambda *_args, **_kwargs: ())),
         off_host_read_askable=cast(OffHostReadAskable, cast(object, lambda **_kwargs: False)),
         ledger_held_references=cast(LedgerHeldReferencesReader, cast(object, lambda _bucket, _references: frozenset())),
         evidence_records_reader=cast(EvidenceRecordsReader, object()),
@@ -375,7 +375,7 @@ _CASES = (
         "ledger.evidence.consent.list",
         LedgerEvidenceConsentListRequest(profile_id=PROFILE_ID),
         lambda profile: LedgerEvidenceConsentListProjection(
-            profile_id=profile, survey=ConsentWithdrawalSurveyProjection()
+            profile_id=profile, part=ConsentHistoryPart.DISPATCHES, items=()
         ),
         OperationEffect.NONE,
         LedgerEvidenceConsentListProjection,

@@ -3009,7 +3009,9 @@ desktop:
       media:
         image: Imatge
         pdf: PDF
+      more_derived: Mostra més lectures generades a partir d'ells
       more_records: Mostra més registres de justificants
+      more_sent: Mostra més documents enviats
       more_to_review: Mostra més documents per revisar
       no_default: No hi ha valor per defecte
       no_movement: Cap moviment no la salda
@@ -9154,6 +9156,20 @@ operation:
             description: Llista els permisos que vas donar per llegir documents amb
               un model en línia.
             name: Permisos de lectura de documents
+            request:
+              model:
+                ConsentHistoryPart:
+                  summary: 'Quina meitat de l''historial llistar: els documents enviats
+                    fora d''aquest ordinador per ser llegits, o les lectures fetes
+                    a partir d''ells. Si no ho indiques, es llisten els documents
+                    enviats.'
+                PageCursor:
+                  summary: El cursor que va retornar la pàgina anterior, per llegir
+                    les files que hi van després. Omet-lo per començar per la fila
+                    més recent.
+                PageLimit:
+                  summary: Quantes files retornar com a màxim, d'1 a 500. Si no ho
+                    indiques, es retornen 50.
         extract:
           description: Llegeix les dades d'un document desat, si vols amb un model
             en línia.

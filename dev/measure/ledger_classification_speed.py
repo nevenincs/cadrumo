@@ -1324,7 +1324,7 @@ def measure_jobs(
     record["apply"] = apply_proposals(cli, jobs, job, items, apply_count=apply_count)
 
     fields["phase"] = "consent_evidence"
-    _, code, envelope = cli("app", "ledger", "evidence", "consent", "list")
+    _, code, envelope = cli("app", "ledger", "evidence", "consent", "list", "--all")
     fields["consent_evidence"] = consent_evidence(code, envelope, product_lines)
     fields["phase"] = "measured"
     return fields
@@ -1886,7 +1886,7 @@ def consent_evidence(code: int, envelope: Mapping[str, Any], product_lines: Sequ
     """
     result = envelope.get("result")
     result = result if isinstance(result, dict) else {}
-    dispatches = result.get("consented_dispatches")
+    dispatches = result.get("items")
     rows = [row for row in dispatches if isinstance(row, dict)] if isinstance(dispatches, list) else []
     return {
         "exit": code,
