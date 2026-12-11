@@ -162,7 +162,7 @@ def test_native_work_list_and_select_preserve_default_and_discarded_order(
         assert foreign.exit_code == 2, foreign.output
         error = require_error_document(foreign.output)["error"]
         assert error["code"] == "REFUSED_RUNTIME_FRONTEND", error
-        assert error["context"] == {"reason": "profile_mismatch", "request_faults": "", "sign_in": "null"}, error
+        assert error["context"] == {"reason": "profile_mismatch"}, error
 
 
 def test_native_api_work_list_requires_unbounded_period_scope(tmp_path: Path, run_cadrumo_cli) -> None:

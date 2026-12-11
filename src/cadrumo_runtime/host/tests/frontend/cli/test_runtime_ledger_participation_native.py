@@ -286,7 +286,7 @@ def _assert_rebuild_without_commit_is_denied(
     refusal = require_error_document(refused_rebuild.output)["error"]
     assert refusal["code"] == "REFUSED_RUNTIME_FRONTEND", refusal
     context = refusal["context"]
-    assert context == {"reason": "operation_denied", "request_faults": "", "sign_in": "null"}, refusal
+    assert context == {"reason": "operation_denied"}, refusal
     # Missing COMMIT is denied at admission, so there is no operation
     # receipt to inspect. Verify the actual encrypted records stayed intact
     # below, and retain the successful human rebuild as the positive control.

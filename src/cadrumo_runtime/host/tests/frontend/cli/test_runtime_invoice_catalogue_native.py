@@ -286,7 +286,7 @@ def test_native_invoice_reads_refuse_finite_period_grants_before_submission(
             error = require_error_document(refused.output)["error"]
             assert error["code"] == "REFUSED_RUNTIME_FRONTEND", error
             context = cast(dict[str, object], error["context"])
-            assert context == {"reason": "period_denied", "request_faults": "", "sign_in": "null"}, context
+            assert context == {"reason": "period_denied"}, context
 
         assert _catalogue_after_password_login(session.profile_id, authority_operation) == fixture.catalogue
 
