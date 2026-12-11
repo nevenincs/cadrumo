@@ -121,7 +121,7 @@ export function DocumentsSection({
     port,
     "ledger.evidence.review.list",
     {},
-    `${reader}:${round}`,
+    `${reader}`,
     reader !== null && shown,
   );
   const queueFailed = queue.failure !== null && queue.items === null;
@@ -141,7 +141,7 @@ export function DocumentsSection({
     port,
     "ledger.evidence.list",
     {},
-    `${reader}:${round}`,
+    `${reader}`,
     reader !== null && shown && tab === "records",
   );
   const recordsFailed =
@@ -175,16 +175,38 @@ export function DocumentsSection({
     port,
     "ledger.evidence.consent.list",
     { part: "dispatches" },
-    `${reader}:${round}:dispatches`,
+    `${reader}:dispatches`,
     sentShown,
   );
   const artefacts = useLedgerPages(
     port,
     "ledger.evidence.consent.list",
     { part: "artefacts" },
-    `${reader}:${round}:artefacts`,
+    `${reader}:artefacts`,
     sentShown,
   );
+  // The pause's re-read reads each paged list again in place: a list keyed
+  // on it would start over, and the review or record open on one of its
+  // rows (with what it says) would be taken down while it reads.
+  const pausedRound = useRef(round);
+  const { reread: rereadDispatches } = dispatches;
+  const { reread: rereadArtefacts } = artefacts;
+  const { reread: rereadQueuePages } = queue;
+  const { reread: rereadRecordPages } = recordPages;
+  useEffect(() => {
+    if (pausedRound.current === round) return;
+    pausedRound.current = round;
+    rereadQueuePages();
+    rereadRecordPages();
+    rereadDispatches();
+    rereadArtefacts();
+  }, [
+    round,
+    rereadQueuePages,
+    rereadRecordPages,
+    rereadDispatches,
+    rereadArtefacts,
+  ]);
   const rereadAll = () => {
     queue.reread();
     records.reread();
