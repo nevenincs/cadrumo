@@ -10382,6 +10382,14 @@ operation:
         list:
           description: List the expedientes read from AEAT and stored here.
           name: Stored expedientes
+          request:
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the snapshots
+                  after it. Leave it out to start from the newest snapshot.
+              PageLimit:
+                summary: How many expediente snapshots to return at most, from 1 to
+                  500. Without it, 50 are returned.
         show:
           description: Show one stored reading of your expedientes.
           name: View stored expedientes

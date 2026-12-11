@@ -23,9 +23,11 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult, page_position
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.row_id_pages import row_id_page
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .expedientes import ExpedientesService, PersistedExpedientesSnapshot
 from .expedientes_ports import ExpedientesPortsFactory
@@ -43,8 +45,8 @@ _SnapshotIdPrefix = Annotated[
 ]
 
 
-class ExpedientesListRequest(CredentialFreeOperationRequest):
-    """List snapshot summaries from one immutable profile worker."""
+class ExpedientesListRequest(CredentialFreeOperationRequest, PageRequest):
+    """List one page of snapshot summaries from one immutable profile worker, newest first."""
 
     profile_id: UUID
 
@@ -72,12 +74,12 @@ class ExpedientesSnapshotSummaryPublicV1(BaseModel):
     declaration_count: NonNegativeInt
 
 
-class ExpedientesListOperationReport(BaseModel):
-    """Private encrypted list operand scoped to one bucket."""
+class ExpedientesListOperationReport(PageResult[ExpedientesSnapshotSummaryPublicV1]):
+    """Private encrypted page of the list, scoped to one bucket, with the maintained total when kept."""
 
     model_config = STRICT_FROZEN_CONFIG
     bucket_id: BucketId
-    rows: tuple[ExpedientesSnapshotSummaryPublicV1, ...]
+    total: NonNegativeInt | None
 
 
 class ExpedientesShowOperationReport(BaseModel):
@@ -95,19 +97,16 @@ class ExpedientesLatestOperationReport(BaseModel):
     snapshot: ExpedientesSnapshotSummaryPublicV1 | None
 
 
-class ExpedientesListPublicResultV1(BaseModel):
-    """Closed snapshot inventory for an authorized whole-profile read."""
+class ExpedientesListPublicResultV1(PageResult[ExpedientesSnapshotSummaryPublicV1]):
+    """One page of the closed snapshot inventory for an authorized whole-profile read, newest first.
+
+    ``total`` counts every stored snapshot from the store's maintained count,
+    and is ``None`` while the store keeps none.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
     bucket_id: BucketId
-    count: NonNegativeInt
-    rows: tuple[ExpedientesSnapshotSummaryPublicV1, ...]
-
-    @model_validator(mode="after")
-    def _count_matches_rows(self) -> ExpedientesListPublicResultV1:
-        if self.count != len(self.rows):
-            raise ValueError("expedientes count disagrees with its snapshot rows")
-        return self
+    total: NonNegativeInt | None
 
 
 class ExpedienteDeclarationPublicV1(BaseModel):
@@ -199,14 +198,24 @@ class ExpedientesListExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_profile_operation_identity(request, context, request.payload.profile_id)
         await context.events.phase(_LIST_PHASES[0])
+        position = page_position(
+            request.payload, operation=EXPEDIENTES_LIST_DEFINITION_ID, profile_id=request.payload.profile_id
+        )
 
         def read() -> ExpedientesListOperationReport:
-            snapshots = ExpedientesService(ports=self._ports_factory(bucket_id=bucket_id)).list_snapshots(
-                bucket_id=bucket_id
+            service = ExpedientesService(ports=self._ports_factory(bucket_id=bucket_id))
+            snapshots, next_cursor = row_id_page(
+                lambda before, limit: service.page_snapshots(bucket_id=bucket_id, before_row_id=before, limit=limit),
+                position=position,
             )
             for snapshot in snapshots:
                 _require_bucket(snapshot, bucket_id)
-            return ExpedientesListOperationReport(bucket_id=bucket_id, rows=tuple(_summary(s) for s in snapshots))
+            return ExpedientesListOperationReport(
+                bucket_id=bucket_id,
+                items=tuple(_summary(s) for s in snapshots),
+                next_cursor=next_cursor,
+                total=service.snapshot_count(bucket_id=bucket_id),
+            )
 
         report = await asyncio.to_thread(read)
         return await publish_live_read_report(
@@ -342,7 +351,9 @@ def _project_list(result: BaseModel, receipt: OperationTerminalReceipt, /) -> Ba
         bucket_id=report.bucket_id,
         message=_RECEIPT_CONTRADICTION,
     )
-    return ExpedientesListPublicResultV1(bucket_id=report.bucket_id, count=len(report.rows), rows=report.rows)
+    return ExpedientesListPublicResultV1(
+        bucket_id=report.bucket_id, items=report.items, next_cursor=report.next_cursor, total=report.total
+    )
 
 
 def _project_show(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:

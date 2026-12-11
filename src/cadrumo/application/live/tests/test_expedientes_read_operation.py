@@ -150,7 +150,9 @@ def test_list_executor_reads_the_exact_profile_and_records_empty_result(monkeypa
     report = operands.values[0]
     assert isinstance(report, ExpedientesListOperationReport)
     assert report.bucket_id == str(_PROFILE)
-    assert report.rows == ()
+    assert report.items == ()
+    assert report.next_cursor is None
+    assert report.total == 0
 
 
 @pytest.mark.parametrize(

@@ -10728,6 +10728,15 @@ operation:
         list:
           description: Llista els expedients llegits de l'AEAT i desats aquí.
           name: Expedients desats
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  els snapshots que hi van després. Omet-lo per començar pel snapshot
+                  més recent.
+              PageLimit:
+                summary: Quants snapshots d'expedients retornar com a màxim, d'1 a
+                  500. Si no ho indiques, es retornen 50.
         show:
           description: Mostra una lectura desada dels teus expedients.
           name: Veure expedients desats

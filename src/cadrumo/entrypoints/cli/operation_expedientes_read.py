@@ -49,11 +49,17 @@ class ExpedientesLatestRead:
     projection: ExpedientesLatestPublicResultV1
 
 
-def read_expedientes_list_for_cli(ctx: typer.Context) -> ExpedientesListRead:
-    """Read exact-profile local expedientes snapshot summaries."""
+def read_expedientes_list_for_cli(
+    ctx: typer.Context, *, limit: int | None = None, cursor: str | None = None
+) -> ExpedientesListRead:
+    """Read one page of exact-profile local expedientes snapshot summaries, newest first."""
     profile_id = UUID(require_active_bucket_id())
     client = require_profile_client(ctx, expected_profile_id=profile_id)
-    request = ExpedientesListRequest(profile_id=profile_id)
+    request = (
+        ExpedientesListRequest(profile_id=profile_id, cursor=cursor)
+        if limit is None
+        else ExpedientesListRequest(profile_id=profile_id, limit=limit, cursor=cursor)
+    )
     completed = submit_profile_operation(
         client,
         profile_id,
@@ -63,8 +69,8 @@ def read_expedientes_list_for_cli(ctx: typer.Context) -> ExpedientesListRead:
     )
 
     def correlate(projection: ExpedientesListPublicResultV1) -> None:
-        if projection.count != len(projection.rows):
-            raise ValueError("expedientes list result does not match its rows")
+        if len(projection.items) > request.limit:
+            raise ValueError("expedientes list result serves more rows than its page")
 
     projection = settled_profile_projection(completed, ExpedientesListPublicResultV1, profile_id, correlate)
     return ExpedientesListRead(completion=completed, projection=projection)

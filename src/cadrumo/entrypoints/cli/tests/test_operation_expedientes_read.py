@@ -28,6 +28,7 @@ from ....application.live.expedientes_read_operation import (
     ExpedientesShowRequest,
     ExpedientesSnapshotSummaryPublicV1,
 )
+from ....application.operations.page_contract import PAGE_LIMIT_DEFAULT
 from ....core.operations import OperationEffect, profile_operation_subject
 from .. import app_live_expedientes_commands as handler
 from .. import operation_expedientes_read as bridge
@@ -82,8 +83,9 @@ def _declaration(*, expediente_id: str = _EXPEDIENTE_ID, period: str = "1T") -> 
 def _list_projection() -> ExpedientesListPublicResultV1:
     return ExpedientesListPublicResultV1(
         bucket_id=str(_PROFILE),
-        count=1,
-        rows=(_summary(),),
+        total=1,
+        next_cursor=None,
+        items=(_summary(),),
     )
 
 
@@ -177,7 +179,7 @@ def test_list_show_latest_submit_exact_profile_and_validate_public_results(monke
     ("definition_id", "read_name", "update", "snapshot_prefix"),
     [
         (EXPEDIENTES_LIST_DEFINITION_ID, "list", {"bucket_id": str(_FOREIGN_PROFILE)}, None),
-        (EXPEDIENTES_LIST_DEFINITION_ID, "list", {"count": 0}, None),
+        (EXPEDIENTES_LIST_DEFINITION_ID, "list", {"items": (_summary(),) * (PAGE_LIMIT_DEFAULT + 1)}, None),
         (EXPEDIENTES_SHOW_DEFINITION_ID, "show", {"bucket_id": str(_FOREIGN_PROFILE)}, "22"),
         (EXPEDIENTES_SHOW_DEFINITION_ID, "show", {"snapshot_id": "3" * 64}, "22"),
         (EXPEDIENTES_SHOW_DEFINITION_ID, "show", {"declaration_count": 0}, "22"),
@@ -241,8 +243,9 @@ def test_handlers_keep_json_and_text_fields_including_full_declaration_rows(
     monkeypatch.setattr(
         handler,
         "read_expedientes_list_for_cli",
-        lambda _ctx: bridge.ExpedientesListRead(_completion(listed_projection), listed_projection),
+        lambda _ctx, *, limit, cursor: bridge.ExpedientesListRead(_completion(listed_projection), listed_projection),
     )
+    monkeypatch.setattr(handler, "active_bucket_id_or_refuse", lambda: str(_PROFILE))
     monkeypatch.setattr(
         handler,
         "read_expedientes_show_for_cli",
@@ -268,8 +271,7 @@ def test_handlers_keep_json_and_text_fields_including_full_declaration_rows(
     assert isinstance(listed, ExpedientesListResult)
     assert listed.model_dump(mode="json") == {
         "bucket_id": str(_PROFILE),
-        "count": 1,
-        "rows": [
+        "items": [
             {
                 "snapshot_id": _SNAPSHOT_ID,
                 "captured_at": _CAPTURED_AT.isoformat(),
@@ -277,10 +279,10 @@ def test_handlers_keep_json_and_text_fields_including_full_declaration_rows(
                 "declaration_count": 2,
             }
         ],
+        "next_cursor": None,
     }
     assert list_lines == [
         f"bucket\t{_PROFILE}",
-        "count\t1",
         f"{_SNAPSHOT_ID}\t{_CAPTURED_AT.isoformat()}\tdeclarations=2",
     ]
 

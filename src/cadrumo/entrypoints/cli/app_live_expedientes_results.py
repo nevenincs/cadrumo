@@ -96,16 +96,16 @@ class ExpedientesCaptureResult(OutputSchema):
 
 
 class ExpedientesListResult(OutputSchema):
-    """Typed listing of persisted expedientes snapshots.
+    """Typed listing of persisted expedientes snapshots, newest first.
 
-    ``rows`` is the compact :class:`ExpedienteSnapshotSummaryPayload`
-    projection returned by :class:`ExpedientesService` ``list_snapshots``; use
-    :class:`ExpedientesViewResult` for per-declaration detail.
+    ``items`` holds the compact :class:`ExpedienteSnapshotSummaryPayload` of
+    the rows read; ``next_cursor`` continues after them and is ``None`` after
+    the last row. Use :class:`ExpedientesViewResult` for per-declaration detail.
     """
 
     bucket_id: BucketId
-    count: int
-    rows: list[ExpedienteSnapshotSummaryPayload]
+    items: list[ExpedienteSnapshotSummaryPayload]
+    next_cursor: str | None
 
 
 class ExpedientesViewResult(OutputSchema):

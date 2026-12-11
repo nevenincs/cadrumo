@@ -10790,6 +10790,15 @@ operation:
         list:
           description: Lista los expedientes leídos de la AEAT y guardados aquí.
           name: Expedientes guardados
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que ha devuelto la página anterior, para leer los
+                  snapshots que vienen después. Omítelo para empezar por el snapshot
+                  más reciente.
+              PageLimit:
+                summary: Cuántos snapshots de expedientes devolver como máximo, de
+                  1 a 500. Si no lo indicas, se devuelven 50.
         show:
           description: Muestra una lectura guardada de tus expedientes.
           name: Ver expedientes guardados

@@ -10686,6 +10686,15 @@ operation:
         list:
           description: Listázza az AEAT-tól beolvasott és itt tárolt ügyiratokat.
           name: Tárolt ügyiratok
+          request:
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő pillanatképeket olvashatod. Hagyd el, ha a legújabb pillanatképtől
+                  szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány expediente pillanatképet adjon vissza, 1
+                  és 500 között. Ha nem adod meg, 50 pillanatképet kapsz.
         show:
           description: Megmutatja az ügyiratok egy tárolt beolvasását.
           name: Tárolt ügyiratok megtekintése
