@@ -461,6 +461,10 @@ REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
         "comunidad",
         "período",
         "SICAVs",
+        # The self-employed taxpayer (trabajador autónomo) is named by its
+        # Spanish term in the English invoice and movement descriptions:
+        # https://www.boe.es/buscar/act.php?id=BOE-A-2007-13409
+        "autónomo",
         # English legal, business and technical forms in the same catalogue.
         "usufruct",
         "Usufruct",

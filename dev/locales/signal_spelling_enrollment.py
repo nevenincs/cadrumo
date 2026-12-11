@@ -126,6 +126,10 @@ _SHARED_SPELLINGS = (
             # https://learn.microsoft.com/en-us/windows/win32/seccrypto/personal-information-exchange---pfx--files
             "MiB",
             "pfx",
+            # The standard input/output transport of the Model Context
+            # Protocol, named in the MCP service's command help in every locale.
+            # https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+            "stdio",
         }
     )
     | _SOFTWARE_PROPER_NAMES

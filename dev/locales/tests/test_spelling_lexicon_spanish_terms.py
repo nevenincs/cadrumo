@@ -29,6 +29,7 @@ def test_reviewed_spanish_imperatives_keep_stress_and_check_the_whole_stem() -> 
         "elimínalas",
         "exclúyela",
         "vacíalo",
+        "pégalos",
     )
     for form in forms:
         assert is_project_spelling("es", form)
@@ -50,6 +51,8 @@ def test_reviewed_spanish_imperatives_keep_stress_and_check_the_whole_stem() -> 
         "autentícatez",
         "autentícalo",
         "inventálo",
+        "pegalos",
+        "pégallos",
     ):
         assert not is_project_spelling("es", typo)
 
@@ -269,11 +272,40 @@ def test_catalan_runtime_tokens_are_exact_and_language_scoped() -> None:
 
     independently_attested = {
         "en": {"aeat", "config", "backend"},
-        "es": {"aeat", "config", "flags", "hash", "backend"},
-        "hu": {"aeat", "config", "hash", "payload"},
+        "es": {"aeat", "config", "flags", "hash", "backend", "payload", "runtime"},
+        "hu": {"aeat", "config", "hash", "payload", "runtime", "backend"},
     }
     for locale, shared_forms in independently_attested.items():
         assert all(not is_project_spelling(locale, form) for form in forms if form not in shared_forms)
+
+
+@pytest.mark.parametrize(
+    ("locale", "forms", "near_misses"),
+    [
+        ("es", ("autoliquidas", "llamante", "paginación"), ("autoliquida", "llamantes", "paginacion")),
+        ("ca", ("autoliquides",), ("autoliquida",)),
+        ("hu", ("Cursor",), ("cursor", "Kursor")),
+        ("en", ("autónomo",), ("autonomo", "autónoma")),
+    ],
+)
+def test_service_names_and_tax_verbs_are_exact_and_language_scoped(
+    locale: str, forms: tuple[str, ...], near_misses: tuple[str, ...]
+) -> None:
+    dictionaries = load_dictionaries(REPO_ROOT)
+    for form in forms:
+        assert not dictionaries[locale].lookup(form)
+        assert is_project_spelling(locale, form)
+    for near_miss in near_misses:
+        assert not is_project_spelling(locale, near_miss)
+    for other_locale in {"en", "es", "ca", "hu"} - {locale}:
+        assert all(not is_project_spelling(other_locale, form) for form in forms)
+
+
+def test_mcp_transport_name_is_shared_and_exact() -> None:
+    for locale in ("en", "es", "ca", "hu"):
+        assert is_project_spelling(locale, "stdio")
+        for near_miss in ("Stdio", "stdin_", "stdios", "stdoi"):
+            assert not is_project_spelling(locale, near_miss)
 
 
 def test_attested_catalan_forms_are_enrolled_exactly() -> None:
@@ -556,8 +588,9 @@ def test_audit_attested_hungarian_aeat_and_runtime_terms_are_exact_and_language_
             "autoliquidación",
         },
         # The Spanish runtime uses hash as the term for content/storage
-        # digests, independently of Hungarian's inflected storage vocabulary.
-        "es": {"alta", "modificacion", "bucket", "ledger", "hash"},
+        # digests, independently of Hungarian's inflected storage vocabulary,
+        # and the MCP service names its payload argument in Spanish prose.
+        "es": {"alta", "modificacion", "bucket", "ledger", "hash", "payload"},
         "ca": {"alta", "modificacion", "bucket", "ledger", "hash", "payload"},
     }
     for locale, shared_forms in shared_runtime_forms.items():

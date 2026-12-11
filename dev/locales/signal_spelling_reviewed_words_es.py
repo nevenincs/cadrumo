@@ -338,5 +338,18 @@ REVIEWED_SPANISH_SPELLINGS: frozenset[str] = frozenset(
         # service, whose name the AEAT signature inbox reuses:
         # https://administracionelectronica.gob.es/ctt/portafirmas
         "Portafirmas",
+        # The second person of autoliquidar, the AEAT's verb for assessing
+        # one's own tax (here IVA under inversión del sujeto pasivo):
+        # https://sede.agenciatributaria.gob.es/Sede/iva/calculo-iva-repercutido-clientes/inversion-sujeto-pasivo.html
+        "autoliquidas",
+        # DLE entries for the caller of a calculation and the paging of a list:
+        # https://dle.rae.es/llamante
+        # https://dle.rae.es/paginaci%C3%B3n
+        "llamante",
+        "paginación",
+        # The MCP service names its own request argument payload and Cadrumo's
+        # runtime component as technical terms, as the Catalan catalogue does.
+        "payload",
+        "runtime",
     }
 )

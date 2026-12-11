@@ -62,6 +62,8 @@ _SPANISH_DIRECT_OBJECT_IMPERATIVES = frozenset(
         "márca",
         "nómbra",
         "omíte",
+        # https://dle.rae.es/pegar
+        "péga",
         "presénta",
         "previsualíza",
         "proporcióna",

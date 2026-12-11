@@ -164,5 +164,9 @@ REVIEWED_CATALAN_SPELLINGS: frozenset[str] = frozenset(
         "Verifactu",
         # The Spanish tab title the calculation workbook writes:
         "Guía",
+        # The second person of autoliquidar, the verb for assessing one's own
+        # tax (here IVA under inversió del subjecte passiu):
+        # https://atc.gencat.cat/ca/tributs/
+        "autoliquides",
     }
 )
