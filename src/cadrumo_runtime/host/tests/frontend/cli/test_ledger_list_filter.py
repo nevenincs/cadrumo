@@ -322,10 +322,12 @@ def test_a_filtered_list_reads_the_ledger_once(
     authority_operation: PinnedAuthorityOperation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The listing and its review filter share one read of the stored catalogue.
+    """A listing its filter must decrypt for reads the stored catalogue once, and a keyed filter never reads it.
 
-    Both halves used to load it, which decrypted and validated every stored
-    row twice per filtered listing. The CLI worker journey above covers the
+    The listing and its review filter used to load the catalogue each, which
+    decrypted and validated every stored row twice per filtered listing. A
+    text search still reads the rows; a classification is found by its keyed
+    rows. The CLI worker journey above covers the
     actual runtime boundary; this assertion observes the shared application
     selector directly, where a parent-process repository probe is meaningful.
     """
@@ -348,12 +350,20 @@ def test_a_filtered_list_reads_the_ledger_once(
 
     monkeypatch.setattr(TransactionCatalogueRepository, "load", counting)
     try:
-        page = query_ledger_transaction_list(
+        ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation)
+        keyed = query_ledger_transaction_list(
             LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(("classification=NOT_YET_PROCESSED",))),
             bucket_id=bucket_id,
-            ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=authority_operation),
+            ports=ports,
         )
-        assert page.results, "the corpus must reach the filter, or a single read proves nothing"
+        assert keyed.results, "the corpus must reach the filter, or no read proves nothing"
+        assert loads == []
+        searched = query_ledger_transaction_list(
+            LedgerTransactionListQuery(spec=LedgerReviewFilterSpec.from_strings(("text=Transferencia",))),
+            bucket_id=bucket_id,
+            ports=ports,
+        )
+        assert searched.results, "the corpus must reach the filter, or a single read proves nothing"
         assert loads == [bucket_id]
     finally:
         close_active_bucket_session()
