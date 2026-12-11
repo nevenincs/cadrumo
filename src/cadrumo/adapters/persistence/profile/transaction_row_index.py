@@ -167,6 +167,73 @@ def facet_date_page(
     return [(str(transaction_id), filing_date) for transaction_id, filing_date in rows], int(total)
 
 
+_IDENTIFIED_CHUNK = 500
+"""Transaction ids one statement of an identified page names."""
+
+
+def identified_date_page(
+    session: Connection,
+    bucket_id: str,
+    start: date,
+    end: date,
+    *,
+    transaction_ids: Iterable[str],
+    facets: Sequence[tuple[TransactionFacet, str | None]],
+    descending: bool,
+    after: tuple[date, str] | None,
+    limit: int,
+) -> tuple[list[tuple[str, date]], int]:
+    """Return up to ``limit`` ``(transaction id, filing date)`` among ``transaction_ids``, and how many there are.
+
+    The order, the window and ``after`` are those of :func:`filing_date_page`,
+    and a row is kept only when it also carries every one of ``facets``. The
+    ids are looked up in the bucket's identity index a bounded number at a
+    time, so the cost follows the ids named and never the rows the bucket
+    holds; no transaction is read.
+    """
+    keys = [facet_lookup_plaintext(bucket_id, facet, value) for facet, value in facets]
+    named = sorted(set(transaction_ids))
+    found: list[tuple[str, date]] = []
+    total = 0
+    for offset in range(0, len(named), _IDENTIFIED_CHUNK):
+        scope = [
+            _INDEX.c.bucket_id == bucket_id,
+            _INDEX.c.transaction_id.in_(named[offset : offset + _IDENTIFIED_CHUNK]),
+            _INDEX.c.filing_date >= start,
+            _INDEX.c.filing_date <= end,
+        ]
+        for key in keys:
+            also = _FACETS.alias()
+            scope.append(
+                select(also.c.id)
+                .where(
+                    also.c.bucket_id == bucket_id,
+                    also.c.transaction_id == _INDEX.c.transaction_id,
+                    also.c.facet_key == key,
+                )
+                .exists()
+            )
+        total += int(session.execute(select(func.count()).select_from(_INDEX).where(*scope)).scalar_one())
+        statement = select(_INDEX.c.transaction_id, _INDEX.c.filing_date).where(*scope)
+        if after is not None:
+            after_date, after_id = after
+            later_day = _INDEX.c.filing_date < after_date if descending else _INDEX.c.filing_date > after_date
+            statement = statement.where(
+                or_(later_day, and_(_INDEX.c.filing_date == after_date, _INDEX.c.transaction_id > after_id))
+            )
+        # Each part's own first rows are enough: the page is the first rows of them all.
+        rows = session.execute(
+            statement.order_by(
+                _INDEX.c.filing_date.desc() if descending else _INDEX.c.filing_date.asc(),
+                _INDEX.c.transaction_id.asc(),
+            ).limit(max(0, limit))
+        ).all()
+        found.extend((str(transaction_id), filing_date) for transaction_id, filing_date in rows)
+    found.sort(key=lambda row: row[0])
+    found.sort(key=lambda row: row[1], reverse=descending)
+    return found[: max(0, limit)], total
+
+
 def provider_lookup_plaintext(bucket_id: str, provider_transaction_id: str) -> str:
     """Return the bucket-qualified text the provider-id digest is computed over."""
     return f"ledger-provider:{bucket_id}:{provider_transaction_id}"

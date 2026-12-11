@@ -74,6 +74,7 @@ from .transaction_row_index import (
     facet_index_built,
     filing_date_page,
     heirs_of_superseded_prefix,
+    identified_date_page,
     index_rows_unchanged,
     indexed_ids_in_filing_window,
     indexed_ids_with_prefix,
@@ -1046,24 +1047,44 @@ class TransactionCatalogueRepository:
         descending: bool,
         after: tuple[date, str] | None,
         limit: int,
+        among: frozenset[str] | None = None,
     ) -> tuple[tuple[Transaction, ...], int] | None:
         """Read up to ``limit`` rows of a filing-date window that carry every one of ``facets``, and their count.
 
         The keyed facet rows name the page and only its rows are decrypted.
-        ``None`` when a row read no longer carries what the facet rows hold
-        for it, so the caller reads the catalogue instead of serving a page
-        the index misplaced.
+        With ``among``, only the transactions it names are kept, found in the
+        identity index, and ``facets`` may be empty. ``None`` when a row read
+        no longer carries what the index rows hold for it, so the caller reads
+        the catalogue instead of serving a page the index misplaced.
 
         Raises:
             ProfileStoreNeedsUpgradeError: The bucket's rows have not been read into the facet rows.
+            ValueError: Neither a facet nor ``among`` narrows the page.
         """
         self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
-            if not facet_index_built(session, self._bucket_id) and bucket_holds_transactions(session, self._bucket_id):
+            if (
+                facets
+                and not facet_index_built(session, self._bucket_id)
+                and bucket_holds_transactions(session, self._bucket_id)
+            ):
                 raise ProfileStoreNeedsUpgradeError(store="ledger")
-            selected, total = facet_date_page(
-                session, self._bucket_id, start, end, facets=facets, descending=descending, after=after, limit=limit
-            )
+            if among is None:
+                selected, total = facet_date_page(
+                    session, self._bucket_id, start, end, facets=facets, descending=descending, after=after, limit=limit
+                )
+            else:
+                selected, total = identified_date_page(
+                    session,
+                    self._bucket_id,
+                    start,
+                    end,
+                    transaction_ids=among,
+                    facets=facets,
+                    descending=descending,
+                    after=after,
+                    limit=limit,
+                )
         found = {
             row.transaction_id: row
             for row in self._load_transactions_by_ids(

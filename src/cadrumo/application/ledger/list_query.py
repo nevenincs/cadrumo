@@ -37,7 +37,7 @@ from .manual_read import catalogue_member_result, list_manual_transactions
 from .models import ManualLedgerTransactionResult
 from .read_ports import DatedMovementPageReader, FacetMovementPageReader, LedgerReadPorts
 from .review_filter import ledger_review_query_for_spec
-from .review_projection import filter_ledger_review_rows
+from .review_projection import filter_ledger_review_rows, keyed_review_event_transaction_ids
 
 if TYPE_CHECKING:
     from ...domain.buckets.event import BucketEventHistoryCatalogue
@@ -406,6 +406,8 @@ _INDEXED_FILTER_KEYS: Final = frozenset(
         LedgerReviewFilterKey.CLASSIFICATION,
         LedgerReviewFilterKey.DIRECTION,
         LedgerReviewFilterKey.ACCOUNT,
+        LedgerReviewFilterKey.ISSUE,
+        LedgerReviewFilterKey.IMPORT,
     }
 )
 
@@ -434,23 +436,30 @@ def _dated_page(
 ) -> LedgerTransactionListPageV1 | None:
     """Serve a date-ordered page from the ledger's indexes, or ``None`` for a selection they cannot place.
 
-    The filing-date index places an unfiltered page, and the keyed facet rows
-    one that keeps a review status, classification, direction, own account or
-    group; either decrypts only the page. An issue, an import, a text search,
-    a hidden model rejection, a group partition or another order reads the
-    catalogue.
+    The filing-date index places an unfiltered page, the keyed facet rows one
+    that keeps a review status, classification, direction, own account or
+    group, and the keyed event routes one that keeps an import or an import
+    issue; each decrypts only the page. A text search, a hidden model
+    rejection, a group partition or another order reads the catalogue.
     """
     period = query.spec.period
     if (
         (period is not None and not period.has_date_span())
         or query.by_group
         or query.exclude_llm_rejected
-        or any(value is not None for value in (query.spec.issue, query.spec.import_id, query.spec.text))
+        or query.spec.text is not None
         or query.sort_by not in (None, LedgerSortField.DATE)
         or any(clause.key not in _INDEXED_FILTER_KEYS for clause in query.spec.clauses)
     ):
         return None
     facets = _selected_facets(query)
+    among = keyed_review_event_transaction_ids(
+        import_id=query.spec.import_id,
+        issue=query.spec.issue.value if query.spec.issue is not None else None,
+        bucket_event_repository=ports.bucket_event_repository,
+    )
+    if among is None and (query.spec.issue is not None or query.spec.import_id is not None):
+        return None
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     start = period.start_date if period is not None else date.min
     end = period.end_date if period is not None else date.max
@@ -458,10 +467,12 @@ def _dated_page(
     after = _dated_after(query)
     # One row past the window tells whether rows follow it.
     limit = query.limit + 1
-    if facets:
+    if facets or among is not None:
         if not isinstance(repository, FacetMovementPageReader):
             return None
-        page = repository.load_facet_page(start, end, facets=facets, descending=descending, after=after, limit=limit)
+        page = repository.load_facet_page(
+            start, end, facets=facets, descending=descending, after=after, limit=limit, among=among
+        )
     elif isinstance(repository, DatedMovementPageReader):
         page = repository.load_date_page(start, end, descending=descending, after=after, limit=limit)
     else:

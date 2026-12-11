@@ -253,11 +253,11 @@ def _transaction_ids_for_review_event_filters(
     A keyed history answers from the routes of that one import or kind
     without decrypting an event; otherwise the bucket's import events are read.
     """
-    if isinstance(bucket_event_repository, BucketEventKeyedReaderProtocol):
-        if import_id is not None:
-            return bucket_event_repository.transactions_of_import(import_id, diagnostic_kind=issue)
-        if issue is not None:
-            return bucket_event_repository.transactions_flagged_by(issue)
+    keyed = keyed_review_event_transaction_ids(
+        import_id=import_id, issue=issue, bucket_event_repository=bucket_event_repository
+    )
+    if keyed is not None:
+        return keyed
     events = bucket_event_repository.load().for_bucket(
         bucket_id,
         event_types=(
@@ -277,7 +277,27 @@ def _transaction_ids_for_review_event_filters(
     return frozenset(matching)
 
 
+def keyed_review_event_transaction_ids(
+    *,
+    import_id: str | None,
+    issue: str | None,
+    bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
+) -> frozenset[str] | None:
+    """Return the transactions of an import or an import issue from their keyed routes, decrypting no event.
+
+    ``None`` when neither is asked for or the history offers no keyed read.
+    """
+    if not isinstance(bucket_event_repository, BucketEventKeyedReaderProtocol):
+        return None
+    if import_id is not None:
+        return bucket_event_repository.transactions_of_import(import_id, diagnostic_kind=issue)
+    if issue is not None:
+        return bucket_event_repository.transactions_flagged_by(issue)
+    return None
+
+
 __all__ = [
     "filter_ledger_review_rows",
+    "keyed_review_event_transaction_ids",
     "ledger_transaction_review_status",
 ]

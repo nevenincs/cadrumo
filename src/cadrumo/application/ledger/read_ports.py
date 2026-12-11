@@ -42,8 +42,12 @@ class FacetMovementPageReader(Protocol):
         descending: bool,
         after: tuple[date, str] | None,
         limit: int,
+        among: frozenset[str] | None = None,
     ) -> tuple[tuple[Transaction, ...], int] | None:
-        """Return up to ``limit`` rows after ``after`` and the selection's total, or None for the catalogue."""
+        """Return up to ``limit`` rows after ``after`` and the selection's total, or None for the catalogue.
+
+        ``among`` keeps only the transactions it names; with it ``facets`` may be empty.
+        """
         ...
 
 
