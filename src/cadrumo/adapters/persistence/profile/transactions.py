@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import weakref
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
@@ -85,11 +85,14 @@ from .transaction_row_index import (
 )
 from .transaction_row_writes import (
     FigureDrop,
+    evidence_reference_lookup,
+    evidence_references_built_lookup,
+    held_evidence_references,
     invoice_citation_lookup,
-    invoice_citation_routes,
     invoice_citations_built_lookup,
     stored_rows_holding_figures,
     transaction_row_deletion,
+    transaction_row_routes,
     transaction_row_write,
     with_withheld_figure_trace,
 )
@@ -612,6 +615,7 @@ class TransactionCatalogueRepository:
                 written_at=transaction.modified_at,
                 payload=self._serialise_transaction(transaction),
                 invoice_id=transaction.invoice_id,
+                evidence_references=held_evidence_references(transaction),
                 expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
             )
             for transaction in transactions
@@ -690,6 +694,7 @@ class TransactionCatalogueRepository:
                 written_at=replacement.modified_at,
                 payload=self._serialise_transaction(replacement),
                 invoice_id=replacement.invoice_id,
+                evidence_references=held_evidence_references(replacement),
                 expected_revision_id=(old_revision if old_id == new_id else ABSENT_SECURE_OBJECT_REVISION_ID),
             )
         ]
@@ -740,6 +745,24 @@ class TransactionCatalogueRepository:
         lookups = {invoice_citation_lookup(self._bucket_id, invoice_id): invoice_id for invoice_id in invoice_ids}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         return {invoice_id: found[lookup] for lookup, invoice_id in lookups.items()}
+
+    def evidence_references_held(self, references: Collection[str]) -> frozenset[str]:
+        """Return the ones among ``references`` that a stored movement holds as its evidence or an attachment.
+
+        Answered by keyed lookup, one read for whether the bucket's rows carry
+        the lookup and one for every reference asked about, up to one key
+        slice. A bucket whose rows were written before rows carried the lookup
+        is refused until its store is upgraded.
+        """
+        self._require_row_layout()
+        if not self._objects.routed_values(_NAMESPACE, evidence_references_built_lookup(self._bucket_id)):
+            with self._objects.guarded_session_scope() as session:
+                if bucket_holds_transactions(session, self._bucket_id):
+                    raise ProfileStoreNeedsUpgradeError(store="ledger")
+        lookups = {evidence_reference_lookup(self._bucket_id, reference): reference for reference in references}
+        found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
+        held = [reference for lookup, reference in lookups.items() if found[lookup]]
+        return frozenset[str](held)
 
     def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored ids that carry a superseded id starting with ``prefix``.
@@ -847,6 +870,7 @@ class TransactionCatalogueRepository:
                     written_at=row.modified_at,
                     payload=self._serialise_transaction(row),
                     invoice_id=row.invoice_id,
+                    evidence_references=held_evidence_references(row),
                     expected_revision_id=expected_revision,
                 )
             )
@@ -945,6 +969,7 @@ class TransactionCatalogueRepository:
             written_at=occurred_at,
             payload=self._serialise_transaction(corrected),
             invoice_id=corrected.invoice_id,
+            evidence_references=held_evidence_references(corrected),
             expected_revision_id=revision,
         )
 
@@ -1349,6 +1374,7 @@ class TransactionCatalogueRepository:
                     written_at=transaction.modified_at,
                     payload=payload,
                     invoice_id=transaction.invoice_id,
+                    evidence_references=held_evidence_references(transaction),
                 ),
             )
             written.append(transaction)
@@ -1417,26 +1443,29 @@ class TransactionCatalogueRepository:
         """Before the first rows of a bucket seen without any are indexed, record that its lookups are whole."""
         if self._seen_unindexed:
             if not bucket_holds_transactions(session, self._bucket_id):
-                self._mark_invoice_citations_built(session)
+                self._mark_row_lookups_built(session)
             mark_lineage_built_while_unindexed(session, self._bucket_id)
             self._seen_unindexed = False
 
-    def _mark_invoice_citations_built(self, session: Connection) -> None:
-        """Record that every stored row of this bucket carries its invoice citation lookup."""
+    def _mark_row_lookups_built(self, session: Connection) -> None:
+        """Record that every stored row of this bucket carries its invoice citation and evidence lookups."""
         from ....core.secure_object_write import SecureObjectRoute
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_writes import replace_object_routes
 
-        built = invoice_citations_built_lookup(self._bucket_id)
-        replace_object_routes(
-            session,
-            namespace=_NAMESPACE,
-            object_key_digest=secure_object_key_digest(built),
-            routes=(SecureObjectRoute(lookup_key=built, value="built"),),
-        )
+        for built in (
+            invoice_citations_built_lookup(self._bucket_id),
+            evidence_references_built_lookup(self._bucket_id),
+        ):
+            replace_object_routes(
+                session,
+                namespace=_NAMESPACE,
+                object_key_digest=secure_object_key_digest(built),
+                routes=(SecureObjectRoute(lookup_key=built, value="built"),),
+            )
 
     def adopt_stored_layout(self) -> None:
-        """Bring this bucket's stored rows to the current layout: their index, lineage and citation lookups.
+        """Bring this bucket's stored rows to the current layout: their index, lineage and keyed lookups.
 
         Each part is one transaction that commits only when it reproduces the
         stored rows, and each records that it is done, so a store already
@@ -1446,8 +1475,14 @@ class TransactionCatalogueRepository:
         self._ensure_row_layout()
         with self._objects.guarded_session_scope() as session:
             lineage_built = lineage_index_built(session, self._bucket_id)
-        citations_built = bool(self._objects.routed_values(_NAMESPACE, invoice_citations_built_lookup(self._bucket_id)))
-        if lineage_built and citations_built:
+        # A row's lookups are stored together, so rows lacking either kind have both written again.
+        lookups_built = all(
+            self._objects.routed_values_many(
+                _NAMESPACE,
+                (invoice_citations_built_lookup(self._bucket_id), evidence_references_built_lookup(self._bucket_id)),
+            ).values()
+        )
+        if lineage_built and lookups_built:
             return
         transactions = tuple(self._load_catalogue(authenticated=False).values())
         if not lineage_built:
@@ -1455,13 +1490,11 @@ class TransactionCatalogueRepository:
                 _NAMESPACE,
                 lambda session: build_lineage_index(session, self._bucket_id, transactions),
             )
-        if not citations_built:
-            self._objects.rebuild_routing(
-                _NAMESPACE, lambda session: self._write_invoice_citation_lookups(session, transactions)
-            )
+        if not lookups_built:
+            self._objects.rebuild_routing(_NAMESPACE, lambda session: self._write_row_lookups(session, transactions))
 
-    def _write_invoice_citation_lookups(self, session: Connection, transactions: tuple[Transaction, ...]) -> None:
-        """Write the citation lookup of every listed row still stored, then record the lookups as built."""
+    def _write_row_lookups(self, session: Connection, transactions: tuple[Transaction, ...]) -> None:
+        """Write the keyed lookups of every listed row still stored, then record the lookups as built."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_writes import replace_object_routes
 
@@ -1469,7 +1502,13 @@ class TransactionCatalogueRepository:
         # left out, and one written since already carries its own lookup.
         held = indexed_transaction_ids(session, self._bucket_id)
         for transaction in transactions:
-            if transaction.invoice_id is None or transaction.transaction_id not in held:
+            routes = transaction_row_routes(
+                self._bucket_id,
+                transaction.transaction_id,
+                transaction.invoice_id,
+                held_evidence_references(transaction),
+            )
+            if not routes or transaction.transaction_id not in held:
                 continue
             replace_object_routes(
                 session,
@@ -1477,9 +1516,9 @@ class TransactionCatalogueRepository:
                 object_key_digest=secure_object_key_digest(
                     transaction_object_key(self._bucket_id, transaction.transaction_id)
                 ),
-                routes=invoice_citation_routes(self._bucket_id, transaction.transaction_id, transaction.invoice_id),
+                routes=routes,
             )
-        self._mark_invoice_citations_built(session)
+        self._mark_row_lookups_built(session)
 
     def _require_row_layout(self) -> None:
         """Refuse a bucket whose stored rows await adoption; a read never adopts them itself."""

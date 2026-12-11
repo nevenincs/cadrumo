@@ -56,15 +56,36 @@ def invoice_citations_built_lookup(bucket_id: str) -> str:
     return f"movement-citations-built:{bucket_id}"
 
 
-def invoice_citation_routes(
-    bucket_id: str, transaction_id: str, invoice_id: str | None
+def evidence_reference_lookup(bucket_id: str, reference: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` that hold evidence ``reference`` are found by."""
+    return f"movement-holding-evidence:{bucket_id}:{reference}"
+
+
+def evidence_references_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its evidence reference lookups."""
+    return f"movement-evidence-references-built:{bucket_id}"
+
+
+def held_evidence_references(transaction: Transaction) -> tuple[str, ...]:
+    """Return the evidence a movement holds: its purchase-invoice evidence and its attachments, each once."""
+    references = (
+        *(() if transaction.purchase_invoice_evidence_id is None else (transaction.purchase_invoice_evidence_id,)),
+        *transaction.attachment_ids,
+    )
+    return tuple(dict.fromkeys(references))
+
+
+def transaction_row_routes(
+    bucket_id: str, transaction_id: str, invoice_id: str | None, evidence_references: tuple[str, ...]
 ) -> tuple[SecureObjectRoute, ...]:
-    """Return the keyed lookups of one transaction row: the invoice it cites, when it cites one."""
+    """Return the keyed lookups of one transaction row: the invoice it cites and the evidence it holds."""
     from ....core.secure_object_write import SecureObjectRoute
 
-    if invoice_id is None:
-        return ()
-    return (SecureObjectRoute(lookup_key=invoice_citation_lookup(bucket_id, invoice_id), value=transaction_id),)
+    lookups = (
+        *(() if invoice_id is None else (invoice_citation_lookup(bucket_id, invoice_id),)),
+        *(evidence_reference_lookup(bucket_id, reference) for reference in evidence_references),
+    )
+    return tuple(SecureObjectRoute(lookup_key=lookup, value=transaction_id) for lookup in lookups)
 
 
 def transaction_row_write(
@@ -74,16 +95,20 @@ def transaction_row_write(
     written_at: datetime,
     payload: bytes,
     invoice_id: str | None,
+    evidence_references: tuple[str, ...],
     expected_revision_id: str | None = None,
 ) -> SecureObjectWrite:
     """The encrypted-row write of one transaction, optionally guarded on its expected revision.
 
-    ``invoice_id`` is the invoice the written transaction cites: the row is
-    then found by that invoice without any row being decrypted.
+    ``invoice_id`` is the invoice the written transaction cites and
+    ``evidence_references`` the evidence it holds: the row is then found by
+    either without any row being decrypted.
     """
     from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
 
-    routes: tuple[SecureObjectRoute, ...] | None = invoice_citation_routes(bucket_id, transaction_id, invoice_id)
+    routes: tuple[SecureObjectRoute, ...] | None = transaction_row_routes(
+        bucket_id, transaction_id, invoice_id, evidence_references
+    )
     if not routes and expected_revision_id == ABSENT_SECURE_OBJECT_REVISION_ID:
         # A row that must not exist yet has no earlier lookup to clear.
         routes = None
