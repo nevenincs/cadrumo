@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "counts": {
-    "wire-type": 244,
+    "wire-type": 239,
     "tui-date-decision": 0,
     "tui-precedence": 0,
     "duplicated-helper": 3
@@ -11,7 +11,6 @@
       "wire-type:native/desktop/frontend/src/components/modelo/dialogs/operationRun.ts:OperationRun",
       "wire-type:native/desktop/frontend/src/components/modelo/workspace/calculationEvidence.ts:EvidenceWriter",
       "wire-type:native/desktop/frontend/src/components/modelo/workspace/estimateRead.ts:SendWrite",
-      "wire-type:native/desktop/frontend/src/components/settings/AgentAccess.tsx:AgentCredentialCategory",
       "wire-type:native/desktop/frontend/src/ipc/account.ts:ManagerSignal",
       "wire-type:native/desktop/frontend/src/ipc/account.ts:ManagerStatus",
       "wire-type:native/desktop/frontend/src/ipc/account.ts:PasswordChangeResult",
@@ -139,10 +138,6 @@
       "wire-type:native/desktop/frontend/src/shell/aeatSyncRun.ts:AeatSyncRunPort",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncRun.ts:AeatSyncRunSnapshot",
       "wire-type:native/desktop/frontend/src/shell/aeatSyncRun.ts:AeatSyncRunState",
-      "wire-type:native/desktop/frontend/src/shell/agentAccess.ts:AgentAccess",
-      "wire-type:native/desktop/frontend/src/shell/agentAccess.ts:AgentAccessAnswer",
-      "wire-type:native/desktop/frontend/src/shell/agentAccess.ts:AgentCredentialRecord",
-      "wire-type:native/desktop/frontend/src/shell/agentAccess.ts:AgentCredentialState",
       "wire-type:native/desktop/frontend/src/shell/agentSession.ts:AgentAnswerResult",
       "wire-type:native/desktop/frontend/src/shell/agentSession.ts:AgentDocumentRef",
       "wire-type:native/desktop/frontend/src/shell/agentSession.ts:AgentDropSignal",
