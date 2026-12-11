@@ -26,10 +26,12 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult, page_position
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_period import PublicPeriod
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.row_id_pages import row_id_page
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .run_models import WorkflowResult
@@ -48,8 +50,8 @@ class WorkflowRunReadRequest(CredentialFreeOperationRequest):
     expected_period: PublicPeriod | None = None
 
 
-class WorkflowRunListRequest(CredentialFreeOperationRequest):
-    """Request the complete workflow history of one authenticated profile."""
+class WorkflowRunListRequest(CredentialFreeOperationRequest, PageRequest):
+    """Request one page of one authenticated profile's workflow history, newest recorded first."""
 
     profile_id: UUID
 
@@ -90,33 +92,43 @@ class WorkflowRunReadProjection(BaseModel):
         return self
 
 
-class WorkflowRunListResult(BaseModel):
-    """Private encrypted snapshot of the complete canonical run order."""
+class WorkflowRunListResult(PageResult[WorkflowRunSnapshot]):
+    """Private encrypted snapshot of one page of runs, newest recorded first.
+
+    ``total`` counts every run of the profile, from the count the store keeps as they are recorded.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     result_version: Literal[1] = 1
     profile_id: UUID
-    runs: tuple[WorkflowRunSnapshot, ...]
+    total: int = Field(ge=0)
 
     @model_validator(mode="after")
     def _unique(self) -> Self:
-        if len({run.run_id for run in self.runs}) != len(self.runs):
+        if len({run.run_id for run in self.items}) != len(self.items):
             raise ValueError("workflow inventory repeats a run identity")
+        if len(self.items) > self.total:
+            raise ValueError("workflow page serves more runs than the profile holds")
         return self
 
 
-class WorkflowRunListProjection(BaseModel):
-    """Independent public projection of the same ordered terminal summaries."""
+class WorkflowRunListProjection(PageResult[WorkflowRunSnapshot]):
+    """Independent public projection of the same page of terminal summaries.
+
+    ``total`` counts every run of the profile, from the count the store keeps as they are recorded.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     result_version: Literal[1] = 1
     profile_id: UUID
-    runs: tuple[WorkflowRunSnapshot, ...]
+    total: int = Field(ge=0)
 
     @model_validator(mode="after")
     def _unique(self) -> Self:
-        if len({run.run_id for run in self.runs}) != len(self.runs):
+        if len({run.run_id for run in self.items}) != len(self.items):
             raise ValueError("workflow inventory repeats a run identity")
+        if len(self.items) > self.total:
+            raise ValueError("workflow page serves more runs than the profile holds")
         return self
 
 
@@ -139,7 +151,7 @@ def project_workflow_run_read_result(result: BaseModel, receipt: OperationTermin
 
 
 def project_workflow_run_list_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
-    """Disclose complete inventory only under its exact profile receipt."""
+    """Disclose one page of the inventory only under its exact profile receipt."""
     if type(result) is not WorkflowRunListResult:
         raise ValueError("invalid workflow list result type")
     private = WorkflowRunListResult.model_validate(result.model_dump(mode="python"), strict=True)
@@ -151,7 +163,9 @@ def project_workflow_run_list_result(result: BaseModel, receipt: OperationTermin
         or receipt.refusal_detail_ref is not None
     ):
         raise ValueError("workflow list result does not match its receipt")
-    return WorkflowRunListProjection(profile_id=private.profile_id, runs=private.runs)
+    return WorkflowRunListProjection(
+        profile_id=private.profile_id, items=private.items, next_cursor=private.next_cursor, total=private.total
+    )
 
 
 def _bound_ports(profile_id: UUID, factory: WorkflowRunReadPortsFactory) -> WorkflowRunReadPorts:
@@ -213,7 +227,7 @@ class WorkflowRunReadExecutor:
 
 
 class WorkflowRunListExecutor:
-    """Capture the canonical complete inventory order inside profile custody."""
+    """Capture one page of the inventory, newest recorded first, inside profile custody."""
 
     def __init__(self, factory: WorkflowRunReadPortsFactory) -> None:
         """Retain only composition's explicit profile-bound reader factory."""
@@ -222,7 +236,7 @@ class WorkflowRunListExecutor:
     async def execute(
         self, request: OperationRequest[WorkflowRunListRequest], context: OperationExecutorContext
     ) -> str:
-        """Encrypt one complete terminal-summary inventory."""
+        """Encrypt one page of terminal summaries."""
         payload = request.payload
         if (
             request.definition_id != WORKFLOW_RUN_LIST_OPERATION_DEFINITION_ID
@@ -232,15 +246,22 @@ class WorkflowRunListExecutor:
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         await context.events.phase(WORKFLOW_RUN_LIST_OPERATION_DEFINITION_ID)
+        position = page_position(
+            payload, operation=WORKFLOW_RUN_LIST_OPERATION_DEFINITION_ID, profile_id=payload.profile_id
+        )
 
         def read() -> WorkflowRunListResult:
             ports = _bound_ports(payload.profile_id, self._factory)
-            runs = ports.runs.list()
+            runs, next_cursor = row_id_page(
+                lambda before, limit: ports.runs.page(before_route_id=before, limit=limit), position=position
+            )
             for run in runs:
                 validate_run_period_facts(run)
             return WorkflowRunListResult(
                 profile_id=payload.profile_id,
-                runs=tuple(WorkflowRunSnapshot.from_run(run) for run in runs),
+                items=tuple(WorkflowRunSnapshot.from_run(run) for run in runs),
+                next_cursor=next_cursor,
+                total=ports.runs.count(),
             )
 
         return await capture_read_result(context, read, task_name="workflow-run-list")

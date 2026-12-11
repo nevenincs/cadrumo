@@ -12950,6 +12950,15 @@ operation:
         list:
           description: Llista les tasques guiades executades en aquest perfil.
           name: Tasques guiades
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
+                  les tasques guiades que hi van després. Omet-lo per començar per
+                  la tasca guiada més recent.
+              PageLimit:
+                summary: Quantes tasques guiades retornar com a màxim, d'1 a 500.
+                  Si no ho indiques, es retornen 50.
         read:
           description: Mostra una tasca guiada i els seus passos.
           name: Veure una tasca guiada

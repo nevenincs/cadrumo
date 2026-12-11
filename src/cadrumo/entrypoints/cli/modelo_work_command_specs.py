@@ -31,6 +31,7 @@ from cadrumo_client.contracts.command_ports import (
 )
 
 from ...core.transport_locus import TransportLocus, TransportRole, TransportShape
+from .page_options import PAGE_OPTIONS
 
 LANGUAGE = ValueContract(DeferredTarget("...core.external_constants", "OutputLanguage", __package__))
 _MODELO = ValueContract(
@@ -581,7 +582,7 @@ MODELO_WORK_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     _leaf(
         "runs",
         ".modelo_work_runs_cli",
-        (_LANG,),
+        (*PAGE_OPTIONS, _LANG),
         _MODEL_READ,
         ".modelo_aux_payloads",
         "WorkRunsResult",

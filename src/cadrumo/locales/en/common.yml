@@ -12494,6 +12494,14 @@ operation:
         list:
           description: List the guided tasks run in this profile.
           name: Guided tasks
+          request:
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the guided
+                  tasks after it. Leave it out to start from the newest guided task.
+              PageLimit:
+                summary: How many guided tasks to return at most, from 1 to 500. Without
+                  it, 50 are returned.
         read:
           description: Show one guided task and its steps.
           name: View a guided task

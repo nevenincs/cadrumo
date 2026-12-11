@@ -244,6 +244,16 @@ class WorkflowPersistencePort(Protocol):
         """Load every run after verifying stored identities."""
         ...
 
+    def page_runs(
+        self, store: WorkflowSecureObjectStorePort, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, WorkflowResult], ...]:
+        """Return at most ``limit`` runs recorded before ``before_route_id``, newest recorded first, with route ids."""
+        ...
+
+    def run_count(self, store: WorkflowSecureObjectStorePort) -> int:
+        """Return how many runs the store holds, from the count it keeps."""
+        ...
+
 
 _BOUND_WORKFLOW_PERSISTENCE_PORT: contextvars.ContextVar[WorkflowPersistencePort] = contextvars.ContextVar(
     "cadrumo_workflow_persistence_port",
@@ -508,6 +518,14 @@ class WorkflowRunRepository:
         ]
         runs.sort(key=lambda item: item.started_at, reverse=True)
         return tuple(runs)
+
+    def page(self, *, before_route_id: int | None, limit: int) -> tuple[tuple[int, WorkflowResult], ...]:
+        """Return at most ``limit`` runs, newest recorded first, after ``before_route_id``, with their route ids."""
+        return self._persistence.page_runs(self._objects, before_route_id=before_route_id, limit=limit)
+
+    def count(self) -> int:
+        """Return how many runs the profile holds, from the count the store keeps."""
+        return self._persistence.run_count(self._objects)
 
 
 def workflow_state_repository() -> WorkflowStateRepository:

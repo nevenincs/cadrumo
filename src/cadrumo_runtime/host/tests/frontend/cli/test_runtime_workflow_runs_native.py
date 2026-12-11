@@ -206,7 +206,7 @@ def test_native_cli_run_details_and_inventory_use_encrypted_terminal_snapshot(
         assert detail["summary_locale_key"] == "application.workflow.results.completed"
         inventory = _invoke(fixture, "runs")
         assert inventory.exit_code == 0, inventory.output
-        assert [item["run_id"] for item in unwrap_cli_result(inventory)["runs"]] == [_RUN_ID]
+        assert [item["run_id"] for item in unwrap_cli_result(inventory)["items"]] == [_RUN_ID]
 
         close_active_bucket_session()
         authenticate_profile_for_invocation(

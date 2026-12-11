@@ -120,15 +120,16 @@ class WorkflowRunPayload(WorkflowRunSummaryPayload):
 
 
 class WorkRunsResult(OutputSchema):
-    """Workflow run listing returned by the ``modelo.work.runs`` leaf.
+    """One page of workflow runs returned by the ``modelo.work.runs`` leaf, newest recorded first.
 
-    Rows mirror persisted :class:`WorkflowResult` records discovered through
-    :func:`list_runs`.
+    Rows mirror persisted :class:`WorkflowResult` records, with the cursor of
+    the page after them and the profile's total.
     """
 
     operation: str = "modelo.work.runs"
-    run_count: int
-    runs: list[WorkflowRunSummaryPayload]
+    items: list[WorkflowRunSummaryPayload]
+    next_cursor: str | None = None
+    total: NonNegativeInt
 
 
 class WorkRunResult(OutputSchema):

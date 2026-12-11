@@ -12894,6 +12894,15 @@ operation:
         list:
           description: Listázza a profilban futtatott lépésenkénti feladatokat.
           name: Lépésenkénti feladatok
+          request:
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő lépésenkénti feladatokat olvashatod. Hagyd el, ha a legújabb
+                  lépésenkénti feladattól szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány lépésenkénti feladatot adjon vissza, 1 és
+                  500 között. Ha nem adod meg, 50 feladatot kapsz.
         read:
           description: Megmutat egy lépésenkénti feladatot és a lépéseit.
           name: Lépésenkénti feladat megtekintése

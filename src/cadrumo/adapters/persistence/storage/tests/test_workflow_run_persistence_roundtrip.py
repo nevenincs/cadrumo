@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import text
 
 from .....application.operator_actions.models import (
     ActionArgumentBinding,
@@ -59,8 +60,11 @@ from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
 from .....domain.deadlines.models import ObligationStatus
 from .....domain.submission.models import ModeloDraftStatus
+from ...profile.store_upgrade import ProfileStoreNeedsUpgradeError
+from ...workflow import adopt_workflow_run_routes
 from ..envelope.contract import Envelope
 from ..errors import ClassificationError, EnvelopeVersionError
+from ..runtime_repository import secure_object_repository_for_active_bucket
 from ..secure_object_namespaces import WORKFLOW_RUN_NAMESPACE
 from .secure_sql import isolated_runtime_profile
 
@@ -573,3 +577,43 @@ class TestRunOwnsItsRow:
 
             assert {item.run_id for item in repo.list()} == {self._RUN_A, self._RUN_B}
             assert repo.load(self._RUN_B).run_id == self._RUN_B
+
+
+def test_runs_page_newest_recorded_first_with_the_store_total_and_refuse_until_adopted(tmp_path: Path) -> None:
+    """Runs page from their keyed lookup; a run saved again keeps one row and its place.
+
+    A store whose runs lost their lookup is refused until adoption gives it
+    back, and adopting twice changes nothing.
+    """
+    with isolated_runtime_profile(tmp_path=tmp_path):
+        objects = secure_object_repository_for_active_bucket()
+        objects.adopt_row_layout()
+        repository = WorkflowRunRepository(objects=objects)
+        for run_id in ("c" * 16, "a" * 16, "b" * 16):
+            save_run(_populated_run().model_copy(update={"run_id": run_id, "resumed_from": None}))
+
+        def listing() -> list[str]:
+            served: list[str] = []
+            before: int | None = None
+            while page := repository.page(before_route_id=before, limit=2):
+                assert len(page) <= 2
+                served.extend(run.run_id for _route_id, run in page)
+                before = page[-1][0]
+            return served
+
+        assert listing() == ["b" * 16, "a" * 16, "c" * 16]
+        assert repository.count() == 3
+        save_run(_populated_run().model_copy(update={"run_id": "a" * 16, "resumed_from": None}))
+        assert listing() == ["b" * 16, "a" * 16, "c" * 16]
+        assert repository.count() == 3
+
+        with objects.engine.begin() as connection:
+            connection.execute(text("DELETE FROM secure_object_route"))
+        with pytest.raises(ProfileStoreNeedsUpgradeError):
+            repository.count()
+        with pytest.raises(ProfileStoreNeedsUpgradeError):
+            repository.page(before_route_id=None, limit=2)
+        adopt_workflow_run_routes(objects)
+        adopt_workflow_run_routes(objects)
+        assert sorted(listing()) == ["a" * 16, "b" * 16, "c" * 16]
+        assert repository.count() == 3

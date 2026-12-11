@@ -443,6 +443,8 @@ def _overview_pipeline(ctx: PayloadContext) -> PayloadResult:
 
 
 def _workflow_run_list(ctx: PayloadContext) -> PayloadResult:
+    # The store is adopted as a profile worker adopts it when it opens the profile.
+    secure_object_repository_for_bucket(str(ctx.profile_id)).adopt_row_layout()
     first_period = Period.from_year_and_code(2025, "1T")
     second_period = Period.from_year_and_code(2025, "2T")
     WorkflowRunRepository().save(

@@ -13055,6 +13055,15 @@ operation:
         list:
           description: Lista las tareas guiadas ejecutadas en este perfil.
           name: Tareas guiadas
+          request:
+            model:
+              PageCursor:
+                summary: El cursor que ha devuelto la página anterior, para leer las
+                  tareas guiadas que vienen después. Omítelo para empezar por la tarea
+                  guiada más reciente.
+              PageLimit:
+                summary: Cuántas tareas guiadas devolver como máximo, de 1 a 500.
+                  Si no lo indicas, se devuelven 50.
         read:
           description: Muestra una tarea guiada y sus pasos.
           name: Ver una tarea guiada

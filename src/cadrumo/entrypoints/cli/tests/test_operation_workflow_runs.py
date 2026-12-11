@@ -97,13 +97,14 @@ def test_inventory_bridge_returns_matching_receipt_and_all_runs(monkeypatch: pyt
         submitted.append(request)
         return RegisteredOperationCompletion(
             operation_id=_OPERATION_ID,
-            projection=WorkflowRunListProjection(profile_id=_PROFILE, runs=(run,)),
+            projection=WorkflowRunListProjection(profile_id=_PROFILE, items=(run,), total=1),
             effect=OperationEffect.NONE,
         )
 
     monkeypatch.setattr(bridge, "run_registered_operation", submit)
     observed = bridge.read_workflow_runs(cast(typer.Context, cast(object, None)))
-    assert observed.runs == (run,)
+    assert observed.projection.items == (run,)
+    assert observed.projection.total == 1
     assert observed.completion.operation_id == _OPERATION_ID
     assert observed.completion.terminal_condition is OperationTerminalCondition.SUCCEEDED
     assert observed.completion.effect is OperationEffect.NONE
@@ -162,7 +163,7 @@ def test_bad_inventory_result_retains_receipt(
         "run_registered_operation",
         lambda *_args, **_kwargs: RegisteredOperationCompletion(
             operation_id=_OPERATION_ID,
-            projection=WorkflowRunListProjection(profile_id=profile, runs=(_snapshot(),)),
+            projection=WorkflowRunListProjection(profile_id=profile, items=(_snapshot(),), total=1),
             effect=effect,
         ),
     )
@@ -185,14 +186,13 @@ def _read_completion(run_id: str = "b" * 16) -> bridge.WorkflowRunReadCompletion
 
 
 def _runs_completion() -> bridge.WorkflowRunsReadCompletion:
-    runs = (_snapshot(),)
-    projection = WorkflowRunListProjection(profile_id=_PROFILE, runs=runs)
+    projection = WorkflowRunListProjection(profile_id=_PROFILE, items=(_snapshot(),), total=1)
     completion = RegisteredOperationCompletion(
         operation_id=_OPERATION_ID,
         projection=projection,
         effect=OperationEffect.NONE,
     )
-    return bridge.WorkflowRunsReadCompletion(completion=completion, runs=runs)
+    return bridge.WorkflowRunsReadCompletion(completion=completion, projection=projection)
 
 
 @pytest.mark.parametrize(
