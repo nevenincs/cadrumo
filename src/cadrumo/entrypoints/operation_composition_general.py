@@ -12,6 +12,7 @@ Core types: :class:`~cadrumo.adapters.persistence.profile.transactions.Transacti
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..application.operations.contract_manifest import (
@@ -540,14 +541,19 @@ def compose_user_profile_api_key_operations(inputs: OperationCompositionInputs) 
     from ..application.user_profile.api_key_administration import api_key_operations
     from ..core.paths import effective_storage_root
 
-    root = effective_storage_root(settings=inputs.resolved_settings)
-    store = ApiKeyCustodyStore(root=root, wrap_store=installed_automation_secret_store)
     switch_store = inputs.door_switch_store
+    settings = inputs.settings
+
+    # The storage root is read when an act runs, from the supplied settings or the current ones,
+    # so a composition reused across storage roots never acts on one it was built for.
+    def root() -> Path:
+        return effective_storage_root(settings=settings)
+
     definitions, registrations = api_key_operations(
-        store=store,
+        store=lambda: ApiKeyCustodyStore(root=root(), wrap_store=installed_automation_secret_store),
         data_key=inputs.profile_data_key_lender,
         secret_reply=inputs.secret_reply_opener,
-        door_port=None if switch_store is None else lambda: switch_store(root).read().port,
+        door_port=None if switch_store is None else lambda: switch_store(root()).read().port,
     )
     return built(definitions, registrations)
 
@@ -557,8 +563,9 @@ def compose_user_profile_door_switch_operations(inputs: OperationCompositionInpu
     from ..application.user_profile.door_switch_administration import door_switch_operations
     from ..core.paths import effective_storage_root
 
+    settings = inputs.settings
     definitions, registrations = door_switch_operations(
-        root=effective_storage_root(settings=inputs.resolved_settings), store=inputs.door_switch_store
+        root=lambda: effective_storage_root(settings=settings), store=inputs.door_switch_store
     )
     return built(definitions, registrations)
 

@@ -193,9 +193,12 @@ class DoorSwitchAdministrationExecutor:
         if payload.port in _RESERVED_PORTS:
             raise DoorSwitchError(DoorSwitchRefusal.PORT_RESERVED)
         wanted = payload.wanted()
+        # The store is opened before the effect is declared: a runtime with no store
+        # refuses with nothing changed, never with an effect left unknown.
+        store = self._store()
 
         def change() -> DoorSwitch:
-            return self._store().change(lambda _current: wanted, expected_revision=payload.expected_revision)
+            return store.change(lambda _current: wanted, expected_revision=payload.expected_revision)
 
         async with context.cancellation.irreversible_section():
             await context.events.effect(OperationEffect.UNKNOWN)
@@ -259,13 +262,16 @@ def _projector(act: _SwitchAct) -> Callable[[BaseModel, OperationTerminalReceipt
 
 
 def door_switch_operations(
-    *, root: Path, store: DoorSwitchStoreFactory | None
+    *, root: Callable[[], Path], store: DoorSwitchStoreFactory | None
 ) -> tuple[tuple[OperationDefinition, ...], tuple[OperationPublicDefinitionRegistrationV1, ...]]:
-    """Declare the two switch acts; without the runtime's store every act is refused."""
+    """Declare the two switch acts; without the runtime's store every act is refused.
+
+    ``root`` names the storage root when an act runs, so a composition holds no storage location.
+    """
     factory = store or _unavailable_store
 
     def build() -> DoorSwitchAdministrationExecutor:
-        return DoorSwitchAdministrationExecutor(store=lambda: factory(root))
+        return DoorSwitchAdministrationExecutor(store=lambda: factory(root()))
 
     definitions = tuple(
         build_single_phase_definition(

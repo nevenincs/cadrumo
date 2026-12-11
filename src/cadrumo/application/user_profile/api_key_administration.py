@@ -519,20 +519,21 @@ def _projector(act: _KeyAct) -> Callable[[BaseModel, OperationTerminalReceipt], 
 
 def api_key_operations(
     *,
-    store: ApiKeyStorePort,
+    store: Callable[[], ApiKeyStorePort],
     data_key: ProfileDataKeyLender | None,
     secret_reply: OperationSecretReplyOpener | None,
     door_port: DoorPortReader | None = None,
 ) -> tuple[tuple[OperationDefinition, ...], tuple[OperationPublicDefinitionRegistrationV1, ...]]:
     """Declare the four key acts; without the worker host's doors every add and display is refused.
 
-    ``door_port`` reads the switch's port for the client configurations; without
-    it they name the door's default port.
+    ``store`` opens the key store when an act runs, so a composition holds no
+    storage location. ``door_port`` reads the switch's port for the client
+    configurations; without it they name the door's default port.
     """
 
     def build() -> ApiKeyAdministrationExecutor:
         return ApiKeyAdministrationExecutor(
-            store=store,
+            store=store(),
             data_key=data_key or _unavailable_lender,
             secret_reply=secret_reply or _unavailable_opener,
             door_port=door_port or (lambda: DOOR_PORT_DEFAULT),
