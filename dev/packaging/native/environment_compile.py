@@ -250,8 +250,7 @@ def rust_lines(section: Mapping[str, Any]) -> list[str]:
         f"pub const LAUNCH_PROFILE_REFUSED_EXIT: u32 = {section['native_host']['launch_profile_refused']};",
         f"pub const LAUNCH_REFUSALS: &[&str] = {_rust_strings(section['native_host']['refusals'])};",
         f"pub const INSTALLATION_UNAVAILABLE_EXIT: u32 = {section['native_host']['installation_unavailable']};",
-        "pub const INSTALLATION_REFUSALS: &[&str] = "
-        f"{_rust_strings(section['native_host']['installation_refusals'])};",
+        f"pub const INSTALLATION_REFUSALS: &[&str] = {_rust_strings(section['native_host']['installation_refusals'])};",
         f"pub const LAUNCH_IMAGES: &[&str] = {_rust_strings(section['images'])};",
         f"pub const LAUNCH_PACKAGE_FIXED: &[(&str, &str)] = {_rust_pairs(tuple(section['package_fixed'].items()))};",
         f"pub const LAUNCH_TEMPORARY_PINS: &[&str] = {_rust_strings(section['pins']['temporary'])};",
