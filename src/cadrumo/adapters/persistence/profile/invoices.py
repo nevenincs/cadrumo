@@ -77,7 +77,7 @@ _NAMESPACE = INVOICE_CATALOGUE_NAMESPACE.namespace
 _CATALOGUE_DOCUMENT_KEY = INVOICE_CATALOGUE_NAMESPACE.require_default_object_key()
 #: Rows per addressed read, well under SQLite's bound-variable ceiling.
 _ROW_CHUNK = 500
-_REVISION_CONFLICT = "errors.fail.fail_storage_secure_object_revision_conflict"
+_REVISION_CONFLICT_LOCALE_KEY = "errors.fail.fail_storage_secure_object_revision_conflict"
 
 
 def invoice_object_key(invoice_id: str) -> str:
@@ -136,9 +136,9 @@ def _refuse_rows_of_another_schema(_object_keys: tuple[str, ...]) -> None:
 def _changed_since_read(detail: str) -> SecureObjectRevisionConflictError:
     """Return the conflict a write raises when what it was derived from is no longer what is stored."""
     return SecureObjectRevisionConflictError(
-        tr(_REVISION_CONFLICT),
+        tr(_REVISION_CONFLICT_LOCALE_KEY),
         context={"namespace": _NAMESPACE, "expected_revision_id": "", "current_revision_id": "", "reason": detail},
-        translated_message=_REVISION_CONFLICT,
+        translated_message=_REVISION_CONFLICT_LOCALE_KEY,
     )
 
 
