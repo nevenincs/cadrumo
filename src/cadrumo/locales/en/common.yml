@@ -8908,6 +8908,14 @@ operation:
         list:
           description: List the supporting documents stored in this profile.
           name: Documents
+          request:
+            field:
+              cursor:
+                description: The cursor the previous page returned, to read the documents
+                  after it. Leave it out to start from the newest document.
+              limit:
+                description: How many documents to return at most, from 1 to 500.
+                  Without it, 50 are returned.
         page:
           description: Show one page of a stored document.
           name: Document page
@@ -15908,6 +15916,8 @@ tui:
     stopped:
       code: Code
     title: Operations
+  page:
+    more: More follow; the newest are shown.
   profile:
     record_groups:
       close: Close

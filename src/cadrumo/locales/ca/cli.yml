@@ -4946,6 +4946,18 @@ cli:
       tipo_entidad_unset: Al teu perfil encara no consta quin tipus de contribuent
         ets.
     year_help: Any de declaració per a --period (p. ex. 2024).
+  page:
+    all_help: Mostra totes les files, llegint una pàgina darrere l'altra.
+    all_with_cursor: L'opció --all llegeix des de la primera fila, per això no es
+      pot indicar juntament amb --cursor.
+    cursor_help: 'Continua després de les files que una pàgina ja ha mostrat: indica
+      el cursor que va imprimir aquesta pàgina.'
+    cursor_invalid: Cap pàgina no ha imprès aquest cursor. Executa l'ordre sense --cursor
+      per començar des de la primera pàgina.
+    limit_help: Mostra com a màxim aquest nombre de files, d'1 a 500. Sense aquesta
+      opció, l'ordre mostra la seva primera pàgina com sempre.
+    more: Segueixen més files. Per veure-les, executa l'ordre una altra vegada amb
+      --cursor {cursor}.
   review:
     app_help: 'La teva cua de revisió: classifica moviments dels teus registres, justificants
       de factures rebudes i incidències de model'

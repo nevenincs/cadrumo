@@ -9148,6 +9148,15 @@ operation:
         list:
           description: Listázza a profilban tárolt igazoló dokumentumokat.
           name: Dokumentumok
+          request:
+            field:
+              cursor:
+                description: Az előző oldal által visszaadott kurzor, amellyel az
+                  utána következő igazoló dokumentumokat olvashatod. Hagyd el, ha
+                  a legújabb igazoló dokumentumtól szeretnéd kezdeni.
+              limit:
+                description: Legfeljebb hány igazoló dokumentumot adjon vissza, 1
+                  és 500 között. Ha nem adod meg, 50 dokumentumot kapsz.
         page:
           description: Megmutatja egy tárolt dokumentum egy oldalát.
           name: Dokumentumoldal
@@ -16371,6 +16380,8 @@ tui:
     stopped:
       code: Kód
     title: Műveletek
+  page:
+    more: Van további is; a legfrissebbeket látod.
   profile:
     record_groups:
       close: Bezárás

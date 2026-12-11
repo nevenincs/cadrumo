@@ -4969,6 +4969,18 @@ cli:
         por el IVA (común o foral).
       tipo_entidad_unset: En tu perfil aún no consta qué tipo de contribuyente eres.
     year_help: Año de declaración para --period (p. ej. 2024).
+  page:
+    all_help: Muestra todas las filas, leyendo una página tras otra.
+    all_with_cursor: La opción --all lee desde la primera fila, así que no se puede
+      indicar junto con --cursor.
+    cursor_help: 'Continúa después de las filas que una página ya mostró: indica el
+      cursor que imprimió esa página.'
+    cursor_invalid: Este cursor no lo imprimió ninguna página. Ejecuta el comando
+      sin --cursor para empezar desde la primera página.
+    limit_help: Muestra como máximo este número de filas, de 1 a 500. Sin esta opción,
+      el comando muestra su primera página como de costumbre.
+    more: Siguen más filas. Para verlas, ejecuta el comando otra vez con --cursor
+      {cursor}.
   review:
     app_help: 'Tu cola de revisión: clasifica movimientos de tus registros, justificantes
       de facturas recibidas e incidencias de modelo'

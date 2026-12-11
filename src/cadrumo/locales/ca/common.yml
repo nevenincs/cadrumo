@@ -9175,6 +9175,15 @@ operation:
         list:
           description: Llista els justificants desats en aquest perfil.
           name: Documents
+          request:
+            field:
+              cursor:
+                description: El cursor que va retornar la pàgina anterior, per llegir
+                  els justificants que hi van després. Omet-lo per començar pel justificant
+                  més recent.
+              limit:
+                description: Quants justificants retornar com a màxim, d'1 a 500.
+                  Si no ho indiques, es retornen 50.
         page:
           description: Mostra una pàgina d'un document desat.
           name: Pàgina d'un document
@@ -16449,6 +16458,8 @@ tui:
     stopped:
       code: Codi
     title: Operacions
+  page:
+    more: N'hi ha més; es mostren les més recents.
   profile:
     record_groups:
       close: Tanca

@@ -4906,6 +4906,18 @@ cli:
       tipo_entidad_unset: A profilodban még nem szerepel, hogy milyen típusú adózó
         vagy.
     year_help: Bevallási év a --period kapcsolóhoz (pl. 2024).
+  page:
+    all_help: Minden sort megmutat, egyik oldalt a másik után olvasva.
+    all_with_cursor: Az --all kapcsoló az első sortól olvas, ezért nem adható meg
+      a --cursor kapcsolóval együtt.
+    cursor_help: 'Folytatás azok után a sorok után, amelyeket egy oldal már megjelenített:
+      add meg a kurzort, amelyet az az oldal kiírt.'
+    cursor_invalid: Ezt a kurzort nem írta ki egyetlen oldal sem. Futtasd a parancsot
+      --cursor nélkül, hogy az első oldalról indulj.
+    limit_help: Legfeljebb ennyi sort mutat, 1 és 500 között. Nélküle a parancs a
+      szokásos módon az első oldalát mutatja.
+    more: További sorok következnek. Hogy lásd őket, futtasd újra a parancsot a --cursor
+      {cursor} kapcsolóval.
   review:
     app_help: 'A felülvizsgálati sorod: a nyilvántartás tranzakcióinak, a beérkezett
       számlák bizonylatainak és a nyomtatvány-problémáknak az osztályozása.'

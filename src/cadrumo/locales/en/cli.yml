@@ -4656,6 +4656,17 @@ cli:
       tipo_entidad_unset: Your profile does not yet record which kind of taxpayer
         you are.
     year_help: Filing year for --period (e.g. 2024).
+  page:
+    all_help: Show every row, read one page after another.
+    all_with_cursor: The --all option reads from the first row, so it cannot be given
+      together with --cursor.
+    cursor_help: 'Continue after the rows a page already showed: give the cursor that
+      page printed.'
+    cursor_invalid: This cursor was not printed by a page. Run the command without
+      --cursor to start from the first page.
+    limit_help: Show at most this many rows, from 1 to 500. Without it the command
+      shows its first page as usual.
+    more: More rows follow. To see them, run the command again with --cursor {cursor}.
   review:
     app_help: 'Your review queue: triage transactions in your records, supporting
       documents for received invoices, and modelo issues'
