@@ -180,6 +180,8 @@ async def exercise(root: Path, seed: ReuseSeed) -> int:
     await _stage(client, seed)
     if mode == "reuse":
         await client.check(_request(seed, AccessAction.START))
+        # The admitted START opened the retirement watch; heard, the runtime has seen it is the watch.
+        await _heard(client)
         client.operations_advanced(("c" * 64,))
         await _stage(client, seed)
     elif mode == "check":
@@ -190,6 +192,7 @@ async def exercise(root: Path, seed: ReuseSeed) -> int:
             _mark(root, "commit_held")
             _wait(root, "commit_probed")
         await client.check(_request(seed, AccessAction.START))
+        await _heard(client)
         _mark(root, "checked")
         _wait(root, "check_probed")
     elif mode == "start_aged":
