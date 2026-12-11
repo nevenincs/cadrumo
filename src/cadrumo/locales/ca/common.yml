@@ -7563,6 +7563,9 @@ live:
     target_period_year_mismatch: L'any objectiu no coincideix amb l'exercici del període
       objectiu.
     year_range_invalid: El rang d'exercicis indicat no és vàlid.
+    year_range_outside_support_envelope: Els exercicis del %{year_from} al %{year_to}
+      inclouen un exercici fora dels exercicis admesos per Cadrumo, que comencen a
+      %{floor}. Tria exercicis dins d'aquest rang.
   filed:
     pull:
       submitted_file_extraction_failed: 'La declaració del model {modelo} {period}

@@ -7404,6 +7404,9 @@ live:
     target_period_year_mismatch: The target year does not match the target period's
       filing year.
     year_range_invalid: From-year must be less than or equal to to-year.
+    year_range_outside_support_envelope: The years %{year_from} to %{year_to} include
+      a year outside the filing years Cadrumo supports, which start at %{floor}. Choose
+      years inside that range.
   filed:
     pull:
       submitted_file_extraction_failed: 'Modelo {modelo} filing {period} {ejercicio}

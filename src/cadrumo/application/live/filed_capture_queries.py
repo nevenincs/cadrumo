@@ -110,6 +110,27 @@ def _registered_modelo_revisions(
     return revisions or None
 
 
+def require_filed_years_supported(*, year_from: int, year_to: int, operation: PinnedAuthorityOperation) -> None:
+    """Refuse a register range reaching a year the registry support envelope refuses.
+
+    Each year of the range is one authenticated walk of the register, so a
+    year the product does not serve is refused before any session opens. The
+    envelope is one interval, so its two ends decide the whole range.
+    """
+    envelope = operation.supported_filing_years()
+    if envelope.admits_filing_year(year_from) and envelope.admits_filing_year(year_to):
+        return
+    raise LiveApplicationInputError(
+        translated_message="live.errors.year_range_outside_support_envelope",
+        context={
+            "year_from": year_from,
+            "year_to": year_to,
+            "floor": envelope.floor,
+            "hard_ceiling": "" if envelope.hard_ceiling is None else envelope.hard_ceiling,
+        },
+    )
+
+
 def filed_capture_unsupported_reason(
     *,
     modelo: str,
@@ -301,6 +322,11 @@ async def list_filed_data(
             translated_message="live.errors.year_range_invalid",
         )
 
+    if authority_operation is None:
+        with bundled_indexed_authority().operation() as indexed_operation:
+            require_filed_years_supported(year_from=year_from, year_to=year_to, operation=indexed_operation)
+    else:
+        require_filed_years_supported(year_from=year_from, year_to=year_to, operation=authority_operation)
     rows: list[FiledDataListingRow] = []
     register_scope = (
         filed_data_port.open_register(
@@ -374,6 +400,7 @@ async def list_filed_data_bulk(
                 effect_guard=effect_guard,
                 on_session_write=on_session_write,
             )
+    require_filed_years_supported(year_from=year_from, year_to=year_to, operation=operation)
     resolved_modelos = modelos if modelos is not None else operation.modelo_ids()
     rows: list[FiledDataListingRow] = []
     query_pairs, failures = plan_filed_capture_queries(

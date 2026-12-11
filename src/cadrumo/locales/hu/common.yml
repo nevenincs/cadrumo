@@ -7551,6 +7551,9 @@ live:
     target_period_year_mismatch: A célidőszak éve nem egyezik.
     year_range_invalid: A kezdő évnek kisebbnek vagy egyenlőnek kell lennie a záró
       évvel.
+    year_range_outside_support_envelope: 'A %{year_from} és %{year_to} közötti tartomány
+      olyan évet is tartalmaz, amely a Cadrumo által támogatott bevallási éveken kívül
+      esik (alsó határ: %{floor}). Válassz a támogatott tartományon belüli éveket.'
   filed:
     pull:
       submitted_file_extraction_failed: 'A Modelo {modelo} {period} {ejercicio} bevallása

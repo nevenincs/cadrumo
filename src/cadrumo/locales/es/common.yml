@@ -7573,6 +7573,9 @@ live:
     target_period_year_mismatch: El año objetivo no coincide con el ejercicio del
       periodo objetivo.
     year_range_invalid: El rango de ejercicios indicado no es válido.
+    year_range_outside_support_envelope: Los ejercicios del %{year_from} al %{year_to}
+      incluyen un ejercicio fuera de los ejercicios admitidos por Cadrumo, que empiezan
+      en %{floor}. Elige ejercicios dentro de ese rango.
   filed:
     pull:
       submitted_file_extraction_failed: 'La declaración del modelo {modelo} {period}
