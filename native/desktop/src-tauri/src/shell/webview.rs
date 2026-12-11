@@ -6,6 +6,7 @@
 //! outcome and refuses a webview it could not restrict. Missing failure
 //! telemetry is reported without terminating or reloading the shell. A main
 //! window whose page process ended is reloaded once; see [`Recovery`].
+use super::webview_recovery::{Notice, Notices};
 use cadrumo_application::{
     diagnostics::{
         Diagnostics, ExitPath,
@@ -16,13 +17,12 @@ use cadrumo_application::{
     },
     error::application::{ApplicationError, ErrorCode, Operation, Result},
 };
-use serde::Serialize;
 use std::{
     io,
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Manager, Runtime, State, Webview};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 /// Maps a platform outcome to the host's typed failure: a runtime without
 /// the needed settings interface is an unsupported platform, anything else a
@@ -170,53 +170,6 @@ enum Action {
     ReportFailure,
     /// Nothing can bring the page back: record a typed failure.
     Fail,
-}
-
-/// Why the host reloaded the main window: its page process ended and the page
-/// was loaded again, or it ended again soon after such a reload and only a
-/// restart of Cadrumo brings it back.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[cfg_attr(
-    test,
-    derive(schemars::JsonSchema),
-    schemars(rename = "WebviewRecovery")
-)]
-#[serde(rename_all = "snake_case")]
-pub enum Notice {
-    /// The page's process ended and the page was loaded again.
-    Reloaded,
-    /// It ended again soon after a reload; a restart is the way out.
-    Failed,
-}
-
-/// The notice the next page of the main window takes, at most one.
-#[derive(Debug, Default)]
-pub struct Notices(Mutex<Option<Notice>>);
-
-impl Notices {
-    fn post(&self, notice: Notice) {
-        *self
-            .0
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(notice);
-    }
-
-    fn take(&self) -> Option<Notice> {
-        self.0
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .take()
-    }
-}
-
-/// Why the host last reloaded the main window, once: the page says it.
-#[tauri::command]
-async fn webview_recovery(notices: State<'_, Notices>) -> Result<Option<Notice>> {
-    Ok(notices.take())
-}
-
-pub fn commands<R: Runtime>() -> crate::app::Commands<R> {
-    crate::app::commands![webview_recovery]
 }
 
 /// Decides how the main window recovers from a WebView2 process failure.
@@ -398,22 +351,6 @@ mod tests {
                 much_later
             ),
             Action::Fail
-        );
-    }
-
-    /// The schema the window's generated recovery notice type is written from.
-    const SCHEMA_FILE: &str = include_str!("webview.schema.json");
-
-    #[test]
-    fn the_webview_schema_file_is_current() {
-        use crate::shell::host_schema::{HostSchema, assert_current};
-        let mut schema = HostSchema::new();
-        schema.root::<Notice>();
-        assert_current(
-            SCHEMA_FILE,
-            &schema.document(),
-            "CADRUMO_WEBVIEW_SCHEMA_OUT",
-            "src/shell/webview.schema.json",
         );
     }
 

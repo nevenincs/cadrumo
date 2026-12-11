@@ -37,6 +37,7 @@ pub mod user_profile;
 pub mod webview;
 #[cfg(windows)]
 pub mod webview_environment;
+pub mod webview_recovery;
 pub mod window_controls;
 pub mod window_state;
 
@@ -170,7 +171,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
             app.manage(channel::Deliveries::default());
             app.manage(window_controls::Controls::default());
             app.manage(window_controls::CloseGuard::default());
-            app.manage(webview::Notices::default());
+            app.manage(webview_recovery::Notices::default());
             app.manage(task_windows.clone());
             app.manage(placement.clone());
             Ok(())
