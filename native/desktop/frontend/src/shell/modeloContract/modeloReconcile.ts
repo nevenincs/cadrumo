@@ -16,6 +16,8 @@ import type {
   LegalRefId,
   ModeloVerificationRegistrySnapshotProjection,
   OutputLanguage,
+  PageCursor,
+  PageLimit,
   PublicPeriod,
   RevisionId,
   SourceRefId,
@@ -208,16 +210,6 @@ export type ModeloReconciliationPullRequest = {
  * design decision and must not add shells.
  */
 export type ModeloReconciliationVerdict = "matches" | "mismatches";
-
-/**
- * Where the page starts: the next_cursor of the page before it.
- */
-export type PageCursor = string;
-
-/**
- * Rows to serve at most.
- */
-export type PageLimit = number;
 
 /**
  * Settled local byte receipt without the exported taxpayer values.

@@ -71,3 +71,5 @@ class BucketHistoryResult(OutputSchema):
     object_id: BucketObjectId | None = None
     actor: BucketActorLabel | None = None
     events: list[BucketHistoryEventPayload]
+    next_cursor: str | None = None
+    """Where the page after ``events`` starts, given back as ``--cursor``; ``None`` after the last."""

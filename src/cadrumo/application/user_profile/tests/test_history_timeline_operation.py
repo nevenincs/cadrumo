@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
@@ -24,9 +25,10 @@ from ....domain.buckets.event import (
     BucketEventHistoryCatalogue,
     BucketEventObjectType,
     BucketEventType,
+    bucket_event_order_key,
 )
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
-from ....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol, BucketEventPage, BucketEventSelection
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations import profile_guard
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
@@ -89,10 +91,32 @@ def _catalogue() -> BucketEventHistoryCatalogue:
 
 
 class _StoredHistory:
-    """An event history held in memory, which the reads under test only load."""
+    """An event history held in memory, served newest first and kept as the read asks."""
 
-    def load(self) -> BucketEventHistoryCatalogue:
-        return _catalogue()
+    def page_events(
+        self,
+        *,
+        selection: BucketEventSelection,
+        keep: Callable[[BucketEvent], bool],
+        before: int | None,
+        limit: int,
+    ) -> BucketEventPage:
+        assert before is None and selection in {
+            BucketEventSelection(every=True),
+            BucketEventSelection(object_ids=frozenset({"chosen"})),
+        }
+        kept = [
+            event
+            for event in sorted(_catalogue().events.values(), key=bucket_event_order_key, reverse=True)
+            if keep(event)
+        ]
+        return BucketEventPage(events=tuple(kept[:limit]), next_before=None)
+
+    def transactions_of_import(self, import_batch_id: str, *, diagnostic_kind: str | None) -> frozenset[str]:
+        raise AssertionError(f"a profile history never reads an import's transactions: {import_batch_id}")
+
+    def transactions_flagged_by(self, diagnostic_kind: str) -> frozenset[str]:
+        raise AssertionError(f"a profile history never reads flagged transactions: {diagnostic_kind}")
 
 
 def _factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ProfileHistoryReadPorts:
@@ -261,17 +285,8 @@ async def test_the_timeline_releases_each_event_fact_and_nothing_of_its_payload(
     released = projector(private, _receipt(identity))
     assert isinstance(released, ProfileHistoryTimelineProjection)
     assert released.profile_id == _PROFILE and released.actor == "operator"
-    assert released.event_count == 2
-    assert released.events == (
-        ProfileTimelineEvent(
-            event_id=_FIRST.event_id,
-            event_type=BucketEventType.PROFILE_VALUES_UPDATED,
-            occurred_at=_FIRST.occurred_at,
-            actor="operator",
-            object_type=BucketEventObjectType.PROFILE,
-            object_id="first",
-            withheld_detail_count=0,
-        ),
+    assert released.next_cursor is None
+    assert released.items == (
         ProfileTimelineEvent(
             event_id=_CHOSEN.event_id,
             event_type=BucketEventType.PROFILE_VALUES_UPDATED,
@@ -280,6 +295,15 @@ async def test_the_timeline_releases_each_event_fact_and_nothing_of_its_payload(
             object_type=BucketEventObjectType.PROFILE,
             object_id="chosen",
             withheld_detail_count=2,
+        ),
+        ProfileTimelineEvent(
+            event_id=_FIRST.event_id,
+            event_type=BucketEventType.PROFILE_VALUES_UPDATED,
+            occurred_at=_FIRST.occurred_at,
+            actor="operator",
+            object_type=BucketEventObjectType.PROFILE,
+            object_id="first",
+            withheld_detail_count=0,
         ),
     )
     document = released.model_dump_json()
@@ -303,7 +327,7 @@ async def test_the_history_still_releases_the_complete_payload(monkeypatch: pyte
     projector = _registry().lookup_public_registration(history).result_projector
     assert projector is not None
     released = projector(private, _receipt(identity))
-    assert [event.to_event() for event in private.projection.events] == [_CHOSEN]
+    assert [event.to_event() for event in private.projection.items] == [_CHOSEN]
     assert _HOST_PATH.replace("\\", "\\\\") in released.model_dump_json()
     timeline_projector = (
         _registry().lookup_public_registration(PROFILE_HISTORY_TIMELINE_OPERATION_DEFINITION_ID).result_projector
@@ -324,7 +348,7 @@ def test_the_timeline_event_declares_no_payload_field_and_the_projection_rejects
         "withheld_detail_count",
     }
     projection = ProfileHistoryTimelineProjection(
-        profile_id=_PROFILE, event_count=1, events=(ProfileTimelineEvent.from_event(_CHOSEN),)
+        profile_id=_PROFILE, items=(ProfileTimelineEvent.from_event(_CHOSEN),)
     )
     assert ProfileHistoryTimelineProjection.model_validate_json(projection.model_dump_json()) == projection
     with pytest.raises(ValidationError):
@@ -332,4 +356,6 @@ def test_the_timeline_event_declares_no_payload_field_and_the_projection_rejects
             projection.model_copy(update={"actor": "someone-else"}).model_dump()
         )
     with pytest.raises(ValidationError):
-        ProfileHistoryTimelineProjection.model_validate(projection.model_copy(update={"event_count": 2}).model_dump())
+        ProfileHistoryTimelineProjection.model_validate(
+            projection.model_copy(update={"items": projection.items * 2}).model_dump()
+        )

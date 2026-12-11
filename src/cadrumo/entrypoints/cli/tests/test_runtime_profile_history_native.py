@@ -134,7 +134,14 @@ def test_native_profile_history_preserves_full_events_filters_and_exact_target(t
         full_document = unwrap_cli_result(full)
         full_result = BucketHistoryResult.model_validate_json(json.dumps(full_document))
         expected_full_projection = BucketHistoryResult.model_validate_json(json.dumps(expected_full_payload))
-        assert full_result == expected_full_projection
+        # The history is served newest recorded first; which of these events was recorded first is the
+        # store's, so they are compared as one set, all in the one page the default limit holds.
+        assert full_result.next_cursor is None
+        assert full_result.model_copy(
+            update={"events": sorted(full_result.events, key=lambda event: event.event_id)}
+        ) == expected_full_projection.model_copy(
+            update={"events": sorted(expected_full_projection.events, key=lambda event: event.event_id)}
+        )
         assert full_result.operation == "config.bucket.history"
         assert full_result.event_types is None
         assert full_result.since is None and full_result.until is None

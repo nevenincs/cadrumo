@@ -296,7 +296,7 @@ class ModeloLifecycleEventPayload(OutputSchema):
 
 
 class ModeloHistoryResult(OutputSchema):
-    """Chronological modelo lifecycle history result.
+    """One page of the modelo lifecycle history, newest recorded first; ``count`` is the events served.
 
     ``period`` stays a free token: the filter accepts registry period codes and
     the censo lifecycle words (``alta`` / ``modificacion`` / ``baja``), and an
@@ -310,6 +310,8 @@ class ModeloHistoryResult(OutputSchema):
     period: NonEmptyStr | None = None
     count: NonNegativeInt
     events: list[ModeloLifecycleEventPayload]
+    next_cursor: str | None = None
+    """Where the page after ``events`` starts, given back as ``--cursor``; ``None`` after the last."""
 
 
 class CasillaObservationPayload(OutputSchema):

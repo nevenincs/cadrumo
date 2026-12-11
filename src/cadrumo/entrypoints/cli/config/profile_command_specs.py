@@ -48,6 +48,7 @@ from cadrumo_client.contracts.command_ports import (
 
 from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from ....core.transport_locus import TransportLocus, TransportRole, TransportShape
+from ..page_options import PAGE_OPTIONS
 from .lazy_bindings import lazy_handler
 
 if TYPE_CHECKING:
@@ -1037,6 +1038,7 @@ PROFILE_COMMAND_SPECS = (
             _option("until", ("--until",), TEXT_VALUE, "cli.config.profile.history_until_help"),
             _option("object_id", ("--object-id",), TEXT_VALUE, "cli.config.profile.history_object_id_help"),
             _option("actor", ("--actor",), TEXT_VALUE, "cli.config.profile.history_actor_help"),
+            *PAGE_OPTIONS,
             _LANGUAGE,
         ),
         profile_target_parameter="profile",

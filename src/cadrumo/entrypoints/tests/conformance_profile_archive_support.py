@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from ...adapters.outbound.google.records import DriveConfig
 from ...adapters.outbound.google.tests.session_records import save_drive_config
 from ...adapters.persistence.profile.buckets import BucketEventHistoryRepository, build_bucket_event_history_repository
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...adapters.persistence.storage.bucket.sealed_archive_writer import CADRUMO_BUCKET_BUNDLE_SUFFIX
 from ...adapters.persistence.storage.secure_object_namespaces import GOOGLE_DRIVE_CONFIG_NAMESPACE
 from ...application.bucket_event_projection import BucketEventProjection
@@ -262,6 +263,7 @@ def _retained_archive_prepare(context: ConformanceFamilyContext) -> ConformanceP
             update={"events": {**catalogue.events, selected.event_id: selected, excluded.event_id: excluded}}
         )
         repository.save(catalogue)
+        adopt_event_history(profile)
         request = ProfileHistoryRequest(
             profile_id=context.profile_id,
             event_types=(BucketEventType.PROFILE_EXPORTED,),
@@ -273,8 +275,7 @@ def _retained_archive_prepare(context: ConformanceFamilyContext) -> ConformanceP
             event_types=request.event_types,
             actor=request.actor,
             object_id=request.object_id,
-            event_count=1,
-            events=(BucketEventProjection.from_event(selected),),
+            items=(BucketEventProjection.from_event(selected),),
         )
         return ConformancePreparation(profile_operation_subject(profile), request, expected_result=expected)
     raise AssertionError(definition_id)

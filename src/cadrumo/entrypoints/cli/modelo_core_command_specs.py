@@ -23,6 +23,8 @@ from cadrumo_client.contracts.command_ports import (
     CommandWriteRoute,
 )
 
+from .page_options import PAGE_OPTIONS
+
 _CALCULATION_WRITE = ExecutionPolicySpec(
     frozenset({"calculation", "encrypted-facts"}),
     frozenset({"local-state"}),
@@ -250,6 +252,7 @@ MODELO_CORE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             ),
             _option("year", ("--year",), WHOLE_NUMBER_VALUE, "cli.app.modelo.history.year_help"),
             _option("period", ("--period",), TEXT_VALUE, "cli.app.modelo.history.period_help"),
+            *PAGE_OPTIONS,
         ),
         ENCRYPTED_READ,
         ".modelo_query_results",

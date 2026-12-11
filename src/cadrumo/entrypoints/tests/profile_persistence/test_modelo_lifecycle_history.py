@@ -1,21 +1,30 @@
-"""Tests for the per-modelo lifecycle history assembler.
+"""Tests for the per-modelo lifecycle history page.
 
 The sibling of ``test_history.py``, which covers the per-work-unit grain. The
-two assemblers share a module, a substrate and an ordering, but they answer
-different questions and neither narrows to the other, so their coverage is kept
-apart rather than parameterised together.
+two reads share a module and a substrate, but they answer different questions
+and neither narrows to the other, so their coverage is kept apart rather than
+parameterised together. The store is opened as a profile worker opens it, so
+every event is read by its keyed route.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
+from uuid import UUID
 
 import pytest
 
-from cadrumo.application.modelo.history import admitted_modelo_history_event_types, assemble_modelo_lifecycle_history
+from cadrumo.adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
+from cadrumo.application.modelo.history import (
+    ModeloLifecycleHistory,
+    admitted_modelo_history_event_types,
+    read_modelo_lifecycle_history_page,
+)
 from cadrumo.application.modelo.history_ports import ModeloHistoryPorts
 from cadrumo.application.modelo.work_lifecycle import create_work_unit, discard_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
+from cadrumo.application.operations.page_contract import PAGE_LIMIT_MAX, PageCursorRefusedError, PageRequest
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -37,6 +46,37 @@ def _history_ports(repos: FileFlowRepos) -> ModeloHistoryPorts:
         filing_repository=fr_repo,
         verification_repository=vr_repo,
         bucket_event_repository=bv_repo,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _opened_as_a_worker_opens_it(repos: FileFlowRepos) -> Iterator[None]:
+    """Give the reopened store its event routes before the test writes, as profile admission does.
+
+    ``repos`` is asked for only so the store is reopened first.
+    """
+    del repos
+    adopt_event_history(FILE_FLOW_PROFILE_ID)
+    yield
+
+
+def _history(
+    repos: FileFlowRepos,
+    modelo: str,
+    *,
+    filing_year: int | None = None,
+    period: str | None = None,
+    limit: int = PAGE_LIMIT_MAX,
+    cursor: str | None = None,
+) -> ModeloLifecycleHistory:
+    return read_modelo_lifecycle_history_page(
+        modelo,
+        filing_year=filing_year,
+        period=period,
+        ports=_history_ports(repos),
+        page=PageRequest(limit=limit, cursor=cursor),
+        operation="modelo.history",
+        profile_id=UUID(FILE_FLOW_PROFILE_ID),
     )
 
 
@@ -104,7 +144,7 @@ class TestAdmission:
 
 
 class TestAssembly:
-    """Subject selection, narrowing, ordering and refusal over the real emitters."""
+    """Subject selection, narrowing, ordering, paging and refusal over the real emitters."""
 
     def test_the_creation_event_reaches_the_history(
         self, repos: FileFlowRepos, *, operation: PinnedAuthorityOperation
@@ -117,7 +157,7 @@ class TestAssembly:
         _, _, _, _, _bv_repo = repos
         created = _create(repos, operation=operation)
 
-        history = assemble_modelo_lifecycle_history("130", ports=_history_ports(repos))
+        history = _history(repos, "130")
 
         assert history.modelo == "130"
         assert BucketEventType.MODELO_WORK_UNIT_CREATED in [event.event_type for event in history.events]
@@ -131,7 +171,7 @@ class TestAssembly:
         _, _, _, _, _bv_repo = repos
         _create(repos, operation=operation)
 
-        assert assemble_modelo_lifecycle_history("303", ports=_history_ports(repos)).events == ()
+        assert _history(repos, "303").events == ()
 
     def test_filing_year_narrows_the_history(
         self, repos: FileFlowRepos, *, operation: PinnedAuthorityOperation
@@ -140,8 +180,8 @@ class TestAssembly:
         _, _, _, _, _bv_repo = repos
         _create(repos, operation=operation)
 
-        assert assemble_modelo_lifecycle_history("130", filing_year=2025, ports=_history_ports(repos)).events == ()
-        assert assemble_modelo_lifecycle_history("130", filing_year=2026, ports=_history_ports(repos)).events
+        assert _history(repos, "130", filing_year=2025).events == ()
+        assert _history(repos, "130", filing_year=2026).events
 
     def test_period_narrows_the_history(self, repos: FileFlowRepos, *, operation: PinnedAuthorityOperation) -> None:
         """Two periods of the same modelo stay separable."""
@@ -149,24 +189,19 @@ class TestAssembly:
         first = _create(repos, period="1T", operation=operation)
         _create(repos, period="2T", operation=operation)
 
-        narrowed = assemble_modelo_lifecycle_history(
-            "130",
-            period=first.period.registry_token,
-            ports=_history_ports(repos),
-        )
+        narrowed = _history(repos, "130", period=first.period.registry_token)
 
         assert narrowed.events
         assert {event.payload["period"] for event in narrowed.events} == {first.period.registry_token}
 
-    def test_rows_are_ordered_by_the_shared_total_order(
+    def test_rows_come_newest_recorded_first_a_page_at_a_time(
         self, repos: FileFlowRepos, *, operation: PinnedAuthorityOperation
     ) -> None:
-        """Ordering must be the canonical key, not ``occurred_at`` alone.
+        """The page serves the newest recorded event first and its cursor serves each other event once.
 
-        Emissions inside one operation share an instant by design, so ordering
-        on the timestamp alone leaves ties falling through to catalogue mapping
-        order and lets two readers render the operator different timelines with
-        nothing invalid anywhere.
+        The discard is recorded after the creation, so it leads; a page of one
+        continues to the rest through its cursor, and the cursor of one filter
+        does not continue another.
         """
         wu_repo, _, _, _, bv_repo = repos
         created = _create(repos, operation=operation)
@@ -177,11 +212,27 @@ class TestAssembly:
             clock=_T1,
         )
 
-        events = assemble_modelo_lifecycle_history("130", ports=_history_ports(repos)).events
-        keys = [(event.occurred_at, event.event_id) for event in events]
+        events = _history(repos, "130").events
 
         assert len(events) >= 2
-        assert keys == sorted(keys)
+        assert events[0].event_type is BucketEventType.MODELO_WORK_UNIT_DISCARDED
+        assert events[-1].event_type is BucketEventType.MODELO_WORK_UNIT_CREATED
+
+        served: list[str] = []
+        cursor: str | None = None
+        while True:
+            page = _history(repos, "130", limit=1, cursor=cursor)
+            assert len(page.events) <= 1
+            served.extend(event.event_id for event in page.events)
+            cursor = page.next_cursor
+            if cursor is None:
+                break
+        assert served == [event.event_id for event in events]
+
+        continued = _history(repos, "130", limit=1).next_cursor
+        assert continued is not None
+        with pytest.raises(PageCursorRefusedError):
+            _history(repos, "130", filing_year=2026, limit=1, cursor=continued)
 
     def test_a_malformed_modelo_is_refused_rather_than_answered_empty(self, repos: FileFlowRepos) -> None:
         """An unusable identifier must refuse, not return an empty timeline.
@@ -193,7 +244,7 @@ class TestAssembly:
         _, _, _, _, _bv_repo = repos
 
         with pytest.raises(ModeloValidationError):
-            assemble_modelo_lifecycle_history("abc", ports=_history_ports(repos))
+            _history(repos, "abc")
 
     def test_rows_keep_the_fields_a_restated_read_model_dropped(
         self, repos: FileFlowRepos, *, operation: PinnedAuthorityOperation
@@ -209,7 +260,7 @@ class TestAssembly:
         _, _, _, _, _bv_repo = repos
         _create(repos, operation=operation)
 
-        events = assemble_modelo_lifecycle_history("130", ports=_history_ports(repos)).events
+        events = _history(repos, "130").events
 
         assert events
         assert all(event.bucket_id == FILE_FLOW_PROFILE_ID for event in events)
@@ -251,6 +302,6 @@ class TestPersistedPayloadFallback:
             ),
         )
 
-        narrowed = assemble_modelo_lifecycle_history("130", filing_year=2026, ports=_history_ports(repos))
+        narrowed = _history(repos, "130", filing_year=2026)
 
         assert [event.actor for event in narrowed.events] == ["legacy-emitter"]

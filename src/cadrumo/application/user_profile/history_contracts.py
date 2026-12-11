@@ -2,7 +2,7 @@
 
 The history returns each event's payload, a name-and-value list every producer
 in the application fills as it sees fit. The timeline serves the same events
-without that payload.
+without that payload. Both serve a page at a time, newest recorded first.
 """
 
 from __future__ import annotations
@@ -22,15 +22,19 @@ from ...domain.buckets.event import (
     BucketEvent,
     BucketEventObjectType,
     BucketEventType,
-    bucket_event_order_key,
 )
 from ..bucket_event_projection import BucketEventProjection
+from ..operations.page_contract import PageRequest, PageResult
 
 _FilterValue = Annotated[str, Field(min_length=1, max_length=4096)]
 
 
-class ProfileHistoryRequest(BaseModel):
-    """An explicit profile target and the existing CLI's inclusive history filters."""
+class ProfileHistoryRequest(PageRequest):
+    """An explicit profile target, the inclusive history filters and the page asked for.
+
+    ``cursor`` is the ``next_cursor`` of the page before; it continues only a
+    read with the same filters.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -53,8 +57,8 @@ class ProfileHistoryRequest(BaseModel):
         return self
 
 
-class ProfileHistoryProjection(BaseModel):
-    """Every canonical event field and the exact filters used to select it."""
+class ProfileHistoryProjection(PageResult[BucketEventProjection]):
+    """One page of the selected events with every canonical field, newest recorded first, and its filters."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -64,8 +68,6 @@ class ProfileHistoryProjection(BaseModel):
     until: datetime | None = None
     object_id: _FilterValue | None = None
     actor: _FilterValue | None = None
-    event_count: int = Field(ge=0)
-    events: tuple[BucketEventProjection, ...]
 
     @field_validator("since", "until")
     @classmethod
@@ -76,9 +78,9 @@ class ProfileHistoryProjection(BaseModel):
     @model_validator(mode="after")
     def _exact_filtered_history(self) -> Self:
         _require_profile_history_range(self.since, self.until)
-        _require_profile_history_event_inventory(self.event_count, self.events)
-        _require_canonical_profile_history_order(self.events)
-        for event in self.events:
+        if len({event.event_id for event in self.items}) != len(self.items):
+            raise ValueError("profile history repeats an event")
+        for event in self.items:
             _require_event_matches_profile_history(self, event)
         return self
 
@@ -124,8 +126,8 @@ class ProfileTimelineEvent(BaseModel):
         )
 
 
-class ProfileHistoryTimelineProjection(BaseModel):
-    """Every selected event's declared facts, in canonical order, and the filters that selected them."""
+class ProfileHistoryTimelineProjection(PageResult[ProfileTimelineEvent]):
+    """One page of the selected events' declared facts, newest recorded first, and the filters that selected them."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -135,8 +137,6 @@ class ProfileHistoryTimelineProjection(BaseModel):
     until: datetime | None = None
     object_id: _FilterValue | None = None
     actor: _FilterValue | None = None
-    event_count: int = Field(ge=0)
-    events: tuple[ProfileTimelineEvent, ...]
 
     @field_validator("since", "until")
     @classmethod
@@ -147,11 +147,9 @@ class ProfileHistoryTimelineProjection(BaseModel):
     @model_validator(mode="after")
     def _exact_filtered_timeline(self) -> Self:
         _require_profile_history_range(self.since, self.until)
-        if self.event_count != len(self.events) or len({event.event_id for event in self.events}) != len(self.events):
-            raise ValueError("profile timeline count or event identities differ")
-        if tuple(sorted(self.events, key=lambda event: (event.occurred_at, event.event_id))) != self.events:
-            raise ValueError("profile timeline events are not in canonical order")
-        if any(not self._selects(event) for event in self.events):
+        if len({event.event_id for event in self.items}) != len(self.items):
+            raise ValueError("profile timeline repeats an event")
+        if any(not self._selects(event) for event in self.items):
             raise ValueError("profile timeline event does not match its filters")
         return self
 
@@ -176,16 +174,6 @@ class ProfileHistoryTimelineExecutionResult(BaseModel):
 def _require_profile_history_range(since: datetime | None, until: datetime | None) -> None:
     if since is not None and until is not None and since > until:
         raise ValueError("profile history since is after until")
-
-
-def _require_profile_history_event_inventory(event_count: int, events: tuple[BucketEventProjection, ...]) -> None:
-    if event_count != len(events) or len({event.event_id for event in events}) != len(events):
-        raise ValueError("profile history count or event identities differ")
-
-
-def _require_canonical_profile_history_order(events: tuple[BucketEventProjection, ...]) -> None:
-    if tuple(sorted(events, key=lambda event: bucket_event_order_key(event.to_event()))) != events:
-        raise ValueError("profile history events are not in canonical order")
 
 
 def _require_event_matches_profile_history(projection: ProfileHistoryProjection, event: BucketEventProjection) -> None:
@@ -228,9 +216,10 @@ def _require_history_event_actor(actor: str | None, event: BucketEventProjection
 
 
 def event_matches_profile_history_request(event: BucketEvent, payload: ProfileHistoryRequest) -> bool:
-    """Apply inclusive profile-history filter bounds to one already scoped event."""
+    """Apply the request's event kinds and inclusive filter bounds to one event of the profile."""
     return not (
-        (payload.since is not None and event.occurred_at < payload.since)
+        (payload.event_types is not None and event.event_type not in payload.event_types)
+        or (payload.since is not None and event.occurred_at < payload.since)
         or (payload.until is not None and event.occurred_at > payload.until)
         or (payload.object_id is not None and event.object_id != payload.object_id)
         or (payload.actor is not None and event.actor != payload.actor)

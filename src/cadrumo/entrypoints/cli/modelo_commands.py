@@ -444,13 +444,22 @@ def modelo_history(
     modelo: str,
     year: int | None = None,
     period: str | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
 ) -> None:
-    """Stream the bucket-event history for one modelo across all lifecycle stages."""
+    """Stream the bucket-event history for one modelo across all lifecycle stages, newest recorded first."""
+    from ...application.modelo.lifecycle_history_operation import ModeloHistoryOperationProjection
     from .common import emit_envelope
     from .modelo_query_results import ModeloHistoryResult, ModeloLifecycleEventPayload
     from .operation_modelo_history import read_modelo_history
+    from .page_options import page_more_line, read_cli_page
 
-    matches = tuple(row.to_event() for row in read_modelo_history(ctx, modelo=modelo, year=year, period=period).events)
+    def fetch(page_limit: int | None, page_cursor: str | None) -> ModeloHistoryOperationProjection:
+        return read_modelo_history(ctx, modelo=modelo, year=year, period=period, limit=page_limit, cursor=page_cursor)
+
+    rows, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    matches = tuple(row.to_event() for row in rows)
 
     history_result = ModeloHistoryResult(
         modelo=modelo,
@@ -469,10 +478,14 @@ def modelo_history(
             )
             for e in matches
         ],
+        next_cursor=next_cursor,
     )
     lines = [f"modelo\t{modelo}", f"count\t{len(matches)}"]
     for e in matches:
         lines.append(f"{e.occurred_at.isoformat()}\t{e.event_type.value}\t{e.object_id}\t{e.actor}")
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     emit_envelope(ctx, command="modelo.history", result=history_result, lines=lines)
 
 

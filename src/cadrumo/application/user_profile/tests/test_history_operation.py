@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
@@ -26,9 +27,10 @@ from ....domain.buckets.event import (
     BucketEventHistoryCatalogue,
     BucketEventObjectType,
     BucketEventType,
+    bucket_event_order_key,
 )
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
-from ....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol, BucketEventPage, BucketEventSelection
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...bucket_event_projection import BucketEventProjection
 from ...operations import profile_guard
@@ -294,12 +296,33 @@ async def test_executor_retains_full_ordered_filtered_events_without_writes(monk
     catalogue = BucketEventHistoryCatalogue()
     for event in (wrong_actor, chosen, first):
         catalogue = append_bucket_event(catalogue, event)
-    reads: list[str] = []
+    reads: list[BucketEventSelection] = []
 
     class HistoryRepository:
-        def load(self) -> BucketEventHistoryCatalogue:
-            reads.append("load")
-            return catalogue
+        """Serves the kept events of an in-memory history newest first, recording the selection asked for."""
+
+        def page_events(
+            self,
+            *,
+            selection: BucketEventSelection,
+            keep: Callable[[BucketEvent], bool],
+            before: int | None,
+            limit: int,
+        ) -> BucketEventPage:
+            assert before is None
+            reads.append(selection)
+            kept = [
+                event
+                for event in sorted(catalogue.events.values(), key=bucket_event_order_key, reverse=True)
+                if keep(event)
+            ]
+            return BucketEventPage(events=tuple(kept[:limit]), next_before=None)
+
+        def transactions_of_import(self, import_batch_id: str, *, diagnostic_kind: str | None) -> frozenset[str]:
+            raise AssertionError(f"a profile history never reads an import's transactions: {import_batch_id}")
+
+        def transactions_flagged_by(self, diagnostic_kind: str) -> frozenset[str]:
+            raise AssertionError(f"a profile history never reads flagged transactions: {diagnostic_kind}")
 
     def factory(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ProfileHistoryReadPorts:
         assert bucket_id == str(_PROFILE) and operation is _PIN
@@ -346,11 +369,12 @@ async def test_executor_retains_full_ordered_filtered_events_without_writes(monk
         ),
     )
     assert await ProfileHistoryExecutor(factory).execute(request, context) == "f" * 64
-    assert reads == ["load"] and effects == [OperationEffect.NONE]
+    # An object filter reads only that object's events by key.
+    assert reads == [BucketEventSelection(object_ids=frozenset({"chosen"}))] and effects == [OperationEffect.NONE]
     assert len(values) == 1 and isinstance(values[0], ProfileHistoryExecutionResult)
     projected = values[0].projection
-    assert projected.event_count == 1
-    assert projected.events[0].to_event() == chosen
+    assert [event.to_event() for event in projected.items] == [chosen]
+    assert projected.next_cursor is None
     assert projected.event_types == request.payload.event_types
     assert projected.since == request.payload.since and projected.until == request.payload.until
     assert projected.object_id == "chosen" and projected.actor == "operator"
@@ -358,11 +382,7 @@ async def test_executor_retains_full_ordered_filtered_events_without_writes(monk
 
 def test_history_projection_rejects_other_profile_and_filter_mismatch() -> None:
     event = _event(marker="chosen", minute=2)
-    projection = ProfileHistoryProjection(
-        profile_id=_PROFILE,
-        event_count=1,
-        events=(BucketEventProjection.from_event(event),),
-    )
+    projection = ProfileHistoryProjection(profile_id=_PROFILE, items=(BucketEventProjection.from_event(event),))
     assert ProfileHistoryProjection.model_validate_json(projection.model_dump_json()) == projection
     with pytest.raises(ValidationError):
         ProfileHistoryProjection.model_validate(projection.model_copy(update={"profile_id": _OTHER}).model_dump())

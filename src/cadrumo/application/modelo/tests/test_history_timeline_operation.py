@@ -141,14 +141,13 @@ def test_timeline_omits_export_path_and_free_text_even_if_source_event_contains_
         modelo="130",
         year=_YEAR,
         period="1T",
-        count=1,
-        events=(ModeloTimelineEvent.from_event(event),),
+        items=(ModeloTimelineEvent.from_event(event),),
     )
     public_json = projected.model_dump_json()
-    assert projected.events[0].event_id == event.event_id
-    assert projected.events[0].event_type is BucketEventType.MODELO_EXPORTED
-    assert projected.events[0].occurred_at == event.occurred_at
-    assert projected.events[0].occurred_at.microsecond == 123456
+    assert projected.items[0].event_id == event.event_id
+    assert projected.items[0].event_type is BucketEventType.MODELO_EXPORTED
+    assert projected.items[0].occurred_at == event.occurred_at
+    assert projected.items[0].occurred_at.microsecond == 123456
     for forbidden in ("output_path", "private/tax-export", "source_header_locator", "private-actor", "reason"):
         assert forbidden not in public_json
     assert ModeloHistoryTimelineProjection.model_validate_json(public_json) == projected
@@ -159,7 +158,7 @@ def test_timeline_omits_export_path_and_free_text_even_if_source_event_contains_
         ModeloHistoryTimelineProjection.model_validate(projected.model_dump(exclude={"authority_generation"}))
     with pytest.raises(ValidationError):
         ModeloHistoryTimelineProjection(
-            authority_generation="c" * 64, profile_id=_PROFILE, modelo="130", count=2, events=projected.events
+            authority_generation="c" * 64, profile_id=_PROFILE, modelo="130", items=projected.items * 2
         )
     with pytest.raises(ValidationError):
         ModeloTimelineEvent(
