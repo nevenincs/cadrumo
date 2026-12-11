@@ -14,7 +14,7 @@ from collections.abc import Iterable, Sequence
 from datetime import date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, insert, select
 
 from ....core.hashing import sha256_hex
 from ....domain.invoices.models import Invoice
@@ -38,11 +38,6 @@ def indexed_invoice_ids(session: Connection) -> tuple[str, ...]:
     """Return every stored invoice id, in the order the invoices were added."""
     statement = select(_INDEX.c.invoice_id).order_by(_INDEX.c.id)
     return tuple(str(invoice_id) for invoice_id in session.execute(statement).scalars())
-
-
-def indexed_invoice_count(session: Connection) -> int:
-    """Return how many invoices the store holds."""
-    return int(session.execute(select(func.count()).select_from(_INDEX)).scalar_one())
 
 
 def indexed_invoice_ids_with_prefix(session: Connection, prefix: str) -> tuple[str, ...]:
