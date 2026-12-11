@@ -30,13 +30,16 @@ TTL semantics own those protocols above this OS-lock layer.
 
 from __future__ import annotations
 
+import math
 import os
 import sys
+import threading
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Final, override
+from typing import Final, NoReturn, override
+from weakref import WeakValueDictionary
 
 from .locks_errors import LockAcquisitionError
 from .logging import get_logger
@@ -85,6 +88,42 @@ SLOW_LOCK_HOLD_SECONDS: Final = 1.0
 """A hold at least this long is recorded at release even when its acquisition did not wait."""
 
 
+class _ProcessGate:
+    """The turn of this process's threads at one sidecar lock."""
+
+    __slots__ = ("__weakref__", "turn")
+
+    def __init__(self) -> None:
+        self.turn = threading.Lock()
+
+
+# A gate lives while a thread holds or awaits it, so locking many distinct files retains nothing.
+_gates: WeakValueDictionary[str, _ProcessGate] = WeakValueDictionary()
+_gates_guard = threading.Lock()
+
+
+def _process_gate(lock_path: Path) -> _ProcessGate:
+    """Return the gate this process's threads share for ``lock_path``."""
+    key = os.path.normcase(os.path.abspath(lock_path))
+    with _gates_guard:
+        gate = _gates.get(key)
+        if gate is None:
+            gate = _gates[key] = _ProcessGate()
+        return gate
+
+
+def _forget_gates_after_fork() -> None:
+    # A forked child holds none of its parent's turns, and a gate another thread held at the fork
+    # would never be released in it.
+    global _gates_guard
+    _gates.clear()
+    _gates_guard = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_forget_gates_after_fork)
+
+
 def sidecar_lock_path(target: Path) -> Path:
     """Return the canonical lock-file path adjacent to ``target``."""
     return target.with_name(target.name + ".lock")
@@ -130,6 +169,17 @@ else:  # POSIX
         except OSError:
             if log_events:
                 log.debug("exclusive_file_lock: POSIX lock release failed for fd %s", fd, exc_info=True)
+
+
+def _refuse_invalid_budget(
+    timeout: float | _DefaultLockTimeout,
+    retry_backoff: float | _DefaultLockTimeout,
+) -> None:
+    """Enforce both bounds on the values a caller supplied, before anything is opened or tried."""
+    if not isinstance(timeout, _DefaultLockTimeout) and timeout < 0:
+        raise LockAcquisitionError(f"timeout must be non-negative; got {timeout}")
+    if not isinstance(retry_backoff, _DefaultLockTimeout) and retry_backoff <= 0:
+        raise LockAcquisitionError(f"retry_backoff must be strictly positive; got {retry_backoff}")
 
 
 def _resolved_lock_budget(
@@ -184,17 +234,27 @@ def lock_acquired_before_deadline(
     """
     if try_lock(fd):
         return True
-    if time.monotonic() >= deadline:
-        if log_events:
-            log.warning(
-                "exclusive_file_lock: timed out waiting for %s after %.2fs",
-                lock_path.name,
-                timeout,
-            )
-        raise LockAcquisitionError(
-            f"failed to acquire exclusive lock on {lock_path} within {timeout:.2f}s",
-        )
+    _refuse_past_deadline(lock_path, deadline=deadline, timeout=timeout, log_events=log_events)
     return False
+
+
+def _refuse_past_deadline(lock_path: Path, *, deadline: float, timeout: float, log_events: bool) -> None:
+    """Refuse an acquisition whose attempt failed at or after its deadline."""
+    if time.monotonic() >= deadline:
+        _refuse_timed_out(lock_path, timeout=timeout, log_events=log_events)
+
+
+def _refuse_timed_out(lock_path: Path, *, timeout: float, log_events: bool) -> NoReturn:
+    """Refuse an acquisition that did not get the lock within its budget."""
+    if log_events:
+        log.warning(
+            "exclusive_file_lock: timed out waiting for %s after %.2fs",
+            lock_path.name,
+            timeout,
+        )
+    raise LockAcquisitionError(
+        f"failed to acquire exclusive lock on {lock_path} within {timeout:.2f}s",
+    )
 
 
 @contextmanager
@@ -256,13 +316,42 @@ def exclusive_file_lock(
             shortly and the operation could succeed on retry"; consumers
             that retry MUST bound the retry budget themselves.
     """
-    timeout, retry_backoff = _resolved_lock_budget(timeout, retry_backoff)
+    _refuse_invalid_budget(timeout, retry_backoff)
     fd, lock_path = open_lock_fd(target)
     try:
         with held_descriptor_lock(fd, lock_path, timeout=timeout, retry_backoff=retry_backoff, log_events=log_events):
             yield lock_path
     finally:
         os.close(fd)
+
+
+def _os_lock_attempts(
+    fd: int,
+    lock_path: Path,
+    timeout: float | _DefaultLockTimeout,
+    retry_backoff: float | _DefaultLockTimeout,
+    *,
+    log_events: bool,
+    requested: float,
+    first: int,
+) -> int:
+    """Take the OS lock on ``fd`` within the budget counted from ``requested``; return the attempts it took."""
+    attempts = first
+    # A free lock is taken at once and needs no wait budget. Resolving the default budget loads
+    # settings, which reads the active profile from disk, and hot paths take this lock many times
+    # per operation: only an acquisition that has to wait resolves it.
+    if not lock_acquired_before_deadline(fd, lock_path, deadline=math.inf, timeout=math.inf, log_events=log_events):
+        timeout, retry_backoff = _resolved_lock_budget(timeout, retry_backoff)
+        deadline = requested + timeout
+        _refuse_past_deadline(lock_path, deadline=deadline, timeout=timeout, log_events=log_events)
+        time.sleep(retry_backoff)
+        attempts += 1
+        while not lock_acquired_before_deadline(
+            fd, lock_path, deadline=deadline, timeout=timeout, log_events=log_events
+        ):
+            time.sleep(retry_backoff)
+            attempts += 1
+    return attempts
 
 
 @contextmanager
@@ -284,13 +373,26 @@ def held_descriptor_lock(
     nobody. Timeout, backoff, refusal and the diagnostics ``log_events``
     enables are those of :func:`exclusive_file_lock`.
     """
-    timeout, retry_backoff = _resolved_lock_budget(timeout, retry_backoff)
+    _refuse_invalid_budget(timeout, retry_backoff)
     requested = time.monotonic()
-    deadline = requested + timeout
-    attempts = 1
-    while not lock_acquired_before_deadline(fd, lock_path, deadline=deadline, timeout=timeout, log_events=log_events):
-        time.sleep(retry_backoff)
-        attempts += 1
+    # The OS lock is only ever tried without blocking, so a thread that finds it held sleeps a
+    # whole retry interval however briefly it is held. Threads of this process take turns here
+    # first: one that finds another at this lock waits exactly as long as that one holds it.
+    gate = _process_gate(lock_path)
+    queued = not gate.turn.acquire(blocking=False)
+    if queued:
+        timeout, retry_backoff = _resolved_lock_budget(timeout, retry_backoff)
+        remaining = min(max(0.0, requested + timeout - time.monotonic()), threading.TIMEOUT_MAX)
+        if not gate.turn.acquire(timeout=remaining):
+            _refuse_timed_out(lock_path, timeout=timeout, log_events=log_events)
+    try:
+        # Finding the lock held by another thread of this process was this acquisition's first attempt.
+        attempts = _os_lock_attempts(
+            fd, lock_path, timeout, retry_backoff, log_events=log_events, requested=requested, first=2 if queued else 1
+        )
+    except BaseException:
+        gate.turn.release()
+        raise
     # An uncontended acquire and a short hold say nothing an operator can act
     # on, and hot paths take this lock many times per operation: only waits,
     # long holds, timeouts and release failures are recorded.
@@ -299,7 +401,12 @@ def held_descriptor_lock(
     try:
         yield
     finally:
-        release_lock(fd, log_events=log_events)
+        try:
+            release_lock(fd, log_events=log_events)
+        finally:
+            # The turn ends with the ownership: a diagnostic below may block or fail, and must not
+            # hold up the next owner.
+            gate.turn.release()
         if log_events:
             held = time.monotonic() - acquired
             # Diagnostic sinks may acquire their own file lock. Publish both

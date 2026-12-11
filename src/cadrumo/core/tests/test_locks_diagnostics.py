@@ -13,6 +13,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -128,15 +129,14 @@ def test_contended_diagnostic_io_runs_only_after_exclusive_ownership_ends(
     """A blocked acquisition diagnostic cannot prevent the next real lock owner."""
     target = tmp_path / "resource.json"
     contended, logging_started, release_logging, body_entered = (threading.Event() for _ in range(4))
-    original_try = locks.try_lock
+    original_budget = locks._resolved_lock_budget
     messages: list[tuple[str, tuple[object, ...]]] = []
     body_error = RuntimeError("synthetic protected body failure")
 
-    def observed_try(fd: int) -> bool:
-        acquired = original_try(fd)
-        if not acquired:
-            contended.set()
-        return acquired
+    def observed_budget(*budget: Any) -> tuple[float, float]:
+        # Only an acquisition that finds the lock held resolves how long it may wait.
+        contended.set()
+        return original_budget(*budget)
 
     def blocked_debug(message: object, *arguments: object) -> None:
         messages.append((str(message), arguments))
@@ -161,7 +161,7 @@ def test_contended_diagnostic_io_runs_only_after_exclusive_ownership_ends(
             with exclusive_file_lock(target, timeout=10, retry_backoff=0.001):
                 protected_body()
 
-    monkeypatch.setattr(locks, "try_lock", observed_try)
+    monkeypatch.setattr(locks, "_resolved_lock_budget", observed_budget)
     monkeypatch.setattr(locks.log, "debug", blocked_debug)
     with ThreadPoolExecutor(max_workers=1) as pool:
         try:
@@ -199,14 +199,12 @@ def test_failing_contended_diagnostic_does_not_leak_a_retained_descriptor_lock(
     target = tmp_path / "resource.json"
     fd, lock_path = locks.open_lock_fd(target)
     contended, body_entered = threading.Event(), threading.Event()
-    original_try = locks.try_lock
+    original_budget = locks._resolved_lock_budget
     diagnostic_error = RuntimeError("synthetic diagnostic failure")
 
-    def observed_try(candidate: int) -> bool:
-        acquired = original_try(candidate)
-        if not acquired:
-            contended.set()
-        return acquired
+    def observed_budget(*budget: Any) -> tuple[float, float]:
+        contended.set()
+        return original_budget(*budget)
 
     def failed_debug(message: object, *arguments: object) -> None:
         del message, arguments
@@ -216,7 +214,7 @@ def test_failing_contended_diagnostic_does_not_leak_a_retained_descriptor_lock(
         with held_descriptor_lock(fd, lock_path, timeout=10, retry_backoff=0.001):
             body_entered.set()
 
-    monkeypatch.setattr(locks, "try_lock", observed_try)
+    monkeypatch.setattr(locks, "_resolved_lock_budget", observed_budget)
     monkeypatch.setattr(locks.log, "debug", failed_debug)
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -231,3 +229,50 @@ def test_failing_contended_diagnostic_does_not_leak_a_retained_descriptor_lock(
             assert body_entered.is_set()
     finally:
         os.close(fd)
+
+
+def test_threads_of_one_process_wait_for_the_holder_and_not_for_a_retry_interval(tmp_path: Path) -> None:
+    """A thread that finds the lock held by another thread of its process gets it as that thread lets go.
+
+    The OS lock is only tried without blocking, so before threads took turns a
+    waiter slept its whole retry interval however briefly the lock was held.
+    """
+    target = tmp_path / "resource.json"
+    held, release = threading.Event(), threading.Event()
+    holder = threading.Thread(target=_hold_until, args=(target, held, release))
+    holder.start()
+    try:
+        assert held.wait(5.0)
+        threading.Timer(0.05, release.set).start()
+        started = time.monotonic()
+        # A retry interval far longer than the hold: a waiter that slept it would take that long.
+        with exclusive_file_lock(target, timeout=30.0, retry_backoff=10.0):
+            waited = time.monotonic() - started
+    finally:
+        release.set()
+        holder.join(5.0)
+    assert waited < 5.0
+
+
+def test_many_threads_at_one_lock_each_hold_it_alone(tmp_path: Path) -> None:
+    target = tmp_path / "resource.json"
+    inside, overlaps, turns = 0, 0, 0
+    count = threading.Lock()
+
+    def take_turns() -> None:
+        nonlocal inside, overlaps, turns
+        for _ in range(25):
+            with exclusive_file_lock(target, timeout=30.0, retry_backoff=0.001):
+                with count:
+                    inside += 1
+                    overlaps += inside > 1
+                    turns += 1
+                with count:
+                    inside -= 1
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for outcome in [pool.submit(take_turns) for _ in range(8)]:
+            outcome.result(timeout=60)
+    assert (turns, overlaps, inside) == (200, 0, 0)
+    # A gate lives only while a thread holds or awaits it.
+    assert os.path.normcase(os.path.abspath(locks.sidecar_lock_path(target))) not in locks._gates
