@@ -541,7 +541,7 @@ class ProfileWorkerOperationAuthority:
         # Nothing runs under this answer, so the runtime only evaluates admission and holds nothing.
         try:
             # A START the runtime admitted a moment ago, with no session ended since, is not asked for twice.
-            if action is AccessAction.START and await self.client.start_evaluated(authorization):
+            if action is AccessAction.START and self.client.start_evaluated(authorization):
                 return
             await self.client.check(authorization)
         except RefusalError as lost:

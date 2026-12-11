@@ -34,11 +34,14 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.model_runs import ModelRunOutcome, ModelRunServed
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.windows_process import WindowsProcessScope
 from cadrumo_runtime.contracts.worker_authorization import (
+    WorkerAuthorityCheck,
     WorkerAuthorityRequest,
+    WorkerAuthorizationOwner,
     WorkerAuthorizationRequest,
     WorkerAutomationInventoryAllowed,
     WorkerAutomationInventoryRequest,
@@ -152,13 +155,37 @@ _ACCEPTED_GUARD = Lock()
 
 
 class CountingServer(WorkerAuthorizationServer):
-    """The production server, counting the connections it verified; it can be made to state no retirements."""
+    """The production server, counting the connections it verified; it can be made silent or unreachable.
+
+    ``accepted`` counts the connections that carried exchanges; the retirement
+    watch, opened beside them once the worker holds a START evaluation, is
+    counted in ``watched`` instead.
+    """
 
     accepted = 0
+    watched = 0
     silent = False
+    unreachable = False
+
+    @override
+    def _check(
+        self,
+        channel: WorkerChannel,
+        owner: WorkerAuthorizationOwner,
+        check: WorkerAuthorityCheck,
+        replied: list[bool],
+    ) -> None:
+        # An unreachable runtime answers no check: the connection closes before any reply.
+        if self.unreachable:
+            channel.close()
+            raise RefusalError(RefusalCode.CONNECTION_CLOSED)
+        super()._check(channel, owner, check, replied)
 
     @override
     def _retirement_watch(self, channel: WorkerChannel, watch: WorkerRetirementWatch) -> None:
+        with _ACCEPTED_GUARD:
+            self.accepted -= 1
+            self.watched += 1
         # A silent runtime keeps the watch open and says nothing on it.
         while self.silent and not self._stop.is_set():
             time.sleep(0.01)
@@ -315,6 +342,8 @@ def test_one_connection_serves_every_clean_exchange_each_admitted_afresh(tmp_pat
         assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
         assert worker.owner.advanced == [("c" * 64,)]
         assert worker.contained == 0
+        # The START the check admitted opened the retirement watch beside the exchanges' connection.
+        assert worker.server.watched == 1
         worker.server.require_healthy()
 
 
@@ -335,6 +364,7 @@ def test_a_check_refuses_on_failed_admission_and_an_allowed_check_holds_no_fence
         assert worker.owner.admitted == [AccessAction.START, AccessAction.COMMIT, AccessAction.START]
         # The refused check left the connection reusable: one connection served all four exchanges.
         assert worker.server.accepted == 1
+        assert worker.server.watched == 1
         assert worker.contained == 0
 
 
@@ -364,13 +394,21 @@ def test_a_retirement_stated_since_the_evaluation_sends_the_start_back_to_the_ru
         assert _exit_code(worker.handle) == 0
 
 
-def test_a_start_is_refused_while_the_runtime_states_no_retirements(tmp_path: Path) -> None:
+def test_a_start_is_asked_of_the_runtime_while_it_states_no_retirements_and_refused_when_it_cannot_answer(
+    tmp_path: Path,
+) -> None:
     with _worker(tmp_path, "start_stalled") as worker:
         worker.server.silent = True
         worker.signal("stalled")
-        # The runtime admitted this START a moment before; unheard, the worker cannot know it still stands.
-        assert worker.wait("stalled_start") == "refusal:runtime_timeout"
+        # The runtime admitted this START a moment before; unheard, the worker asks again rather than begin on it.
+        assert worker.wait("stalled_start") == "allowed"
+        worker.wait("asked_stalled")
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
+        worker.server.unreachable = True
+        worker.signal("unreachable")
+        assert worker.wait("unreachable_start") == "refusal:runtime_connection_closed"
         assert _exit_code(worker.handle) == 0
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
         assert worker.contained == 0
 
 

@@ -122,18 +122,15 @@ class WorkerAuthorizationClient:
             asyncio.to_thread(self._check, request, ahead), task_name="worker-authority-check"
         )
 
-    async def start_evaluated(self, request: WorkerAuthorityRequest) -> bool:
+    def start_evaluated(self, request: WorkerAuthorityRequest) -> bool:
         """Return whether the runtime's own evaluation of this exact START still stands, without asking it again.
 
         It stands when the runtime admitted this START less than
         :data:`WORKER_START_EVALUATION_SECONDS` ago, the admitting lease has
-        not ended, and the runtime has ended no session since. ``False`` means
-        the runtime must be asked.
-
-        Raises:
-            RefusalError: The worker holds such an evaluation and the
-                retirement watch is lost or stalled, so it cannot know
-                whether the session was ended since.
+        not ended, and the runtime has stated recently that it ended no
+        session since. ``False`` means the runtime must be asked: a watch
+        that is lost or silent costs that round trip, and never lets a START
+        begin on what the worker last heard.
         """
         key = _start_key(request)
         if key is None:
@@ -147,19 +144,15 @@ class WorkerAuthorizationClient:
                 held = None
         if held is None:
             return False
-        stated = self.retirements.current()
-        if stated is None:
-            stated = await await_cancellation_complete(
-                asyncio.to_thread(self.retirements.sequence), task_name="worker-retirement-watch"
-            )
-        # The age is taken again: the wait for a statement is time the evaluation aged through.
-        return stated == held.retirement_sequence and time.monotonic() - held.asked_at < WORKER_START_EVALUATION_SECONDS
+        return self.retirements.current() == held.retirement_sequence
 
     def _start_admitted(self, request: WorkerAuthorityRequest, asked_at: float, reply: WorkerAuthorityChecked) -> None:
         """Remember that the runtime admitted this START, asked for at ``asked_at``."""
         key = _start_key(request)
         if key is None:
             return
+        # The evaluation is only of use while the runtime is heard, so the watch opens with the first one.
+        self.retirements.follow()
         with self._start_evaluations_lock:
             self._start_evaluations[key] = _StartEvaluation(asked_at, reply.retirement_sequence, reply.expires_at)
             self._start_evaluations.move_to_end(key)

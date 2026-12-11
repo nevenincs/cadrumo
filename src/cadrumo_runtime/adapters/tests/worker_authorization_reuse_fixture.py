@@ -111,10 +111,19 @@ async def _start(root: Path, name: str, client: WorkerAuthorizationClient, seed:
     start = _request(seed, AccessAction.START)
 
     async def begin() -> None:
-        if not await client.start_evaluated(start):
+        if not client.start_evaluated(start):
             await client.check(start)
 
     await _refused(root, name, begin())
+
+
+async def _heard(client: WorkerAuthorizationClient) -> None:
+    """Open the retirement watch and wait for its first statement, as in a worker already serving operations."""
+    client.retirements.follow()
+    deadline = time.monotonic() + 30
+    while client.retirements.current() is None:
+        assert time.monotonic() < deadline, "the runtime stated no retirement sequence"
+        await asyncio.sleep(0.01)
 
 
 async def _inventory(client: WorkerAuthorizationClient, seed: ReuseSeed) -> None:
@@ -184,6 +193,7 @@ async def exercise(root: Path, seed: ReuseSeed) -> int:
         _mark(root, "checked")
         _wait(root, "check_probed")
     elif mode == "start_aged":
+        await _heard(client)
         await client.check(_request(seed, AccessAction.START))
         # Within the evaluation's life the runtime is not asked again.
         await _start(root, "young", client, seed)
@@ -192,6 +202,7 @@ async def exercise(root: Path, seed: ReuseSeed) -> int:
         time.sleep(WORKER_START_EVALUATION_SECONDS)
         await _start(root, "aged", client, seed)
     elif mode == "start_retired":
+        await _heard(client)
         await client.check(_request(seed, AccessAction.START))
         await _start(root, "standing", client, seed)
         _wait(root, "retired")
@@ -208,6 +219,9 @@ async def exercise(root: Path, seed: ReuseSeed) -> int:
         time.sleep(WORKER_RETIREMENT_STALL_SECONDS * 2)
         await client.check(_request(seed, AccessAction.START))
         await _start(root, "stalled_start", client, seed)
+        _mark(root, "asked_stalled")
+        _wait(root, "unreachable")
+        await _start(root, "unreachable_start", client, seed)
     elif mode == "revoke":
         _mark(root, "first")
         _wait(root, "revoked")
