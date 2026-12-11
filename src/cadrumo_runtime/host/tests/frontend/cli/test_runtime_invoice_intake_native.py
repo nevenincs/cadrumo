@@ -20,6 +20,7 @@ from openpyxl import Workbook
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result, unwrap_envelope_notices
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 
 from ...native_commands.runtime_profile_cli_fixture import NativeCliProfileFixture, native_cli_profile_scope
 from ...native_profile_facts import native_general_iva_facts
@@ -266,17 +267,15 @@ def _synthetic_stream_book(issued_on: date) -> bytes:
 def _pipe_workbook(profile: NativeCliProfileFixture, raw: bytes, *options: str) -> Result:
     assert profile.label is not None
     close_active_bucket_session()
-    credentials, credential_writer = os.pipe()
     reader, writer = os.pipe()
 
     def write_workbook() -> None:
-        with os.fdopen(writer, "wb") as destination, suppress(BrokenPipeError):
+        with suppress(BrokenPipeError), os.fdopen(writer, "wb") as destination:
             destination.write(raw)
             destination.flush()
 
-    try:
-        with os.fdopen(credential_writer, "wb") as destination:
-            destination.write(json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8"))
+    credential = json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8")
+    with handed_pipe_descriptor(credential) as credentials:
         with ThreadPoolExecutor(max_workers=1) as pool:
             with os.fdopen(reader, "rb") as source:
                 written = pool.submit(write_workbook)
@@ -302,9 +301,6 @@ def _pipe_workbook(profile: NativeCliProfileFixture, raw: bytes, *options: str) 
                 )
             written.result(timeout=5)
         return result
-    finally:
-        with suppress(OSError):
-            os.close(credentials)
 
 
 def test_native_protected_invoice_workbook_previews_then_applies_exact_bytes(

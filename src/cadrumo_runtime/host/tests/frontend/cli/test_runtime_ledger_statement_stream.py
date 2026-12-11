@@ -17,6 +17,7 @@ from cadrumo.adapters.persistence.storage.master_key.active_session import close
 from cadrumo.core.hashing import sha256_hex
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.cli_envelope import unwrap_cli_result
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 from cadrumo_client.contracts.model_runs import (
     ModelRunBody,
@@ -45,17 +46,15 @@ def _pipe_input(profile: NativeCliProfileFixture, raw: bytes, *command: str) -> 
     """Keep the profile credential and leaf input on separate binary channels."""
     assert profile.label is not None
     close_active_bucket_session()
-    credential_reader, credential_writer = os.pipe()
     input_reader, input_writer = os.pipe()
 
     def write_input() -> None:
-        with os.fdopen(input_writer, "wb") as stream, suppress(BrokenPipeError):
+        with suppress(BrokenPipeError), os.fdopen(input_writer, "wb") as stream:
             stream.write(raw)
             stream.flush()
 
-    try:
-        with os.fdopen(credential_writer, "wb") as stream:
-            stream.write(json.dumps({"profile_passphrase": profile.passphrase}).encode())
+    credential = json.dumps({"profile_passphrase": profile.passphrase}).encode()
+    with handed_pipe_descriptor(credential) as credential_reader:
         with ThreadPoolExecutor(max_workers=1) as pool, os.fdopen(input_reader, "rb") as source:
             written = pool.submit(write_input)
             args = (
@@ -74,9 +73,6 @@ def _pipe_input(profile: NativeCliProfileFixture, raw: bytes, *command: str) -> 
             written.result(timeout=5)
         assert profile.passphrase not in result.output
         return result
-    finally:
-        with suppress(OSError):
-            os.close(credential_reader)
 
 
 def _statement(profile: NativeCliProfileFixture, raw: bytes, *options: str) -> Result:

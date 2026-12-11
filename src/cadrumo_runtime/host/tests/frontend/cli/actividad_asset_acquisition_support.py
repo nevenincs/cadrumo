@@ -62,7 +62,7 @@ def invoke_asset_create(stdin_payload: str) -> Result:
     input_reader, input_writer = os.pipe()
 
     def write_input() -> None:
-        with os.fdopen(input_writer, "wb") as stream, suppress(BrokenPipeError):
+        with suppress(BrokenPipeError), os.fdopen(input_writer, "wb") as stream:
             stream.write(stdin_payload.encode("utf-8"))
             stream.flush()
 
