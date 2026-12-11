@@ -18,7 +18,6 @@ from cadrumo.application.operations.page_contract import (
     PageResult,
     encode_page_cursor,
     page_position,
-    rows_after,
     served_page,
 )
 from cadrumo.core.errors.error_codes import ErrorCategory, get_registered_error_code
@@ -48,6 +47,16 @@ def _key(row: _Row) -> tuple[str, str]:
 
 def _position(request: PageRequest, profile: UUID = PROFILE) -> PagePosition:
     return page_position(request, operation=OPERATION, profile_id=profile)
+
+
+def _fetch(store: list[_Row], position: PagePosition, *, descending: bool = False) -> list[_Row]:
+    """Play a store held in the listing's order: the ``limit + 1`` rows strictly after the position's key."""
+    if position.after is None:
+        return store[: position.limit + 1]
+    after = tuple(member for member in position.after if isinstance(member, str))
+    assert len(after) == len(position.after), "these rows' keys are text only"
+    following = [row for row in store if (_key(row) < after if descending else _key(row) > after)]
+    return following[: position.limit + 1]
 
 
 def test_a_request_without_limit_serves_the_default_and_a_larger_limit_is_refused() -> None:
@@ -135,9 +144,7 @@ def test_following_cursors_serves_every_row_once_while_rows_are_written_between_
     pages = 0
     while True:
         position = _position(request)
-        items, cursor = served_page(
-            rows_after(store, position=position, key=_key, descending=descending), position=position, key=_key
-        )
+        items, cursor = served_page(_fetch(store, position, descending=descending), position=position, key=_key)
         assert len(items) <= 20
         served.extend(row.row_id for row in items)
         pages += 1
@@ -163,11 +170,11 @@ def test_following_cursors_serves_every_row_once_while_rows_are_written_between_
 def test_the_default_page_serves_at_most_fifty_rows_and_a_working_cursor() -> None:
     store = sorted(_rows(120), key=_key)
     position = _position(PageRequest())
-    items, cursor = served_page(rows_after(store, position=position, key=_key), position=position, key=_key)
+    items, cursor = served_page(_fetch(store, position), position=position, key=_key)
     assert len(items) == 50
     assert cursor is not None
     following = _position(PageRequest(cursor=cursor))
-    more, _ = served_page(rows_after(store, position=following, key=_key), position=following, key=_key)
+    more, _ = served_page(_fetch(store, following), position=following, key=_key)
     assert more[0] == store[50]
 
 

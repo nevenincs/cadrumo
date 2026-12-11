@@ -23,15 +23,13 @@ only choose where to start inside a read it is already admitted to.
 
 A page reads only its own rows. A store that keeps its rows in key order
 fetches ``limit + 1`` of them after the position and lets :func:`served_page`
-cut the page and mint the next cursor; :func:`rows_after` does the same over a
-sequence already held in key order.
+cut the page and mint the next cursor.
 """
 
 from __future__ import annotations
 
 import base64
 import binascii
-import bisect
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Final
@@ -57,7 +55,6 @@ __all__ = [
     "encode_page_cursor",
     "keyed_narrowing",
     "page_position",
-    "rows_after",
     "served_page",
 ]
 
@@ -231,27 +228,3 @@ def served_page[RowT](
     if len(fetched) <= position.limit:
         return items, None
     return items, encode_page_cursor(key(items[-1]), operation=position.operation, profile_id=position.profile_id)
-
-
-def rows_after[RowT](
-    ordered: Sequence[RowT], *, position: PagePosition, key: Callable[[RowT], PageSortKey], descending: bool = False
-) -> tuple[RowT, ...]:
-    """The ``limit + 1`` rows of ``ordered`` that follow the position, for :func:`served_page`.
-
-    ``ordered`` is in the listing's order: ascending by ``key``, or descending
-    with ``descending``. The start is found by bisection, so only the rows
-    returned are visited.
-    """
-    start = 0
-    if position.after is not None:
-        after = _comparable(position.after)
-        if descending:
-            start = bisect.bisect_left(ordered, True, key=lambda row: _comparable(key(row)) < after)
-        else:
-            start = bisect.bisect_right(ordered, after, key=lambda row: _comparable(key(row)))
-    return tuple(ordered[start : start + position.limit + 1])
-
-
-def _comparable(key: PageSortKey) -> tuple[tuple[int, int, str], ...]:
-    """``key`` as members that always compare; keys whose members agree in kind keep their own order."""
-    return tuple((0, member, "") if isinstance(member, int) else (1, 0, member) for member in key)
