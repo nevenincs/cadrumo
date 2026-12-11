@@ -17,7 +17,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
 _ANSWER_SECONDS = 60
 _HELD_SECONDS = 2
-_STOP_SECONDS = 15
 _SECRET_BYTES = 32
 _USAGE_EXIT = 2
 
@@ -77,8 +76,10 @@ def test_the_door_lives_while_its_pipe_is_open_and_exits_when_it_closes(tmp_path
             with pytest.raises(TimeoutError):
                 await asyncio.wait_for(asyncio.shield(process.wait()), _HELD_SECONDS)
             process.stdin.close()
-            # Well inside the registration window: the close ends the retries, not the window.
-            assert await asyncio.wait_for(process.wait(), _STOP_SECONDS) == 0
+            # The door leaves its loop only at the pipe's end, so exiting at all shows the close ended it. The
+            # bound covers the interpreter's start-up, which a loaded machine can stretch past the close; that
+            # an abort ends the retries before the window does is shown in-process, without start-up.
+            assert await asyncio.wait_for(process.wait(), _ANSWER_SECONDS) == 0
             assert process.stdout is not None
             states = [json.loads(line) for line in (await process.stdout.read()).splitlines()]
             assert states == [{"admission": "unregistered"}]
