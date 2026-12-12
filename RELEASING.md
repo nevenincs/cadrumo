@@ -43,10 +43,13 @@ own into the gitignored `.authority/` directory, and the build stages that
 descriptor-selected pair into the isolated build root, so what ships is the
 pair the builder published rather than anything read from the working tree.
 
-This has one consequence for a local release build: publish before you build.
-`just build-distributions` cannot produce a complete distribution from a
-checkout that has never run `just registry-publish-authority`, and it refuses
-rather than emitting a package without its only registry payload.
+A local release build therefore publishes first when it has to:
+`just build-distributions` and the native build's `registry_authority` step
+publish the authority through `publish-authority --if-stale` when it is missing
+or its legal sources changed, then build from the current pair. A current
+publication is left byte for byte alone. A direct `uv build` outside the recipe
+does not publish; it refuses a checkout that has never published rather than
+emitting a package without its only registry payload.
 
 Selection is descriptor-driven. A superseded content-addressed database that a
 checkout retains, the publisher's lock sidecar, and any in-flight staging

@@ -653,9 +653,11 @@ check-corpus-sidecars:
 [group('build')]
 build-release: build-distributions
 
-[doc('Build every published distribution and refuse any file over the index cap.')]
+# The wheel hook embeds the checkout's published authority as it finds it, so the
+# recipe first publishes it when missing or stale, through the canonical publisher.
+[doc('Publish the registry authority when stale, build every published distribution and refuse any file over the index cap.')]
 [group('build')]
-build-distributions: check-operation-contract-manifest
+build-distributions: check-operation-contract-manifest registry-publish-authority-if-authority-stale
     @uv run --no-sync python -B -m dev.packaging.build_storage --work build/distributions-work -- uv build --out-dir build/distributions .
     @uv run --no-sync python -B -m dev.packaging.build_storage --work build/distributions-work -- uv build --out-dir build/distributions packaging/cadrumo_data_manuals
     @uv run --no-sync python -B -m dev.packaging.build_storage --work build/distributions-work -- uv build --out-dir build/distributions packaging/cadrumo_data_official

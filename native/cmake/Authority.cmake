@@ -1,8 +1,9 @@
 include_guard(GLOBAL)
 include("${CMAKE_CURRENT_LIST_DIR}/BuildLog.cmake")
-# An existing publication is an explicit developer selection, not a compiler cache.
+# A missing or stale publication is published through the canonical publisher, which
+# writes only the gitignored authority directory, so the build never stops on it.
 cadrumo_build_step(authority_comment registry_authority GROUP builder
-  SUMMARY "validate the existing registry authority without changing checkout state")
+  SUMMARY "publish the registry authority when missing or stale, then validate it")
 add_custom_target(registry_authority
   COMMAND "${CADRUMO_DEV_PYTHON}" -B -m dev.packaging.native.authority_build
     --build "${CMAKE_BINARY_DIR}"

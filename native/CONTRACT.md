@@ -929,8 +929,9 @@ an explicit `CADRUMO_DEV_PYTHON`. Setup validates its version and dependencies;
 builds never create or synchronize a Python environment. Compiler, Rust, Node and
 uv executables remain host toolchain prerequisites. The `just build-native`,
 `just test-native-bundle`, `just build-native-package` and `just test-native-package`
-recipes select the host's CMake preset and target; they no longer publish authority
-or prepare a separate interpreter before CMake.
+recipes select the host's CMake preset and target; authority publication happens
+inside CMake's `registry_authority` step, and no recipe prepares a separate
+interpreter before CMake.
 
 ```text
 cmake --preset windows-x64
@@ -1192,7 +1193,7 @@ divergence before staging. ZIP acceptance also checks the reported Windows versi
 | `zip` | Build the complete bundle, then create its install-based ZIP of the application alone; the services kit staged beside a Windows desktop payload is not archived |
 | `release` / `verify-release` | Build the ZIP and run native, extracted-artifact and live documentation verification |
 | `setup-native-builder` | Validate the existing development interpreter without installing tools |
-| `registry_authority` | Validate the existing publication and its source currency; refuse a missing or stale one without publishing |
+| `registry_authority` | Publish a missing or stale authority through `publish-authority --if-stale`, then validate the publication and its source currency |
 | `native_contract`, `native_metadata`, `native_interpreter_record` | Generate content-stable C/Rust contracts, resolve the interpreter hosts' build identity, generate executable resources, and open the interpreter hosts' build record before they compile |
 | `rust_platform_static`, `rust_platform_shared`, `rust_platform_consumer` | Build one platform library format or its Rust consumer; `rust_platform` groups the libraries |
 | `rust_application`, `rust_manager`, `desktop-host-build` | Build each application library, manager executable or desktop executable |
@@ -1291,11 +1292,13 @@ compilers and Cargo retain their normal source timestamp rules: touching a raw
 C/Rust source may rebuild its owning binary. Changes to shared code correctly
 rebuild its consumers. Individual Cargo clean targets remove public outputs;
 `clean-native` and `clean-desktop` also clear the shared compiler caches.
-Authority publication is an explicitly provisioned build input. Native builds
-validate its descriptor, selected database and source currency. Missing or stale
-publications refuse the build; run `just registry-publish-authority` explicitly
-before retrying; no build target rewrites checkout state. `just init` retains its explicit publication
-step. Jobs restoring a publication must republish after source or compiler edits.
+Native builds publish a missing or stale authority through the canonical
+`publish-authority --if-stale` entry point, writing only the gitignored authority
+directory, then validate its descriptor, selected database and source currency.
+They refuse only when publication fails or leaves the authority stale; no build
+target rewrites authored sources. A current publication is left byte for byte
+alone. Currency names the legal sources only, so a compiler edit still reaches the
+authority through an explicit `just registry-publish-authority`.
 
 `clean-setup-native-builder` and `clean-desktop-frontend-install` retain externally
 provisioned dependencies with an ownership message. `desktop-frontend-install`
