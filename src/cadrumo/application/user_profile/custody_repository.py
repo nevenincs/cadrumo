@@ -14,6 +14,12 @@ from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_location
 from .custody_ports import default_profile_custody_local_record_store
 from .custody_record_ports import ProfileCustodyLocalRecordStore
+from .custody_transaction_paths import (
+    custody_application_receipt_path,
+    custody_receipt_root,
+    custody_transaction_journal_path,
+    custody_transaction_journal_root,
+)
 from .custody_transactions import (
     CUSTODY_RECEIPT_MAX_BYTES,
     CUSTODY_TRANSACTION_MAX_BYTES,
@@ -34,20 +40,16 @@ class ProfileCustodyTransactionRepository:
         """Initialize the repository with an optional root and local record store."""
         self._storage_root = effective_storage_root(root)
         self._adapters = adapters if adapters is not None else default_profile_custody_local_record_store()
-        self._journal_root = (
-            self._storage_root / storage_location(StorageCategory.PROFILE_CUSTODY_TRANSACTION_JOURNAL).relative_path()
-        )
-        self._receipt_root = (
-            self._storage_root / storage_location(StorageCategory.PROFILE_CUSTODY_RECEIPT).relative_path()
-        )
+        self._journal_root = custody_transaction_journal_root(self._storage_root)
+        self._receipt_root = custody_receipt_root(self._storage_root)
 
     def journal_path(self, transaction_id: UUID) -> Path:
         """Return the durable path for a transaction journal."""
-        return self._journal_root / f"{transaction_id}.json"
+        return custody_transaction_journal_path(self._storage_root, transaction_id)
 
     def receipt_path(self, transaction_id: UUID) -> Path:
         """Return the durable path for an application-local receipt."""
-        return self._receipt_root / f"{transaction_id}.application-local-custody.json"
+        return custody_application_receipt_path(self._storage_root, transaction_id)
 
     def owner_receipt_path(
         self,

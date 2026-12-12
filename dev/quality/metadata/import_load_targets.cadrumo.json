@@ -2118,6 +2118,7 @@
         "cadrumo.application.user_profile.custody_record_ports",
         "cadrumo.application.user_profile.custody_repository",
         "cadrumo.application.user_profile.custody_service",
+        "cadrumo.application.user_profile.custody_transaction_paths",
         "cadrumo.application.user_profile.custody_transactions",
         "cadrumo.application.user_profile.descendant_rows",
         "cadrumo.application.user_profile.disclosure_paging",

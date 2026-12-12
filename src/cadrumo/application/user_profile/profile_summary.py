@@ -34,7 +34,7 @@ from ...core.time.utc import parse_iso_datetime
 from .custody_crypto_contracts import ProfileCustodyConcurrentChangeError, ProfileCustodyRecordIntegrityError
 from .custody_ports import profile_custody_port
 from .custody_record_ports import ProfileCustodyCapsuleSummaryWitnessPort
-from .custody_repository import ProfileCustodyTransactionRepository
+from .custody_transaction_paths import custody_application_receipt_path, custody_transaction_journal_path
 
 _SUMMARY_MODEL_CONFIG = ConfigDict(strict=True, frozen=True, extra="forbid", hide_input_in_errors=True)
 
@@ -226,8 +226,7 @@ def observe_summary_inventory(root: Path) -> ProfileSummaryInventory:
         return ProfileSummaryInventory(outcome=ProfileSummaryOutcome.CONCURRENT_CHANGE, detail=str(exc))
     except ProfileCustodyRecordIntegrityError as exc:
         return ProfileSummaryInventory(outcome=ProfileSummaryOutcome.DEGRADED, detail=str(exc))
-    journals = ProfileCustodyTransactionRepository(root=root)
-    return ProfileSummaryInventory(summaries=tuple(_summary_of(witness, journals) for witness in witnesses))
+    return ProfileSummaryInventory(summaries=tuple(_summary_of(witness, root) for witness in witnesses))
 
 
 def require_summaries(*, root: Path | None = None) -> tuple[ProfileSummary, ...]:
@@ -246,9 +245,7 @@ def require_summaries(*, root: Path | None = None) -> tuple[ProfileSummary, ...]
     return inventory.summaries
 
 
-def _summary_of(
-    witness: ProfileCustodyCapsuleSummaryWitnessPort, journals: ProfileCustodyTransactionRepository
-) -> ProfileSummary:
+def _summary_of(witness: ProfileCustodyCapsuleSummaryWitnessPort, root: Path) -> ProfileSummary:
     """Project one already-coherent witness, plus two presence checks on its create's records."""
     transaction_id = witness.commit.transaction_id
     return ProfileSummary(
@@ -258,8 +255,8 @@ def _summary_of(
         published_at=parse_iso_datetime(witness.commit.published_at).astimezone(UTC),
         publication_kind=witness.commit.publication_kind,
         publication_unconfirmed=witness.publication_unconfirmed,
-        creation_unresolved=os.path.lexists(journals.journal_path(transaction_id))
-        and not os.path.lexists(journals.receipt_path(transaction_id)),
+        creation_unresolved=os.path.lexists(custody_transaction_journal_path(root, transaction_id))
+        and not os.path.lexists(custody_application_receipt_path(root, transaction_id)),
     )
 
 
