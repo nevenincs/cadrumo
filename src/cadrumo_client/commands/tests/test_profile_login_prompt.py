@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -25,6 +24,7 @@ from cadrumo.application.user_profile.profile_pointer import (
 )
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.profile_session import ProfileHumanLoginReceipt, ProfileSessionRefusalReason
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
 from cadrumo_client.contracts.access_vocabulary import AccessScope, Availability, EffectiveScopeSummary
 from cadrumo_client.contracts.profile_access import ProfileStatus
@@ -199,10 +199,7 @@ def test_explicit_password_reads_once_wipes_and_persists(monkeypatch: MonkeyPatc
     profile_id = UUID(register_cli_profile(label="Login password", log_in=False))
     client = _RuntimeClient(profile_id)
     _install_client(monkeypatch, client)
-    reader, writer = os.pipe()
-    try:
-        os.write(writer, json.dumps({"passphrase": _PASSWORD}).encode())
-        os.close(writer)
+    with handed_pipe_descriptor(json.dumps({"passphrase": _PASSWORD}).encode()) as reader:
         outcome = login_through_the_prompt(
             _ctx(),
             name=str(profile_id),
@@ -218,9 +215,6 @@ def test_explicit_password_reads_once_wipes_and_persists(monkeypatch: MonkeyPatc
         assert observe_active_profile_pointer().bucket_id == str(profile_id)
         with pytest.raises(OSError):
             os.read(reader, 1)
-    finally:
-        with suppress(OSError):
-            os.close(reader)
 
 
 def test_receipt_resume_avoids_prompt_and_preserves_deadlines(monkeypatch: MonkeyPatch) -> None:
@@ -345,19 +339,15 @@ def test_failed_candidate_keeps_prior_profile_receipt_and_other_client(
     candidate = _RuntimeClient(second_id)
     candidate.refusal_code = "authentication_required"
     _install_client(monkeypatch, candidate)
-    reader, writer = os.pipe()
-    try:
-        os.write(writer, json.dumps({"passphrase": _PASSWORD}).encode())
-        os.close(writer)
-        with pytest.raises(CliRefusedBoundaryError):
-            login_through_the_prompt(
-                _ctx(),
-                name=str(second_id),
-                machine_secret=MachineSecretSelection(MachineSecretChannel.FILE_DESCRIPTOR, reader),
-            )
-    finally:
-        with suppress(OSError):
-            os.close(reader)
+    with (
+        handed_pipe_descriptor(json.dumps({"passphrase": _PASSWORD}).encode()) as reader,
+        pytest.raises(CliRefusedBoundaryError),
+    ):
+        login_through_the_prompt(
+            _ctx(),
+            name=str(second_id),
+            machine_secret=MachineSecretSelection(MachineSecretChannel.FILE_DESCRIPTOR, reader),
+        )
     assert observe_active_profile_pointer() == original
     assert candidate.calls == ["password", "close"] and candidate.closed == 1
     assert candidate.password_buffer is not None and not any(candidate.password_buffer)

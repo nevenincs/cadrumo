@@ -12,7 +12,7 @@ because the verb writes the handoff and then BLOCKS reading the verification
 within one call, so a caller that tried both in sequence on one thread would
 deadlock against itself.
 
-This module is stdlib-only and knows nothing about how the verb is reached. An
+This module knows nothing about how the verb is reached. An
 in-process caller passes the yielded descriptors straight to the command; a
 caller that spawns the CLI as a child process has them inherited. Both need the
 same two pipes and the same relay.
@@ -26,6 +26,8 @@ from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from typing import Final
 
+from cadrumo.tests.handed_pipe import handed_descriptor
+
 _HANDOFF_CHUNK: Final[int] = 4096
 _RELAY_JOIN_SECONDS: Final[float] = 5.0
 
@@ -38,15 +40,17 @@ def _relay_the_code(handoff_read: int, verification_write: int) -> None:
     document is newline-framed, and reading stops at the frame.
     """
     payload = bytearray()
-    while not payload.endswith(b"\n"):
-        chunk = os.read(handoff_read, _HANDOFF_CHUNK)
-        if not chunk:
-            break
-        payload.extend(chunk)
-    with suppress(OSError):
-        os.write(verification_write, bytes(payload))
-    with suppress(OSError):
-        os.close(verification_write)
+    try:
+        while not payload.endswith(b"\n"):
+            chunk = os.read(handoff_read, _HANDOFF_CHUNK)
+            if not chunk:
+                break
+            payload.extend(chunk)
+        with suppress(OSError):
+            os.write(verification_write, bytes(payload))
+    finally:
+        with suppress(OSError):
+            os.close(verification_write)
 
 
 @contextmanager
@@ -54,10 +58,10 @@ def scripted_registration_descriptors() -> Generator[tuple[int, int]]:
     """Yield the ``(handoff_write, verification_read)`` descriptors for one enrolment.
 
     The two yielded descriptors are the verb's ends of the exchange. The
-    relay's own ends stay here and are released only once the relay has
-    stopped, so no descriptor is ever closed underneath a blocked reader.
-    Closing the verb's ends first is what releases that reader when the verb
-    refused before writing anything at all.
+    relay closes its verification end itself, and its handoff end is released
+    here only once it has stopped, so no descriptor is ever closed underneath a
+    blocked reader. Closing a verb's end the verb left open is what releases
+    that reader when the verb refused before writing anything at all.
     """
     handoff_read, handoff_write = os.pipe()
     verification_read, verification_write = os.pipe()
@@ -68,15 +72,15 @@ def scripted_registration_descriptors() -> Generator[tuple[int, int]]:
     )
     relay.start()
     try:
-        yield handoff_write, verification_read
+        # The verb closes both of its ends on every exit past its preflight, so only an end it never
+        # took is still ours: closing a number it released could close whatever the in-process
+        # runtime has opened on it since.
+        with handed_descriptor(handoff_write), handed_descriptor(verification_read):
+            yield handoff_write, verification_read
     finally:
-        for descriptor in (handoff_write, verification_read):
-            with suppress(OSError):
-                os.close(descriptor)
         relay.join(timeout=_RELAY_JOIN_SECONDS)
-        for descriptor in (handoff_read, verification_write):
-            with suppress(OSError):
-                os.close(descriptor)
+        with suppress(OSError):
+            os.close(handoff_read)
 
 
 __all__ = ["scripted_registration_descriptors"]

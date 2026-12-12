@@ -49,7 +49,7 @@ import os
 import socket
 import sys
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from functools import cache
@@ -73,6 +73,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import validating_
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
 from cadrumo.entrypoints.live_state_composition import compose_notifications_ports
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.offline_seal import OfflineGuard, offline_guard_fixture
 from cadrumo_client.commands.compiler import build_command_app
 from cadrumo_client.commands.graph import CommandSpecGraph
@@ -539,17 +540,13 @@ def _drive(key: str, tmp_path: Path, *, json_output: bool = False) -> tuple[Aeat
 @contextmanager
 def _secrets_descriptor(secrets: str) -> Generator[tuple[int, IO[bytes]]]:
     """Yield a descriptor holding the profile secrets and an empty document on a distinct stdin pipe."""
-    secrets_reader, secrets_writer = os.pipe()
     document_reader, document_writer = os.pipe()
     os.close(document_writer)
-    try:
-        with os.fdopen(secrets_writer, "wb") as stream:
-            stream.write(secrets.encode("utf-8"))
-        with os.fdopen(document_reader, "rb") as document:
-            yield secrets_reader, document
-    finally:
-        with suppress(OSError):
-            os.close(secrets_reader)
+    with (
+        handed_pipe_descriptor(secrets.encode("utf-8")) as secrets_reader,
+        os.fdopen(document_reader, "rb") as document,
+    ):
+        yield secrets_reader, document
 
 
 def test_the_declared_sede_client_is_the_one_in_the_source_tree() -> None:

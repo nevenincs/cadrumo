@@ -23,6 +23,7 @@ from cadrumo.application.auth.credential_operations import (
     AuthCredentialSaveResult,
 )
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from cadrumo.tests.handed_pipe import handed_descriptor
 from cadrumo_client.commands.registered_operation import run_registered_operation
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.transport.frontend_client import FrontendClient
@@ -68,12 +69,12 @@ def _set_through_descriptor(profile: NativeCliProfileFixture, provider: str, pay
     writer = threading.Thread(target=feed, daemon=True)
     writer.start()
     try:
-        return _invoke(
-            profile, "config", "auth", "credential", "set", "--provider", provider, "--secrets-fd", str(read_end)
-        )
+        # The command closes the read end it consumes; only a still-unconsumed pipe is ours to close.
+        with handed_descriptor(read_end):
+            return _invoke(
+                profile, "config", "auth", "credential", "set", "--provider", provider, "--secrets-fd", str(read_end)
+            )
     finally:
-        with suppress(OSError):
-            os.close(read_end)
         writer.join(timeout=10)
         assert not writer.is_alive()
 

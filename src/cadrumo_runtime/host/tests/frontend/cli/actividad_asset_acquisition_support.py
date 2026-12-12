@@ -26,6 +26,7 @@ from click.testing import CliRunner, Result
 from cadrumo.core.config import load_settings
 from cadrumo.domain.renta.actividad_asset.lifecycle import AcquisitionLineageReference
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .cli_runner import cadrumo_click_command, invoke_cached_cli, structured_result_channel
@@ -58,7 +59,6 @@ def create_asset(revision_json: str, *, name: str) -> dict[str, Any]:
 
 def invoke_asset_create(stdin_payload: str) -> Result:
     """Supply the synthetic profile password and asset JSON on distinct pipes."""
-    credential_reader, credential_writer = os.pipe()
     input_reader, input_writer = os.pipe()
 
     def write_input() -> None:
@@ -66,21 +66,20 @@ def invoke_asset_create(stdin_payload: str) -> Result:
             stream.write(stdin_payload.encode("utf-8"))
             stream.flush()
 
-    try:
-        passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
-        with os.fdopen(credential_writer, "wb") as stream:
-            stream.write(json.dumps({"profile_passphrase": passphrase}).encode("utf-8"))
-        with ThreadPoolExecutor(max_workers=1) as pool, os.fdopen(input_reader, "rb") as source:
-            written = pool.submit(write_input)
-            args = ["--format", "json", "--profile-secrets-fd", str(credential_reader), *ASSET_CREATE_ARGS]
-            result = structured_result_channel(CliRunner().invoke(cadrumo_click_command(), args, input=source), args)
-            source.close()
-            written.result(timeout=5)
-        assert passphrase not in result.output
-        return result
-    finally:
-        with suppress(OSError):
-            os.close(credential_reader)
+    passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
+    credential = json.dumps({"profile_passphrase": passphrase}).encode("utf-8")
+    with (
+        handed_pipe_descriptor(credential) as credential_reader,
+        ThreadPoolExecutor(max_workers=1) as pool,
+        os.fdopen(input_reader, "rb") as source,
+    ):
+        written = pool.submit(write_input)
+        args = ["--format", "json", "--profile-secrets-fd", str(credential_reader), *ASSET_CREATE_ARGS]
+        result = structured_result_channel(CliRunner().invoke(cadrumo_click_command(), args, input=source), args)
+        source.close()
+        written.result(timeout=5)
+    assert passphrase not in result.output
+    return result
 
 
 def acquisition_lineage(transaction_id: str) -> AcquisitionLineageReference:
