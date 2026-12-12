@@ -307,16 +307,16 @@ def _render_index_page(
         parts.append("      :link-type: doc\n")
         parts.append("      :class-card: cadrumo-route-card\n\n")
         parts.append("      " + docs_chrome("docs.cli.index.app_card", language) + "\n\n")
-        parts.append("      +++\n")
-        parts.append("      " + docs_chrome("docs.cli.index.open_family_link", language, family="app") + "\n\n")
+        parts.append("      .. card-footer::\n\n")
+        parts.append("         " + docs_chrome("docs.cli.index.open_family_link", language, family="app") + "\n\n")
     if "config" in family_names:
         parts.append("   .. grid-item-card:: ``aeat config``\n")
         parts.append("      :link: config\n")
         parts.append("      :link-type: doc\n")
         parts.append("      :class-card: cadrumo-route-card\n\n")
         parts.append("      " + docs_chrome("docs.cli.index.config_card", language) + "\n\n")
-        parts.append("      +++\n")
-        parts.append("      " + docs_chrome("docs.cli.index.open_family_link", language, family="config") + "\n\n")
+        parts.append("      .. card-footer::\n\n")
+        parts.append("         " + docs_chrome("docs.cli.index.open_family_link", language, family="config") + "\n\n")
 
     # Global flags
     parts.append(chrome_anchor("docs.cli.index.global_flags_heading"))
