@@ -17,6 +17,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Self, final, override
+from weakref import WeakValueDictionary
 
 from pydantic import (
     BaseModel,
@@ -1650,7 +1651,22 @@ class Invoice(BaseModel):
     def _validate_in_one_pass(cls, data: object, handler: ModelWrapValidatorHandler[Self]) -> Self:
         """Answer each registry question once while this invoice validates."""
         with invoice_validation_pass():
-            return handler(data)
+            invoice = handler(data)
+        _VALIDATED_INVOICES[id(invoice)] = invoice
+        return invoice
+
+
+#: Every invoice instance that passed validation, by identity, for as long as it lives.
+_VALIDATED_INVOICES: WeakValueDictionary[int, Invoice] = WeakValueDictionary()
+
+
+def validated_invoice(invoice: Invoice) -> Invoice:
+    """Return ``invoice`` when this instance passed validation, else validate it again.
+
+    An invoice built by ``model_copy`` never ran the model's validators, so a
+    catalogue admits it only after running them.
+    """
+    return invoice if _VALIDATED_INVOICES.get(id(invoice)) is invoice else Invoice.model_validate(invoice)
 
 
 def _normalise_linked_transaction_ids(value: object) -> tuple[str, ...]:

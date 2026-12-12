@@ -905,17 +905,10 @@ class Transaction(BaseModel):
         rule was its own validator. An authenticated stored row skips only the
         rules its validation context names.
         """
-        context = info.context
-        return self._admit_whole_row(
-            skipped=context.skipped_checks if isinstance(context, _StoredRow) else frozenset(),
-        )
-
-    def _admit_whole_row(self, *, skipped: frozenset[str] = frozenset()) -> Self:
-        """Run the whole-row rules on this instance and remember that it passed them."""
-        if _DERIVED_TRANSACTION_ID_CHECK not in skipped:
+        if not _skips_admission_check(info, _DERIVED_TRANSACTION_ID_CHECK):
             self._enforce_derived_transaction_id()
         self._enforce_business_pct()
-        if _FIGURES_WITHOUT_BUSINESS_CHECK not in skipped:
+        if not _skips_admission_check(info, _FIGURES_WITHOUT_BUSINESS_CHECK):
             self._enforce_figures_without_business()
         self._enforce_exemption_article_category()
         self._enforce_art_104_tres_exclusion_is_operator_declared()
@@ -1163,8 +1156,8 @@ def _mapping_catalogue_input(data: Mapping[object, object], *, json_mode: bool) 
 def _catalogue_transaction(item: object, *, json_mode: bool) -> Transaction:
     if isinstance(item, Transaction):
         # A row built by ``model_copy`` never passed the whole-row rules, so only
-        # an instance that did is admitted without running them again.
-        return item if _VALIDATED_ROWS.get(id(item)) is item else item._admit_whole_row()
+        # an instance that did is admitted without running the model's validators again.
+        return item if _VALIDATED_ROWS.get(id(item)) is item else Transaction.model_validate(item)
     return _json_catalogue_member(item) if json_mode else Transaction.model_validate(item)
 
 

@@ -2,19 +2,36 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Iterator, Mapping
 from types import MappingProxyType
 from typing import Final, Self, final, override
 
-from pydantic import BaseModel, Field, ModelWrapValidatorHandler, field_serializer, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ModelWrapValidatorHandler,
+    SkipValidation,
+    ValidationInfo,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER, STR_KEYED_MAPPING_ADAPTER
 from ..iva.schema import InvoiceKind
 from .errors import InvoiceValidationError
-from .models import AUTHENTICATED_STORED_READ, Invoice
+from .models import AUTHENTICATED_STORED_READ, Invoice, validated_invoice
 from .validation_pass import invoice_validation_pass
+
+
+def _catalogue_invoice(item: object, *, json_mode: bool) -> Invoice:
+    """Validate one catalogue member, from JSON text as that text when the catalogue was."""
+    if isinstance(item, Invoice):
+        return validated_invoice(item)
+    return Invoice.model_validate_json(json.dumps(item)) if json_mode else Invoice.model_validate(item)
 
 
 class InvoiceCatalogue(BaseModel):
@@ -22,12 +39,17 @@ class InvoiceCatalogue(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
-    invoices: Mapping[str, Invoice] = Field(default_factory=dict)
+    # Every member is validated before the field sees it: the input coercion
+    # validates each payload, and an instance is admitted as it stands only when
+    # it passed validation itself. Pydantic re-runs a model's validators on an
+    # instance handed to a model-typed field, which validated every decoded
+    # invoice a second time whenever invoices were gathered into a catalogue.
+    invoices: Mapping[str, SkipValidation[Invoice]] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod
     @pydantic_validation_boundary
-    def _coerce_catalogue_input(cls, data: object) -> object:
+    def _coerce_catalogue_input(cls, data: object, info: ValidationInfo) -> object:
         """Accept a catalogue, its canonical payload, or an iterable of invoices.
 
         A mapping arrives here as one of two things: the canonical serialized
@@ -49,11 +71,21 @@ class InvoiceCatalogue(BaseModel):
                     "invoice catalogue payload must carry its entries under the 'invoices' key; "
                     f"got a bare mapping of {len(payload)} top-level entries",
                 )
+            members = payload.get("invoices")
+            if isinstance(members, Mapping):
+                json_mode = info.mode == "json"
+                payload = {
+                    **payload,
+                    "invoices": {
+                        key: _catalogue_invoice(value, json_mode=json_mode)
+                        for key, value in STR_KEYED_MAPPING_ADAPTER.validate_python(members).items()
+                    },
+                }
             return payload
         if isinstance(data, Iterable) and not isinstance(data, str | bytes):
             invoices: dict[str, Invoice] = {}
             for item in OBJECT_TUPLE_ADAPTER.validate_python(data):
-                invoice = item if isinstance(item, Invoice) else Invoice.model_validate(item)
+                invoice = _catalogue_invoice(item, json_mode=info.mode == "json")
                 if invoice.invoice_id in invoices:
                     raise InvoiceValidationError(f"duplicate invoice_id: {invoice.invoice_id}")
                 invoices[invoice.invoice_id] = invoice
@@ -64,6 +96,8 @@ class InvoiceCatalogue(BaseModel):
     @pydantic_validation_boundary
     def _validate_mapping_keys(self) -> Self:
         for key, invoice in self.invoices.items():
+            if not isinstance(invoice, Invoice):
+                raise InvoiceValidationError(f"catalogue member {key!r} is not an invoice")
             if key != invoice.invoice_id:
                 raise InvoiceValidationError(f"catalogue key {key!r} does not match invoice_id {invoice.invoice_id!r}")
         return self

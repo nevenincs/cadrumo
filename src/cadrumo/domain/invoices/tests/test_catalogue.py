@@ -346,3 +346,14 @@ def test_catalogue_error_hierarchy_reachable() -> None:
     """Error subclasses must be catchable through a single parent."""
     with pytest.raises(InvoiceCatalogueError, match=r"surface test"):
         raise InvoicePersistenceError("surface test")
+
+
+def test_a_catalogue_admits_a_validated_invoice_as_it_stands_and_checks_a_copied_one() -> None:
+    invoice = _valid_invoice()
+    catalogue = InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}})
+    assert catalogue.get(invoice.invoice_id) is invoice
+    broken = invoice.model_copy(update={"grand_total": Decimal("999.00")})
+    with pytest.raises(ValidationError):
+        InvoiceCatalogue.model_validate({"invoices": {broken.invoice_id: broken}})
+    with pytest.raises(ValidationError):
+        InvoiceCatalogue.model_validate((broken,))
