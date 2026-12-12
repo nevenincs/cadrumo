@@ -39,7 +39,7 @@ def canonical_door_address(address: str) -> str:
 def door_url(address: str, port: int) -> str:
     """The door's URL at ``address`` and ``port``; an IPv6 address is bracketed."""
     host = canonical_door_address(address)
-    if ipaddress.ip_address(host).version == 6:
+    if isinstance(ipaddress.ip_address(host), ipaddress.IPv6Address):
         host = f"[{host}]"
     return f"http://{host}:{port}{DOOR_PATH}"
 
