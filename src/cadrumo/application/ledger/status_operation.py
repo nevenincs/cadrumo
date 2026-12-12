@@ -16,6 +16,7 @@ from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.models import TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ..aggregation.ledger_filing_snapshot import CURRENT_FINGERPRINT_FIELD_SET_VERSION
 from ..modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
 from ..modelo.verification_repository_ports import VerificationRepositoryBundleFactory
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -31,6 +32,7 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
+from .business_money import read_month_totals
 from .manual_read import require_summary_period_span, summarize_manual_transactions
 from .models import LedgerStatusReport
 from .preflight import LedgerPreflightReport, load_period_preflight_catalogue, preflight_ledger_tax_readiness
@@ -212,11 +214,21 @@ class LedgerStatusExecutor:
             # The money totals select rows by filing date, so a period without
             # a date span is refused before the catalogue is decrypted.
             require_summary_period_span(period)
+            tally = (
+                ledger_state_tally(ports.state_tally_reader, period) if ports.state_tally_reader is not None else None
+            )
+            money = read_month_totals(ports.month_totals_reader, period)
+            ledger_fingerprints = money if period is None else read_month_totals(ports.month_totals_reader, None)
             # A period decrypts only its own date partition: its preflight,
             # readiness facts, counts and totals all inspect that one snapshot.
-            # Without a period the whole catalogue is the snapshot.
+            # Without a period the whole catalogue is the snapshot, unless the
+            # store's plain tally and encrypted month totals already answer it.
             transactions = (
-                ports.transaction_repository.load()
+                (
+                    TransactionCatalogue()
+                    if tally is not None and money is not None
+                    else ports.transaction_repository.load()
+                )
                 if period is None
                 else load_period_preflight_catalogue(ports.transaction_repository, period)
             )
@@ -241,11 +253,8 @@ class LedgerStatusExecutor:
                 ports=ports,
                 catalogue=transactions if period is None else _filed_in_period(transactions, period),
                 preflight=preflight,
-                tally=(
-                    ledger_state_tally(ports.state_tally_reader, period)
-                    if ports.state_tally_reader is not None
-                    else None
-                ),
+                tally=tally,
+                money=money,
             )
             readiness = ledger_readiness_issues(preflight, transactions) if preflight is not None else ()
             work_units = repositories.work_unit.load()
@@ -254,7 +263,13 @@ class LedgerStatusExecutor:
                 bucket_id=bucket_id,
                 revisions=revisions,
                 work_units=work_units,
-                transactions=_with_snapshot_rows(transactions, revisions, ports.transaction_repository),
+                transactions=_with_snapshot_rows(
+                    transactions,
+                    revisions,
+                    ports.transaction_repository,
+                    earlier_field_sets_only=ledger_fingerprints is not None,
+                ),
+                fingerprints=None if ledger_fingerprints is None else ledger_fingerprints.fingerprints,
                 register_reader=filed_register_reader(
                     bucket_id=bucket_id,
                     work_units=work_units,
@@ -286,16 +301,24 @@ def _with_snapshot_rows(
     transactions: TransactionCatalogue,
     revisions: Mapping[str, CalculationRevision],
     repository: TransactionCatalogueRepositoryProtocol,
+    *,
+    earlier_field_sets_only: bool,
 ) -> TransactionCatalogue:
     """Add, read by id, the rows the filings' ledger snapshots name that the snapshot does not hold.
 
     A filing's staleness compares only the rows its snapshot fingerprinted, so
     those rows are all it needs from the live ledger, wherever they are dated.
+    When the store keeps every row's current fingerprint, only a snapshot taken
+    under an earlier field set needs its rows, to fingerprint them that way.
     """
     named = {
         row.transaction_id
         for revision in revisions.values()
         if revision.ledger_filing_snapshot is not None
+        and not (
+            earlier_field_sets_only
+            and revision.ledger_filing_snapshot.fingerprint_field_set_version == CURRENT_FINGERPRINT_FIELD_SET_VERSION
+        )
         for row in revision.ledger_filing_snapshot.rows
     }
     missing = sorted(named.difference(transaction.transaction_id for transaction in transactions))

@@ -36,7 +36,7 @@ from .actions_common import (
     require_transaction,
     resolve_transaction_repository,
 )
-from .business_money import business_money_contribution
+from .business_money import MonthTotals, business_money_contribution
 from .models import (
     LedgerReviewQuery,
     LedgerReviewQueryResult,
@@ -415,6 +415,7 @@ def summarize_manual_transactions(
     catalogue: TransactionCatalogue | None = None,
     preflight: LedgerPreflightReport | None = None,
     tally: TransactionStateTally | None = None,
+    money: MonthTotals | None = None,
 ) -> LedgerStatusReport:
     """Return a read-only :class:`~cadrumo.application.ledger.models.LedgerStatusReport` for one bucket.
 
@@ -425,7 +426,10 @@ def summarize_manual_transactions(
     readiness preflight inspects the same snapshot, and ``preflight`` lets a
     caller that already ran it on that snapshot reuse its report. ``tally``
     is the store's plain count of the same rows by state; without it the
-    counts are taken from the decoded snapshot, by the same rule.
+    counts are taken from the decoded snapshot, by the same rule. ``money`` is
+    the store's encrypted month totals of the same rows; without it the totals
+    are taken from the decoded snapshot. A whole-ledger summary given both
+    decrypts no row.
 
     A period without a calendar date span is refused with
     :class:`LedgerSummaryPeriodWithoutSpanError` before anything is read.
@@ -434,10 +438,15 @@ def summarize_manual_transactions(
     :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     require_summary_period_span(period)
-    snapshot = _manual_transaction_snapshot(
-        bucket_id=bucket_id,
-        transaction_repository=ports.transaction_repository,
-        catalogue=catalogue,
+    rows_needed = tally is None or money is None or (period is not None and preflight is None)
+    snapshot = (
+        _manual_transaction_snapshot(
+            bucket_id=bucket_id,
+            transaction_repository=ports.transaction_repository,
+            catalogue=catalogue,
+        )
+        if rows_needed
+        else TransactionCatalogue()
     )
     transactions = tuple(snapshot.values())
     counted = tally_transaction_states(transactions) if tally is None else tally
@@ -454,7 +463,10 @@ def summarize_manual_transactions(
     # Money roll-up over active business/mixed rows (period-filtered when given):
     # the year-end / readiness money picture the personas asked for. Gross EUR
     # (value_in_eur for foreign rows), not a registry calculation.
-    income_total, expense_total, unconverted_count = _business_money_summary(transactions, period=period)
+    if money is None:
+        income_total, expense_total, unconverted_count = _business_money_summary(transactions, period=period)
+    else:
+        income_total, expense_total, unconverted_count = money.income, money.expense, money.unconverted_count
 
     def active_in(review: LedgerReviewStatus) -> int:
         return tallied_count(counted, lifecycle_state=TransactionLifecycleState.ACTIVE, review_status=review.value)

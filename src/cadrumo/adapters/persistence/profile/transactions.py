@@ -5,12 +5,13 @@ from __future__ import annotations
 import weakref
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from ....application.ledger.business_money import MonthTotals
 from ....core.config import load_settings
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.external_constants import UTF_8_ENCODING
@@ -49,6 +50,7 @@ from ..storage.errors import (
     SecureObjectRowIdentityError,
 )
 from ..storage.secure_object_namespaces import (
+    LEDGER_MONTH_TOTALS_NAMESPACE,
     PROFILE_BIENES_INVERSION_IVA_REGISTER_NAMESPACE,
     TRANSACTION_CATALOGUE_NAMESPACE,
 )
@@ -56,7 +58,7 @@ from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.secure_objects import SecureObjectMigrationTarget
 from ..storage.sql.tables import ledger_transaction_index_table, secure_objects_table
 from .bienes_inversion import BienesInversionIvaRegisterRepository
-from .ledger_month_totals import LedgerMonthTotalsStore, MonthTotals, month_of
+from .ledger_month_totals import LedgerMonthTotalsStore, month_of
 from .store_upgrade import ProfileStoreNeedsUpgradeError
 from .transaction_authority_validation import validate_iva_authority_migration
 from .transaction_date_projection import (
@@ -127,6 +129,7 @@ if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     from ..storage.sql.secure_objects import SecureObjectRepository
 
 
+_MONTH_TOTALS_ATTEMPTS = 8
 _log = get_logger(__name__)
 _NAMESPACE = TRANSACTION_CATALOGUE_NAMESPACE.namespace
 
@@ -567,13 +570,11 @@ class TransactionCatalogueRepository:
         """Commit the catalogue diff, its index rows and ``extra_writes`` in one transaction."""
         writes, deletions, drops, update_index, written, removed_ids = self._reconcile(catalogue)
         assertions = () if expected_revision_id is None else (self._catalogue_revision_assertion(expected_revision_id),)
-        self._objects.apply_batch(
-            (
-                *writes,
-                *self._with_withheld_figure_trace(extra_writes, drops),
-                *self._month_writes(written, removed_ids),
-            ),
+        self._apply_keeping_month_totals(
+            (*writes, *self._with_withheld_figure_trace(extra_writes, drops)),
             deletions,
+            written=written,
+            removed=removed_ids,
             assertions=assertions,
             update_routing=update_index,
         )
@@ -661,8 +662,9 @@ class TransactionCatalogueRepository:
             insert_index_rows(session, self._bucket_id, transactions)
 
         try:
-            self._objects.apply_batch(
-                (*writes, *extra_writes, *self._month_writes(transactions)),
+            self._apply_keeping_month_totals(
+                (*writes, *extra_writes),
+                written=transactions,
                 precondition=require_absent,
                 update_routing=index_rows,
             )
@@ -738,13 +740,10 @@ class TransactionCatalogueRepository:
             )
         held = figures_held_without_business(stored_row)
         drops = {new_id: (held, replacement.modified_at)} if held else {}
-        batch = (
-            *writes,
-            *self._with_withheld_figure_trace(extra_writes, drops),
-            *self._month_writes((replacement,), () if old_id == new_id else (old_id,)),
-        )
+        batch = (*writes, *self._with_withheld_figure_trace(extra_writes, drops))
+        moved = () if old_id == new_id else (old_id,)
         if index_rows_unchanged(current, replacement):
-            self._objects.apply_batch(batch, deletions)
+            self._apply_keeping_month_totals(batch, deletions, written=(replacement,), removed=moved)
             return
 
         def reindex(session: Connection) -> None:
@@ -753,7 +752,9 @@ class TransactionCatalogueRepository:
             insert_index_rows(session, self._bucket_id, (replacement,))
 
         try:
-            self._objects.apply_batch(batch, deletions, update_routing=reindex)
+            self._apply_keeping_month_totals(
+                batch, deletions, written=(replacement,), removed=moved, update_routing=reindex
+            )
         except IntegrityError as exc:
             raise LedgerPersistenceConflictError("transaction membership changed during edit") from exc
 
@@ -859,13 +860,14 @@ class TransactionCatalogueRepository:
             if delete_index_rows(session, self._bucket_id, [transaction_id]) != 1:
                 raise LedgerPersistenceConflictError("transaction membership changed during removal")
 
-        self._objects.apply_batch(
-            (*extra_writes, *self._month_writes((), (transaction_id,))),
+        self._apply_keeping_month_totals(
+            extra_writes,
             (
                 transaction_row_deletion(
                     bucket_id=self._bucket_id, transaction_id=transaction_id, expected_revision_id=revision
                 ),
             ),
+            removed=(transaction_id,),
             update_routing=unindex,
         )
         _log.debug("removed transaction bucket_id=%s extra_writes=%d", self._bucket_id, len(extra_writes))
@@ -949,13 +951,11 @@ class TransactionCatalogueRepository:
             insert_index_rows(session, self._bucket_id, indexed)
 
         try:
-            self._objects.apply_batch(
-                (
-                    *writes,
-                    *self._with_withheld_figure_trace(extra_writes, drops),
-                    *self._month_writes(rewritten, removed),
-                ),
+            self._apply_keeping_month_totals(
+                (*writes, *self._with_withheld_figure_trace(extra_writes, drops)),
                 deletions,
+                written=rewritten,
+                removed=removed,
                 assertions=tuple(assertions),
                 update_routing=reindex if (unindexed or indexed) else None,
             )
@@ -1619,6 +1619,78 @@ class TransactionCatalogueRepository:
             empty = not bucket_holds_transactions(session, self._bucket_id)
         return self._month_totals.rebuild_writes(written, written_at=written_at) if empty else ()
 
+    def _apply_keeping_month_totals(
+        self,
+        writes: Sequence[SecureObjectWrite],
+        deletions: Sequence[SecureObjectDeletion] = (),
+        *,
+        written: Sequence[Transaction] = (),
+        removed: Iterable[str] = (),
+        **batch: Any,
+    ) -> None:
+        """Commit ``writes`` with the month-object writes that keep the totals in step, in one batch.
+
+        Writers of different rows filed in one month all rewrite that month's
+        object, so one of two concurrent writers finds it moved. Only the month
+        writes are then derived again and the batch retried; the rows keep the
+        revisions they were read at, so a row another writer changed still
+        refuses the batch.
+        """
+        from ..storage.errors import SecureObjectRevisionConflictError
+
+        removed_ids = tuple(removed)
+        for attempt in range(_MONTH_TOTALS_ATTEMPTS):
+            months = self._month_writes(written, removed_ids)
+            try:
+                self._objects.apply_batch((*writes, *months), tuple(deletions), **batch)
+            except SecureObjectRevisionConflictError:
+                if attempt + 1 == _MONTH_TOTALS_ATTEMPTS or not self._months_moved(months):
+                    raise
+                continue
+            return
+
+    def _months_moved(self, months: Sequence[SecureObjectWrite]) -> bool:
+        """Whether a month object these writes expected has since been written by someone else."""
+        from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
+
+        expected = {write.object_key: write.expected_revision_id for write in months}
+        if not expected:
+            return False
+        current = self._objects.peek_many_revision_ids(LEDGER_MONTH_TOTALS_NAMESPACE.namespace, tuple(expected))
+        return any(
+            current.get(object_key, ABSENT_SECURE_OBJECT_REVISION_ID) != revision
+            for object_key, revision in expected.items()
+            if revision is not None
+        )
+
+    def _hold_months(self, transactions: Sequence[Transaction], rows_revision: str) -> None:
+        """Write month objects holding ``transactions``, unless a row was written since they were read.
+
+        A row written meanwhile would be missing from the totals, or held with
+        its old amount; the upgrade then leaves the months unheld, so readers
+        keep decoding rows until the next upgrade.
+        """
+        from ....core.secure_object_write import SecureObjectRevisionAssertion
+        from ..storage.errors import SecureObjectRevisionConflictError
+
+        try:
+            self._objects.apply_batch(
+                self._month_totals.rebuild_writes(transactions, written_at=now()),
+                assertions=(
+                    SecureObjectRevisionAssertion(
+                        namespace=_NAMESPACE,
+                        object_key="transaction-catalogue",
+                        expected_revision_id=rows_revision,
+                        whole_namespace=True,
+                    ),
+                ),
+            )
+        except SecureObjectRevisionConflictError:
+            _log.info(
+                "ledger month totals left unheld: a row was written while they were rebuilt bucket_id=%s",
+                self._bucket_id,
+            )
+
     @translating_transaction_storage_failures
     def month_totals(self, start: date | None = None, end: date | None = None) -> MonthTotals | None:
         """Return the money totals and fingerprints of the rows filed in ``[start, end]``, decrypting no row.
@@ -1695,7 +1767,10 @@ class TransactionCatalogueRepository:
         )
         if lineage_built and lookups_built and facets_built and tally_built and months_held:
             return
+        rows_revision = self._objects.namespace_revision(_NAMESPACE)
         transactions = tuple(self._load_catalogue(authenticated=False).values())
+        if not months_held:
+            self._hold_months(transactions, rows_revision)
         if not facets_built:
             self._objects.rebuild_routing(
                 _NAMESPACE,
@@ -1713,8 +1788,6 @@ class TransactionCatalogueRepository:
             )
         if not lookups_built:
             self._objects.rebuild_routing(_NAMESPACE, lambda session: self._write_row_lookups(session, transactions))
-        if not months_held:
-            self._objects.apply_batch(self._month_totals.rebuild_writes(transactions, written_at=now()))
 
     def _write_row_lookups(self, session: Connection, transactions: tuple[Transaction, ...]) -> None:
         """Write the keyed lookups of every listed row still stored, then record the lookups as built."""

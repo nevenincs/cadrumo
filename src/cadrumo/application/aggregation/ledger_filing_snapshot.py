@@ -543,6 +543,27 @@ def evaluate_ledger_filing_staleness(
     return _evaluate_over_index(snapshot, _index(catalogue))
 
 
+def stale_verdict_from_fingerprints(
+    snapshot: LedgerFilingSnapshot, fingerprints: Mapping[str, str]
+) -> LedgerFilingStalenessVerdict:
+    """Compare a filed snapshot against every live row's current fingerprint, as the store keeps them.
+
+    Equal to :func:`evaluate_ledger_filing_staleness` over the rows themselves
+    when the snapshot was taken under the current field set; an earlier one
+    needs the rows, to fingerprint them that way.
+    """
+    if snapshot.fingerprint_field_set_version != CURRENT_FINGERPRINT_FIELD_SET_VERSION:
+        raise ValueError("a snapshot taken under an earlier field set is compared over the rows themselves")
+    return _verdict(
+        snapshot,
+        {
+            row.transaction_id: fingerprints[row.transaction_id]
+            for row in snapshot.rows
+            if row.transaction_id in fingerprints
+        },
+    )
+
+
 def _evaluate_over_index(
     snapshot: LedgerFilingSnapshot,
     index: Mapping[str, Transaction],
@@ -555,6 +576,10 @@ def _evaluate_over_index(
         for row in snapshot.rows
         if row.transaction_id in index
     }
+    return _verdict(snapshot, current)
+
+
+def _verdict(snapshot: LedgerFilingSnapshot, current: Mapping[str, str]) -> LedgerFilingStalenessVerdict:
     verdict = diff_ledger_fingerprints(snapshot, current)
     return verdict.model_copy(
         update={
@@ -586,6 +611,7 @@ def stale_filed_revisions(
     catalogue: TransactionCatalogue,
     register_reader: FiledRegisterReader,
     invoice_reader: FiledInvoiceReader,
+    fingerprints: Mapping[str, str] | None = None,
 ) -> tuple[tuple[CalculationRevision, LedgerFilingStalenessVerdict], ...]:
     """Return finalized revisions whose ledger, asset register or invoices moved, or that cannot be compared.
 
@@ -601,9 +627,12 @@ def stale_filed_revisions(
 
     Args:
         revisions: A mapping of :class:`CalculationRevision` files.
-        catalogue: The live :class:`TransactionCatalogue`.
+        catalogue: The live :class:`TransactionCatalogue`; with ``fingerprints``,
+            only the rows of snapshots fingerprinted under an earlier field set.
         register_reader: The current register view of one revision.
         invoice_reader: The invoice comparison of one revision.
+        fingerprints: Every live row's fingerprint under the current field set,
+            as the store keeps them, read instead of fingerprinting ``catalogue``.
     """
     findings: list[tuple[CalculationRevision, LedgerFilingStalenessVerdict]] = []
     index = _index(catalogue)
@@ -612,7 +641,11 @@ def stale_filed_revisions(
             continue
         snapshot = revision.ledger_filing_snapshot
         verdict = (
-            LedgerFilingStalenessVerdict(is_stale=False) if snapshot is None else _evaluate_over_index(snapshot, index)
+            LedgerFilingStalenessVerdict(is_stale=False)
+            if snapshot is None
+            else _evaluate_over_index(snapshot, index)
+            if fingerprints is None or snapshot.fingerprint_field_set_version != CURRENT_FINGERPRINT_FIELD_SET_VERSION
+            else stale_verdict_from_fingerprints(snapshot, fingerprints)
         )
         unavailable = False
         current = register_reader(revision)
@@ -655,4 +688,5 @@ __all__ = [
     "evaluate_ledger_filing_staleness",
     "row_fingerprint",
     "stale_filed_revisions",
+    "stale_verdict_from_fingerprints",
 ]

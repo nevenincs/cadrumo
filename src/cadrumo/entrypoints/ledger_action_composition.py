@@ -114,6 +114,7 @@ def compose_ledger_action_ports(
         purchase_invoice_evidence_records=_ActionEvidenceRecords(bucket_id),
         fully_validated_transaction_reader=transaction_repository,
         state_tally_reader=transaction_repository,
+        month_totals_reader=transaction_repository,
         rental_profile_facts=load_profile_facts,
         activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
     )

@@ -112,6 +112,7 @@ def read_stale_ledger_filings(
     register_reader: FiledRegisterReader,
     invoice_reader: FiledInvoiceReader,
     detector: StaleRevisionDetectorV1 = stale_filed_revisions,
+    fingerprints: Mapping[str, str] | None = None,
 ) -> tuple[LedgerStaleFilingV1, ...]:
     """Report this bucket's finalized filings that no longer match the ledger.
 
@@ -128,6 +129,9 @@ def read_stale_ledger_filings(
         invoice_reader: The invoice comparison of one revision.
         detector: The staleness decision, injectable so the ownership join can
             be exercised without reproducing a drifted snapshot.
+        fingerprints: Every live row's current fingerprint as the store keeps
+            them; ``transactions`` then need hold only the rows of snapshots
+            fingerprinted under an earlier field set.
 
     Returns:
         One entry per drifted filing owned by ``bucket_id``.
@@ -138,7 +142,11 @@ def read_stale_ledger_filings(
     """
     findings: list[LedgerStaleFilingV1] = []
     for revision, verdict in detector(
-        revisions=revisions, catalogue=transactions, register_reader=register_reader, invoice_reader=invoice_reader
+        revisions=revisions,
+        catalogue=transactions,
+        register_reader=register_reader,
+        invoice_reader=invoice_reader,
+        fingerprints=fingerprints,
     ):
         work_unit = work_units.get(revision.work_unit_id)
         if work_unit is None or work_unit.bucket_id != bucket_id:

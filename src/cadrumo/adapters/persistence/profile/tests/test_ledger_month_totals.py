@@ -14,16 +14,25 @@ answer, so a new authority generation leaves them valid.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from threading import Barrier
 
 import pytest
 from sqlalchemy import text
 
-from .....application.aggregation.ledger_filing_snapshot import row_fingerprint
+from .....application.aggregation.ledger_filing_snapshot import (
+    compute_ledger_filing_snapshot,
+    evaluate_ledger_filing_staleness,
+    row_fingerprint,
+    stale_verdict_from_fingerprints,
+)
 from .....application.ledger import actions_manual
 from .....application.ledger.actions_lifecycle import archive_manual_transaction, stash_manual_transaction
-from .....application.ledger.business_money import business_money_contribution
+from .....application.ledger.business_money import MonthTotals, business_money_contribution
+from .....application.ledger.manual_read import summarize_manual_transactions
 from .....application.ledger.manual_update import update_manual_transaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
@@ -32,7 +41,6 @@ from .....domain.transactions.enums import BusinessClassification, TransactionDi
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
-from ..ledger_month_totals import MonthTotals
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -220,3 +228,67 @@ def test_a_month_the_objects_do_not_hold_whole_answers_nothing(secure_objects: S
         )
     assert transactions.month_totals(start, end) is None
     assert transactions.month_totals() is None
+
+
+def test_a_summary_and_staleness_from_the_stored_totals_equal_those_of_the_decoded_rows(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, events = repositories(secure_objects)
+    seeded = _seed(transactions)
+    snapshot = compute_ledger_filing_snapshot(
+        source_transaction_ids=seeded, catalogue=transactions.load(), captured_at=_occurred()
+    )
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
+    ) as ports:
+        update_manual_transaction(
+            transaction_id=seeded[1],
+            command=_command(1, BusinessClassification.BUSINESS, amount=Decimal("41.00")),
+            ports=ports,
+            occurred_at=_occurred() + timedelta(hours=1),
+        )
+        transactions.remove_if_current_with_secure_object_writes(
+            transactions.load_by_ids((seeded[2],)).transactions[seeded[2]], ()
+        )
+        tally = transactions.state_tally()
+        money = transactions.month_totals()
+        assert tally is not None
+        assert money is not None
+        decoded = transactions.load()
+        stored = summarize_manual_transactions(
+            bucket_id=BUCKET_ID, ports=ports, catalogue=TransactionCatalogue(), tally=tally, money=money
+        )
+        assert stored == summarize_manual_transactions(bucket_id=BUCKET_ID, ports=ports, catalogue=decoded)
+
+    from_rows = evaluate_ledger_filing_staleness(snapshot, decoded)
+    assert from_rows.is_stale
+    assert stale_verdict_from_fingerprints(snapshot, money.fingerprints) == from_rows
+
+
+def test_writers_of_different_rows_in_one_month_all_commit_and_the_month_holds_them_all(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, _ = repositories(secure_objects)
+    seeded = _seed(transactions)
+    writers = 4
+    together = Barrier(writers)
+    january = date(_year(), 1, 2)
+
+    rows = [
+        actions_manual.transaction_from_command(_command(_SEEDED + index, booked=january), occurred_at=_occurred())
+        for index in range(writers)
+    ]
+
+    def add(index: int) -> None:
+        repository, _ = repositories(secure_objects)
+        together.wait(timeout=30)
+        repository.insert_with_secure_object_writes((rows[index],), ())
+
+    with ThreadPoolExecutor(max_workers=writers) as pool:
+        # Each writer runs in a copy of this context, where the profile's key is held.
+        for future in [pool.submit(copy_context().run, add, index) for index in range(writers)]:
+            future.result(timeout=60)
+    _assert_objects_are_the_recomputation(transactions)
+    whole = transactions.month_totals()
+    assert whole is not None
+    assert whole.row_count == len(seeded) + writers

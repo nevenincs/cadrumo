@@ -24,7 +24,7 @@ from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Final
 
 from ....application.aggregation.ledger_filing_snapshot import CURRENT_FINGERPRINT_FIELD_SET_VERSION, row_fingerprint
-from ....application.ledger.business_money import business_money_contribution
+from ....application.ledger.business_money import MonthTotals, business_money_contribution
 from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
 from ....domain.transactions.dates import transaction_filing_date
 from ....domain.transactions.errors import LedgerStorageError
@@ -72,17 +72,6 @@ def month_entry(transaction: Transaction) -> MonthEntry:
         unconverted=contribution.unconverted,
         fingerprint=row_fingerprint(transaction, field_set_version=CURRENT_FINGERPRINT_FIELD_SET_VERSION),
     )
-
-
-@dataclass(frozen=True, slots=True)
-class MonthTotals:
-    """The money totals of a set of months and the fingerprint of each row filed in them."""
-
-    income: Decimal
-    expense: Decimal
-    unconverted_count: int
-    row_count: int
-    fingerprints: Mapping[str, str]
 
 
 def _encode_month(bucket_id: str, month: str, entries: Mapping[str, MonthEntry]) -> bytes:
@@ -250,17 +239,28 @@ class LedgerMonthTotalsStore:
             months.setdefault(month_of(transaction_filing_date(transaction)), {})[transaction.transaction_id] = (
                 month_entry(transaction)
             )
-        writes = [self._month_write(month, entries, written_at=written_at) for month, entries in sorted(months.items())]
-        writes.append(self.held_write(written_at=written_at))
-        return tuple(writes)
-
-    def held_write(self, *, written_at: datetime) -> SecureObjectWrite:
-        """Return the write of the marker that every stored row is held."""
-        return self._write(
-            held_object_key(self._bucket_id),
-            json.dumps({"field_set_version": CURRENT_FINGERPRINT_FIELD_SET_VERSION}).encode("utf-8"),
-            written_at=written_at,
+        # Each object is replaced only as it was read, so a writer that moved
+        # one meanwhile refuses this rebuild instead of being overwritten.
+        stored = self._months(sorted(months))
+        writes = [
+            self._month_write(
+                month,
+                entries,
+                written_at=written_at,
+                expected_revision_id=stored[month].revision_id if month in stored else ABSENT_SECURE_OBJECT_REVISION_ID,
+            )
+            for month, entries in sorted(months.items())
+        ]
+        held = self._load((held_object_key(self._bucket_id),)).get(held_object_key(self._bucket_id))
+        writes.append(
+            self._write(
+                held_object_key(self._bucket_id),
+                json.dumps({"field_set_version": CURRENT_FINGERPRINT_FIELD_SET_VERSION}).encode("utf-8"),
+                written_at=written_at,
+                expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID if held is None else held[1],
+            )
         )
+        return tuple(writes)
 
     def _month_write(
         self,
@@ -340,7 +340,6 @@ class LedgerMonthTotalsStore:
 __all__ = [
     "LedgerMonthTotalsStore",
     "MonthEntry",
-    "MonthTotals",
     "held_object_key",
     "month_entry",
     "month_object_key",

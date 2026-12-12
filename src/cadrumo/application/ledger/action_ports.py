@@ -18,6 +18,7 @@ from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryPr
 from ...domain.usage_ratios.model import UsageRatioProfile
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .business_money import MonthTotalsReader
 from .evidence import PurchaseInvoiceEvidence
 from .protocols import (
     InvoiceCatalogueCoCommitWriterProtocol,
@@ -49,6 +50,9 @@ class LedgerActionPorts(LedgerReadPorts):
     #: Counts the stored rows by plain state without decrypting them. Without it,
     #: or while its tally is incomplete, counts are taken from decoded rows.
     state_tally_reader: TransactionStateTallyReader | None = None
+    #: Reads each month's money totals and row fingerprints without decrypting a
+    #: row. Without it, or while they are incomplete, both come from decoded rows.
+    month_totals_reader: MonthTotalsReader | None = None
     #: Reads the profile's facts to admit the lease or property a row names. A bundle
     #: without it admits no rental reference: every one is refused as unknown.
     rental_profile_facts: RentalProfileFactsLoader | None = None

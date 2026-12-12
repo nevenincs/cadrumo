@@ -88,9 +88,14 @@ def _detector(findings: tuple[tuple[_Revision, _Verdict], ...]) -> Callable[...,
     """
 
     def _fixed(
-        *, revisions: object, catalogue: object, register_reader: object, invoice_reader: object
+        *,
+        revisions: object,
+        catalogue: object,
+        register_reader: object,
+        invoice_reader: object,
+        fingerprints: object,
     ) -> tuple[tuple[Any, Any], ...]:
-        del revisions, catalogue, register_reader, invoice_reader
+        del revisions, catalogue, register_reader, invoice_reader, fingerprints
         return findings
 
     return _fixed
