@@ -269,6 +269,10 @@ _RUNTIME_CLASSIFICATION: dict[str, tuple[str, str]] = {
         _WALL,
         "Lease reply expiry check in the worker process; authority expires on real time.",
     ),
+    "adapters/worker_authorization_client.py::WorkerAuthorizationClient.start_evaluated": (
+        _WALL,
+        "A held START evaluation ends with its admitting lease in the worker process; authority expires on real time.",
+    ),
 }
 _RUNTIME_CLASSIFICATION.update(
     dict.fromkeys(
