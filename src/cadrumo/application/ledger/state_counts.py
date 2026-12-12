@@ -10,14 +10,17 @@ module logs that it did, so a short tally is never served as a count.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
+from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.period import Period
 from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.state_tally import TransactionStateTally, tallied_count
 from ..review.filter import LedgerReviewStatus
+from .readiness_outcomes import ReadinessOutcomeStore, ReadinessState, kept_outcome_is_current, period_token
 
 _LOG = logging.getLogger(__name__)
 
@@ -78,10 +81,59 @@ def ledger_entry_counts(tally: TransactionStateTally) -> LedgerEntryCounts:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class LedgerReadinessCounts:
+    """What the kept readiness checks of some periods found, counted without running them.
+
+    ``to_fix`` counts each movement once that an issue other than a missing
+    classification names, as the ledger counts movements "to fix"; a missing
+    classification is counted as "to classify" instead.
+    """
+
+    checked: int
+    issues: int
+    to_fix: int
+
+
+def read_ledger_readiness_counts(
+    reader: ReadinessOutcomeStore, periods: Sequence[Period], *, state: ReadinessState
+) -> LedgerReadinessCounts | None:
+    """Return the readiness counts of ``periods`` from their kept outcomes, running no check.
+
+    ``None``, logged, when any period's kept outcome is missing or not current
+    for ``state``; the caller then runs the check, so a stale count is never
+    served.
+    """
+    from .preflight import LedgerPreflightIssueReason
+
+    tokens = {period_token(period): period for period in periods}
+    stored = reader.stored(tokens)
+    for token, period in tokens.items():
+        if not kept_outcome_is_current(reader, period, stored.get(token), state=state):
+            _LOG.info("ledger readiness counts checked live: a kept outcome is not current period=%s", token)
+            return None
+    issues = 0
+    to_fix: set[str] = set()
+    for token in tokens:
+        codes = reader.issue_codes(token)
+        issues += len(codes)
+        to_fix.update(
+            code.anchor
+            for code in codes
+            if code.reason != LedgerPreflightIssueReason.MISSING_BUSINESS_CLASSIFICATION.value
+            and code.anchor != PERIOD_ISSUE_ANCHOR
+        )
+    return LedgerReadinessCounts(
+        checked=sum(stored[token].checked_count for token in tokens), issues=issues, to_fix=len(to_fix)
+    )
+
+
 __all__ = [
     "LedgerEntryCounts",
+    "LedgerReadinessCounts",
     "TransactionStateTallyReader",
     "ledger_entry_counts",
     "ledger_state_tally",
     "read_ledger_entry_counts",
+    "read_ledger_readiness_counts",
 ]

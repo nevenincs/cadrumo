@@ -70,6 +70,7 @@ def compose_ledger_action_ports(
     from ..adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
     from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+    from ..adapters.persistence.profile.ledger_readiness import LedgerReadinessStore
     from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
     from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
     from ..adapters.persistence.profile.usage_ratios import load_usage_ratios
@@ -94,6 +95,7 @@ def compose_ledger_action_ports(
         return load_usage_ratios(bucket_id=bucket_id, operation=operation)
 
     transaction_repository = TransactionCatalogueRepository(bucket_id=bucket_id)
+    invoice_repository = InvoiceCatalogueRepository(bucket_id=bucket_id)
 
     def load_profile_facts() -> Mapping[str, str] | None:
         from .adapter_composition_ports import build_pinned_profile_read_ports
@@ -105,7 +107,7 @@ def compose_ledger_action_ports(
         operation=operation,
         transaction_repository=transaction_repository,
         bucket_event_repository=BucketEventHistoryRepository(objects=objects),
-        invoice_repository=InvoiceCatalogueRepository(bucket_id=bucket_id),
+        invoice_repository=invoice_repository,
         attachment_store=AttachmentStore(objects=objects, bucket_id=bucket_id),
         usage_ratio_profile=load_pinned_usage_ratios(bucket_id=bucket_id, operation=operation),
         usage_ratio_profile_loader=load_pinned_usage_ratios,
@@ -115,6 +117,11 @@ def compose_ledger_action_ports(
         fully_validated_transaction_reader=transaction_repository,
         state_tally_reader=transaction_repository,
         month_totals_reader=transaction_repository,
+        readiness_store=LedgerReadinessStore(
+            objects,
+            bucket_id,
+            layouts_ready=(transaction_repository.require_row_layout, invoice_repository.require_row_layout),
+        ),
         rental_profile_facts=load_profile_facts,
         activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
     )

@@ -325,6 +325,9 @@ def reset_secure_object_store(repository: SecureObjectRepository) -> None:
             "ledger_transaction_day_count",
             "ledger_transaction_lineage",
             "ledger_transaction_tally",
+            "ledger_readiness_period",
+            "ledger_readiness_issue",
+            "ledger_change",
             "invoice_index",
             "secure_object_route",
         ):

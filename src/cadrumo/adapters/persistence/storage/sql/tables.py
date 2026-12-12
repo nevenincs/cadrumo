@@ -285,6 +285,90 @@ Columns:
 - ``direction``: The transaction's direction token.
 """
 
+ledger_readiness_period_table = Table(
+    "ledger_readiness_period",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("period", String(16), nullable=False),
+    Column("inputs", String(64), nullable=False),
+    Column("ledger_generation", Integer, nullable=False),
+    Column("checked_count", Integer, nullable=False),
+    UniqueConstraint("bucket_id", "period", name="uq_ledger_readiness_period_identity"),
+)
+"""What one period's stored readiness check was computed from, one row per checked period.
+
+A period's readiness outcome is kept so a summary can count it without
+running the check. This row says what it was computed from: ``inputs`` is a
+digest naming the authority generation, the invoice and usage-ratio store
+revisions, the profile record and the served language; ``ledger_generation``
+is the transaction store's change counter at the time. It holds no amount,
+text or identifier beyond the period token.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``period``: The checked period's token, such as ``2030-1T``.
+- ``inputs``: Digest of the non-ledger inputs the check read.
+- ``ledger_generation``: The transaction store's change counter the check read at.
+- ``checked_count``: How many movements the check inspected.
+"""
+
+ledger_readiness_issue_table = Table(
+    "ledger_readiness_issue",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("period", String(16), nullable=False),
+    Column("ordinal", Integer, nullable=False),
+    Column("anchor", String(64), nullable=False),
+    Column("reason", String(64), nullable=False),
+    Column("invoice_id", String(64), nullable=True),
+    UniqueConstraint("bucket_id", "period", "ordinal", name="uq_ledger_readiness_issue_identity"),
+    Index("ix_ledger_readiness_issue_bucket_period", "bucket_id", "period"),
+)
+"""The issues one period's stored readiness check found, as their codes, one row per issue.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``period``: The checked period's token.
+- ``ordinal``: The issue's place in the check's report.
+- ``anchor``: The transaction id the issue is attached to, or the period anchor.
+- ``reason``: The issue's reason token.
+- ``invoice_id``: The invoice an invoice-side issue is about, if any.
+"""
+
+ledger_change_table = Table(
+    "ledger_change",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("ledger_generation", Integer, nullable=False),
+    Column("increments", Integer, nullable=False),
+    Column("months", Text, nullable=True),
+    Index("ix_ledger_change_generation", "ledger_generation"),
+)
+"""Which filing months each write of the transaction store touched, written in the write's own transaction.
+
+A stored readiness outcome stays current through a write that touched none of
+its period's months and no invoice-linked movement. Each write records here
+the store's change counter after it, how many steps of the counter it took,
+and the months it touched, or no months when it may reach any period. A
+counter step this table does not account for makes every stored outcome
+stale.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``ledger_generation``: The transaction store's change counter after the write.
+- ``increments``: How many counter steps the write took.
+- ``months``: The touched filing months (``yyyy-mm``, comma-separated), or ``NULL`` for every period.
+"""
+
 ledger_transaction_day_count_table = Table(
     "ledger_transaction_day_count",
     metadata,

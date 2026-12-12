@@ -55,12 +55,17 @@ def held_object_key(bucket_id: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class MonthEntry:
-    """What one row adds to its month: gross EUR income and expense, an unconverted flag, its fingerprint."""
+    """What one row adds to its month: gross EUR income and expense, an unconverted flag, its fingerprint.
+
+    ``linked`` records that the row names an invoice, so a write replacing it
+    knows the invoice side of other periods may move with it.
+    """
 
     income: Decimal
     expense: Decimal
     unconverted: bool
     fingerprint: str
+    linked: bool
 
 
 def month_entry(transaction: Transaction) -> MonthEntry:
@@ -71,7 +76,17 @@ def month_entry(transaction: Transaction) -> MonthEntry:
         expense=contribution.expense,
         unconverted=contribution.unconverted,
         fingerprint=row_fingerprint(transaction, field_set_version=CURRENT_FINGERPRINT_FIELD_SET_VERSION),
+        linked=transaction.invoice_id is not None,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class MonthDelta:
+    """The month writes of one batch, the filing months it touches, and whether a row it replaces named an invoice."""
+
+    writes: tuple[SecureObjectWrite, ...]
+    months: frozenset[str]
+    linked: bool
 
 
 def _encode_month(bucket_id: str, month: str, entries: Mapping[str, MonthEntry]) -> bytes:
@@ -85,7 +100,13 @@ def _encode_month(bucket_id: str, month: str, entries: Mapping[str, MonthEntry])
             "expense": str(sum((entry.expense for entry in entries.values()), _ZERO)),
             "unconverted": sum(int(entry.unconverted) for entry in entries.values()),
             "entries": {
-                transaction_id: [str(entry.income), str(entry.expense), int(entry.unconverted), entry.fingerprint]
+                transaction_id: [
+                    str(entry.income),
+                    str(entry.expense),
+                    int(entry.unconverted),
+                    entry.fingerprint,
+                    int(entry.linked),
+                ]
                 for transaction_id, entry in sorted(entries.items())
             },
         },
@@ -114,15 +135,17 @@ def _decode_month(payload: bytes, *, bucket_id: str, month: str) -> dict[str, Mo
         raise _malformed()
     entries: dict[str, MonthEntry] = {}
     for transaction_id, raw in document["entries"].items():
-        if not isinstance(raw, list) or len(raw) != 4:
+        if not isinstance(raw, list) or len(raw) != 5:
             raise _malformed()
-        income, expense, unconverted, fingerprint = raw
+        income, expense, unconverted, fingerprint, linked = raw
         if not (isinstance(income, str) and isinstance(expense, str) and unconverted in (0, 1)):
             raise _malformed()
-        if not isinstance(fingerprint, str):
+        if not isinstance(fingerprint, str) or linked not in (0, 1):
             raise _malformed()
         try:
-            entries[transaction_id] = MonthEntry(Decimal(income), Decimal(expense), bool(unconverted), fingerprint)
+            entries[transaction_id] = MonthEntry(
+                Decimal(income), Decimal(expense), bool(unconverted), fingerprint, bool(linked)
+            )
         except InvalidOperation as exc:
             raise _malformed() from exc
     return entries
@@ -227,7 +250,7 @@ class LedgerMonthTotalsStore:
         written: Sequence[Transaction],
         removed: Iterable[str],
         written_at: datetime,
-    ) -> tuple[SecureObjectWrite, ...]:
+    ) -> MonthDelta:
         """Return the month writes that move ``written`` rows in and ``removed`` ids out.
 
         ``filed_months`` names the month each already-stored row of ``written``
@@ -244,14 +267,16 @@ class LedgerMonthTotalsStore:
             )
         touched = sorted({*(filed_months[i] for i in leaving if i in filed_months), *arriving})
         if not touched:
-            return ()
+            return MonthDelta((), frozenset(), linked=False)
         stored = self._months(touched)
         writes: list[SecureObjectWrite] = []
+        linked = any(entry.linked for entries in arriving.values() for entry in entries.values())
         for month in touched:
             before = stored.get(month)
             entries = {} if before is None else dict(before.entries)
             for transaction_id in leaving:
-                entries.pop(transaction_id, None)
+                left = entries.pop(transaction_id, None)
+                linked = linked or (left is not None and left.linked)
             entries.update(arriving.get(month, {}))
             writes.append(
                 self._month_write(
@@ -261,7 +286,7 @@ class LedgerMonthTotalsStore:
                     expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID if before is None else before.revision_id,
                 )
             )
-        return tuple(writes)
+        return MonthDelta(tuple(writes), frozenset(touched), linked=linked)
 
     def rebuild_writes(
         self, transactions: Iterable[Transaction], *, written_at: datetime
@@ -376,6 +401,7 @@ class LedgerMonthTotalsStore:
 
 __all__ = [
     "LedgerMonthTotalsStore",
+    "MonthDelta",
     "MonthEntry",
     "held_object_key",
     "month_entry",

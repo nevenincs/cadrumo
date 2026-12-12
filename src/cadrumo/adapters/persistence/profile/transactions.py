@@ -58,7 +58,8 @@ from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.secure_objects import SecureObjectMigrationTarget
 from ..storage.sql.tables import ledger_transaction_index_table, secure_objects_table
 from .bienes_inversion import BienesInversionIvaRegisterRepository
-from .ledger_month_totals import LedgerMonthTotalsStore, month_of
+from .ledger_month_totals import LedgerMonthTotalsStore, MonthDelta, month_of
+from .ledger_readiness import record_ledger_change
 from .store_upgrade import ProfileStoreNeedsUpgradeError
 from .transaction_authority_validation import validate_iva_authority_migration
 from .transaction_date_projection import (
@@ -226,7 +227,7 @@ class TransactionCatalogueRepository:
 
     def exists(self) -> bool:
         """Return whether this bucket holds any persisted transactions."""
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return bucket_holds_transactions(session, self._bucket_id)
 
@@ -273,7 +274,7 @@ class TransactionCatalogueRepository:
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 
         for _attempt in range(3):
-            self._require_row_layout()
+            self.require_row_layout()
             before = self.load_revision()
             catalogue = self.load()
             if before == self.load_revision():
@@ -596,7 +597,7 @@ class TransactionCatalogueRepository:
         The probe reads the keyed provider-id digest and decrypts only the rows
         it names; the decrypted row's own provider id decides the match.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             candidate_ids = transaction_ids_for_provider_id(session, self._bucket_id, provider_transaction_id)
         for transaction in self._load_transactions_by_ids(candidate_ids, read_context="provider id read"):
@@ -761,7 +762,7 @@ class TransactionCatalogueRepository:
 
     def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored transaction ids that start with ``prefix``, read from the id index."""
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_ids_with_prefix(session, self._bucket_id, prefix)
 
@@ -820,7 +821,7 @@ class TransactionCatalogueRepository:
 
     def _require_lookups_built(self, built: str) -> None:
         """Refuse a bucket holding rows written before rows carried the lookup ``built`` records."""
-        self._require_row_layout()
+        self.require_row_layout()
         if not self._objects.routed_values(_NAMESPACE, built):
             with self._objects.guarded_session_scope() as session:
                 if bucket_holds_transactions(session, self._bucket_id):
@@ -832,7 +833,7 @@ class TransactionCatalogueRepository:
         Answered from the lineage table. A bucket whose rows were written
         before that table existed has them read into it once, here.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             built = lineage_index_built(session, self._bucket_id)
             if not built and bucket_holds_transactions(session, self._bucket_id):
@@ -1052,7 +1053,7 @@ class TransactionCatalogueRepository:
             The :class:`TransactionCatalogue` containing only transactions
             whose filing date falls within ``[start, end]``.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             candidate_ids = indexed_ids_in_filing_window(session, self._bucket_id, start, end)
         transactions = self._load_transactions_by_ids(candidate_ids, read_context="date-range read")
@@ -1076,7 +1077,7 @@ class TransactionCatalogueRepository:
         caller reads the catalogue instead of serving a page the index
         misplaced.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             selected, total = filing_date_page(
                 session, self._bucket_id, start, end, descending=descending, after=after, limit=limit
@@ -1118,7 +1119,7 @@ class TransactionCatalogueRepository:
             ProfileStoreNeedsUpgradeError: The bucket's rows have not been read into the facet rows.
             ValueError: Neither a facet nor ``among`` narrows the page.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             if (
                 facets
@@ -1262,7 +1263,7 @@ class TransactionCatalogueRepository:
         stored row (a store not yet upgraded), so the caller counts decoded
         rows instead of a short tally.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             if not bucket_holds_transactions(session, self._bucket_id):
                 return tally_counts(session, self._bucket_id)
@@ -1298,7 +1299,7 @@ class TransactionCatalogueRepository:
         Returns:
             The :class:`~domain.transactions.date_partition.LedgerDatePartition` for ``[start, end]``.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         return self._partition_from_complete_index(start, end)
 
     def _load_transactions_by_ids(self, transaction_ids: Iterable[str], *, read_context: str) -> list[Transaction]:
@@ -1560,7 +1561,7 @@ class TransactionCatalogueRepository:
 
     def _load_index_ids(self) -> set[str]:
         """Return the transaction ids this bucket holds."""
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_transaction_ids(session, self._bucket_id)
 
@@ -1592,18 +1593,18 @@ class TransactionCatalogueRepository:
         self._seen_unindexed = not indexed
         self._row_layout_ready = True
 
-    def _month_writes(
-        self, written: Sequence[Transaction], removed: Iterable[str] = ()
-    ) -> tuple[SecureObjectWrite, ...]:
+    def _month_writes(self, written: Sequence[Transaction], removed: Iterable[str] = ()) -> MonthDelta | None:
         """Return the month-object writes that keep the encrypted month totals in step with a batch.
 
         A bucket whose month objects do not hold every stored row gets none:
         its readers decrypt the rows until an upgrade rebuilds the objects. A
         bucket without rows starts them, so a new ledger never needs that.
+        ``None`` when the months the batch touches cannot be told, which a
+        change record then names as every period.
         """
         removed_ids = tuple(removed)
         if not written and not removed_ids:
-            return ()
+            return MonthDelta((), frozenset(), linked=False)
         written_at = now()
         if self._month_totals.is_held():
             with self._objects.guarded_session_scope() as session:
@@ -1618,7 +1619,13 @@ class TransactionCatalogueRepository:
             )
         with self._objects.guarded_session_scope() as session:
             empty = not bucket_holds_transactions(session, self._bucket_id)
-        return self._month_totals.rebuild_writes(written, written_at=written_at) if empty else ()
+        if not empty:
+            return None
+        return MonthDelta(
+            self._month_totals.rebuild_writes(written, written_at=written_at),
+            frozenset(month_of(transaction_filing_date(row)) for row in written),
+            linked=any(row.invoice_id is not None for row in written),
+        )
 
     def _apply_keeping_month_totals(
         self,
@@ -1627,6 +1634,7 @@ class TransactionCatalogueRepository:
         *,
         written: Sequence[Transaction] = (),
         removed: Iterable[str] = (),
+        update_routing: Callable[[Connection], None] | None = None,
         **batch: Any,
     ) -> None:
         """Commit ``writes`` with the month-object writes that keep the totals in step, in one batch.
@@ -1640,10 +1648,28 @@ class TransactionCatalogueRepository:
         from ..storage.errors import SecureObjectRevisionConflictError
 
         removed_ids = tuple(removed)
+        touched_ids = (*(row.transaction_id for row in written), *removed_ids)
+        steps = int(any(write.namespace == _NAMESPACE for write in writes)) + int(
+            any(deletion.namespace == _NAMESPACE for deletion in deletions)
+        )
+        routing = update_routing
         for attempt in range(_MONTH_TOTALS_ATTEMPTS):
-            months = self._month_writes(written, removed_ids)
+            delta = self._month_writes(written, removed_ids)
+            months = () if delta is None else delta.writes
+
+            def record(session: Connection, delta: MonthDelta | None = delta) -> None:
+                if routing is not None:
+                    routing(session)
+                if steps:
+                    record_ledger_change(session, self._bucket_id, delta, touched_ids, steps=steps)
+
             try:
-                self._objects.apply_batch((*writes, *months), tuple(deletions), **batch)
+                self._objects.apply_batch(
+                    (*writes, *months),
+                    tuple(deletions),
+                    update_routing=record if routing is not None or steps else None,
+                    **batch,
+                )
             except SecureObjectRevisionConflictError:
                 if attempt + 1 == _MONTH_TOTALS_ATTEMPTS or not self._months_moved(months):
                     raise
@@ -1700,7 +1726,7 @@ class TransactionCatalogueRepository:
         ledger. ``None`` when the month objects do not hold exactly the rows the
         index files in those months, so the caller reads the rows instead.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         if not self._month_totals.is_held():
             return None
         with self._objects.guarded_session_scope() as session:
@@ -1812,7 +1838,7 @@ class TransactionCatalogueRepository:
             )
         self._mark_row_lookups_built(session)
 
-    def _require_row_layout(self) -> None:
+    def require_row_layout(self) -> None:
         """Refuse a bucket whose stored rows await adoption; a read never adopts them itself."""
         if self._row_layout_ready or self._row_layout_required:
             return

@@ -532,7 +532,9 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             if ledger_ports is None or capture.ledger_sources is None
             else _timed(
                 "ledger_readiness",
-                lambda: self._read_ledger_to_fix(capture.ledger_sources, ports=ledger_ports),
+                lambda: self._read_ledger_to_fix(
+                    capture.ledger_sources, ports=ledger_ports, sources_revision=capture.ledger_revision
+                ),
             )
         )
         modelo = _timed(
@@ -617,7 +619,10 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         ledger_to_fix = (
             None
             if ledger_ports is None or sources is None
-            else _timed("ledger_readiness", lambda: self._read_ledger_to_fix(sources, ports=ledger_ports))
+            else _timed(
+                "ledger_readiness",
+                lambda: self._read_ledger_to_fix(sources, ports=ledger_ports, sources_revision=capture.ledger_revision),
+            )
         )
         account_session = _timed("account_session", account_session_reader)
         if not self._capture_is_unchanged(
@@ -945,9 +950,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         if memory is not None and isinstance(invoices, RevisionedInvoiceCatalogue):
             # The refresh runs in this read's context, so it reads the same profile's settings and storage.
             context = copy_context()
-            memory.keep_payer_fact_refresh(
-                lambda: context.run(self._refresh_payer_fact_answers, store, invoices, memory)
-            )
+            memory.keep_payer_fact_refresh(lambda: context.run(self._refresh_after_write, store, invoices, memory))
         current = _timed(
             "payer_fact_answers",
             lambda: current_payer_fact_answers(
@@ -957,6 +960,46 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         if current is None and memory is not None:
             memory.refresh_payer_facts()
         return current
+
+    def _refresh_after_write(
+        self, store: PayerFactAnswerStore, invoices: RevisionedInvoiceCatalogue, memory: WorkbenchCaptureMemory
+    ) -> None:
+        """Bring the stored payer-fact answers and the kept ledger readiness outcomes up to date after a write."""
+        self._refresh_payer_fact_answers(store, invoices, memory)
+        self._refresh_kept_readiness(memory)
+
+    def _refresh_kept_readiness(self, memory: WorkbenchCaptureMemory) -> None:
+        """Check again the kept readiness periods a write reached, deferring to the requests being served."""
+        from ..domain.calculations.registry.governed_fact_scope import validating_governed_facts
+        from .ledger.preflight import preflight_ledger_tax_readiness
+        from .ledger.readiness_outcomes import refresh_kept_readiness
+
+        ports = self.ledger_action_ports
+        if ports is None or ports.readiness_store is None:
+            return
+
+        def going_on() -> bool:
+            return memory.yield_to_requests(unless=lambda: False, quiet_for=_PAYER_FACT_REFRESH_QUIET_SECONDS)
+
+        try:
+            with validating_governed_facts(self.operation):
+                refresh_kept_readiness(
+                    ports.readiness_store,
+                    bucket_id=self.profile_id,
+                    operation=self.operation,
+                    check=lambda period: preflight_ledger_tax_readiness(
+                        bucket_id=self.profile_id,
+                        period=period,
+                        transaction_repository=ports.transaction_repository,
+                        usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+                        invoice_reader=ports.invoice_repository,
+                        operation=self.operation,
+                    ),
+                    going_on=going_on,
+                )
+        except Exception as error:
+            # The next readiness read checks its period itself and reports any failure there.
+            diagnostic_event(_LOGGER, "ledger_readiness_refresh_failed", fields=diagnostic_error_fields(error))
 
     def _refresh_payer_fact_answers(
         self, store: PayerFactAnswerStore, invoices: RevisionedInvoiceCatalogue, memory: WorkbenchCaptureMemory
@@ -1240,6 +1283,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
         *,
         ports: LedgerActionPorts,
+        sources_revision: tuple[str, str] | None,
     ) -> int | None:
         """Count the movements the ledger's readiness check finds something to fix in, or ``None`` when it cannot.
 
@@ -1252,7 +1296,11 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
 
         try:
             return ledger_movements_to_fix(
-                bucket_id=self.profile_id, ports=ports, catalogue=sources[0], invoices=sources[1]
+                bucket_id=self.profile_id,
+                ports=ports,
+                catalogue=sources[0],
+                invoices=sources[1],
+                sources_revision=sources_revision,
             )
         except InternalInvariantError:
             raise

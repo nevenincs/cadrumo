@@ -18,6 +18,8 @@ from ...core.period import Period
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import TransactionLifecycleState
 from .preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
+from .readiness_outcomes import keep_readiness_report, readiness_state
+from .state_counts import read_ledger_readiness_counts
 
 if TYPE_CHECKING:
     from ...domain.invoices.catalogue import InvoiceCatalogue
@@ -43,6 +45,7 @@ def ledger_movements_to_fix(
     ports: LedgerActionPorts,
     catalogue: TransactionCatalogue,
     invoices: InvoiceCatalogue,
+    sources_revision: tuple[str, str] | None = None,
 ) -> int:
     """Count the active movements the readiness check finds something to fix in, over every year held.
 
@@ -54,6 +57,10 @@ def ledger_movements_to_fix(
     classification is not counted here: the ledger counts those movements as
     still to classify. A check that cannot run raises; it is never read as
     nothing to fix.
+
+    Kept outcomes current for every year answer without a check. Otherwise
+    each year is checked, and kept when ``sources_revision``, the ledger and
+    invoice store revisions the snapshot was decoded at, is the state now.
     """
     invoice_reader = _HeldInvoices(invoices)
     years = sorted(
@@ -63,17 +70,33 @@ def ledger_movements_to_fix(
             if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE
         }
     )
+    periods = tuple(Period.from_year_and_code(year, _ANNUAL_CODE) for year in years)
+    store = ports.readiness_store
+    keeping = None
+    if store is not None:
+        state = readiness_state(store, bucket_id=bucket_id, operation=ports.operation)
+        counts = read_ledger_readiness_counts(store, periods, state=state)
+        if counts is not None:
+            return counts.to_fix
+        # The snapshot's checks are kept only when the snapshot is the state
+        # they would be stamped with; one decoded earlier may be older.
+        if sources_revision is not None and sources_revision == store.sources_revision(
+            state.ledger_generation, state.revisions
+        ):
+            keeping = (store, state)
     to_fix: set[str] = set()
-    for year in years:
+    for period in periods:
         report = preflight_ledger_tax_readiness(
             bucket_id=bucket_id,
-            period=Period.from_year_and_code(year, _ANNUAL_CODE),
+            period=period,
             usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
             invoice_reader=invoice_reader,
             operation=ports.operation,
             transaction_repository=ports.transaction_repository,
             catalogue=catalogue,
         )
+        if keeping is not None:
+            keep_readiness_report(keeping[0], report, state=keeping[1])
         to_fix.update(
             issue.transaction_id
             for issue in report.issues

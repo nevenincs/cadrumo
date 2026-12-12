@@ -162,6 +162,7 @@ _EXPECTED_NAMESPACE_KEYS_IN_ORDER = (
     "transaction_participation_index",
     "ledger_month_totals",
     "payer_fact_answers",
+    "ledger_readiness_reports",
 )
 
 

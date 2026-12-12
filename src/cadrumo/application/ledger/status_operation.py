@@ -38,6 +38,7 @@ from .models import LedgerStatusReport
 from .preflight import LedgerPreflightReport, load_period_preflight_catalogue, preflight_ledger_tax_readiness
 from .preflight_operation import LedgerPreflightProjection
 from .read_access import resolve_ledger_request_read_access
+from .readiness_outcomes import flagged_transaction_ids, readiness_report
 from .readiness_query import LedgerReadinessIssueV1, ledger_readiness_issues
 from .stale_filing_query import LedgerStaleFilingV1, read_stale_ledger_filings
 from .state_counts import ledger_state_tally
@@ -219,32 +220,48 @@ class LedgerStatusExecutor:
             )
             money = read_month_totals(ports.month_totals_reader, period)
             ledger_fingerprints = money if period is None else read_month_totals(ports.month_totals_reader, None)
-            # A period decrypts only its own date partition: its preflight,
+            # A period decrypts at most its own date partition: its preflight,
             # readiness facts, counts and totals all inspect that one snapshot.
-            # Without a period the whole catalogue is the snapshot, unless the
-            # store's plain tally and encrypted month totals already answer it.
-            transactions = (
-                (
+            # A kept readiness report spares the partition when the plain tally
+            # and month totals answer the counts and money: only the movements
+            # its issues name are read, to explain them. Without a period the
+            # whole catalogue is the snapshot, unless the tally and month
+            # totals already answer it.
+            preflight: LedgerPreflightReport | None = None
+            if period is None:
+                transactions = (
                     TransactionCatalogue()
                     if tally is not None and money is not None
                     else ports.transaction_repository.load()
                 )
-                if period is None
-                else load_period_preflight_catalogue(ports.transaction_repository, period)
-            )
-            preflight = (
-                preflight_ledger_tax_readiness(
+            else:
+                partition: list[TransactionCatalogue] = []
+
+                def period_rows() -> TransactionCatalogue:
+                    if not partition:
+                        partition.append(load_period_preflight_catalogue(ports.transaction_repository, period))
+                    return partition[0]
+
+                preflight, kept = readiness_report(
+                    ports.readiness_store,
+                    period,
                     bucket_id=bucket_id,
-                    period=period,
-                    transaction_repository=ports.transaction_repository,
-                    usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
-                    invoice_reader=ports.invoice_repository,
                     operation=operation,
-                    catalogue=transactions,
+                    check=lambda: preflight_ledger_tax_readiness(
+                        bucket_id=bucket_id,
+                        period=period,
+                        transaction_repository=ports.transaction_repository,
+                        usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+                        invoice_reader=ports.invoice_repository,
+                        operation=operation,
+                        catalogue=period_rows(),
+                    ),
                 )
-                if period is not None
-                else None
-            )
+                transactions = (
+                    ports.transaction_repository.load_by_ids(flagged_transaction_ids(preflight))
+                    if kept and tally is not None and money is not None
+                    else period_rows()
+                )
             # The counts come from the store's plain tally when it holds every
             # row; otherwise from the decoded snapshot, by the same rule.
             report = summarize_manual_transactions(

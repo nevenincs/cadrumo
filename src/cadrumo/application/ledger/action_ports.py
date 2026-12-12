@@ -24,6 +24,7 @@ from .protocols import (
     InvoiceCatalogueCoCommitWriterProtocol,
 )
 from .read_ports import FullyValidatedTransactionCatalogueReader, LedgerReadPorts
+from .readiness_outcomes import ReadinessOutcomeStore
 from .rental_link_admission import RentalProfileFactsLoader
 from .state_counts import TransactionStateTallyReader
 from .usage_ratio_repository import UsageRatioProfileLoader
@@ -53,6 +54,9 @@ class LedgerActionPorts(LedgerReadPorts):
     #: Reads each month's money totals and row fingerprints without decrypting a
     #: row. Without it, or while they are incomplete, both come from decoded rows.
     month_totals_reader: MonthTotalsReader | None = None
+    #: Keeps each checked period's readiness outcome, served while nothing it read
+    #: has moved. Without it every readiness read runs the check.
+    readiness_store: ReadinessOutcomeStore | None = None
     #: Reads the profile's facts to admit the lease or property a row names. A bundle
     #: without it admits no rental reference: every one is refused as unknown.
     rental_profile_facts: RentalProfileFactsLoader | None = None

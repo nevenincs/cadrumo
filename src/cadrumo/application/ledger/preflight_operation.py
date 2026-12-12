@@ -25,6 +25,7 @@ from .action_ports import LedgerActionPortsFactory
 from .check_operation import LedgerCheckIssueProjection
 from .preflight import LedgerPreflightReport, preflight_ledger_tax_readiness
 from .read_access import resolve_ledger_read_access
+from .readiness_outcomes import readiness_report
 
 LEDGER_PREFLIGHT_OPERATION_DEFINITION_ID = "ledger.preflight"
 
@@ -105,13 +106,20 @@ class LedgerPreflightExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            report = preflight_ledger_tax_readiness(
+            period = payload.period.to_period()
+            report, _kept = readiness_report(
+                ports.readiness_store,
+                period,
                 bucket_id=bucket_id,
-                period=payload.period.to_period(),
-                transaction_repository=ports.transaction_repository,
-                usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
-                invoice_reader=ports.invoice_repository,
                 operation=operation,
+                check=lambda: preflight_ledger_tax_readiness(
+                    bucket_id=bucket_id,
+                    period=period,
+                    transaction_repository=ports.transaction_repository,
+                    usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+                    invoice_reader=ports.invoice_repository,
+                    operation=operation,
+                ),
             )
             if report.bucket_id != bucket_id or report.period != payload.period.to_period():
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

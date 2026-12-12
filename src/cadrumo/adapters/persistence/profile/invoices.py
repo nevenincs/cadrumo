@@ -83,7 +83,7 @@ def invoice_object_key(invoice_id: str) -> str:
     return f"invoice:{invoice_id}"
 
 
-def _citing_route(transaction_id: str) -> str:
+def invoice_citing_lookup(transaction_id: str) -> str:
     """Return the lookup text an invoice citing ``transaction_id`` is found by."""
     return f"invoice-citing:{transaction_id}"
 
@@ -102,7 +102,7 @@ def _routes_of(invoice: Invoice) -> tuple[SecureObjectRoute, ...]:
     return (
         SecureObjectRoute(lookup_key=_number_route(invoice.invoice_number), value=invoice.invoice_id),
         *(
-            SecureObjectRoute(lookup_key=_citing_route(transaction_id), value=invoice.invoice_id)
+            SecureObjectRoute(lookup_key=invoice_citing_lookup(transaction_id), value=invoice.invoice_id)
             for transaction_id in dict.fromkeys(invoice.linked_transaction_ids)
         ),
     )
@@ -219,7 +219,7 @@ class InvoiceCatalogueRepository:
 
     def exists(self) -> bool:
         """Return whether the store holds any invoice."""
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return store_holds_invoices(session)
 
@@ -332,7 +332,7 @@ class InvoiceCatalogueRepository:
         over the rows it reads, which are only the ones named. An id the store
         does not hold is absent from the result.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         return self._authenticated(tuple(dict.fromkeys(invoice_ids)), named_by_index=False)
 
     def invoice_page(
@@ -347,7 +347,7 @@ class InvoiceCatalogueRepository:
 
         ``issued_from`` and ``issued_to`` keep the invoices issued on those days and between them.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return invoice_id_page(session, limit=limit, after=after, issued_from=issued_from, issued_to=issued_to)
 
@@ -384,7 +384,7 @@ class InvoiceCatalogueRepository:
         Each returned invoice is validated in full. An id the store does not
         hold is simply absent from the result.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         named = sorted(set(invoice_ids))
         rows = self._stored_rows(named)
         catalogue = _catalogue_of({key: rows[key][0] for key in named if key in rows})
@@ -397,8 +397,8 @@ class InvoiceCatalogueRepository:
         Every id is answered by one keyed read per key slice, whatever the
         catalogue holds; a movement no invoice cites has an empty entry.
         """
-        self._require_row_layout()
-        lookups = {_citing_route(transaction_id): transaction_id for transaction_id in transaction_ids}
+        self.require_row_layout()
+        lookups = {invoice_citing_lookup(transaction_id): transaction_id for transaction_id in transaction_ids}
         found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
         return {transaction_id: found[lookup] for lookup, transaction_id in lookups.items()}
 
@@ -412,7 +412,7 @@ class InvoiceCatalogueRepository:
             ProfileStoreNeedsUpgradeError: Invoices stored before the number
                 lookup have not been given theirs.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         lookups = {_number_route(number): number for number in invoice_numbers}
         found = self._objects.routed_values_many(_NAMESPACE, (_NUMBERS_BUILT_LOOKUP, *lookups))
         if not found[_NUMBERS_BUILT_LOOKUP]:
@@ -421,7 +421,7 @@ class InvoiceCatalogueRepository:
 
     def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored invoice ids starting with ``prefix``, by index."""
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_invoice_ids_with_prefix(session, prefix)
 
@@ -499,7 +499,7 @@ class InvoiceCatalogueRepository:
         One indexed read of the namespace's write counter, whatever the number
         of invoices stored.
         """
-        self._require_row_layout()
+        self.require_row_layout()
         return self._objects.namespace_revision(_NAMESPACE)
 
     def revision_assertions(self, *, expected_revision_id: str) -> tuple[SecureObjectRevisionAssertion, ...]:
@@ -693,7 +693,7 @@ class InvoiceCatalogueRepository:
 
     def _stored_invoice_ids(self) -> tuple[str, ...]:
         """Return every stored invoice id, in the order the invoices were added."""
-        self._require_row_layout()
+        self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_invoice_ids(session)
 
@@ -784,7 +784,7 @@ class InvoiceCatalogueRepository:
         self._objects.rebuild_routing(_NAMESPACE, write_lookups)
         _log.info("stored invoices given their number lookups entries=%d", len(invoices))
 
-    def _require_row_layout(self) -> None:
+    def require_row_layout(self) -> None:
         """Refuse a store whose invoices await adoption; a read never adopts them itself."""
         if self._row_layout_ready:
             return
@@ -952,6 +952,7 @@ def _row_deletion(invoice_id: str, *, expected_revision_id: str | None) -> Secur
 __all__ = [
     "InvoiceCatalogueRepository",
     "InvoiceRowBatch",
+    "invoice_citing_lookup",
     "invoice_namespace_object_key",
     "invoice_object_key",
 ]

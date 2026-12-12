@@ -1292,6 +1292,18 @@ PAYER_FACT_ANSWERS_NAMESPACE = SecureObjectNamespaceDefinition(
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.DERIVED_REBUILDABLE,
 )
+LEDGER_READINESS_REPORT_NAMESPACE = SecureObjectNamespaceDefinition(
+    key="ledger_readiness_reports",
+    namespace="cadrumo.application.ledger.readiness_reports",
+    owner="cadrumo.application.ledger",
+    sensitivity=SensitivityClass.FINANCIAL,
+    schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
+    # One object per checked period holding the readiness report the check
+    # served, written with the plain codes of its issues.
+    object_key_grammar="ledger-readiness:{bucket_id}:{period}",
+    scope=StorageNamespaceScope.BUCKET_LOCAL,
+    custody_disposition=StorageCustodyDisposition.DERIVED_REBUILDABLE,
+)
 DOMAIN_NAMESPACE_DEFINITIONS = (
     BUCKET_EVENT_HISTORY_NAMESPACE,
     SUBMISSION_RECORDS_NAMESPACE,
@@ -1308,6 +1320,7 @@ DOMAIN_NAMESPACE_DEFINITIONS = (
     TRANSACTION_PARTICIPATION_INDEX_NAMESPACE,
     LEDGER_MONTH_TOTALS_NAMESPACE,
     PAYER_FACT_ANSWERS_NAMESPACE,
+    LEDGER_READINESS_REPORT_NAMESPACE,
 )
 #: Namespaces whose rows are readable only together. The calculation-revision
 #: catalogue refers to rendering-snapshot rows by digest and refuses to load

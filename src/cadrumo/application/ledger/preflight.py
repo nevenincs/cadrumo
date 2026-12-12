@@ -221,7 +221,7 @@ _DERIVED_MODIFICATION_LOCALE_KEY: Final[str] = "application.modelo.errors.ledger
 _DERIVED_RECARGO_LOCALE_KEY: Final[str] = "application.modelo.errors.ledger_preflight_derived_recargo"
 
 
-def _served_language() -> OutputLanguage:
+def served_preflight_language() -> OutputLanguage:
     """The language the person reads the preflight in."""
     return OutputLanguage(normalise_supported_language(output_language()) or OutputLanguage.EN.value)
 
@@ -270,12 +270,12 @@ def _words(sentence: str, **values: object) -> str:
         raise InternalInvariantError(
             "ledger preflight serves a sentence outside its vocabulary", context={"sentence": sentence}
         )
-    return tr(f"{_DETAIL_LOCALE_ROOT}.{sentence}", locale=_served_language().value, **values)
+    return tr(f"{_DETAIL_LOCALE_ROOT}.{sentence}", locale=served_preflight_language().value, **values)
 
 
 def _refusal_words(refusal: str) -> str:
     """The clause naming why a rectificativa's modification or period cannot be placed."""
-    return tr(f"{_DETAIL_LOCALE_ROOT}.refusal.{refusal}", locale=_served_language().value)
+    return tr(f"{_DETAIL_LOCALE_ROOT}.refusal.{refusal}", locale=served_preflight_language().value)
 
 
 class LedgerPreflightIssue(BaseModel):
@@ -393,7 +393,7 @@ def preflight_ledger_tax_readiness(
     invoices = tuple(invoice_reader.load())
     # The profile is decrypted at most once and handed to every check that reads it.
     profile_record = (
-        _bucket_profile_record(bucket_id, operation=operation)
+        bucket_profile_record(bucket_id, operation=operation)
         if invoices
         or _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions)
         or _catalogue_has_issued_rows(transactions)
@@ -608,7 +608,7 @@ def _invoice_issue_words(
     modification: RectificationModification | None,
 ) -> str:
     """The served sentence of an invoice-side issue, with the fields it lacks and the modification it derives."""
-    language = _served_language()
+    language = served_preflight_language()
     sentence = _words(reason.value, number=invoice.invoice_number if invoice is not None else "")
     clauses: list[str] = []
     if modification is not None:
@@ -727,7 +727,7 @@ def _period_transactions(*, period: Period, transactions: TransactionCatalogue) 
     )
 
 
-def _bucket_profile_record(bucket_id: str, *, operation: PinnedAuthorityOperation) -> UserProfileRecord | None:
+def bucket_profile_record(bucket_id: str, *, operation: PinnedAuthorityOperation) -> UserProfileRecord | None:
     """Decrypt the bucket's own profile record, or return ``None`` when it has none."""
     from ...domain.user_profile.errors import ProfileNotFoundError
     from ..user_profile.profile_record_repository import ProfileRecordRepository
@@ -793,7 +793,7 @@ def _censo_ratio_mismatch_detail(
         # Without the censo's dwelling facts nothing can confirm the stored share; with them it disagrees.
         if resolved_raw is None or not exc.disagreements:
             return _words("censo_ratio_unapplied")
-        language = _served_language()
+        language = served_preflight_language()
         shares = "; ".join(
             _words(
                 "censo_ratio_share",
@@ -1451,7 +1451,9 @@ __all__ = [
     "LedgerPreflightIssue",
     "LedgerPreflightIssueReason",
     "LedgerPreflightReport",
+    "bucket_profile_record",
     "load_period_preflight_catalogue",
     "preflight_ledger_tax_readiness",
     "preflight_transaction_catalogue",
+    "served_preflight_language",
 ]
