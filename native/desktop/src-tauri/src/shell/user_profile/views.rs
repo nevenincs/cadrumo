@@ -61,21 +61,15 @@ struct Projection {
 #[serde(transparent)]
 pub struct FilingCalendar(Value);
 
-// Only what the host checks before passing Home on: whose generation it is
-// and that its `home` state is a state. The rest of the generation, which
-// carries the declarations, ledger, AEAT sync and search states, is read
-// into this and dropped; the window is never sent it.
+// Only what the host checks before passing Home on: whose Home it is and
+// that its `home` state is a state.
 #[derive(Deserialize)]
-struct GenerationRead {
+struct HomeRead {
     profile_id: String,
-    generation: HomeGeneration,
-}
-#[derive(Deserialize)]
-struct HomeGeneration {
     home: Value,
 }
 
-/// The `home` state of the product's `workbench.generation` read, unchanged:
+/// The `home` state of the product's `workbench.home` read, unchanged:
 /// its availability, observed time, refusal and Home projection.
 #[derive(Debug, Serialize)]
 #[serde(transparent)]
@@ -213,24 +207,23 @@ fn without_event_sources(mut calendar: Value) -> Value {
     calendar
 }
 
-/// The registered read Home comes from. It serves the whole workbench
-/// generation; only its `home` state is passed on.
-pub(super) const HOME_DEFINITION: &str = "workbench.generation";
+/// The registered read Home comes from: the Home state alone, so Home never
+/// waits on what the other views show.
+pub(super) const HOME_DEFINITION: &str = "workbench.home";
 
-/// The generation read, for the held profile and the language the window
+/// The Home read, for the held profile and the language the window
 /// shows its words in: nothing else is asked.
 fn home_request(profile: &str, language: &str) -> Value {
     json!({"profile_id":profile, "output_language":language})
 }
 
-/// Passes on only the `home` state of a generation read for `profile`. A
-/// generation naming another profile, or a `home` that is not a state with
-/// an availability, is refused rather than shown.
+/// Passes on only the `home` state of a Home read for `profile`. A read
+/// naming another profile, or a `home` that is not a state with an
+/// availability, is refused rather than shown.
 fn home_state(projection: Value, profile: &str) -> Result<HomeState> {
-    let read: GenerationRead = serde_json::from_value(projection).map_err(|_| protocol())?;
+    let read: HomeRead = serde_json::from_value(projection).map_err(|_| protocol())?;
     if read.profile_id != profile
         || read
-            .generation
             .home
             .get("availability")
             .and_then(Value::as_str)
@@ -238,7 +231,7 @@ fn home_state(projection: Value, profile: &str) -> Result<HomeState> {
     {
         return Err(protocol());
     }
-    Ok(HomeState(read.generation.home))
+    Ok(HomeState(read.home))
 }
 
 /// The registered read the bundled reference corpus is searched through.
@@ -509,8 +502,8 @@ impl ProfileHost {
         .await
         .unwrap_or_else(|_| Err(protocol()))
     }
-    /// Home for the signed-in profile: one `workbench.generation` read, of
-    /// which only its `home` state is returned. The read is local to the
+    /// Home for the signed-in profile: one `workbench.home` read, of which
+    /// only its `home` state is returned. The read is local to the
     /// profile and never reaches the tax agency.
     pub(super) async fn home(&self, language: String) -> Result<HomeState> {
         if !super::super::language::supported(&language) {
@@ -674,19 +667,16 @@ mod tests {
         assert_eq!(summary.captured_at, None);
     }
 
-    fn generation(profile: &str, home: Value) -> Value {
-        json!({"profile_id":profile,
-            "generation":{"contract_version":1, "assembled_at":"2026-10-20T09:00:00Z",
-                "home":home,
-                "ledger":{"availability":"available", "projection":{"bucket_id":profile}},
-                "declarations":{"availability":"available", "projection":{"bucket_id":profile}},
-                "aeat_sync":{"availability":"available", "projection":{"notifications":[{"titular_nif":"00000000T"}]}},
-                "search":{"availability":"available"}}})
+    /// A Home read as the product serves it, with a member the window is
+    /// never sent beside it.
+    fn home_read(profile: &str, home: Value) -> Value {
+        json!({"profile_id":profile, "home":home,
+            "aeat_sync":{"availability":"available", "projection":{"notifications":[{"titular_nif":"00000000T"}]}}})
     }
 
     #[test]
     fn home_asks_for_the_held_profile_and_the_language_and_nothing_else() {
-        assert_eq!(HOME_DEFINITION, "workbench.generation");
+        assert_eq!(HOME_DEFINITION, "workbench.home");
         assert_eq!(
             home_request(PROFILE, "hu"),
             json!({"profile_id":PROFILE, "output_language":"hu"})
@@ -694,21 +684,14 @@ mod tests {
     }
 
     #[test]
-    fn only_the_home_state_of_the_generation_reaches_the_window() {
+    fn only_the_home_state_of_the_read_reaches_the_window() {
         let home = json!({"availability":"available", "observed_at":"2026-10-20T09:00:00Z",
             "refusal":null, "projection":{"actions":[], "agenda":[]}});
         let sent =
-            serde_json::to_value(home_state(generation(PROFILE, home.clone()), PROFILE).unwrap())
+            serde_json::to_value(home_state(home_read(PROFILE, home.clone()), PROFILE).unwrap())
                 .unwrap();
         assert_eq!(sent, home);
-        for withheld in [
-            "ledger",
-            "declarations",
-            "aeat_sync",
-            "search",
-            "bucket_id",
-            "00000000T",
-        ] {
+        for withheld in ["aeat_sync", "00000000T"] {
             assert!(
                 !sent.to_string().contains(withheld),
                 "{withheld} was passed on"
@@ -720,27 +703,23 @@ mod tests {
     fn an_unavailable_or_refused_home_is_passed_on_as_the_product_served_it() {
         let refused = json!({"availability":"unavailable", "observed_at":null,
             "refusal":"workbench.home.unavailable", "projection":null});
-        let sent = serde_json::to_value(
-            home_state(generation(PROFILE, refused.clone()), PROFILE).unwrap(),
-        )
-        .unwrap();
+        let sent =
+            serde_json::to_value(home_state(home_read(PROFILE, refused.clone()), PROFILE).unwrap())
+                .unwrap();
         assert_eq!(sent, refused);
     }
 
     #[test]
-    fn a_generation_of_another_profile_or_without_a_home_state_is_refused() {
+    fn a_home_read_of_another_profile_or_without_a_home_state_is_refused() {
         let home = json!({"availability":"available", "projection":null});
-        assert!(home_state(generation("another", home.clone()), PROFILE).is_err());
-        assert!(home_state(generation(PROFILE, json!({"projection":null})), PROFILE).is_err());
-        assert!(home_state(generation(PROFILE, json!("available")), PROFILE).is_err());
-        let mut headless = generation(PROFILE, home.clone());
+        assert!(home_state(home_read("another", home.clone()), PROFILE).is_err());
+        assert!(home_state(home_read(PROFILE, json!({"projection":null})), PROFILE).is_err());
+        assert!(home_state(home_read(PROFILE, json!("available")), PROFILE).is_err());
+        let mut headless = home_read(PROFILE, home.clone());
         headless.as_object_mut().unwrap().remove("profile_id");
         assert!(home_state(headless, PROFILE).is_err());
-        let mut homeless = generation(PROFILE, home);
-        homeless["generation"]
-            .as_object_mut()
-            .unwrap()
-            .remove("home");
+        let mut homeless = home_read(PROFILE, home);
+        homeless.as_object_mut().unwrap().remove("home");
         assert!(home_state(homeless, PROFILE).is_err());
         assert!(home_state(json!(null), PROFILE).is_err());
     }

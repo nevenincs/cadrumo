@@ -1233,7 +1233,7 @@ async fn profile_views_calendar(
 ) -> Result<views::FilingCalendar> {
     host.filing_calendar(from, to, language).await
 }
-/// Home: only the `home` state of the product's workbench generation read
+/// Home: only the `home` state of the product's Home read
 /// for the signed-in profile, in `language`.
 #[tauri::command]
 async fn profile_views_home(
