@@ -5,9 +5,9 @@ production registry, its handlers and the pinned tax authority are imported
 and built the first time an operation needs them, never to admit a worker or a
 sign-in, so the modules below stay off the worker's startup path and every
 heavier dependency is imported inside the method that first uses it. Once a
-person is admitted, the worker walks its profile grounding index in the
-background under the same lease; the sign-in has already been answered and no
-read waits for that walk unless it is already under way.
+person is admitted, the worker composes them in the background under the same
+lease; the sign-in has already been answered, and the person's first act joins
+that composition instead of starting another.
 
 Core types: :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
 """
@@ -73,7 +73,7 @@ from .operation_progress_reporter import OperationProgressReporter
 from .operation_projection_documents import PagedDelivery, projection_document, projection_target
 from .operation_review_management import manage_operation
 from .operation_settlement import settle_lapsed_operations, settlement, verify_inventory
-from .worker_request_activity import grounding_deferred, operation_running, restart_quiet_window
+from .worker_request_activity import background_deferred, operation_running
 
 if TYPE_CHECKING:
     from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
@@ -133,6 +133,7 @@ class ProfileWorkerOperationHost:
         view_streams: ViewStreamSinks | None = None,
         fixed_clock_instant: datetime | None = None,
         warm_heap: WarmHeapFreeze | None = None,
+        after_composition: Callable[[], None] | None = None,
     ) -> None:
         """Defer publication and backend loading until a governed capability needs it.
 
@@ -140,11 +141,14 @@ class ProfileWorkerOperationHost:
         without it the view refuses every run. ``fixed_clock_instant`` is the
         fixed clock this worker admitted at its entry; its supervisor runs each
         registered operation's application work at that instant. ``warm_heap``
-        is the process's freeze of its warm heap, held from each completed
-        grounding walk until the session ends; without it nothing is frozen.
+        is the process's freeze of its warm heap, held from each composition
+        ahead of a person's first act until the session ends; without it
+        nothing is frozen. ``after_composition`` runs once, on the composing
+        thread, as soon as the composed services exist.
         """
         self.custody = custody
         self._warm_heap = warm_heap
+        self._after_composition = after_composition
         self._fixed_clock_instant = fixed_clock_instant
         self._view_streams = view_streams
         # A key added or displayed waits here for the person's own result request, and nowhere else.
@@ -180,8 +184,8 @@ class ProfileWorkerOperationHost:
         # The idle import of the composition graph. A sign-in never waits for
         # it; a composition does, so the two never import the graph at once.
         self._imports_lock = RLock()
-        # The background profile grounding walk a person's admission starts.
-        self._grounding_warmup: asyncio.Task[None] | None = None
+        # The composition a person's admission starts ahead of their first act.
+        self._composition_ahead: asyncio.Task[None] | None = None
         self._profile_store_adoption: asyncio.Task[None] | None = None
 
     def _report_progress(self, operation_ids: tuple[OperationId, ...], settled: tuple[OperationId, ...]) -> None:
@@ -232,6 +236,8 @@ class ProfileWorkerOperationHost:
                 _log.debug(
                     "worker operation composition total_seconds=%.3f (includes cold imports)", monotonic() - started
                 )
+                if self._after_composition is not None:
+                    self._after_composition()
             return self.services
 
     def _await_composition(self) -> None:
@@ -254,8 +260,8 @@ class ProfileWorkerOperationHost:
 
         from ..application.door_switch import DoorSwitchStore
 
-        # A form refresh after an export defers to the requests this worker serves, as the grounding warm-up does.
-        capture_memory = WorkbenchCaptureMemoryOwner(deferred=grounding_deferred)
+        # A form refresh after an export defers to the requests this worker serves.
+        capture_memory = WorkbenchCaptureMemoryOwner(deferred=background_deferred)
         self._capture_memory = capture_memory
         with startup_phase(_log, "worker_operation_compose"), self.governed():
             return compose_operation_dependencies(
@@ -292,63 +298,33 @@ class ProfileWorkerOperationHost:
                 for module in _COMPOSITION_MODULES:
                     import_module(module)
 
-    def start_profile_grounding_warmup(self) -> None:
-        """Compose the operation registry, then walk this generation's profile grounding index, off the loop, once.
+    def start_composition_ahead(self) -> None:
+        """Compose the operation registry off the loop, once, as soon as a person is admitted.
 
         A person's first act otherwise composes the registry itself, which takes
-        seconds, and the first calendar or readiness read walks every published
-        revision. Starting both as soon as a person is admitted lets those
-        usually find them ready. An act that arrives meanwhile joins the
-        composition under way instead of composing again; a read never waits
-        for a walk that has not begun: it joins one already under way or walks
-        itself, and a failed composition or walk leaves it to happen on demand.
+        seconds; an act that arrives meanwhile joins the composition under way
+        instead of composing again, and a failed composition is left for that
+        act to meet. Nothing registry-wide is walked here: the profile grounding
+        index is built by the read that first needs it, so no background decode
+        holds the interpreter against the person's reads.
         """
-        running = self._grounding_warmup
-        # A later admission walks again only to freeze its warm heap; the cached index returns at once.
+        running = self._composition_ahead
+        # A later admission composes nothing again; it only freezes the warm heap its session reuses.
         if self.closed or (running is not None and (self._warm_heap is None or not running.done())):
             return
-        # The first view usually follows the sign-in reply at once: give it the quiet window first.
-        restart_quiet_window()
-        self._grounding_warmup = asyncio.create_task(
-            asyncio.to_thread(self._warm_profile_grounding, None if self._warm_heap is None else self._warm_heap.epoch),
-            name="profile-grounding-warmup",
+        self._composition_ahead = asyncio.create_task(
+            asyncio.to_thread(self._compose_ahead, None if self._warm_heap is None else self._warm_heap.epoch),
+            name="profile-composition-ahead",
         )
 
-    def _warm_profile_grounding(self, freeze_epoch: int | None) -> None:
-        """Walk the grounding index under this worker's own pinned lease and governed facts.
-
-        ``freeze_epoch`` is the warm heap's epoch at the admission that started
-        the walk; the heap is frozen afterwards only if no session ended since.
-        """
+    def _compose_ahead(self, freeze_epoch: int | None) -> None:
+        """Compose for the person, then freeze the warm heap unless a session ended since ``freeze_epoch``."""
         if self.closed:
             return
         self._compose_for_person()
-        from cadrumo.domain.calculations.registry.profile_grounding import warm_profile_grounding_index
-
-        started = monotonic()
-        try:
-            with self.governed():
-                computed = warm_profile_grounding_index(
-                    self.pinned(), abandoned=lambda: self.closed, deferred=grounding_deferred
-                )
-        except Exception as error:
-            # Only the error's type and frame identity are recorded; the read
-            # that next needs the index walks it again and reports any failure.
-            diagnostic_event(_log, "profile_grounding_warmup_failed", fields=diagnostic_error_fields(error))
-            return
-        # A host closing meanwhile joins this walk before it releases the freeze.
-        if self._warm_heap is not None and freeze_epoch is not None:
+        # A host closing meanwhile joins this composition before it releases the freeze.
+        if self._warm_heap is not None and freeze_epoch is not None and self.services is not None:
             self._warm_heap.freeze(freeze_epoch)
-        diagnostic_event(
-            _log,
-            "profile_grounding_warmup_finished",
-            fields={
-                "computed": computed,
-                "elapsed_seconds": round(monotonic() - started, 3),
-                "heap_frozen": self._warm_heap is not None and self._warm_heap.frozen,
-            },
-            level=logging.INFO,
-        )
 
     async def _adopt_profile_store(self, services: OperationComposedServices) -> None:
         """Run the profile store's upgrade once, with the key held, before the first operation is admitted."""
@@ -386,11 +362,11 @@ class ProfileWorkerOperationHost:
         except Exception as error:
             diagnostic_event(_log, "worker_operation_compose_ahead_failed", fields=diagnostic_error_fields(error))
 
-    async def _join_profile_grounding_warmup(self) -> None:
-        """Wait for a walk under way, which stops at its next revision once the host is closed."""
-        warmup = self._grounding_warmup
-        if warmup is not None:
-            await await_cancellation_complete(asyncio.shield(warmup), task_name="profile-grounding-warmup-join")
+    async def _join_composition_ahead(self) -> None:
+        """Wait for a composition ahead under way; a closed host starts none."""
+        ahead = self._composition_ahead
+        if ahead is not None:
+            await await_cancellation_complete(asyncio.shield(ahead), task_name="profile-composition-ahead-join")
 
     def in_flight_operation_count(self) -> int:
         """Read the owning supervisor without creating services or touching custody."""
@@ -1108,8 +1084,8 @@ class ProfileWorkerOperationHost:
         await await_cancellation_complete(
             asyncio.to_thread(self._await_composition), task_name="profile-operation-compose-join"
         )
-        # The walk reads through the lifetime lease, so it ends before that lease can close.
-        await self._join_profile_grounding_warmup()
+        # The composition reads through the lifetime lease, so it ends before that lease can close.
+        await self._join_composition_ahead()
         if self._warm_heap is not None:
             self._warm_heap.release()
         result = (

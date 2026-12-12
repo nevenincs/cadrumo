@@ -1,23 +1,24 @@
-"""A profile worker freezes its warm heap after the grounding walk and releases it with the session.
+"""A profile worker freezes its warm heap after composing ahead of a person and releases it with the session.
 
-The real walk runs under the real lease against a private copy of the
-published authority. The collector's permanent generation is process wide, so
+The composition is a stand-in held until each case releases it; the freeze, its
+epochs and the host's admission and shutdown are real. The collector's permanent generation is process wide, so
 each case restores the test session's own freeze afterwards.
 """
 
 from __future__ import annotations
 
 import gc
+import threading
 import weakref
 from collections.abc import Generator
-from pathlib import Path
-from typing import cast
+from datetime import timedelta
+from typing import cast, override
 
 import pytest
 
 from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
-from cadrumo.domain.calculations.registry import profile_grounding
-from cadrumo.domain.calculations.registry.tests.shared_authority_isolation import isolated_shared_authority
+from cadrumo.application.operations.composition import OperationComposedServices
+from cadrumo.application.operations.drain import OperationDrainResult
 
 from ...adapters.worker_authorization_client import WorkerAuthorizationClient
 from ..operation_host import ProfileWorkerOperationHost
@@ -27,9 +28,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 
 @pytest.fixture(autouse=True)
-def unfrozen_collector(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
-    monkeypatch.setattr(profile_grounding, "_grounding_index_cache", {})
-    monkeypatch.setattr(profile_grounding, "_grounding_index_flights", {})
+def unfrozen_collector() -> Generator[None]:
     gc.unfreeze()
     try:
         yield
@@ -38,12 +37,32 @@ def unfrozen_collector(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
         gc.freeze()
 
 
-def _host(warm_heap: WarmHeapFreeze | None) -> ProfileWorkerOperationHost:
-    return ProfileWorkerOperationHost(
-        cast(ProfileWorkerCustody, object()),
-        authorization=cast(WorkerAuthorizationClient, object()),
-        warm_heap=warm_heap,
-    )
+class _ComposingHost(ProfileWorkerOperationHost):
+    """Compose a stand-in for the services, held until the case releases it."""
+
+    def __init__(self, warm_heap: WarmHeapFreeze | None) -> None:
+        # Neither is read: composition bookkeeping and shutdown never touch custody or the runtime.
+        super().__init__(
+            cast(ProfileWorkerCustody, object()),
+            authorization=cast(WorkerAuthorizationClient, object()),
+            warm_heap=warm_heap,
+        )
+        self.unblock = threading.Event()
+        self.compositions = 0
+
+    @override
+    def _compose(self) -> OperationComposedServices:
+        self.compositions += 1
+        self.unblock.wait(timeout=30)
+        return cast(OperationComposedServices, _Services())
+
+
+class _Services:
+    async def drain(self, _timeout: timedelta) -> OperationDrainResult:
+        return OperationDrainResult(unresolved=(), recovery_required=())
+
+    def end_session_reads(self) -> None:
+        return None
 
 
 class _Node:
@@ -95,63 +114,60 @@ def test_a_freeze_for_an_ended_epoch_freezes_nothing() -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_walk_freezes_the_heap_until_the_session_ends_and_each_admission_freezes_again(
-    tmp_path: Path,
-) -> None:
-    with isolated_shared_authority(tmp_path) as database:
-        warm_heap = WarmHeapFreeze()
-        host = _host(warm_heap)
+async def test_the_composition_ahead_freezes_the_heap_until_the_session_ends_and_each_admission_freezes_again() -> None:
+    warm_heap = WarmHeapFreeze()
+    host = _ComposingHost(warm_heap)
+    host.unblock.set()
 
-        host.start_profile_grounding_warmup()
-        first = host._grounding_warmup
-        assert first is not None
-        await first
-        assert warm_heap.frozen and gc.get_freeze_count() > 0
+    host.start_composition_ahead()
+    first = host._composition_ahead
+    assert first is not None
+    await first
+    assert warm_heap.frozen and gc.get_freeze_count() > 0
 
-        host.end_session_reads()
-        assert not warm_heap.frozen and gc.get_freeze_count() == 0
+    host.end_session_reads()
+    assert not warm_heap.frozen and gc.get_freeze_count() == 0
 
-        host.start_profile_grounding_warmup()
-        second = host._grounding_warmup
-        assert second is not None and second is not first
-        await second
-        assert warm_heap.frozen
+    host.start_composition_ahead()
+    second = host._composition_ahead
+    assert second is not None and second is not first
+    await second
+    assert warm_heap.frozen
+    assert host.compositions == 1
 
-        result = await host.close()
-        assert not result.needs_containment
-        assert not warm_heap.frozen and gc.get_freeze_count() == 0
-        database.unlink()
+    result = await host.close()
+    assert not result.needs_containment
+    assert not warm_heap.frozen and gc.get_freeze_count() == 0
 
 
 @pytest.mark.asyncio
-async def test_a_session_ended_during_the_walk_leaves_nothing_frozen_after_it(tmp_path: Path) -> None:
-    with isolated_shared_authority(tmp_path) as database:
-        warm_heap = WarmHeapFreeze()
-        host = _host(warm_heap)
+async def test_a_session_ended_during_the_composition_leaves_nothing_frozen_after_it() -> None:
+    warm_heap = WarmHeapFreeze()
+    host = _ComposingHost(warm_heap)
 
-        host.start_profile_grounding_warmup()
-        warmup = host._grounding_warmup
-        assert warmup is not None and not warmup.done()
-        host.end_session_reads()
-        await warmup
-        assert not warm_heap.frozen and gc.get_freeze_count() == 0
+    host.start_composition_ahead()
+    ahead = host._composition_ahead
+    assert ahead is not None and not ahead.done()
+    host.end_session_reads()
+    host.unblock.set()
+    await ahead
+    assert not warm_heap.frozen and gc.get_freeze_count() == 0
 
-        await host.close()
-        database.unlink()
+    await host.close()
 
 
 @pytest.mark.asyncio
-async def test_without_a_freeze_owner_nothing_is_frozen_and_the_walk_runs_once(tmp_path: Path) -> None:
-    with isolated_shared_authority(tmp_path) as database:
-        host = _host(None)
+async def test_without_a_freeze_owner_nothing_is_frozen_and_the_composition_runs_once() -> None:
+    host = _ComposingHost(None)
+    host.unblock.set()
 
-        host.start_profile_grounding_warmup()
-        warmup = host._grounding_warmup
-        assert warmup is not None
-        await warmup
-        host.start_profile_grounding_warmup()
-        assert host._grounding_warmup is warmup
-        assert gc.get_freeze_count() == 0
+    host.start_composition_ahead()
+    ahead = host._composition_ahead
+    assert ahead is not None
+    await ahead
+    host.start_composition_ahead()
+    assert host._composition_ahead is ahead
+    assert gc.get_freeze_count() == 0
+    assert host.compositions == 1
 
-        await host.close()
-        database.unlink()
+    await host.close()

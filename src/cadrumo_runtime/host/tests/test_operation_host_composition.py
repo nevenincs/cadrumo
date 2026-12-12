@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, cast, override
@@ -64,10 +65,12 @@ class _Services:
 class _GatedHost(ProfileWorkerOperationHost):
     """Count compositions and hold each one until the case releases it."""
 
-    def __init__(self, *, failures: int = 0) -> None:
+    def __init__(self, *, failures: int = 0, after_composition: Callable[[], None] | None = None) -> None:
         # Neither is read: composition bookkeeping and shutdown never touch custody or the runtime.
         super().__init__(
-            cast("ProfileWorkerCustody", object()), authorization=cast("WorkerAuthorizationClient", object())
+            cast("ProfileWorkerCustody", object()),
+            authorization=cast("WorkerAuthorizationClient", object()),
+            after_composition=after_composition,
         )
         self.started = threading.Event()
         self.unblock = threading.Event()
@@ -221,21 +224,21 @@ def test_a_composed_host_warms_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_an_admitted_person_composes_once_ahead_and_the_first_operation_joins_that_composition(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # The grounding walk that follows composition is covered by its own cases.
-    monkeypatch.setattr(profile_grounding, "warm_profile_grounding_index", lambda *_args, **_kwargs: 0)
+    monkeypatch.setattr(profile_grounding, "_grounding_index_cache", {})
+    monkeypatch.setattr(profile_grounding, "_grounding_index_flights", {})
     with isolated_shared_authority(tmp_path):
         host = _GatedHost()
 
         async def admitted_then_first_operation() -> OperationComposedServices:
-            host.start_profile_grounding_warmup()
+            host.start_composition_ahead()
             assert await asyncio.to_thread(host.started.wait, 30)
             first = asyncio.create_task(host.composed_off_loop())
             await asyncio.sleep(0.05)
             assert not first.done(), "the first operation composed apart from the admission's composition"
             host.unblock.set()
-            warmup = host._grounding_warmup
-            assert warmup is not None
-            await warmup
+            ahead = host._composition_ahead
+            assert ahead is not None
+            await ahead
             services = await first
             await host.close()
             return services
@@ -244,3 +247,21 @@ def test_an_admitted_person_composes_once_ahead_and_the_first_operation_joins_th
 
     assert host.compositions == 1
     assert services is host.services
+    # Admission walks nothing registry-wide: the grounding index waits for the read that needs it.
+    assert profile_grounding._grounding_index_cache == {}
+    assert profile_grounding._grounding_index_flights == {}
+
+
+def test_the_after_composition_hook_runs_once_with_the_services_and_never_for_a_failed_composition() -> None:
+    observed: list[bool] = []
+    host = _GatedHost(failures=1, after_composition=lambda: observed.append(host.services is not None))
+    host.unblock.set()
+    with pytest.raises(RuntimeError):
+        host.composed()
+    assert observed == []
+
+    services = host.composed()
+    assert host.composed() is services
+
+    assert observed == [True]
+    asyncio.run(host.close())

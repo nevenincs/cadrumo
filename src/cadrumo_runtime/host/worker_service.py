@@ -285,9 +285,8 @@ async def handle_custody_control(context: WorkerControl, request: object) -> _Co
             ),
             deadline=request.timeout_deadline or DEFAULT_TIMEOUT_POLICY.deadline().instant,
         )
-        # The person is admitted and the reply is sent; their first act needs the
-        # composed registry and their first view the grounding index, so both start now in the background.
-        context.operations.start_profile_grounding_warmup()
+        # The person is admitted and the reply is sent; their first act needs the composed registry.
+        context.operations.start_composition_ahead()
         return "handled"
     if isinstance(request, ProfileWorkerHumanReceiptRequest):
         receipt = await await_cancellation_complete(
@@ -591,7 +590,7 @@ def _is_observational_control(request: object) -> bool:
 
 
 def _control_served(request: object) -> AbstractContextManager[None]:
-    """Let the grounding warm-up defer to a sign-in's controls, not to the supervisor's heartbeat reads."""
+    """Let background work defer to a sign-in's controls, not to the supervisor's heartbeat reads."""
     return nullcontext() if _is_observational_control(request) else worker_request_served()
 
 

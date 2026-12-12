@@ -45,6 +45,21 @@ from .worker_view_stream import WorkerViewStreams, require_native_parent
 
 _LOGGER = get_logger(__name__)
 
+# Every read of a profile runs as a thread of this one interpreter, and each
+# time a read blocks in the kernel it gives the interpreter up and must take it
+# back. Beside a thread that never blocks, taking it back waits a whole switch
+# interval, and on Windows any wait of a millisecond or more lasts a timer tick
+# (about 15.6 ms): a read with a few hundred kernel calls then took seconds.
+# Below a millisecond the waiter asks the running thread to yield at once. The
+# interval is shortened only once the registry is composed: the composition is
+# one long CPU-bound task every first act waits for, and yielding it at once to
+# every wake slowed the first read after sign-in by more than half a second.
+_WORKER_SWITCH_INTERVAL_SECONDS = 0.0001
+
+
+def _shorten_switch_interval() -> None:
+    sys.setswitchinterval(_WORKER_SWITCH_INTERVAL_SECONDS)
+
 
 @contextmanager
 def installed_profile_worker_composition() -> Generator[None]:
@@ -214,6 +229,7 @@ def _serve_connected_worker(
             ),
             fixed_clock_instant=None if fixed_clock is None else fixed_clock.instant,
             warm_heap=WarmHeapFreeze(),
+            after_composition=_shorten_switch_interval,
         )
         human = ProfileWorkerHumanLogin(custody, decode=operations.profile_decode_context)
         asyncio.run(serve_watched(channel, operation_channel, proof_channel, custody, human, operations))

@@ -1,15 +1,15 @@
 """Keep a profile worker's warm public heap out of the cyclic collector's full passes.
 
-Once a worker has walked its pinned generation's grounding index it holds about
-a million long-lived objects of public registry content. Every full collection
-re-traverses all of them and frees nothing; a Modelo form read triggers one,
-spending about half a second of its time there. Frozen, they are skipped, and
-objects created afterwards are collected exactly as before.
+Once a worker has composed its operation registry ahead of a person's first act
+it holds a large set of long-lived objects: imported modules, composed services
+and public registry content. Every full collection re-traverses all of them and
+frees nothing. Frozen, they are skipped, and objects created afterwards are
+collected exactly as before.
 
 A freeze also covers whatever else is alive at that moment, including session
 state, so it lasts only as long as the session: when a session ends, the heap is
 unfrozen and every object again becomes collectable on the normal schedule. A
-walk still running when its session ends must not freeze afterwards, so each
+composition still running when its session ends must not freeze afterwards, so each
 freeze names the epoch of the admission it serves and every release ends one.
 Reference counting frees frozen objects regardless; only cyclic garbage waits.
 """
@@ -23,7 +23,7 @@ __all__ = ["WarmHeapFreeze"]
 
 
 class WarmHeapFreeze:
-    """Freeze the process heap after a warm load and unfreeze it when the session ends.
+    """Freeze the process heap after a warm composition and unfreeze it when the session ends.
 
     The cyclic collector's permanent generation is process wide, so one worker
     process owns one instance, passed by its entry point.
@@ -60,7 +60,7 @@ class WarmHeapFreeze:
     def release(self) -> None:
         """End the epoch and return every frozen object to the collector.
 
-        A walk admitted in the ended epoch then freezes nothing when it finishes.
+        A composition admitted in the ended epoch then freezes nothing when it finishes.
         """
         with self._lock:
             self._epoch += 1
