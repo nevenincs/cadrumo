@@ -9,6 +9,8 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import TypedDict, cast
 
+from dev.packaging.playwright_driver import PLAYWRIGHT_BUNDLED_NODE
+
 from ..hashing import digest
 from .posix_images import native_image
 
@@ -172,18 +174,19 @@ def _patch_native_loaders(
             }
         )
     # Playwright starts its Node driver from beside the package; point that default at
-    # the relocated executable while keeping its own PLAYWRIGHT_NODEJS_PATH override.
+    # the relocated executable. Its PLAYWRIGHT_NODEJS_PATH override is read before this
+    # default and its missing-Node refusal then checks the relocated file.
     driver = packages / "playwright/_impl/_driver.py"
     if driver.is_file():
         before = digest(driver)
         source = driver.read_text(encoding="utf-8")
-        old = 'str(driver_path / "node")'
+        old = PLAYWRIGHT_BUNDLED_NODE
         node = native / "packages/playwright/driver/node"
         if source.count(old) != 1 or not node.is_file():
             raise ValueError("Unrecognized Playwright driver loader")
         parent = contract["package_root_from_executable"]
         relative = node.relative_to(root).as_posix()
-        replacement = f"str(Path(sys.executable).parent / {parent!r} / {relative!r})"
+        replacement = f"Path(sys.executable).parent / {parent!r} / {relative!r}"
         driver.write_text(source.replace(old, replacement), encoding="utf-8")
         patches.append(
             {

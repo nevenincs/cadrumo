@@ -21,6 +21,7 @@ from PIL import Image
 from cadrumo.core.storage_environment import STORAGE_ROOT
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.core.storage_taxonomy_locations import storage_location
+from dev.packaging.playwright_driver import PLAYWRIGHT_BUNDLED_NODE
 from dev.paths import REPO_ROOT
 
 from ..build_stamp import BuildStamp, display_version
@@ -130,16 +131,17 @@ def _patch_wheel_loaders(packages: Path, native: Path, root: Path) -> list[dict[
             }
         )
     # Playwright starts its Node driver from beside the package; point that default at
-    # the relocated executable while keeping its own PLAYWRIGHT_NODEJS_PATH override.
+    # the relocated executable. Its PLAYWRIGHT_NODEJS_PATH override is read before this
+    # default and its missing-Node refusal then checks the relocated file.
     driver = packages / "playwright/_impl/_driver.py"
     if driver.is_file():
         before = digest(driver)
         source = driver.read_text(encoding="utf-8")
-        old = 'str(driver_path / "node.exe")'
+        old = PLAYWRIGHT_BUNDLED_NODE
         relative_node = (native / "packages/playwright/driver/node.exe").relative_to(root).as_posix()
         if source.count(old) != 1 or not (root / relative_node).is_file():
             raise ValueError("Unrecognized Playwright driver loader")
-        new = f"str(Path(sys.executable).parent / {relative_node!r})"
+        new = f"Path(sys.executable).parent / {relative_node!r}"
         driver.write_text(source.replace(old, new), encoding="utf-8")
         patches.append(
             {

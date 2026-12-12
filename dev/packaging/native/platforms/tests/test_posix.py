@@ -17,6 +17,7 @@ from dev.packaging.native import layout as native_layout
 from dev.packaging.native.hashing import digest
 from dev.packaging.native.platforms import linux, macos, macos_macho, posix, posix_assembly, posix_sdk_download
 from dev.packaging.native.platforms.posix import acquire_sdk, dependencies_by_name, relative_loader_path
+from dev.packaging.native.platforms.tests.playwright_driver_module import patched_node, stage_installed_driver_module
 from dev.packaging.native.tests.binary_fixtures import elf_image
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -623,3 +624,37 @@ def test_elf_floor_and_missing_dependency_refusals(
                 "native_system_libraries": [],
             },
         )
+
+
+def test_installed_playwright_driver_runs_the_relocated_node_from_the_package_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "package"
+    packages = root / "lib/site-packages"
+    native = root / "bin"
+    driver = stage_installed_driver_module(packages)
+    node = native / "packages/playwright/driver/node"
+    node.parent.mkdir(parents=True)
+    node.write_bytes(b"node")
+
+    patches = posix_assembly._patch_native_loaders(packages, native, root, {"package_root_from_executable": ".."})
+
+    assert [patch["file"] for patch in patches] == ["lib/site-packages/playwright/_impl/_driver.py"]
+    monkeypatch.delenv("PLAYWRIGHT_NODEJS_PATH", raising=False)
+    assert Path(patched_node(driver, native / "python", monkeypatch)).resolve() == node.resolve()
+    monkeypatch.setenv("PLAYWRIGHT_NODEJS_PATH", "operator-node")
+    assert patched_node(driver, native / "python", monkeypatch) == "operator-node"
+
+
+def test_posix_refuses_a_playwright_driver_without_the_bundled_node_expression(tmp_path: Path) -> None:
+    root = tmp_path / "package"
+    packages = root / "lib/site-packages"
+    driver = packages / "playwright/_impl/_driver.py"
+    driver.parent.mkdir(parents=True)
+    driver.write_text('node = str(driver_path / "node")\n', encoding="utf-8")
+    node = root / "bin/packages/playwright/driver/node"
+    node.parent.mkdir(parents=True)
+    node.write_bytes(b"node")
+
+    with pytest.raises(ValueError, match="Unrecognized Playwright driver loader"):
+        posix_assembly._patch_native_loaders(packages, root / "bin", root, {"package_root_from_executable": ".."})

@@ -10,8 +10,10 @@ from pathlib import Path
 import httpx
 import pytest
 from defusedxml import ElementTree
+from playwright.async_api import Error as PlaywrightError
 
 from dev.packaging.native.platforms import windows
+from dev.packaging.native.platforms.tests.playwright_driver_module import patched_node, stage_installed_driver_module
 from dev.packaging.native.tests.binary_fixtures import pe_with_imports
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -180,3 +182,45 @@ def test_the_llama_server_directory_stays_out_of_the_interpreters_dll_search_dir
 
     assert windows._validated_dll_directories(native, root, program) == ["bin"]
     assert {path.name for path in windows._native_loader_files(native, program)} == {"python313.dll", "module.pyd"}
+
+
+def test_installed_playwright_driver_runs_the_relocated_node_and_keeps_its_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "package"
+    packages = root / "cadrumo/site-packages"
+    native = root / "bin"
+    driver = stage_installed_driver_module(packages)
+    node = native / "packages/playwright/driver/node.exe"
+    node.parent.mkdir(parents=True)
+    node.write_bytes(b"node")
+
+    patches = windows._patch_wheel_loaders(packages, native, root)
+
+    assert [patch["file"] for patch in patches] == ["cadrumo/site-packages/playwright/_impl/_driver.py"]
+    monkeypatch.delenv("PLAYWRIGHT_NODEJS_PATH", raising=False)
+    assert patched_node(driver, root / "cadrumo.exe", monkeypatch) == str(node)
+    monkeypatch.setenv("PLAYWRIGHT_NODEJS_PATH", "operator-node.exe")
+    assert patched_node(driver, root / "cadrumo.exe", monkeypatch) == "operator-node.exe"
+    monkeypatch.delenv("PLAYWRIGHT_NODEJS_PATH")
+    node.unlink()
+    with pytest.raises(PlaywrightError, match="does not include Node"):
+        patched_node(driver, root / "cadrumo.exe", monkeypatch)
+
+
+@pytest.mark.parametrize("loader", ['str(driver_path / "node.exe")', ""])
+def test_unrecognized_playwright_driver_loader_is_refused_unchanged(tmp_path: Path, loader: str) -> None:
+    root = tmp_path / "package"
+    packages = root / "cadrumo/site-packages"
+    native = root / "bin"
+    driver = packages / "playwright/_impl/_driver.py"
+    driver.parent.mkdir(parents=True)
+    driver.write_text(f"def compute_driver_executable():\n    return {loader or 'None'}\n", encoding="utf-8")
+    node = native / "packages/playwright/driver/node.exe"
+    node.parent.mkdir(parents=True)
+    node.write_bytes(b"node")
+    before = driver.read_bytes()
+
+    with pytest.raises(ValueError, match="Unrecognized Playwright driver loader"):
+        windows._patch_wheel_loaders(packages, native, root)
+    assert driver.read_bytes() == before

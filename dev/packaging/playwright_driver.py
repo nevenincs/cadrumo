@@ -1,4 +1,4 @@
-"""Read the version of a Playwright driver from the package that carries its browser manifest."""
+"""Read the version of a Playwright driver from the package that carries its browser manifest, and name its Node."""
 
 from __future__ import annotations
 
@@ -9,7 +9,13 @@ from pathlib import Path
 
 from cadrumo.core.type_guards import is_object_list
 
-__all__ = ["BrowserBuild", "installed_playwright_driver_version", "required_browser_builds"]
+__all__ = ["PLAYWRIGHT_BUNDLED_NODE", "BrowserBuild", "installed_playwright_driver_version", "required_browser_builds"]
+
+PLAYWRIGHT_BUNDLED_NODE = 'driver_path / ("node.exe" if sys.platform == "win32" else "node")'
+"""The one expression by which Playwright's driver module names the Node executable shipped beside it.
+
+Packaging replaces it with the relocated executable; a driver module without exactly this expression is refused.
+"""
 
 
 @dataclass(frozen=True, slots=True)
