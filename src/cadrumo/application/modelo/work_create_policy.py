@@ -26,6 +26,7 @@ See Also:
 
 from __future__ import annotations
 
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
@@ -130,14 +131,22 @@ def project_work_taxpayer(
 
 
 def derive_work_applicability(
-    taxpayer: TaxpayerProfile, modelo: str, *, period: Period, operation: PinnedAuthorityOperation
+    taxpayer: TaxpayerProfile,
+    modelo: str,
+    *,
+    period: Period,
+    operation: PinnedAuthorityOperation,
+    verdicts: MutableMapping[tuple[str, bool], ModeloApplicability] | None = None,
 ) -> ModeloApplicability:
     """Decide on the work period, preserving the exercise anchor for event periods.
 
-    ``taxpayer`` is the projected :class:`TaxpayerProfile`.
+    ``taxpayer`` is the projected :class:`TaxpayerProfile`; ``verdicts`` keeps
+    its verdicts for its other periods, as :func:`derive_modelo_applicability` describes.
     """
     reference_date = period.end_date if period.has_date_span() else date(period.filing_year, 12, 31)
-    return derive_modelo_applicability(taxpayer, modelo.strip(), reference_date=reference_date, operation=operation)
+    return derive_modelo_applicability(
+        taxpayer, modelo.strip(), reference_date=reference_date, operation=operation, verdicts=verdicts
+    )
 
 
 def modelo_work_create_refusal_locale_key(modelo: str) -> str | None:

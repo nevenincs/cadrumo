@@ -75,7 +75,7 @@ no rule is reported INCOMPLETE with a rationale that says so.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, MutableMapping
 from datetime import date
 from typing import TYPE_CHECKING, Final
 
@@ -531,6 +531,7 @@ def derive_modelo_applicability(
     operation: PinnedAuthorityOperation | None = None,
     ledger_payer_facts: Mapping[str, LedgerPayerFactDerivation] = NO_LEDGER_PAYER_FACTS,
     records_derivation_notes: Mapping[str, str] = NO_RECORDS_DERIVATION_NOTES,
+    verdicts: MutableMapping[tuple[str, bool], ModeloApplicability] | None = None,
 ) -> ModeloApplicability:
     """Derive a modelo's applicability from the taxpayer model.
 
@@ -562,6 +563,11 @@ def derive_modelo_applicability(
         records_derivation_notes: The detail behind a derivation read from the
             taxpayer's stated records, keyed by payer fact token, which a
             verdict those records decided carries in its reason.
+        verdicts: Verdicts already derived for this same ``profile``, payer
+            facts and notes, kept by modelo and whether the impatriado window
+            is open at the reference date. Only those two read the date apart
+            from the IS instalment, whose verdict is never kept, so the other
+            periods of a modelo reuse one verdict.
 
     Returns:
         The :class:`ModeloApplicability` for ``modelo`` and ``profile``.
@@ -570,7 +576,44 @@ def derive_modelo_applicability(
     :class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
     """
     beckham_window_active = profile.beckham_window_active(reference_date)
+    if verdicts is None or modelo == form_for_role(_IS_INSTALMENT_ROLE, authority=operation):
+        return _derived_modelo_applicability(
+            profile,
+            modelo,
+            reference_date=reference_date,
+            beckham_window_active=beckham_window_active,
+            authority=authority,
+            operation=operation,
+            ledger_payer_facts=ledger_payer_facts,
+            records_derivation_notes=records_derivation_notes,
+        )
+    key = (modelo, beckham_window_active)
+    kept = verdicts.get(key)
+    if kept is None:
+        kept = verdicts[key] = _derived_modelo_applicability(
+            profile,
+            modelo,
+            reference_date=reference_date,
+            beckham_window_active=beckham_window_active,
+            authority=authority,
+            operation=operation,
+            ledger_payer_facts=ledger_payer_facts,
+            records_derivation_notes=records_derivation_notes,
+        )
+    return kept
 
+
+def _derived_modelo_applicability(
+    profile: TaxpayerProfile,
+    modelo: str,
+    *,
+    reference_date: date,
+    beckham_window_active: bool,
+    authority: ValidatedRegistryAuthority | None,
+    operation: PinnedAuthorityOperation | None,
+    ledger_payer_facts: Mapping[str, LedgerPayerFactDerivation],
+    records_derivation_notes: Mapping[str, str],
+) -> ModeloApplicability:
     # The Art. 93 impatriado route is a modelo-level switch while the
     # six-year Beckham window is active: the annual declaration is Modelo
     # 151, and the ordinary Renta self-assessment (Modelo 100) is not the

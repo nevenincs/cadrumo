@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Final
 
 from ...core.period import Period
 from ...core.time.clock import today_madrid
-from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
+from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict, ModeloApplicability
 from ...domain.calculations.registry.errors import NoRevisionForPeriodError
 from ...domain.calculations.registry.schedules import (
     applicable_filing_schedules,
@@ -145,6 +145,9 @@ def declaration_targets(
     share_projections = active_profile_read_recorder() is None
     # A revision files the same period token in every year it covers, so one taxpayer's answer is shared.
     requirements: dict[tuple[int, str, int], tuple[str, ...] | None] = {}
+    # A taxpayer's verdict on a modelo holds for each of its periods but those the verdict itself dates.
+    verdicts: dict[int, dict[tuple[str, bool], ModeloApplicability]] = {}
+    unanswered: dict[tuple[str, date | None], tuple[str, ...]] = {}
     targets: list[DeclarationTarget] = []
     for coordinate in admitted_declaration_coordinates(operation):
         modelo, period, revision = coordinate.modelo, coordinate.period, coordinate.revision
@@ -166,16 +169,17 @@ def declaration_targets(
                 continue
             target = DeclarationTarget(modelo, period, needed)
         if taxpayer is not None and profile is not None:
-            applicability = derive_work_applicability(taxpayer, modelo, period=period, operation=operation)
+            applicability = derive_work_applicability(
+                taxpayer, modelo, period=period, operation=operation, verdicts=verdicts.setdefault(id(taxpayer), {})
+            )
             if applicability.verdict in BLOCKING_APPLICABILITY_VERDICTS:
                 target = replace(target, not_applicable_reason=applicability.reason)
             elif applicability.verdict is ApplicabilityVerdict.INCOMPLETE:
-                target = _with_requirements(
-                    target,
-                    _unanswered_applicability_facts(
+                if (modelo, as_of) not in unanswered:
+                    unanswered[modelo, as_of] = _unanswered_applicability_facts(
                         modelo, profile=profile, as_of=as_of, schema=schema, operation=operation
-                    ),
-                )
+                    )
+                target = _with_requirements(target, unanswered[modelo, as_of])
         targets.append(target)
     return tuple(targets)
 

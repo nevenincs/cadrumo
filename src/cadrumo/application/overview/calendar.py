@@ -654,6 +654,9 @@ class CalendarJudgementShare:
     schedules: dict[int, Schedule | None] = field(default_factory=dict)
     applicability: dict[tuple[str, Period], ModeloApplicability] = field(default_factory=dict)
     coverage: dict[tuple[frozenset[str], frozenset[str]], ObligationCoverageReport] = field(default_factory=dict)
+    verdicts: dict[tuple[int, int], tuple[TaxpayerProfile, dict[tuple[str, bool], ModeloApplicability]]] = field(
+        default_factory=dict
+    )
 
 
 def _schedules_for_calendar_range(
@@ -728,7 +731,7 @@ def _obligation_applicability(
         kept = share.applicability.get(key)
         if kept is not None:
             return kept
-    judged = _judged_obligation_applicability(modelo, period, profile, applicability_evidence, operation)
+    judged = _judged_obligation_applicability(modelo, period, profile, applicability_evidence, operation, share)
     if share is not None:
         share.applicability[key] = judged
     return judged
@@ -740,6 +743,7 @@ def _judged_obligation_applicability(
     profile: TaxpayerProfile,
     applicability_evidence: FilingYearApplicabilityEvidence | None,
     operation: PinnedAuthorityOperation,
+    share: CalendarJudgementShare | None = None,
 ) -> ModeloApplicability:
     filing_year = period.filing_year
     reference_date = date(filing_year, 12, 31)
@@ -751,11 +755,19 @@ def _judged_obligation_applicability(
             profile = period_projection(period)
             if period.has_date_span():
                 reference_date = period.end_date
+    verdicts = None
+    if share is not None:
+        # One projection and one year's payer facts decide alike for each of a modelo's periods.
+        slot = share.verdicts.get((id(profile), filing_year))
+        if slot is None or slot[0] is not profile:
+            slot = share.verdicts[id(profile), filing_year] = (profile, {})
+        verdicts = slot[1]
     return derive_modelo_applicability(
         profile,
         modelo,
         reference_date=reference_date,
         operation=operation,
+        verdicts=verdicts,
         ledger_payer_facts=(
             {} if applicability_evidence is None else applicability_evidence.ledger_payer_facts_for_year(filing_year)
         ),
