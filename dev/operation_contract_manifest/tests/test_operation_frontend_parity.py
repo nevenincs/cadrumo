@@ -8,15 +8,16 @@ person-act refusal. The access policy decides a person's act on the session's
 kind and the connection's verified peer class, so it answers one connection
 alike whatever frontend is named.
 
-The person-driven Sede browser view additionally requires the desktop window
-that displays and drives its stream. Every other frontend must receive a
-typed frontend or person-act refusal; ordinary operations retain parity.
+A desktop person's act, such as the person-driven Sede browser view or the
+outside-agent key and network-door acts, additionally requires the desktop
+window. Every other frontend must receive a typed frontend or person-act
+refusal; ordinary operations retain parity.
 
 No definition declares the frontends it is open to: every registered
 ordinary operation is open to all of them. What a submission is answered is decided in
 two places, the operation's own access resolver and the access policy that
-holds the resolved access to the session. Apart from the Sede view's window
-requirement, neither may tell the person's frontends apart. This file puts both
+holds the resolved access to the session. Apart from a desktop person's act's
+window requirement, neither may tell the person's frontends apart. This file puts both
 to every registered operation, through the production registry and with the real policy evaluation.
 
 Each operation is asked on requests built from its registered schema alone
@@ -52,6 +53,7 @@ from cadrumo.application.ledger.invoice_evidence_extract_operation import Ledger
 from cadrumo.application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.operation_definition import OperationDefinition
+from cadrumo.application.operations.person_act_declaration import OperationPersonAct
 from cadrumo.application.operations.person_acts import (
     OperationPolicyRow,
     operation_is_persons_act,
@@ -720,11 +722,13 @@ def _on_the_persons_frontends[AnswerT](
 
     An automation is answered either as the person is, where a later door refuses
     it, or with the person-act refusal; never with anything else.
-    The Sede view separately proves the window requirement's typed refusals.
+    A desktop person's act separately proves the window requirement's typed refusals.
     """
-    if request.definition_id == "live.sede.view":
-        # Only the desktop window consumes and drives the person-held browser
-        # stream. Every excluded frontend must still prove its typed refusal.
+    definition = production_operation_registry().lookup(request.definition_id)
+    if definition.person_act is OperationPersonAct.DESKTOP_PERSONS:
+        # Only the desktop window takes a desktop person's act, such as driving
+        # the person-held browser stream or handling an outside agent's key.
+        # Every excluded frontend must still prove its typed refusal.
         for frontend, answer in by_frontend.items():
             if frontend is OperationFrontendProjection.DESKTOP:
                 continue
