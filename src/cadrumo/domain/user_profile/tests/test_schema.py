@@ -201,6 +201,18 @@ def test_model_selector_resolves_to_the_declaring_field_path() -> None:
     assert "has_employees" in schema.field(resolved).model_selectors
 
 
+def test_a_schema_that_answered_a_selector_still_equals_one_that_did_not() -> None:
+    # Decode contexts compare their schemas, so what a schema has worked out is no part of its value.
+    schema = published_profile_schema()
+    fresh = ProfileSchemaDefinition.model_validate(schema.model_dump())
+    asked = ProfileSchemaDefinition.model_validate(schema.model_dump())
+
+    assert asked.path_for_model_selector("has_employees") == "withholding.has_employees"
+
+    assert asked == fresh
+    assert fresh == asked
+
+
 def test_every_committed_model_selector_either_resolves_or_is_declared_twice() -> None:
     """No committed selector may resolve to a field that does not declare it.
 

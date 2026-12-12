@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from functools import lru_cache
-from typing import Annotated, Final, Self
+from typing import Annotated, Final, Self, override
 
 from pydantic import BaseModel, Field, PrivateAttr, StringConstraints, TypeAdapter, field_validator, model_validator
 
@@ -544,6 +544,28 @@ def derived_selector_for_path(
     return None
 
 
+class _SelectorPathMemo:
+    """The selector paths a schema has already worked out, which are no part of its value.
+
+    Pydantic compares private attributes in ``==``. A schema that has answered
+    a selector question must still equal an identical one that has not, since
+    decode contexts compare their schemas, so every memo equals every other.
+    """
+
+    __slots__ = ("kept",)
+
+    def __init__(self) -> None:
+        self.kept: tuple[tuple[ProfileSectionDefinition, ...], Mapping[str, str | None]] | None = None
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _SelectorPathMemo)
+
+    @override
+    def __hash__(self) -> int:
+        return 0
+
+
 class ProfileSchemaDefinition(BaseModel):
     """The committed centralized user-profile schema."""
 
@@ -556,9 +578,7 @@ class ProfileSchemaDefinition(BaseModel):
     remove_policy: ProfileRemovePolicy
     sections: tuple[ProfileSectionDefinition, ...] = Field(min_length=1)
     derived_selectors: tuple[ProfileDerivedSelectorDefinition, ...] = ()
-    _selector_paths: tuple[tuple[ProfileSectionDefinition, ...], Mapping[str, str | None]] | None = PrivateAttr(
-        default=None
-    )
+    _selector_paths: _SelectorPathMemo = PrivateAttr(default_factory=_SelectorPathMemo)
 
     @field_validator("snapshot_policy", mode="before")
     @classmethod
@@ -704,7 +724,7 @@ class ProfileSchemaDefinition(BaseModel):
         The inverse is built once per sections rather than by a scan of every
         field per question; a copy given other sections builds its own.
         """
-        kept = self._selector_paths
+        kept = self._selector_paths.kept
         if kept is not None and kept[0] is self.sections:
             return kept[1]
         paths: dict[str, str | None] = {}
@@ -712,7 +732,7 @@ class ProfileSchemaDefinition(BaseModel):
             for field in section.fields:
                 for token in dict.fromkeys(field.model_selectors):
                     paths[token] = f"{section.key}.{field.key}" if token not in paths else None
-        self._selector_paths = (self.sections, paths)
+        self._selector_paths.kept = (self.sections, paths)
         return paths
 
 
