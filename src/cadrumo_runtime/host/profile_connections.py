@@ -59,6 +59,7 @@ from .credential_prune import CredentialPruneReport, CredentialPruneSkipped, pru
 from .door_admission import ProfileConnectionDoorMixin, RuntimeDoorAdmission
 from .door_key_sessions import ProfileConnectionDoorKeyMixin
 from .enrollment_connections import RuntimeEnrollmentConnections
+from .first_operation_models import prepare_first_operation_models
 from .installation_door import RuntimeInstallationDoorMixin
 from .lifecycle_guard import RuntimeLifecycleGuard
 from .login_inventory_reading import (
@@ -309,6 +310,8 @@ class RuntimeProfileConnections(
             self._prepared_profiles.add(profile_id)
 
         def prepare() -> None:
+            # Built before the worker starts, so no first read can race their build.
+            prepare_first_operation_models()
             try:
                 self._host(profile_id, context).owner.prepare()
             except (RefusalError, AutomationCustodyError, ProfileAccessRefusedError, OSError) as error:

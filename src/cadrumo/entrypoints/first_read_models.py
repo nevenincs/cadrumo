@@ -26,9 +26,26 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
     "cadrumo.adapters.persistence.storage.sql.secure_object_records": ("SecureObjectRecord", "SecureObjectRawRow"),
     "cadrumo.application.aggregation.source_mesh": ("CalculationSourceContext", "CalculationSourceResolution"),
     "cadrumo.application.filing.producer_snapshot": ("TaxpayerIdentityFacts", "PresenterIdentity"),
-    "cadrumo.application.modelo.declarations_workspace_contracts": ("DeclarationsWorkspaceProjectionV1",),
+    "cadrumo.application.modelo.declarations_calendar": (
+        "DeclarationsCalendarSourceObservationV1",
+        "DeclarationsCalendarEntryRefV1",
+        "DeclarationsCalendarSourceStateV1",
+        "DeclarationsCalendarProfileQuestionV1",
+        "DeclarationsCalendarProjectionV1",
+    ),
+    "cadrumo.application.modelo.declarations_calendar_suppressed": ("DeclarationsCalendarSuppressedEntryV1",),
+    "cadrumo.application.modelo.declarations_list_projection": (
+        "ModeloDeclarationListRowV1",
+        "ModeloDeclarationProfileQuestionV1",
+    ),
+    "cadrumo.application.modelo.declarations_workspace_contracts": (
+        "DeclarationsWorkspaceProjectionV1",
+        "DeclarationsWorkspaceZoneObservationV1",
+        "DeclarationsWorkspaceZoneStateV1",
+    ),
     "cadrumo.application.modelo.verification_projection": ("ModeloArgumentSnapshot",),
-    "cadrumo.application.operations.error_detail": ("OperationErrorDetailV1",),
+    "cadrumo.application.modelo.work_plazo": ("ModeloWorkConditionalRecargoPreview",),
+    "cadrumo.application.operations.error_detail": ("OperationErrorDetailV1", "OperationErrorContextEntryV1"),
     "cadrumo.application.operations.frontend_projection": (
         "OperationNoPendingInteractionV1",
         "OperationPublicProjectionV1",
@@ -45,6 +62,7 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
         "OperationResultProjectionSuccessV1",
     ),
     "cadrumo.application.operations.models": ("OperationIdentity", "OperationTerminalReceipt"),
+    "cadrumo.application.operations.next_step": ("OperationCreateWorkStepV1", "OperationOpenProfileFieldStepV1"),
     "cadrumo.application.operations.persistence.events": (
         "OperationNoticeEvent",
         "OperationPhaseEvent",
@@ -75,9 +93,15 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
         "OverviewCalendarEntry",
         "CalendarWarning",
         "OverviewCalendar",
+        "SuppressedCalendarEntry",
     ),
     "cadrumo.application.overview.coverage": ("ObligationCoverageReport", "AdvisedObligation"),
-    "cadrumo.application.overview.home": ("HomeZoneState",),
+    "cadrumo.application.overview.home": (
+        "HomeZoneState",
+        "HomeAgendaEntry",
+        "HomeProjectionInput",
+        "HomeProjectionV1",
+    ),
     "cadrumo.application.overview.pipeline_projection": ("PipelineNextActionSnapshot",),
     "cadrumo.application.overview.read_calendar_item_projection": (
         "OverviewCalendarEntrySnapshot",
@@ -124,7 +148,7 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
     ),
     "cadrumo.core.config_support": ("StorageRouteClassification",),
     "cadrumo.core.json_contract": ("ResolvedActionReference",),
-    "cadrumo.core.secure_object_write": ("SecureObjectRoute", "SecureObjectWrite"),
+    "cadrumo.core.secure_object_write": ("SecureObjectRoute", "SecureObjectWrite", "SecureObjectRevisionAssertion"),
     "cadrumo.domain.buckets.event": ("BucketEventHistoryCatalogue",),
     "cadrumo.domain.calculations.registry.applicability_models": (
         "ModeloApplicability",
@@ -140,6 +164,14 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
     "cadrumo.domain.calculations.registry.snapshot_globals": (
         "SupportedFilingYearsCatalogue",
         "SnapshotGlobalCatalogues",
+    ),
+    "cadrumo.domain.categories.profile": ("CategoryProfile",),
+    "cadrumo.domain.categories.proportionality": (
+        "CategoryCitation",
+        "IvaMixedUseRule",
+        "ProportionalityRule",
+        "StatutoryCapAmount",
+        "StatutoryCapVariant",
     ),
     "cadrumo.domain.deadlines.domiciliation_cutoff": (
         "UnavailablePaymentCutoff",
@@ -161,6 +193,7 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
     "cadrumo.domain.invoices.catalogue": ("InvoiceCatalogue",),
     "cadrumo.domain.modelos.calculation_revision": ("CalculationRevisionCatalogue",),
     "cadrumo.domain.modelos.filing_record": ("ModeloRecordCatalogue",),
+    "cadrumo.domain.modelos.verification_report": ("VerificationReportCatalogue",),
     "cadrumo.domain.modelos.work_unit": ("WorkUnitCatalogue",),
     "cadrumo.domain.transactions.models": ("TransactionCatalogue",),
     "cadrumo.domain.usage_ratios.model": ("UsageRatioProfile",),

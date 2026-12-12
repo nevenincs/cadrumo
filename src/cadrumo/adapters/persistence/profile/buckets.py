@@ -298,14 +298,14 @@ class BucketEventHistoryRepository:
     @staticmethod
     def _decode[PayloadT: BaseModel](record: SecureObjectRecord, payload_type: type[PayloadT]) -> PayloadT:
         """Decode one stored object of the history, refusing drift in its envelope or payload."""
-        from ..storage.envelope.contract import Envelope
+        from ..storage.envelope.contract import parameterized_envelope_type
         from ..storage.schema_lineage import (
             inner_envelope_classification_is_expected,
             inner_envelope_version_is_current,
         )
 
         try:
-            envelope = Envelope[PayloadT].for_payload_type(payload_type).model_validate_json(record.payload)
+            envelope = parameterized_envelope_type(payload_type).model_validate_json(record.payload)
         except ValidationError as exc:
             _LOGGER.error("bucket-event-history catalogue schema drift", exc_info=True)
             raise BucketEventHistoryPersistenceError(

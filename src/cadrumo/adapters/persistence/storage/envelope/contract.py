@@ -30,7 +30,7 @@ import binascii
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import cast
+from typing import Final, cast
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
@@ -51,6 +51,13 @@ from ..errors import (
 from ..schema_lineage import inner_envelope_classification_is_expected
 
 _log = get_logger(__name__)
+
+_PARAMETERIZED_ENVELOPES: Final[dict[tuple[type[BaseModel], type[BaseModel]], type[BaseModel]]] = {}
+"""Each envelope class parameterised so far, by unparameterised envelope and payload type.
+
+Pydantic keeps a parameterised generic only weakly, so a collection between two
+reads made each read build the class and its validator again.
+"""
 
 
 def _read_envelope_text(path: Path) -> str:
@@ -207,7 +214,13 @@ def parameterized_envelope_type[PayloadT: BaseModel](
     Core types:
     :class:`~cadrumo.adapters.persistence.storage.envelope.contract.Envelope`.
     """
-    return cast("type[Envelope[PayloadT]]", envelope_cls.__class_getitem__(payload_cls))
+    origin = envelope_cls.__pydantic_generic_metadata__["origin"] or envelope_cls
+    key = (origin, payload_cls)
+    known = _PARAMETERIZED_ENVELOPES.get(key)
+    if known is None:
+        parameterized = cast("type[BaseModel]", origin.__class_getitem__(payload_cls))
+        known = _PARAMETERIZED_ENVELOPES.setdefault(key, parameterized)
+    return cast("type[Envelope[PayloadT]]", known)
 
 
 def save_envelope[T: BaseModel](envelope: Envelope[T], path: Path) -> None:

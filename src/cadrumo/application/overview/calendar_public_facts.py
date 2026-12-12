@@ -10,7 +10,8 @@ person's first calendar reads them instead of deriving them. The first Home
 read also selects, for every supported year, the revision each ledger-answered
 payer fact is counted under, reads the profile category catalogue,
 hydrates every modelo's applicability rule and selects the revision of every
-period a new declaration may be started for; those are prepared the same way.
+period a new declaration may be started for, and a late obligation reads the
+surcharge bands; those are prepared the same way.
 Nothing here reads a profile.
 """
 
@@ -28,6 +29,8 @@ from ...domain.categories.registry import CATEGORY_PROFILE_FACT_ID
 from ...domain.deadlines.engine import prepare_public_window_deadlines
 from ...domain.deadlines.errors import DeadlineValidationError, NoDeadlineWindowsError
 from ...domain.deadlines.festivos import load_holiday_calendar
+from ...domain.deadlines.recargo import load_recargo_bands
+from ..aggregation.m232_registry_parameters import modelo_232_thresholds
 from ..modelo.declaration_targets import admitted_declaration_coordinates
 from .calendar_models import OverviewCalendarRange
 
@@ -69,6 +72,8 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
                 load_holiday_calendar(year, operation=operation)
             except DeadlineValidationError:
                 continue
+        # A late obligation's surcharge preview reads the published bands.
+        load_recargo_bands(operation=operation)
         operation.governed_fact(CATEGORY_PROFILE_FACT_ID)
         _prepare_payer_fact_source_revisions(operation)
         # Asking each modelo's rule a question hydrates and keeps the rule for the generation.
@@ -78,16 +83,26 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
 
 
 def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) -> None:
-    """Select each supported year's revision of every modelo a ledger-answered payer fact is counted under."""
+    """Select each supported year's revision of every modelo a payer fact is counted under, and its thresholds.
+
+    A ledger-answered fact counts under its source modelo's revision; a fact the
+    taxpayer's stated records answer is judged against that revision's
+    thresholds.
+    """
     for year in operation.supported_filing_years().years:
         for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31)):
-            source = fact.ledger_source
+            source = fact.ledger_source or fact.records_source
             if source is None:
                 continue
             support = operation.modelo_directory(source.modelo).supported_filing_years
             if support is not None and not support.admits_filing_year(year):
                 continue
-            operation.revision_for_context(source.modelo, filing_year=year, period=source.period)
+            records = fact.records_source
+            if records is None:
+                operation.revision_for_context(source.modelo, filing_year=year, period=source.period)
+            else:
+                # The one kind of stated records, Modelo 232 related-party operations, is judged against these.
+                modelo_232_thresholds(year, operation=operation, modelo=records.modelo, period=records.period)
 
 
 __all__ = ["prepare_calendar_public_facts"]
