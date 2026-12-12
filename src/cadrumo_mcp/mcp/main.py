@@ -14,6 +14,7 @@ from uuid import UUID
 
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.pydantic_plugins import disable_pydantic_plugins
+from cadrumo.core.terminal_encoding import encode_terminal_text
 
 
 def _argument_parser() -> argparse.ArgumentParser:
@@ -34,7 +35,7 @@ def _argument_parser() -> argparse.ArgumentParser:
 
 def _report(document: dict[str, object]) -> None:
     """Write each state the door reaches as one JSON line on stdout."""
-    sys.stdout.write(json.dumps(document, separators=(",", ":")) + "\n")
+    sys.stdout.write(encode_terminal_text(json.dumps(document, separators=(",", ":"))) + "\n")
     sys.stdout.flush()
 
 
