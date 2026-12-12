@@ -182,6 +182,17 @@ _POWERSHELL_EXIT_GUARD: Final = re.compile(
     re.IGNORECASE,
 )
 
+# The POSIX shell counterparts launch nothing either: shell options, saving the
+# last exit status, a numeric status test and an exit. Each is matched whole, so
+# a line that also runs a command stays visible.
+_POSIX_STATUS_TEST: Final = r'\[\s+"?\$[A-Za-z_]\w*"?\s+-(?:eq|ne|lt|le|gt|ge)\s+[+-]?\d+\s+\]'
+_POSIX_INERT_LINE: Final = re.compile(
+    r"set(?:\s+[-+][A-Za-z]+)+(?:\s+pipefail)?"
+    r"|[A-Za-z_]\w*=\$\?"
+    rf"|if\s+{_POSIX_STATUS_TEST}(?:\s+(?:&&|\|\|)\s+{_POSIX_STATUS_TEST})*\s*;\s*then"
+    r'|exit(?:\s+(?:"?\$[A-Za-z_]\w*"?|[+-]?\d+))?'
+)
+
 
 def _recipe_parameters(text: str) -> dict[str, tuple[tuple[str, str | None], ...]]:
     """Return each recipe's declared parameters, with defaults where given."""
@@ -262,6 +273,7 @@ def _commands(
                 normalized
                 and not normalized.startswith(("#", "$", "echo ", "Write-", "else", "fi", "}", ")", "-"))
                 and _POWERSHELL_EXIT_GUARD.fullmatch(normalized) is None
+                and _POSIX_INERT_LINE.fullmatch(normalized) is None
             ):
                 commands.append(normalized)
 
@@ -302,7 +314,7 @@ def _platform_recipe_bodies(text: str, platform: str) -> dict[str, str]:
     return recipe_bodies("\n".join(kept))
 
 
-_RECIPE_HEADER_LINE: Final = re.compile(r"^[a-z][\w-]*\b[^:\n]*:(?![=])")
+_RECIPE_HEADER_LINE: Final = re.compile(r"^_?[a-z][\w-]*\b[^:\n]*:(?![=])")
 
 
 def _job_platform(job: dict[str, Any]) -> str:
@@ -310,14 +322,20 @@ def _job_platform(job: dict[str, Any]) -> str:
 
 
 def test_platform_variant_recipes_are_read_once_per_platform() -> None:
-    """Teeth for the reader above: a pair counts once, a real repeat still counts twice."""
+    """Teeth for the reader above: a pair counts once, a real repeat still counts twice.
+
+    A private recipe's name starts with an underscore; its pair is read once too.
+    """
     justfile = (
         "[unix]\ngate:\n    uv run check\n\n[windows]\ngate:\n    uv run check\n\n"
+        "[private]\n[unix]\n_lane:\n    uv run lane\n\n[private]\n[windows]\n_lane:\n    uv run lane\n\n"
         "twice:\n    uv run check\n    uv run check\n"
     )
-    unix = _platform_recipe_bodies(justfile, "unix")
-    assert Counter(_commands({"steps": [{"run": "just gate"}]}, unix))["uv run check"] == 1
-    assert Counter(_commands({"steps": [{"run": "just twice"}]}, unix))["uv run check"] == 2
+    for platform in ("unix", "windows"):
+        bodies = _platform_recipe_bodies(justfile, platform)
+        assert Counter(_commands({"steps": [{"run": "just gate"}]}, bodies))["uv run check"] == 1
+        assert Counter(_commands({"steps": [{"run": "just _lane"}]}, bodies))["uv run lane"] == 1
+        assert Counter(_commands({"steps": [{"run": "just twice"}]}, bodies))["uv run check"] == 2
 
 
 def test_one_parameterised_recipe_with_two_arguments_is_not_a_duplicate() -> None:
@@ -382,6 +400,39 @@ def test_exit_guard_recognition_keeps_commands_inside_conditionals(command: str)
     """A conditional's real command must never disappear behind guard recognition."""
     justfile = f"gate:\n    {command}\n    {command}\n"
     bodies = _platform_recipe_bodies(justfile, "windows")
+
+    assert Counter(_commands({"steps": [{"run": "just gate"}]}, bodies))[command] == 2
+
+
+def test_posix_status_handling_is_not_a_repeated_command() -> None:
+    """Two recipes tolerating the same exit status share only shell builtins, not a command."""
+    tolerant = (
+        "    set -uo pipefail\n    uv run {name}\n    status=$?\n"
+        '    if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then\n        exit "$status"\n    fi\n'
+    )
+    justfile = (
+        f"first:\n    #!/usr/bin/env bash\n{tolerant.format(name='first')}\n"
+        f"second:\n    #!/usr/bin/env bash\n{tolerant.format(name='second')}"
+    )
+    bodies = _platform_recipe_bodies(justfile, "unix")
+    job = {"steps": [{"run": "just first"}, {"run": "just second"}]}
+
+    assert Counter(_commands(job, bodies)) == Counter({"uv run first": 1, "uv run second": 1})
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        'if [ "$status" -ne 0 ] && uv run check; then',
+        "set -e; uv run check",
+        "status=$(uv run check)",
+        "exit $(uv run check)",
+    ),
+)
+def test_posix_builtin_recognition_keeps_commands(command: str) -> None:
+    """A line that runs a command beside a builtin must stay visible to duplicate detection."""
+    justfile = f"gate:\n    {command}\n    {command}\n"
+    bodies = _platform_recipe_bodies(justfile, "unix")
 
     assert Counter(_commands({"steps": [{"run": "just gate"}]}, bodies))[command] == 2
 
