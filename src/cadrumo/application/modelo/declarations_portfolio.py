@@ -10,7 +10,7 @@ from ...domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from ...domain.modelos.filing_record import ModeloRecordCatalogue
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from .declaration_summary import DeclarationSummary, DeclarationSummaryState
-from .declaration_targets import declaration_targets
+from .declaration_targets import DeclarationTarget, declaration_targets
 from .declarations_workspace import project_declarations_workspace
 from .declarations_workspace_contracts import (
     DeclarationResultCasillaReaderV1,
@@ -41,6 +41,7 @@ def project_declarations_portfolio(
     zone_observations: tuple[DeclarationsWorkspaceZoneObservationV1, ...],
     profile: UserProfileRecord | None,
     result_casilla_reader: DeclarationResultCasillaReaderV1 | None = None,
+    creation_targets: tuple[DeclarationTarget, ...] | None = None,
 ) -> DeclarationsWorkspaceProjectionV1:
     """Keep each row visible; invalid joins or registry coordinates refuse only that row.
 
@@ -48,7 +49,8 @@ def project_declarations_portfolio(
     declaration carries only its natural address and an unreadable summary;
     its calculation, amount and filing history never become trusted facts.
     ``profile`` narrows the new-declaration choices to the filing schedules
-    its facts select.
+    its facts select; ``creation_targets``, when given, are those choices as
+    already derived for the same profile, registry and day.
 
     Core types:
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
@@ -133,7 +135,9 @@ def project_declarations_portfolio(
         calculation_revisions=tuple(revisions),
         filings=tuple(filings),
         lifecycle=tuple(lifecycle),
-        creation_targets=declaration_targets(operation, profile=profile),
+        creation_targets=(
+            declaration_targets(operation, profile=profile) if creation_targets is None else creation_targets
+        ),
     )
 
 

@@ -8,10 +8,12 @@ builds are counted by observing the real builder, never by replacing it.
 
 from __future__ import annotations
 
+import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from types import FrameType
 from typing import Any, cast
 
 import pytest
@@ -537,3 +539,55 @@ def test_a_payer_fact_refresh_runs_one_at_a_time_and_once_more_after_a_write_it_
     assert runs == [0, 1, 2]
     memory.close()
     assert memory.refresh_payer_facts() is None
+
+
+def _declaration_target_derivations(action: Callable[[], object]) -> int:
+    """Count calls into the real declaration target derivation while ``action`` runs."""
+    from ..modelo.declaration_targets import declaration_targets
+
+    code = declaration_targets.__code__
+    calls = 0
+    previous = sys.getprofile()
+
+    def observe(frame: FrameType, event: str, arg: object) -> None:
+        nonlocal calls
+        del arg
+        if event == "call" and frame.f_code is code:
+            calls += 1
+
+    sys.setprofile(observe)
+    try:
+        action()
+    finally:
+        sys.setprofile(previous)
+    return calls
+
+
+def test_an_unchanged_session_derives_its_startable_declarations_once(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    session = _session(authority_operation)
+    memory = WorkbenchCaptureMemory()
+
+    first = _declaration_target_derivations(lambda: session.capture(memory))
+    reused: list[WorkbenchGenerationV1] = []
+    again = _declaration_target_derivations(lambda: reused.append(session.capture(memory)))
+
+    assert first > 0
+    assert again == 0, "an unchanged capture must not derive the startable declarations again"
+    assert _comparable(reused[0]) == _comparable(session.capture(None))
+
+
+def test_changed_profile_facts_derive_the_startable_declarations_again(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    session = _session(authority_operation)
+    memory = WorkbenchCaptureMemory()
+    session.capture(memory)
+
+    session.profile.value = _record(authority_operation, name="Babbage")
+    changed: list[WorkbenchGenerationV1] = []
+    derivations = _declaration_target_derivations(lambda: changed.append(session.capture(memory)))
+
+    assert derivations > 0
+    assert _comparable(changed[0]) == _comparable(session.capture(None))

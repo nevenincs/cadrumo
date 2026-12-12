@@ -43,6 +43,7 @@ from uuid import UUID
 
 if TYPE_CHECKING:
     from ..domain.calculations.registry.authority_artifact import AuthorityGenerationPin
+    from .modelo.declaration_targets import DeclarationTarget
     from .modelo.workbench_form_read_memo import WorkbenchFormReadKey
     from .modelo.workbench_projection import ModeloWorkbenchFormProjectionV1
     from .modelo.workbench_projection_memory import FormProjectionPair, FormSectionPair
@@ -50,6 +51,7 @@ if TYPE_CHECKING:
     from .user_profile.censal_readback import CensalHistoryRead
 
 __all__ = [
+    "DeclarationTargetsMemoKey",
     "WorkbenchCalendarMemoKey",
     "WorkbenchCalendarWork",
     "WorkbenchCaptureMemory",
@@ -185,6 +187,15 @@ class WorkbenchMemoSlot[KeyT: Hashable, ValueT]:
 
 
 @dataclass(frozen=True, slots=True)
+class DeclarationTargetsMemoKey:
+    """Everything the declarations a profile may start are derived from: its facts, the registry and the day."""
+
+    profile_content_digest: str
+    generation: AuthorityGenerationPin
+    today: date
+
+
+@dataclass(frozen=True, slots=True)
 class WorkbenchCalendarMemoKey:
     """Everything the legal calendar of one capture is computed from."""
 
@@ -274,6 +285,9 @@ class WorkbenchCaptureMemory:
         self._deferred = deferred
         self._ended = Event()
         self.calendar: WorkbenchMemoSlot[WorkbenchCalendarMemoKey, WorkbenchCalendarWork] = WorkbenchMemoSlot()
+        self.declaration_targets: WorkbenchMemoSlot[DeclarationTargetsMemoKey, tuple[DeclarationTarget, ...]] = (
+            WorkbenchMemoSlot()
+        )
         self.census = WorkbenchCensusMemo()
         self.form_projection: WorkbenchMemoSlot[Hashable, FormProjectionPair | None] = WorkbenchMemoSlot()
         self.form_sections: WorkbenchMemoSlot[Hashable, Mapping[Hashable, FormSectionPair]] = WorkbenchMemoSlot()
@@ -375,6 +389,7 @@ class WorkbenchCaptureMemory:
             self._payer_fact_refresh = None
         self._ended.set()
         self.calendar.close()
+        self.declaration_targets.close()
         self.census.close()
         self.form_projection.close()
         self.form_sections.close()

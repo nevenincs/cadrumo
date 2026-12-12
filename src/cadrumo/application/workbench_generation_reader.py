@@ -43,6 +43,7 @@ from ..core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ..core.hashing import content_hash_hex
 from ..core.identifier_grammar import NamespacedId
 from ..core.logging import get_logger
+from ..core.time.clock import today_madrid
 from ..core.time.utc import UtcInstant
 from ..domain.buckets.event import (
     BucketEvent,
@@ -86,6 +87,7 @@ from .modelo.calculation_note_gate import NO_SOURCE_DISAGREEMENT_RESOLUTIONS, So
 from .modelo.credit_resolution import load_credit_resolutions
 from .modelo.credit_resolution_repository import CreditResolutionReader
 from .modelo.declaration_summary import declaration_summary
+from .modelo.declaration_targets import DeclarationTarget, declaration_targets
 from .modelo.declarations_list import DeclarationListInputs
 from .modelo.declarations_portfolio import project_declarations_portfolio
 from .modelo.declarations_workspace_contracts import (
@@ -122,8 +124,9 @@ from .overview.payer_fact_answers import (
 from .user_profile.censal_observation import CensalObservation
 from .user_profile.censal_readback import CensalHistoryRead, CensalHistoryReader
 from .user_profile.completeness import ACTIVITY_START_DATE_PATH, conditional_profile_missing_required
+from .user_profile.profile_read_recorder import active_profile_read_recorder
 from .user_profile.projections import declared_redeme_enrolment, record_to_path_values
-from .workbench_capture_memory import WorkbenchCalendarMemoKey, WorkbenchCaptureMemory
+from .workbench_capture_memory import DeclarationTargetsMemoKey, WorkbenchCalendarMemoKey, WorkbenchCaptureMemory
 from .workbench_generation_calendar import (
     CalendarMemo,
     RevisionedCatalogueStore,
@@ -282,6 +285,22 @@ def _declarations_lifecycle_facts(
     return tuple(facts)
 
 
+def _kept_declaration_targets(
+    operation: PinnedAuthorityOperation, profile: UserProfileRecord, memory: WorkbenchCaptureMemory | None
+) -> tuple[DeclarationTarget, ...] | None:
+    """The session's declarations the profile may start, derived once per profile facts, registry and day.
+
+    ``None`` without a session memory, or while a read records which profile
+    facts it consults: that read derives them itself so each is recorded.
+    """
+    if memory is None or active_profile_read_recorder() is not None:
+        return None
+    key = DeclarationTargetsMemoKey(
+        profile_content_digest=profile.content_digest, generation=operation.generation, today=today_madrid()
+    )
+    return memory.declaration_targets.reuse(key, lambda: declaration_targets(operation, profile=profile))
+
+
 def _read_declarations_workspace(
     *,
     operation: PinnedAuthorityOperation,
@@ -293,6 +312,7 @@ def _read_declarations_workspace(
     result_casilla_reader: DeclarationResultCasillaReaderV1 | None,
     lifecycle_facts: tuple[DeclarationsSanitizedLifecycleFactV1, ...] | None,
     profile: UserProfileRecord,
+    memory: WorkbenchCaptureMemory | None,
 ) -> DeclarationsWorkspaceProjectionV1 | None:
     history_observation = (
         DeclarationsWorkspaceZoneObservationV1(
@@ -313,6 +333,7 @@ def _read_declarations_workspace(
             lifecycle_facts=() if lifecycle_facts is None else lifecycle_facts,
             profile=profile,
             result_casilla_reader=result_casilla_reader,
+            creation_targets=_kept_declaration_targets(operation, profile, memory),
             zone_observations=(
                 declarations_observation(DeclarationsWorkspaceZone.DECLARATIONS, observed_at),
                 declarations_observation(DeclarationsWorkspaceZone.CALCULATION_REVISIONS, observed_at),
@@ -798,6 +819,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 result_casilla_reader=self.result_casilla_reader,
                 lifecycle_facts=lifecycle_facts,
                 profile=profile,
+                memory=self.capture_memory,
             ),
             count=lambda workspace: None if workspace is None else len(workspace.declarations),
         )
