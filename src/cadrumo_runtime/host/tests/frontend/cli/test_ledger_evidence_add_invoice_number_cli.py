@@ -40,7 +40,7 @@ def test_a_lower_case_received_invoice_number_is_added_and_read_back_as_stored(t
     with scoped_cwd(tmp_path):
         listed = invoke(["--format", "json", "app", "ledger", "evidence", "list"])
     assert listed.exit_code == 0, listed.output
-    assert [row["evidence_id"] for row in json.loads(listed.output)["result"]["rows"]] == [record["evidence_id"]]
+    assert [row["evidence_id"] for row in json.loads(listed.output)["result"]["items"]] == [record["evidence_id"]]
 
 
 def _add(number: str, key: str) -> dict[str, object]:
@@ -67,7 +67,7 @@ def test_the_same_document_stated_again_as_the_same_invoice_is_the_evidence_alre
 
     assert again["evidence_id"] == first["evidence_id"]
     assert again["invoice_number"] == "FAC-A-0042"
-    rows = json.loads(listed.output)["result"]["rows"]
+    rows = json.loads(listed.output)["result"]["items"]
     assert [row["evidence_id"] for row in rows] == [first["evidence_id"]]
 
 
@@ -86,4 +86,4 @@ def test_the_same_document_stated_as_another_invoice_of_its_supplier_is_refused(
         listed = invoke(["--format", "json", "app", "ledger", "evidence", "list"])
 
     assert conflicting.exit_code != 0, conflicting.output
-    assert len(json.loads(listed.output)["result"]["rows"]) == 1
+    assert len(json.loads(listed.output)["result"]["items"]) == 1

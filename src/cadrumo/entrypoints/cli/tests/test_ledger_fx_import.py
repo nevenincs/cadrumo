@@ -50,9 +50,9 @@ def _stored_catalogue(bucket_id: str) -> TransactionCatalogue:
 
 
 def _ledger_rows() -> list[dict[str, Any]]:
-    listed = _invoke(["--format", "json", "app", "ledger", "list"])
+    listed = _invoke(["--format", "json", "app", "ledger", "list", "--all"])
     assert listed.exit_code == 0, listed.output
-    return unwrap_cli_result(listed)["rows"]
+    return unwrap_cli_result(listed)["items"]
 
 
 def test_cli_import_converts_foreign_rows_to_eur() -> None:

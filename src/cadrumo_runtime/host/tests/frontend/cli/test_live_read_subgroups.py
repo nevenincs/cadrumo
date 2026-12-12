@@ -10,6 +10,7 @@ from typer.main import get_command
 
 from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
 from cadrumo.entrypoints.cli.tests.command_runtime_support import build_command_subtree
+from cadrumo.tests.cli_envelope import require_schema_envelope
 
 from .cli_runner import invoke_cached_cli
 from .runtime_profile_backend import runtime_seeded_profile_backend_fixture
@@ -131,9 +132,11 @@ def _invoke_expedientes(*args: str):
 
 class TestExpedientesSubgroup:
     def test_expedientes_list_is_empty_on_fresh_bucket(self) -> None:
-        result = _invoke_expedientes("list")
+        result = invoke_cached_cli(["--format", "json", "app", "live", "expedientes", "list"])
         assert result.exit_code == 0, result.output
-        assert "count\t0" in result.output
+        listed = require_schema_envelope(result.output)
+        assert listed["items"] == []
+        assert listed["next_cursor"] is None
 
     def test_expedientes_show_refuses_unknown_snapshot(self) -> None:
         result = _invoke_expedientes("view", "no-such-id")

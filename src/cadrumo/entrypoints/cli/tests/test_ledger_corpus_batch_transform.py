@@ -59,8 +59,8 @@ def test_batch_transform_recategorize_relabel_reallocate_at_scale(
     slice_ids = list(targeted)[:60]
     for tx_id in slice_ids:
         set_corpus_transaction_group(tx_id, "Cierre 2025", invoke_cli=invoke_cli)
-    grouped = list_corpus_ledger_payload("--group", "Cierre 2025", invoke_cli=invoke_cli)
-    assert {row["transaction_id"] for row in grouped["rows"]} == set(slice_ids)
+    grouped = list_corpus_ledger_payload("--group", "Cierre 2025", "--all", invoke_cli=invoke_cli)
+    assert {row["transaction_id"] for row in grouped["items"]} == set(slice_ids)
 
     mixed_ids = slice_ids[:20]
     realloc = ["transaction_id,classification,business_pct"]

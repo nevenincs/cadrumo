@@ -194,7 +194,7 @@ def _listed(*args: str) -> dict[str, object]:
 def _rows(envelope: dict[str, object]) -> dict[str, dict[str, object]]:
     body = envelope["result"]
     assert isinstance(body, dict)
-    rows = body["rows"]
+    rows = body["items"]
     assert isinstance(rows, list)
     return {str(row["evidence_reference"]): row for row in rows if isinstance(row, dict)}
 
@@ -288,9 +288,10 @@ def test_the_text_queue_carries_the_same_counts_as_the_json_one() -> None:
 
     assert result.exit_code == 0, result.output
     lines = {line.split("\t")[0]: line for line in result.output.splitlines()}
-    # The advisory count and kinds sit before the row's unread confirm fields.
-    assert lines[_ATTRIBUTION_REFERENCE].split("\t")[4:6] == ["1", ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
-    assert lines[_CLEAN_REFERENCE].split("\t")[4:6] == ["0", "-"]
+    # The advisory count and kinds sit after the row's file name, blocking count,
+    # reasons and extractor, and before its unread confirm fields.
+    assert lines[_ATTRIBUTION_REFERENCE].split("\t")[5:7] == ["1", ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
+    assert lines[_CLEAN_REFERENCE].split("\t")[5:7] == ["0", "-"]
 
 
 @pytest.mark.usefixtures("seeded_queue")

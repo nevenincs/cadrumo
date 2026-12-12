@@ -38,6 +38,15 @@ def _invoke_invoice(args: Sequence[str]) -> Result:
     return invoke_cached_cli(["app", "ledger", "invoice", *args])
 
 
+def _listed_invoice_numbers(*args: str) -> list[str]:
+    """The invoice numbers of the listed page, read from the JSON answer."""
+    listed = invoke_cached_cli(["--format", "json", "app", "ledger", "invoice", "list", *args])
+    assert listed.exit_code == 0, listed.output
+    items = require_schema_envelope(listed.output)["items"]
+    assert isinstance(items, list)
+    return [str(item["invoice_number"]) for item in items]
+
+
 def _add_args(
     *,
     kind: str,
@@ -88,7 +97,7 @@ def test_invoice_received_add_and_list_round_trip() -> None:
 
     list_result = _invoke_invoice(["list", "--kind", "received"])
     assert list_result.exit_code == 0, list_result.output
-    assert "count\t1" in list_result.output
+    assert _listed_invoice_numbers("--kind", "received") == ["INV-001"]
     assert "INV-001" in list_result.output
 
 
@@ -275,9 +284,7 @@ def test_invoice_add_refuses_invalid_structured_line_without_mutation(line: str)
     )
     assert refused.exit_code != 0
 
-    listed = invoke_cached_cli(["--format", "json", "app", "ledger", "invoice", "list"])
-    assert listed.exit_code == 0, listed.output
-    assert require_schema_envelope(listed.output)["count"] == 0
+    assert _listed_invoice_numbers() == []
 
 
 def test_invoice_add_refuses_mixed_scalar_and_structured_input_before_mutation() -> None:
@@ -319,9 +326,7 @@ def test_invoice_add_refuses_mixed_scalar_and_structured_input_before_mutation()
     )
     assert refused.exit_code != 0
 
-    listed = invoke_cached_cli(["--format", "json", "app", "ledger", "invoice", "list"])
-    assert listed.exit_code == 0, listed.output
-    assert require_schema_envelope(listed.output)["count"] == 0
+    assert _listed_invoice_numbers() == []
 
 
 def test_invoice_add_derives_grand_total_from_base_and_rate() -> None:
@@ -400,7 +405,7 @@ def test_invoice_list_without_kind_returns_both_kinds() -> None:
     _invoke_invoice(_add_args(kind="issued", nif="X0001502F", number="COL-001", base="0"))
     both = _invoke_invoice(["list"])
     assert both.exit_code == 0, both.output
-    assert "count\t2" in both.output
+    assert sorted(_listed_invoice_numbers()) == ["COL-001", "PAY-001"]
     assert "received" in both.output
     assert "issued" in both.output
     assert "PAY-001" in both.output

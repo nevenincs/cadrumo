@@ -217,7 +217,7 @@ def test_review_list_reports_both_pending_drafts_with_their_blocking_reasons(see
     """The queue names what is pending and, per row, why it cannot be confirmed."""
     body = _json_result(["app", "ledger", "evidence", "review", "list"])
 
-    rows = {row["evidence_reference"]: row for row in _objects(body, "rows")}
+    rows = {row["evidence_reference"]: row for row in _objects(body, "items")}
     assert set(rows) == {_CLEAN_REFERENCE, _BLOCKED_REFERENCE}
     assert rows[_CLEAN_REFERENCE]["blocking_count"] == 0
     assert rows[_CLEAN_REFERENCE]["reasons"] == []
@@ -233,22 +233,22 @@ def test_review_list_filters_narrow_the_queue(seeded_queue: None) -> None:
     identical to one that filtered correctly.
     """
     blocking = _json_result(["app", "ledger", "evidence", "review", "list", "--blocking"])
-    assert [row["evidence_reference"] for row in _objects(blocking, "rows")] == [_BLOCKED_REFERENCE]
+    assert [row["evidence_reference"] for row in _objects(blocking, "items")] == [_BLOCKED_REFERENCE]
 
     by_reason = _json_result(
         ["app", "ledger", "evidence", "review", "list", "--reason", "ambiguous_identity"],
     )
-    assert [row["evidence_reference"] for row in _objects(by_reason, "rows")] == [_BLOCKED_REFERENCE]
+    assert [row["evidence_reference"] for row in _objects(by_reason, "items")] == [_BLOCKED_REFERENCE]
 
     by_finding = _json_result(
         ["app", "ledger", "evidence", "review", "list", "--finding", "role_unresolved"],
     )
-    assert [row["evidence_reference"] for row in _objects(by_finding, "rows")] == [_BLOCKED_REFERENCE]
+    assert [row["evidence_reference"] for row in _objects(by_finding, "items")] == [_BLOCKED_REFERENCE]
 
     unmatched = _json_result(
         ["app", "ledger", "evidence", "review", "list", "--finding", "arithmetic_closure"],
     )
-    assert unmatched["rows"] == []
+    assert unmatched["items"] == []
 
 
 def test_review_view_carries_value_origin_anchor_grounding_and_candidates(seeded_queue: None) -> None:
