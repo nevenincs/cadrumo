@@ -39,6 +39,27 @@ class _HeldInvoices:
         return self.catalogue
 
 
+def kept_movements_to_fix(*, bucket_id: str, ports: LedgerActionPorts) -> int | None:
+    """Count the movements to fix from the kept readiness outcomes alone, decoding no movement or invoice.
+
+    The years are those the store's plain tally files active movements in,
+    the same years :func:`ledger_movements_to_fix` reads from decoded rows.
+    ``None`` when no readiness store or tally is bound, the tally is
+    incomplete, or a year's kept outcome is not current; the caller then
+    counts through :func:`ledger_movements_to_fix`.
+    """
+    store, tally = ports.readiness_store, ports.state_tally_reader
+    if store is None or tally is None:
+        return None
+    years = tally.tallied_filing_years(TransactionLifecycleState.ACTIVE)
+    if years is None:
+        return None
+    periods = tuple(Period.from_year_and_code(year, _ANNUAL_CODE) for year in years)
+    state = readiness_state(store, bucket_id=bucket_id, operation=ports.operation)
+    counts = read_ledger_readiness_counts(store, periods, state=state)
+    return None if counts is None else counts.to_fix
+
+
 def ledger_movements_to_fix(
     *,
     bucket_id: str,
@@ -106,4 +127,4 @@ def ledger_movements_to_fix(
     return len(to_fix)
 
 
-__all__ = ["ledger_movements_to_fix"]
+__all__ = ["kept_movements_to_fix", "ledger_movements_to_fix"]

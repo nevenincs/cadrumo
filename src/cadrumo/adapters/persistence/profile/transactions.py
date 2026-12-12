@@ -27,6 +27,7 @@ from ....domain.transactions.date_partition import (
     OutOfWindowTransactionSummary,
 )
 from ....domain.transactions.dates import transaction_filing_date
+from ....domain.transactions.enums import TransactionLifecycleState
 from ....domain.transactions.errors import (
     LedgerStorageError,
     StoredTransactionDriftError,
@@ -100,6 +101,7 @@ from .transaction_row_index import (
     membership_digest,
     replace_index_rows,
     rewrite_bucket_index,
+    tallied_filing_years,
     tally_counts,
     tally_index_built,
     transaction_ids_for_provider_id,
@@ -1265,14 +1267,32 @@ class TransactionCatalogueRepository:
         """
         self.require_row_layout()
         with self._objects.guarded_session_scope() as session:
-            if not bucket_holds_transactions(session, self._bucket_id):
-                return tally_counts(session, self._bucket_id)
-            if not tally_index_built(session, self._bucket_id):
+            if not self._tally_is_whole(session):
                 return None
-            whole = tally_counts(session, self._bucket_id)
-            if sum(whole.values()) != indexed_transaction_count(session, self._bucket_id):
+            return tally_counts(session, self._bucket_id, start, end)
+
+    @translating_transaction_storage_failures
+    def tallied_filing_years(self, lifecycle_state: TransactionLifecycleState) -> tuple[int, ...] | None:
+        """Return the filing years of the stored rows in ``lifecycle_state``, ascending, decrypting none.
+
+        ``None`` when the plain tally does not hold every stored row, as
+        :meth:`state_tally` answers, so the caller reads the decoded rows.
+        """
+        self.require_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            if not self._tally_is_whole(session):
                 return None
-            return whole if start is None and end is None else tally_counts(session, self._bucket_id, start, end)
+            return tallied_filing_years(session, self._bucket_id, lifecycle_state=lifecycle_state.value)
+
+    def _tally_is_whole(self, session: Connection) -> bool:
+        """Whether the plain tally holds one row for every stored row of this bucket."""
+        if not bucket_holds_transactions(session, self._bucket_id):
+            return True
+        if not tally_index_built(session, self._bucket_id):
+            return False
+        return sum(tally_counts(session, self._bucket_id).values()) == indexed_transaction_count(
+            session, self._bucket_id
+        )
 
     @translating_transaction_storage_failures
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:

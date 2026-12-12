@@ -294,9 +294,9 @@ class WorkbenchCaptureMemory:
         self.form_read: WorkbenchMemoSlot[WorkbenchFormReadKey, ModeloWorkbenchFormProjectionV1] = WorkbenchMemoSlot()
         self._refresh_lock = Lock()
         self._form_refresh: Callable[[], None] | None = None
-        self._payer_fact_refresh: Callable[[], None] | None = None
-        self._payer_fact_refresh_running = False
-        self._payer_fact_refresh_again = False
+        self._stored_answers_refresh: Callable[[], None] | None = None
+        self._stored_answers_refresh_running = False
+        self._stored_answers_refresh_again = False
         self._closed = False
 
     def keep_form_refresh(self, refresh: Callable[[], None]) -> None:
@@ -305,14 +305,18 @@ class WorkbenchCaptureMemory:
             if not self._closed:
                 self._form_refresh = refresh
 
-    def keep_payer_fact_refresh(self, refresh: Callable[[], None]) -> None:
-        """Keep how to bring this session's stored payer-fact answers up to date, for :meth:`refresh_payer_facts`."""
+    def keep_stored_answers_refresh(self, refresh: Callable[[], None]) -> None:
+        """Keep how to bring this session's stored answers up to date, for :meth:`refresh_stored_answers`.
+
+        The stored answers are those a read serves instead of decoding the
+        ledger: the payer-fact answers and the kept ledger readiness outcomes.
+        """
         with self._refresh_lock:
             if not self._closed:
-                self._payer_fact_refresh = refresh
+                self._stored_answers_refresh = refresh
 
-    def refresh_payer_facts(self) -> Thread | None:
-        """Bring the stored payer-fact answers up to date in the background, once at a time.
+    def refresh_stored_answers(self) -> Thread | None:
+        """Bring the stored answers up to date in the background, once at a time.
 
         A call while a refresh runs makes that refresh run once more when it
         ends, so a write it did not see is not missed. Returns the started
@@ -320,27 +324,27 @@ class WorkbenchCaptureMemory:
         session has ended.
         """
         with self._refresh_lock:
-            refresh = None if self._closed else self._payer_fact_refresh
+            refresh = None if self._closed else self._stored_answers_refresh
             if refresh is None:
                 return None
-            if self._payer_fact_refresh_running:
-                self._payer_fact_refresh_again = True
+            if self._stored_answers_refresh_running:
+                self._stored_answers_refresh_again = True
                 return None
-            self._payer_fact_refresh_running = True
+            self._stored_answers_refresh_running = True
 
         def run() -> None:
             try:
                 while True:
                     refresh()
                     with self._refresh_lock:
-                        if not self._payer_fact_refresh_again or self._closed:
+                        if not self._stored_answers_refresh_again or self._closed:
                             return
-                        self._payer_fact_refresh_again = False
+                        self._stored_answers_refresh_again = False
             finally:
                 with self._refresh_lock:
-                    self._payer_fact_refresh_running = False
+                    self._stored_answers_refresh_running = False
 
-        thread = Thread(target=run, name="payer-fact-answers-refresh", daemon=True)
+        thread = Thread(target=run, name="stored-answers-refresh", daemon=True)
         thread.start()
         return thread
 
@@ -386,7 +390,7 @@ class WorkbenchCaptureMemory:
         with self._refresh_lock:
             self._closed = True
             self._form_refresh = None
-            self._payer_fact_refresh = None
+            self._stored_answers_refresh = None
         self._ended.set()
         self.calendar.close()
         self.declaration_targets.close()
@@ -431,11 +435,11 @@ class WorkbenchCaptureMemoryOwner:
             held = self._held
         return None if held is None else held[1].refresh_form()
 
-    def refresh_settled_payer_facts(self) -> Thread | None:
-        """Bring the held session's stored payer-fact answers up to date after an operation wrote."""
+    def refresh_settled_stored_answers(self) -> Thread | None:
+        """Bring the held session's stored answers up to date after an operation wrote."""
         with self._lock:
             held = self._held
-        return None if held is None else held[1].refresh_payer_facts()
+        return None if held is None else held[1].refresh_stored_answers()
 
     def close(self) -> None:
         """Drop the held memory; the next read starts an empty one."""

@@ -32,6 +32,13 @@ class TransactionStateTallyReader(Protocol):
         """Return the rows filed in ``[start, end]`` counted by state; ``None`` when the tally is incomplete."""
         ...
 
+    def tallied_filing_years(self, lifecycle_state: TransactionLifecycleState) -> tuple[int, ...] | None:
+        """Return the filing years of the rows in ``lifecycle_state``, ascending.
+
+        ``None`` when the tally is incomplete.
+        """
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class LedgerEntryCounts:

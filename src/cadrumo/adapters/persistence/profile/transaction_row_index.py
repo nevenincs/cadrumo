@@ -442,6 +442,20 @@ def day_counted_transaction_count(session: Connection, bucket_id: str) -> int:
     return int(total or 0)
 
 
+def tallied_filing_years(session: Connection, bucket_id: str, *, lifecycle_state: str) -> tuple[int, ...]:
+    """Return the filing years of the bucket's tallied rows in ``lifecycle_state``, ascending; nothing is decrypted."""
+    rows = session.execute(
+        select(_TALLY.c.filing_date)
+        .where(
+            _TALLY.c.bucket_id == bucket_id,
+            _TALLY.c.transaction_id != _TALLY_BUILT,
+            _TALLY.c.lifecycle_state == lifecycle_state,
+        )
+        .distinct()
+    ).all()
+    return tuple(sorted({int(filing_date.year) for (filing_date,) in rows}))
+
+
 def filed_day_counts(session: Connection, bucket_id: str, start: date | None, end: date | None) -> dict[date, int]:
     """Return how many rows are filed on each day of ``[start, end]``, from the per-day counts."""
     scope = [_DAYS.c.bucket_id == bucket_id]

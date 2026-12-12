@@ -508,7 +508,7 @@ def test_a_session_end_closes_the_memory_and_the_next_read_starts_empty() -> Non
     owner.close()
 
 
-def test_a_payer_fact_refresh_runs_one_at_a_time_and_once_more_after_a_write_it_missed() -> None:
+def test_a_stored_answers_refresh_runs_one_at_a_time_and_once_more_after_a_write_it_missed() -> None:
     """A trigger while a refresh runs starts no second one; the running one goes round once more when it ends."""
     memory = WorkbenchCaptureMemory()
     entered = threading.Event()
@@ -521,24 +521,24 @@ def test_a_payer_fact_refresh_runs_one_at_a_time_and_once_more_after_a_write_it_
             entered.set()
             assert release.wait(10)
 
-    assert memory.refresh_payer_facts() is None
-    memory.keep_payer_fact_refresh(refresh)
-    thread = memory.refresh_payer_facts()
+    assert memory.refresh_stored_answers() is None
+    memory.keep_stored_answers_refresh(refresh)
+    thread = memory.refresh_stored_answers()
     assert thread is not None
     assert entered.wait(10)
-    assert memory.refresh_payer_facts() is None
-    assert memory.refresh_payer_facts() is None
+    assert memory.refresh_stored_answers() is None
+    assert memory.refresh_stored_answers() is None
     release.set()
     thread.join(10)
 
     assert not thread.is_alive()
     assert runs == [0, 1]
-    again = memory.refresh_payer_facts()
+    again = memory.refresh_stored_answers()
     assert again is not None
     again.join(10)
     assert runs == [0, 1, 2]
     memory.close()
-    assert memory.refresh_payer_facts() is None
+    assert memory.refresh_stored_answers() is None
 
 
 def _declaration_target_derivations(action: Callable[[], object]) -> int:

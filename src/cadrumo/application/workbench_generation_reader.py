@@ -80,6 +80,7 @@ from .aggregation.m232_related_party_repository import (
     Modelo232RelatedPartyReader,
 )
 from .calculations.verification_report_gate import require_verification_report_coordinates_current
+from .invoices.source_resolver_ports import InvoiceSourceResolverPorts
 from .ledger.workspace import (
     LedgerWorkspaceProjectionV1,
 )
@@ -145,9 +146,9 @@ from .workbench_generation_contracts import (
 from .workbench_generation_home import HomeLedgerCounts, build_workbench_generation_inputs, build_workbench_home_source
 
 _LOGGER = get_logger(__name__)
-# A refresh of the stored payer-fact answers waits this long after the last request, so a window's burst of reads
-# after a write goes first.
-_PAYER_FACT_REFRESH_QUIET_SECONDS: Final = 1.0
+# A refresh of the stored answers (payer facts and ledger readiness) waits this long after the last request, so a
+# window's burst of reads after a write goes first.
+_STORED_ANSWERS_REFRESH_QUIET_SECONDS: Final = 1.0
 _CAPTURE_PHASE_EVENT: Final = "workbench_capture_phase"
 _RELATED_PARTY_UNREADABLE: Final = "unreadable"
 """The Modelo 232 revision when the store cannot state one; a revision marker never takes this form."""
@@ -200,6 +201,54 @@ def _timed[ResultT](
         if count is not None:
             measured["item_count"] = count(result)
         return result
+
+
+class _LedgerCataloguesOnDemand:
+    """One capture's ledger and invoice catalogues, each decoded on its first use and held for the rest of it.
+
+    Home takes its counts from the stores' plain tallies and kept readiness
+    outcomes, and the calendar its ledger signals from stored answers, so a
+    read whose stored answers are all current decodes neither catalogue.
+    """
+
+    def __init__(self, ports: LedgerActionPorts) -> None:
+        self._ports = ports
+        self._transactions: TransactionCatalogue | None = None
+        self._invoices: InvoiceCatalogue | None = None
+
+    def transactions(self) -> TransactionCatalogue:
+        """Return the transaction catalogue, decoding it on the first call."""
+        if self._transactions is None:
+            self._transactions = _timed(
+                "ledger_transactions",
+                self._ports.transaction_repository.load,
+                count=lambda catalogue: len(catalogue.transactions),
+            )
+        return self._transactions
+
+    def invoices(self) -> InvoiceCatalogue:
+        """Return the invoice catalogue, decoding it on the first call."""
+        if self._invoices is None:
+            self._invoices = _timed(
+                "ledger_invoices",
+                self._ports.invoice_repository.load,
+                count=lambda catalogue: len(catalogue.invoices),
+            )
+        return self._invoices
+
+    def both(self) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+        """Return both catalogues, as the value a capture without store revisions compares at its close."""
+        return self.transactions(), self.invoices()
+
+
+@dataclass(frozen=True, slots=True)
+class _HeldInvoiceSource:
+    """The capture's invoice catalogue served to the calendar's invoice resolver, decoded only if it asks."""
+
+    catalogues: _LedgerCataloguesOnDemand
+
+    def load(self) -> InvoiceCatalogue:
+        return self.catalogues.invoices()
 
 
 def _lifecycle_work_unit_id(
@@ -346,7 +395,7 @@ def _read_declarations_workspace(
 
 def _invoice_catalogue_revision(
     ledger_revision: tuple[str, str] | None,
-    ledger_sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
+    ledger_sources: _LedgerCataloguesOnDemand | None,
 ) -> str:
     """Name the invoice catalogue the calendar's ledger signals were derived from.
 
@@ -357,7 +406,7 @@ def _invoice_catalogue_revision(
         return ledger_revision[1]
     if ledger_sources is None:
         return "unbound"
-    return content_hash_hex(ledger_sources[1].model_dump(mode="json"))
+    return content_hash_hex(ledger_sources.invoices().model_dump(mode="json"))
 
 
 class _StoredCatalogues(NamedTuple):
@@ -421,7 +470,8 @@ class _DeclarationSources(NamedTuple):
     declarations: DeclarationsWorkspaceProjectionV1 | None
     raw_values: dict[str, str]
     ledger_revision: tuple[str, str] | None
-    ledger_sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None
+    ledger_sources: _LedgerCataloguesOnDemand | None
+    """``None`` when no ledger is bound; otherwise each catalogue is decoded only when a read needs it."""
     aeat_projection: CalendarEvidenceProjection
     calendar_inputs: WorkbenchCalendarInputs
     related_party_revision: str
@@ -514,6 +564,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             census=_timed("census_observation", self._load_census_observation),
         )
         ledger_ports = self.ledger_action_ports
+        # The Ledger workspace lists every row, so a generation decodes both catalogues.
+        ledger_sources = None if capture.ledger_sources is None else capture.ledger_sources.both()
         ledger = (
             None
             if ledger_ports is None
@@ -522,7 +574,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 lambda: self._read_ledger(
                     capture.catalogues.revisions.revisions,
                     capture.catalogues.work_units,
-                    sources=capture.ledger_sources,
+                    sources=ledger_sources,
                     ports=ledger_ports,
                 ),
             )
@@ -591,9 +643,10 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         Home is the generation's Home zone: the same declaration rows, agenda,
         ledger counts, readiness count and actions. It reads none of what only
         the other surfaces show -- the Ledger workspace rows, the Modelo
-        workspaces, AEAT Sync, its custody count and census -- and takes the
-        ledger counts from the catalogue the capture already decoded rather
-        than projecting the whole Ledger workspace.
+        workspaces, AEAT Sync, its custody count and census. Its ledger counts
+        come from the stores' plain tally and kept readiness outcomes, and a
+        catalogue is decoded only when one of those, or the calendar's stored
+        answers, cannot answer.
         """
         with diagnostic_scope(), _capture_phase("home_inputs"):
             return self._capture_home_source()
@@ -612,7 +665,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             else _timed(
                 "ledger_counts",
                 lambda: self._read_home_ledger_counts(
-                    sources[0], ports=ledger_ports, events=capture.catalogues.bucket_events
+                    sources, ports=ledger_ports, events=capture.catalogues.bucket_events
                 ),
             )
         )
@@ -654,7 +707,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
 
     def _read_home_ledger_counts(
         self,
-        transactions: TransactionCatalogue,
+        catalogues: _LedgerCataloguesOnDemand,
         *,
         ports: LedgerActionPorts,
         events: BucketEventHistoryCatalogue | None,
@@ -664,7 +717,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         Entries are every stored movement; to classify are the active ones the
         review still has pending. Both come from the store's plain state tally;
         only while that tally is incomplete, or when no tally reader is bound,
-        are they counted from the decoded catalogue. Documents to review are
+        is the catalogue decoded to count them. Documents to review are
         the evidence queue, ``None`` when the ledger cannot measure it.
         ``events`` is the event log the capture read, read here when no host
         bound it to the capture.
@@ -676,7 +729,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         tally_reader = ports.state_tally_reader
         counted = None if tally_reader is None else read_ledger_entry_counts(tally_reader)
         if counted is None:
-            counted = ledger_entry_counts(tally_transaction_states(transactions.values()))
+            counted = ledger_entry_counts(tally_transaction_states(catalogues.transactions().values()))
         return HomeLedgerCounts(
             entries=counted.entries,
             to_classify=counted.to_classify,
@@ -752,7 +805,12 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         # The ledger is read before the calendar: its invoices answer the
         # ledger-derived obligation signals the calendar decides on.
         ledger_revision = _timed("ledger_revision", self._ledger_revision)
-        ledger_sources = self._load_ledger_sources()
+        ports = self.ledger_action_ports
+        ledger_sources = None if ports is None else _LedgerCataloguesOnDemand(ports)
+        if ledger_sources is not None and ledger_revision is None:
+            # Without store revisions the decoded catalogues are the capture's identity, read here at its start.
+            ledger_sources.both()
+        self._keep_stored_answers_refresh()
         related_party_revision = _timed("related_party_revision", self._related_party_revision)
         aeat_evidence, aeat_projection = _timed(
             "calendar_aeat_evidence", lambda: self._read_calendar_aeat_evidence(raw_values)
@@ -888,7 +946,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         work_units_revision: str,
         filings_revision: str,
         ledger_revision: tuple[str, str] | None,
-        ledger_sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
+        ledger_sources: _LedgerCataloguesOnDemand | None,
         related_party_revision: str,
     ) -> WorkbenchCalendarInputs:
         # Records whose revision cannot be stated are neither trusted nor remembered: the
@@ -924,7 +982,11 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 observed_at=observed_at,
                 operation=operation,
                 aeat_evidence=aeat_evidence,
-                invoice_source_ports=loaded_invoice_source_ports(None if ledger_sources is None else ledger_sources[1]),
+                invoice_source_ports=(
+                    loaded_invoice_source_ports(None)
+                    if ledger_sources is None
+                    else InvoiceSourceResolverPorts(catalogue_reader=_HeldInvoiceSource(ledger_sources))
+                ),
                 memo=memo,
                 related_party_records=self.related_party_records if records_readable else None,
                 stored_payer_fact_answers=self._current_payer_fact_answers(
@@ -945,12 +1007,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         ports = self.ledger_action_ports
         if store is None or ports is None or ledger_revision is None:
             return None
-        invoices = ports.invoice_repository
         memory = self.capture_memory
-        if memory is not None and isinstance(invoices, RevisionedInvoiceCatalogue):
-            # The refresh runs in this read's context, so it reads the same profile's settings and storage.
-            context = copy_context()
-            memory.keep_payer_fact_refresh(lambda: context.run(self._refresh_after_write, store, invoices, memory))
         current = _timed(
             "payer_fact_answers",
             lambda: current_payer_fact_answers(
@@ -958,14 +1015,24 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             ),
         )
         if current is None and memory is not None:
-            memory.refresh_payer_facts()
+            memory.refresh_stored_answers()
         return current
 
-    def _refresh_after_write(
-        self, store: PayerFactAnswerStore, invoices: RevisionedInvoiceCatalogue, memory: WorkbenchCaptureMemory
-    ) -> None:
+    def _keep_stored_answers_refresh(self) -> None:
+        """Keep in the session's memory how to bring every stored answer this read can serve up to date."""
+        memory = self.capture_memory
+        if memory is None or self.ledger_action_ports is None:
+            return
+        # The refresh runs in this read's context, so it reads the same profile's settings and storage.
+        context = copy_context()
+        memory.keep_stored_answers_refresh(lambda: context.run(self._refresh_stored_answers, memory))
+
+    def _refresh_stored_answers(self, memory: WorkbenchCaptureMemory) -> None:
         """Bring the stored payer-fact answers and the kept ledger readiness outcomes up to date after a write."""
-        self._refresh_payer_fact_answers(store, invoices, memory)
+        store = self.payer_fact_answers
+        ports = self.ledger_action_ports
+        if store is not None and ports is not None and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue):
+            self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
         self._refresh_kept_readiness(memory)
 
     def _refresh_kept_readiness(self, memory: WorkbenchCaptureMemory) -> None:
@@ -979,7 +1046,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             return
 
         def going_on() -> bool:
-            return memory.yield_to_requests(unless=lambda: False, quiet_for=_PAYER_FACT_REFRESH_QUIET_SECONDS)
+            return memory.yield_to_requests(unless=lambda: False, quiet_for=_STORED_ANSWERS_REFRESH_QUIET_SECONDS)
 
         try:
             with validating_governed_facts(self.operation):
@@ -1008,7 +1075,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         from ..domain.calculations.registry.governed_fact_scope import validating_governed_facts
 
         def going_on() -> bool:
-            return memory.yield_to_requests(unless=lambda: False, quiet_for=_PAYER_FACT_REFRESH_QUIET_SECONDS)
+            return memory.yield_to_requests(unless=lambda: False, quiet_for=_STORED_ANSWERS_REFRESH_QUIET_SECONDS)
 
         try:
             with validating_governed_facts(self.operation):
@@ -1031,7 +1098,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         calculations_revision: str,
         filings_revision: str,
         ledger_revision: tuple[str, str] | None,
-        ledger_sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
+        ledger_sources: _LedgerCataloguesOnDemand | None,
         related_party_revision: str,
         verification: VerificationReportCatalogue | None,
         bucket_events: BucketEventHistoryCatalogue | None,
@@ -1071,7 +1138,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         self,
         *,
         ledger_revision: tuple[str, str] | None,
-        ledger_sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
+        ledger_sources: _LedgerCataloguesOnDemand | None,
         related_party_revision: str,
         verification: VerificationReportCatalogue | None,
         bucket_events: BucketEventHistoryCatalogue | None,
@@ -1190,11 +1257,11 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
     def _ledger_is_unchanged(
         self,
         revision: tuple[str, str] | None,
-        sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
+        sources: _LedgerCataloguesOnDemand | None,
     ) -> bool:
         if revision is not None:
             return self._ledger_revision() == revision
-        return self._load_ledger_sources(phase_prefix="recheck_") == sources
+        return self._load_ledger_sources(phase_prefix="recheck_") == (None if sources is None else sources.both())
 
     def _load_custody_count(self) -> NotificationCustodyCount | None:
         """Count documents in local custody, or nothing when no reader is bound.
@@ -1228,13 +1295,12 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         )
 
     def _load_ledger_sources(self, *, phase_prefix: str = "") -> tuple[TransactionCatalogue, InvoiceCatalogue] | None:
-        """Read the ledger stores once, as the value the guard compares.
+        """Read the ledger stores again at a capture's close, as the value the guard compares.
 
-        Neither store exposes a revision handle the way the work-unit,
-        calculation and filing catalogues do, so the snapshot itself is the
-        identity: an equal pair means nothing was written between the two
-        reads. Bucket events are deliberately outside it -- they only supply
-        review context and have no whole-catalogue read to compare.
+        Used only when a store states no revision: the snapshot itself is then
+        the identity, and an equal pair means nothing was written between the
+        two reads. Bucket events are deliberately outside it -- they only
+        supply review context and have no whole-catalogue read to compare.
         """
         ports = self.ledger_action_ports
         if ports is None:
@@ -1280,26 +1346,33 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
 
     def _read_ledger_to_fix(
         self,
-        sources: tuple[TransactionCatalogue, InvoiceCatalogue] | None,
+        sources: _LedgerCataloguesOnDemand | None,
         *,
         ports: LedgerActionPorts,
         sources_revision: tuple[str, str] | None,
     ) -> int | None:
         """Count the movements the ledger's readiness check finds something to fix in, or ``None`` when it cannot.
 
-        A check the pinned authority refuses for a year the ledger holds leaves
-        the count unmeasured: Home then says so instead of claiming none.
+        The kept readiness outcomes answer while every year's is current, with
+        no catalogue decoded; otherwise the check runs over the decoded
+        catalogues. A check the pinned authority refuses for a year the ledger
+        holds leaves the count unmeasured: Home then says so instead of
+        claiming none.
         """
         if sources is None:
             return None
-        from .ledger.whole_ledger_readiness import ledger_movements_to_fix
+        from .ledger.whole_ledger_readiness import kept_movements_to_fix, ledger_movements_to_fix
 
         try:
+            kept = kept_movements_to_fix(bucket_id=self.profile_id, ports=ports)
+            if kept is not None:
+                return kept
+            transactions, invoices = sources.both()
             return ledger_movements_to_fix(
                 bucket_id=self.profile_id,
                 ports=ports,
-                catalogue=sources[0],
-                invoices=sources[1],
+                catalogue=transactions,
+                invoices=invoices,
                 sources_revision=sources_revision,
             )
         except InternalInvariantError:

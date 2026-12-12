@@ -15,7 +15,7 @@ from ...application.operations.persistence.events import OperationTerminalEvent
 from ...application.operations.persistence.journal import OperationPersistedSnapshot
 from ...application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
 from ...core.operations import OperationEffect, OperationLifecycle, OperationTerminalCondition
-from ..operation_composition import _refreshing_form_after_export
+from ..operation_composition import _refreshing_after_settled_writes
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -64,7 +64,7 @@ def _refreshes(snapshot: OperationPersistedSnapshot, *, awaited: bool) -> tuple[
     refreshed = Event()
     told: list[OperationPersistedSnapshot] = []
     owner.for_profile("profile").keep_form_refresh(refreshed.set)
-    committed = _refreshing_form_after_export(told.append, owner)
+    committed = _refreshing_after_settled_writes(told.append, owner)
     committed(snapshot)
     # A refresh runs on its own thread, started before the hook returns; without one nothing can set the event.
     ran = refreshed.wait(timeout=10) if awaited else refreshed.is_set()

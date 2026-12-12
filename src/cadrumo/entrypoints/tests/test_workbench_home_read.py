@@ -16,7 +16,7 @@ import logging
 import sys
 from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -32,6 +32,7 @@ from ...adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRe
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
+from ...application.ledger.whole_ledger_readiness import kept_movements_to_fix, ledger_movements_to_fix
 from ...application.modelo.profile_export_binding import resolve_export_identity
 from ...application.operations.composition import OperationComposedServices
 from ...application.operations.frontend_requests import (
@@ -67,6 +68,7 @@ from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ..ledger_action_composition import compose_ledger_action_ports
 from ..operation_composition import build_production_operation_registry
 from ..workbench_generation_composition import (
     compose_secure_workbench_generation_provider,
@@ -351,6 +353,12 @@ def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
         with caplog.at_level(logging.INFO, logger="cadrumo.application.ledger.state_counts"):
             decoded = _direct_home(world)
     finally:
+        # Adoption rebuilds a tally only once its built marker is gone; it then records every stored row again.
+        with objects.engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM ledger_transaction_tally WHERE bucket_id = :bucket AND transaction_id = ''"),
+                {"bucket": bucket_id},
+            )
         TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
 
     assert _without_capture_instants(decoded) == _without_capture_instants(tallied)
@@ -409,3 +417,121 @@ def test_one_home_read_resolves_the_taxpayer_identity_once(world: _HomeWorld) ->
         sys.setprofile(previous)
 
     assert calls == 1, calls
+
+
+#: Every read a ledger store decodes stored rows through; a Home read whose stored answers are current calls none.
+_DECODING_READS: Final = (
+    (
+        TransactionCatalogueRepository,
+        (
+            "load",
+            "load_revisioned",
+            "load_fully_validated",
+            "load_for_date_range",
+            "load_date_page",
+            "load_facet_page",
+            "load_by_ids",
+            "partition_by_date_range",
+        ),
+    ),
+    (
+        InvoiceCatalogueRepository,
+        ("load", "load_authenticated", "load_authenticated_by_ids", "load_by_ids", "load_revisioned"),
+    ),
+)
+
+
+def _home_to_fix(home: object) -> object:
+    assert isinstance(home, dict)
+    projection = home["projection"]
+    assert isinstance(projection, dict)
+    ledger = projection["ledger"]
+    assert isinstance(ledger, dict), "Home must measure the seeded ledger"
+    return ledger["to_fix"]
+
+
+def _live_to_fix(world: _HomeWorld) -> int:
+    """The movements to fix as the readiness check finds them now, with no kept outcome consulted or kept."""
+    bucket_id = str(world.profile_id)
+    with override_settings(cadrumo_output_language=OutputLanguage.ES.value), validating_governed_facts(world.operation):
+        ports = compose_ledger_action_ports(bucket_id=bucket_id, operation=world.operation)
+        return ledger_movements_to_fix(
+            bucket_id=bucket_id,
+            ports=replace(ports, readiness_store=None),
+            catalogue=ports.transaction_repository.load(),
+            invoices=ports.invoice_repository.load(),
+        )
+
+
+def _kept_to_fix(world: _HomeWorld) -> int | None:
+    bucket_id = str(world.profile_id)
+    with override_settings(cadrumo_output_language=OutputLanguage.ES.value), validating_governed_facts(world.operation):
+        return kept_movements_to_fix(
+            bucket_id=bucket_id, ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=world.operation)
+        )
+
+
+def test_home_counts_movements_to_fix_from_kept_outcomes_and_checks_live_when_one_is_stale(
+    world: _HomeWorld, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Kept readiness outcomes give Home the live count; a stale one is never served, the check runs and says so."""
+    live = _live_to_fix(world)
+    assert live, "the seed must hold movements to fix, or equal counts prove nothing"
+    _direct_home(world)
+    assert _kept_to_fix(world) == live, "a Home read keeps every year's outcome, and the kept count is the live one"
+    fresh = _home_to_fix(_direct_home(world))
+
+    bucket_id = str(world.profile_id)
+    objects = secure_object_repository_for_bucket(bucket_id, load_settings())
+    with objects.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE ledger_readiness_period SET inputs = 'stale' WHERE bucket_id = :bucket"), {"bucket": bucket_id}
+        )
+    assert _kept_to_fix(world) is None
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="cadrumo.application.ledger.state_counts"):
+        stale = _home_to_fix(_direct_home(world))
+
+    assert fresh == stale == live
+    assert any("checked live" in record.getMessage() for record in caplog.records)
+    assert _kept_to_fix(world) == live, "the live check keeps its outcomes again for the next read"
+
+
+def test_a_home_read_whose_stored_answers_are_current_decodes_no_ledger_catalogue(
+    world: _HomeWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the tally, the kept readiness outcomes and the payer-fact answers current, Home decodes no stored row."""
+    bucket_id = str(world.profile_id)
+    decoded_home = _direct_home(world)
+    store = PayerFactAnswerRepository(secure_object_repository_for_bucket(bucket_id, load_settings()), bucket_id)
+    profiles = ProfileRecordRepository.for_current_session(
+        bucket_id, profile_decode_context=world.operation.profile_decode_context()
+    )
+    with validating_governed_facts(world.operation):
+        refresh_payer_fact_answers(
+            store=store,
+            invoices=InvoiceCatalogueRepository(bucket_id=bucket_id),
+            load_record=lambda: profiles.load(bucket_id),
+            operation=world.operation,
+        )
+    assert _kept_to_fix(world) is not None, "the earlier read must have kept every year's readiness outcome"
+
+    decodes: list[str] = []
+
+    def counting(owner: type, name: str) -> Callable[..., object]:
+        original = getattr(owner, name)
+
+        def counted(self: object, *args: object, **kwargs: object) -> object:
+            decodes.append(f"{owner.__name__}.{name}")
+            return original(self, *args, **kwargs)
+
+        return counted
+
+    for owner, names in _DECODING_READS:
+        for name in names:
+            monkeypatch.setattr(owner, name, counting(owner, name))
+    home = _direct_home(world)
+    monkeypatch.undo()
+
+    assert decodes == []
+    assert _without_capture_instants(home) == _without_capture_instants(decoded_home)
