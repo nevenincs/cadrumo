@@ -22,7 +22,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.application.modelo.work_create_policy import ceded_autonomic_modelo_locale_key
-from cadrumo.core.i18n.render import tr
+from cadrumo.core.i18n.render import output_language, tr
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.portals.registry import PORTAL_REGISTRY
 from cadrumo.entrypoints.cli.tests.cli_runner import invoke_cached_cli
@@ -329,11 +329,21 @@ async def test_an_invalid_period_token_is_refused_by_both_with_the_declared_toke
     reply = await _tool_reply(arguments)
     invocation = _command_line(command_line)
 
-    assert reply["outcome"] == "refused"
-    assert reply["code"] == "invalid_request"
-    assert "1T, 2T, 3T, 4T" in reply["message"]
+    # Each surface words the refusal by its own arguments: the tool names filing_year, the command --year.
+    assert reply == {
+        "outcome": "refused",
+        "code": "invalid_request",
+        "message": tr(
+            "application.reference.refusal.period_token_invalid",
+            locale=output_language(),
+            code=arguments["period"],
+            modelo=arguments["modelo"],
+            year=arguments["filing_year"],
+            tokens="1T, 2T, 3T, 4T",
+        ),
+    }
     assert invocation.exit_code != 0
-    assert reply["message"] in invocation.output
+    assert "1T, 2T, 3T, 4T" in invocation.output
 
 
 @pytest.mark.anyio
@@ -370,7 +380,7 @@ async def test_both_portal_filters_at_once_are_refused_by_both() -> None:
 
     assert reply["outcome"] == "refused"
     assert reply["code"] == "invalid_request"
-    assert reply["message"] == tr("cli.app.live.portals.category_modelo_exclusive")
+    assert reply["message"] == tr("application.reference.refusal.portal_filters_exclusive", locale=output_language())
     assert invocation.exit_code != 0
 
 
