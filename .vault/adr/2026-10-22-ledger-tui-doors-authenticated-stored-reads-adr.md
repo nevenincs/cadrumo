@@ -5,7 +5,7 @@ tags:
 date: '2026-10-22'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:b10b907ea1b2b6f650f34124b4fab54dec619597aec253da08bc34c5bc5d0edc'
+body_hash: 'sha256:968abaf6cf62754b18335e451164d0e39689370ad3b82b057ff268ee53b12fa2'
 related:
   - "[[2026-07-05-ledger-latency-budget-adr]]"
   - "[[2026-07-06-ledger-perf-optimization-adr]]"
@@ -70,3 +70,7 @@ Most of the per-row saving comes from removing duplicated validation and from na
 ## Amendment 2026-12-12: plain enumeration index columns
 
 Accepted 2026-12-12 by the operator, whose decision reads "PLAIN INDEX COLUMNS. index numbers are not sensitive information"; `2026-12-12-local-read-latency-plain-index-columns-adr` owns it. The constraint "No plaintext cache, no new index column and no change to stored formats" now excepts the plaintext transaction index columns that record allows (lifecycle, review state, classification, direction and period key), and the change to the index's stored format they need. No plaintext cache of records, and no index column carrying amounts, free text, identifiers or counterparties, stands. The every-read requirement is now `2026-12-12-local-read-latency-adr`: under 0.5 s uncached. Every other ruling of this record stands.
+
+## Amendment 2026-12-12: encrypted per-period totals and readiness outcome columns
+
+Accepted 2026-12-12 by the operator; `2026-12-12-local-read-latency-adr` and `2026-12-12-local-read-latency-plain-index-columns-adr` (their 2026-12-12 amendments) own the decisions. The constraint "No plaintext cache, no new index column and no change to stored formats" also excepts the per-row readiness outcome columns of the plaintext transaction index and the new encrypted per-period aggregate object holding money totals and per-row filing fingerprints. That object is a custody record written in the same transaction as each row, not a cache of decoded records, so the rejected option "Cache decoded records across reads" stands. A stored readiness outcome is computed by the readiness rule at write and recomputed when the authority generation or a linked input changes; it does not replace the registry and arithmetic admission this record keeps on every read of a record.

@@ -3,14 +3,16 @@ tags:
   - '#adr'
   - '#ledger-invoice-lifecycle'
 date: '2026-11-21'
-modified: '2026-12-05'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:7e8ed72e7040b6d43155f9cae512696053413ebe9764725b6f0a64bf4141aa05'
+body_hash: 'sha256:959643117490c3c2c165ce8ed793871e14ba7664347ca2e7e34d58d59e8d166a'
 related:
   - "[[2026-09-24-ledger-invoice-lifecycle-adr]]"
   - "[[2026-10-23-desktop-ledger-editor-adr]]"
   - '[[2026-10-24-desktop-ledger-editor-audit]]'
   - '[[2026-09-24-ledger-invoice-lifecycle-research]]'
+  - '[[2026-12-12-local-read-latency-adr]]'
+  - '[[2026-12-12-local-read-latency-plain-index-columns-adr]]'
 ---
 
 # `ledger-invoice-lifecycle` adr: `Ledger invoice links are removable` | (**status:** `accepted`)
@@ -80,3 +82,7 @@ The chosen option is the only one that satisfies all three conditions of the rul
 - After an unlink, every derived read sees the removal at once, because the IVA invoice side, reconciliation suggestions and readiness derive from the stored catalogues: the movement no longer pays the invoice and is counted on its own again. A draft calculation that read the link becomes stale through its ledger fingerprint, which already covers `invoice_id` and `linked_transaction_ids`.
 - A link a finalized calculation sealed stays until that calculation is reopened or amended.
 - Revisit this record if calculations come to record the invoices they read directly, so that the finalized guard can also be keyed on the invoice.
+
+## Amendment 2026-12-12: readiness stored at write
+
+Accepted 2026-12-12 by the operator; `2026-12-12-local-read-latency-plain-index-columns-adr` (amendment 2026-12-12) owns it. Readiness is no longer derived on every read: each row's readiness outcome is stored as an index enumeration, computed at write and recomputed when a linked input changes. A link or unlink is such a change, so the consequence that every derived read sees the removal at once holds through that recomputation; a read whose outcome predates a linked-input change reports it stale, never as current.

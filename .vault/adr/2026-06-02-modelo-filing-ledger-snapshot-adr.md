@@ -3,11 +3,12 @@ tags:
   - '#adr'
   - '#modelo-filing-ledger-snapshot'
 date: '2026-06-02'
-modified: '2026-11-01'
-body_hash: 'sha256:f7f1a7c5c7a5be6d902b1ed48649bb7ba6c613bb68db2e3c43ca49e69e327aa7'
+modified: '2026-12-12'
+body_hash: 'sha256:f1039f26b0c4030434c1276fef7678c9d79c7d9cfcdbdbc1084f44b7b1e3a69b'
 related:
   - "[[2026-06-02-ledger-operator-hardening-adr]]"
   - '[[2026-06-04-modelo-filing-ledger-snapshot-research]]'
+  - '[[2026-12-12-local-read-latency-adr]]'
 ---
 
 # `modelo-filing-ledger-snapshot` adr: `modelo filing revisions are backed by an immutable ledger snapshot` | (**status:** `accepted`)
@@ -145,3 +146,7 @@ A guard test
 derives the writable fields from the real mutation signature and manual command
 mapping and fails when a writable, IVA-read field is neither fingerprinted nor
 explicitly excluded with a reason, so the next such field forces a new version.
+
+## Amendment 2026-12-12: current row fingerprints kept with the period totals
+
+Accepted 2026-12-12 by the operator, who chose "Encrypted totals"; `2026-12-12-local-read-latency-adr` (amendment 2026-12-12) owns it. The current per-row filing fingerprints are kept in one encrypted aggregate object per period, written in the same SQL transaction as each row write. Staleness evaluation may read the current fingerprints from that object instead of recomputing them from the decoded catalogue. A stored fingerprint names its versioned field set; one computed with another field set is recomputed before use, never compared as current. Revision snapshots, their content addressing and the classification of contributors as unchanged, changed or missing are unchanged.

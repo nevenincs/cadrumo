@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:73d0447e19c33381632f84966284778add118b0bc9461dab3cb0958b970fbcb1'
+body_hash: 'sha256:d7639344963f4055645015b9bc24fb077faa612c01abca8f4047ec596ad22dbc'
 related:
   - "[[2026-12-12-local-read-latency-adr]]"
   - "[[2026-07-05-ledger-latency-budget-adr]]"
@@ -15,6 +15,8 @@ related:
   - '[[2026-10-22-ledger-tui-doors-ledger-read-cost-audit]]'
   - '[[2026-07-06-ledger-perf-optimization-research]]'
   - '[[2026-10-22-startup-performance-request-path-audit]]'
+  - '[[2026-12-01-ledger-evidence-enforcement-invoice-waiver-adr]]'
+  - '[[2026-11-21-ledger-invoice-lifecycle-link-removal-adr]]'
 ---
 
 # `local-read-latency` adr: `ledger counts from plain enumeration index columns` | (**status:** `accepted`)
@@ -68,3 +70,15 @@ Counts over closed enumerations are what the views show; computing them by decod
 - A reader of the profile's files without the key learns the per-row lifecycle, review, classification, direction and period alongside the dates it already learned. Amounts, text, identifiers and counterparties stay encrypted.
 - The stored index format changes and existing profiles need a rebuild or migration of their index; until it completes, the completeness gate keeps reads correct and slower.
 - Reconsider if a vocabulary that is not low-information is proposed for the index, or if the operator revisits the sensitivity ruling.
+
+## Amendment 2026-12-12: stored readiness outcomes and encrypted totals
+
+Accepted 2026-12-12 by the operator, verbatim: "ledger status at 3k movements at 1.2s is way too slow, a database should be able to handle much larger bandwidth. also. summary? a summary should be instant not 1.2 seconds", and with the operator's choice of "Encrypted totals" recorded in `2026-12-12-local-read-latency-adr` (amendment 2026-12-12). This is the further decision the Constraints require for a further column.
+
+- **Readiness outcome columns.** The plaintext transaction index may also carry each row's readiness outcomes, each a value from the closed vocabulary of the ledger readiness rule. They are low-information enumerations under this record's ruling; amounts, free text, identifiers and counterparties stay excluded.
+- **Computed at write.** An outcome is computed by the same readiness rule the readers use, when its row is written, in the same SQL transaction through the secure write funnel. Each outcome is tied to the authority logical generation and the linked inputs (invoice, link, evidence, waiver) it was computed against.
+- **Recomputed, or reported stale.** Outcomes are recomputed when the authority generation changes or a linked input changes. A read whose outcomes were computed against another generation or a since-changed linked input reports them stale; it never presents an old outcome as current, and never drops or miscounts the row.
+- **Summary from SQL only.** The ledger summary is answered by SQL aggregates over these columns and the enumeration columns above, decoding no record, behind the completeness gate.
+- **Money totals stay encrypted.** The rejected option "Persist encrypted count projections" still holds for counts: counts come from SQL over the index. Money totals and per-row filing fingerprints, which may never enter the plaintext index, are kept in one encrypted aggregate object per period under the profile DEK, written in the same transaction as each row; that object is a custody record, not a cache, as `2026-12-12-local-read-latency-adr` (amendment 2026-12-12) records.
+- Tax calculation reads neither classification nor readiness from the index; aggregation and filing still decode and classify the records they use.
+- A reader of the profile's files without the key also learns each row's readiness outcome.

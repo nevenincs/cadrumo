@@ -3,12 +3,14 @@ tags:
   - '#adr'
   - '#ledger-evidence-enforcement'
 date: '2026-12-01'
-modified: '2026-12-01'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:ac3192c2eddb8946566a8dce78c7f90fc6a7493b316698da0c168b2d249ef006'
+body_hash: 'sha256:2e987a70a2b75541f05ddb1a27fdd46a845e9cb55fdbdac3c65e88c3cf52bb9d'
 related:
   - "[[2026-06-10-ledger-evidence-enforcement-adr]]"
   - '[[2026-06-10-ledger-evidence-enforcement-research]]'
+  - '[[2026-12-12-local-read-latency-adr]]'
+  - '[[2026-12-12-local-read-latency-plain-index-columns-adr]]'
 ---
 
 # `ledger-evidence-enforcement` adr: `invoice waiver` | (**status:** `proposed`)
@@ -83,3 +85,7 @@ The chosen fact clears the mark only where an official provision says no invoice
 - Accepted cost: a new persisted field, a schema change to two ledger operations, and two new registry legal entries that must be published.
 - `no_invoice_issued` is unavailable until the movement records its exemption article.
 - Reconsider if the Reglamento art. 3.2 or decree art. 2.2 wording changes, or if the evidence advisory is later raised to blocking for these categories.
+
+## Amendment 2026-12-12: readiness stored at write
+
+Accepted 2026-12-12 by the operator; `2026-12-12-local-read-latency-plain-index-columns-adr` (amendment 2026-12-12) owns it. `awaits_invoice` stays the one rule. Its outcome is now stored with each row as a readiness enumeration in the plaintext index, computed at write; setting or clearing a waiver, and any linked-input or authority generation change, recomputes it, and a read reports an outcome computed before such a change as stale. The ledger summary counts those stored outcomes with SQL instead of calling the rule per row.

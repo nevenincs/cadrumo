@@ -4,7 +4,7 @@ tags:
   - '#ledger-latency-budget'
 date: '2026-07-05'
 modified: '2026-12-12'
-body_hash: 'sha256:00dc6be066e8b0fd382fbee8ad687f396b47e5df299e7b56d6b66b724cb221fd'
+body_hash: 'sha256:5f9b17aadf8f2bd4dd0db4f6469faf10e8820f4d25990f950412dbbef49ac7f0'
 related:
   - "[[2026-06-10-ledger-filter-period-adr]]"
   - "[[2026-07-06-ledger-perf-optimization-research]]"
@@ -311,3 +311,7 @@ Accepted 2026-12-12 by the operator, with `2026-12-12-local-read-latency-adr` an
 - **Budget.** The 3.0 s P95 budget for period-scoped operations is replaced by the requirement that every desktop read of local data completes under 0.5 s uncached. Where this record says 3.0 s, read 0.5 s uncached.
 - **Index widening.** The rejection of Path B (O3), the consequence that the date index does not grow classification columns, and the 2026-07-06 operator note that such a proposal must supersede this record are reversed: the plaintext transaction index may carry lifecycle, review state, classification, direction and period key, under the constraints of `2026-12-12-local-read-latency-plain-index-columns-adr`. O4 stays rejected: no amounts, free text, identifiers or counterparties enter the index.
 - **What stands.** The period-first partition (O2), the index-completeness gate with full-scan fallback, the parity tests and the out-of-window diagnostic summary are unchanged. This record is therefore amended rather than superseded; the new record is the superseding decision for the reversed clauses only.
+
+## Amendment 2026-12-12: readiness outcome columns and encrypted per-period totals
+
+Accepted 2026-12-12 by the operator; `2026-12-12-local-read-latency-adr` and `2026-12-12-local-read-latency-plain-index-columns-adr` (their 2026-12-12 amendments) own the decisions. The plaintext index columns allowed above also include per-row readiness outcomes, computed at write and recomputed on an authority generation or linked-input change, with stale outcomes reported as stale. Money totals and per-row filing fingerprints are kept in one encrypted aggregate object per period, written in the same transaction as each row; they never enter the plaintext index, so O4 stays rejected. Everything this record keeps standing still stands.

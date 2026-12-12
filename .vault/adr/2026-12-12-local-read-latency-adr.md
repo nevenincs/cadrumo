@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:42ee65f1485620df8267de192c3f7fc51a3e8533275af5961be7021cb339320b'
+body_hash: 'sha256:29f5756c84023850a09207f7931a4b75c290f7d32e8482a5f06b01987b6ef126'
 related:
   - "[[2026-07-05-ledger-latency-budget-adr]]"
   - "[[2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr]]"
@@ -17,6 +17,10 @@ related:
   - '[[2026-10-22-ledger-tui-doors-ledger-read-cost-audit]]'
   - '[[2026-07-06-ledger-perf-optimization-research]]'
   - '[[2026-10-22-startup-performance-request-path-audit]]'
+  - '[[2026-06-02-modelo-filing-ledger-snapshot-adr]]'
+  - '[[2026-11-21-ledger-invoice-lifecycle-link-removal-adr]]'
+  - '[[2026-12-01-ledger-evidence-enforcement-invoice-waiver-adr]]'
+  - '[[2026-08-22-secure-storage-performance-hardening-adr]]'
 ---
 
 # `local-read-latency` adr: `every desktop read of local data completes under half a second uncached` | (**status:** `accepted`)
@@ -68,3 +72,15 @@ The data and the authority are local files; every measured delay was work the re
 - Every view and read path needs a measurement against 0.5 s; reads now over it are defects, not accepted costs.
 - Some fixes change stored or published formats (plain index columns, derived authority tables) and need their own migration or republication.
 - Acceptance records the requirement, not that every read meets it today. Reconsider only if a read cannot meet it without weakening a guarantee listed above, and then by the operator's decision.
+
+## Amendment 2026-12-12: encrypted per-period totals and an SQL-only ledger summary
+
+Accepted 2026-12-12 by the operator, who chose "Encrypted totals" and also said, verbatim: "ledger status at 3k movements at 1.2s is way too slow, a database should be able to handle much larger bandwidth. also. summary? a summary should be instant not 1.2 seconds".
+
+- Ledger money totals and the per-row filing fingerprints are kept in one encrypted aggregate object per period, under the profile DEK. It is updated in the same SQL transaction as each row write, through the existing secure write funnel; no other writer exists. Ledger status decrypts one object per period, never the period's rows.
+- The object is a custody record, not a cache or projection of the kind this record rejects: it commits atomically with the rows it summarises, is authenticated like every secure object, and is rebuildable from the records, which stay authoritative. Amounts never appear in plaintext. An absent or incomplete object (an existing profile before migration) is rebuilt from the records; until then the read takes the encrypted record path or reports the totals unavailable, never a wrong or partial total. Stored fingerprints name the fingerprint projection they were computed with, and a change of that projection recomputes them.
+- The ledger summary is answered by SQL aggregates only, over per-row readiness outcomes stored as enumeration columns in the plain transaction index (`2026-12-12-local-read-latency-plain-index-columns-adr`, amendment 2026-12-12). It decodes no record. Outcomes computed against another authority generation or a changed linked input are reported stale, never as current.
+- The constraint "Private profile data is never cached beyond a call" and the rejection of persisted caches or projections stand for everything except this one object.
+- Ledger status and summary are held to this record's requirement; the measured 1.2 s at about 3,000 movements is a defect.
+
+Amended wording in prior records, each pointing here: `2026-12-12-local-read-latency-plain-index-columns-adr` (readiness outcome columns; the rejected encrypted count projection), `2026-07-05-ledger-latency-budget-adr`, `2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr` (stored formats), `2026-08-22-secure-storage-performance-hardening-adr` (rejected cache, manifest and warm-up), `2026-06-02-modelo-filing-ledger-snapshot-adr` (current row fingerprints), `2026-11-21-ledger-invoice-lifecycle-link-removal-adr` and `2026-12-01-ledger-evidence-enforcement-invoice-waiver-adr` (readiness derived at write).
