@@ -47,12 +47,16 @@ static wchar_t *path(cadrumo_context *ctx, uint32_t key) {
 #define ROLE_IMAGE_OPTION L"cadrumo_role_image"
 
 static int run_python(bridge_main run, const host_role *role, int argc, wchar_t **argv, wchar_t **paths) {
-    static const wchar_t fixed_format[] = L"import %ls as fixed; raise SystemExit(fixed.main())";
+    /* A fixed module names its own console script in sys.argv[0], as run_entrypoint does,
+     * so the usage it prints is the declared entrypoint rather than "-c". */
+    static const wchar_t fixed_format[] =
+        L"import sys; sys.argv[0] = '%ls'; import %ls as fixed; raise SystemExit(fixed.main())";
     static const wchar_t script_format[] =
         L"import _cadrumo_bootstrap; _cadrumo_bootstrap.run_entrypoint('%ls')";
     const wchar_t *format = role->fixed_module ? fixed_format : script_format;
     const wchar_t *subject = role->fixed_module ? role->fixed_module : role->entrypoint;
-    size_t command_size = subject ? wcslen(format) + wcslen(subject) + 1 : 1;
+    size_t command_size = subject
+        ? wcslen(format) + (role->fixed_module ? wcslen(role->entrypoint) : 0) + wcslen(subject) + 1 : 1;
     size_t size = wcslen(paths[0]) + wcslen(WIDE_LITERAL(CADRUMO_EXECUTABLE)) + 2;
 #ifdef CADRUMO_LINKED_HOST
     size_t marker_size = wcslen(ROLE_IMAGE_OPTION) + wcslen(argv[0]) + 2;
@@ -65,7 +69,9 @@ static int run_python(bridge_main run, const host_role *role, int argc, wchar_t 
     wchar_t **forwarded = calloc((size_t)argc + 4, sizeof(wchar_t *));
     int result = CADRUMO_HOST_BOOTSTRAP_FAILED_EXIT;
     if (command && interpreter && marker && forwarded
-        && (!subject || swprintf_s(command, command_size, format, subject) >= 0)
+        && (!subject || (role->fixed_module
+            ? swprintf_s(command, command_size, format, role->entrypoint, subject)
+            : swprintf_s(command, command_size, format, subject)) >= 0)
 #ifdef CADRUMO_LINKED_HOST
         && swprintf_s(marker, marker_size, L"%ls=%ls", ROLE_IMAGE_OPTION, argv[0]) >= 0
 #endif

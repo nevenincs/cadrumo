@@ -67,17 +67,20 @@ static void *load(const char *directory, const char *name, int flags) {
  * and stay in its process tree. */
 #define ROLE_IMAGE_OPTION "cadrumo_role_image"
 
-#define FIXED_FORMAT "import %s as fixed; raise SystemExit(fixed.main())"
+/* A fixed module names its own console script in sys.argv[0], as run_entrypoint does,
+ * so the usage it prints is the declared entrypoint rather than "-c". */
+#define FIXED_FORMAT "import sys; sys.argv[0] = '%s'; import %s as fixed; raise SystemExit(fixed.main())"
 #define SCRIPT_FORMAT "import _cadrumo_bootstrap; _cadrumo_bootstrap.run_entrypoint('%s')"
 
 static int format_command(char *command, size_t size, const host_role *role) {
-    if (role->fixed_module) return snprintf(command, size, FIXED_FORMAT, role->fixed_module);
+    if (role->fixed_module) return snprintf(command, size, FIXED_FORMAT, role->entrypoint, role->fixed_module);
     return snprintf(command, size, SCRIPT_FORMAT, role->entrypoint);
 }
 
 static int run_python(bridge_main run, const host_role *role, int argc, char **argv, char **paths) {
     const char *subject = role->fixed_module ? role->fixed_module : role->entrypoint;
-    size_t command_size = subject ? sizeof(SCRIPT_FORMAT) + sizeof(FIXED_FORMAT) + strlen(subject) : 1;
+    size_t command_size = subject
+        ? sizeof(SCRIPT_FORMAT) + sizeof(FIXED_FORMAT) + strlen(role->entrypoint) + strlen(subject) : 1;
 #ifdef CADRUMO_LINKED_HOST
     size_t marker_size = strlen(ROLE_IMAGE_OPTION) + strlen(argv[0]) + 2;
 #else
