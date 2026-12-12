@@ -50,12 +50,16 @@ class _Submission:
 
 
 class _Services:
-    """The two members the host reads from a composed graph outside an operation."""
+    """The members the host reads from a composed graph outside an operation."""
 
     submission = _Submission()
 
     def __init__(self) -> None:
         self.drained: list[timedelta] = []
+        self.adoptions = 0
+
+    def adopt_profile_store(self) -> None:
+        self.adoptions += 1
 
     async def drain(self, timeout: timedelta) -> OperationDrainResult:
         self.drained.append(timeout)
@@ -185,6 +189,41 @@ def test_a_composition_waits_for_the_idle_imports_under_way(monkeypatch: pytest.
     assert imports.imported, "the idle warm-up imported nothing"
 
 
+def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_is_admitted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
+
+    families = {
+        name
+        for entry in load_operation_contract_manifest().entries.values()
+        for name in (f"cadrumo.{entry.group}", entry.module)
+    }
+    imported: list[str] = []
+    monkeypatch.setattr(operation_host, "import_module", imported.append)
+    _GatedHost().warm_imports()
+    assert families <= set(imported), "an operation family was left for the person's first act to import"
+
+    imports = _GatedImports()
+    monkeypatch.setattr(operation_host, "import_module", imports)
+    admitted = _GatedHost()
+    admitted.unblock.set()
+
+    async def admitted_while_importing() -> None:
+        warming = asyncio.create_task(asyncio.to_thread(admitted.warm_imports))
+        assert await asyncio.to_thread(imports.started.wait, 30)
+        # A person is admitted while the composition's own graph is still loading.
+        admitted.start_composition_ahead()
+        imports.unblock.set()
+        await warming
+        await admitted.close()
+
+    asyncio.run(admitted_while_importing())
+    # The composition's own graph still loads; no family import then holds the interpreter against the person.
+    assert imports.imported, "the idle worker skipped the composition's own graph"
+    assert set(imports.imported) <= set(operation_host._COMPOSITION_MODULES)
+
+
 def test_a_sign_in_reads_the_authority_while_the_idle_imports_run(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -240,6 +279,8 @@ def test_an_admitted_person_composes_once_ahead_and_the_first_operation_joins_th
             assert ahead is not None
             await ahead
             services = await first
+            # The first act's own upgrade joins the one the admission started.
+            await host._adopt_profile_store(services)
             await host.close()
             return services
 
@@ -247,6 +288,8 @@ def test_an_admitted_person_composes_once_ahead_and_the_first_operation_joins_th
 
     assert host.compositions == 1
     assert services is host.services
+    # The admission brought the store to its layout ahead of the first act, once.
+    assert cast("_Services", services).adoptions == 1
     # Admission walks nothing registry-wide: the grounding index waits for the read that needs it.
     assert profile_grounding._grounding_index_cache == {}
     assert profile_grounding._grounding_index_flights == {}

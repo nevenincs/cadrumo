@@ -626,6 +626,10 @@ class OperationRegistry(BaseModel):
         """The person act every registered operation declares, by definition id."""
         return MappingProxyType({definition.definition_id: definition.person_act for definition in self.definitions})
 
+    def declared_person_act(self, definition_id: str) -> OperationPersonAct:
+        """The person act one registered operation declares; an unregistered one raises ``KeyError``."""
+        return self.lookup(definition_id).person_act
+
     def ephemeral_secret_lifetimes(self) -> tuple[timedelta, ...]:
         """The lifetime of every declared ephemeral secret."""
         return tuple(

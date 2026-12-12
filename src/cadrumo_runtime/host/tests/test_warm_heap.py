@@ -64,6 +64,9 @@ class _Services:
     def end_session_reads(self) -> None:
         return None
 
+    def adopt_profile_store(self) -> None:
+        return None
+
 
 class _Node:
     """A weakly referenceable object that can sit in a reference cycle."""

@@ -15,6 +15,11 @@ from uuid import uuid4
 
 import pytest
 
+from cadrumo.application.operations.contract_manifest import (
+    ManifestOperationRegistry,
+    OperationGroupBuild,
+    load_operation_contract_manifest,
+)
 from cadrumo.application.operations.operation_definition import OperationDefinition
 from cadrumo.application.operations.person_act_declaration import OperationPersonAct
 from cadrumo.application.operations.person_acts import (
@@ -23,6 +28,7 @@ from cadrumo.application.operations.person_acts import (
     operation_is_persons_act,
     operation_policy_row,
     operation_policy_table,
+    registered_operation_policy_row,
 )
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.tests.access_authority_support import (
@@ -283,6 +289,21 @@ def test_the_manifest_registry_reads_the_same_policy_table_without_composing() -
     assert dict(operation_policy_table(build_manifest_operation_registry())) == dict(
         operation_policy_table(_registry())
     )
+
+
+def test_each_access_decision_reads_its_row_from_the_manifest_without_composing_the_operation() -> None:
+    """An access check must not compose the operation family it decides about: that cost a first read seconds."""
+
+    def refuse_composition(group: str) -> OperationGroupBuild:
+        raise AssertionError(f"an access decision composed {group!r}")
+
+    lazy = ManifestOperationRegistry.from_manifest(load_operation_contract_manifest(), refuse_composition)
+    eager = _registry()
+    for definition in eager.definitions:
+        assert registered_operation_policy_row(lazy, definition.definition_id) is operation_policy_row(definition)
+        assert registered_operation_policy_row(eager, definition.definition_id) is operation_policy_row(definition)
+    with pytest.raises(KeyError):
+        registered_operation_policy_row(lazy, "unregistered.operation")
 
 
 def test_live_submission_is_refused_to_every_caller() -> None:

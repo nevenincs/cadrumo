@@ -17,11 +17,11 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import OrderedDict
-from collections.abc import AsyncGenerator, Callable, Generator
+from collections.abc import AsyncGenerator, Callable, Generator, Iterable
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from datetime import datetime, timedelta
 from importlib import import_module
-from threading import RLock
+from threading import Event, RLock
 from time import monotonic
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -78,6 +78,7 @@ from .worker_request_activity import background_deferred, operation_running
 if TYPE_CHECKING:
     from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
     from cadrumo.application.operations.composition import OperationComposedServices, OperationSubmission
+    from cadrumo.application.operations.contract_manifest import OperationContractManifestEntryV1
     from cadrumo.application.operations.execution_actor import OperationExecutionCaller
     from cadrumo.application.operations.registry import (
         OperationPublicDefinitionContractV1,
@@ -124,6 +125,12 @@ _COMPOSITION_MODULES = (
     "cadrumo.application.operations.composition",
     "cadrumo.application.user_profile.operations",
 )
+
+
+def _operation_modules(entries: Iterable[OperationContractManifestEntryV1]) -> tuple[str, ...]:
+    """Name each registered operation's composition group and defining module once, in manifest order."""
+    modules = dict.fromkeys(name for entry in entries for name in (f"cadrumo.{entry.group}", entry.module))
+    return tuple(modules)
 
 
 class ProfileWorkerOperationHost:
@@ -188,6 +195,8 @@ class ProfileWorkerOperationHost:
         # The idle import of the composition graph. A sign-in never waits for
         # it; a composition does, so the two never import the graph at once.
         self._imports_lock = RLock()
+        # Set once a person is admitted: from then on the person's reads, not idle imports, hold the interpreter.
+        self._person_admitted = Event()
         # The composition a person's admission starts ahead of their first act.
         self._composition_ahead: asyncio.Task[None] | None = None
         self._profile_store_adoption: asyncio.Task[None] | None = None
@@ -295,6 +304,11 @@ class ProfileWorkerOperationHost:
         reaches readiness without this graph. Loading it now, key-free, keeps
         it off the first operation. A composition that starts meanwhile waits
         for these imports instead of racing them; a sign-in does not.
+
+        Each registered operation's modules follow, so a person's first read
+        does not import its operation family: that took seconds of the first
+        read after sign-in. These stop as soon as a person is admitted; any
+        module not yet loaded is then imported by the act that uses it.
         """
         with self._imports_lock:
             if self.closed or self.services is not None:
@@ -302,25 +316,52 @@ class ProfileWorkerOperationHost:
             with startup_phase(_log, "worker_operation_imports"):
                 for module in _COMPOSITION_MODULES:
                     import_module(module)
+        from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
+
+        with startup_phase(_log, "worker_operation_family_imports"):
+            for module in _operation_modules(load_operation_contract_manifest().entries.values()):
+                if not self._idle():
+                    return
+                try:
+                    import_module(module)
+                except Exception as error:
+                    # The act that uses this module imports it again and reports the failure to its caller.
+                    diagnostic_event(
+                        _log, "worker_operation_family_import_failed", fields=diagnostic_error_fields(error)
+                    )
+                    return
+
+    def _idle(self) -> bool:
+        """Whether no person has been admitted or has acted since this worker started."""
+        return not (self.closed or self.services is not None or self._person_admitted.is_set())
 
     def start_composition_ahead(self) -> None:
         """Compose the operation registry off the loop, once, as soon as a person is admitted.
 
-        A person's first act otherwise composes the registry itself, which takes
-        seconds; an act that arrives meanwhile joins the composition under way
-        instead of composing again, and a failed composition is left for that
-        act to meet. Nothing registry-wide is walked here: the profile grounding
-        index is built by the read that first needs it, so no background decode
-        holds the interpreter against the person's reads.
+        A person's first act otherwise composes the registry and brings the
+        profile store to its layout itself; an act that arrives meanwhile joins
+        the composition and the upgrade under way instead of starting them
+        again, and a failed composition is left for that act to meet. Nothing
+        registry-wide is walked here: the profile grounding index is built by the
+        read that first needs it, so no background decode holds the interpreter
+        against the person's reads.
         """
+        self._person_admitted.set()
         running = self._composition_ahead
         # A later admission composes nothing again; it only freezes the warm heap its session reuses.
         if self.closed or (running is not None and (self._warm_heap is None or not running.done())):
             return
         self._composition_ahead = asyncio.create_task(
-            asyncio.to_thread(self._compose_ahead, None if self._warm_heap is None else self._warm_heap.epoch),
+            self._prepare_ahead(None if self._warm_heap is None else self._warm_heap.epoch),
             name="profile-composition-ahead",
         )
+
+    async def _prepare_ahead(self, freeze_epoch: int | None) -> None:
+        await asyncio.to_thread(self._compose_ahead, freeze_epoch)
+        services = self.services
+        # The person's key is held from the admission on, which is all the upgrade needs.
+        if services is not None and not self.closed:
+            await self._adopt_profile_store(services)
 
     def _compose_ahead(self, freeze_epoch: int | None) -> None:
         """Compose for the person, then freeze the warm heap unless a session ended since ``freeze_epoch``."""

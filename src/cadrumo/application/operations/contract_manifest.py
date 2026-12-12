@@ -321,6 +321,11 @@ class ManifestOperationRegistry(OperationRegistry):
         return MappingProxyType({entry.contract.definition_id: entry.person_act for entry in self._manifest.operations})
 
     @override
+    def declared_person_act(self, definition_id: str) -> OperationPersonAct:
+        """Answer from the operation's manifest entry, composing no operation."""
+        return self._entry(definition_id).person_act
+
+    @override
     def ephemeral_secret_lifetimes(self) -> tuple[timedelta, ...]:
         """Answer from the manifest entries."""
         return tuple(lifetime for entry in self._manifest.operations if (lifetime := _lifetime(entry)) is not None)

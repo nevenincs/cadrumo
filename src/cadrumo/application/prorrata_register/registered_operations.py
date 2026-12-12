@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ..ledger.read_access import resolve_ledger_read_access
-from ..modelo.calculation_action_ports import CalculationActionPortsFactory
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess, with_commit_action
 from ..operations.capabilities import (
     RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
@@ -33,6 +34,9 @@ from .result_projections import (
     project_prorrata_list_result,
     project_prorrata_mutation_result,
 )
+
+if TYPE_CHECKING:
+    from ..modelo.calculation_action_ports import CalculationActionPortsFactory
 
 
 def _shape_access(

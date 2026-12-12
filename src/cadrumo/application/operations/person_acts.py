@@ -97,6 +97,15 @@ def operation_policy_row(definition: OperationDefinition) -> OperationPolicyRow:
     return _DECLARED_ROWS[definition.person_act]
 
 
+def registered_operation_policy_row(registry: OperationRegistry, definition_id: str) -> OperationPolicyRow:
+    """Return the row of one registered operation from its declared act; an unregistered one raises ``KeyError``.
+
+    A manifest-backed registry answers from the manifest, so an access decision
+    never composes the operation family it is deciding about.
+    """
+    return _DECLARED_ROWS[registry.declared_person_act(definition_id)]
+
+
 def operation_policy_table(registry: OperationRegistry) -> Mapping[str, OperationPolicyRow]:
     """Return the row of every operation the live registry holds, by definition id."""
     return MappingProxyType(
@@ -130,4 +139,5 @@ __all__ = [
     "operation_policy_admits",
     "operation_policy_row",
     "operation_policy_table",
+    "registered_operation_policy_row",
 ]

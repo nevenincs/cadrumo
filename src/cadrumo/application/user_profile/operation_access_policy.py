@@ -21,7 +21,11 @@ from cadrumo_client.contracts.session_policy import evaluate_session_authority
 from ...core.operations import OperationInteractionKind
 from ..operations.access_facts import operation_access_facts
 from ..operations.frontend_requests import OPERATION_OBSERVATION_PROJECTION_ID
-from ..operations.person_acts import eligible_for_outside_agent, operation_policy_admits, operation_policy_row
+from ..operations.person_acts import (
+    eligible_for_outside_agent,
+    operation_policy_admits,
+    registered_operation_policy_row,
+)
 from ..operations.registry import OperationPublicDefinitionContractV1, OperationRegistry
 from .access_contracts import (
     AccessEvaluationContext,
@@ -192,7 +196,7 @@ def _effective_operation_scope(
         operations=named,
         disclosures=policy.disclosures,
         eligible=named
-        if eligible_for_outside_agent(operation_policy_row(registry.lookup(request.definition_id)))
+        if eligible_for_outside_agent(registered_operation_policy_row(registry, request.definition_id))
         else frozenset(),
     )
 
@@ -225,7 +229,7 @@ def _registered_contract_or_refusal(
         return AccessDenied(code=AccessDenialCode.OPERATION_UNAVAILABLE)
     if policy.requires_human and session.kind is not SessionKind.HUMAN:
         return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
-    row = operation_policy_row(registry.lookup(contract.definition_id))
+    row = registered_operation_policy_row(registry, contract.definition_id)
     if not operation_policy_admits(row, kind=session.kind, peer=context.peer_class):
         # Decided on the session's kind and the connection's verified class, never on the frontend it names.
         return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)

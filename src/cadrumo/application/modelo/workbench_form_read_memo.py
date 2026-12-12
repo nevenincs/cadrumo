@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 from datetime import date
-from typing import Final
+from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
 from ...core.external_constants import OutputLanguage
@@ -32,7 +32,9 @@ from ..operations.persistence.journal import OperationPersistedSnapshot
 from .edit_baseline_projection import ModeloEditApplyBaselineV1
 from .edit_models import ModeloEditAdmissionResultV1, ModeloEditAdmittedV1
 from .operation_shared import MODELO_EXPORT_OPERATION_DEFINITION_ID
-from .workbench_projection import ModeloWorkbenchFormProjectionV1
+
+if TYPE_CHECKING:
+    from .workbench_projection import ModeloWorkbenchFormProjectionV1
 
 __all__ = [
     "WorkbenchFormReadKey",
