@@ -72,9 +72,9 @@ Use the repository's configured check scopes. The current commands and checker c
 
 The [tax calculation domain rule](references/14-tax-calculation-domain.md) governs supported years, projection and registry work:
 
-- Supported years: declared only in `src/cadrumo/_data/registry/aeat/legal/supported-filing-years.toml` plus each modelo's authored editions and declared inception. No consumer, frontend, test or modelo redeclares years; surfaces render the fields the registry resolver serves.
+- Supported years: declared only in `src/cadrumo/_data/registry/aeat/legal/supported-filing-years.toml` plus each modelo's authored editions and declared inception where one is declared. No consumer, frontend, test or modelo redeclares years; surfaces render the fields the registry resolver serves.
 - Projection: inside the envelope, a year without its own edition is calculated from the nearest authored edition through `revision_temporal_resolution`, at calculation grade at most. Filing grade needs that year's own edition. Years below the floor, above a declared hard ceiling, or before a modelo's inception are refused. Rates resolve to the nearest published rate.
-- Registry deltas and proof: key an edition override only where the official AEAT design differs. Prove registry work with `just check-registry`, `just check-registry-gate`, `just check-bindings`, `just report-registry-edition-migration` and `just registry-publish-authority-if-authority-stale`, plus a per-year proof (`just test-registry`) that existing capabilities do not regress at any supported year.
+- Registry deltas and proof: key an edition override only where the official AEAT design differs; an export layout declared at an early edition (under `export_layouts`) is inherited by later editions, so an edition without an `export/` folder still exports. Prove registry work with `just check-registry`, `just check-registry-gate`, `just check-bindings`, `just report-registry-edition-migration` and `just registry-publish-authority-if-authority-stale`, plus a per-year proof (`just test-registry`) that existing capabilities do not regress at any supported year.
 
 ## Build systems
 

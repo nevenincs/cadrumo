@@ -19,6 +19,17 @@
         "-m",
         "vaultspec_rag.server"
       ]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp",
+        "--headless",
+        "--isolated",
+        "--output-dir",
+        ".tmp/playwright-mcp"
+      ]
     }
   }
 }

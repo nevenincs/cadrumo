@@ -13,6 +13,7 @@ A native build is the most expensive thing a developer can start, so pick the sm
 | Desktop host (Tauri) logic | target `desktop-host-unit-test` | partial |
 | Environment contract or package layout | target `native_contract`, then the conformance CTests | partial, then bundle |
 | Anything about the assembled application | `just build-native Debug` and run it | yes |
+| Staged application after Python, Rust, frontend or agent edits | `just refresh-native-app Debug` and run it | yes, once; then a refresh |
 | Installers, ZIP, release artefacts | `just test-native-package`, `just test-native-release` | yes, Release |
 | Python wheels and sdists | `just build-distributions`, `just test-packaging-preflight` | no |
 
@@ -43,10 +44,21 @@ Desktop targets can also be built directly once configured: `cmake --build --pre
 
 - Build steps are fingerprinted by content hash with receipts; an unchanged input set is reused.
 - **Any edit under `src` stales the product wheels and the packaged documentation**, because both fingerprint the whole `src` tree (the documentation also covers `docs` and `dev/docs`). There is no Python-only incremental target for a built bundle: a backend change means `python_product` and reassembly through `just build-native` or `app-payload` ([package inputs](../../../../native/cmake/PackageInputs.cmake#L18), [docs inputs](../../../../native/cmake/Docs.cmake#L30)).
-- **The documentation build is the slow part of a bundle.** `bundle` requires `user_docs` while the cache option `CADRUMO_PACKAGE_USER_DOCS` is on. Configuring with `-DCADRUMO_PACKAGE_USER_DOCS=OFF` skips it for behaviour work; such a bundle has no documentation and is not a release candidate. `CADRUMO_DOCS_SHARED_CACHE` (on by default) reuses a documentation build for an identical source graph ([docs module](../../../../native/cmake/Docs.cmake#L20), [bundle dependency](../../../../native/cmake/Packaging.cmake#L47)).
-- **The agent is packed from the named agent folder as it is on disk.** Editing that folder during a build breaks or contaminates the build.
+- **The documentation build is the slow part of a bundle.** `bundle` requires `user_docs` while the cache option `CADRUMO_PACKAGE_USER_DOCS` is on. Configuring with `-DCADRUMO_PACKAGE_USER_DOCS=OFF` skips it for behaviour work; such a bundle has no documentation and is not a release candidate. A [stage refresh](#development-stage-refresh) reuses the earlier documentation build instead. `CADRUMO_DOCS_SHARED_CACHE` (on by default) reuses a documentation build for an identical source graph ([docs module](../../../../native/cmake/Docs.cmake#L20), [bundle dependency](../../../../native/cmake/StageRefresh.cmake#L40)).
+- **The agent is packed from the named agent folder as it is on disk.** Editing that folder during a build breaks or contaminates the build. Content changes in the agent folder are detected by the input fingerprint, and `agent-rebuild` forces a repack.
 - `desktop-host-test` needs the frontend build, the documentation and `app-payload`; `desktop-host-unit-test` needs none of them.
 - Do not run two builds of one preset at once.
+
+## Development stage refresh
+
+`just refresh-native-app [Configuration]` brings `build/<preset>/stage/<Configuration>/app` up to date with the current Python sources, Rust host, frontend and bundled agent. Its configure passes `-DCADRUMO_STAGE_REFRESH=ON`, which applies to that configure alone: CMake clears it when read, and the next recipe's plain configure restores the complete graph. It then builds `app-payload` only ([recipe](../../../../justfile#L772), [module](../../../../native/cmake/StageRefresh.cmake#L14)).
+
+- The documentation is not rebuilt. The refresh stages the documentation an earlier build left in this tree, as it stands, and refuses at configure time when there is none: build `user_docs` once, or configure with `-DCADRUMO_PACKAGE_USER_DOCS=OFF`. The package manifest states `user_docs.reused`.
+- The window projections are not seeded. The production bundle is still built from current sources and passes the product-boundary check; its type check covers the product sources alone (the modules the product pages load, without the `@fixtures` alias). `just check-frontend` remains the full check.
+- No installer, services kit, delivery check, ZIP or verification runs. In the refreshed tree those targets fail at once naming the remedy, and the stage's package manifest carries a `stage_refresh` statement that package and release verification refuse. A refresh cannot be configured with a frozen build stamp.
+- Receipts still decide what reruns: switching between a refresh and a full build reassembles the payload and rebuilds the frontend bundle once.
+- If CMake reconfigures itself during the refresh build because a CMake input changed, that build gets the complete graph again: slower, documentation included, and its stage is not marked.
+- In the refreshed tree the stage's CTest cases (`bundle.*`, `application.package`) require a setup test that fails, so `ctest` cannot pass them; other recipes' configures pass `-UCADRUMO_STAGE_REFRESH`.
 
 ## Frontend loop
 
@@ -86,6 +98,6 @@ Desktop targets can also be built directly once configured: `cmake --build --pre
 - Build in the background and read the log when it ends; a quiet build is usually the documentation step, not a hang.
 - On a Windows desktop build, `bundle` also builds the services kit into `build/<preset>/stage/<Configuration>/services`, beside the application. The ZIP does not contain it.
 - Only a Release package is scanned for build-machine traces (checkout path, builder's home, retired storage names); do not hand out a Debug package.
-- Each component and the package carry their own content-keyed build stamp, so an unchanged component keeps an older stamp than the package; the package stamp in `data/build.json` identifies the build. Configuring with `CADRUMO_BUILD_ID`, `CADRUMO_BUILD_NUMBER` and `CADRUMO_BUILD_DATE` freezes one stamp for every component and the package, which is the form for a published release.
+- Each component and the package carry their own content-keyed build stamp, so an unchanged component keeps an older stamp than the package; the package stamp in `data/build.json` identifies the build. Configuring with `CADRUMO_BUILD_ID`, `CADRUMO_BUILD_NUMBER` and `CADRUMO_BUILD_DATE` freezes one stamp for every component and the package, which is the form for a published release. The stamp's `source_commit` is null unless the environment variable `CADRUMO_SOURCE_COMMIT` holds the full 40-character commit hash when the payload is assembled; repository code never asks Git, so set it by hand to tie a local build to a head. A new value restages the payload only.
 - State what a build carries: which head, which configuration, documentation on or off. A local build, package or export is a file on disk, not a release and not an installed, working product.
 - Prove backend behaviour with tests before building. A build is for what only the assembled application can show.

@@ -748,6 +748,10 @@ paths, versions. Shape the final message as the Return message section says.
 # </vaultspec>
 
 # <vaultspec type="mcps">
+[mcp_servers."playwright"]
+args = ["-y", "@playwright/mcp", "--headless", "--isolated", "--output-dir", ".tmp/playwright-mcp"]
+command = "npx"
+
 [mcp_servers."vaultspec-core"]
 args = ["run", "--no-sync", "python", "-m", "vaultspec_core.mcp_server.app"]
 command = "uv"

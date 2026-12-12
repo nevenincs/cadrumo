@@ -32,6 +32,10 @@ dependencies = [
   "cadrumo-data-official==0.6.0", # x-release-please-version
   "cadrumo-data-normatives==0.6.0", # x-release-please-version
   "mcp>=2,<3",
+  # The MCP HTTP door builds its Starlette application and serves it with
+  # uvicorn directly; mcp also requires both, but a direct import is declared.
+  "starlette>=1.10,<2",
+  "uvicorn>=0.54,<1",
   # Rust-backed TOML parser behind the canonical `cadrumo.core.toml` boundary,
   # the only place TOML is parsed; several times faster than the stdlib parser.
   "rtoml>=0.14.0,<1",
@@ -61,7 +65,7 @@ dependencies = [
   # declares click, so the dependency must be explicit here.
   "click>=8.1,<9",
   # PKCS#12 parsing for client-certificate auth.
-  "cryptography>=50.0.0,<51",
+  "cryptography>=51.0.1,<52",
   # XML parsing.
   "defusedxml>=0.7.1,<1",
   # HTTP client
@@ -178,7 +182,10 @@ google = [
 ]
 # Live AEAT browser automation (the `cadrumo app live ...` sede sessions).
 browser = [
-  "playwright>=1.58.0,<2",
+  # <1.65: the driver-environment adapter subclasses Playwright's private
+  # pipe transport and connection, which Playwright replaced with a new
+  # out-of-process client in 1.65; the ceiling moves when that adapter is ported.
+  "playwright>=1.58.0,<1.65",
   # Runtime browser evasion used by AEAT live browser sessions.
   "playwright-stealth>=2.0.3,<3",
 ]
@@ -527,7 +534,7 @@ dev = [
   "google-auth>=2.62.0,<3",
   "google-auth-oauthlib>=1.3.1,<2",
   "google-api-python-client>=2.195.0,<3",
-  "playwright>=1.58.0",
+  "playwright>=1.58.0,<1.65",
   "playwright-stealth>=2.0.3,<3",
   "anthropic>=1.13.0,<2",
   "ofxtools>=1.1,<2",
@@ -565,8 +572,8 @@ dev = [
   # mixed-version corpus silently loses the stamp on exactly the documents
   # being edited (nevenincs/vaultspec-core#299). The bound is a floor so the
   # tooling tracks the latest release.
-  "vaultspec-core>=0.3.7",
-  "vaultspec-rag[mcp]>=0.3.8",
+  "vaultspec-core>=0.3.10",
+  "vaultspec-rag[mcp]>=0.6.12",
   # Sphinx documentation pipeline — `just docs-build` builds HTML + Markdown from
   # the Google-style + Sphinx-cross-referenced docstrings under src/cadrumo/.
   "sphinx>=8.1,<9",  # <9: sphinx-hoverxref 1.4.2 (latest) crashes on Sphinx 9's _Opt config repr at config-inited
