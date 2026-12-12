@@ -63,7 +63,6 @@ from ..domain.modelos.verification_report import (
 )
 from ..domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from ..domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
-from ..domain.transactions.enums import TransactionLifecycleState
 from ..domain.transactions.models import TransactionCatalogue
 from ..domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..domain.user_profile.values import UserProfileRecord
@@ -615,26 +614,27 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         ports: LedgerActionPorts,
         events: BucketEventHistoryCatalogue | None,
     ) -> HomeLedgerCounts:
-        """Count what Home shows of the ledger, as the Ledger workspace counts it, from the decoded catalogue.
+        """Count what Home shows of the ledger, as the Ledger workspace counts it.
 
         Entries are every stored movement; to classify are the active ones the
-        review still has pending; documents to review are the evidence queue,
-        ``None`` when the ledger cannot measure it. ``events`` is the event log
-        the capture read, read here when no host bound it to the capture.
+        review still has pending. Both come from the store's plain state tally;
+        only while that tally is incomplete, or when no tally reader is bound,
+        are they counted from the decoded catalogue. Documents to review are
+        the evidence queue, ``None`` when the ledger cannot measure it.
+        ``events`` is the event log the capture read, read here when no host
+        bound it to the capture.
         """
-        from .ledger.review_projection import ledger_transaction_review_status
+        from ..domain.transactions.state_tally import tally_transaction_states
+        from .ledger.state_counts import ledger_entry_counts, read_ledger_entry_counts
         from .ledger.workspace_reader import ledger_evidence_pending_review
-        from .review.filter import LedgerReviewStatus
 
-        rows = tuple(transactions.values())
+        tally_reader = ports.state_tally_reader
+        counted = None if tally_reader is None else read_ledger_entry_counts(tally_reader)
+        if counted is None:
+            counted = ledger_entry_counts(tally_transaction_states(transactions.values()))
         return HomeLedgerCounts(
-            entries=len(rows),
-            to_classify=sum(
-                1
-                for row in rows
-                if row.lifecycle_state is TransactionLifecycleState.ACTIVE
-                and ledger_transaction_review_status(row) is LedgerReviewStatus.PENDING
-            ),
+            entries=counted.entries,
+            to_classify=counted.to_classify,
             documents_to_review=ledger_evidence_pending_review(
                 bucket_id=self.profile_id,
                 ports=ports,

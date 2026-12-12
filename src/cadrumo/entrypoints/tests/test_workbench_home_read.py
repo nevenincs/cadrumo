@@ -12,6 +12,7 @@ uses them.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -22,9 +23,11 @@ from typing import Final
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ...application.operations.composition import OperationComposedServices
 from ...application.operations.frontend_requests import (
@@ -45,7 +48,7 @@ from ...application.workbench_generation_home_operation import (
 )
 from ...application.workbench_generation_identity import WORKBENCH_HOME_OPERATION_DEFINITION_ID
 from ...application.workbench_generation_projection import project_workbench_generation
-from ...core.config import override_settings
+from ...core.config import load_settings, override_settings
 from ...core.external_constants import OutputLanguage
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
@@ -324,3 +327,25 @@ def test_the_registered_home_read_settles_with_the_same_home(world: _HomeWorld) 
         _direct_home(world)
     )
     assert projection.home.projection is not None
+
+
+def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
+    world: _HomeWorld, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A tally short of one row is never served: Home counts decoded rows by the same rule, and says it did."""
+    tallied = _direct_home(world)
+    bucket_id = str(world.profile_id)
+    objects = secure_object_repository_for_bucket(bucket_id, load_settings())
+    missing = next(iter(TransactionCatalogueRepository(bucket_id=bucket_id).load().transactions))
+    with objects.engine.begin() as connection:
+        connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": missing})
+    try:
+        assert TransactionCatalogueRepository(bucket_id=bucket_id).state_tally() is None
+        with caplog.at_level(logging.INFO, logger="cadrumo.application.ledger.state_counts"):
+            decoded = _direct_home(world)
+    finally:
+        TransactionCatalogueRepository(bucket_id=bucket_id).adopt_stored_layout()
+
+    assert _without_capture_instants(decoded) == _without_capture_instants(tallied)
+    assert any("decoded rows" in record.getMessage() for record in caplog.records)
+    assert TransactionCatalogueRepository(bucket_id=bucket_id).state_tally() is not None

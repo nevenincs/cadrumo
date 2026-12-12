@@ -59,8 +59,15 @@ def read_ledger_entry_counts(reader: TransactionStateTallyReader) -> LedgerEntry
     review still has pending, as the Ledger workspace counts them.
     """
     tally = ledger_state_tally(reader, None)
-    if tally is None:
-        return None
+    return None if tally is None else ledger_entry_counts(tally)
+
+
+def ledger_entry_counts(tally: TransactionStateTally) -> LedgerEntryCounts:
+    """Return the entry and to-classify counts of ``tally``, a store's or one taken over decoded rows.
+
+    Entries are every tallied movement; to classify are the active ones the
+    review still has pending, as the Ledger workspace counts them.
+    """
     return LedgerEntryCounts(
         entries=tallied_count(tally),
         to_classify=tallied_count(
@@ -74,6 +81,7 @@ def read_ledger_entry_counts(reader: TransactionStateTallyReader) -> LedgerEntry
 __all__ = [
     "LedgerEntryCounts",
     "TransactionStateTallyReader",
+    "ledger_entry_counts",
     "ledger_state_tally",
     "read_ledger_entry_counts",
 ]
