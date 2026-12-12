@@ -23,12 +23,11 @@ from cadrumo_client.contracts.access_refusals import KeyVerificationOutcome
 from cadrumo_client.contracts.access_vocabulary import AccessScope
 from cadrumo_client.contracts.session_policy import StoredKey
 
+from ...core.credentials import API_KEY_LABEL_MAXIMUM_LENGTH
 from ...core.errors.hierarchy import CadrumoError
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import UtcInstant
 from .access_contracts import ProfileAccessBinding
-
-API_KEY_LABEL_MAXIMUM_LENGTH = 80
 
 
 def _require_printable(value: str) -> str:

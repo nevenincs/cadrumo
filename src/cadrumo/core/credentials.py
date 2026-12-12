@@ -1,4 +1,4 @@
-"""Canonical profile-password policy and independent strength guidance.
+"""Canonical credential policy: the profile password, its strength guidance and API keys.
 
 Profile-password validity is an exact-sequence capability contract: accepted
 passwords contain 8 through 256 Unicode scalar values and encode to at most
@@ -34,6 +34,15 @@ LENGTH_ALONE_IS_STRONG: Final[int] = 20
 
 LENGTH_FAIR_FLOOR: Final[int] = 12
 """Length at which a passphrase is at least advised as fair."""
+
+API_KEY_LABEL_MAXIMUM_LENGTH: Final[int] = 80
+"""Maximum length of the person's name for an API key."""
+
+API_KEY_DEFAULT_EXPIRY_DAYS: Final[int] = 30
+"""Days an API key lives when it is added with no expiry chosen."""
+
+API_KEY_MAXIMUM_EXPIRY_DAYS: Final[int] = 3650
+"""Most days an API key may be given to live."""
 
 
 class ProfilePasswordRefusalReason(StrEnum):

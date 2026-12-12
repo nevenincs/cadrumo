@@ -39,6 +39,11 @@ from cadrumo_client.contracts.access_vocabulary import (
 from cadrumo_client.contracts.service_access import DOOR_PORT_DEFAULT
 
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.credentials import (
+    API_KEY_DEFAULT_EXPIRY_DAYS,
+    API_KEY_LABEL_MAXIMUM_LENGTH,
+    API_KEY_MAXIMUM_EXPIRY_DAYS,
+)
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
     OperationEffect,
@@ -77,7 +82,6 @@ from .access_contracts import ProfileAccessBinding
 from .access_errors import ProfileAccessRefusedError
 from .agent_client_configurations import DOOR_DEFAULT_ADDRESS, canonical_door_address, client_configurations_member
 from .api_key_store_port import (
-    API_KEY_LABEL_MAXIMUM_LENGTH,
     ApiKeyEntry,
     ApiKeyMetadata,
     ApiKeyStoreError,
@@ -89,9 +93,6 @@ API_KEY_ADD_DEFINITION_ID: Final = "user-profile.api-key.add"
 API_KEY_LIST_DEFINITION_ID: Final = "user-profile.api-key.list"
 API_KEY_DISPLAY_DEFINITION_ID: Final = "user-profile.api-key.display"
 API_KEY_REMOVE_DEFINITION_ID: Final = "user-profile.api-key.remove"
-
-API_KEY_DEFAULT_EXPIRY_DAYS: Final = 30
-API_KEY_MAXIMUM_EXPIRY_DAYS: Final = 3650
 
 type _DoorAddress = Annotated[str, AfterValidator(canonical_door_address)]
 """The IP address the ready-made client configurations name for the door."""
@@ -572,7 +573,6 @@ def api_key_operations(
 
 __all__ = [
     "API_KEY_ADD_DEFINITION_ID",
-    "API_KEY_DEFAULT_EXPIRY_DAYS",
     "API_KEY_DISPLAY_DEFINITION_ID",
     "API_KEY_LIST_DEFINITION_ID",
     "API_KEY_REMOVE_DEFINITION_ID",
