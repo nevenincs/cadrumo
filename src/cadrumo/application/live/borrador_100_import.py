@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from types import MappingProxyType
+from typing import Final
 
 from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import InternalInvariantError
@@ -19,6 +20,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.identity.documents import IdentityError
 from ...core.period import Period, StandardPeriodCode
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
@@ -129,12 +131,23 @@ def borrador_import_profile(
     return None if profile is None else (snapshot.revision, profile)
 
 
+_BORRADOR_IMPORT_YEARS: Final = GenerationAnswerMemo[None, tuple[int, ...]]()
+
+
 def borrador_import_years(operation: PinnedAuthorityOperation) -> tuple[int, ...]:
     """The supported filing years an annual draft import can be read for, ascending.
 
     A year is offered exactly when the import's own resolver finds an
     extraction profile for it; a year the registry cannot resolve is left out.
+    The answer is the registry's alone, so it is derived once per published
+    generation.
     """
+    return _BORRADOR_IMPORT_YEARS.answer(
+        operation.reader, operation.generation, None, lambda: _derive_borrador_import_years(operation)
+    )
+
+
+def _derive_borrador_import_years(operation: PinnedAuthorityOperation) -> tuple[int, ...]:
     period = StandardPeriodCode.ANNUAL.value
     years: list[int] = []
     for filing_year in sorted(operation.supported_filing_years().years):

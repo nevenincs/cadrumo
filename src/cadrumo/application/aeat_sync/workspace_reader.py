@@ -841,11 +841,12 @@ class AeatSyncStatusSources:
     identity_checked_at: UtcInstant | None = None
     expedientes: AeatSyncExpedientesCapture | None = None
     unreadable: Mapping[AeatSyncStatusArea, NamespacedId] = field(default_factory=lambda: MappingProxyType({}))
-    declares_source_reads: Callable[[str, int, str], bool] | None = None
-    """Whether the pinned registry revision of one declaration takes values from earlier filings.
+    declares_source_reads: Callable[[tuple[_NaturalKey, ...]], frozenset[_NaturalKey]] | None = None
+    """The declarations whose pinned registry revision takes values from earlier filings.
 
-    Called with the modelo, filing year and registry period token. ``None``
-    means the dependencies were not read, so no source read is offered.
+    Called once with every declaration's modelo, filing year and registry
+    period token, it answers the subset that declares such dependencies.
+    ``None`` means the dependencies were not read, so no source read is offered.
     """
 
 
@@ -997,11 +998,10 @@ def _filed_match(
 
 
 def _remote_reads(
-    key: _NaturalKey,
     *,
     shown: bool,
     receipt_confirmed: bool,
-    declares_source_reads: Callable[[str, int, str], bool] | None,
+    declares_source_reads: bool,
 ) -> tuple[AeatSyncFiledRemoteRead, ...]:
     """Offer the per-declaration AEAT reads that can serve this declaration.
 
@@ -1011,7 +1011,7 @@ def _remote_reads(
     the register showed whose justificante is not yet verified.
     """
     reads = [AeatSyncFiledRemoteRead.RECAPTURE]
-    if declares_source_reads is not None and declares_source_reads(*key):
+    if declares_source_reads:
         reads.append(AeatSyncFiledRemoteRead.SOURCES)
     if shown and not receipt_confirmed:
         reads.append(AeatSyncFiledRemoteRead.RECEIPT)
@@ -1036,7 +1036,11 @@ def _filed_rows(
     contested = _contested_filings(sources.filed_evidence)
     drafts = _open_drafts(sources.drafts)
     rows: list[AeatSyncFiledRowV1] = []
-    for key in sorted(local.keys() | observed.keys() | contested.keys()):
+    keys = tuple(sorted(local.keys() | observed.keys() | contested.keys()))
+    declaring: frozenset[_NaturalKey] = (
+        frozenset() if sources.declares_source_reads is None else sources.declares_source_reads(keys)
+    )
+    for key in keys:
         record = local.get(key)
         evidence = observed.get(key) or contested.get(key)
         match = _filed_match(key, record=record, observed=observed, contested=contested)
@@ -1063,10 +1067,9 @@ def _filed_rows(
                 receipt_confirmed=receipt_confirmed,
                 differences=(AeatSyncFiledDifference.STATUS,) if match is AeatSyncFiledMatch.DIFFERING else (),
                 remote_reads=_remote_reads(
-                    key,
                     shown=evidence is not None,
                     receipt_confirmed=receipt_confirmed,
-                    declares_source_reads=sources.declares_source_reads,
+                    declares_source_reads=key in declaring,
                 ),
                 read_period=key[2],
             )

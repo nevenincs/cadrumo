@@ -629,9 +629,9 @@ def test_a_filed_row_offers_sources_exactly_where_the_dependency_answer_says_so(
     first, second = (Period.from_year_and_code(_FILED_YEAR, code) for code in ("1T", "2T"))
     asked: list[tuple[str, int, str]] = []
 
-    def declares(modelo: str, filing_year: int, period: str) -> bool:
-        asked.append((modelo, filing_year, period))
-        return period == "2T"
+    def declares(keys: tuple[tuple[str, int, str], ...]) -> frozenset[tuple[str, int, str]]:
+        asked.extend(keys)
+        return frozenset(key for key in keys if key[2] == "2T")
 
     shown = tuple(
         OverviewCalendarFilingEvidence(

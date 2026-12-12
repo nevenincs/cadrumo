@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalError
 
 from ...core.async_cleanup import has_async_cleanup_failure
 from ...domain.calculations.registry.authority import bundled_indexed_authority
+from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.schema import (
     ModeloRevision,
@@ -168,6 +169,9 @@ def filed_capture_unsupported_reason(
     )
 
 
+_FILED_CAPTURE_MODELOS: Final = GenerationAnswerMemo[tuple[int, ...], tuple[str, ...]]()
+
+
 def filed_capture_modelos(years: Sequence[int], *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
     """Name, in registry order, each modelo a bulk capture queries for at least one of ``years``.
 
@@ -175,8 +179,19 @@ def filed_capture_modelos(years: Sequence[int], *, operation: PinnedAuthorityOpe
     pair: a covering registry revision declares the declarations-register
     read. A modelo that test refuses for every year is left out, since a
     capture asked for it would only report it unsupported. Only revisions
-    whose directory selector covers one of ``years`` are hydrated.
+    whose directory selector covers one of ``years`` are hydrated, and only
+    once per published generation: the answer is the registry's alone.
     """
+    covered = tuple(sorted(set(years)))
+    return _FILED_CAPTURE_MODELOS.answer(
+        operation.reader,
+        operation.generation,
+        covered,
+        lambda: _derive_filed_capture_modelos(covered, operation=operation),
+    )
+
+
+def _derive_filed_capture_modelos(years: Sequence[int], *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
     found: list[str] = []
     for modelo in operation.modelo_ids():
         try:

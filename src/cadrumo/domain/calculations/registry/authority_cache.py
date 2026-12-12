@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Iterable
+from collections.abc import Callable, Generator, Hashable, Iterable
 from concurrent.futures import Future
+from contextlib import contextmanager
 from dataclasses import dataclass, fields, is_dataclass
 from sys import getsizeof
 from threading import RLock, get_ident, local
@@ -153,6 +154,7 @@ class _LoadingState[K: Hashable, V](local):
     def __init__(self) -> None:
         self.keys: tuple[K, ...] = ()
         self.compositions: dict[K, dict[int, RetainedAuthorityValue[V]]] = {}
+        self.unretained: dict[K, RetainedAuthorityValue[V]] | None = None
 
 
 class AccountedAuthorityCache[K: Hashable, V]:
@@ -186,6 +188,28 @@ class AccountedAuthorityCache[K: Hashable, V]:
             if parts is not None:
                 parts[id(retained)] = retained
         return retained.value
+
+    @contextmanager
+    def unretained_loads(self) -> Generator[None]:
+        """Serve this thread's loads without admitting what they load to the shared budget.
+
+        A one-off derivation that visits many components, such as an answer
+        memoised once per generation, would otherwise push every component it
+        touches through the LRU and evict the working set of the operations
+        that follow. Inside the scope a retained value is still served, and a
+        value loaded here is kept only until the outermost scope ends, so a
+        component the derivation reaches twice is decoded once. Loads of other
+        threads are unaffected, and one still in flight elsewhere is awaited.
+        """
+        state = self._loading
+        if state.unretained is not None:
+            yield
+            return
+        state.unretained = {}
+        try:
+            yield
+        finally:
+            state.unretained = None
 
     def get_or_compose(self, key: K, build: Callable[[], V]) -> V:
         """Retain a value composed from values ``build`` obtains directly from this cache.
@@ -229,6 +253,9 @@ class AccountedAuthorityCache[K: Hashable, V]:
             if retained is not None:
                 self._values.move_to_end(key)
                 return retained
+            unretained = self._loading.unretained
+            if unretained is not None and (held := unretained.get(key)) is not None:
+                return held
             future = self._in_flight.get(key)
             owner = future is None
             if future is None:
@@ -248,8 +275,11 @@ class AccountedAuthorityCache[K: Hashable, V]:
         self._loading.keys = (*stack, key)
         try:
             loaded = loader()
+            unretained = self._loading.unretained
             with self._lock:
-                if self._entry_weight(loaded) <= self._budget:
+                if unretained is not None:
+                    unretained[key] = loaded
+                elif self._entry_weight(loaded) <= self._budget:
                     self._admit(key, loaded)
                     self._evict_to_budget()
                 future.set_result(loaded)

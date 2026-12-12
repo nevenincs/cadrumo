@@ -5,14 +5,15 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Callable, Generator, Hashable
+from collections import OrderedDict
+from collections.abc import Callable, Generator, Hashable, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from queue import LifoQueue
 from secrets import token_hex
 from stat import S_ISREG
-from threading import RLock
+from threading import Lock, RLock
 from typing import Final
 
 from ....core.errors.hierarchy import CadrumoError
@@ -343,6 +344,15 @@ class SQLiteAuthorityReader:
         self._require_pin(pin)
         return self._cache.get_or_compose((pin, key), build)
 
+    @contextmanager
+    def unretained_loads(self) -> Generator[None]:
+        """Load this thread's components without retaining them in the shared budget.
+
+        See :meth:`AccountedAuthorityCache.unretained_loads`.
+        """
+        with self._cache.unretained_loads():
+            yield
+
     def stats(self) -> AuthorityCacheStats:
         """Return retained component accounting, excluding connections and leases."""
         return self._cache.stats()
@@ -614,6 +624,10 @@ class SQLiteAuthorityReader:
             self._cache.clear()
             raise AuthorityStoreCorruptionError("content-addressed authority database changed after admission")
 
+    def require_pin(self, pin: AuthorityGenerationPin) -> None:
+        """Refuse a pin of another generation or reader incarnation, or a closed reader."""
+        self._require_pin(pin)
+
     def _require_pin(self, pin: AuthorityGenerationPin) -> None:
         expected = AuthorityGenerationPin(self._descriptor.logical_generation, self._incarnation)
         if pin != expected:
@@ -625,6 +639,90 @@ class SQLiteAuthorityReader:
     def _require_open(self) -> None:
         if self._closed:
             raise AuthorityStoreError("authority reader is closed")
+
+
+@contextmanager
+def unretained_authority_loads(reader: object) -> Generator[None]:
+    """Keep the components this thread loads out of an admitted reader's shared budget.
+
+    For a read that derives one-off answers from many components: it is still
+    served every retained component, but leaves the budget to the operations
+    whose working set it is. Any other reader retains nothing to protect.
+    """
+    if not isinstance(reader, SQLiteAuthorityReader):
+        yield
+        return
+    with reader.unretained_loads():
+        yield
+
+
+_GENERATION_ANSWER_GENERATIONS: Final = 2
+"""Generations a memo keeps: the one serving operations and the one a republish just retired."""
+
+
+class GenerationAnswerMemo[K: Hashable, V]:
+    """Keep small public answers derived only from one published authority generation.
+
+    An answer such as which modelos a capture offers depends on nothing but the
+    registry, yet deriving it hydrates hundreds of components. Holding the
+    answer itself, keyed on the generation's logical identity, lets every later
+    operation of that generation skip the derivation and leave the component
+    cache to the work that needs it. The key is the logical generation, never
+    the database digest, because republishing the same registry changes only
+    the digest. ``compute`` must read nothing but the pinned authority: never
+    profile data, which is why the values are public and may be shared across
+    profiles in one process.
+
+    Only an admitted :class:`SQLiteAuthorityReader` is memoised; any other
+    reader is not content-addressed, so its answers are computed afresh, as
+    its snapshots are.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty memo bounded to the most recent generations."""
+        self._answers: OrderedDict[str, dict[K, V]] = OrderedDict()
+        self._lock = Lock()
+
+    def answer(self, reader: object, pin: AuthorityGenerationPin, key: K, compute: Callable[[], V]) -> V:
+        """Return the generation's answer for ``key``, computing it once per generation."""
+        return self.answers(reader, pin, (key,), lambda _key: compute())[key]
+
+    def answers(
+        self, reader: object, pin: AuthorityGenerationPin, keys: Iterable[K], compute: Callable[[K], V]
+    ) -> dict[K, V]:
+        """Return the generation's answer for each of ``keys``, deriving the missing ones together.
+
+        The missing answers are derived in one scope that retains nothing in
+        the shared component budget, so they share what they decode with each
+        other but leave the budget to the operations that follow.
+        """
+        wanted = tuple(dict.fromkeys(keys))
+        if not isinstance(reader, SQLiteAuthorityReader):
+            return {key: compute(key) for key in wanted}
+        reader.require_pin(pin)
+        generation = pin.logical_generation
+        with self._lock:
+            held = dict(self._answers.get(generation, {}))
+        missing = tuple(key for key in wanted if key not in held)
+        if missing:
+            # Derived outside the lock: two threads may both derive a missing
+            # answer, and both derive the same value from the same generation.
+            with unretained_authority_loads(reader):
+                derived = {key: compute(key) for key in missing}
+            with self._lock:
+                answers = self._answers.get(generation)
+                if answers is None:
+                    answers = self._answers[generation] = {}
+                    while len(self._answers) > _GENERATION_ANSWER_GENERATIONS:
+                        self._answers.popitem(last=False)
+                for key, value in derived.items():
+                    held[key] = answers.setdefault(key, value)
+        return {key: held[key] for key in wanted}
+
+    def clear(self) -> None:
+        """Forget every held answer."""
+        with self._lock:
+            self._answers.clear()
 
 
 def _require_proof_tables(connection: sqlite3.Connection) -> None:

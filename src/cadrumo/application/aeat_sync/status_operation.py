@@ -43,6 +43,7 @@ from ...core.identity_check_verdict import IdentityCheckVerdict
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationEffect
 from ...core.time.clock import MADRID_TZ, now
+from ...domain.calculations.registry.authority_store import GenerationAnswerMemo, unretained_authority_loads
 from ...domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ...domain.deadlines.errors import DeadlineError
@@ -289,30 +290,40 @@ def _outdated_borrador_count(reading: Borrador100SnapshotReading | None) -> int:
     return 0 if reading is None else reading.outdated_stored_snapshots
 
 
-def _source_read_declarations(operation: PinnedAuthorityOperation) -> Callable[[str, int, str], bool]:
-    """Answer, once per declaration, whether its pinned revision reads earlier filings.
+_DECLARES_SOURCE_READS: Final = GenerationAnswerMemo[tuple[str, int, str], bool]()
+
+
+def _declares_source_reads(operation: PinnedAuthorityOperation, modelo: str, filing_year: int, period: str) -> bool:
+    try:
+        revision = operation.snapshot(modelo, filing_year=filing_year, period=period).revision
+    except (RegistrySnapshotError, RegistryValidationError):
+        return False
+    return bool(previous_filing_observation_requirements(revision, filing_year=filing_year, period=period))
+
+
+def _source_read_declarations(
+    operation: PinnedAuthorityOperation,
+) -> Callable[[tuple[tuple[str, int, str], ...]], frozenset[tuple[str, int, str]]]:
+    """Answer which declaration coordinates have a pinned revision that reads earlier filings.
 
     The same filing-grade snapshot the source capture selects is asked here, so
     the read is offered exactly where that capture has dependencies to read. A
     declaration the registry selects no filing-grade revision for is offered
-    none: its source capture would be refused the same way.
+    none: its source capture would be refused the same way. The answer depends
+    only on the registry coordinate, so it is derived once per published
+    generation rather than once per status read.
     """
-    answers: dict[tuple[str, int, str], bool] = {}
 
-    def declares(modelo: str, filing_year: int, period: str) -> bool:
-        key = (modelo, filing_year, period)
-        if key not in answers:
-            try:
-                revision = operation.snapshot(modelo, filing_year=filing_year, period=period).revision
-            except (RegistrySnapshotError, RegistryValidationError):
-                answers[key] = False
-            else:
-                answers[key] = bool(
-                    previous_filing_observation_requirements(revision, filing_year=filing_year, period=period)
-                )
-        return answers[key]
+    def declaring(keys: tuple[tuple[str, int, str], ...]) -> frozenset[tuple[str, int, str]]:
+        answers = _DECLARES_SOURCE_READS.answers(
+            operation.reader,
+            operation.generation,
+            keys,
+            lambda key: _declares_source_reads(operation, *key),
+        )
+        return frozenset(key for key, declares in answers.items() if declares)
 
-    return declares
+    return declaring
 
 
 def load_aeat_sync_status(
@@ -322,7 +333,25 @@ def load_aeat_sync_status(
     observed_at: UtcInstant,
     operation: PinnedAuthorityOperation,
 ) -> AeatSyncStatusResultV1:
-    """Read each store once and judge every area, naming the areas a store failed to serve."""
+    """Read each store once and judge every area, naming the areas a store failed to serve.
+
+    The registry answers this read needs are derived once per generation, so
+    after the first read it touches only a few components. That first read
+    visits most of the registry; doing it without retaining what it decodes
+    lets its derivations share their components while the shared budget keeps
+    serving the operations whose working set it holds.
+    """
+    with unretained_authority_loads(operation.reader):
+        return _load_aeat_sync_status(ports, bucket_id=bucket_id, observed_at=observed_at, operation=operation)
+
+
+def _load_aeat_sync_status(
+    ports: AeatSyncStatusPorts,
+    *,
+    bucket_id: str,
+    observed_at: UtcInstant,
+    operation: PinnedAuthorityOperation,
+) -> AeatSyncStatusResultV1:
     unreadable: dict[AeatSyncStatusArea, NamespacedId] = {}
 
     def guarded[T](areas: tuple[AeatSyncStatusArea, ...], read: Callable[[], T], fallback: T) -> T:

@@ -158,3 +158,48 @@ def test_a_composition_heavier_than_the_budget_is_returned_without_retention() -
     assert builds == 2
     assert cache.stats().entries == 1
     assert cache.stats().retained_weight == 45
+
+
+def test_an_unretained_scope_serves_retained_values_and_shares_its_own_loads_without_admitting_them() -> None:
+    cache: AccountedAuthorityCache[str, str] = AccountedAuthorityCache(100)
+    cache.get_or_load("held", lambda: RetainedAuthorityValue("held", 10))
+    loads: list[str] = []
+
+    def load(key: str) -> RetainedAuthorityValue[str]:
+        loads.append(key)
+        return RetainedAuthorityValue(key, 10)
+
+    with cache.unretained_loads():
+        assert cache.get_or_load("held", lambda: load("held")) == "held"
+        assert cache.get_or_load("derived", lambda: load("derived")) == "derived"
+        with cache.unretained_loads():
+            assert cache.get_or_load("derived", lambda: load("derived")) == "derived"
+        assert cache.get_or_load("derived", lambda: load("derived")) == "derived"
+
+    assert loads == ["derived"]
+    assert (cache.stats().entries, cache.stats().retained_weight) == (1, 10)
+    assert cache.get_or_load("derived", lambda: load("derived")) == "derived"
+    assert loads == ["derived", "derived"]
+    assert cache.stats().entries == 2
+
+
+def test_an_unretained_scope_on_one_thread_leaves_another_threads_loads_retained() -> None:
+    cache: AccountedAuthorityCache[str, str] = AccountedAuthorityCache(100)
+    inside = Barrier(2)
+    loaded = Barrier(2)
+
+    def scoped() -> None:
+        with cache.unretained_loads():
+            inside.wait()
+            cache.get_or_load("scoped", lambda: RetainedAuthorityValue("scoped", 10))
+            loaded.wait()
+
+    thread = Thread(target=scoped)
+    thread.start()
+    inside.wait()
+    cache.get_or_load("other", lambda: RetainedAuthorityValue("other", 10))
+    loaded.wait()
+    thread.join()
+
+    assert cache.stats().entries == 1
+    assert cache.get_or_load("other", lambda: RetainedAuthorityValue("reloaded", 10)) == "other"

@@ -20,6 +20,8 @@ from ....core.identity_check_verdict import IdentityCheckVerdict
 from ....core.operations import OperationEffect
 from ....core.period import Period, StandardPeriodCode
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority_store import SQLiteAuthorityReader, unretained_authority_loads
+from ....domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
 from ....domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ....domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -31,7 +33,7 @@ from ...live.borrador_100 import Borrador100Snapshot, Borrador100SnapshotReading
 from ...live.borrador_100_import import borrador_import_profile
 from ...live.expedientes import PersistedExpedientesSnapshot
 from ...live.expedientes_ports import ExpedientesDeclaration
-from ...live.filed_capture_queries import plan_filed_capture_queries
+from ...live.filed_capture_queries import filed_capture_modelos, plan_filed_capture_queries
 from ...live.notification_ports import NotificationType, RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
 from ...live.verify import VerifyObservation, VerifySurface
@@ -519,6 +521,13 @@ def test_the_registered_contract_is_a_local_read_with_no_effect_and_no_network()
     assert (facts.changes_records, facts.reaches_network) == (False, False)
 
 
+def _register_read_without_rows() -> CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources]:
+    return CalendarEvidenceReadOutcome(
+        state=HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=_NOW - timedelta(days=1)),
+        value=AeatCalendarEvidenceSources(),
+    )
+
+
 def test_a_filed_row_offers_its_sources_only_where_the_pinned_revision_reads_earlier_filings(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
@@ -528,14 +537,8 @@ def test_a_filed_row_offers_its_sources_only_where_the_pinned_revision_reads_ear
     carried = modelo_record(modelo="130", period=Period.from_year_and_code(filed_year, "2T"))
     standalone = modelo_record(modelo="111", period=Period.from_year_and_code(filed_year, "1T"))
 
-    def register_read_without_rows() -> CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources]:
-        return CalendarEvidenceReadOutcome(
-            state=HomeZoneState(availability=HomeAvailability.AVAILABLE, observed_at=_NOW - timedelta(days=1)),
-            value=AeatCalendarEvidenceSources(),
-        )
-
     result = load_aeat_sync_status(
-        _ports(filings=lambda: (carried, standalone), calendar_aeat_reader=register_read_without_rows),
+        _ports(filings=lambda: (carried, standalone), calendar_aeat_reader=_register_read_without_rows),
         bucket_id=BUCKET_ID,
         observed_at=_NOW,
         operation=authority_operation,
@@ -549,6 +552,86 @@ def test_a_filed_row_offers_its_sources_only_where_the_pinned_revision_reads_ear
         ("111", "1T"): (AeatSyncFiledRemoteRead.RECAPTURE,),
         ("130", "2T"): (AeatSyncFiledRemoteRead.RECAPTURE, AeatSyncFiledRemoteRead.SOURCES),
     }
+
+
+def _reads_earlier_filings(operation: PinnedAuthorityOperation, modelo: str, filing_year: int, period: str) -> bool:
+    """The source capture's own test, asked of the authority directly for one declaration."""
+    try:
+        revision = operation.snapshot(modelo, filing_year=filing_year, period=period).revision
+    except (RegistrySnapshotError, RegistryValidationError):
+        return False
+    return bool(previous_filing_observation_requirements(revision, filing_year=filing_year, period=period))
+
+
+def test_every_served_year_offers_sources_exactly_where_the_source_capture_has_earlier_filings_to_read(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    coordinates = tuple(
+        (modelo, year, code)
+        for year in sorted(authority_operation.supported_filing_years().years)
+        for modelo, codes in (("130", ("1T", "4T")), ("303", ("1T", "4T")), ("111", ("1T",)), ("100", ("0A",)))
+        for code in codes
+    )
+    filings = tuple(
+        modelo_record(modelo=modelo, filing_year=year, period=Period.from_year_and_code(year, code))
+        for modelo, year, code in coordinates
+    )
+
+    for _read in range(2):
+        rows = _area(
+            load_aeat_sync_status(
+                _ports(filings=lambda: filings, calendar_aeat_reader=_register_read_without_rows),
+                bucket_id=BUCKET_ID,
+                observed_at=_NOW,
+                operation=authority_operation,
+            ),
+            AeatSyncStatusArea.FILED_DECLARATIONS,
+        ).filed_rows
+        assert rows is not None
+        offered = {
+            (row.modelo, row.filing_year, row.read_period)
+            for row in rows
+            if AeatSyncFiledRemoteRead.SOURCES in row.remote_reads
+        }
+
+        assert len(rows) == len(coordinates)
+        assert offered == {key for key in coordinates if _reads_earlier_filings(authority_operation, *key)}
+    assert offered
+
+
+def test_each_served_year_alone_offers_exactly_the_modelos_the_capture_queries_for_it(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    modelos = authority_operation.modelo_ids()
+    years = sorted(authority_operation.supported_filing_years().years)
+    queried, _refused = plan_filed_capture_queries(
+        modelos, year_from=years[0], year_to=years[-1], operation=authority_operation
+    )
+
+    with unretained_authority_loads(authority_operation.reader):
+        offered = {year: filed_capture_modelos((year,), operation=authority_operation) for year in years}
+
+    assert offered == {year: tuple(modelo for modelo in modelos if (modelo, year) in set(queried)) for year in years}
+
+
+def test_a_status_read_leaves_the_shared_authority_budget_to_the_reads_that_retain_it(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    reader = authority_operation.reader
+    assert isinstance(reader, SQLiteAuthorityReader)
+    filed_year = modelo_record().filing_year
+    filings = (modelo_record(modelo="130", period=Period.from_year_and_code(filed_year, "2T")),)
+    before = reader.stats()
+
+    load_aeat_sync_status(
+        _ports(filings=lambda: filings, calendar_aeat_reader=_register_read_without_rows),
+        bucket_id=BUCKET_ID,
+        observed_at=_NOW,
+        operation=authority_operation,
+    )
+    after = reader.stats()
+
+    assert (after.entries, after.retained_weight) == (before.entries, before.retained_weight)
 
 
 _QUARTERLY_IVA_FACTS: dict[str, str] = {
