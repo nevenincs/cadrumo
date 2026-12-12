@@ -27,7 +27,6 @@ from ..application.operations.contract_manifest import (
 )
 from ..application.operations.persistence.journal import OperationPersistedSnapshot
 from ..application.operations.registry import OperationPublicContractSetV1, OperationRegistry
-from ..application.operations.registry_schema_validation import operation_schema_compilation_scope
 from ..core.config import Settings, load_settings
 from ..core.errors.hierarchy import InternalInvariantError
 
@@ -485,8 +484,7 @@ def compose_operation_group(inputs: OperationCompositionInputs, group: str) -> O
     composer = _OPERATION_COMPOSITION_GROUPS.get(group)
     if composer is None:
         raise InternalInvariantError(f"no operation composition group is named {group!r}")
-    with operation_schema_compilation_scope():
-        return composer(inputs)
+    return composer(inputs)
 
 
 def _compose_every_group(inputs: OperationCompositionInputs) -> tuple[OperationRegistry, dict[str, str]]:
@@ -502,20 +500,19 @@ def _compose_every_group(inputs: OperationCompositionInputs) -> tuple[OperationR
     definitions: list[OperationDefinition] = []
     registrations: list[OperationPublicDefinitionRegistrationV1] = []
     groups: dict[str, str] = {}
-    with operation_schema_compilation_scope():
-        for group, composer in _OPERATION_COMPOSITION_GROUPS.items():
-            built = composer(bound)
-            definitions.extend(built.definitions)
-            registrations.extend(built.registrations)
-            for definition in built.definitions:
-                groups[definition.definition_id] = group
-        # Registry admission revalidates every definition's request schema; inside
-        # the build scope it reuses the composed schemas after the memo's live
-        # model-graph recheck instead of regenerating them.
-        registry = OperationRegistry(
-            definitions=tuple(sorted(definitions, key=lambda item: item.definition_id)),
-            public_registrations=tuple(sorted(registrations, key=lambda item: item.contract.definition_id)),
-        )
+    for group, composer in _OPERATION_COMPOSITION_GROUPS.items():
+        built = composer(bound)
+        definitions.extend(built.definitions)
+        registrations.extend(built.registrations)
+        for definition in built.definitions:
+            groups[definition.definition_id] = group
+    # Registry admission revalidates every definition's request schema; it reuses
+    # the composed schemas after the memo's live model-graph recheck instead of
+    # regenerating them.
+    registry = OperationRegistry(
+        definitions=tuple(sorted(definitions, key=lambda item: item.definition_id)),
+        public_registrations=tuple(sorted(registrations, key=lambda item: item.contract.definition_id)),
+    )
     composed_contracts.append(registry.public_contract_set)
     return registry, groups
 

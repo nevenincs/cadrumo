@@ -8,9 +8,7 @@ validation unit.
 
 from __future__ import annotations
 
-from collections.abc import Generator, Mapping
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field, is_dataclass
 from typing import TypeAliasType, get_args, get_origin, override
@@ -95,12 +93,15 @@ class _CompiledModelSchema:
 @dataclass
 class _SchemaCompilationMemo:
     schemas: dict[type[BaseModel], _CompiledModelSchema] = field(default_factory=dict)
-    active: bool = True
 
 
-_SCHEMA_COMPILATION_MEMO: ContextVar[_SchemaCompilationMemo | None] = ContextVar(
-    "operation_schema_compilation_memo", default=None
-)
+_SCHEMA_COMPILATION_MEMO = _SchemaCompilationMemo()
+"""Each model class's proven schema, for the life of the process.
+
+A class's schema is a function of the class, so one proof serves every later
+composition; each reuse still rechecks the live model graph, so a class
+changed since its proof is refused, never served its earlier schema.
+"""
 _SCHEMA_ATOMIC_TYPES = frozenset((str, int, float, bool, bytes, type(None)))
 
 
@@ -151,23 +152,6 @@ def _register_alternative_owners(
             owners[alternative] = None
         else:
             owners[alternative] = original
-
-
-@contextmanager
-def operation_schema_compilation_scope() -> Generator[None]:
-    """Reuse validated schemas during one registry build, with isolated copies.
-
-    Each invocation owns a fresh memo, including nested scopes. Leaving the
-    scope restores the caller's context even when compilation raises.
-    """
-    memo = _SchemaCompilationMemo()
-    token = _SCHEMA_COMPILATION_MEMO.set(memo)
-    try:
-        yield
-    finally:
-        memo.active = False
-        memo.schemas.clear()
-        _SCHEMA_COMPILATION_MEMO.reset(token)
 
 
 def _copy_model_schema(schema: dict[str, object]) -> dict[str, object]:
@@ -229,8 +213,8 @@ def _model_schema_graph_state(
                 annotation.model_json_schema,
                 tuple((name, _field_schema_state(field, snapshots)) for name, field in annotation.model_fields.items()),
             )
-            for field in annotation.model_fields.values():
-                visit(field.annotation)
+            for model_field in annotation.model_fields.values():
+                visit(model_field.annotation)
         else:
             for argument in get_args(annotation):
                 visit(argument)
@@ -495,9 +479,9 @@ def strict_model_json_schema(model_type: type[BaseModel]) -> dict[str, object]:
     reader's language, so the fingerprint names the shape alone.
     """
     require_strict_frozen_operation_model_graph(model_type, path="public schema")
-    memo = _active_schema_compilation_memo()
+    memo = _SCHEMA_COMPILATION_MEMO
     rebuilt_models: set[type[BaseModel]] = set()
-    model_graph = _model_schema_graph_state(model_type, rebuilt_models=rebuilt_models) if memo is not None else None
+    model_graph = _model_schema_graph_state(model_type, rebuilt_models=rebuilt_models)
     # Deferred rebuilding can reveal nested models the first contract check could not inspect.
     if rebuilt_models:
         require_strict_frozen_operation_model_graph(model_type, path="public schema")
@@ -505,9 +489,7 @@ def strict_model_json_schema(model_type: type[BaseModel]) -> dict[str, object]:
     if cached_schema is not None:
         return cached_schema
     original_graph = model_graph
-    original_core_schemas = (
-        {nested: nested.__pydantic_core_schema__ for nested in model_graph} if model_graph is not None else {}
-    )
+    original_core_schemas = {nested: nested.__pydantic_core_schema__ for nested in model_graph}
     closed_schema = text_free_json_schema(generate_closed_model_schema(model_type))
     _remember_compiled_model_schema(
         memo,
@@ -564,25 +546,19 @@ def worded_model_json_schema(model_type: type[BaseModel]) -> dict[str, object]:
     return generate_closed_model_schema(model_type)
 
 
-def _active_schema_compilation_memo() -> _SchemaCompilationMemo | None:
-    """Return the context memo only while its registry build remains active."""
-    memo = _SCHEMA_COMPILATION_MEMO.get()
-    return memo if memo is None or memo.active else None
-
-
 def _cached_model_schema(
-    memo: _SchemaCompilationMemo | None,
+    memo: _SchemaCompilationMemo,
     model_type: type[BaseModel],
-    model_graph: dict[type[BaseModel], tuple[object, ...]] | None,
+    model_graph: dict[type[BaseModel], tuple[object, ...]],
 ) -> dict[str, object] | None:
     """Return an isolated cached schema after rechecking its live model graph."""
-    compiled = memo.schemas.get(model_type) if memo is not None else None
+    compiled = memo.schemas.get(model_type)
     if compiled is None:
         return None
     if compiled.model_graph != model_graph or any(
         nested.__pydantic_core_schema__ is not core for nested, core in compiled.core_schemas.items()
     ):
-        raise ValueError("public operation schema model graph changed during compilation")
+        raise ValueError("public operation schema model graph changed since its schema was proven")
     return _copy_model_schema(compiled.schema)
 
 
@@ -616,15 +592,13 @@ def generate_closed_model_schema(model_type: type[BaseModel]) -> dict[str, objec
 
 
 def _remember_compiled_model_schema(
-    memo: _SchemaCompilationMemo | None,
+    memo: _SchemaCompilationMemo,
     model_type: type[BaseModel],
     schema: dict[str, object],
-    original_graph: dict[type[BaseModel], tuple[object, ...]] | None,
+    original_graph: dict[type[BaseModel], tuple[object, ...]],
     original_core_schemas: Mapping[type[BaseModel], object],
 ) -> None:
     """Cache only when the complete live model graph still matches its entry state."""
-    if memo is None or original_graph is None:
-        return
     if original_graph != _model_schema_graph_state(model_type) or any(
         nested.__pydantic_core_schema__ is not core for nested, core in original_core_schemas.items()
     ):
@@ -753,7 +727,6 @@ __all__ = [
     "is_hex64_items_schema",
     "is_hex64_shaped_schema",
     "is_hex64_string_schema",
-    "operation_schema_compilation_scope",
     "reject_secret_capable_schema_branch",
     "strict_model_input_json_schema",
     "strict_model_json_schema",

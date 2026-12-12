@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
 from typing import ClassVar
 
 import pytest
@@ -11,7 +10,7 @@ from pydantic import BaseModel, ValidationError, create_model, field_validator, 
 from ....core.models import STRICT_FROZEN_CONFIG
 from .. import registry, schema_identity
 from ..registry import OperationSchemaBindingV1, SchemaBindingIdentitySeed
-from ..registry_schema_validation import operation_schema_compilation_scope, strict_model_json_schema
+from ..registry_schema_validation import strict_model_json_schema
 from ..schema_identity import OperationSchemaIdentityV1
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -82,9 +81,8 @@ def test_factory_keeps_schema_metadata_validation(schema_id: str, schema_version
         )
 
 
-@pytest.mark.parametrize("scoped", [False, True])
 @pytest.mark.parametrize("nested", [False, True])
-def test_reused_binding_rechecks_current_nested_model(scoped: bool, nested: bool) -> None:
+def test_reused_binding_rechecks_current_nested_model(nested: bool) -> None:
     class Child(BaseModel):
         model_config = STRICT_FROZEN_CONFIG
         value: str
@@ -93,15 +91,14 @@ def test_reused_binding_rechecks_current_nested_model(scoped: bool, nested: bool
         model_config = STRICT_FROZEN_CONFIG
         child: Child
 
-    with operation_schema_compilation_scope() if scoped else nullcontext():
-        binding = OperationSchemaBindingV1.bind(schema_id="test.parent", schema_version=1, model_type=Parent)
-        Child.model_config["strict"] = False
+    binding = OperationSchemaBindingV1.bind(schema_id="test.parent", schema_version=1, model_type=Parent)
+    Child.model_config["strict"] = False
 
-        with pytest.raises(ValidationError, match="strict=True"):
-            if nested:
-                BindingHolder(binding=binding)
-            else:
-                OperationSchemaBindingV1.model_validate(binding)
+    with pytest.raises(ValidationError, match="strict=True"):
+        if nested:
+            BindingHolder(binding=binding)
+        else:
+            OperationSchemaBindingV1.model_validate(binding)
 
 
 def test_supplied_identity_validation_runs_before_current_model_admission(monkeypatch: pytest.MonkeyPatch) -> None:
