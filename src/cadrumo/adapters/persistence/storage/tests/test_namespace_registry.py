@@ -572,7 +572,7 @@ def test_auth_session_cache_remote_namespaces_are_registered() -> None:
             LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE,
             "cadrumo.application.ledger.purchase_invoice_evidence",
             SensitivityClass.FINANCIAL,
-            "{bucket_id}",
+            "evidence:{evidence_id}; evidence-head; {bucket_id}",
         ),
         "live_expedientes_snapshot": (
             LIVE_EXPEDIENTES_SNAPSHOT_NAMESPACE,
