@@ -65,7 +65,7 @@ dependencies = [
   # declares click, so the dependency must be explicit here.
   "click>=8.1,<9",
   # PKCS#12 parsing for client-certificate auth.
-  "cryptography>=50.0.0,<51",
+  "cryptography>=51.0.1,<52",
   # XML parsing.
   "defusedxml>=0.7.1,<1",
   # HTTP client
@@ -183,7 +183,10 @@ google = [
 ]
 # Live AEAT browser automation (the `cadrumo app live ...` sede sessions).
 browser = [
-  "playwright>=1.58.0,<2",
+  # <1.66: the driver-environment adapter subclasses Playwright's private
+  # pipe transport and connection, which 1.66 replaced with a new
+  # out-of-process client; the ceiling moves when that adapter is ported.
+  "playwright>=1.58.0,<1.66",
   # Runtime browser evasion used by AEAT live browser sessions.
   "playwright-stealth>=2.0.3,<3",
 ]
@@ -532,7 +535,7 @@ dev = [
   "google-auth>=2.62.0,<3",
   "google-auth-oauthlib>=1.3.1,<2",
   "google-api-python-client>=2.195.0,<3",
-  "playwright>=1.58.0",
+  "playwright>=1.58.0,<1.66",
   "playwright-stealth>=2.0.3,<3",
   "anthropic>=1.13.0,<2",
   "ofxtools>=1.1,<2",
