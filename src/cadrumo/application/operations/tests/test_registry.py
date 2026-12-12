@@ -1254,3 +1254,46 @@ def test_registry_refuses_a_result_less_definition_declaring_a_result_projector(
     )
     with pytest.raises(ValidationError, match="result-less operation definition cannot declare a result projector"):
         OperationRegistry(definitions=(item,), public_registrations=(registration,))
+
+
+def _refusing_access(request: OperationRequest[BaseModel], context: object, /) -> Any:
+    del request, context
+    raise AssertionError("no access is resolved while a registration is composed")
+
+
+def test_a_registration_proves_each_schema_it_binds_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    from .. import registry as registry_module
+
+    compiled: list[type[BaseModel]] = []
+
+    def counting(model_type: type[BaseModel]) -> dict[str, object]:
+        compiled.append(model_type)
+        return strict_model_json_schema(model_type)
+
+    monkeypatch.setattr(registry_module, "strict_model_json_schema", counting)
+
+    OperationPublicDefinitionRegistrationV1.compose_request_result(
+        definition=definition(definition_id="profile.sync"),
+        public_result_type=ResultPayload,
+        access_resolver=_refusing_access,
+    )
+
+    assert compiled == [RequestPayload, ResultPayload]
+
+
+def test_a_binding_reused_by_a_later_registration_is_proven_against_its_model_again() -> None:
+    class Child(BaseModel):
+        model_config = STRICT_FROZEN_CONFIG
+        value: str
+
+    class Parent(BaseModel):
+        model_config = STRICT_FROZEN_CONFIG
+        child: Child
+
+    binding = OperationSchemaBindingV1.bind(schema_id="profile.sync.request", schema_version=1, model_type=Parent)
+    Child.model_config["strict"] = False
+
+    with pytest.raises(ValidationError, match="strict=True"):
+        OperationPublicDefinitionRegistrationV1.compose(
+            definition=definition(definition_id="profile.sync"), request_schema=binding
+        )

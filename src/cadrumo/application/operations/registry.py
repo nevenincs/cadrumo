@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
@@ -223,6 +225,21 @@ class OperationEffectReceipt(BaseModel):
         return self
 
 
+_JUST_ADMITTED_BINDINGS: ContextVar[tuple[OperationSchemaBindingV1, ...]] = ContextVar(
+    "operation_just_admitted_bindings", default=()
+)
+"""Bindings admitted against their live model by the registration being built right now, and nothing else."""
+
+
+@contextmanager
+def _registering_just_admitted(bindings: tuple[OperationSchemaBindingV1, ...]) -> Generator[None]:
+    token = _JUST_ADMITTED_BINDINGS.set(bindings)
+    try:
+        yield
+    finally:
+        _JUST_ADMITTED_BINDINGS.reset(token)
+
+
 @dataclass(frozen=True, slots=True)
 class SchemaBindingIdentitySeed:
     """The schema id and version used to seed an operation schema binding identity."""
@@ -290,8 +307,11 @@ class OperationSchemaBindingV1(BaseModel):
         binding = handler(value)
         # Pydantic skips field validators for existing model instances. Preserve
         # current-model admission when a binding is reused or a subclass adds
-        # field validators after the canonical identity field validator.
-        if isinstance(value, OperationSchemaBindingV1) or cls is not OperationSchemaBindingV1:
+        # field validators after the canonical identity field validator. A
+        # binding its own registration admitted a moment ago, with no other
+        # code run since, was proven against this model already.
+        just_admitted = cls is OperationSchemaBindingV1 and any(value is item for item in _JUST_ADMITTED_BINDINGS.get())
+        if not just_admitted and (isinstance(value, OperationSchemaBindingV1) or cls is not OperationSchemaBindingV1):
             fingerprint = content_hash_hex(strict_model_json_schema(binding.model_type))
             if fingerprint != binding.identity.schema_fingerprint:
                 raise ValueError("registered operation schema fingerprint does not match its exact model")
@@ -404,15 +424,15 @@ class OperationPublicDefinitionRegistrationV1(BaseModel):
         access_resolver: OperationAccessResolver | None = None,
     ) -> OperationPublicDefinitionRegistrationV1:
         """Bind the common operation shape with no public result or projection."""
-        return cls.compose(
-            definition=definition,
-            access_resolver=access_resolver,
-            request_schema=OperationSchemaBindingV1.bind(
-                schema_id=request_schema_id,
-                schema_version=request_schema_version,
-                model_type=definition.request_type,
-            ),
+        request_schema = OperationSchemaBindingV1.bind(
+            schema_id=request_schema_id,
+            schema_version=request_schema_version,
+            model_type=definition.request_type,
         )
+        if cls is not OperationPublicDefinitionRegistrationV1:
+            return cls.compose(definition=definition, access_resolver=access_resolver, request_schema=request_schema)
+        with _registering_just_admitted((request_schema,)):
+            return cls.compose(definition=definition, access_resolver=access_resolver, request_schema=request_schema)
 
     @classmethod
     def compose_request_result(
@@ -431,21 +451,32 @@ class OperationPublicDefinitionRegistrationV1(BaseModel):
         exactly when it differs from the definition's private result type. Any
         other schema identity or version is composed explicitly with ``compose``.
         """
-        return cls.compose(
-            definition=definition,
-            request_schema=OperationSchemaBindingV1.bind(
-                schema_id=definition.definition_id + ".request",
-                schema_version=request_schema_version,
-                model_type=definition.request_type,
-            ),
-            result_schema=OperationSchemaBindingV1.bind(
-                schema_id=definition.definition_id + ".result",
-                schema_version=1,
-                model_type=public_result_type,
-            ),
-            result_projector=result_projector,
-            access_resolver=access_resolver,
+        request_schema = OperationSchemaBindingV1.bind(
+            schema_id=definition.definition_id + ".request",
+            schema_version=request_schema_version,
+            model_type=definition.request_type,
         )
+        result_schema = OperationSchemaBindingV1.bind(
+            schema_id=definition.definition_id + ".result",
+            schema_version=1,
+            model_type=public_result_type,
+        )
+        if cls is not OperationPublicDefinitionRegistrationV1:
+            return cls.compose(
+                definition=definition,
+                request_schema=request_schema,
+                result_schema=result_schema,
+                result_projector=result_projector,
+                access_resolver=access_resolver,
+            )
+        with _registering_just_admitted((request_schema, result_schema)):
+            return cls.compose(
+                definition=definition,
+                request_schema=request_schema,
+                result_schema=result_schema,
+                result_projector=result_projector,
+                access_resolver=access_resolver,
+            )
 
     @classmethod
     def compose(

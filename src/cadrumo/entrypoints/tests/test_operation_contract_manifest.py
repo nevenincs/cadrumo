@@ -125,6 +125,21 @@ def test_a_manifest_recording_an_outdated_contract_refuses_composition() -> None
         registry.lookup(entry.contract.definition_id)
 
 
+def test_a_manifest_recording_an_outdated_schema_fingerprint_refuses_composition() -> None:
+    """A model changed since the manifest was generated is caught by the fingerprint its binding computes."""
+    manifest = load_operation_contract_manifest()
+    entry = _entry_in(manifest, _GROUP)
+    request = entry.contract.request_schema
+    outdated = request.model_copy(update={"schema_fingerprint": "0" * 64})
+    stale = _with_entry(
+        manifest,
+        entry.model_copy(update={"contract": entry.contract.model_copy(update={"request_schema": outdated})}),
+    )
+    registry = build_manifest_operation_registry(manifest=stale)
+    with pytest.raises(InternalInvariantError, match="no longer matches the contract manifest"):
+        registry.lookup(entry.contract.definition_id)
+
+
 def test_a_manifest_recording_another_person_act_refuses_composition() -> None:
     """The public filter reads whose act an operation is from the manifest, so a stale record of it refuses."""
     manifest = load_operation_contract_manifest()
