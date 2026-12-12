@@ -294,3 +294,15 @@ def test_schema_rejects_duplicate_section_keys() -> None:
                 "sections": (*schema.sections, duplicate),
             },
         )
+
+
+def test_a_copy_given_other_sections_resolves_selectors_from_its_own_sections() -> None:
+    schema = published_profile_schema()
+    assert schema.path_for_model_selector("has_employees") == "withholding.has_employees"
+
+    without = schema.model_copy(
+        update={"sections": tuple(section for section in schema.sections if section.key != "withholding")}
+    )
+
+    assert without.path_for_model_selector("has_employees") is None
+    assert schema.path_for_model_selector("has_employees") == "withholding.has_employees"

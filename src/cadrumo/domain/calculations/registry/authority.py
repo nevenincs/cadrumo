@@ -492,6 +492,7 @@ class PinnedAuthorityOperation:
     _fact_resolutions: dict[GovernedFactQuery, ResolvedGovernedFact] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
+    _listed_modelo_ids: list[tuple[str, ...]] = field(default_factory=list, init=False, repr=False, compare=False)
 
     def pin(self) -> AuthorityGenerationPin:
         """Return this operation's already-leased generation pin."""
@@ -588,12 +589,20 @@ class PinnedAuthorityOperation:
         return value
 
     def modelo_ids(self) -> tuple[str, ...]:
-        """Return deterministic modelo identities without hydrating directories."""
-        return tuple(
-            query.modelo_id
-            for query in self.reader.component_queries()
-            if isinstance(query, ModeloDirectoryComponentQuery)
-        )
+        """Return deterministic modelo identities without hydrating directories.
+
+        The generation is pinned, so its modelos are listed once per operation
+        rather than by a scan of every component per question.
+        """
+        if not self._listed_modelo_ids:
+            self._listed_modelo_ids.append(
+                tuple(
+                    query.modelo_id
+                    for query in self.reader.component_queries()
+                    if isinstance(query, ModeloDirectoryComponentQuery)
+                )
+            )
+        return self._listed_modelo_ids[0]
 
     def revision_ids(self) -> tuple[tuple[str, str], ...]:
         """Return deterministic modelo/revision identities without hydrating payloads."""

@@ -16,7 +16,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Final, Self
 
-from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, field_validator, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, StringConstraints, TypeAdapter, field_validator, model_validator
 
 from ...core.classification.policies import SensitivityClass
 from ...core.decimal.coercion import coerce_decimal_strict
@@ -556,6 +556,9 @@ class ProfileSchemaDefinition(BaseModel):
     remove_policy: ProfileRemovePolicy
     sections: tuple[ProfileSectionDefinition, ...] = Field(min_length=1)
     derived_selectors: tuple[ProfileDerivedSelectorDefinition, ...] = ()
+    _selector_paths: tuple[tuple[ProfileSectionDefinition, ...], Mapping[str, str | None]] | None = PrivateAttr(
+        default=None
+    )
 
     @field_validator("snapshot_policy", mode="before")
     @classmethod
@@ -693,15 +696,24 @@ class ProfileSchemaDefinition(BaseModel):
         token = selector.strip()
         if not token:
             return None
-        matches = [
-            f"{section.key}.{field.key}"
-            for section in self.sections
-            for field in section.fields
-            if token in field.model_selectors
-        ]
-        if len(matches) != 1:
-            return None
-        return matches[0]
+        return self._paths_by_model_selector().get(token)
+
+    def _paths_by_model_selector(self) -> Mapping[str, str | None]:
+        """Each declared selector's one declaring path, or ``None`` for a selector two fields declare.
+
+        The inverse is built once per sections rather than by a scan of every
+        field per question; a copy given other sections builds its own.
+        """
+        kept = self._selector_paths
+        if kept is not None and kept[0] is self.sections:
+            return kept[1]
+        paths: dict[str, str | None] = {}
+        for section in self.sections:
+            for field in section.fields:
+                for token in dict.fromkeys(field.model_selectors):
+                    paths[token] = f"{section.key}.{field.key}" if token not in paths else None
+        self._selector_paths = (self.sections, paths)
+        return paths
 
 
 NUMERIC_PROFILE_FIELD_TYPES: frozenset[ProfileFieldType] = frozenset(
