@@ -1,0 +1,348 @@
+"""Encrypted per-month business money totals and filing fingerprints of a bucket's ledger rows.
+
+A ledger summary shows the business income and expense of a period, and which
+filed periods' rows have changed since filing. Both are read from these objects
+instead of decrypting every row: one object per calendar month of filing dates
+holds, by transaction id, what each row adds to the money totals and the row's
+filing fingerprint. The objects are written by the transaction repository in the
+same SQL transaction as the rows they describe, under the profile's key like the
+rows themselves; no amount is ever stored outside the encrypted payload.
+
+A marker object records that every stored row of the bucket is held, and under
+which fingerprint field set. A reader trusts a month only when the marker is
+current and the month holds exactly as many rows as the plain index files in
+it; otherwise it reads the rows themselves.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import TYPE_CHECKING, Final
+
+from ....application.aggregation.ledger_filing_snapshot import CURRENT_FINGERPRINT_FIELD_SET_VERSION, row_fingerprint
+from ....application.ledger.business_money import business_money_contribution
+from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
+from ....domain.transactions.dates import transaction_filing_date
+from ....domain.transactions.errors import LedgerStorageError
+from ..storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE
+
+if TYPE_CHECKING:
+    from ....domain.transactions.models import Transaction
+    from ..storage.sql.secure_objects import SecureObjectRepository
+
+_NAMESPACE: Final = LEDGER_MONTH_TOTALS_NAMESPACE.namespace
+_ZERO: Final = Decimal("0")
+
+
+def month_of(day: date) -> str:
+    """Return the month key a filing date falls in."""
+    return f"{day.year:04d}-{day.month:02d}"
+
+
+def month_object_key(bucket_id: str, month: str) -> str:
+    """Return the storage key of one month's object."""
+    return f"ledger-month:{bucket_id}:{month}"
+
+
+def held_object_key(bucket_id: str) -> str:
+    """Return the storage key of the marker that every stored row is held."""
+    return f"ledger-months-held:{bucket_id}"
+
+
+@dataclass(frozen=True, slots=True)
+class MonthEntry:
+    """What one row adds to its month: gross EUR income and expense, an unconverted flag, its fingerprint."""
+
+    income: Decimal
+    expense: Decimal
+    unconverted: bool
+    fingerprint: str
+
+
+def month_entry(transaction: Transaction) -> MonthEntry:
+    """Return the entry ``transaction`` contributes to the month of its filing date."""
+    contribution = business_money_contribution(transaction)
+    return MonthEntry(
+        income=contribution.income,
+        expense=contribution.expense,
+        unconverted=contribution.unconverted,
+        fingerprint=row_fingerprint(transaction, field_set_version=CURRENT_FINGERPRINT_FIELD_SET_VERSION),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class MonthTotals:
+    """The money totals of a set of months and the fingerprint of each row filed in them."""
+
+    income: Decimal
+    expense: Decimal
+    unconverted_count: int
+    row_count: int
+    fingerprints: Mapping[str, str]
+
+
+def _encode_month(bucket_id: str, month: str, entries: Mapping[str, MonthEntry]) -> bytes:
+    return json.dumps(
+        {
+            "bucket_id": bucket_id,
+            "month": month,
+            "field_set_version": CURRENT_FINGERPRINT_FIELD_SET_VERSION,
+            "entries": {
+                transaction_id: [str(entry.income), str(entry.expense), int(entry.unconverted), entry.fingerprint]
+                for transaction_id, entry in sorted(entries.items())
+            },
+        },
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def _malformed() -> LedgerStorageError:
+    return LedgerStorageError(
+        "a stored ledger month total cannot be read",
+        context={"repository": "ledger_month_totals", "operation": "decode"},
+    )
+
+
+def _decode_month(payload: bytes, *, bucket_id: str, month: str) -> dict[str, MonthEntry]:
+    try:
+        document = json.loads(payload)
+    except ValueError as exc:
+        raise _malformed() from exc
+    if (
+        not isinstance(document, dict)
+        or document.get("bucket_id") != bucket_id
+        or document.get("month") != month
+        or not isinstance(document.get("entries"), dict)
+    ):
+        raise _malformed()
+    entries: dict[str, MonthEntry] = {}
+    for transaction_id, raw in document["entries"].items():
+        if not isinstance(raw, list) or len(raw) != 4:
+            raise _malformed()
+        income, expense, unconverted, fingerprint = raw
+        if not (isinstance(income, str) and isinstance(expense, str) and unconverted in (0, 1)):
+            raise _malformed()
+        if not isinstance(fingerprint, str):
+            raise _malformed()
+        try:
+            entries[transaction_id] = MonthEntry(Decimal(income), Decimal(expense), bool(unconverted), fingerprint)
+        except InvalidOperation as exc:
+            raise _malformed() from exc
+    return entries
+
+
+def _refuse_legacy(_object_keys: tuple[str, ...]) -> None:
+    raise _malformed()
+
+
+@dataclass(frozen=True, slots=True)
+class _StoredMonth:
+    entries: dict[str, MonthEntry]
+    revision_id: str
+
+
+class LedgerMonthTotalsStore:
+    """Read and derive the month objects of one bucket through its secure-object repository."""
+
+    def __init__(self, objects: SecureObjectRepository, bucket_id: str) -> None:
+        """Bind the store to ``bucket_id``'s objects in ``objects``."""
+        self._objects = objects
+        self._bucket_id = bucket_id
+
+    def is_held(self) -> bool:
+        """Whether the marker says every stored row is held under the current fingerprint field set."""
+        stored = self._load((held_object_key(self._bucket_id),))
+        record = stored.get(held_object_key(self._bucket_id))
+        if record is None:
+            return False
+        try:
+            document = json.loads(record[0])
+        except ValueError as exc:
+            raise _malformed() from exc
+        if not isinstance(document, dict):
+            raise _malformed()
+        return bool(document.get("field_set_version") == CURRENT_FINGERPRINT_FIELD_SET_VERSION)
+
+    def totals(self, months: Iterable[str]) -> tuple[MonthTotals, Mapping[str, int]]:
+        """Return the totals of ``months`` and how many rows each month holds."""
+        wanted = sorted(set(months))
+        stored = self._months(wanted)
+        income = expense = _ZERO
+        unconverted = 0
+        fingerprints: dict[str, str] = {}
+        held: dict[str, int] = {}
+        for month in wanted:
+            entries = stored[month].entries if month in stored else {}
+            held[month] = len(entries)
+            for transaction_id, entry in entries.items():
+                income += entry.income
+                expense += entry.expense
+                unconverted += int(entry.unconverted)
+                fingerprints[transaction_id] = entry.fingerprint
+        return (
+            MonthTotals(
+                income=income,
+                expense=expense,
+                unconverted_count=unconverted,
+                row_count=len(fingerprints),
+                fingerprints=fingerprints,
+            ),
+            held,
+        )
+
+    def writes_for(
+        self,
+        *,
+        filed_months: Mapping[str, str],
+        written: Sequence[Transaction],
+        removed: Iterable[str],
+        written_at: datetime,
+    ) -> tuple[SecureObjectWrite, ...]:
+        """Return the month writes that move ``written`` rows in and ``removed`` ids out.
+
+        ``filed_months`` names the month each already-stored row of ``written``
+        or ``removed`` is filed in. Each touched month is rewritten under the
+        revision it was read at, so a concurrent change to the same month
+        refuses the whole batch instead of losing one of the two.
+        """
+        removed_ids = set(removed)
+        leaving = {transaction.transaction_id for transaction in written} | removed_ids
+        arriving: dict[str, dict[str, MonthEntry]] = {}
+        for transaction in written:
+            arriving.setdefault(month_of(transaction_filing_date(transaction)), {})[transaction.transaction_id] = (
+                month_entry(transaction)
+            )
+        touched = sorted({*(filed_months[i] for i in leaving if i in filed_months), *arriving})
+        if not touched:
+            return ()
+        stored = self._months(touched)
+        writes: list[SecureObjectWrite] = []
+        for month in touched:
+            before = stored.get(month)
+            entries = {} if before is None else dict(before.entries)
+            for transaction_id in leaving:
+                entries.pop(transaction_id, None)
+            entries.update(arriving.get(month, {}))
+            writes.append(
+                self._month_write(
+                    month,
+                    entries,
+                    written_at=written_at,
+                    expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID if before is None else before.revision_id,
+                )
+            )
+        return tuple(writes)
+
+    def rebuild_writes(
+        self, transactions: Iterable[Transaction], *, written_at: datetime
+    ) -> tuple[SecureObjectWrite, ...]:
+        """Return the writes that make the month objects hold exactly ``transactions``, marker included.
+
+        Every month object of the bucket already stored is rewritten, emptied
+        when no row is filed in it any longer.
+        """
+        months: dict[str, dict[str, MonthEntry]] = {month: {} for month in self._stored_months()}
+        for transaction in transactions:
+            months.setdefault(month_of(transaction_filing_date(transaction)), {})[transaction.transaction_id] = (
+                month_entry(transaction)
+            )
+        writes = [self._month_write(month, entries, written_at=written_at) for month, entries in sorted(months.items())]
+        writes.append(self.held_write(written_at=written_at))
+        return tuple(writes)
+
+    def held_write(self, *, written_at: datetime) -> SecureObjectWrite:
+        """Return the write of the marker that every stored row is held."""
+        return self._write(
+            held_object_key(self._bucket_id),
+            json.dumps({"field_set_version": CURRENT_FINGERPRINT_FIELD_SET_VERSION}).encode("utf-8"),
+            written_at=written_at,
+        )
+
+    def _month_write(
+        self,
+        month: str,
+        entries: Mapping[str, MonthEntry],
+        *,
+        written_at: datetime,
+        expected_revision_id: str | None = None,
+    ) -> SecureObjectWrite:
+        return self._write(
+            month_object_key(self._bucket_id, month),
+            _encode_month(self._bucket_id, month, entries),
+            written_at=written_at,
+            expected_revision_id=expected_revision_id,
+        )
+
+    def _write(
+        self, object_key: str, payload: bytes, *, written_at: datetime, expected_revision_id: str | None = None
+    ) -> SecureObjectWrite:
+        return SecureObjectWrite(
+            namespace=_NAMESPACE,
+            object_key=object_key,
+            classification=LEDGER_MONTH_TOTALS_NAMESPACE.sensitivity,
+            schema_version=LEDGER_MONTH_TOTALS_NAMESPACE.schema_version,
+            written_at=written_at,
+            payload=payload,
+            expected_revision_id=expected_revision_id,
+        )
+
+    def _months(self, months: Sequence[str]) -> dict[str, _StoredMonth]:
+        keys = {month_object_key(self._bucket_id, month): month for month in months}
+        return {
+            keys[object_key]: _StoredMonth(
+                _decode_month(payload, bucket_id=self._bucket_id, month=keys[object_key]), revision_id
+            )
+            for object_key, (payload, revision_id) in self._load(tuple(keys)).items()
+        }
+
+    def _load(self, object_keys: tuple[str, ...]) -> dict[str, tuple[bytes, str]]:
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+
+        by_digest = {secure_object_key_digest(object_key): object_key for object_key in object_keys}
+        return {
+            by_digest[bytes(record.object_key)]: (record.payload, record.revision_id)
+            for record in self._objects.load_many_current(
+                _NAMESPACE,
+                object_keys,
+                expected_class=LEDGER_MONTH_TOTALS_NAMESPACE.sensitivity,
+                current_version=LEDGER_MONTH_TOTALS_NAMESPACE.schema_version,
+                refuse_legacy=_refuse_legacy,
+            )
+        }
+
+    def _stored_months(self) -> list[str]:
+        """Return every month this bucket has an object for, by reading the namespace's objects."""
+        from ..storage.sql.secure_object_records import SecureObjectRecord
+
+        months: list[str] = []
+        for item in self._objects.iter_records_with_failures(
+            _NAMESPACE,
+            expected_class=LEDGER_MONTH_TOTALS_NAMESPACE.sensitivity,
+            max_supported_version=LEDGER_MONTH_TOTALS_NAMESPACE.schema_version,
+        ):
+            if not isinstance(item, SecureObjectRecord):
+                raise _malformed()
+            try:
+                document = json.loads(item.payload)
+            except ValueError as exc:
+                raise _malformed() from exc
+            if isinstance(document, dict) and document.get("bucket_id") == self._bucket_id:
+                month = document.get("month")
+                if isinstance(month, str):
+                    months.append(month)
+        return months
+
+
+__all__ = [
+    "LedgerMonthTotalsStore",
+    "MonthEntry",
+    "MonthTotals",
+    "held_object_key",
+    "month_entry",
+    "month_object_key",
+    "month_of",
+]

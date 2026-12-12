@@ -23,11 +23,11 @@ from ...core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ...core.period import Period
 from ...domain.iva.schema import EUMemberState, IvaCategory
 from ...domain.transactions.classification_origin import classification_decided_by, figures_derived
-from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
+from ...domain.transactions.dates import transaction_filing_date
+from ...domain.transactions.enums import TransactionLifecycleState
 from ...domain.transactions.models import BucketTransactionRef, Transaction, TransactionCatalogue
 from ...domain.transactions.state_tally import TransactionStateTally, tallied_count, tally_transaction_states
 from ...domain.transactions.withheld_figures import withhold_figures_without_business
-from ..aggregation.currency_predicates import effective_eur_amount, is_non_eur_without_conversion
 from ..review.filter import LedgerReviewStatus
 from .action_ports import LedgerActionPorts
 from .actions_common import (
@@ -36,6 +36,7 @@ from .actions_common import (
     require_transaction,
     resolve_transaction_repository,
 )
+from .business_money import business_money_contribution
 from .models import (
     LedgerReviewQuery,
     LedgerReviewQueryResult,
@@ -361,20 +362,10 @@ def _business_money_contribution(
     period: Period | None,
 ) -> tuple[Decimal, Decimal, int]:
     """Return income, expense, and unconverted counts for one eligible row."""
-    if transaction.lifecycle_state is not TransactionLifecycleState.ACTIVE:
+    if period is not None and not period.contains(transaction_filing_date(transaction)):
         return Decimal("0"), Decimal("0"), 0
-    if transaction.business_classification not in BUSINESS_BEARING_STATES:
-        return Decimal("0"), Decimal("0"), 0
-    if period is not None and not period.contains(transaction.raw.value_date or transaction.raw.booked_date):
-        return Decimal("0"), Decimal("0"), 0
-    if is_non_eur_without_conversion(transaction):
-        return Decimal("0"), Decimal("0"), 1
-    eur = abs(effective_eur_amount(transaction))
-    if transaction.direction is TransactionDirection.INCOMING:
-        return eur, Decimal("0"), 0
-    if transaction.direction is TransactionDirection.OUTGOING:
-        return Decimal("0"), eur, 0
-    return Decimal("0"), Decimal("0"), 0
+    contribution = business_money_contribution(transaction)
+    return contribution.income, contribution.expense, int(contribution.unconverted)
 
 
 def _business_money_summary(

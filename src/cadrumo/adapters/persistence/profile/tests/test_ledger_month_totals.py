@@ -1,0 +1,222 @@
+"""The encrypted month objects hold what a full recomputation over the decoded rows gives.
+
+Each month object holds, by transaction id, what each row filed in that month
+adds to the business money totals and its filing fingerprint, written in the
+same transaction as the row. These tests change real rows over real encrypted
+storage through every write path and compare the objects, for the whole ledger
+and for each month, with the totals and fingerprints computed from the decoded
+rows; check that a store holding rows without the objects answers nothing until
+its upgrade has read every row in; and that a month the objects do not hold
+whole answers nothing rather than a short total. The objects hold no registry
+answer, so a new authority generation leaves them valid.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import text
+
+from .....application.aggregation.ledger_filing_snapshot import row_fingerprint
+from .....application.ledger import actions_manual
+from .....application.ledger.actions_lifecycle import archive_manual_transaction, stash_manual_transaction
+from .....application.ledger.business_money import business_money_contribution
+from .....application.ledger.manual_update import update_manual_transaction
+from .....application.ledger.models import ManualLedgerTransactionCommand
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from .....domain.transactions.dates import transaction_filing_date
+from .....domain.transactions.enums import BusinessClassification, TransactionDirection
+from .....domain.transactions.models import Transaction, TransactionCatalogue
+from ...storage.secure_object_namespaces import LEDGER_MONTH_TOTALS_NAMESPACE
+from ...storage.sql.secure_objects import SecureObjectRepository
+from ..ledger_month_totals import MonthTotals
+from ..transactions import TransactionCatalogueRepository
+from .ledger_action_create_support import ledger_ports_for_test
+from .ledger_action_persistence_support import BUCKET_ID, repositories
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+_SEEDED = 36
+_CLASSIFICATIONS = (
+    BusinessClassification.NOT_YET_PROCESSED,
+    BusinessClassification.PERSONAL,
+    BusinessClassification.BUSINESS,
+)
+
+
+def _year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _occurred() -> datetime:
+    return datetime(_year(), 12, 31, 8, 0, tzinfo=UTC)
+
+
+def _command(
+    index: int,
+    classification: BusinessClassification | None = None,
+    *,
+    amount: Decimal | None = None,
+    booked: date | None = None,
+) -> ManualLedgerTransactionCommand:
+    return ManualLedgerTransactionCommand(
+        bucket_id=BUCKET_ID,
+        booked_date=booked or date(_year(), 1, 1) + timedelta(days=index * 9),
+        amount=amount if amount is not None else Decimal("12.00") + index,
+        direction=TransactionDirection.INCOMING if index % 2 == 0 else TransactionDirection.OUTGOING,
+        description=f"synthetic month total row {index}",
+        idempotency_key=f"month-total-{index}",
+        business_classification=classification or _CLASSIFICATIONS[index % len(_CLASSIFICATIONS)],
+    )
+
+
+def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+    rows = tuple(
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
+    )
+    repository.insert_with_secure_object_writes(rows, ())
+    return [row.transaction_id for row in rows]
+
+
+def _recomputed(rows: Iterable[Transaction]) -> MonthTotals:
+    rows = tuple(rows)
+    contributions = [business_money_contribution(row) for row in rows]
+    return MonthTotals(
+        income=sum((c.income for c in contributions), Decimal("0")),
+        expense=sum((c.expense for c in contributions), Decimal("0")),
+        unconverted_count=sum(int(c.unconverted) for c in contributions),
+        row_count=len(rows),
+        fingerprints={row.transaction_id: row_fingerprint(row) for row in rows},
+    )
+
+
+def _month_bounds(month: int) -> tuple[date, date]:
+    start = date(_year(), month, 1)
+    end = (date(_year(), month + 1, 1) if month < 12 else date(_year() + 1, 1, 1)) - timedelta(days=1)
+    return start, end
+
+
+def _assert_objects_are_the_recomputation(repository: TransactionCatalogueRepository) -> None:
+    decoded = tuple(repository.load().values())
+    assert repository.month_totals() == _recomputed(decoded)
+    for month in range(1, 13):
+        start, end = _month_bounds(month)
+        in_month = (row for row in decoded if start <= transaction_filing_date(row) <= end)
+        assert repository.month_totals(start, end) == _recomputed(in_month), month
+
+
+def test_the_month_objects_hold_the_recomputation_through_every_kind_of_write(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, events = repositories(secure_objects)
+    seeded = _seed(transactions)
+    _assert_objects_are_the_recomputation(transactions)
+
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
+    ) as ports:
+        # Reclassified into the business totals, and an amount changed.
+        update_manual_transaction(
+            transaction_id=seeded[1],
+            command=_command(1, BusinessClassification.BUSINESS),
+            ports=ports,
+            occurred_at=_occurred() + timedelta(hours=1),
+        )
+        update_manual_transaction(
+            transaction_id=seeded[2],
+            command=_command(2, amount=Decimal("999.99")),
+            ports=ports,
+            occurred_at=_occurred() + timedelta(hours=2),
+        )
+        # Moved to another month.
+        update_manual_transaction(
+            transaction_id=seeded[4],
+            command=_command(4, booked=date(_year(), 11, 30)),
+            ports=ports,
+            occurred_at=_occurred() + timedelta(hours=3),
+        )
+        archive_manual_transaction(
+            bucket_id=BUCKET_ID, transaction_id=seeded[3], actor="month test", ports=ports, occurred_at=_occurred()
+        )
+        stash_manual_transaction(
+            bucket_id=BUCKET_ID, transaction_id=seeded[6], actor="month test", ports=ports, occurred_at=_occurred()
+        )
+    _assert_objects_are_the_recomputation(transactions)
+
+    removed = transactions.load_by_ids((seeded[9],)).transactions[seeded[9]]
+    transactions.remove_if_current_with_secure_object_writes(removed, ())
+    _assert_objects_are_the_recomputation(transactions)
+
+    # A whole-catalogue save that drops one row and rewrites another.
+    kept = [row for row in transactions.load().values() if row.transaction_id != seeded[12]]
+    transactions.save(TransactionCatalogue.from_transactions(kept))
+    _assert_objects_are_the_recomputation(transactions)
+
+    opened = transactions.load_by_ids((seeded[15], seeded[18])).transactions
+    transactions.replace_rows_if_current_with_secure_object_writes(tuple(opened.values()), (opened[seeded[15]],), ())
+    _assert_objects_are_the_recomputation(transactions)
+    whole = transactions.month_totals()
+    assert whole is not None
+    assert whole.row_count == _SEEDED - 3
+
+
+def test_the_month_objects_store_no_amount_in_plain(secure_objects: SecureObjectRepository) -> None:
+    transactions, _ = repositories(secure_objects)
+    _seed(transactions)
+    with secure_objects.engine.begin() as connection:
+        stored = connection.execute(
+            text("SELECT payload FROM secure_objects WHERE namespace = :namespace"),
+            {"namespace": LEDGER_MONTH_TOTALS_NAMESPACE.namespace},
+        ).all()
+    assert stored
+    for (ciphertext,) in stored:
+        assert b"12.00" not in bytes(ciphertext)
+        assert b"entries" not in bytes(ciphertext)
+
+
+def test_a_store_without_month_objects_answers_nothing_until_its_upgrade(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, _ = repositories(secure_objects)
+    _seed(transactions)
+    with secure_objects.engine.begin() as connection:
+        connection.execute(
+            text("DELETE FROM secure_objects WHERE namespace = :namespace"),
+            {"namespace": LEDGER_MONTH_TOTALS_NAMESPACE.namespace},
+        )
+    reopened, _ = repositories(secure_objects)
+    assert reopened.month_totals() is None
+    # A write to a store whose objects do not hold every row starts none.
+    reopened.insert_with_secure_object_writes(
+        (actions_manual.transaction_from_command(_command(_SEEDED), occurred_at=_occurred()),), ()
+    )
+    assert reopened.month_totals() is None
+    reopened.adopt_stored_layout()
+    _assert_objects_are_the_recomputation(reopened)
+    reopened.adopt_stored_layout()
+    _assert_objects_are_the_recomputation(reopened)
+
+
+def test_a_month_the_objects_do_not_hold_whole_answers_nothing(secure_objects: SecureObjectRepository) -> None:
+    transactions, _ = repositories(secure_objects)
+    _seed(transactions)
+    start, end = _month_bounds(1)
+    january = transactions.month_totals(start, end)
+    assert january is not None
+    assert january.row_count > 0
+    # A row the index files in January that the month object does not hold.
+    with secure_objects.engine.begin() as connection:
+        connection.execute(
+            text(
+                "UPDATE ledger_transaction_day_count SET row_count = row_count + 1 "
+                "WHERE bucket_id = :bucket AND filing_date = :day"
+            ),
+            {"bucket": BUCKET_ID, "day": start},
+        )
+    assert transactions.month_totals(start, end) is None
+    assert transactions.month_totals() is None

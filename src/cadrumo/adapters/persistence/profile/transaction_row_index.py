@@ -442,6 +442,32 @@ def day_counted_transaction_count(session: Connection, bucket_id: str) -> int:
     return int(total or 0)
 
 
+def filed_day_counts(session: Connection, bucket_id: str, start: date | None, end: date | None) -> dict[date, int]:
+    """Return how many rows are filed on each day of ``[start, end]``, from the per-day counts."""
+    scope = [_DAYS.c.bucket_id == bucket_id]
+    if start is not None:
+        scope.append(_DAYS.c.filing_date >= start)
+    if end is not None:
+        scope.append(_DAYS.c.filing_date <= end)
+    rows = session.execute(select(_DAYS.c.filing_date, _DAYS.c.row_count).where(*scope)).all()
+    return {filing_date: int(row_count) for filing_date, row_count in rows if row_count}
+
+
+def filing_dates_of(session: Connection, bucket_id: str, transaction_ids: Sequence[str]) -> dict[str, date]:
+    """Return the indexed filing date of each of ``transaction_ids`` the bucket holds."""
+    named = sorted(set(transaction_ids))
+    found: dict[str, date] = {}
+    for offset in range(0, len(named), OBJECT_KEY_SELECT_CHUNK):
+        rows = session.execute(
+            select(_INDEX.c.transaction_id, _INDEX.c.filing_date).where(
+                _INDEX.c.bucket_id == bucket_id,
+                _INDEX.c.transaction_id.in_(named[offset : offset + OBJECT_KEY_SELECT_CHUNK]),
+            )
+        ).all()
+        found.update((str(transaction_id), filing_date) for transaction_id, filing_date in rows)
+    return found
+
+
 def bucket_holds_transactions(session: Connection, bucket_id: str) -> bool:
     """Return whether ``bucket_id`` holds at least one transaction."""
     return session.execute(select(_INDEX.c.id).where(_INDEX.c.bucket_id == bucket_id).limit(1)).first() is not None
