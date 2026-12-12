@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:252713a6100df92a77c12b0a7bfa05b0cc3fc487148d3f64b94cafceed74a101'
+body_hash: 'sha256:cdd1802d1c74997124afc45bfdb4e6e46f5cab9fe85ab45ecc2058d3e36628bb'
 related:
   - "[[2026-12-12-local-read-latency-adr]]"
   - "[[2026-07-05-ledger-latency-budget-adr]]"
@@ -89,3 +89,12 @@ Authorized 2026-12-12 by the coordinator applying the operator's rulings of that
 
 - No plain invoice columns; one encrypted per-year resolver answer. The calendar's invoice-derived payer facts add no invoice index column and read the encrypted resolver answers `2026-12-12-local-read-latency-adr` (amendment "stored payer-fact answers for the calendar") records. The invoice index keeps its ids and issue dates only.
 - Should a later read need invoice enumerations in the clear (a role, a form code, a rectificativa flag, a period), they fall under this record's ruling as low-information enumerations, never amounts, numbers, names or tax ids, and need their own further decision.
+
+## Amendment 2026-12-12: per-month totals object, stored readiness columns, and what reads them
+
+Authorized 2026-12-12 by the coordinator applying the operator's rulings of that day, verbatim: "PLAIN INDEX COLUMNS. index numbers are not sensitive information"; "a summary should be instant"; "Encrypted totals". The operator may overrule it.
+
+- **Encrypted per-month totals.** The rejected option "Persist encrypted count projections" is superseded for the per-month ledger totals object: one encrypted object per month under the profile DEK, kept in step with every row write and shared by concurrent writers, from which status reads its totals (`ledger_month_totals.py` in `src/cadrumo/adapters/persistence/profile/`, read by `status_operation.py` in `src/cadrumo/application/ledger/`). It is the custody record `2026-12-12-local-read-latency-adr` allows, not a cache. The rejection still holds for any other count projection; counts come from SQL over the index.
+- **Readiness columns authorized.** This amendment is the further decision the Constraints require for the readiness columns. The plaintext transaction index may carry, per row, a readiness outcome enumeration and the finding codes of that outcome, each from a closed vocabulary. They are computed by the canonical ledger preflight after each write operation, and stamped with the authority logical generation, the revisions of the namespaces the preflight read, and the profile-fact digest. A read whose stamp differs from the current generation, revisions or digest treats the stored outcomes as stale, computes them live, and logs that fallback; it never presents a stale outcome as current.
+- **Who reads the stored outcomes.** Only status, the preflight counts and the selection of rows by finding read the stored outcomes. Tax calculation and filing never do: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves. The constraint "Tax calculation does not read classification from the index" stands and extends to readiness.
+- This amendment refines the first amendment of this record: "computed at write" means after each write operation by the canonical preflight, and the staleness key is the generation, namespace revisions and profile-fact digest named here.
