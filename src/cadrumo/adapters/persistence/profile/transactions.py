@@ -596,21 +596,24 @@ class TransactionCatalogueRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
+        absent_import_fingerprints: tuple[str, ...] = (),
     ) -> None:
         """Add new transactions and related secure objects in one transaction, without reading the ledger.
 
         Every row is written under an absent-row guard and indexed in the same
         transaction, so the cost is that of the rows added. A transaction id
-        the bucket already holds, or a stored row carrying one of
-        ``absent_provider_transaction_ids``, refuses the whole batch as a
-        conflict before anything is written.
+        the bucket already holds, a stored row carrying one of
+        ``absent_provider_transaction_ids``, or a stored row a re-import would
+        recognise by one of ``absent_import_fingerprints`` refuses the whole
+        batch as a conflict before anything is written.
 
         Raises:
-            LedgerPersistenceConflictError: When a row or a named provider id
-                is already stored.
+            LedgerPersistenceConflictError: When a row, a named provider id or
+                a named import fingerprint is already stored.
         """
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
+        from ..storage.sql.secure_object_writes import routed_lookups_held
 
         if not transactions:
             raise LedgerStorageError("a ledger insert requires at least one transaction")
@@ -634,6 +637,11 @@ class TransactionCatalogueRepository:
             for provider_transaction_id in absent_provider_transaction_ids:
                 if transaction_ids_for_provider_id(session, self._bucket_id, provider_transaction_id):
                     raise LedgerPersistenceConflictError("a transaction with this provider id is already stored")
+            fingerprint_lookups = [
+                import_fingerprint_lookup(self._bucket_id, fingerprint) for fingerprint in absent_import_fingerprints
+            ]
+            if routed_lookups_held(session, _NAMESPACE, fingerprint_lookups):
+                raise LedgerPersistenceConflictError("a movement of this ledger insert is already stored")
 
         def index_rows(session: Connection) -> None:
             self._mark_lineage_of_first_rows(session)

@@ -267,12 +267,14 @@ def test_a_row_stored_while_the_import_ran_refuses_the_import_and_survives(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A batch row another writer stores after the import read its keys refuses the whole batch.
+    """A movement another writer stores after the import read its keys refuses the whole batch.
 
-    The other writer imports the same statement, so its rows carry the ids the
-    refused batch derives; the absent-row guard of the insert refuses them.
+    The other writer imports the first movement from another file, so its row
+    has another id; the insert refuses the batch by the movement's import
+    fingerprint, read in the transaction that would add the rows.
     """
     statement = _statement(tmp_path / "year.csv", rows=5)
+    first_movement = _statement(tmp_path / "first.csv", rows=1)
     real_keys = TransactionCatalogueRepository.stored_import_keys
     interleaved: list[bool] = []
 
@@ -285,7 +287,7 @@ def test_a_row_stored_while_the_import_ran_refuses_the_import_and_survives(
         keys = real_keys(self, transaction_ids, fingerprints, day_keys)
         if not interleaved:
             interleaved.append(True)
-            assert _import(secure_objects, operation, statement).imported == 5
+            assert _import(secure_objects, operation, first_movement).imported == 1
         return keys
 
     monkeypatch.setattr(TransactionCatalogueRepository, "stored_import_keys", keys_then_another_writer)
@@ -295,7 +297,7 @@ def test_a_row_stored_while_the_import_ran_refuses_the_import_and_survives(
     monkeypatch.undo()
 
     assert effects == [OperationEffect.UNKNOWN]
-    assert _stored_rows(secure_objects) == 5
+    assert _stored_rows(secure_objects) == 1
     retry = _import(secure_objects, operation, statement)
-    assert retry.imported == 0
+    assert (retry.imported, retry.skipped) == (4, 1)
     assert _stored_rows(secure_objects) == 5

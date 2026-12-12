@@ -202,13 +202,16 @@ class TransactionInsertWriterProtocol(Protocol):
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
+        absent_import_fingerprints: tuple[str, ...] = (),
     ) -> None:
         """Add new transactions and related secure objects atomically.
 
         Refuses the whole batch with
         :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
-        when a transaction id, or one of ``absent_provider_transaction_ids``,
-        is already stored.
+        when a transaction id, one of ``absent_provider_transaction_ids``, or a
+        stored movement a re-import would recognise by one of
+        ``absent_import_fingerprints`` is already stored, checked in the
+        transaction that adds the rows.
         """
         ...
 

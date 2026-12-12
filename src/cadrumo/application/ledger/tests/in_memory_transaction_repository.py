@@ -87,15 +87,20 @@ class InMemoryTransactionRepository(
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         absent_provider_transaction_ids: tuple[str, ...] = (),
+        absent_import_fingerprints: tuple[str, ...] = (),
     ) -> None:
         """Add the rows, refusing the whole batch as the encrypted store does when one is already held."""
         self._refuse_unpermitted_writes(extra_writes)
         transaction_ids = [row.transaction_id for row in transactions]
         if len(set(transaction_ids)) != len(transaction_ids):
             raise LedgerPersistenceConflictError("a ledger insert names one transaction twice")
-        if any(self._catalogue.get(transaction_id) is not None for transaction_id in transaction_ids) or any(
-            self.find_by_provider_transaction_id(provider_id) is not None
-            for provider_id in absent_provider_transaction_ids
+        if (
+            any(self._catalogue.get(transaction_id) is not None for transaction_id in transaction_ids)
+            or any(
+                self.find_by_provider_transaction_id(provider_id) is not None
+                for provider_id in absent_provider_transaction_ids
+            )
+            or stored_import_keys_holding(self._catalogue).fingerprints & frozenset(absent_import_fingerprints)
         ):
             raise LedgerPersistenceConflictError("a transaction of this ledger insert is already stored")
         self._catalogue = TransactionCatalogue.from_transactions((*self._catalogue, *transactions))

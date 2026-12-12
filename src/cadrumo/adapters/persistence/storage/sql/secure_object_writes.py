@@ -67,6 +67,28 @@ def read_namespace_generation(session: Connection, namespace: str) -> int:
     return 0 if generation is None else int(generation)
 
 
+def routed_lookups_held(session: Connection, namespace: str, lookup_keys: Sequence[str]) -> frozenset[str]:
+    """Return those of ``lookup_keys`` that find an object of ``namespace``, read in the caller's transaction.
+
+    A batch precondition calls it under the batch's write reservation, so a
+    lookup it does not find cannot be routed before the batch commits.
+    """
+    digest_to_lookup = {secure_object_key_digest(lookup_key): lookup_key for lookup_key in lookup_keys}
+    digests = tuple(digest_to_lookup)
+    held: set[str] = set()
+    for start in range(0, len(digests), OBJECT_KEY_SELECT_CHUNK):
+        statement = (
+            select(secure_object_route_table.c.lookup_key)
+            .where(
+                secure_object_route_table.c.namespace == namespace,
+                secure_object_route_table.c.lookup_key.in_(digests[start : start + OBJECT_KEY_SELECT_CHUNK]),
+            )
+            .distinct()
+        )
+        held.update(digest_to_lookup[bytes(digest)] for digest in session.execute(statement).scalars())
+    return frozenset(held)
+
+
 def advance_namespace_generations(session: Connection, namespaces: set[str]) -> None:
     """Count this transaction as one change of each namespace in ``namespaces``.
 

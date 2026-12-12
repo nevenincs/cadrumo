@@ -883,8 +883,18 @@ def import_ledger_transactions(
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
+        # The batch was planned against the stored fingerprints read before it;
+        # a movement another writer stored since then refuses it at the write.
         commit=lambda event_write: repository.insert_with_secure_object_writes(
-            tuple(imported_transactions), (event_write,)
+            tuple(imported_transactions),
+            (event_write,),
+            absent_import_fingerprints=tuple(
+                dict.fromkeys(
+                    transaction.import_fingerprint
+                    for transaction in imported_transactions
+                    if transaction.import_fingerprint is not None
+                )
+            ),
         ),
     )
     return LedgerImportOperationResult(
