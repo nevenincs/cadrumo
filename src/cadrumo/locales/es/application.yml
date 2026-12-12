@@ -5188,6 +5188,9 @@ application:
           ready: Lista
         ledger_readiness: '%{entries} apuntes; %{to_fix} por corregir; %{to_classify}
           por clasificar; %{documents_to_review} documentos por revisar'
+        ledger_readiness_to_fix_being_prepared: '%{entries} apuntes; aún se están
+          contando los movimientos por corregir; %{to_classify} por clasificar; %{documents_to_review}
+          documentos por revisar'
         reason:
           blocked_dependency: Una dependencia de la declaración está bloqueada
           blocked_evidence: Un bloqueo necesita un justificante
@@ -5196,6 +5199,8 @@ application:
           evidence_missing: Falta un justificante
           ledger_classification_pending: Faltan apuntes por clasificar
         zone:
+          agenda_being_prepared: Estamos preparando tus plazos de presentación a partir
+            de tus facturas. Se actualizará solo en un momento.
           calendar_aeat_reader_unavailable: Aún sin leer - aparece cuando se leen
             por primera vez los datos de la AEAT
           calendar_taxpayer_model_undeclared: No disponible - el perfil aún no indica
@@ -5210,6 +5215,8 @@ application:
             cuando se leen por primera vez los datos de la AEAT
           home_taxpayer_profile_incomplete: No disponible - al perfil le faltan respuestas
             obligatorias; complétalas en tu perfil
+          ledger_readiness_being_prepared: Estamos contando los movimientos que hay
+            que corregir. Se actualizará solo en un momento.
           ledger_readiness_unmeasured: No se ha podido comprobar qué movimientos de
             tus registros hay que corregir.
           ledger_snapshot_projector_unavailable: No disponible - se muestra cuando

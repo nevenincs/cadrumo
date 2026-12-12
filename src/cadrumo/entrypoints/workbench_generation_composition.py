@@ -18,6 +18,8 @@ from ..application.workbench_generation_reader import (
 )
 
 if TYPE_CHECKING:
+    from threading import Thread
+
     from ..adapters.persistence.profile.snapshots import SecureSnapshotRepository
     from ..application.live.notification_documents import NotificationDocumentRecord
     from ..application.modelo.declarations_list import DeclarationListInputs
@@ -103,6 +105,26 @@ def compose_secure_workbench_home_reader(
         return project_home_state(read_door().read_home_source())
 
     return capture
+
+
+def compose_secure_stored_answers_refresh(
+    *, profile_id: str, operation: PinnedAuthorityOperation, capture_memory: WorkbenchCaptureMemory
+) -> Callable[[], Thread | None]:
+    """Bind one profile's stored-answers refresh to ``capture_memory``, as a Home read keeps it.
+
+    The host calls the result once the profile's key is held and its store is
+    at the current layout, so the answers a Home read serves are computed
+    before anybody asks for them. It runs in the background, defers to the
+    requests being served, and stays kept for the writes that follow.
+    """
+    read_door = _secure_read_door(
+        profile_id=profile_id,
+        operation=operation,
+        operation_contracts=None,
+        account_session_reader=None,
+        capture_memory=capture_memory,
+    )
+    return lambda: read_door().start_stored_answers_refresh()
 
 
 def compose_secure_declaration_list_reader(

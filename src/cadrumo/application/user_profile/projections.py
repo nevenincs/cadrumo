@@ -218,6 +218,15 @@ def _fact_in_force(fact: UserProfileFact, as_of: date) -> bool:
     return (fact.valid_from is None or fact.valid_from <= as_of) and (fact.valid_to is None or as_of <= fact.valid_to)
 
 
+def facts_in_force_on(record: UserProfileRecord | UserProfileSnapshot, as_of: date) -> tuple[int, ...]:
+    """The positions of ``record``'s facts in force on ``as_of``.
+
+    An as-of projection reads only those facts, so two dates with equal
+    positions project the same taxpayer.
+    """
+    return tuple(index for index, fact in enumerate(record.facts) if _fact_in_force(fact, as_of))
+
+
 def _effective_facts_by_path(
     facts: Sequence[UserProfileFact],
     *,

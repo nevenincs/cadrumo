@@ -39,6 +39,8 @@ export function zoneNote(
       return t("desktop.home.availability_never_captured");
     case "unavailable":
       return t("desktop.home.availability_unavailable");
+    case "being_prepared":
+      return t("desktop.home.availability_being_prepared");
   }
 }
 
@@ -46,13 +48,16 @@ function Zone({
   zone,
   heading,
   note,
+  partial = false,
   children,
 }: {
   /** Which zone of Home this is, for whoever looks for it. */
   zone: "actions" | "declarations" | "agenda" | "ledger" | "messages";
   heading: string;
-  /** Why the zone shows no data; given, the zone shows none. */
+  /** Why the zone shows no data; given, the zone shows none unless `partial`. */
   note: string | null;
+  /** The zone's data is shown beside the note: what is current of it is. */
+  partial?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -62,6 +67,7 @@ function Zone({
       className="flex flex-col gap-2 rounded-lg border bg-card p-3"
     >
       <h3 className="text-base font-semibold text-foreground">{heading}</h3>
+      {note !== null && partial ? children : null}
       {note !== null ? (
         <p
           data-unavailable
@@ -255,6 +261,7 @@ export function HomeZones({
         zone="ledger"
         heading={t("desktop.home.heading_ledger")}
         note={ledger}
+        partial={projection.ledger_state.availability === "being_prepared"}
       >
         <p className="px-2.5 text-base text-foreground">
           {projection.ledger?.summary_words ?? t("desktop.home.unworded")}

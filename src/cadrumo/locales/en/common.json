@@ -1139,6 +1139,7 @@
 "desktop.google.unknown": "The Google sign-in couldn't be read right now.",
 "desktop.google.waiting": "Finish signing in to Google in your browser.",
 "desktop.home.aeat_evidence": "AEAT data: {state}",
+"desktop.home.availability_being_prepared": "Being prepared; this updates by itself in a moment.",
 "desktop.home.availability_locked": "Locked - unlock this profile to see this",
 "desktop.home.availability_never_captured": "Not read yet",
 "desktop.home.availability_stale": "Out of date",
@@ -7827,6 +7828,7 @@
 "tui.home.aeat_evidence": "AEAT data: %{state}",
 "tui.home.availability.available": "Available",
 "tui.home.availability.available_empty": "%{label} - %{detail}",
+"tui.home.availability.being_prepared": "Being prepared",
 "tui.home.availability.locked": "Locked - unlock the selected profile to view this information",
 "tui.home.availability.never_captured": "Not read yet",
 "tui.home.availability.stale": "Out of date - the last local copy needs refreshing",
@@ -10936,5 +10938,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "c9a77011511794b826c5569fe07ad4cb3cabf4f05a08b35ff0e51118fc081c77"
+"source_sha256": "43e39025571364713b3d2f37a88cb913a222011a305ca32b4a64a0f682530949"
 }

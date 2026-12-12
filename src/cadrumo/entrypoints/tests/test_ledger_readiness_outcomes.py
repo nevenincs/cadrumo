@@ -51,6 +51,7 @@ from ...application.ledger.readiness_outcomes import (
 )
 from ...application.ledger.state_counts import read_ledger_readiness_counts
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
+from ...application.ledger.whole_ledger_readiness import kept_movements_to_fix, tallied_readiness_periods
 from ...application.user_profile.profile_record_repository import ProfileRecordRepository
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.period import Period
@@ -405,3 +406,32 @@ def test_an_unrecorded_ledger_step_makes_every_period_stale(
     )
     ports = _ports(authority_operation)
     assert all(_kept(ports, period) is None for period in _PERIODS)
+
+
+def test_the_refresh_keeps_every_year_the_ledger_holds_movements_in_though_none_was_kept(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    """The refresh a sign-in starts keeps each tallied year's outcome, so Home's count needs no live check."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
+        create_manual_transaction(_manual(date(_YEAR, 2, 10), "40.00", "first"), ports=_ports(authority_operation))
+        create_manual_transaction(_manual(date(_NEXT, 3, 1), "25.00", "next year"), ports=_ports(authority_operation))
+        ports = _ports(authority_operation)
+        tallied = tallied_readiness_periods(ports)
+        assert tallied is not None, "the store's tally must be complete"
+        next_annual = Period.from_year_and_code(_NEXT, "0A")
+        assert set(tallied) == {_ANNUAL, next_annual}
+        assert all(_kept(ports, period) is None for period in tallied)
+        assert kept_movements_to_fix(bucket_id=_BUCKET, ports=ports) is None
+
+        refreshed = refresh_kept_readiness(
+            _store(ports),
+            bucket_id=_BUCKET,
+            operation=authority_operation,
+            check=lambda period: _live(ports, period),
+            also=tallied,
+        )
+
+        assert {Period.from_year_and_code(int(token[:4]), token[5:]) for token in refreshed} == set(tallied)
+        for period in tallied:
+            assert _kept(ports, period) == _live(ports, period)
+        assert kept_movements_to_fix(bucket_id=_BUCKET, ports=ports) is not None

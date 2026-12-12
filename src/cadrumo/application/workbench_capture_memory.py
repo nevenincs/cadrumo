@@ -23,10 +23,12 @@ every read and serves the kept form with that new baseline. It also keeps how
 to read that last served form again: once an export that wrote has settled,
 the session reads it again in the background under its new key, keeping the
 result only in this memory and only if nothing the form reads moved meanwhile.
-It keeps likewise how to bring the profile's stored payer-fact answers up to
-date: once any operation that wrote has settled, or a read found them not
-current, they are computed again in the background and stored encrypted with
-the invoices, never in this memory. The owning composition clears this
+It keeps likewise how to bring the profile's stored answers -- the payer-fact
+answers and the kept ledger readiness outcomes -- up to date: at sign-in, once
+any operation that wrote has settled, or when a read found them not current,
+they are computed again in the background and stored encrypted with the
+records, never in this memory. A refresh that stored something tells the
+session, so a Home that showed a figure as being prepared is read again. The owning composition clears this
 private session memory, and both refreshes with it, on sign-out, lock,
 handover, expiry and shutdown.
 """
@@ -277,12 +279,16 @@ class WorkbenchCaptureMemory:
     """The reusable work of one authenticated session's workbench captures.
 
     ``deferred`` answers whether the process is serving requests a background
-    refresh must not slow; without it a refresh never waits.
+    refresh must not slow; without it a refresh never waits. ``refreshed`` is
+    told each time a stored-answers refresh stored something.
     """
 
-    def __init__(self, *, deferred: Callable[[], bool] | None = None) -> None:
+    def __init__(
+        self, *, deferred: Callable[[], bool] | None = None, refreshed: Callable[[], None] | None = None
+    ) -> None:
         """Create the empty slots one session reuses."""
         self._deferred = deferred
+        self._refreshed = refreshed
         self._ended = Event()
         self.calendar: WorkbenchMemoSlot[WorkbenchCalendarMemoKey, WorkbenchCalendarWork] = WorkbenchMemoSlot()
         self.declaration_targets: WorkbenchMemoSlot[DeclarationTargetsMemoKey, tuple[DeclarationTarget, ...]] = (
@@ -294,9 +300,10 @@ class WorkbenchCaptureMemory:
         self.form_read: WorkbenchMemoSlot[WorkbenchFormReadKey, ModeloWorkbenchFormProjectionV1] = WorkbenchMemoSlot()
         self._refresh_lock = Lock()
         self._form_refresh: Callable[[], None] | None = None
-        self._stored_answers_refresh: Callable[[], None] | None = None
+        self._stored_answers_refresh: Callable[[], bool] | None = None
         self._stored_answers_refresh_running = False
         self._stored_answers_refresh_again = False
+        self._stored_answers_refresh_failed = False
         self._closed = False
 
     def keep_form_refresh(self, refresh: Callable[[], None]) -> None:
@@ -305,15 +312,35 @@ class WorkbenchCaptureMemory:
             if not self._closed:
                 self._form_refresh = refresh
 
-    def keep_stored_answers_refresh(self, refresh: Callable[[], None]) -> None:
+    def keep_stored_answers_refresh(self, refresh: Callable[[], bool]) -> None:
         """Keep how to bring this session's stored answers up to date, for :meth:`refresh_stored_answers`.
 
         The stored answers are those a read serves instead of decoding the
         ledger: the payer-fact answers and the kept ledger readiness outcomes.
+        ``refresh`` answers whether it stored anything.
         """
         with self._refresh_lock:
             if not self._closed:
                 self._stored_answers_refresh = refresh
+
+    def keeps_stored_answers_refresh(self) -> bool:
+        """Whether a background refresh can bring this session's stored answers up to date.
+
+        Not after one failed, until one stores answers again: a read then
+        computes what it needs itself rather than waiting on a refresh that
+        does not come.
+        """
+        with self._refresh_lock:
+            return (
+                not self._closed
+                and self._stored_answers_refresh is not None
+                and not self._stored_answers_refresh_failed
+            )
+
+    def note_stored_answers_refresh_failed(self) -> None:
+        """Record that a stored-answers refresh failed, so reads stop waiting on one."""
+        with self._refresh_lock:
+            self._stored_answers_refresh_failed = True
 
     def refresh_stored_answers(self) -> Thread | None:
         """Bring the stored answers up to date in the background, once at a time.
@@ -335,7 +362,12 @@ class WorkbenchCaptureMemory:
         def run() -> None:
             try:
                 while True:
-                    refresh()
+                    stored = refresh()
+                    if stored:
+                        with self._refresh_lock:
+                            self._stored_answers_refresh_failed = False
+                    if stored and self._refreshed is not None and not self._ended.is_set():
+                        self._refreshed()
                     with self._refresh_lock:
                         if not self._stored_answers_refresh_again or self._closed:
                             return
@@ -411,10 +443,13 @@ class WorkbenchCaptureMemoryOwner:
     ended is served after it.
     """
 
-    def __init__(self, *, deferred: Callable[[], bool] | None = None) -> None:
-        """Start holding no memory; ``deferred`` is handed to every memory, as :class:`WorkbenchCaptureMemory` says."""
+    def __init__(
+        self, *, deferred: Callable[[], bool] | None = None, refreshed: Callable[[], None] | None = None
+    ) -> None:
+        """Start holding no memory; ``deferred`` and ``refreshed`` go to every memory it hands out."""
         self._lock = Lock()
         self._deferred = deferred
+        self._refreshed = refreshed
         self._held: tuple[str, WorkbenchCaptureMemory] | None = None
 
     def for_profile(self, profile_id: str) -> WorkbenchCaptureMemory:
@@ -423,7 +458,7 @@ class WorkbenchCaptureMemoryOwner:
             held = self._held
             if held is not None and held[0] == profile_id:
                 return held[1]
-            memory = WorkbenchCaptureMemory(deferred=self._deferred)
+            memory = WorkbenchCaptureMemory(deferred=self._deferred, refreshed=self._refreshed)
             self._held = (profile_id, memory)
         if held is not None:
             held[1].close()

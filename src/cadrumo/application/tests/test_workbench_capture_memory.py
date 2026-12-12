@@ -515,11 +515,12 @@ def test_a_stored_answers_refresh_runs_one_at_a_time_and_once_more_after_a_write
     release = threading.Event()
     runs: list[int] = []
 
-    def refresh() -> None:
+    def refresh() -> bool:
         runs.append(len(runs))
         if len(runs) == 1:
             entered.set()
             assert release.wait(10)
+        return False
 
     assert memory.refresh_stored_answers() is None
     memory.keep_stored_answers_refresh(refresh)
@@ -539,6 +540,24 @@ def test_a_stored_answers_refresh_runs_one_at_a_time_and_once_more_after_a_write
     assert runs == [0, 1, 2]
     memory.close()
     assert memory.refresh_stored_answers() is None
+
+
+def test_a_stored_answers_refresh_tells_the_session_only_when_it_stored_something() -> None:
+    """The session hears of a refresh that stored answers, and of none that found them current."""
+    heard: list[str] = []
+    memory = WorkbenchCaptureMemoryOwner(refreshed=lambda: heard.append("stored")).for_profile(_PROFILE_ID)
+    outcomes = iter((True, False))
+    memory.keep_stored_answers_refresh(lambda: next(outcomes))
+    assert memory.keeps_stored_answers_refresh()
+
+    for _ in range(2):
+        thread = memory.refresh_stored_answers()
+        assert thread is not None
+        thread.join(10)
+
+    assert heard == ["stored"]
+    memory.close()
+    assert not memory.keeps_stored_answers_refresh()
 
 
 def _declaration_target_derivations(action: Callable[[], object]) -> int:

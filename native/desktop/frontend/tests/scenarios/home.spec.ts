@@ -201,3 +201,34 @@ test("an agent link to Home opens it with the keyboard on it and no notice", asy
   await expect(page).toBeFocused();
   await expect(windowToast(target)).toHaveText("");
 });
+
+test("a figure being prepared says so, shows what is current, and Home is read again when it is ready", async ({
+  page: target,
+}) => {
+  await seedLayout(target);
+  await open(target, "signed-in", "&home=preparing");
+  await homeButton(target).click();
+  const page = homePage(target);
+  await expect(page).toBeVisible();
+  // The counts that are current are shown beside the product's sentence.
+  await expect(zone(target, "ledger")).toContainText("40 entries");
+  await expect(zone(target, "ledger")).toContainText(
+    "Synthetic: the count to fix is being prepared",
+  );
+  await expect(zone(target, "ledger")).not.toContainText("need fixing");
+  // Without the product's sentence, the window's own words; no date is drawn.
+  await expect(zone(target, "agenda")).toContainText(
+    label("desktop.home.availability_being_prepared"),
+  );
+  await expect(zone(target, "agenda").locator("li")).toHaveCount(0);
+  expect(await homeReads(target)()).toBe(1);
+  // The answers are stored: the profile says its records changed.
+  await target.evaluate(() => {
+    window.__scenarioHomePrepared = true;
+    window.__scenarioProfile!.recordsChanged();
+  });
+  await expect(zone(target, "ledger")).toContainText("2 need fixing");
+  await expect(zone(target, "agenda").locator("li")).toHaveCount(2);
+  await expect(page.locator("[data-unavailable]")).toHaveCount(0);
+  expect(await homeReads(target)()).toBe(2);
+});

@@ -239,6 +239,7 @@ class ProfileWorkerOperationHost:
         # The composition a person's admission starts ahead of their first act.
         self._composition_ahead: asyncio.Task[None] | None = None
         self._profile_store_adoption: asyncio.Task[None] | None = None
+        self._stored_answers_preparation: asyncio.Task[None] | None = None
 
     def _report_progress(self, operation_ids: tuple[OperationId, ...], settled: tuple[OperationId, ...]) -> None:
         with self._record_effects_guard:
@@ -312,8 +313,11 @@ class ProfileWorkerOperationHost:
 
         from ..application.door_switch import DoorSwitchStore
 
-        # A form refresh after an export defers to the requests this worker serves.
-        capture_memory = WorkbenchCaptureMemoryOwner(deferred=background_deferred)
+        # A form refresh after an export defers to the requests this worker serves; a stored-answers
+        # refresh that stored something cues the profile's sessions to read again.
+        capture_memory = WorkbenchCaptureMemoryOwner(
+            deferred=background_deferred, refreshed=self._stored_answers_stored
+        )
         self._capture_memory = capture_memory
         with startup_phase(_log, "worker_operation_compose"), self.governed():
             return compose_operation_dependencies(
@@ -465,7 +469,9 @@ class ProfileWorkerOperationHost:
         """Upgrade the store off the loop; a failure is recorded and the worker keeps serving.
 
         The reads of a store left without its upgrade refuse it by themselves,
-        and the next opening of the profile runs the upgrade again.
+        and the next opening of the profile runs the upgrade again. Once the
+        store is at its layout, the answers a Home read serves are brought up
+        to date in the background, so the person's first Home finds them.
         """
         try:
             await asyncio.to_thread(services.adopt_profile_store)
@@ -477,6 +483,44 @@ class ProfileWorkerOperationHost:
                 level=logging.ERROR,
                 primary_error=error,
             )
+            return
+        # The operations that waited for the upgrade do not wait for this as well.
+        self._stored_answers_preparation = asyncio.create_task(
+            asyncio.to_thread(self._prepare_stored_answers), name="stored-answers-preparation"
+        )
+
+    def _prepare_stored_answers(self) -> None:
+        """Start the profile's stored-answers refresh in the person's language; a failure is left for the read."""
+        from contextlib import nullcontext
+
+        from cadrumo.adapters.persistence.storage.bucket.output_language_hint import read_bucket_output_language_hint
+        from cadrumo.core.paths import effective_storage_root
+        from cadrumo.entrypoints.workbench_generation_composition import compose_secure_stored_answers_refresh
+
+        owner = self._capture_memory
+        if owner is None or self.closed:
+            return
+        profile_id = str(self.custody.identity.binding.profile_id)
+        try:
+            # Readiness outcomes are kept per served language; the profile's hint is the language its Home is read in.
+            language = read_bucket_output_language_hint(storage_root=effective_storage_root(), bucket_id=profile_id)
+            with nullcontext() if language is None else override_settings(cadrumo_output_language=language):
+                compose_secure_stored_answers_refresh(
+                    profile_id=profile_id, operation=self.pinned(), capture_memory=owner.for_profile(profile_id)
+                )()
+        except Exception as error:
+            # The first Home read finds the answers not current, says they are being prepared and asks again.
+            diagnostic_event(_log, "stored_answers_prepare_failed", fields=diagnostic_error_fields(error))
+
+    def _stored_answers_stored(self) -> None:
+        """Cue the profile's sessions to read again: a background refresh stored answers a read serves."""
+        if self.closed:
+            return
+        try:
+            self._client.operations_advanced((), records_changed=True)
+        except Exception as error:
+            # The next read finds the stored answers current by itself; only the prompt re-read is lost.
+            diagnostic_event(_log, "stored_answers_cue_failed", fields=diagnostic_error_fields(error))
 
     def _compose_for_person(self) -> None:
         """Compose the registry ahead of the person's first act; a failure is left for that act to meet."""

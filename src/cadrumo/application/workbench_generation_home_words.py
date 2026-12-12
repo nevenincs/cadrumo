@@ -55,6 +55,10 @@ _ZONE_REASON_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "workbench.home.ledger_readiness_unmeasured": (
             "application.overview.served.home.zone.ledger_readiness_unmeasured"
         ),
+        "workbench.home.ledger_readiness_being_prepared": (
+            "application.overview.served.home.zone.ledger_readiness_being_prepared"
+        ),
+        "workbench.home.agenda_being_prepared": "application.overview.served.home.zone.agenda_being_prepared",
         "workbench.home.messages_never_pulled": "application.overview.served.home.zone.home_messages_never_pulled",
         "workbench.home.taxpayer_profile_incomplete": (
             "application.overview.served.home.zone.home_taxpayer_profile_incomplete"
@@ -92,6 +96,9 @@ _DECLARATION_STATE_LOCALE_KEYS: Final[Mapping[HomeDeclarationState, str]] = Mapp
 """One catalogue key per closed resumable-declaration state."""
 
 _LEDGER_SUMMARY_LOCALE_KEY: Final = "application.overview.served.home.ledger_readiness"
+_LEDGER_SUMMARY_TO_FIX_BEING_PREPARED_LOCALE_KEY: Final = (
+    "application.overview.served.home.ledger_readiness_to_fix_being_prepared"
+)
 
 
 def _words(key: str | None, language: OutputLanguage, **context: object) -> str | None:
@@ -161,7 +168,7 @@ def _serve_declaration_resume(item: HomeDeclarationResume, language: OutputLangu
 def _serve_ledger_readiness(ledger: HomeLedgerReadiness, language: OutputLanguage) -> HomeLedgerReadiness:
     """``ledger`` with its counts said in ``language``."""
     words = _words(
-        _LEDGER_SUMMARY_LOCALE_KEY,
+        _LEDGER_SUMMARY_LOCALE_KEY if ledger.to_fix is not None else _LEDGER_SUMMARY_TO_FIX_BEING_PREPARED_LOCALE_KEY,
         language,
         entries=ledger.entries,
         to_fix=ledger.to_fix,

@@ -281,6 +281,8 @@ declare global {
     __scenarioCalendarRefusalWords?: string;
     /** The Home read is refused while this is true. */
     __scenarioHomeRefused?: boolean;
+    /** The answers a preparing Home waits for are stored: Home serves them. */
+    __scenarioHomePrepared?: boolean;
     /** The Reference search is refused while this is true. */
     __scenarioReferenceRefused?: boolean;
     /** The Reference search stays in flight while this is true. */
@@ -682,6 +684,8 @@ export function scenarioHost(
       await wait(options.latencyMs);
       if (!readable() || window.__scenarioHomeRefused)
         throw failure("timed_out", "cli");
+      if (options.home === "preparing" && window.__scenarioHomePrepared)
+        return FIXTURE_HOME;
       if (options.home) return HOME_SHAPES[options.home];
       return scenario.views === "empty" ? EMPTY_HOME : FIXTURE_HOME;
     },

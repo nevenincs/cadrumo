@@ -1872,6 +1872,7 @@ desktop:
     waiting: Finish signing in to Google in your browser.
   home:
     aeat_evidence: 'AEAT data: {state}'
+    availability_being_prepared: Being prepared; this updates by itself in a moment.
     availability_locked: Locked - unlock this profile to see this
     availability_never_captured: Not read yet
     availability_stale: Out of date
@@ -13203,6 +13204,7 @@ tui:
     availability:
       available: Available
       available_empty: '%{label} - %{detail}'
+      being_prepared: Being prepared
       locked: Locked - unlock the selected profile to view this information
       never_captured: Not read yet
       stale: Out of date - the last local copy needs refreshing

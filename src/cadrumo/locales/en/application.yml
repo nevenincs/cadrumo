@@ -4942,6 +4942,9 @@ application:
           ready: Ready
         ledger_readiness: '%{entries} entries; %{to_fix} need fixing; %{to_classify}
           to classify; %{documents_to_review} documents to review'
+        ledger_readiness_to_fix_being_prepared: '%{entries} entries; movements to
+          fix still being counted; %{to_classify} to classify; %{documents_to_review}
+          documents to review'
         reason:
           blocked_dependency: A declaration dependency is blocked
           blocked_evidence: A blocker needs a supporting document
@@ -4950,6 +4953,8 @@ application:
           evidence_missing: A supporting document is missing
           ledger_classification_pending: Ledger entries still need classifying
         zone:
+          agenda_being_prepared: Preparing your filing dates from your invoices. This
+            updates by itself in a moment.
           calendar_aeat_reader_unavailable: Not read yet - appears once AEAT data
             has been read for the first time
           calendar_taxpayer_model_undeclared: Unavailable - the profile does not yet
@@ -4964,6 +4969,8 @@ application:
             data has been read for the first time
           home_taxpayer_profile_incomplete: Unavailable - the profile is missing required
             answers; complete them in your profile
+          ledger_readiness_being_prepared: Counting the movements that need fixing.
+            This updates by itself in a moment.
           ledger_readiness_unmeasured: Your records could not be checked for movements
             that need fixing.
           ledger_snapshot_projector_unavailable: Unavailable - shown once all your

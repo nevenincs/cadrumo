@@ -1,4 +1,4 @@
-"""A worker's progress report may mark settlements only among the operations it reports."""
+"""A worker's progress report marks settlements only among the operations it reports, or reports changed records alone."""
 
 from __future__ import annotations
 
@@ -29,3 +29,15 @@ def test_a_report_without_settlements_reads_as_none_settled() -> None:
 def test_a_settlement_outside_the_report_is_refused() -> None:
     with pytest.raises(ValidationError, match="one of the reported operations"):
         WorkerOperationsAdvanced(request_id=uuid4(), operation_ids=(_RUNNING,), settled=(_SETTLED,))
+
+
+def test_a_report_of_changed_records_alone_names_no_operation() -> None:
+    """A background refresh that stored answers reports the records changed, with no operation behind it."""
+    report = WorkerOperationsAdvanced(request_id=uuid4(), operation_ids=(), records_changed=True)
+
+    assert WorkerOperationsAdvanced.model_validate_json(report.model_dump_json()).records_changed
+
+
+def test_a_report_naming_nothing_that_changed_is_refused() -> None:
+    with pytest.raises(ValidationError, match="names an operation or says the records changed"):
+        WorkerOperationsAdvanced(request_id=uuid4(), operation_ids=())

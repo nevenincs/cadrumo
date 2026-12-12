@@ -28,7 +28,14 @@ export function useWindowReads({
   locale: string;
 }) {
   const views = host.views;
-  const home = useHome(views, reader, homeVisible, recheckAccount, locale);
+  const home = useHome(
+    views,
+    reader,
+    homeVisible,
+    recheckAccount,
+    locale,
+    host.userProfile?.observe,
+  );
   const reference = useReference(views, reader, recheckAccount, locale);
   const operations = useOperations(
     views,

@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { failureCode } from "../errors";
-import type { HomeServed } from "./homeContract";
+import type { HomeServed, HomeZoneState } from "./homeContract";
 import type { ProfileViews } from "./views";
 
 /** What the Home page has to show: the read in flight, that the account
@@ -21,6 +21,26 @@ export type HomeState =
 
 type Read = Exclude<HomeState, { kind: "withheld" }>;
 
+/** Tells when the profile's records changed: a write settled, or the answers
+ * Home waits for were stored. */
+export type ProfileChanges = (changed: () => void) => Promise<() => void>;
+
+/** Whether a figure of this Home is still being prepared, so a fresher read
+ * will answer it. */
+function preparing(home: HomeServed): boolean {
+  const projection = home.projection;
+  if (projection === null) return false;
+  const zones: HomeZoneState[] = [
+    projection.actions_state,
+    projection.declarations_state,
+    projection.ledger_state,
+    projection.agenda_state,
+    projection.agenda_evidence_state,
+    projection.messages_state,
+  ];
+  return zones.some((zone) => zone.availability === "being_prepared");
+}
+
 /** A Home read this recently is shown again as it is: on a real host a read
  * is a process, and putting the page away and back is not a question.
  * Refresh always asks. */
@@ -33,7 +53,9 @@ const FRESH_MS = 30_000;
  * page anew. `reader` names whose Home it is, and is null while the account
  * withholds the read: what was read is dropped whenever it changes, because
  * Home belongs to its profile and not to the window. A read that is refused
- * may mean the account has changed underneath, so it is reported.
+ * may mean the account has changed underneath, so it is reported. While a
+ * figure is being prepared, Home is read again as soon as the profile says
+ * its records changed: the figure is never guessed meanwhile.
  */
 export function useHome(
   views: ProfileViews | undefined,
@@ -41,6 +63,7 @@ export function useHome(
   shown: boolean,
   onRefused: () => void,
   locale = "",
+  changes?: ProfileChanges,
 ) {
   const identity = useMemo(() => ({ reader, views }), [reader, views]);
   const [stored, setStored] = useState<{
@@ -113,6 +136,30 @@ export function useHome(
       refresh();
     }
   }, [reader, shown, refresh, locale, identity]);
+
+  const shownRead = stored.identity === identity ? stored.read : null;
+  const waiting =
+    shown &&
+    changes !== undefined &&
+    shownRead?.kind === "ready" &&
+    preparing(shownRead.home);
+  useEffect(() => {
+    if (!waiting || !changes) return;
+    let unsubscribe: (() => void) | null = null;
+    let ended = false;
+    void changes(() => refresh()).then(
+      (stop) => {
+        if (ended) stop();
+        else unsubscribe = stop;
+      },
+      // Without the cue, the page is read again when it is shown anew.
+      () => undefined,
+    );
+    return () => {
+      ended = true;
+      unsubscribe?.();
+    };
+  }, [waiting, changes, refresh]);
 
   const state: HomeState =
     reader === null
