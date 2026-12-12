@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 /// The schema the window's generated types are written from.
 const SCHEMA_FILE: &str = include_str!("agent_access.schema.json");
 /// Where a refreshed schema is written, when set to an absolute path.
-const WRITE_TO: &str = "CADRUMO_AGENT_ACCESS_SCHEMA_OUT";
+const WRITE_TO: &str = "CADRUMO_DESKTOP_AGENT_ACCESS_SCHEMA_OUT";
 const OUTCOME: &str = "AgentAccessOutcome";
 
 fn schema() -> String {
