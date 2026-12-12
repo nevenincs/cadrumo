@@ -31,6 +31,7 @@ import sys
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
 from typing import Annotated, Final, Literal
 from urllib.parse import urlsplit
@@ -201,20 +202,20 @@ def _browser_hosts() -> tuple[str, ...]:
     return BROWSER_HOSTS
 
 
-def _driver_paths() -> tuple[Path, Path]:
-    from playwright._impl._driver import compute_driver_executable
-
-    node, cli = compute_driver_executable()
-    return Path(node), Path(cli)
+def _driver_manifest() -> Path:
+    """Return the browser manifest the locked ``playwright`` package carries with its driver."""
+    manifest = files("playwright").joinpath("driver", "package", "browsers.json")
+    if not manifest.is_file():
+        raise RuntimeError("the installed playwright package carries no driver browser manifest")
+    return Path(str(manifest))
 
 
 def locked_driver_version() -> str | None:
     """Return the version of the Playwright driver this environment has locked."""
-    return installed_playwright_driver_version(_driver_paths()[1].parent / "browsers.json")
+    return installed_playwright_driver_version(_driver_manifest())
 
 
 def _dry_run(host_platform: str, *, download_host: str | None) -> str:
-    node, cli = _driver_paths()
     environment = {
         name: value
         for name, value in os.environ.items()
@@ -226,7 +227,7 @@ def _dry_run(host_platform: str, *, download_host: str | None) -> str:
     with tempfile.TemporaryDirectory(prefix="browser-pins-", dir=prepare_temp_root()) as root:
         environment["PLAYWRIGHT_BROWSERS_PATH"] = root
         completed = run_command(
-            [str(node), str(cli), "install", "--dry-run", "chromium"],
+            [sys.executable, "-m", "playwright", "install", "--dry-run", "chromium"],
             cwd=REPO_ROOT,
             environment=environment,
             timeout_seconds=_LISTING_TIMEOUT_S,

@@ -333,7 +333,7 @@ async def create_browser_session(settings: Settings, profile: Profile) -> Defaul
     construction fails after Playwright starts, the partially opened runtime is
     stopped before the original failure is re-raised.
     """
-    playwright = await _start_playwright(settings)
+    playwright = await _start_playwright()
     runtime_owner = _SharedPlaywrightRuntimeOwner(playwright)
     try:
         session = BrowserSession(
@@ -419,7 +419,7 @@ async def opened_browser_page(
         )
 
 
-async def _start_playwright(settings: Settings | None = None) -> Playwright:
+async def _start_playwright() -> Playwright:
     """Start the single browser-base Playwright runtime.
 
     The single runtime chokepoint every browser session funnels through. Guard
@@ -441,23 +441,9 @@ async def _start_playwright(settings: Settings | None = None) -> Playwright:
             ),
         ) from exc
     try:
-        from .....application.browser_location import playwright_browsers_root
-        from .....core.config import load_settings
-        from .....core.storage_taxonomy import StorageCategory
-        from .....core.storage_taxonomy_locations import storage_path
+        from playwright.async_api import async_playwright
 
-        resolved_settings = settings if settings is not None else load_settings()
-        browser_root = playwright_browsers_root(settings=resolved_settings)
-        temporary_root = storage_path(StorageCategory.TEMPORARY_FILES, settings=resolved_settings)
-        browser_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        temporary_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        from .driver_environment import DriverEnvironmentPlaywright
-
-        driver_environment = {
-            "PLAYWRIGHT_BROWSERS_PATH": str(browser_root),
-            **dict.fromkeys(("TEMP", "TMP", "TMPDIR"), str(temporary_root)),
-        }
-        playwright_manager = DriverEnvironmentPlaywright(driver_environment)
+        playwright_manager = async_playwright()
         started: Playwright | None = None
 
         async def start_owned() -> None:

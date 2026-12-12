@@ -4,34 +4,46 @@ from __future__ import annotations
 
 import asyncio
 
+import playwright.async_api
 import pytest
-from playwright.async_api import BrowserType
-from playwright.async_api._context_manager import PlaywrightContextManager
+from playwright.async_api import BrowserType, Playwright, async_playwright
 
 from cadrumo.core.config import Settings
 
 from ...tests.process_support import playwright_driver_pid, wait_for_process_exit, wait_for_task_readiness
 from ..factory import create_browser_session
 from ..profile import Profile
+from . import real_http_boundary
 from .real_http_boundary import open_real_browser_session, opened_http_boundary
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
 
+class _HeldStart:
+    """The public ``async_playwright()`` manager, holding its started runtime until released.
+
+    The real manager starts the real driver; the runtime is recorded before the
+    hold, so a cancellation during the hold lands after the driver exists.
+    """
+
+    def __init__(self, runtimes: list[Playwright], ready: asyncio.Event, release: asyncio.Event) -> None:
+        self._manager = async_playwright()
+        self._runtimes, self._ready, self._release = runtimes, ready, release
+
+    async def start(self) -> Playwright:
+        runtime = await self._manager.start()
+        self._runtimes.append(runtime)
+        self._ready.set()
+        await self._release.wait()
+        return runtime
+
+
 @pytest.mark.asyncio
 async def test_cancelled_runtime_start_reaps_real_driver(monkeypatch: pytest.MonkeyPatch) -> None:
     ready, release = asyncio.Event(), asyncio.Event()
-    original = PlaywrightContextManager.start
-    runtimes = []
-
-    async def delayed_start(manager):
-        runtime = await original(manager)
-        runtimes.append(runtime)
-        ready.set()
-        await release.wait()
-        return runtime
-
-    monkeypatch.setattr(PlaywrightContextManager, "start", delayed_start)
+    runtimes: list[Playwright] = []
+    # The factory looks the public name up when it starts its runtime.
+    monkeypatch.setattr(playwright.async_api, "async_playwright", lambda: _HeldStart(runtimes, ready, release))
     task = asyncio.create_task(create_browser_session(Settings(), Profile(name="cancel-start")))
     try:
         await wait_for_task_readiness(ready.wait(), task, after="real driver startup", timeout_seconds=15)
@@ -55,17 +67,9 @@ async def test_cancelled_runtime_start_reaps_real_driver(monkeypatch: pytest.Mon
 @pytest.mark.asyncio
 async def test_cancelled_boundary_runtime_start_reaps_real_driver(monkeypatch: pytest.MonkeyPatch) -> None:
     ready, release = asyncio.Event(), asyncio.Event()
-    original = PlaywrightContextManager.start
-    runtimes = []
-
-    async def delayed_start(manager):
-        runtime = await original(manager)
-        runtimes.append(runtime)
-        ready.set()
-        await release.wait()
-        return runtime
-
-    monkeypatch.setattr(PlaywrightContextManager, "start", delayed_start)
+    runtimes: list[Playwright] = []
+    # The boundary helper starts its runtime through the public name it imported.
+    monkeypatch.setattr(real_http_boundary, "async_playwright", lambda: _HeldStart(runtimes, ready, release))
     async with opened_http_boundary() as boundary:
         task = asyncio.create_task(
             open_real_browser_session(boundary=boundary, settings=Settings(), profile_name="cancel-boundary-start")

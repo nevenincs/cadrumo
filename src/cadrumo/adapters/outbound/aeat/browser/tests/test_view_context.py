@@ -43,6 +43,13 @@ from ..session import BrowserSession
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
+
+@pytest.fixture(autouse=True)
+def _browser_builds(tmp_path: Path, installed_browser_storage: Callable[[Path], Path]) -> None:
+    """Each test's private storage root holds the installed browser builds its session launches."""
+    installed_browser_storage(tmp_path)
+
+
 _SEDE: Final[str] = Settings.external_constants().aeat.domains.sede
 _OFF_HOST: Final[str] = "https://www.example.com"
 #: A loopback port nothing listens on, so an unrouted request fails locally.

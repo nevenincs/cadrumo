@@ -22,6 +22,7 @@ from ......domain.calculations.registry.export_parse import parse_export_payload
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...browser.factory import opened_browser_page, shared_playwright_runtime
 from ...browser.profile import Profile
+from ...tests.browser_builds import link_installed_browser
 from ..declarations import EJERCICIO_OPTION_RE, MODELO_OPTION_RE, combobox_option_texts, select_combobox_value
 from ..declarations_diagnostics import declarations_page_shape_context
 from ..declarations_listbox import parse_listbox, parse_presented_at
@@ -650,6 +651,7 @@ class TestSearchOptionSelection:
         tmp_path: Path,
     ) -> None:
         settings = Settings(cadrumo_storage_root=tmp_path)
+        link_installed_browser(settings)
         profile = Profile(name="test-declarations")
         async with (
             shared_playwright_runtime() as playwright,
@@ -745,6 +747,7 @@ class TestSearchOptionSelection:
         lookalike: int,
     ) -> None:
         settings = Settings(cadrumo_storage_root=tmp_path)
+        link_installed_browser(settings)
         profile = Profile(name="test-declarations")
         async with (
             shared_playwright_runtime() as playwright,
@@ -769,6 +772,7 @@ class TestSearchOptionSelection:
     @pytest.mark.asyncio
     async def test_distinct_labels_for_one_code_are_refused_without_a_click(self, tmp_path: Path) -> None:
         settings = Settings(cadrumo_storage_root=tmp_path)
+        link_installed_browser(settings)
         profile = Profile(name="test-declarations")
         async with (
             shared_playwright_runtime() as playwright,
@@ -791,6 +795,7 @@ class TestSearchOptionSelection:
     async def test_real_register_modelos_select_by_code_including_the_twice_listed_one(self, tmp_path: Path) -> None:
         labels = combobox_option_texts(aeat_sede_fixture("declaraciones-modelo-100-2022"))
         settings = Settings(cadrumo_storage_root=tmp_path)
+        link_installed_browser(settings)
         profile = Profile(name="test-declarations")
         async with (
             shared_playwright_runtime() as playwright,

@@ -1,7 +1,9 @@
 """A launch that finds no browser build is a typed refusal, not Playwright's raw error.
 
-Each case runs a real Playwright driver against an empty browsers folder, so
-the refusal comes from the launch itself finding nothing to start.
+Each session case runs a real Playwright driver against an empty managed
+browsers folder: the session refuses before it starts Chromium. The driver's
+own refusal wordings, for a registry build and for a named executable that is
+absent, still reach the same typed refusal.
 """
 
 from __future__ import annotations
@@ -12,7 +14,6 @@ from pathlib import Path
 import pytest
 from playwright.async_api import async_playwright
 
-from ......application.browser_location import playwright_browsers_root
 from ......application.operations.error_detail import build_operation_error_detail
 from ......application.operator_actions.served_actions import serve_precondition_verdict
 from ......core.config import Settings, override_settings
@@ -26,7 +27,7 @@ from ......core.errors.error_codes import (
 from ..errors import BrowserError, BrowserFailureMode, BrowserNotReadyError, BrowserPreconditionCondition
 from ..factory import create_browser_session, opened_browser_page, shared_playwright_runtime
 from ..profile import Profile
-from ..session import BrowserSession
+from ..session import BrowserSession, _browser_not_available
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
 
@@ -65,13 +66,37 @@ async def _launch_refusal(settings: Settings) -> BrowserError:
         return raised.value
 
 
-def test_missing_bundled_chromium_is_refused_as_unavailable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_bundled_chromium_is_refused_as_unavailable(tmp_path: Path) -> None:
     settings = _settings_without_a_browser(tmp_path)
-    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(playwright_browsers_root(settings=settings)))
 
     error = asyncio.run(_launch_refusal(settings))
 
     _assert_names_the_unavailable_browser(error)
+
+
+async def _driver_refusal(executable_path: Path | None) -> BaseException:
+    async with async_playwright() as playwright:
+        with pytest.raises(Exception) as raised:
+            await playwright.chromium.launch(executable_path=executable_path, headless=True)
+        return raised.value
+
+
+@pytest.mark.parametrize("named_executable", [True, False], ids=["named-executable", "registry-build"])
+def test_the_drivers_own_missing_executable_refusals_are_the_typed_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, named_executable: bool
+) -> None:
+    empty = tmp_path / "empty-browsers"
+    empty.mkdir()
+    if named_executable:
+        failure = asyncio.run(_driver_refusal(empty / "absent-chromium"))
+    else:
+        monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(empty))
+        failure = asyncio.run(_driver_refusal(None))
+
+    refusal = _browser_not_available(failure, profile_name="driver-refusal")
+
+    assert refusal is not None
+    _assert_names_the_unavailable_browser(refusal)
 
 
 def test_session_factory_refuses_at_launch_and_leaves_no_session_open(tmp_path: Path) -> None:

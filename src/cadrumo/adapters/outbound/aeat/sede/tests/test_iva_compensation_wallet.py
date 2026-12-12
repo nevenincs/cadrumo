@@ -30,6 +30,7 @@ from ......tests.aeat_literal_fixtures import (
 )
 from ...browser.factory import opened_browser_page, shared_playwright_runtime
 from ...browser.profile import Profile
+from ...tests.browser_builds import link_installed_browser
 from ..adapter_utils import is_aeat_auth_gate_redirect
 from ..errors import SedeFailureMode, SedeNavigationError, SedeParseError
 from ..iva_compensation_wallet import (
@@ -804,6 +805,7 @@ async def test_wallet_diagnostic_dump_writes_only_redacted_structural_summary(tm
     </body></html>
     """
     settings = Settings(cadrumo_storage_root=tmp_path)
+    link_installed_browser(settings)
     profile = Profile(name="wallet-diagnostic")
 
     async with (

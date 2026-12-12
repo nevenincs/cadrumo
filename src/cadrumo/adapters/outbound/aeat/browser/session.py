@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     )
 
 from .....application.auth.protocols import BrowserContextProvisioner
+from .....application.browser_location import playwright_browsers_root
 from .....core.async_cleanup import await_cancellation_complete
 from .....core.config import Settings
 from .....core.errors.hierarchy import SiteHealthError, SiteHealthState
@@ -57,6 +58,7 @@ from .....core.storage_taxonomy_locations import storage_path
 from .....core.time.clock import now
 from .....core.windows_contention import is_windows_contention
 from ..playwright import PlaywrightError, PlaywrightTimeoutError
+from .chromium_executable import chromium_executable
 from .errors import (
     BrowserError,
     BrowserFailureMode,
@@ -79,8 +81,8 @@ logger = get_logger(__name__)
 #: The refusal for a browser that is not available.
 _BROWSER_NOT_AVAILABLE_KEY = "adapters.browser.errors.not_available"
 
-#: The sentence Playwright's launch raises when the browser build it names is not in the browsers folder.
-_MISSING_EXECUTABLE_MARKER = "Executable doesn't exist"
+#: The words Playwright's launch refusal uses, in either case, when the executable it would start is absent.
+_MISSING_EXECUTABLE_MARKER = "executable doesn't exist"
 
 #: How long a closed browser's profile removal waits for Chromium helpers to release their files.
 _PROFILE_RELEASE_BUDGET_SECONDS: Final = 10.0
@@ -91,8 +93,13 @@ _PROFILE_RELEASE_POLL_SECONDS: Final = 0.05
 
 def _browser_not_available(exc: BaseException, *, profile_name: str) -> BrowserNotReadyError | None:
     """Return the plain refusal when ``exc`` is Playwright finding no browser to launch, else ``None``."""
-    if not isinstance(exc, PlaywrightError) or _MISSING_EXECUTABLE_MARKER not in exc.message:
+    if not isinstance(exc, PlaywrightError) or _MISSING_EXECUTABLE_MARKER not in exc.message.lower():
         return None
+    return _browser_refusal(profile_name)
+
+
+def _browser_refusal(profile_name: str) -> BrowserNotReadyError:
+    """Return the plain refusal for a browser build that is not there to launch."""
     logger.error(
         "browser work refused failure_mode=%s profile=%s",
         BrowserFailureMode.BROWSER_NOT_AVAILABLE,
@@ -340,6 +347,14 @@ class BrowserSession:
                 directory.mkdir(mode=0o700)
             temporary_root = storage_path(StorageCategory.TEMPORARY_FILES, settings=self.settings)
             temporary_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            # Naming the executable keeps the driver off its own browsers folder, which only
+            # its process environment could move.
+            executable = chromium_executable(
+                playwright_browsers_root(settings=self.settings),
+                headless=self.settings.cadrumo_browser_headless,
+            )
+            if executable is None:
+                raise _browser_refusal(self.profile.name)
             child_environment: dict[str, str | float] = dict(os.environ)
             child_environment.update({name: str(path) for name, path in child_directories.items()})
             child_environment.update({name: str(temporary_root) for name in ("TEMP", "TMP", "TMPDIR")})
@@ -347,6 +362,8 @@ class BrowserSession:
             # are still isolated new_context calls with encrypted state inputs.
             context = await self.playwright.chromium.launch_persistent_context(
                 user_data_dir=working_path / "profile",
+                executable_path=executable,
+                artifacts_dir=working_path / "artifacts",
                 downloads_path=working_path / "artifacts",
                 traces_dir=working_path / "artifacts",
                 accept_downloads=False,
@@ -359,6 +376,8 @@ class BrowserSession:
                 await context.close()
                 raise InternalInvariantError("Chromium context has no browser owner")
             return browser
+        except BrowserNotReadyError:
+            raise
         except Exception as exc:
             refusal = _browser_not_available(exc, profile_name=self.profile.name)
             if refusal is not None:

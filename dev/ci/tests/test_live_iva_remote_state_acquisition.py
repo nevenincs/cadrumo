@@ -12,8 +12,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
-from playwright._impl._errors import Error as PlaywrightError
-from playwright._impl._errors import TargetClosedError
+from playwright.async_api import Error as PlaywrightError
 from pydantic import ValidationError
 
 from cadrumo.adapters.outbound.aeat.auth.clave_movil_support import ClaveMovilApprovalTimeoutError
@@ -433,6 +432,10 @@ def _delegated_contexts(
         return delegated
 
     return asyncio.run(run())
+
+
+class TargetClosedError(PlaywrightError):
+    """Playwright's closed-target error, by the class name it carries; Playwright does not export it."""
 
 
 def _emit_playwright_noise(loop: asyncio.AbstractEventLoop, *, target_closed: bool) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -29,6 +30,13 @@ from .auth_fixtures import CERTIFICATE_INPUT
 from .authenticator_support import build_bundle
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter, pytest.mark.usefixtures("operation")]
+
+
+@pytest.fixture(autouse=True)
+def _browser_builds(tmp_path: Path, installed_browser_storage: Callable[[Path], Path]) -> None:
+    """Each test's private storage root holds the installed browser builds its session launches."""
+    installed_browser_storage(tmp_path / "storage")
+
 
 _BUCKET_ID = "1f6b0000-0000-4000-8000-00000000b0b0"
 

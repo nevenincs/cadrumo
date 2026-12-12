@@ -127,6 +127,60 @@ def test_sede_navigation():
     assert outcome.startswith("refused"), outcome
 
 
+async def visit_through_context_proxy():
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.launch()
+        try:
+            context = await browser.new_context(proxy={"server": "http://192.0.2.1:3128"})
+            page = await context.new_page()
+            try:
+                await page.goto(SEDE, timeout=20000)
+                return "reached"
+            except Exception as error:
+                return "refused " + str(error).splitlines()[0]
+        finally:
+            await browser.close()
+
+
+def test_context_proxy():
+    outcome = asyncio.run(visit_through_context_proxy())
+    assert outcome.startswith("refused"), outcome
+
+
+async def request_sede():
+    async with async_playwright() as playwright:
+        request = await playwright.request.new_context()
+        try:
+            await request.get(SEDE, timeout=20000)
+            return "reached"
+        except Exception as error:
+            return "refused " + str(error).splitlines()[0]
+        finally:
+            await request.dispose()
+
+
+def test_request_context():
+    outcome = asyncio.run(request_sede())
+    assert outcome.startswith("refused"), outcome
+
+
+def test_sync_navigation():
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page()
+            try:
+                page.goto(SEDE, timeout=20000)
+                outcome = "reached"
+            except Exception as error:
+                outcome = "refused " + str(error).splitlines()[0]
+        finally:
+            browser.close()
+    assert outcome.startswith("refused"), outcome
+
+
 def test_data_and_loopback():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
     port = server.server_address[1]
@@ -281,6 +335,18 @@ def test_an_address_this_hosts_own_interfaces_hold_names_this_host_and_no_other_
 
 def test_a_browser_navigation_to_the_sede_fails_the_test_naming_the_host(without_opt_in: Mapping[str, str]) -> None:
     _guard_failure(without_opt_in["test_sede_navigation"], _SEDE_HOST, "browser proxy")
+
+
+def test_a_context_naming_a_remote_proxy_is_given_the_guards_proxy(without_opt_in: Mapping[str, str]) -> None:
+    _guard_failure(without_opt_in["test_context_proxy"], "192.0.2.1", "browser launch proxy")
+
+
+def test_a_standalone_request_context_leaves_only_through_the_guards_proxy(without_opt_in: Mapping[str, str]) -> None:
+    _guard_failure(without_opt_in["test_request_context"], _SEDE_HOST, "browser proxy")
+
+
+def test_a_sync_api_browser_launch_is_guarded(without_opt_in: Mapping[str, str]) -> None:
+    _guard_failure(without_opt_in["test_sync_navigation"], _SEDE_HOST, "browser proxy")
 
 
 def test_data_and_loopback_pages_and_loopback_sockets_pass(without_opt_in: Mapping[str, str]) -> None:

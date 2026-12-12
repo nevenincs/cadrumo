@@ -10,7 +10,7 @@ stand-in: its relay to the window has its own runtime tests.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +54,13 @@ from ..view_presentation import safe_filename, view_state
 from .view_page_support import RecordingViewSink, until
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
+
+
+@pytest.fixture(autouse=True)
+def _browser_builds(tmp_path: Path, installed_browser_storage: Callable[[Path], Path]) -> None:
+    """Each test's private storage root holds the installed browser builds its session launches."""
+    installed_browser_storage(tmp_path)
+
 
 _SEDE: Final[str] = Settings.external_constants().aeat.domains.sede.rstrip("/")
 _CLOSED_PROXY: Final[str] = "http://127.0.0.1:9"

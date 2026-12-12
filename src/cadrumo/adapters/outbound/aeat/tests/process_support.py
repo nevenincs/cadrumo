@@ -37,9 +37,10 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Awaitable
+from weakref import WeakKeyDictionary
 
+import psutil
 import pytest
-from playwright._impl._transport import PipeTransport
 from playwright.async_api import Playwright
 
 from .....core.pid_liveness import pid_is_alive
@@ -54,21 +55,43 @@ DEFAULT_PROCESS_EXIT_TIMEOUT_SECONDS = 10.0
 _POLL_INTERVAL_SECONDS = 0.1
 
 
+#: The command a local Playwright runtime starts its driver subprocess with.
+_DRIVER_COMMAND = "run-driver"
+
+#: The driver each live runtime was matched to, so a later runtime's search sets it aside.
+_ATTRIBUTED_DRIVERS: WeakKeyDictionary[Playwright, int] = WeakKeyDictionary()
+
+
 def playwright_driver_pid(playwright: Playwright) -> int:
     """Return the OS pid of the driver subprocess a real Playwright runtime owns.
 
     Playwright exposes no public handle on its driver process, and the product
     never needs one: it releases the driver through ``Playwright.stop``. The
     lifecycle tests do need it, to prove that release actually terminated the
-    process. The connection's transport is declared as the abstract
-    ``Transport``; only the local ``PipeTransport`` owns a subprocess, so a
-    runtime connected any other way fails here instead of yielding a pid the
-    tests could not have meant.
+    process. A local runtime starts its driver as a direct child of this
+    process running ``run-driver``. Call this as soon as ``playwright`` has
+    started: the one such child no earlier live runtime was matched to is its
+    driver. No such child, or more than one, fails here instead of yielding a
+    pid the test could not have meant.
     """
-    transport = playwright._impl_obj._connection._transport
-    if not isinstance(transport, PipeTransport):
-        pytest.fail(f"Playwright runtime is not driving a local subprocess: {type(transport).__name__}")
-    return transport._proc.pid
+    known = _ATTRIBUTED_DRIVERS.get(playwright)
+    if known is not None:
+        return known
+    claimed = set(_ATTRIBUTED_DRIVERS.values())
+    drivers: list[int] = []
+    for child in psutil.Process().children(recursive=False):
+        try:
+            if child.status() == psutil.STATUS_ZOMBIE:
+                continue
+            command = child.cmdline()
+        except (psutil.NoSuchProcess, psutil.ZombieProcess):
+            continue
+        if _DRIVER_COMMAND in command and child.pid not in claimed:
+            drivers.append(child.pid)
+    if len(drivers) != 1:
+        pytest.fail(f"expected exactly one unclaimed Playwright driver child of this process, found {len(drivers)}")
+    _ATTRIBUTED_DRIVERS[playwright] = drivers[0]
+    return drivers[0]
 
 
 async def wait_for_task_readiness[T](

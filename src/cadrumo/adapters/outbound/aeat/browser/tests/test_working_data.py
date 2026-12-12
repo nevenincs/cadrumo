@@ -1,8 +1,11 @@
 """Configured Chromium working roots preserve isolation and bounded lifetime."""
 
+import asyncio
+import os
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
     from playwright.async_api import Playwright
@@ -10,16 +13,28 @@ if TYPE_CHECKING:
 import psutil
 import pytest
 
+from ......application.browser_location import playwright_browsers_root
 from ......core.config import Settings, load_settings, override_settings
 from ......core.errors.hierarchy import CoreValidationError
 from ......core.storage_taxonomy import StorageCategory
 from ......core.storage_taxonomy_locations import storage_location, storage_path
-from ..errors import BrowserError
-from ..factory import create_browser_session
+from ...tests.process_support import playwright_driver_pid
+from ..chromium_executable import chromium_executable
+from ..errors import BrowserError, BrowserNotReadyError
+from ..factory import DefaultBrowserSession, create_browser_session
 from ..profile import Profile
 from ..session import BrowserSession
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
+
+
+async def _browser_process(context_owner: DefaultBrowserSession) -> psutil.Process:
+    context = await context_owner.create_context()
+    assert context.browser is not None
+    cdp = await context.browser.new_browser_cdp_session()
+    processes = await cdp.send("SystemInfo.getProcessInfo")
+    await cdp.detach()
+    return psutil.Process(next(process["id"] for process in processes["processInfo"] if process["type"] == "browser"))
 
 
 def test_root_follows_storage_policy_independently_of_cwd(tmp_path, monkeypatch):
@@ -85,8 +100,10 @@ async def test_working_profiles_are_isolated_and_removed():
 
 
 @pytest.mark.asyncio
-async def test_chromium_child_data_paths_are_scoped_to_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    settings = Settings(cadrumo_storage_root=tmp_path / "storage")
+async def test_chromium_child_data_paths_are_scoped_to_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installed_browser_storage: Callable[[Path], Path]
+):
+    settings = Settings(cadrumo_storage_root=installed_browser_storage(tmp_path / "storage"))
     managed_root = storage_path(StorageCategory.CHROMIUM_DATA, settings=settings)
     temporary_root = storage_path(StorageCategory.TEMPORARY_FILES, settings=settings)
     hostile_root = tmp_path / "hostile"
@@ -128,6 +145,11 @@ async def test_chromium_child_data_paths_are_scoped_to_session(tmp_path: Path, m
         assert isinstance(downloads_path, Path)
         working_path = downloads_path.parent
         assert working_path.is_dir()
+        assert captured["artifacts_dir"] == working_path / "artifacts"
+        assert captured["executable_path"] == chromium_executable(
+            playwright_browsers_root(settings=settings), headless=settings.cadrumo_browser_headless
+        )
+        assert captured["executable_path"] is not None
         for variable in path_variables:
             value = environment[variable]
             assert isinstance(value, str)
@@ -188,51 +210,53 @@ async def test_a_disposed_runtime_does_not_poison_the_next_driver(tmp_path: Path
 
 
 @pytest.mark.asyncio
-async def test_concurrent_drivers_get_their_own_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    import asyncio
-    import os
-
-    from ...tests.process_support import playwright_driver_pid
-
-    variables = ("PLAYWRIGHT_BROWSERS_PATH", "TEMP", "TMP", "TMPDIR")
-    monkeypatch.setenv("TEMP", "ambient-temp")
-    monkeypatch.delenv("TMP", raising=False)
-    before = {variable: os.environ.get(variable) for variable in variables}
-    settings = [Settings(cadrumo_storage_root=tmp_path / name) for name in ("first", "second")]
-    first, second = await asyncio.gather(
+async def test_concurrent_sessions_launch_the_managed_build_and_leave_the_environment_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installed_browser_storage: Callable[[Path], Path]
+):
+    # An empty driver registry and a watched ambient temp folder: a launch that fell back to
+    # either would fail to start or leave its folders there.
+    empty_registry = tmp_path / "empty-registry"
+    ambient = tmp_path / "ambient-temp"
+    empty_registry.mkdir()
+    ambient.mkdir()
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(empty_registry))
+    for variable in ("TEMP", "TMP", "TMPDIR"):
+        monkeypatch.setenv(variable, str(ambient))
+    before = dict(os.environ)
+    settings = tuple(
+        Settings(cadrumo_storage_root=installed_browser_storage(tmp_path / name)) for name in ("first", "second")
+    )
+    sessions = await asyncio.gather(
         *(
             create_browser_session(item, Profile(name=name))
             for item, name in zip(settings, ("first", "second"), strict=True)
         )
     )
     try:
-        for session, item in zip((first, second), settings, strict=True):
-            environment = cast("Any", psutil.Process(playwright_driver_pid(session.session.playwright))).environ()
-            assert Path(environment["PLAYWRIGHT_BROWSERS_PATH"]) == storage_path(
-                StorageCategory.PLAYWRIGHT_BROWSERS, settings=item
+        browsers = await asyncio.gather(*(_browser_process(session) for session in sessions))
+        for browser, item in zip(browsers, settings, strict=True):
+            executable = chromium_executable(
+                playwright_browsers_root(settings=item), headless=item.cadrumo_browser_headless
             )
-            for variable in ("TEMP", "TMP", "TMPDIR"):
-                assert Path(environment[variable]) == storage_path(StorageCategory.TEMPORARY_FILES, settings=item)
-        assert {variable: os.environ.get(variable) for variable in variables} == before
+            assert executable is not None
+            assert Path(browser.exe()).resolve() == executable.resolve()
+            profile_arg = next(arg for arg in browser.cmdline() if arg.startswith("--user-data-dir="))
+            working_root = storage_path(StorageCategory.CHROMIUM_DATA, settings=item).resolve()
+            assert Path(profile_arg.split("=", 1)[1]).resolve().parent.parent == working_root
+        assert dict(os.environ) == before
+        assert not [entry.name for entry in ambient.iterdir() if entry.name.startswith("playwright")]
     finally:
-        await asyncio.gather(first.close(), second.close())
+        await asyncio.gather(*(session.close() for session in sessions))
+    assert dict(os.environ) == before
 
 
 @pytest.mark.asyncio
-async def test_driver_start_failure_preserves_ambient_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    import os
-
-    from playwright._impl import _transport
-
-    variables = ("PLAYWRIGHT_BROWSERS_PATH", "TEMP", "TMP", "TMPDIR")
-    monkeypatch.delenv("TMP", raising=False)
-    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
-    before = {variable: os.environ.get(variable) for variable in variables}
-
-    def missing_driver():
-        raise OSError("synthetic driver failure")
-
-    monkeypatch.setattr(_transport, "compute_driver_executable", missing_driver)
-    with pytest.raises(BrowserError):
-        await create_browser_session(Settings(cadrumo_storage_root=tmp_path / "failed"), Profile(name="failed"))
-    assert {variable: os.environ.get(variable) for variable in variables} == before
+async def test_a_missing_build_is_refused_without_starting_chromium(tmp_path: Path):
+    session = await create_browser_session(Settings(cadrumo_storage_root=tmp_path / "storage"), Profile(name="absent"))
+    try:
+        driver = psutil.Process(playwright_driver_pid(session.session.playwright))
+        with pytest.raises(BrowserNotReadyError):
+            await session.create_context()
+        assert driver.children(recursive=True) == []
+    finally:
+        await session.close()

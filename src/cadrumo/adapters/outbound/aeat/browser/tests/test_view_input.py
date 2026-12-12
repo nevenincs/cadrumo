@@ -624,7 +624,10 @@ class _ForwardingObserver:
 
 
 @pytest.mark.asyncio
-async def test_dialog_reaches_the_window_once_through_the_view_contexts_page_observer(tmp_path: Path) -> None:
+async def test_dialog_reaches_the_window_once_through_the_view_contexts_page_observer(
+    tmp_path: Path, installed_browser_storage: Callable[[Path], Path]
+) -> None:
+    installed_browser_storage(tmp_path)
     site = SyntheticSite()
     url = site.page(f"{_SEDE}/dialogs.html", _DIALOG_PAGE)
     settings = Settings(

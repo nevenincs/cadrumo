@@ -51,7 +51,7 @@ def _contract(
 # scope.  Fact values remain AST expressions so dynamic checks and polarities
 # cannot silently drift while retaining the same mapping keys.
 _BROWSER_FAILURE_TOTALITY: dict[str, _CarrierContract] = {
-    "session:_browser_not_available:BrowserNotReadyError:Chromium browser build is not available": _contract(
+    "session:_browser_refusal:BrowserNotReadyError:Chromium browser build is not available": _contract(
         BrowserPreconditionCondition.BROWSER_AVAILABLE,
         (("browser_available", "False"),),
         NoRecoveryOutcome.OPERATOR_DECISION,

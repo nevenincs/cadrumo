@@ -32,6 +32,7 @@ import sys
 import threading
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
+from importlib.util import find_spec
 from typing import Any, Final, cast, override
 from urllib.parse import urlsplit
 
@@ -273,34 +274,73 @@ def _install_socket_barrier(restores: list[Callable[[], None]]) -> None:
     _patch(asyncio.BaseEventLoop, "create_connection", create_connection, restores)
 
 
-def _install_playwright_barrier(restores: list[Callable[[], None]]) -> None:
-    try:
-        from playwright._impl._browser import Browser
-        from playwright._impl._browser_type import BrowserType
-        from playwright._impl._fetch import APIRequest
-    except ImportError:
-        return
+#: The public Playwright entry points that start a browser or a standalone request context, per API flavour.
+_PLAYWRIGHT_LAUNCHES: Final = (
+    ("BrowserType", "launch"),
+    ("BrowserType", "launch_persistent_context"),
+    # A standalone request context sends from the Playwright driver, outside every socket of this process.
+    ("APIRequest", "new_context"),
+)
 
-    def launching(original: Callable[..., Any]) -> Callable[..., Any]:
+#: The public Playwright entry points that open a context on a launched browser.
+_PLAYWRIGHT_CONTEXTS: Final = (("Browser", "new_context"), ("Browser", "new_page"))
+
+
+def _install_playwright_barrier(restores: list[Callable[[], None]]) -> None:
+    if find_spec("playwright") is None:
+        return
+    from playwright import async_api, sync_api
+
+    for module in (async_api, sync_api):
+        for class_name, method in (*_PLAYWRIGHT_LAUNCHES, *_PLAYWRIGHT_CONTEXTS):
+            owner = getattr(module, class_name, None)
+            if not callable(getattr(owner, method, None)):
+                # A guard that silently stops guarding would let every browser test leave this host.
+                raise pytest.UsageError(
+                    f"network guard: Playwright is installed but {module.__name__}.{class_name}.{method} is gone"
+                )
+        for class_name, method in _PLAYWRIGHT_LAUNCHES:
+            owner = getattr(module, class_name)
+            _patch(owner, method, _guarded_launch(getattr(owner, method), asynchronous=module is async_api), restores)
+        for class_name, method in _PLAYWRIGHT_CONTEXTS:
+            owner = getattr(module, class_name)
+            _patch(owner, method, _guarded_context(getattr(owner, method), asynchronous=module is async_api), restores)
+
+
+def _guarded_launch(original: Callable[..., Any], *, asynchronous: bool) -> Callable[..., Any]:
+    """Give a launch without a loopback proxy of its own this guard's proxy."""
+    if asynchronous:
+
         async def launch(self: object, *args: Any, **kwargs: Any) -> Any:
             kwargs["proxy"] = GUARD.browser_proxy(kwargs.get("proxy"))
             return await original(self, *args, **kwargs)
 
         return launch
 
-    original_new_context = Browser.new_context
+    def launch_sync(self: object, *args: Any, **kwargs: Any) -> Any:
+        kwargs["proxy"] = GUARD.browser_proxy(kwargs.get("proxy"))
+        return original(self, *args, **kwargs)
 
-    async def new_context(self: Browser, *args: Any, **kwargs: Any) -> Any:
-        # A context without a proxy of its own inherits the guarded launch proxy.
+    return launch_sync
+
+
+def _guarded_context(original: Callable[..., Any], *, asynchronous: bool) -> Callable[..., Any]:
+    """Guard a context's own proxy; a context without one inherits the guarded launch proxy."""
+    if asynchronous:
+
+        async def new_context(self: object, *args: Any, **kwargs: Any) -> Any:
+            if kwargs.get("proxy") is not None:
+                kwargs["proxy"] = GUARD.browser_proxy(kwargs["proxy"])
+            return await original(self, *args, **kwargs)
+
+        return new_context
+
+    def new_context_sync(self: object, *args: Any, **kwargs: Any) -> Any:
         if kwargs.get("proxy") is not None:
             kwargs["proxy"] = GUARD.browser_proxy(kwargs["proxy"])
-        return await original_new_context(self, *args, **kwargs)
+        return original(self, *args, **kwargs)
 
-    _patch(BrowserType, "launch", launching(BrowserType.launch), restores)
-    _patch(BrowserType, "launch_persistent_context", launching(BrowserType.launch_persistent_context), restores)
-    _patch(Browser, "new_context", new_context, restores)
-    # A standalone request context sends from the Playwright driver, outside every socket of this process.
-    _patch(APIRequest, "new_context", launching(APIRequest.new_context), restores)
+    return new_context_sync
 
 
 def _arm() -> None:

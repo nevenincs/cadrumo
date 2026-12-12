@@ -51,7 +51,13 @@ Where each row stops:
 - Read the browser manifest. A string that names the Playwright driver's
   ``browsers.json``. Which builds the browser needs and whether they are
   present is the desktop's judgement; Python refuses at the point of use when
-  the browser it launches is absent.
+  the browser it launches is absent. One module, named exactly
+  (``cadrumo.adapters.outbound.aeat.browser.chromium_executable``), may read the
+  manifest, and only to derive the executable path of the build it launches,
+  so a launch never relies on the driver's own browsers folder; it refuses when
+  that file is absent. It decides nothing about what is installed, writes
+  nothing, downloads nothing, compares no versions and reports no readiness.
+  A sibling or a package of that module is not exempt.
 - Model argument. A string that is exactly ``--model`` or begins with
   ``--model=``, in any module. The person's selection is the agent's and only
   the desktop hands it to the engine, so no product Python passes a model on a
@@ -107,6 +113,8 @@ _PROGRAM_NAMES: Final = frozenset({"ollama", *_PROGRAM_FILES})
 _MODEL_FLAG: Final = "--model"
 
 _BROWSER_MANIFEST: Final = "browsers.json"
+#: The one module that may read the manifest, to derive the executable path of the build it launches.
+_MANIFEST_LAUNCH_LOCATOR: Final = "cadrumo.adapters.outbound.aeat.browser.chromium_executable"
 
 #: Process starters, by the module they are reached through.
 _QUALIFIED_STARTERS: Final[Mapping[str, frozenset[str]]] = {
@@ -382,7 +390,9 @@ def model_argument_findings(source: Source) -> list[str]:
 
 
 def manifest_findings(source: Source) -> list[str]:
-    """Name a module that reads the browser driver's build manifest."""
+    """Name a module that reads the browser driver's build manifest, except the launch locator by its exact name."""
+    if source.module == _MANIFEST_LAUNCH_LOCATOR:
+        return []
     return [
         f"{source.module}: names the browser manifest {text!r}"
         for text in sorted(set(source.strings))
@@ -572,6 +582,17 @@ def test_a_module_that_reads_the_browser_manifest_is_refused() -> None:
     other = parse_source("fixture.other", "NAME = 'packages.json'\n")
     assert manifest_findings(reading) == ["fixture.manifest: names the browser manifest 'browsers.json'"]
     assert manifest_findings(other) == []
+
+
+def test_only_the_launch_locator_itself_may_read_the_browser_manifest() -> None:
+    source = "MANIFEST = ('driver', 'package', 'browsers.json')\n"
+    locator = parse_source(_MANIFEST_LAUNCH_LOCATOR, source)
+    sibling = parse_source("cadrumo.adapters.outbound.aeat.browser.chromium_builds", source)
+    package = parse_source("cadrumo.adapters.outbound.aeat.browser", source)
+    child = parse_source(f"{_MANIFEST_LAUNCH_LOCATOR}_support", source)
+    assert manifest_findings(locator) == []
+    for refused in (sibling, package, child):
+        assert manifest_findings(refused) == [f"{refused.module}: names the browser manifest 'browsers.json'"]
 
 
 # --------------------------------------------------------------------------
