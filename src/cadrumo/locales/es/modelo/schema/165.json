@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.165.field.official_name": "Modelo 165. Declaración informativa de certificaciones individuales emitidas a los socios o partícipes de entidades de nueva o reciente creación.",
+"modelo.schema.165.field.title": "Certificaciones a socios de entidades de nueva o reciente creación (informativa anual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "2d8326285cfcaaa69e8214de7c0e08769ec63c77a6b75efabf4e552bd7760bdb"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.123.field.official_name": "Withholdings and payments on account for Personal Income Tax, Corporate Income Tax and Non-Resident Income Tax (permanent establishments). Certain income from movable capital or certain income.",
+"modelo.schema.123.field.title": "Withholdings on income from movable capital"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "bae0b89c5335db25e697974cede8b53587ec4a75802757c035266b8f5973657c"
+}

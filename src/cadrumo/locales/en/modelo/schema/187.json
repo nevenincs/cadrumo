@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.187.field.official_name": "Modelo 187. Informative return of shares and units representing the capital or assets of collective investment undertakings, and annual summary of withholdings and payments on account for Personal Income Tax, Corporate Income Tax and Non-Resident Income Tax in relation to the income or capital gains obtained.",
+"modelo.schema.187.field.title": "Shares and units in collective investment undertakings - annual summary"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "b38dc890aacc6b4bca102c3ad3a4e85319f97a46bcdf8edc52023079e225f73d"
+}

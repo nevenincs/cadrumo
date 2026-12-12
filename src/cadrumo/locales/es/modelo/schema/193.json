@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.193.field.official_name": "Modelo 193. Declaración informativa. Retenciones e ingresos a cuenta sobre determinados rendimientos del capital mobiliario y determinadas rentas. Resumen anual.",
+"modelo.schema.193.field.title": "Resumen anual de retenciones sobre capital mobiliario"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "3ba25352eb6494d31483219502f78bb4f9c8a072f60b794abc4f3740cc2313aa"
+}

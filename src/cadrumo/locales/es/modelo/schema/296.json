@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.296.field.official_name": "Modelo 296. Impuesto sobre la Renta de no Residentes. No residentes sin establecimiento permanente. Declaración anual de retenciones e ingresos a cuenta.",
+"modelo.schema.296.field.title": "IRNR resumen anual de retenciones e ingresos a cuenta"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "61c54785e6efcf9354d19c31782cd231d28d6fbeeedaf46840e3055885abbe08"
+}

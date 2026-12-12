@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.322.field.official_name": "Modelo 322. Impuesto sobre el Valor Añadido. Grupo de entidades. Modelo individual. Autoliquidación mensual.",
+"modelo.schema.322.field.title": "IVA. Grupo de entidades. Modelo individual. Autoliquidación mensual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "5c17b84a7a9679d5bfffbed55c383e7d0af673d54498847bbdd3d730ffa5265e"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.145.field.official_name": "Modelo 145. Impuesto sobre la Renta de las Personas Físicas. Comunicación de datos del perceptor de rentas del trabajo a su pagador (artículo 88 del Reglamento del IRPF).",
+"modelo.schema.145.field.title": "IRPF. Retenciones sobre rendimientos del trabajo. Comunicación de datos al pagador"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "9abd9aeb8aafc115bdc4ec760f1583c294dcc31b361e14e962162520df2b25ee"
+}

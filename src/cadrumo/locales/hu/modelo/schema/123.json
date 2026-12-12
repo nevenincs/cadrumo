@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.123.field.official_name": "Az IRPF, a társasági adó és az állandó telephellyel rendelkező külföldi illetőségűek jövedelemadójának (IRNR) adóelőleg-levonásai és -befizetései. Egyes tőkejövedelmek vagy egyes jövedelmek.",
+"modelo.schema.123.field.title": "Tőkejövedelmek adóelőleg-levonása"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "dfafb13f4ebb46fa0aad4b15060761e9247a9e998ef1c5ca4e4de1b19b312b73"
+}

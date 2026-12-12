@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.210.field.official_name": "Modelo 210. Non-Resident Income Tax. Non-residents without a permanent establishment. Self-assessment.",
+"modelo.schema.210.field.title": "IRNR self-assessment for non-residents without a permanent establishment"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "e2ed32ce3f742f61b0e093c99ab9e38f8085274507085f9894eec40b0c97ecf2"
+}

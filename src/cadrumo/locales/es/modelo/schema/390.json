@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.390.field.official_name": "Modelo 390. Declaración-resumen anual del Impuesto sobre el Valor Añadido.",
+"modelo.schema.390.field.title": "IVA. Declaración-resumen anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1d0bc23d508934df5b48bb271b2ac287ecc722cbde492eaad5b39a19c44b753b"
+}

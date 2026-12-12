@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.308.field.official_name": "Modelo 308. Hozzáadottérték-adó. Visszatérítési kérelem: egyenértékűségi felár, az IVA-rendelet 30 bis cikke, az IVA-törvény 21.4 cikke és eseti adóalanyok.",
+"modelo.schema.308.field.title": "IVA. Visszatérítési kérelem (egyenértékűségi felár, 30 bis cikk, eseti adóalanyok)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "f22645f05dc210336f91d0a965872321ffef031dd4eb9e49b94b965f3d2e77f9"
+}

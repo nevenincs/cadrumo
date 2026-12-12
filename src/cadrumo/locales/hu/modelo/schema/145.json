@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.145.field.official_name": "Modelo 145. A magánszemélyek jövedelemadója. A munkaviszonyból származó jövedelem kedvezményezettjének adatközlése a kifizető részére (az IRPF-rendelet 88. cikke).",
+"modelo.schema.145.field.title": "IRPF. Munkaviszonyból származó jövedelmek adóelőleg-levonása. Adatközlés a kifizető részére"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "d6e00accb81ebd36f43522295a42d819cbf3e4ffeebbf3112b7b498e14f2007a"
+}

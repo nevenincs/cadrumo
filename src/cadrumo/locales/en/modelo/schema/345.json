@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.345.field.official_name": "Modelo 345. Informative return. Pension plans, pension funds and alternative systems. Annual return of participants, contributions and employer contributions.",
+"modelo.schema.345.field.title": "Annual informative return of pension plans and funds, participants, contributions and employer contributions"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "58ec92fde89b6991c0b383531a8961c1898d334c7b13604cba230eb4fcb3f2a1"
+}

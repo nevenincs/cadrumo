@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.182.field.official_name": "Modelo 182. A magánszemélyek jövedelemadója, a külföldi illetőségűek jövedelemadója és a társasági adó. A kapott adományok, ajándékok és hozzájárulások, valamint a teljesített rendelkezések adatszolgáltatási bevallása.",
+"modelo.schema.182.field.title": "Kapott adományok, ajándékok és hozzájárulások, valamint teljesített rendelkezések (éves adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "a5f3ab11565c211d27d2908433d0e57e4789c2e38ad867f255ed1ded6a567c4a"
+}

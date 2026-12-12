@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.128.field.official_name": "Modelo 128. Retenciones e ingresos a cuenta. Rentas o rendimientos del capital mobiliario procedentes de operaciones de capitalización y de contratos de seguro de vida o invalidez.",
+"modelo.schema.128.field.title": "Retenciones e ingresos a cuenta - rentas de capital mobiliario de operaciones de capitalización y contratos de seguro"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "d9d7375d2168a810a9095e93f6a432605ae43540d8b3965954bb610613aa77f8"
+}

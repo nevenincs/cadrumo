@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.130.field.official_name": "Personal Income Tax. Business activities under direct assessment. Instalment payment.",
+"modelo.schema.130.field.title": "IRPF instalment payment, direct assessment"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "0da46483adfb363055f879484a86e21abe3b7bf68957eefcf8e9c256973d8880"
+}

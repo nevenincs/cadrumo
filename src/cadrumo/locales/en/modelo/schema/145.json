@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.145.field.official_name": "Modelo 145. Personal Income Tax. Notification by the recipient of employment income of their details to the payer (Article 88 of the Personal Income Tax Regulations).",
+"modelo.schema.145.field.title": "IRPF. Withholdings on employment income. Notification of details to the payer"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c2ad90ca6bfcd55a5d5ff3c3f1fe5f6569a73b6110092b714dfbdb61fe77f246"
+}

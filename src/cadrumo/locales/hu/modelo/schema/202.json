@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.202.field.official_name": "Társasági adó. A külföldi illetőségűek jövedelemadója (állandó telephelyek, valamint külföldön alapított, spanyol területen jelenléttel rendelkező, jövedelem-hozzárendelési rendszerbe tartozó szervezetek). Részletfizetés.",
+"modelo.schema.202.field.title": "IS részletfizetés"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "8b2d2304a73bad9f02e260241b75bbd9fb379574280b8c41ee53523770350eee"
+}

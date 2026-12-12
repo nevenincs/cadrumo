@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.126.field.official_name": "Modelo 126. Adóelőleg-levonások és -befizetések. A pénzügyi intézményeknél vezetett bármely számla ellenértékéből származó tőkejövedelmek.",
+"modelo.schema.126.field.title": "Adóelőleg-levonások és -befizetések - pénzügyi intézményeknél vezetett számlák tőkejövedelmei"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "073db90f07f5dcab07c6adecc2e9f7c0c95a7e10a3d3740a6a5a5449876a24d1"
+}

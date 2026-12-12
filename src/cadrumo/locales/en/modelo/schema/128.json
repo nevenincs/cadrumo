@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.128.field.official_name": "Modelo 128. Withholdings and payments on account. Income from movable capital arising from capitalisation transactions and life or disability insurance contracts.",
+"modelo.schema.128.field.title": "Withholdings and payments on account - income from movable capital from capitalisation transactions and insurance contracts"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "4490256c1d363651d07374068aed85225baf0cd6202a808275d0f69ada9e5677"
+}

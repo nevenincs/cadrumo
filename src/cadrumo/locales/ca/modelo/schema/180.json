@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.180.field.official_name": "Modelo 180. Declaració informativa. Retencions i ingressos a compte. Rendiments procedents de l'arrendament d'immobles urbans. Resum anual.",
+"modelo.schema.180.field.title": "Resum anual de retencions sobre arrendaments urbans"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "564ab9b8dcdc67b175076e4059702fed8f648c19c29b7c9a93ac6d72abb6e60c"
+}

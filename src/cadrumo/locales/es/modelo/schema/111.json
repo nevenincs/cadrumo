@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.111.field.official_name": "Retenciones e ingresos a cuenta del IRPF. Rendimientos del trabajo y de actividades económicas, premios y determinadas ganancias patrimoniales e imputaciones de renta.",
+"modelo.schema.111.field.title": "IRPF retenciones e ingresos a cuenta"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "0a7fdccb19f2495187fb2df7165b1be73f139187b8f156e7f2857d42b3e44a11"
+}

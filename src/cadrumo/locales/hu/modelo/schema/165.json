@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.165.field.official_name": "Modelo 165. Az újonnan vagy nemrég alapított szervezetek tagjai vagy résztvevői részére kiadott egyedi igazolások adatszolgáltatási bevallása.",
+"modelo.schema.165.field.title": "Újonnan vagy nemrég alapított szervezetek tagjai részére kiadott igazolások (éves adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "941c048ef0ab51cc8425b5c2c4a764895ebacee50f680c257a757e60fbc57071"
+}

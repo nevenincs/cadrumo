@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.036.field.official_name": "Modelo 036. Declaració censal d'alta, modificació i baixa en el Cens d'empresaris, professionals i retenidors.",
+"modelo.schema.036.field.title": "Cens d'empresaris, professionals i retenidors"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "18028d03039665b8ab505cd8e7ec06f2d0f31e262e0adc7e54779b12f36f9564"
+}

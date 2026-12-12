@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.188.field.official_name": "Modelo 188. Withholdings and payments on account. Income from movable capital arising from capitalisation transactions and life or disability insurance contracts. Annual summary.",
+"modelo.schema.188.field.title": "Withholdings on capitalisation transactions and life insurance - annual summary"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "663dacbd5c8f6a6cc36f8d9c38a44539790cb6f4987e42c244dbe53f87934bc1"
+}

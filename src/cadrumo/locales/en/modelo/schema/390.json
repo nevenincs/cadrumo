@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.390.field.official_name": "Modelo 390. Annual summary return for Value Added Tax.",
+"modelo.schema.390.field.title": "VAT. Annual summary return"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "a521cc4eac4724f7fe7482868387ae1181e86f6932832095a804d90f93c31c89"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.180.field.official_name": "Modelo 180. Informative return. Withholdings and payments on account. Income arising from the letting of urban property. Annual summary.",
+"modelo.schema.180.field.title": "Annual summary of withholdings on urban property letting"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "33b252e5fd5e86b679c6c9093f8c00031dcaadeec1758a974d5008b0a4758a93"
+}

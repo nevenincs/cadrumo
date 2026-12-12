@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.188.field.official_name": "Modelo 188. Adóelőleg-levonások és -befizetések. Tőkésítési műveletekből, valamint élet- vagy rokkantsági biztosítási szerződésekből származó tőkejövedelmek. Éves összesítő.",
+"modelo.schema.188.field.title": "Tőkésítési műveletek és életbiztosítások adóelőleg-levonása - éves összesítő"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "b6272883b0f4cf1fb8041384a67498d1fdc3414ebca49badfd87aaea9290412d"
+}

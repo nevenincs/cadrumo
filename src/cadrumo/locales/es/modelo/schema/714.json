@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.714.field.official_name": "Impuesto sobre el Patrimonio. Declaración",
+"modelo.schema.714.field.title": "Impuesto sobre el Patrimonio"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "19b449720da423445c7f768f8bb924c887b4f4cec3b458f3ef57d589091266d2"
+}

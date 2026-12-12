@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.115.field.official_name": "Withholdings and payments on account. Income arising from the letting or subletting of urban property.",
+"modelo.schema.115.field.title": "IRPF withholdings on urban property letting"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "3d792e59743cfa7f321ef78f179bd24b23ed1f4cb667ed7050492dbcd7be305b"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.193.field.official_name": "Modelo 193. Adatszolgáltatási bevallás. Egyes tőkejövedelmekre és egyes jövedelmekre vonatkozó adóelőleg-levonások és -befizetések. Éves összesítő.",
+"modelo.schema.193.field.title": "Tőkejövedelmek adóelőleg-levonásának éves összesítője"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "20862640a51afe2a39fd7879c1bbf5da66054f5470fef8b964f6b0bd538bbf51"
+}

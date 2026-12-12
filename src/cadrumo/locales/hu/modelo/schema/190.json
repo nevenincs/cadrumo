@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.190.field.official_name": "Modelo 190. Adatszolgáltatási bevallás. Adóelőleg-levonások és -befizetések. Munkaviszonyból és gazdasági tevékenységből származó jövedelmek, nyeremények, valamint egyes vagyoni nyereségek és jövedelem-hozzárendelések. Éves összesítő.",
+"modelo.schema.190.field.title": "Munkaviszonyból és gazdasági tevékenységből származó jövedelmek adóelőleg-levonásának éves összesítője"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "efc91cda3ed275ac729046a67c271b9de86f16f0219feada56e4be5decf156e6"
+}

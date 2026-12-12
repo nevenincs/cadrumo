@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.721.field.official_name": "Modelo 721. Declaración informativa sobre monedas virtuales situadas en el extranjero.",
+"modelo.schema.721.field.title": "Monedas virtuales en el extranjero (informativa anual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "827b31c7f8e7fc475e4c5a53d1704fe9d1e9be4cb9555065300216bfb601cfee"
+}

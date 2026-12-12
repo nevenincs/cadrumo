@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.202.field.official_name": "Impuesto sobre Sociedades. Impuesto sobre la Renta de no Residentes (establecimientos permanentes y entidades en régimen de atribución de rentas constituidas en el extranjero con presencia en territorio español). Pago fraccionado.",
+"modelo.schema.202.field.title": "IS pago fraccionado"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "bacf70ac5fa25c8f48572dc81bb66cdb936b54d34fec78cb0dfd4a390923aaa3"
+}

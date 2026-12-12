@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.122.field.official_name": "Modelo 122. Personal Income Tax. Deductions for large families or for dependants with disabilities. Adjustment of the entitlement to the deduction by taxpayers not required to file a return.",
+"modelo.schema.122.field.title": "IRPF adjustment of the large-family / disability deduction"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "80384e816a73455d0c15e746689121e7533ecf3df2a8313284d99c8de0fb75c1"
+}

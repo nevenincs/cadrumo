@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.216.field.official_name": "Modelo 216. Impuesto sobre la Renta de no Residentes. Rentas obtenidas sin mediación de establecimiento permanente. Retenciones e ingresos a cuenta. Declaración-documento de ingreso.",
+"modelo.schema.216.field.title": "IRNR retenciones e ingresos a cuenta"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "a988debe5e9023face12fcac0fca0b0840bbd177be07eb09bf2e2f096cf91761"
+}

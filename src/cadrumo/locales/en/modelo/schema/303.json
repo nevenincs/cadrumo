@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.303.field.official_name": "Modelo 303. Value Added Tax. Self-assessment.",
+"modelo.schema.303.field.title": "VAT. Self-assessment (quarterly)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "3184fa33793da1f85a7f9005bb5dce8a6fee7bb222b4b5f2373406a5e1011342"
+}

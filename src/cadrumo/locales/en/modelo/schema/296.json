@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.296.field.official_name": "Modelo 296. Non-Resident Income Tax. Non-residents without a permanent establishment. Annual return of withholdings and payments on account.",
+"modelo.schema.296.field.title": "IRNR annual summary of withholdings and payments on account"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "271bb435e65b44c1e1f6fda67afcbd99182f96c155e945425604a991a4ced24b"
+}

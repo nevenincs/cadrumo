@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.763.field.official_name": "Modelo 763. Szerencsejáték-tevékenységek adója éves vagy többéves tevékenységek esetén. Önbevallás.",
+"modelo.schema.763.field.title": "Szerencsejáték-tevékenységek adója - önbevallás (éves/többéves)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "4cfc8d5f024ce2e793d7282d3f18372859a5f3a386554d13c9ce8c1c72d57ff1"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.309.field.official_name": "Modelo 309. Impuesto sobre el Valor Añadido. Declaración-liquidación no periódica.",
+"modelo.schema.309.field.title": "IVA. Declaración-liquidación no periódica"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c5e0432475b09fbf1f16877fb688db38e180ea8b25c87afbd4085bf56fcf20d0"
+}

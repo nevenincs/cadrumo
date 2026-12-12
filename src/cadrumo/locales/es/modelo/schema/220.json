@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.220.field.official_name": "Modelo 220. Impuesto sobre Sociedades. Régimen de consolidación fiscal. Declaración.",
+"modelo.schema.220.field.title": "IS autoliquidación anual régimen de consolidación fiscal (grupos)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "dafb54d5bdeea2e0fc39ecda9d08af25633188a46d81e816ec12d2a717082504"
+}

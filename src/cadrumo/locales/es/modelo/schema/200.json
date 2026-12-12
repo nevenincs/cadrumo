@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.200.field.official_name": "Impuesto sobre Sociedades. Impuesto sobre la Renta de no Residentes (establecimientos permanentes y entidades en régimen de atribución de rentas constituidas en el extranjero con presencia en territorio español). Declaración-liquidación.",
+"modelo.schema.200.field.title": "IS autoliquidación anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "931244621abb4185139a9f165f13b07205eaad617bbf9b6f582be8cb0046951e"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.038.field.official_name": "Modelo 038. List of transactions carried out by entities registered in public registers. Informative return.",
+"modelo.schema.038.field.title": "Transactions of entities registered in public registers (monthly informative return)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "bb29d5a682396b71e7be02422c5330cd3f38eda26ce3faa0cdbaff1ed474621f"
+}

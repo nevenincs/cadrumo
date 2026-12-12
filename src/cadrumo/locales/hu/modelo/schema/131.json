@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.131.field.official_name": "Modelo 131. IRPF. Objektív megállapítás alá tartozó vállalkozók és szakemberek. Részletfizetés.",
+"modelo.schema.131.field.title": "IRPF részletfizetés, objektív megállapítás"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "4d72f85e4ef8176015613791039eaf9ee1f304b1e41b84354242650ef2349fd0"
+}

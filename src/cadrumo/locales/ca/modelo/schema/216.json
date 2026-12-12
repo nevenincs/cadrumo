@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.216.field.official_name": "Modelo 216. Impost sobre la Renda de no Residents. Rendes obtingudes sense mediació d'establiment permanent. Retencions i ingressos a compte. Declaració-document d'ingrés.",
+"modelo.schema.216.field.title": "IRNR retencions i ingressos a compte"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "40153c7190e9c11e4ec1c08fe4433f7a76960af6386646535b36c1643045a87c"
+}

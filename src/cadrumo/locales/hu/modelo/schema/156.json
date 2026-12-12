@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.156.field.official_name": "Modelo 156. A magánszemélyek jövedelemadója. Tagok és önsegélyező-tagok járulékai az anyasági kedvezmény céljából. Éves adatszolgáltatási bevallás.",
+"modelo.schema.156.field.title": "Tagok és önsegélyező-tagok járulékai az anyasági kedvezmény céljából (éves adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "f0d269f4a877bea4116a42ce42f23cc680dba855406085737b5c5d4cb17651b2"
+}

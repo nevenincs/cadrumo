@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.187.field.official_name": "Modelo 187. A kollektív befektetési formák jegyzett tőkéjét vagy vagyonát megtestesítő részvények és befektetési jegyek adatszolgáltatási bevallása, valamint az elért jövedelmekre és vagyoni nyereségekre vonatkozó IRPF-, IS- és IRNR-adóelőleg-levonások és -befizetések éves összesítője.",
+"modelo.schema.187.field.title": "Kollektív befektetési formák részvényei és befektetési jegyei - éves összesítő"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c6bfdf7979406fbbcc96a42083de22ccfd285d2469384ffa55500bf7e8826205"
+}

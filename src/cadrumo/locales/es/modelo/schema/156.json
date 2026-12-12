@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.156.field.official_name": "Modelo 156. Impuesto sobre la Renta de las Personas Físicas. Cotizaciones de afiliados y mutualistas a efectos de la deducción por maternidad. Declaración informativa anual.",
+"modelo.schema.156.field.title": "Cotizaciones de afiliados y mutualistas a efectos de la deducción por maternidad (informativa anual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1081c3710a1baa055d5785705b527fbf29213b2d141d8f907faac2f7299064e3"
+}

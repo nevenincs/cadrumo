@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.369.field.official_name": "Modelo 369. Impuesto sobre el Valor Añadido. Autoliquidación de los regímenes especiales aplicables a los sujetos pasivos que presten servicios a personas que no tengan la condición de sujetos pasivos, que efectúen ventas a distancia de bienes y ciertas entregas interiores de bienes.",
+"modelo.schema.369.field.title": "IVA. Autoliquidación regímenes especiales OSS / IOSS"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "579eccd3fd7c76a5bd2626d589d6f3805581950e0bcf7a02dc41dcc1f27393dd"
+}

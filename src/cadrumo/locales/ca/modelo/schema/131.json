@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.131.field.official_name": "Modelo 131. IRPF. Empresaris i professionals en estimació objectiva. Pagament fraccionat.",
+"modelo.schema.131.field.title": "IRPF pagament fraccionat estimació objectiva"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c5ec9d05922c0444f5d04cc9ff1924491fa73e9b3b24397f70a344eab56c71ca"
+}

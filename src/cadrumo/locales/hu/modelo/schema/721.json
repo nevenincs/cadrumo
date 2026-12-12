@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.721.field.official_name": "Modelo 721. Adatszolgáltatási bevallás a külföldön található virtuális fizetőeszközökről.",
+"modelo.schema.721.field.title": "Külföldön található virtuális fizetőeszközök (éves adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1283f1f4c44773516ff90e7d63b738aeaad5482f2e18551e0798c63038a4ec82"
+}

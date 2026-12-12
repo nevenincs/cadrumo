@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.303.field.official_name": "Modelo 303. Impost sobre el Valor Afegit. Autoliquidació.",
+"modelo.schema.303.field.title": "IVA. Autoliquidació (trimestral)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "194755d6ffafe0cff4655fe0d38421b0fd0c9054ce22cc0e3bcefbdaf752e6a2"
+}

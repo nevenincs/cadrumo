@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.100.field.official_name": "Modelo 100. A magánszemélyek jövedelemadójának (IRPF) bevallása.",
+"modelo.schema.100.field.title": "IRPF éves bevallás"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "2112408bcfb687204306c415accf7f938db4647630dd4fbcd654b26db3e3e912"
+}

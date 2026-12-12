@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.115.field.official_name": "Adóelőleg-levonások és -befizetések. Városi ingatlanok bérbeadásából vagy albérletbe adásából származó jövedelmek.",
+"modelo.schema.115.field.title": "IRPF városi ingatlanok bérbeadására vonatkozó adóelőleg-levonások"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "7dfc6f43d78c632bf99437a9e345135a950061fbf66b81dc263f1cbcfd03be6f"
+}

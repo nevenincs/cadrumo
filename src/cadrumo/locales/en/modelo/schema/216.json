@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.216.field.official_name": "Modelo 216. Non-Resident Income Tax. Income obtained without a permanent establishment. Withholdings and payments on account. Return and payment document.",
+"modelo.schema.216.field.title": "IRNR withholdings and payments on account"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1e2ce5cfc94e0b99b56419aa39b0d571c5f112947e1eb838cf567d64300e4866"
+}

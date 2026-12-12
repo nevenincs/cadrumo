@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.038.field.official_name": "Modelo 038. A közhitelű nyilvántartásba bejegyzett szervezetek által végzett ügyletek kimutatása. Adatszolgáltatási bevallás.",
+"modelo.schema.038.field.title": "Közhitelű nyilvántartásba bejegyzett szervezetek ügyletei (havi adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "2acc32a446914742ca8a9336c5409100571bcf22d3564795eeee49c3da2e2dc5"
+}

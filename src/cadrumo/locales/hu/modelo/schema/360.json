@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.360.field.official_name": "Modelo 360. Az adó alkalmazási területén letelepedett vállalkozók vagy szakemberek által felszámított hozzáadottérték-adó visszatérítésére vonatkozó kérelem a Közösségben végzett, az e területen végzetteken kívüli ügyletek után.",
+"modelo.schema.360.field.title": "IVA. Más tagállamokban felszámított IVA visszatérítésére vonatkozó kérelem (8. irányelv)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "b302566b1907d5dde2c651dd53920338b9706dcda692bdcfffd6821b162dbf7f"
+}

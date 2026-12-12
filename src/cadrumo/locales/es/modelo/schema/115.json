@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.115.field.official_name": "Retenciones e ingresos a cuenta. Rentas o rendimientos procedentes del arrendamiento o subarrendamiento de inmuebles urbanos.",
+"modelo.schema.115.field.title": "IRPF retenciones sobre arrendamientos urbanos"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "7be6b3320641dc48921a805a2c93ba25375e7c1c8445f404c5d43941850bdfe4"
+}

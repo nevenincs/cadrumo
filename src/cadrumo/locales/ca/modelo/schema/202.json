@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.202.field.official_name": "Impost sobre Societats. Impost sobre la Renda de no Residents (establiments permanents i entitats en règim d'atribució de rendes constituïdes a l'estranger amb presència en territori espanyol). Pagament fraccionat.",
+"modelo.schema.202.field.title": "IS pagament fraccionat"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "b1612a5f6adf1d6c51f02105cef8d2085f0926973d1c69cc1face29468f3a3bb"
+}

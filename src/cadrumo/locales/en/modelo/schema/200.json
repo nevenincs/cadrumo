@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.200.field.official_name": "Corporate Income Tax. Non-Resident Income Tax (permanent establishments and income-attribution entities incorporated abroad with a presence in Spanish territory). Return-settlement.",
+"modelo.schema.200.field.title": "IS annual self-assessment"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "95867577f08a5187b19fe00adb4327c96b5b73bada7f24104c071da3f97bd873"
+}

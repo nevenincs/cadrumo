@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.130.field.official_name": "A magánszemélyek jövedelemadója. Közvetlen megállapítás alá tartozó gazdasági tevékenységek. Részletfizetés.",
+"modelo.schema.130.field.title": "IRPF részletfizetés, közvetlen megállapítás"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "abb118c96dc5cfb3a5b77207cfec4c5a61f572fcbd8491c65a58eff81f9c7f6d"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.303.field.official_name": "Modelo 303. Hozzáadottérték-adó. Önbevallás.",
+"modelo.schema.303.field.title": "IVA. Önbevallás (negyedéves)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "199b8b6b4bdfe14d8a27e0f867ad20e5cbdec4ba8d7c12f0fe0e3d2658fd8de1"
+}

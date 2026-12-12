@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.187.field.official_name": "Modelo 187. Declaración informativa de acciones y participaciones representativas del capital o patrimonio de las instituciones de inversión colectiva y resumen anual de retenciones e ingresos a cuenta del IRPF, IS e IRNR en relación con las rentas o ganancias patrimoniales obtenidas.",
+"modelo.schema.187.field.title": "Acciones y participaciones de IIC - resumen anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "bd3c4db5cfc5ef6314e4a28d793592f310d497733c97ffe2624cbbbef2320cf3"
+}

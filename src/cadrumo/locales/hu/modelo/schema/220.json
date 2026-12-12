@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.220.field.official_name": "Modelo 220. Társasági adó. Adókonszolidációs rendszer. Bevallás.",
+"modelo.schema.220.field.title": "IS éves önbevallás adókonszolidációs rendszerben (cégcsoportok)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "592fec0af26aebbf5164febcc51275dca445be7704b4a9d4002404598ebd9ece"
+}

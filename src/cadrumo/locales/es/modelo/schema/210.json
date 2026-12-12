@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.210.field.official_name": "Modelo 210. Impuesto sobre la Renta de no Residentes. No residentes sin establecimiento permanente. Autoliquidación.",
+"modelo.schema.210.field.title": "IRNR autoliquidación no residentes sin establecimiento permanente"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "32f9d5f07a4a1747c963a8b0e0f0d6728d2f3e03d2649f955447703008251df9"
+}

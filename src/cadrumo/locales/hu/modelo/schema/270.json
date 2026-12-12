@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.270.field.official_name": "Modelo 270. Az adóelőleg-levonások és -befizetések éves összesítője. Egyes lottó- és fogadási nyeremények különadója.",
+"modelo.schema.270.field.title": "A lottónyeremények különadójára vonatkozó adóelőleg-levonások éves összesítője"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "9b1e45a6246735798ac9855ddec9c93229b28c35c4b730ea4d2539f39e6a85b4"
+}

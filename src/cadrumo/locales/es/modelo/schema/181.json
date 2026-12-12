@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.181.field.official_name": "Modelo 181. Declaración informativa de préstamos y créditos, y operaciones financieras relacionadas con bienes inmuebles.",
+"modelo.schema.181.field.title": "Préstamos, créditos y operaciones financieras sobre inmuebles (informativa anual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "28a05288383cbc7788c2756b2427714ed0aba1175b1c6b6f44ea1f9110aa8459"
+}

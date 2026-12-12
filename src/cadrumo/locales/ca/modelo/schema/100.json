@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.100.field.official_name": "Modelo 100. Declaració de l'Impost sobre la Renda de les Persones Físiques.",
+"modelo.schema.100.field.title": "IRPF declaració anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "b924603b34f97506b1d9668cc9a223da96ccee46da30739ff533d531799f2321"
+}

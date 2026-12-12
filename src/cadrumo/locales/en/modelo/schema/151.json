@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.151.field.official_name": "Modelo 151. Personal Income Tax return for taxpayers under the special regime applicable to workers posted to Spanish territory.",
+"modelo.schema.151.field.title": "IRPF special regime for posted workers (inbound expatriates, \"Beckham law\")"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c8e70789a003c3f42ee32f1fcf26b1a6da8212b0e6d24cec52b181c94a331667"
+}

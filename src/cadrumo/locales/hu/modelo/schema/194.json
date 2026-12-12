@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.194.field.official_name": "Modelo 194. A magánszemélyek jövedelemadója, a társasági adó és a külföldi illetőségűek jövedelemadója (állandó telephelyek). Tőkejövedelmekre, valamint idegen tőke bevonását és felhasználását megtestesítő bármely eszköz átruházásából, amortizációjából, visszaváltásából, cseréjéből vagy átalakításából származó jövedelmekre vonatkozó adóelőleg-levonások és -befizetések. Éves összesítő.",
+"modelo.schema.194.field.title": "Tőkejövedelmek és eszközátruházások adóelőleg-levonása - éves összesítő"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "fa65c744782923530031c845fd44508b74c85cb6eb7b234c3586bf2b59534bdc"
+}

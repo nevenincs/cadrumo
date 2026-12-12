@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.165.field.official_name": "Modelo 165. Informative return of individual certificates issued to shareholders or members of newly or recently created entities.",
+"modelo.schema.165.field.title": "Certificates issued to shareholders of newly or recently created entities (annual informative return)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "135307b0e8311758e4571369202d7b14d035af72561bc0eb895af83b89c18654"
+}

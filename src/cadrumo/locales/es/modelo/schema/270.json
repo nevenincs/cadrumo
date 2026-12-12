@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.270.field.official_name": "Modelo 270. Resumen anual de retenciones e ingresos a cuenta. Gravamen especial sobre los premios de determinadas loterías y apuestas.",
+"modelo.schema.270.field.title": "Resumen anual de retenciones del gravamen especial sobre premios de loterías"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "d0be592e280427162b0b5e2de950b171a87d2a2e999879db0b2b0817f16b18fe"
+}

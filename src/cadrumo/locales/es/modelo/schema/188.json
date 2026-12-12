@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.188.field.official_name": "Modelo 188. Retenciones e ingresos a cuenta. Rentas del capital mobiliario de operaciones de capitalización y contratos de seguro de vida o invalidez. Resumen anual.",
+"modelo.schema.188.field.title": "Retenciones capitalización y seguros de vida - resumen anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "75fc403921ea1f3dc37fb598b962aea521aada412c70809727c68452ea46e40e"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.151.field.official_name": "Modelo 151. Declaración del IRPF para contribuyentes del Régimen especial aplicable a los trabajadores desplazados a territorio español.",
+"modelo.schema.151.field.title": "IRPF régimen especial de trabajadores desplazados (impatriados, Beckham)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "867677afc8047277ab8314266406185a27bfa1c4d5de15b733c47f5184993c79"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.117.field.official_name": "Modelo 117. Adóelőleg-levonások és -befizetések. Kollektív befektetési formák részvényeinek és befektetési jegyeinek átruházásából vagy visszaváltásából származó jövedelmek és vagyoni nyereségek.",
+"modelo.schema.117.field.title": "Adóelőleg-levonások és -befizetések - kollektív befektetési formák részvényeinek és befektetési jegyeinek átruházásából vagy visszaváltásából származó jövedelmek"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "22be8060d2ac5ad869c1c046e95090d98e6d57566b969f6348e5c0457623f0bf"
+}

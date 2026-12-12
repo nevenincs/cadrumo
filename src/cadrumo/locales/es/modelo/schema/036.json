@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.036.field.official_name": "Modelo 036. Declaración censal de alta, modificación y baja en el Censo de empresarios, profesionales y retenedores.",
+"modelo.schema.036.field.title": "Censo de empresarios, profesionales y retenedores"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1ec8ea35877246582fdfa57cd71e2687e3923092beb4b821a27221dc0e520076"
+}

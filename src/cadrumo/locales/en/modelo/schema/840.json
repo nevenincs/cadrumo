@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.840.field.official_name": "Modelo 840. Tax on Economic Activities return (registration, amendment, deregistration).",
+"modelo.schema.840.field.title": "Tax on Economic Activities (census declaration)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "0f8ac778366ada04238bde5c7ab552548b8961186037ac0f88b76ba0cda111ac"
+}

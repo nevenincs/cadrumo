@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.604.field.official_name": "Modelo 604. Financial Transactions Tax. Self-assessment.",
+"modelo.schema.604.field.title": "Financial Transactions Tax - self-assessment"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "89fe4ecc58fc01444c06877b4eaac4b4f1f317ee21fa774b2f7da339c94b16c4"
+}

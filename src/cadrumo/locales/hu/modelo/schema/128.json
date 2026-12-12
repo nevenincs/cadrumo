@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.128.field.official_name": "Modelo 128. Adóelőleg-levonások és -befizetések. Tőkésítési műveletekből, valamint élet- vagy rokkantsági biztosítási szerződésekből származó tőkejövedelmek.",
+"modelo.schema.128.field.title": "Adóelőleg-levonások és -befizetések - tőkésítési műveletekből és biztosítási szerződésekből származó tőkejövedelmek"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "4a1d66fbd4d10512ba48562039887f86e2b0b4c3ec2f7c4cb7ca10d62e8c424c"
+}

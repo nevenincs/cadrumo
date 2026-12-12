@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.720.field.official_name": "Modelo 720. Adatszolgáltatási bevallás a külföldön található vagyonról és jogokról.",
+"modelo.schema.720.field.title": "Külföldön található vagyon és jogok (éves adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "4e230fc5513a12a3b472aeb561985dec2356da3ea79125a329d3ec1655502318"
+}

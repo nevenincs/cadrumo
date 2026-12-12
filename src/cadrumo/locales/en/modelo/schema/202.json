@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.202.field.official_name": "Corporate Income Tax. Non-Resident Income Tax (permanent establishments and income-attribution entities incorporated abroad with a presence in Spanish territory). Instalment payment.",
+"modelo.schema.202.field.title": "IS instalment payment"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1a6fa93341e2b0ba58dda22cbcee4ea7a2dccc3cfe54adaffa728a544bd66ba9"
+}

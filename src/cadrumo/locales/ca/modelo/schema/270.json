@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.270.field.official_name": "Modelo 270. Resum anual de retencions i ingressos a compte. Gravamen especial sobre els premis de determinades loteries i apostes.",
+"modelo.schema.270.field.title": "Resum anual de retencions del gravamen especial sobre premis de loteries"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "f894b2008ee75dbd31cf48eed1549edfa8ca90ef420f3e922a9939ce856ce87f"
+}

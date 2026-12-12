@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.194.field.official_name": "Modelo 194. Impost sobre la Renda de les Persones Físiques, Impost sobre Societats i Impost sobre la Renda de no Residents (establiments permanents). Retencions i ingressos a compte sobre rendiments del capital mobiliari i rendes derivades de la transmissió, amortització, reemborsament, canvi o conversió de qualsevol classe d'actius representatius de la captació i utilització de capitals aliens. Resum anual.",
+"modelo.schema.194.field.title": "Retencions de capital mobiliari i transmissió d'actius - resum anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "74305c07f3a36a493973486a0c4a32719afcf662cf2fb935aa731a9640551d79"
+}

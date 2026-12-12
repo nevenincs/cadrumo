@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.270.field.official_name": "Modelo 270. Annual summary of withholdings and payments on account. Special levy on prizes from certain lotteries and betting.",
+"modelo.schema.270.field.title": "Annual summary of withholdings for the special levy on lottery prizes"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "76d1219e38f4eaab8ab1d95e3c49a5166bf3c3318c4d37849a5a33744f1cc271"
+}

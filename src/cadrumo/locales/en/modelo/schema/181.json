@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.181.field.official_name": "Modelo 181. Informative return of loans and credits, and financial transactions relating to real property.",
+"modelo.schema.181.field.title": "Loans, credits and financial transactions relating to real property (annual informative return)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "75663c16998613879821a07302975156545e0c4a82c5940dbf52912eead3f8c7"
+}

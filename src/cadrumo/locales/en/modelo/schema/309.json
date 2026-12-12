@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.309.field.official_name": "Modelo 309. Value Added Tax. Non-periodic return-settlement.",
+"modelo.schema.309.field.title": "VAT. Non-periodic return-settlement"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "31137d54620022fbb2bb2db0cd660f84e008e1a1f4db7aff145ee801b28ff7af"
+}

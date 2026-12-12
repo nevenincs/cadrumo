@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.036.field.official_name": "Modelo 036. Nyilvántartásba-vételi bevallás a vállalkozók, szakemberek és adólevonásra kötelezettek nyilvántartásába való bejelentkezésről, adatmódosításról és kijelentkezésről.",
+"modelo.schema.036.field.title": "Vállalkozók, szakemberek és adólevonásra kötelezettek nyilvántartása"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c12e524c856561e9c3938d1d45d71fa728d4003132620c7620067dc962eaad42"
+}

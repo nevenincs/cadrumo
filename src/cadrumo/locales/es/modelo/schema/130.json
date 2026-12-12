@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.130.field.official_name": "Impuesto sobre la Renta de las Personas Físicas. Actividades económicas en estimación directa. Pago fraccionado.",
+"modelo.schema.130.field.title": "IRPF pago fraccionado estimación directa"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "f4242918294d482fe261175b27eaaba681f0935ad13c015c2485d303ff8e5778"
+}

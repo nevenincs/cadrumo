@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.100.field.official_name": "Modelo 100. Personal Income Tax return.",
+"modelo.schema.100.field.title": "IRPF annual return"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "a5ba30629573bb21cbdb07956ddfdde143672b094c9930f395fd86f012d66cd2"
+}

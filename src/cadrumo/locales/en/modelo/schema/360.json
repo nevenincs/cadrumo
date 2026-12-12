@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.360.field.official_name": "Modelo 360. Application for a refund of Value Added Tax incurred by entrepreneurs or professionals established in the territory where the tax applies, in respect of transactions carried out in the Community other than those carried out in that territory.",
+"modelo.schema.360.field.title": "VAT. Application for refund of VAT incurred in other Member States (Eighth Directive)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "f3e2402e3229bd2317f68fafb47d9e92fe771b934ae8cde3ce6c0dcf1fdd3328"
+}

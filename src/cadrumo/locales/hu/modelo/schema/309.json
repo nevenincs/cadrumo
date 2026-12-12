@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.309.field.official_name": "Modelo 309. Hozzáadottérték-adó. Nem rendszeres bevallás-elszámolás.",
+"modelo.schema.309.field.title": "IVA. Nem rendszeres bevallás-elszámolás"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "e41858131ebc0e857fff4a1e199023550cfbddea8e6317ae307a9eeae3eed465"
+}

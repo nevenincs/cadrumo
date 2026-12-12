@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.296.field.official_name": "Modelo 296. A külföldi illetőségűek jövedelemadója. Állandó telephellyel nem rendelkező külföldi illetőségűek. Az adóelőleg-levonások és -befizetések éves bevallása.",
+"modelo.schema.296.field.title": "IRNR adóelőleg-levonások és -befizetések éves összesítője"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "27159bf7f2831c2645bf43111b4ce4270c64f30af4792c98b7e2f61e50ec7387"
+}

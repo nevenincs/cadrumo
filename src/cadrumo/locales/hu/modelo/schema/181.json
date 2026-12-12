@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.181.field.official_name": "Modelo 181. Hitelek és kölcsönök, valamint ingatlanokhoz kapcsolódó pénzügyi ügyletek adatszolgáltatási bevallása.",
+"modelo.schema.181.field.title": "Ingatlanokhoz kapcsolódó hitelek, kölcsönök és pénzügyi ügyletek (éves adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "9465272445d08957b50b5e314cbb78fc1844ec958441639e4db0d42ff01e375f"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.345.field.official_name": "Modelo 345. Adatszolgáltatási bevallás. Nyugdíjprogramok, nyugdíjpénztárak és alternatív rendszerek. A résztvevők, befizetések és munkáltatói hozzájárulások éves bevallása.",
+"modelo.schema.345.field.title": "Nyugdíjprogramok és -pénztárak, résztvevők, befizetések és munkáltatói hozzájárulások éves adatszolgáltatási bevallása"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "7e3d345936419213903fa8b04bcd9a9866b8911e6cabf8dbd0547a2b4784f41b"
+}

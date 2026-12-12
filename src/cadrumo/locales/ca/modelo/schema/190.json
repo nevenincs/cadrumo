@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.190.field.official_name": "Modelo 190. Declaració informativa. Retencions i ingressos a compte. Rendiments del treball i d'activitats econòmiques, premis i determinats guanys patrimonials i imputacions de rendes. Resum anual.",
+"modelo.schema.190.field.title": "Resum anual de retencions del treball i d'activitats"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "600a58e8d2c83802817ba31c348c18624c3ddef765c003e833bced1e072920ce"
+}

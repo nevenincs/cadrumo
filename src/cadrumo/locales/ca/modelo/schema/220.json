@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.220.field.official_name": "Modelo 220. Impost sobre Societats. Règim de consolidació fiscal. Declaració.",
+"modelo.schema.220.field.title": "IS autoliquidació anual règim de consolidació fiscal (grups)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "74781d79b38b967c44b3bf09e991d699c20be7f347804009268e749a515400e7"
+}

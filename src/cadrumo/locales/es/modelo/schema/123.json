@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.123.field.official_name": "Retenciones e ingresos a cuenta del IRPF, Impuesto sobre Sociedades e IRNR establecimientos permanentes. Determinados rendimientos del capital mobiliario o determinadas rentas.",
+"modelo.schema.123.field.title": "Retenciones sobre capital mobiliario"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "b1274c2c84c9389e5bd0cadbe09e81d9b413059a09ef839c84c73788f924fdb3"
+}

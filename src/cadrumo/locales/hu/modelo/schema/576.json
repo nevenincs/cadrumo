@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.576.field.official_name": "Modelo 576. Egyes közlekedési eszközök különadója. Önbevallás.",
+"modelo.schema.576.field.title": "IEDMT - önbevallás egyes közlekedési eszközök nyilvántartásba vétele után"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "2106de70e3837074be3b647c287e739483b6efe72c8f76f438d9e2a3d91527eb"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.182.field.official_name": "Modelo 182. Personal Income Tax, Non-Resident Income Tax and Corporate Income Tax. Informative return of donations, gifts and contributions received and disposals made.",
+"modelo.schema.182.field.title": "Donations, gifts and contributions received and disposals made (annual informative return)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "11f61338370bc904ce8ba40292fa11878b985adeda6b44be78535e8217bf2968"
+}

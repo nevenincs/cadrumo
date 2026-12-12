@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.347.field.official_name": "Modelo 347. Annual return of transactions with third parties.",
+"modelo.schema.347.field.title": "Transactions with third parties (annual informative return)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "068e2891952477b41e0ba59db177e6c118fdb3709b56fec0b3f24a2e1bd38457"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.100.field.official_name": "Modelo 100. Declaración del Impuesto sobre la Renta de las Personas Físicas.",
+"modelo.schema.100.field.title": "IRPF declaración anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "9176d8effb6ff3cbc5a5495a81a180bf19007de5c8f11ef29966745519f17643"
+}

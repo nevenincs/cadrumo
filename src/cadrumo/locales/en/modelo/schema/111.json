@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.111.field.official_name": "Personal Income Tax withholdings and payments on account. Employment and business income, prizes and certain capital gains and income attributions.",
+"modelo.schema.111.field.title": "IRPF withholdings and payments on account"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c259b617f20b9b79608f50761454183e4c0abb6aa02df6d484c2cbc6039b57a7"
+}

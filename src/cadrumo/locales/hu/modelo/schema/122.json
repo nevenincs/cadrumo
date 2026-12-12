@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.122.field.official_name": "Modelo 122. A magánszemélyek jövedelemadója. Nagycsaládos vagy eltartott fogyatékos személy után járó kedvezmények. A kedvezményre való jogosultság korrekciója a bevallás benyújtására nem kötelezett adózók esetében.",
+"modelo.schema.122.field.title": "IRPF nagycsaládos / fogyatékossági kedvezmény korrekciója"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "eb6e1cdd2fef3f99759e074b30a0a2418c353a2b5f5e1c9f397d2ae395366ff5"
+}

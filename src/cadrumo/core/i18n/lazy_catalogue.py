@@ -17,7 +17,13 @@ import yaml
 
 from ..external_constants import UTF_8_ENCODING
 from ..type_guards import is_object_mapping
-from .flattened_shard import STREAMED_SHARD_PARENT, read_flattened_shard, shard_has_companion
+from .flattened_shard import (
+    STREAMED_SHARD_PARENT,
+    is_indexed_streamed_key,
+    read_flattened_shard,
+    read_streamed_shard_index,
+    shard_has_companion,
+)
 from .routing import route_key_to_shard
 
 _LOGGER = logging.getLogger(__name__)
@@ -228,6 +234,7 @@ class LazyLocaleCatalogue(Mapping[str, str | None]):
         self.key_cache: dict[str, str | None] = {}
         self.loaded_shards: set[Path] = set()
         self._scanned_shards: set[Path] = set()
+        self._indexed_shards: set[Path] = set()
         self._all_shards_loaded: bool = False
 
         if self.shard_dir is None or not self.shard_dir.is_dir():
@@ -267,6 +274,19 @@ class LazyLocaleCatalogue(Mapping[str, str | None]):
                 rel_shard = yml_file.relative_to(self.shard_dir)
                 self._load_shard_file(rel_shard)
 
+    def _read_shard_index(self, rel_shard: Path, key: str) -> bool:
+        """Answer an indexed key off its shard's current index; ``False`` leaves it to the scan."""
+        if rel_shard.parent != STREAMED_SHARD_PARENT or not is_indexed_streamed_key(key):
+            return False
+        if rel_shard in self._indexed_shards or self.shard_dir is None:
+            return False
+        self._indexed_shards.add(rel_shard)
+        index = read_streamed_shard_index(self.shard_dir / rel_shard)
+        if index is None:
+            return False
+        self.key_cache.update(index)
+        return key in index
+
     def _scan_shard_file(self, rel_shard: Path, key: str) -> bool:
         # Streaming pays off only for a shard asked one key, which is how the
         # per-Modelo schema shards are read. Any other shard is read broadly, and
@@ -294,6 +314,8 @@ class LazyLocaleCatalogue(Mapping[str, str | None]):
         rel_shard = route_key_to_shard(key)
         # A loaded shard's keys are all in the cache already: a key still missing is not in it.
         if rel_shard in self.loaded_shards:
+            return
+        if self._read_shard_index(rel_shard, key):
             return
         if not self._scan_shard_file(rel_shard, key):
             self._load_shard_file(rel_shard)

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.200.field.official_name": "Impost sobre Societats. Impost sobre la Renda de no Residents (establiments permanents i entitats en règim d'atribució de rendes constituïdes a l'estranger amb presència en territori espanyol). Declaració-liquidació.",
+"modelo.schema.200.field.title": "IS autoliquidació anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "27dde6b9887ba5aa7f7c311d78260029c51f547e05a663a3c336ee122c6a72af"
+}

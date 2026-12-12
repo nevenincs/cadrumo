@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.390.field.official_name": "Modelo 390. A hozzáadottérték-adó éves összesítő bevallása.",
+"modelo.schema.390.field.title": "IVA. Éves összesítő bevallás"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "3c0a89d862d014e7fb9cbec51382b4b0a1dc1fc11ea7d687b6b7a6b279de4a23"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.210.field.official_name": "Modelo 210. A külföldi illetőségűek jövedelemadója. Állandó telephellyel nem rendelkező külföldi illetőségűek. Önbevallás.",
+"modelo.schema.210.field.title": "IRNR önbevallás állandó telephellyel nem rendelkező külföldi illetőségűek számára"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "a22dfc40078d1f8267afc94a385870f8d691309b3202d3b07ca0291eb6e47357"
+}

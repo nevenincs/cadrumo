@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.111.field.official_name": "Retencions i ingressos a compte de l'IRPF. Rendiments del treball i d'activitats econòmiques, premis i determinats guanys patrimonials i imputacions de renda.",
+"modelo.schema.111.field.title": "IRPF retencions i ingressos a compte"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "575ac44ab26969aa88a17d2d2b1bfedb0722b3418b650008ad8850e04d078b0c"
+}

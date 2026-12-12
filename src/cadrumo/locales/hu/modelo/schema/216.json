@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.216.field.official_name": "Modelo 216. A külföldi illetőségűek jövedelemadója. Állandó telephely közbenjárása nélkül elért jövedelmek. Adóelőleg-levonások és -befizetések. Bevallás és befizetési dokumentum.",
+"modelo.schema.216.field.title": "IRNR adóelőleg-levonások és -befizetések"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1a9fee3bf5bdfaf8eea13c317bac5df9fe8aca10859be197181dde1d930d69fd"
+}

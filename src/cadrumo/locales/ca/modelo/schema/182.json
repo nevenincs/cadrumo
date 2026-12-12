@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.182.field.official_name": "Modelo 182. Impost sobre la Renda de les Persones Físiques, Impost sobre la Renda de no Residents i Impost sobre Societats. Declaració informativa de donatius, donacions i aportacions rebudes i disposicions realitzades.",
+"modelo.schema.182.field.title": "Donatius, donacions i aportacions rebudes i disposicions realitzades (informativa anual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "b32ff599271cffbb60ad2544fcfc1844f9839a23ec11ceb11b667f666a855269"
+}

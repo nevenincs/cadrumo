@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.184.field.official_name": "Modelo 184. A jövedelem-hozzárendelési rendszerbe tartozó szervezetek éves adatszolgáltatási bevallása.",
+"modelo.schema.184.field.title": "Jövedelem-hozzárendelési rendszerbe tartozó szervezetek (éves adatszolgáltatás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c81eb05c6ce8fd71f001efeeac102c6cd09f9af28493242668b53c08b634c662"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.604.field.official_name": "Modelo 604. Impuesto sobre las Transacciones Financieras. Autoliquidación.",
+"modelo.schema.604.field.title": "Impuesto sobre las Transacciones Financieras - autoliquidación"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "d06995bc14ead08304dcf115e130f739dfc751aff41879780484759c29212d1c"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.123.field.official_name": "Retencions i ingressos a compte de l'IRPF, l'Impost sobre Societats i l'IRNR d'establiments permanents. Determinats rendiments del capital mobiliari o determinades rendes.",
+"modelo.schema.123.field.title": "Retencions sobre capital mobiliari"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "2e5f076350cfc6de867e7c7c49adca07d7877375762a2b563d2421b414835b6e"
+}

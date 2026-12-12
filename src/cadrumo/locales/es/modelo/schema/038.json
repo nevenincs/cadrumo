@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.038.field.official_name": "Modelo 038. Relación de operaciones realizadas por entidades inscritas en registros públicos. Declaración informativa.",
+"modelo.schema.038.field.title": "Operaciones de entidades inscritas en registros públicos (informativa mensual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "caec9782f432015487de9447f9532700aff8fec8e97a08673a4fc8154bc19c1e"
+}

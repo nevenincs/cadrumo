@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.038.field.official_name": "Modelo 038. Relació d'operacions realitzades per entitats inscrites en registres públics. Declaració informativa.",
+"modelo.schema.038.field.title": "Operacions d'entitats inscrites en registres públics (informativa mensual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "c6cca331f560281f87af113aee5ddc65ee16dea4cd4c457c27fe2e0695bcc664"
+}

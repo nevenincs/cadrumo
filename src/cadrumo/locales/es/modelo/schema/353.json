@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.353.field.official_name": "Modelo 353. Impuesto sobre el Valor Añadido. Grupo de entidades. Modelo agregado. Autoliquidación mensual.",
+"modelo.schema.353.field.title": "IVA. Grupo de entidades. Modelo agregado. Autoliquidación mensual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "6cd6990769e5b317451b83988824995a3b5d8d5b83336fac72681bcba53d05a4"
+}

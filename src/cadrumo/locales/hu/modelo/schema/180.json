@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.180.field.official_name": "Modelo 180. Adatszolgáltatási bevallás. Adóelőleg-levonások és -befizetések. Városi ingatlanok bérbeadásából származó jövedelmek. Éves összesítő.",
+"modelo.schema.180.field.title": "Városi ingatlanok bérbeadására vonatkozó adóelőleg-levonások éves összesítője"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "4cb64859e56c73ce2fc7f5e51b36f3767f5fa1e5a484eca49ac0475bb247af6a"
+}

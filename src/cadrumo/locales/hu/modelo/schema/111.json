@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.111.field.official_name": "Az IRPF adóelőleg-levonásai és -befizetései. Munkaviszonyból és gazdasági tevékenységből származó jövedelmek, nyeremények, valamint egyes vagyoni nyereségek és jövedelem-hozzárendelések.",
+"modelo.schema.111.field.title": "IRPF adóelőleg-levonások és -befizetések"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "ded620a030c7ac204554ae286da73b90d51b95d7eedf44b0f7f9b06b1c24a13b"
+}

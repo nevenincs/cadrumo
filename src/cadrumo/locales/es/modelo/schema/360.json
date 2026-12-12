@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.360.field.official_name": "Modelo 360. Solicitud de devolución del Impuesto sobre el Valor Añadido soportado por empresarios o profesionales establecidos en el territorio de aplicación del Impuesto, correspondientes a operaciones efectuadas en la Comunidad con excepción de las realizadas en dicho territorio.",
+"modelo.schema.360.field.title": "IVA. Solicitud de devolución del IVA soportado en otros Estados miembros (8ª Directiva)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "fb6d13f29348d75f79d60b730b98c74d37414bd5228e651fd987cbf910993c24"
+}

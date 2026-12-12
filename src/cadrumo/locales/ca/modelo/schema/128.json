@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.128.field.official_name": "Modelo 128. Retencions i ingressos a compte. Rendes o rendiments del capital mobiliari procedents d'operacions de capitalització i de contractes d'assegurança de vida o invalidesa.",
+"modelo.schema.128.field.title": "Retencions i ingressos a compte - rendes de capital mobiliari d'operacions de capitalització i contractes d'assegurança"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "3de8490e6e7235a529d4424195f59f56eb723a9381ee1e12399492ba0758d127"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.720.field.official_name": "Modelo 720. Declaración informativa sobre bienes y derechos situados en el extranjero.",
+"modelo.schema.720.field.title": "Bienes y derechos en el extranjero (informativa anual)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "ec80f6a84df4f6a590204e70a580b3f936a15e26dc1fa46640eaa525c7d06405"
+}

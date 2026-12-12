@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.115.field.official_name": "Retencions i ingressos a compte. Rendes o rendiments procedents de l'arrendament o subarrendament d'immobles urbans.",
+"modelo.schema.115.field.title": "IRPF retencions sobre arrendaments urbans"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "2e122cf5ef8b918b992b25dc282e4336f922be5669eb2f176c06c4c8e5ed364c"
+}

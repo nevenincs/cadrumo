@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.840.field.official_name": "Modelo 840. A gazdasági tevékenységek adójának bevallása (bejelentkezés, adatmódosítás, kijelentkezés).",
+"modelo.schema.840.field.title": "Gazdasági tevékenységek adója (nyilvántartásba-vételi bevallás)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "8547e44d0df0b2bcfff84d673f1024aa761b7e3d7d38c19b84586eb39aa335fc"
+}

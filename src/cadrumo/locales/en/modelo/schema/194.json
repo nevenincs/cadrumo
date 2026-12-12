@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.194.field.official_name": "Modelo 194. Personal Income Tax, Corporate Income Tax and Non-Resident Income Tax (permanent establishments). Withholdings and payments on account on income from movable capital and income arising from the transfer, amortisation, redemption, exchange or conversion of any type of asset representing the raising and use of third-party capital. Annual summary.",
+"modelo.schema.194.field.title": "Withholdings on income from movable capital and asset transfers - annual summary"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "aba867727b4cf368ed84a1f1525477f2f46a1654cd907548cfcf20fb3908a008"
+}

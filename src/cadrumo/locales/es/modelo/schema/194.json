@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.194.field.official_name": "Modelo 194. Impuesto sobre la Renta de las Personas Físicas, Impuesto sobre Sociedades e Impuesto sobre la Renta de no Residentes (establecimientos permanentes). Retenciones e ingresos a cuenta sobre rendimientos del capital mobiliario y rentas derivadas de la transmisión, amortización, reembolso, canje o conversión de cualquier clase de activos representativos de la captación y utilización de capitales ajenos. Resumen anual.",
+"modelo.schema.194.field.title": "Retenciones capital mobiliario y transmisión de activos - resumen anual"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "5a3ff7ac70b39f45969d6b4b0a3b9b22bce75f97566d1c30c97b81d215945231"
+}

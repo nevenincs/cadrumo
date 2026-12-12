@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.130.field.official_name": "Impost sobre la Renda de les Persones Físiques. Activitats econòmiques en estimació directa. Pagament fraccionat.",
+"modelo.schema.130.field.title": "IRPF pagament fraccionat estimació directa"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "ee23c10c98f7d8d0eed8328002247bc6b7abb6238acca446d388a4df780e3876"
+}

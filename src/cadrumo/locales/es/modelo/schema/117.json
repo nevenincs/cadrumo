@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.117.field.official_name": "Modelo 117. Retenciones e ingresos a cuenta. Rentas o ganancias patrimoniales obtenidas como consecuencia de las transmisiones o reembolsos de acciones y participaciones de instituciones de inversión colectiva.",
+"modelo.schema.117.field.title": "Retenciones e ingresos a cuenta - rentas o ganancias por transmisión o reembolso de acciones y participaciones de IIC"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "d84676c3e923740f3a730692b55d270f76bddc173cdce0c7e4abdef51184ba90"
+}

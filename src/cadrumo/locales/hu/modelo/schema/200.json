@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.200.field.official_name": "Társasági adó. A külföldi illetőségűek jövedelemadója (állandó telephelyek, valamint külföldön alapított, spanyol területen jelenléttel rendelkező, jövedelem-hozzárendelési rendszerbe tartozó szervezetek). Bevallás-elszámolás.",
+"modelo.schema.200.field.title": "IS éves önbevallás"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "1b497cc149d8cb0f92aa0a4da0c91d28b7dbb632da3f2cde470a7d662e915913"
+}

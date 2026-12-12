@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.190.field.official_name": "Modelo 190. Declaración Informativa. Retenciones e ingresos a cuenta. Rendimientos del trabajo y de actividades económicas, premios y determinadas ganancias patrimoniales e imputaciones de rentas. Resumen anual.",
+"modelo.schema.190.field.title": "Resumen anual de retenciones del trabajo y actividades"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "91360c5d32ba75aebeb168e65790699b7c7cb4c46030f400e209581f0e61e046"
+}

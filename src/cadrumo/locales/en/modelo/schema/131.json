@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.131.field.official_name": "Modelo 131. Personal Income Tax. Entrepreneurs and professionals under objective assessment. Instalment payment.",
+"modelo.schema.131.field.title": "IRPF instalment payment, objective assessment"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "4784dcd89964ca08d583024c5f667ac3ceca439efa60b1fdf8a20097ed639e5e"
+}

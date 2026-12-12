@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.309.field.official_name": "Modelo 309. Impost sobre el Valor Afegit. Declaració-liquidació no periòdica.",
+"modelo.schema.309.field.title": "IVA. Declaració-liquidació no periòdica"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "6e294f28d96f63f7c714fb97f2471ac99516d537393a5a36a5b3f848de5177fd"
+}

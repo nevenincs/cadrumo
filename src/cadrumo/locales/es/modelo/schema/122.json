@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.122.field.official_name": "Modelo 122. Impuesto sobre la Renta de las Personas Físicas. Deducciones por familia numerosa o por personas con discapacidad a cargo. Regularización del derecho a la deducción por contribuyentes no obligados a presentar declaración.",
+"modelo.schema.122.field.title": "IRPF regularización de la deducción por familia numerosa / discapacidad"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "04fcf96b82ccbc7f0545f14c65dbc634d9fd49aa668f1505686042fced70519e"
+}

@@ -1,0 +1,8 @@
+{
+"entries": {
+"modelo.schema.840.field.official_name": "Modelo 840. Declaración del Impuesto sobre Actividades Económicas (alta, variación, baja).",
+"modelo.schema.840.field.title": "Impuesto sobre Actividades Económicas (declaración censal)"
+},
+"format": "cadrumo-locale-shard-index-v1",
+"source_sha256": "348c89de86951983f6f885f206235be57f03cd0b2566d9ed28c1651cf61c5d47"
+}
