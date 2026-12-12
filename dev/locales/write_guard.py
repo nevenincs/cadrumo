@@ -50,6 +50,7 @@ from cadrumo.core.pid_liveness import pid_is_alive
 from cadrumo.core.windows_contention import is_windows_contention
 
 from .errors import LocaleError, LocaleWriteConflictError
+from .flattened_companions import is_companion_shard, write_flattened_companion
 
 _log = get_logger(__name__)
 
@@ -147,6 +148,8 @@ class CatalogueWriteGuard:
             )
         _replace_catalogue(path, text)
         self._observed[key] = sha256_hex(text.encode(UTF_8_ENCODING))
+        if is_companion_shard(path):
+            write_flattened_companion(path)
 
 
 def _replace_catalogue(path: Path, text: str) -> None:

@@ -28,6 +28,7 @@ _CATALOGUE_WRITERS = (
     _PACKAGE / "casilla_authoring_verification.py",
     _PACKAGE / "casilla_catalogue_install.py",
     _PACKAGE / "write_guard.py",
+    _PACKAGE / "flattened_companions.py",
     _PACKAGE / "modelo_casilla_catalogue.py",
 )
 """Every module that persists catalogue content. The guard performs the write;

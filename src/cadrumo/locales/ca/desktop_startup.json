@@ -1,0 +1,17 @@
+{
+"entries": {
+"desktop.startup.environment": "Preparant els fitxers i la configuració…",
+"desktop.startup.environment_step": "Preparar l’aplicació",
+"desktop.startup.failed": "No s’ha pogut iniciar Cadrumo",
+"desktop.startup.failure": "No s'ha pogut completar l'inici.",
+"desktop.startup.interrupted": "S'ha interromput l'inici.",
+"desktop.startup.progress": "Progrés de l’inici",
+"desktop.startup.runtime": "Iniciant i comprovant el servei local…",
+"desktop.startup.runtime_step": "Iniciar el servei local",
+"desktop.startup.starting": "Iniciant Cadrumo…",
+"desktop.startup.workspace": "Obrint l’espai de treball…",
+"desktop.startup.workspace_step": "Obrir l’espai de treball"
+},
+"format": "cadrumo-locale-shard-v1",
+"source_sha256": "0e547f1f889ac4778794bd4142e75856f1fc6c2ca5687ace3de9cf2c8d66eabf"
+}

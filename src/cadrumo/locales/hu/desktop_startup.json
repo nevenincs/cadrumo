@@ -1,0 +1,17 @@
+{
+"entries": {
+"desktop.startup.environment": "Alkalmazásfájlok és beállítások előkészítése…",
+"desktop.startup.environment_step": "Alkalmazás előkészítése",
+"desktop.startup.failed": "A Cadrumo nem indult el",
+"desktop.startup.failure": "Az indítást nem sikerült befejezni.",
+"desktop.startup.interrupted": "Az indítás megszakadt.",
+"desktop.startup.progress": "Indítási folyamat",
+"desktop.startup.runtime": "Helyi szolgáltatás indítása és ellenőrzése…",
+"desktop.startup.runtime_step": "Helyi szolgáltatás indítása",
+"desktop.startup.starting": "A Cadrumo indítása…",
+"desktop.startup.workspace": "Munkaterület megnyitása…",
+"desktop.startup.workspace_step": "Munkaterület megnyitása"
+},
+"format": "cadrumo-locale-shard-v1",
+"source_sha256": "aeaef076ed2602dbeb096ccdee9b70abc46fde652c8a2b3db349f4155d811cb4"
+}

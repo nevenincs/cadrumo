@@ -11,6 +11,7 @@ import typer
 from cadrumo.core.external_constants import UTF_8_ENCODING, OutputLanguage
 
 from .errors import LocaleError
+from .flattened_companions import regenerate_flattened_companions, stale_flattened_companions
 from .locale_audit import LocaleAuditResult, LocaleFileAudit, LocalePlaceholderMismatch
 from .locale_tree import flatten_raw_locale_leaves
 from .manager import LocaleManager
@@ -276,6 +277,25 @@ def _echo_catalogue_status(record: CatalogueStatusRecord) -> None:
         f"absent={record.absent} extra={record.extra} "
         f"namespace_exempted={record.namespace_exempted}",
     )
+
+
+@app.command("flatten")
+def flatten(
+    check: Annotated[
+        bool,
+        typer.Option("--check", help="Exit 1 when a shard's flattened companion is missing or stale; write nothing."),
+    ] = False,
+) -> None:
+    """Regenerate the flattened JSON companion the runtime reads instead of each broadly read shard."""
+    if check:
+        stale = stale_flattened_companions()
+        for shard in stale:
+            typer.echo(f"stale flattened companion: {shard.relative_to(LOCALES_DIR).as_posix()}")
+        if stale:
+            raise typer.Exit(code=1)
+        return
+    changed = regenerate_flattened_companions()
+    typer.echo(f"flattened companions regenerated: {len(changed)} changed")
 
 
 @app.command("scaffold")

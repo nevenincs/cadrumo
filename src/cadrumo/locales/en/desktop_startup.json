@@ -1,0 +1,17 @@
+{
+"entries": {
+"desktop.startup.environment": "Preparing application files and settings…",
+"desktop.startup.environment_step": "Prepare application",
+"desktop.startup.failed": "Cadrumo could not start",
+"desktop.startup.failure": "The application could not finish starting.",
+"desktop.startup.interrupted": "Startup was interrupted.",
+"desktop.startup.progress": "Startup progress",
+"desktop.startup.runtime": "Starting and checking the local runtime…",
+"desktop.startup.runtime_step": "Start local runtime",
+"desktop.startup.starting": "Starting Cadrumo…",
+"desktop.startup.workspace": "Opening your workspace…",
+"desktop.startup.workspace_step": "Open workspace"
+},
+"format": "cadrumo-locale-shard-v1",
+"source_sha256": "ea4fcad9dce6d210cc5ae749ad368c1ffcc55fb16fbf140c561fdf95fce95f8f"
+}

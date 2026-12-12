@@ -1,0 +1,17 @@
+{
+"entries": {
+"desktop.startup.environment": "Preparando los archivos y la configuración…",
+"desktop.startup.environment_step": "Preparar la aplicación",
+"desktop.startup.failed": "No se ha podido iniciar Cadrumo",
+"desktop.startup.failure": "No se ha podido completar el inicio.",
+"desktop.startup.interrupted": "Se ha interrumpido el inicio.",
+"desktop.startup.progress": "Progreso de inicio",
+"desktop.startup.runtime": "Iniciando y comprobando el servicio local…",
+"desktop.startup.runtime_step": "Iniciar el servicio local",
+"desktop.startup.starting": "Iniciando Cadrumo…",
+"desktop.startup.workspace": "Abriendo el espacio de trabajo…",
+"desktop.startup.workspace_step": "Abrir el espacio de trabajo"
+},
+"format": "cadrumo-locale-shard-v1",
+"source_sha256": "e5c56854c9418ded8601e2795fe139d17637c45e8eba571c20e79df77aeb2678"
+}
