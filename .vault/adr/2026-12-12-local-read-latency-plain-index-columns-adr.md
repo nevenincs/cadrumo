@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:d7639344963f4055645015b9bc24fb077faa612c01abca8f4047ec596ad22dbc'
+body_hash: 'sha256:252713a6100df92a77c12b0a7bfa05b0cc3fc487148d3f64b94cafceed74a101'
 related:
   - "[[2026-12-12-local-read-latency-adr]]"
   - "[[2026-07-05-ledger-latency-budget-adr]]"
@@ -82,3 +82,10 @@ Accepted 2026-12-12 by the operator, verbatim: "ledger status at 3k movements at
 - **Money totals stay encrypted.** The rejected option "Persist encrypted count projections" still holds for counts: counts come from SQL over the index. Money totals and per-row filing fingerprints, which may never enter the plaintext index, are kept in one encrypted aggregate object per period under the profile DEK, written in the same transaction as each row; that object is a custody record, not a cache, as `2026-12-12-local-read-latency-adr` (amendment 2026-12-12) records.
 - Tax calculation reads neither classification nor readiness from the index; aggregation and filing still decode and classify the records they use.
 - A reader of the profile's files without the key also learns each row's readiness outcome.
+
+## Amendment 2026-12-12: no invoice index columns for the calendar's payer facts
+
+Authorized 2026-12-12 by the coordinator applying the operator's rulings of that day ("PLAIN INDEX COLUMNS. index numbers are not sensitive information"; "Encrypted totals"); the operator may overrule it.
+
+- No plain invoice columns; one encrypted per-year resolver answer. The calendar's invoice-derived payer facts add no invoice index column and read the encrypted resolver answers `2026-12-12-local-read-latency-adr` (amendment "stored payer-fact answers for the calendar") records. The invoice index keeps its ids and issue dates only.
+- Should a later read need invoice enumerations in the clear (a role, a form code, a rectificativa flag, a period), they fall under this record's ruling as low-information enumerations, never amounts, numbers, names or tax ids, and need their own further decision.

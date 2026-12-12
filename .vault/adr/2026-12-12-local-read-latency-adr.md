@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:29f5756c84023850a09207f7931a4b75c290f7d32e8482a5f06b01987b6ef126'
+body_hash: 'sha256:75b50f477bb6fe9dab1f3104a5e2cdfc4a8470dea3679c63252c15b11ad9a103'
 related:
   - "[[2026-07-05-ledger-latency-budget-adr]]"
   - "[[2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr]]"
@@ -84,3 +84,12 @@ Accepted 2026-12-12 by the operator, who chose "Encrypted totals" and also said,
 - Ledger status and summary are held to this record's requirement; the measured 1.2 s at about 3,000 movements is a defect.
 
 Amended wording in prior records, each pointing here: `2026-12-12-local-read-latency-plain-index-columns-adr` (readiness outcome columns; the rejected encrypted count projection), `2026-07-05-ledger-latency-budget-adr`, `2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr` (stored formats), `2026-08-22-secure-storage-performance-hardening-adr` (rejected cache, manifest and warm-up), `2026-06-02-modelo-filing-ledger-snapshot-adr` (current row fingerprints), `2026-11-21-ledger-invoice-lifecycle-link-removal-adr` and `2026-12-01-ledger-evidence-enforcement-invoice-waiver-adr` (readiness derived at write).
+
+## Amendment 2026-12-12: stored payer-fact answers for the calendar
+
+Authorized 2026-12-12 by the coordinator as an application of the operator's two rulings of that day, not a new principle; the operator may overrule it. The rulings, verbatim: "PLAIN INDEX COLUMNS. index numbers are not sensitive information" and "Encrypted totals", with the requirement that "a summary should be instant".
+
+- **No plain invoice columns; one encrypted resolver answer per filing year.** What the calendar needs from the invoices is each ledger-sourced payer fact's answer for a filing year: the source modelo's declared-record count, whether its resolution raised a diagnostic, whether it observed any operation, or that it refused the profile. That answer is computed by the source modelo's own resolver over the whole invoice catalogue, the same one the declaration is built from, and kept for every supported filing year in one encrypted object per profile under the profile DEK. No invoice field is copied into a plaintext index, and no second summation path exists: a per-counterparty or per-clave aggregate would re-implement the Modelo 347 grouping, special claves, rectificativa netting and exclusions outside the canonical resolver.
+- **Keyed by what it was computed from.** The object records the authority's logical generation, a digest of the profile record and the invoice store's revision the catalogue was read at. A read uses it only while all three are current; otherwise it resolves the invoices live, logs why, and asks for a refresh. Every invoice write moves the revision in its own transaction, so answers stored before or during a write can never be read as current.
+- **Recomputed once per write operation, off the write path.** The answers are recomputed after any operation that wrote has settled and its result was released, and when a read finds them not current (a profile edit, a store adoption, another generation). The recompute yields to the requests being served, runs one at a time, and runs once more if a write arrives meanwhile. It covers every supported filing year, because a year's resolution also reads invoices of other years (the invoices its rectificativas name, the previous December's received invoices); the one catalogue decode dominates its cost either way. Invoice writes keep their latency; a bulk import computes once.
+- The object is a custody record of the kind the first amendment allows, not a cache: it is encrypted and authenticated like every secure object, rebuildable from the invoices, which stay authoritative, and never served for a state it was not computed from.
