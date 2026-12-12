@@ -12,11 +12,12 @@ related:
   - "[[2026-08-04-profile-derived-selectors-adr]]"
   - "[[2026-08-08-profile-requirement-grounding-adr]]"
   - '[[2026-10-24-registry-authority-artifact-boundary-snapshot-publication-proof-adr]]'
+  - '[[2026-12-12-local-read-latency-adr]]'
 supersedes:
   - '2026-09-10-registry-authority-artifact-boundary-adr'
-modified: '2026-11-12'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:8fd32b22838f9d3410d2cae5e7e0477b4b53c767ae820f14338392170e726255'
+body_hash: 'sha256:df2de5ba3fe69fd74efa1ccf79fac043a45f74c6098d2fe6715af44d79c35a87'
 ---
 # `registry-authority-artifact-boundary` adr: indexed authority and complete source enrollment | (**status:** `accepted`)
 
@@ -155,3 +156,16 @@ The proof tables change the published schema, so the store format advances to `c
 Accepted 2026-11-12 by the coordinator, from the proposal `2026-11-12-registry-authority-artifact-boundary-indexed-storage-v6-amendment-adr`, together with the dateless-proof amendment of `2026-10-24-registry-authority-artifact-boundary-snapshot-publication-proof-adr`, which owns the decision. This amendment records only its effect on storage and admission, and replaces the format statements of the 2026-10-24 amendment above.
 
 No snapshot cross-check reads the run date, so publication records no fact-date window: the proof contract table holds the validator digest only. The layout change advances the store format to `cadrumo-authority-sqlite-v6`. Runtime admits v6 and the preceding `cadrumo-authority-sqlite-v5`; a v5 database is read without its proofs, so every request takes full snapshot validation until republication. v4 and older formats are refused with the registered format error, whose words name republication. Publication writes only v6. The descriptor format and the logical generation digest are unchanged; the physical digest changes because the proof tables change.
+
+## Amendment 2026-12-12: published per-generation derived tables and store format v7
+
+Accepted under the operator's 2026-12-12 requirement that every desktop read of local data completes under 0.5 s uncached (`2026-12-12-local-read-latency-adr`); this change implements it. The capture scope has landed (commit `a651c3cffb`); the profile grounding tables are pending in the runtime lane as store format v8.
+
+Some reads asked questions whose answers depend only on the published registry, and re-derived them on every read by hydrating hundreds of components: the AEAT sync status and the profile grounding bindings. Decision: the publication step derives these answers once, through the same runtime reader it uses for the snapshot proofs, and writes them into the database as generated derived tables beside the proofs. Runtime reads them in O(1) by key. Derived tables are public registry facts, never profile data.
+
+- **Capture scope, v7.** The `capture_scope` tables hold the modelos a filed-declaration read can take per supported year, the years a Borrador 100 import can read, and the previous-filing source reads per modelo, year and period. They carry the source-closure digest of the code that derived them, which the physical digest covers. The store format advances to `cadrumo-authority-sqlite-v7`. Runtime admits v7, v6 without a capture scope, and v5 without proofs; a v7 database with scope rows but no scope contract is refused. Publication writes only v7.
+- **Currency.** The derivation closure is a product-code input to currency, alongside the legal inputs of the 2026-09-30 amendment: when the recorded closure digest no longer matches the deriving code, the currency check reports `DERIVATIONS_STALE` and republication restores the tables. The logical generation stays the legal-input digest; a derivation change alone does not make a new generation, and a runtime whose deriving code differs from the recorded digest does not rely on the tables.
+- **Profile grounding, v8 (pending).** The runtime lane will publish the profile grounding bindings as further derived tables under store format v8, by a further amendment to this record when it lands.
+- **Fallback.** A database of an older admitted format, or a table whose digest does not match the running code, is served by in-process derivation memoised per logical generation (never per physical digest), for admitted SQLite readers only, inside a load scope that retains no components so the derivation does not evict other reads' working set. The fallback serves only older authority formats and mismatched code; it is not a second publication path.
+
+Every other ruling of this record stands.

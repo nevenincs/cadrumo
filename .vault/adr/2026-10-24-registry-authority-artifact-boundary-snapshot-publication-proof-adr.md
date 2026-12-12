@@ -3,14 +3,15 @@ tags:
   - '#adr'
   - '#registry-authority-artifact-boundary'
 date: '2026-10-24'
-modified: '2026-11-12'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:46744e1721ddcdba4aad51781586ede0e8e5f26bffa82315dc0076ea7e4cdb32'
+body_hash: 'sha256:0dca4dd1521c1302c81c8b711d17a85e718ab209fe196acc79a1531a24e89930'
 related:
   - "[[2026-10-24-registry-authority-artifact-boundary-snapshot-publication-proof-reference]]"
   - "[[2026-09-14-registry-authority-artifact-boundary-indexed-storage-adr]]"
   - "[[2026-07-17-mcp-call-latency-adr]]"
   - '[[2026-06-10-period-revision-resolution-adr]]'
+  - '[[2026-12-12-local-read-latency-adr]]'
 ---
 # `registry-authority-artifact-boundary` adr: `snapshot cross-checks proven at publication` | (**status:** `accepted`)
 
@@ -87,3 +88,12 @@ For the common request shape the checks are pure over generation content and val
 - Behavior changes: a cell that fails at or below its declared grade now blocks publication instead of failing at request time. A runtime proof hit no longer depends on the ambient governed-fact scope. Any edit to a module in the validator closure turns proofs off until republication.
 - Reconsider if the memo makes first-build cost immaterial for the product's real process topology, if growth in the selector set makes the sweep material to publication time, or if a check gains a runtime input that the proof cannot represent. In that last case the check stays at runtime.
 - Related wording elsewhere: the proposed `2026-08-14-registry-temporal-coverage-authority-grade-coverage-adr` describes gates that execute "on every load and every snapshot request". If that record is accepted, it should read "on every snapshot request, or through a publication proof under the snapshot-publication-proof decision".
+
+## Amendment 2026-12-12: derived tables join the proofs, store format v7
+
+Accepted under the operator's 2026-12-12 requirement that every desktop read of local data completes under 0.5 s uncached (`2026-12-12-local-read-latency-adr`); the storage effect is recorded in the 2026-12-12 amendment of `2026-09-14-registry-authority-artifact-boundary-indexed-storage-adr`.
+
+- **Format.** The Constraints clause on proof tables and format advance now reads: the store format is `cadrumo-authority-sqlite-v7`; the proof sweep also derives the published capture scope through the same reader, and both join the database before its physical digest is taken. v6 is admitted without a capture scope and v5 without proofs. The profile grounding tables are pending as v8.
+- **Automatic closure digest (ruling 4).** The same automatic closure rule extends to derived tables: publication records the import closure of the code that derived them, and runtime re-hashes the recorded modules and relies on the tables only on a match. That derivation closure is a product-code input to the currency check, which reports `DERIVATIONS_STALE` when it moved; like the validator digest, it identifies code, not law, so the logical generation stays the legal-input digest.
+
+Every other ruling of this record stands.

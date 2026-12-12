@@ -3,15 +3,16 @@ tags:
   - '#adr'
   - '#desktop-shell-capabilities'
 date: '2026-10-06'
-modified: '2026-12-02'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:df37b58e51ae5076fa685e8b3523ee96a518c27fb2d7fe07fe2b2e453a785280'
+body_hash: 'sha256:a966d787a9bcf2f6606c6b5019a16e47e75ed14d0cb2e99dcb33e0f6ca68b99a'
 related:
   - "[[2026-10-06-desktop-shell-capabilities-research]]"
   - "[[2026-10-04-desktop-shell-adr]]"
   - "[[2026-10-04-application-sign-in-adr]]"
   - "[[2026-06-04-calendar-live-filing-integration-adr]]"
   - "[[2026-06-05-calendar-filing-semantics-adr]]"
+  - '[[2026-12-12-local-read-latency-adr]]'
 ---
 
 # `desktop-shell-capabilities` adr: `The desktop shell may show named read-only views of the signed-in profile` | (**status:** `accepted`)
@@ -89,3 +90,12 @@ Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the 
 
 - The register's `installation` element, left without a surface by the 2026-11-20 amendment, gains one: the Settings, Instalación screen of `2026-10-04-desktop-shell-adr` (amendment 2026-12-02).
 - The window never links to the TUI. "Keep the ruling; link to the TUI only" stays a rejected option, and no rail button or link opens the TUI.
+
+### Amendment 2026-12-12: Home through `workbench.home`, and reads that do not wait for one another
+
+Accepted under the operator's 2026-12-12 requirement that every desktop read of local data completes under 0.5 s uncached (`2026-12-12-local-read-latency-adr`); these changes implement it.
+
+- **Home.** The Home view no longer submits `workbench.generation`. It submits `workbench.home`, a registered no-effect read beside the generation with the same human-only, owner-released policy, which captures only what Home renders (account session, declarations, calendar, ledger counts and readiness) and serves the same Home projection. The host checks that the answer names the signed-in profile and passes on only its Home state, as before. This replaces the Home bullet of the 2026-11-20 amendment.
+- **Reads are not serialized.** The view commands are no longer serialized with one another or with the profile read. A read takes the profile host's lock only while it is submitted and follows its settlement outside it, so no view waits for another view's read. A mutation still holds the lock until it settles, so a read never overtakes a mutation in flight. A no-effect read not settled within the relay's limit is cancelled where its runtime can cancel it; a mutation past its limit stays unknown and nothing more is sent for it. Where the Implementation section says the view commands are "serialized with the profile read on the same relay", read: carried on the same relay, with reads unserialized as stated here.
+
+Every other ruling of this record stands.

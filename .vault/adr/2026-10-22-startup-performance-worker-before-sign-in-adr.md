@@ -3,12 +3,13 @@ tags:
   - '#adr'
   - '#startup-performance'
 date: '2026-10-22'
-modified: '2026-10-28'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:3082bf8da53539a09e449bdb0d6d71fd68f77c67db3ce7f2528f92ad84aa0171'
+body_hash: 'sha256:8c05c0909145ba0fb919e26d65be7375025a72ef64fe4d9289988a77a469525e'
 related:
   - "[[2026-10-22-startup-performance-request-path-audit]]"
   - "[[2026-10-16-idle-churn-adr]]"
+  - '[[2026-12-12-local-read-latency-adr]]'
 ---
 
 # `startup-performance` adr: `A watched profile's worker starts before its sign-in` | (**status:** `accepted`)
@@ -56,3 +57,12 @@ Accepted 2026-10-22 under the operator's instruction in this session: "fix the r
 ## Amendment 2026-10-28: signal-joined construction and dispatcher readiness
 
 Accepted under the user's explicit signal/slot-driven first-login ruling in2026-10-28-debug-startup-reliability-adr. The earlier bounded wait on a worker under construction is a signal-joined exact construction result with a shared last-resort timeout, not a60-second normal refusal. A key-free ready result is emitted only after authenticated channels and dispatchers are installed. Concurrent callers join that generation, and child exit, owner stop or cancellation wakes them. Prestarting grants no credential or authority; candidate proof and exact-profile admission remain mandatory.
+
+## Amendment 2026-12-12: no grounding walk at sign-in, and a short GIL switch interval
+
+Accepted under the operator's 2026-12-12 requirement that every desktop read of local data completes under 0.5 s uncached (`2026-12-12-local-read-latency-adr`); these changes implement it.
+
+- **No grounding walk.** A person's admission no longer builds the profile grounding index ahead of use: it decoded every published revision, several CPU-seconds and up to a minute of wall time in the live app, beside the person's first reads, which do not need it. Admission still composes the registry ahead and freezes the warm heap after that composition; the grounding index is built by the first read that asks for it. Unrequested background work at sign-in stays excluded, as `2026-08-22-secure-storage-performance-hardening-adr` rejects background warm-up.
+- **GIL switch interval.** Every read of a profile runs as a thread of one worker interpreter, and a thread re-taking the GIL beside a CPU-bound neighbour waited a whole switch interval or timer tick per kernel call, so a trivial read took seconds. The worker sets a 100 us switch interval once its registry is composed, through an after-composition callback from the entry point; setting it at process start slowed the cold first read, because composition is one long CPU-bound task.
+
+Every other ruling of this record stands.

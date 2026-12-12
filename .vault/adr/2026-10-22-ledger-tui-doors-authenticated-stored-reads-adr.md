@@ -3,15 +3,17 @@ tags:
   - '#adr'
   - '#ledger-tui-doors'
 date: '2026-10-22'
-modified: '2026-10-22'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:41d06b2eb8b3137617126e6531559c68f7e28ab03c3c530622f905478c5fd8fc'
+body_hash: 'sha256:b10b907ea1b2b6f650f34124b4fab54dec619597aec253da08bc34c5bc5d0edc'
 related:
   - "[[2026-07-05-ledger-latency-budget-adr]]"
   - "[[2026-07-06-ledger-perf-optimization-adr]]"
   - "[[2026-08-22-secure-storage-performance-hardening-adr]]"
   - "[[2026-06-10-ledger-amount-direction-adr]]"
   - '[[2026-10-22-ledger-tui-doors-ledger-read-cost-audit]]'
+  - '[[2026-12-12-local-read-latency-plain-index-columns-adr]]'
+  - '[[2026-12-12-local-read-latency-adr]]'
 ---
 
 # `ledger-tui-doors` adr: `authenticated stored ledger reads` | (**status:** `accepted`)
@@ -64,3 +66,7 @@ The store's authentication already proves a record is the one this profile wrote
 ## Consequences
 
 Most of the per-row saving comes from removing duplicated validation and from native coercion; the trusted read removes the id re-derivation, and invoice views validate one invoice instead of the catalogue. Registry and arithmetic admission stays on read because the filing consumers named above rely on it. Reconsider the kept checks once those consumers refuse unaccepted values at use, or if a stored record is ever found to have bypassed write-time admission.
+
+## Amendment 2026-12-12: plain enumeration index columns
+
+Accepted 2026-12-12 by the operator, whose decision reads "PLAIN INDEX COLUMNS. index numbers are not sensitive information"; `2026-12-12-local-read-latency-plain-index-columns-adr` owns it. The constraint "No plaintext cache, no new index column and no change to stored formats" now excepts the plaintext transaction index columns that record allows (lifecycle, review state, classification, direction and period key), and the change to the index's stored format they need. No plaintext cache of records, and no index column carrying amounts, free text, identifiers or counterparties, stands. The every-read requirement is now `2026-12-12-local-read-latency-adr`: under 0.5 s uncached. Every other ruling of this record stands.

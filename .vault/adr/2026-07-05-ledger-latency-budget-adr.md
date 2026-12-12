@@ -3,11 +3,13 @@ tags:
   - '#adr'
   - '#ledger-latency-budget'
 date: '2026-07-05'
-modified: '2026-10-03'
-body_hash: 'sha256:0f3d5973c1c47cc0318da421d6b3e3945e7f54850636b52b24cf166af8d42299'
+modified: '2026-12-12'
+body_hash: 'sha256:00dc6be066e8b0fd382fbee8ad687f396b47e5df299e7b56d6b66b724cb221fd'
 related:
   - "[[2026-06-10-ledger-filter-period-adr]]"
   - "[[2026-07-06-ledger-perf-optimization-research]]"
+  - '[[2026-12-12-local-read-latency-adr]]'
+  - '[[2026-12-12-local-read-latency-plain-index-columns-adr]]'
 ---
 
 # `ledger-latency-budget` adr: `period-scoped aggregation latency: gate reordering vs plaintext-index widening` | (**status:** `accepted`)
@@ -301,3 +303,11 @@ which this ADR requests.
 - **Pathway:** once the completeness-gated partition API exists, the same mechanism
   can serve other period-scoped readers (participation queries, filing snapshots)
   without new confidentiality analysis.
+
+## Amendment 2026-12-12: half-second reads and plain enumeration index columns
+
+Accepted 2026-12-12 by the operator, with `2026-12-12-local-read-latency-adr` and `2026-12-12-local-read-latency-plain-index-columns-adr`, which own the decisions. Operator's words: "reads should be sub 0.5 seconds" and "PLAIN INDEX COLUMNS. index numbers are not sensitive information".
+
+- **Budget.** The 3.0 s P95 budget for period-scoped operations is replaced by the requirement that every desktop read of local data completes under 0.5 s uncached. Where this record says 3.0 s, read 0.5 s uncached.
+- **Index widening.** The rejection of Path B (O3), the consequence that the date index does not grow classification columns, and the 2026-07-06 operator note that such a proposal must supersede this record are reversed: the plaintext transaction index may carry lifecycle, review state, classification, direction and period key, under the constraints of `2026-12-12-local-read-latency-plain-index-columns-adr`. O4 stays rejected: no amounts, free text, identifiers or counterparties enter the index.
+- **What stands.** The period-first partition (O2), the index-completeness gate with full-scan fallback, the parity tests and the out-of-window diagnostic summary are unchanged. This record is therefore amended rather than superseded; the new record is the superseding decision for the reversed clauses only.

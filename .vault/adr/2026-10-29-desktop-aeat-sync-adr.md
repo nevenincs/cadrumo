@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-aeat-sync'
 date: '2026-10-29'
-modified: '2026-10-31'
+modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:50a86d592099b2cabc417d606bfb401954f8040b13f55325e34b28235b762622'
+body_hash: 'sha256:5b7b3343e5ac6fe09c11a6c96d4ca81fb05a3273ca03e0219043afdfdcb3f26f'
 related:
   - "[[2026-10-06-desktop-shell-capabilities-shell-profile-reads-adr]]"
   - "[[2026-10-04-desktop-shell-adr]]"
@@ -18,6 +18,7 @@ related:
   - "[[2026-10-03-aeat-live-write-guard-adr]]"
   - "[[2026-06-04-live-auth-decomposition-adr]]"
   - '[[2026-10-29-desktop-aeat-sync-reference]]'
+  - '[[2026-12-12-local-read-latency-adr]]'
 ---
 # `desktop-aeat-sync` adr: `AEAT sync page: backend area status read and host-run area queue` | (**status:** `accepted`)
 
@@ -155,3 +156,7 @@ nothing found, refused, unavailable, failed (with reason) and unknown. Unknown i
 Unchanged: reads only; no operation id, path, third-party tax number, certificate or snapshot identifier, or error code
 reaches the window; the host keeps notification and declaration identifiers to address per-row requests; all sync logic,
 staleness, scope and classification stay in the backend.
+
+## Amendment 2026-12-12: reads leave the serial lock
+
+Accepted under the operator's 2026-12-12 requirement that every desktop read of local data completes under 0.5 s uncached (`2026-12-12-local-read-latency-adr`); this change implements it. The Host paragraph's "Every submission, including the Borrador import and the notification read, takes the profile host's serial lock" now reads: every submission takes the profile host's lock while it is submitted; a read without effect (`live.sync.status`, the notification rows) then follows its settlement outside the lock, while a mutation, including the Borrador import and every queue item, holds it until it settles. A read not settled within the relay's limit is cancelled where its runtime can cancel it. The status and notification reads the page repeats on each observe cue are single-flight per session: callers arriving while one runs share one read begun after they asked, and nothing is kept between bursts. The queue's one-item-at-a-time order and the census prepare-then-start single hold are unchanged. Every other ruling of this record stands.

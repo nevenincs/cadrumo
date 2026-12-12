@@ -1,0 +1,70 @@
+---
+tags:
+  - '#adr'
+  - '#local-read-latency'
+date: '2026-12-12'
+modified: '2026-12-12'
+body_schema: 'body-v2'
+body_hash: 'sha256:42ee65f1485620df8267de192c3f7fc51a3e8533275af5961be7021cb339320b'
+related:
+  - "[[2026-07-05-ledger-latency-budget-adr]]"
+  - "[[2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr]]"
+  - "[[2026-10-06-desktop-shell-capabilities-shell-profile-reads-adr]]"
+  - '[[2026-10-29-desktop-aeat-sync-adr]]'
+  - '[[2026-09-14-registry-authority-artifact-boundary-indexed-storage-adr]]'
+  - '[[2026-10-22-startup-performance-worker-before-sign-in-adr]]'
+  - '[[2026-12-12-local-read-latency-plain-index-columns-adr]]'
+  - '[[2026-10-22-ledger-tui-doors-ledger-read-cost-audit]]'
+  - '[[2026-07-06-ledger-perf-optimization-research]]'
+  - '[[2026-10-22-startup-performance-request-path-audit]]'
+---
+
+# `local-read-latency` adr: `every desktop read of local data completes under half a second uncached` | (**status:** `accepted`)
+
+Accepted 2026-12-12 by the operator, after the Release build showed Home taking 30-60 s, Ledger 20 s and the AEAT sync page over 60 s. The operator's words: "reads should be sub 0.5 seconds" and "The data is right here on the machine. The access must, MUST be instantaneous." The operator also ruled the same day that a persisted cache or projection is not an acceptable fix for a slow read: the uncached read itself must be fast.
+
+## Problem Statement
+
+The desktop reads data that lives on the same machine, in the profile's encrypted store and the published registry authority, yet a view could wait tens of seconds and the relay allowed a read up to 140 s. The only recorded budget, 3.0 s P95 for period-scoped ledger operations in `2026-07-05-ledger-latency-budget-adr`, covered a few ledger operations at 30k-transaction scale and no desktop view. A product-wide requirement is needed so every read is judged against one number.
+
+## Considerations
+
+- Measured causes on 2026-12-12 were redundant per-row re-validation (decryption under 1% of the cost), whole-catalogue loads to produce counts, registry answers recomputed per read, a GIL convoy in the single profile worker, and window-wide serialization of reads in the desktop host. None is inherent to local data.
+- A persisted cache or projection hides a slow read rather than removing its cost, and adds another store that can go stale; the operator rejected it.
+- Public registry facts depend only on the authority's logical generation, so an answer derived from them once per generation is not a cache of private data.
+
+## Considered options
+
+- **Keep the 3.0 s P95 budget for period-scoped ledger operations only.** Leaves every desktop view without a requirement. Rejected by the operator.
+- **Meet the budget with persisted caches or projections of taxpayer data.** Rejected by the operator: the uncached read must be fast.
+- **One requirement for every desktop read of local data: under 0.5 s uncached (chosen).**
+
+## Constraints
+
+- Every desktop read of local data completes in under 0.5 s without relying on a cache of private data, at realistic profile sizes and at the 30k-transaction, ten-filing-year benchmark scale. A read that crosses it is a defect to fix at its cause.
+- This requirement replaces the 3.0 s P95 budget of `2026-07-05-ledger-latency-budget-adr` for every operation that budget covered; that record is amended accordingly.
+- Reads of remote state (AEAT captures, Google, hosted models) are out of scope: they are effects that write local evidence, and are bounded by their own lifecycles. Reading what they wrote is in scope.
+- No guarantee is relaxed to meet the number: exact-profile admission, authenticated decryption, the schema-version gate and the kept admission checks of `2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr`, and the distinction between unavailable, stale, unknown and empty all stand.
+- Answers derived only from public registry data may be memoised in process, keyed on the authority's logical generation, or published as derived tables in the authority itself. Private profile data is never cached beyond a call.
+
+## Implementation
+
+We will judge every desktop read against 0.5 s uncached and remove the cost at its cause. The levers already chosen on 2026-12-12 are:
+
+- counts through SQL over plain enumeration index columns, not whole-catalogue decoding (`2026-12-12-local-read-latency-plain-index-columns-adr`);
+- a dedicated read per view that captures only what the view renders, starting with `workbench.home` for Home (`2026-10-06-desktop-shell-capabilities-shell-profile-reads-adr`, amendment 2026-12-12);
+- reads that never wait for one another in the desktop host (the same record and `2026-10-29-desktop-aeat-sync-adr`, amendments 2026-12-12);
+- registry answers published per generation by the authority publication step and read in O(1) (`2026-09-14-registry-authority-artifact-boundary-indexed-storage-adr`, amendment 2026-12-12);
+- a profile worker that does no unrequested work at sign-in and does not convoy on the GIL (`2026-10-22-startup-performance-worker-before-sign-in-adr`, amendment 2026-12-12).
+
+Further levers are implementation choices within these constraints.
+
+## Rationale
+
+The data and the authority are local files; every measured delay was work the read did not need or a wait on another read. A single number for every read makes that work visible, and refusing caches keeps the fix at the cause.
+
+## Consequences
+
+- Every view and read path needs a measurement against 0.5 s; reads now over it are defects, not accepted costs.
+- Some fixes change stored or published formats (plain index columns, derived authority tables) and need their own migration or republication.
+- Acceptance records the requirement, not that every read meets it today. Reconsider only if a read cannot meet it without weakening a guarantee listed above, and then by the operator's decision.

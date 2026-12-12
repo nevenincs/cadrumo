@@ -3,15 +3,16 @@ tags:
   - '#adr'
   - '#secure-storage-performance-hardening'
 date: '2026-08-22'
-modified: '2026-10-22'
+modified: '2026-12-12'
 body_schema: 'body-v1'
-body_hash: 'sha256:0bc2f386805db401a785ea989cc2c49a69ed6bae8d4789384b6854c3341334fc'
+body_hash: 'sha256:645b85e1205af8e79923ffeb9745c0d00a5b7644ffa7030231a1af2081f4ebe5'
 related:
   - "[[2026-08-22-secure-storage-performance-hardening-research]]"
   - "[[2026-08-22-secure-storage-performance-hardening-reference]]"
   - "[[2026-08-13-secure-storage-hardening-successor-adr]]"
   - "[[2026-08-13-profile-password-custody-rollup-adr]]"
   - '[[2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr]]'
+  - '[[2026-12-12-local-read-latency-plain-index-columns-adr]]'
 ---
 
 # `secure-storage-performance-hardening` adr: `command-scoped loading and pure secure-storage reads` | (**status:** `accepted`)
@@ -153,3 +154,7 @@ cycles, and shortcuts. Concurrent changes may yield typed transient degradation,
 which truthfully preserves pure-read semantics. Latency budgets require controlled
 runner calibration; structural, side-effect, capability, and scaling gates remain
 portable.
+
+## Amendment 2026-12-12: derived enumeration index columns
+
+Accepted 2026-12-12 by the operator with `2026-12-12-local-read-latency-plain-index-columns-adr`, which owns the decision. The rejected option "Add a plaintext cache/manifest or background warm-up" does not cover the plaintext transaction index columns that record allows (lifecycle, review state, classification, direction and period key): they are derived, rebuildable index columns written with their records, not a cache or manifest, and the encrypted record stays authoritative. Plaintext caches of records, manifests carrying financial content and background warm-up stay rejected. Every other ruling of this record stands.
