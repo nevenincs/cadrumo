@@ -39,6 +39,7 @@ from ....core.time.clock import now
 from ..storage.crypto.encrypted_columns import secure_object_key_digest
 from ..storage.errors import PersistenceError, SecureObjectRevisionConflictError
 from ..storage.sql.secure_object_records import SecureObjectDeletion
+from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.tables import secure_objects_table
 from .secure_enveloped_document import decode_enveloped_payload
 from .store_upgrade import ProfileStoreNeedsUpgradeError
@@ -50,11 +51,9 @@ if TYPE_CHECKING:
     from ..storage.sql.secure_object_records import SecureObjectRecord
     from ..storage.sql.secure_objects import SecureObjectRepository
 
-__all__ = ["ROW_CHUNK", "KeyedRowHead", "KeyedRowLayout", "KeyedRowStore", "keyed_row_namespace_object_key"]
+__all__ = ["KeyedRowHead", "KeyedRowLayout", "KeyedRowStore", "keyed_row_namespace_object_key"]
 
 _log = get_logger(__name__)
-#: Rows per read when every record or a batch of records is read, under SQLite's bound-variable ceiling.
-ROW_CHUNK: Final = 500
 _REVISION_CONFLICT_LOCALE_KEY: Final = "errors.fail.fail_storage_secure_object_revision_conflict"
 
 
@@ -221,7 +220,7 @@ class KeyedRowStore[RowT: BaseModel]:
         """Return every record, oldest first, read a bounded batch at a time."""
         rows: list[RowT] = []
         before: int | None = None
-        while page := self.page(before_row_id=before, limit=ROW_CHUNK):
+        while page := self.page(before_row_id=before, limit=OBJECT_KEY_SELECT_CHUNK):
             rows.extend(row for _, row in page)
             before = page[-1][0]
         rows.reverse()
@@ -247,10 +246,10 @@ class KeyedRowStore[RowT: BaseModel]:
         def refuse(_keys: tuple[str, ...]) -> None:
             raise ProfileStoreNeedsUpgradeError(store=self._layout.store)
 
-        for start in range(0, len(wanted), ROW_CHUNK):
+        for start in range(0, len(wanted), OBJECT_KEY_SELECT_CHUNK):
             for record in self._objects.load_many_current(
                 self._namespace,
-                (self._layout.row_key(record_id) for record_id in wanted[start : start + ROW_CHUNK]),
+                (self._layout.row_key(record_id) for record_id in wanted[start : start + OBJECT_KEY_SELECT_CHUNK]),
                 expected_class=self._layout.definition.sensitivity,
                 current_version=self._layout.definition.schema_version,
                 refuse_legacy=refuse,

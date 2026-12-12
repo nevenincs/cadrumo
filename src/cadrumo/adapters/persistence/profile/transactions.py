@@ -50,6 +50,7 @@ from ..storage.secure_object_namespaces import (
     PROFILE_BIENES_INVERSION_IVA_REGISTER_NAMESPACE,
     TRANSACTION_CATALOGUE_NAMESPACE,
 )
+from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.secure_objects import SecureObjectMigrationTarget
 from ..storage.sql.tables import ledger_transaction_index_table, secure_objects_table
 from .bienes_inversion import BienesInversionIvaRegisterRepository
@@ -119,8 +120,6 @@ if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
 
 _log = get_logger(__name__)
 _NAMESPACE = TRANSACTION_CATALOGUE_NAMESPACE.namespace
-#: Opened rows re-read per statement when a unit names many.
-_OPENED_ROW_CHUNK = 500
 
 
 def _secure_objects_for_bucket(bucket_id: str) -> SecureObjectRepository:
@@ -951,12 +950,12 @@ class TransactionCatalogueRepository:
 
         stored: dict[str, tuple[Transaction, str]] = {}
         transaction_ids = sorted(opened)
-        for start in range(0, len(transaction_ids), _OPENED_ROW_CHUNK):
+        for start in range(0, len(transaction_ids), OBJECT_KEY_SELECT_CHUNK):
             for record in self._objects.load_many_current(
                 TRANSACTION_CATALOGUE_NAMESPACE.namespace,
                 tuple(
                     transaction_object_key(self._bucket_id, transaction_id)
-                    for transaction_id in transaction_ids[start : start + _OPENED_ROW_CHUNK]
+                    for transaction_id in transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]
                 ),
                 expected_class=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
                 current_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,

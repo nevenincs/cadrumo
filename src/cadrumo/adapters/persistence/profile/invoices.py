@@ -51,7 +51,7 @@ from ....domain.invoices.models import Invoice
 from ....domain.invoices.validation_pass import invoice_validation_pass
 from ..storage.errors import SecureObjectRevisionConflictError
 from ..storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
-from ..storage.sql.secure_object_writes import replace_object_routes
+from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK, replace_object_routes
 from ..storage.sql.tables import secure_objects_table
 from .invoice_row_index import (
     delete_invoice_index_rows,
@@ -75,8 +75,6 @@ _log = get_logger(__name__)
 
 _NAMESPACE = INVOICE_CATALOGUE_NAMESPACE.namespace
 _CATALOGUE_DOCUMENT_KEY = INVOICE_CATALOGUE_NAMESPACE.require_default_object_key()
-#: Rows per addressed read, well under SQLite's bound-variable ceiling.
-_ROW_CHUNK = 500
 _REVISION_CONFLICT_LOCALE_KEY = "errors.fail.fail_storage_secure_object_revision_conflict"
 
 
@@ -701,10 +699,13 @@ class InvoiceCatalogueRepository:
 
     def _stored_records(self, invoice_ids: Sequence[str]) -> Iterable[SecureObjectRecord]:
         """Yield the stored rows of ``invoice_ids``, read by key."""
-        for start in range(0, len(invoice_ids), _ROW_CHUNK):
+        for start in range(0, len(invoice_ids), OBJECT_KEY_SELECT_CHUNK):
             yield from self._objects.load_many_current(
                 _NAMESPACE,
-                tuple(invoice_object_key(invoice_id) for invoice_id in invoice_ids[start : start + _ROW_CHUNK]),
+                tuple(
+                    invoice_object_key(invoice_id)
+                    for invoice_id in invoice_ids[start : start + OBJECT_KEY_SELECT_CHUNK]
+                ),
                 expected_class=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
                 current_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
                 refuse_legacy=_refuse_rows_of_another_schema,

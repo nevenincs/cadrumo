@@ -18,13 +18,11 @@ from sqlalchemy import delete, insert, select
 
 from ....core.hashing import sha256_hex
 from ....domain.invoices.models import Invoice
+from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.tables import invoice_index_table
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     from sqlalchemy import Connection
-
-#: Ids per ``IN (...)`` slice, well under SQLite's bound-variable ceiling.
-_ID_CHUNK = 500
 
 _INDEX = invoice_index_table
 
@@ -101,8 +99,8 @@ def insert_invoice_index_rows(session: Connection, invoices: Iterable[Invoice]) 
 def delete_invoice_index_rows(session: Connection, invoice_ids: Sequence[str]) -> int:
     """Remove the index rows of ``invoice_ids`` and return how many there were."""
     removed = 0
-    for start in range(0, len(invoice_ids), _ID_CHUNK):
-        chunk = invoice_ids[start : start + _ID_CHUNK]
+    for start in range(0, len(invoice_ids), OBJECT_KEY_SELECT_CHUNK):
+        chunk = invoice_ids[start : start + OBJECT_KEY_SELECT_CHUNK]
         removed += session.execute(delete(_INDEX).where(_INDEX.c.invoice_id.in_(chunk))).rowcount
     return removed
 

@@ -31,6 +31,7 @@ from ....core.hashing import sha256_hex
 from ....core.secure_object_write import SecureObjectRoute, SecureObjectWrite
 from ..storage.envelope.contract import Envelope
 from ..storage.secure_object_namespaces import LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE
+from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.secure_objects import SecureObjectRepository
 from .snapshots import SecureSnapshotRepository
 from .store_upgrade import ProfileStoreNeedsUpgradeError
@@ -189,7 +190,9 @@ def adopt_justificante_lifecycle_routes(objects: SecureObjectRepository, bucket_
 def _all_active(objects: SecureObjectRepository, bucket_id: str) -> list[tuple[int, JustificanteCaptureSnapshot]]:
     served: list[tuple[int, JustificanteCaptureSnapshot]] = []
     before: int | None = None
-    while page := page_active_justificante_captures(objects, bucket_id, before_route_id=before, limit=500):
+    while page := page_active_justificante_captures(
+        objects, bucket_id, before_route_id=before, limit=OBJECT_KEY_SELECT_CHUNK
+    ):
         served.extend(page)
         before = page[-1][0]
     return served

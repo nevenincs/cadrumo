@@ -24,6 +24,7 @@ from ....core.hashing import sha256_hex
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import Transaction
 from ..storage.crypto.encrypted_columns import HashedLookup
+from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.tables import (
     ledger_transaction_day_count_table,
     ledger_transaction_facet_table,
@@ -34,9 +35,6 @@ from .transaction_date_projection import IndexedTransactionDates
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     from sqlalchemy import Connection
-
-#: Ids per ``IN (...)`` slice, well under SQLite's bound-variable ceiling.
-_ID_CHUNK = 500
 
 _INDEX = ledger_transaction_index_table
 _DAYS = ledger_transaction_day_count_table
@@ -171,10 +169,6 @@ def facet_date_page(
     return [(str(transaction_id), filing_date) for transaction_id, filing_date in rows], int(total)
 
 
-_IDENTIFIED_CHUNK = 500
-"""Transaction ids one statement of an identified page names."""
-
-
 def identified_date_page(
     session: Connection,
     bucket_id: str,
@@ -199,10 +193,10 @@ def identified_date_page(
     named = sorted(set(transaction_ids))
     found: list[tuple[str, date]] = []
     total = 0
-    for offset in range(0, len(named), _IDENTIFIED_CHUNK):
+    for offset in range(0, len(named), OBJECT_KEY_SELECT_CHUNK):
         scope = [
             _INDEX.c.bucket_id == bucket_id,
-            _INDEX.c.transaction_id.in_(named[offset : offset + _IDENTIFIED_CHUNK]),
+            _INDEX.c.transaction_id.in_(named[offset : offset + OBJECT_KEY_SELECT_CHUNK]),
             _INDEX.c.filing_date >= start,
             _INDEX.c.filing_date <= end,
         ]
@@ -251,12 +245,12 @@ def indexed_transaction_ids(session: Connection, bucket_id: str) -> set[str]:
 def indexed_among(session: Connection, bucket_id: str, transaction_ids: Sequence[str]) -> set[str]:
     """Return the ones among ``transaction_ids`` that ``bucket_id`` holds, one keyed read per id slice."""
     held: set[str] = set()
-    for start in range(0, len(transaction_ids), _ID_CHUNK):
+    for start in range(0, len(transaction_ids), OBJECT_KEY_SELECT_CHUNK):
         held.update(
             session.execute(
                 select(_INDEX.c.transaction_id).where(
                     _INDEX.c.bucket_id == bucket_id,
-                    _INDEX.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+                    _INDEX.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
                 )
             ).scalars()
         )
@@ -441,10 +435,10 @@ def _adjust_day_counts(session: Connection, bucket_id: str, deltas: Counter[date
 def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequence[str]) -> int:
     """Remove the index rows of ``transaction_ids`` and return how many members were removed."""
     removed: Counter[date] = Counter()
-    for start in range(0, len(transaction_ids), _ID_CHUNK):
+    for start in range(0, len(transaction_ids), OBJECT_KEY_SELECT_CHUNK):
         scope = (
             _INDEX.c.bucket_id == bucket_id,
-            _INDEX.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+            _INDEX.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
         )
         for filing_date in session.execute(select(_INDEX.c.filing_date).where(*scope)).scalars():
             removed[filing_date] -= 1
@@ -452,13 +446,13 @@ def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequ
         session.execute(
             delete(_LINEAGE).where(
                 _LINEAGE.c.bucket_id == bucket_id,
-                _LINEAGE.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+                _LINEAGE.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
             )
         )
         session.execute(
             delete(_FACETS).where(
                 _FACETS.c.bucket_id == bucket_id,
-                _FACETS.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+                _FACETS.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
             )
         )
     _adjust_day_counts(session, bucket_id, removed)
