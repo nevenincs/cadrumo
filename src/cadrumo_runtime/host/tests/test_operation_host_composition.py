@@ -203,6 +203,9 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
     monkeypatch.setattr(operation_host, "import_module", imported.append)
     _GatedHost().warm_imports()
     assert families <= set(imported), "an operation family was left for the person's first act to import"
+    compositions = set(operation_host.entrypoint_composition_modules())
+    assert "cadrumo.entrypoints.live_state_composition" in compositions
+    assert compositions <= set(imported), "a composition module was left for the person's first act to import"
 
     imports = _GatedImports()
     monkeypatch.setattr(operation_host, "import_module", imports)

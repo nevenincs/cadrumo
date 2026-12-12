@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import pkgutil
 from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable, Generator, Iterable
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
@@ -131,6 +132,17 @@ def _operation_modules(entries: Iterable[OperationContractManifestEntryV1]) -> t
     """Name each registered operation's composition group and defining module once, in manifest order."""
     modules = dict.fromkeys(name for entry in entries for name in (f"cadrumo.{entry.group}", entry.module))
     return tuple(modules)
+
+
+def entrypoint_composition_modules() -> tuple[str, ...]:
+    """Name each composition module of the tax entrypoints, which operations import from inside their functions."""
+    import cadrumo.entrypoints as entrypoints
+
+    return tuple(
+        f"{entrypoints.__name__}.{info.name}"
+        for info in pkgutil.iter_modules(entrypoints.__path__)
+        if "composition" in info.name
+    )
 
 
 class ProfileWorkerOperationHost:
@@ -307,8 +319,11 @@ class ProfileWorkerOperationHost:
 
         Each registered operation's modules follow, so a person's first read
         does not import its operation family: that took seconds of the first
-        read after sign-in. These stop as soon as a person is admitted; any
-        module not yet loaded is then imported by the act that uses it.
+        read after sign-in. The entrypoint composition modules come last: an
+        operation imports those from inside its functions, and the calendar's
+        first read paid for the browser adapters one of them loads. These stop
+        as soon as a person is admitted; any module not yet loaded is then
+        imported by the act that uses it.
         """
         with self._imports_lock:
             if self.closed or self.services is not None:
@@ -319,7 +334,8 @@ class ProfileWorkerOperationHost:
         from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
 
         with startup_phase(_log, "worker_operation_family_imports"):
-            for module in _operation_modules(load_operation_contract_manifest().entries.values()):
+            families = _operation_modules(load_operation_contract_manifest().entries.values())
+            for module in dict.fromkeys((*families, *entrypoint_composition_modules())):
                 if not self._idle():
                     return
                 try:

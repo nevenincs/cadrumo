@@ -16,7 +16,8 @@ read is ``ledger.prorrata.list`` of an empty register.
 The gate: the trivial read's median beside the neighbour stays within twice
 its median alone, plus a fixed allowance for one scheduling quantum. The first
 read after sign-in, into a worker that started with it and into one a watched
-sign-in prepared, and the neighbour's own duration are printed as advisories.
+sign-in prepared, that prepared worker's first calendar and the neighbour's own
+duration are printed as advisories.
 """
 
 from __future__ import annotations
@@ -178,6 +179,9 @@ def test_a_trivial_read_beside_a_cpu_bound_read_stays_near_its_own_latency(tmp_p
         time.sleep(_PREPARED_WORKER_SECONDS)
         prepared_client = _signed_in(prepared_id, watching)
         prepared_first_read = _trivial_read(prepared_client)
+        calendar_started = time.perf_counter()
+        _calendar(prepared_client)
+        prepared_first_calendar = time.perf_counter() - calendar_started
         prepared_client.close()
     with _served_profile(tmp_path, "convoy-bench") as profile_id:
         first_client = _signed_in(profile_id)
@@ -202,6 +206,7 @@ def test_a_trivial_read_beside_a_cpu_bound_read_stays_near_its_own_latency(tmp_p
     ceiling = alone_median * _LATENCY_RATIO + _LATENCY_ALLOWANCE_SECONDS
     print(
         f"\n[bench] worker_read_convoy: first_read_after_sign_in_to_prepared_worker={prepared_first_read:.3f}s "
+        f"first_calendar_in_prepared_worker={prepared_first_calendar:.3f}s "
         f"first_read_after_sign_in_to_new_worker={first_read:.3f}s alone_median={alone_median:.3f}s "
         f"beside_median={beside_median:.3f}s beside_samples={[round(sample, 3) for sample in beside]} "
         f"neighbour={neighbour_seconds:.3f}s gate=beside<{ceiling:.3f}s"

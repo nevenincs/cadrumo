@@ -533,7 +533,6 @@ def build_ledger_evidence_verify_ports(*, bucket_id: str) -> LedgerEvidenceVerif
 
 def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
     """Compose translated Sede reading and encrypted expedientes persistence."""
-    from ..adapters.outbound.aeat.sede.declarations import open_declarations_register, shared_playwright
     from ..adapters.persistence.profile.snapshots import SecureSnapshotRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..adapters.persistence.storage.secure_object_namespaces import LIVE_EXPEDIENTES_SNAPSHOT_NAMESPACE
@@ -598,6 +597,9 @@ def build_expedientes_ports(*, bucket_id: str) -> ExpedientesPorts:
         async def open_register(
             self, session: AeatSession, *, settings: Settings, authority_operation: PinnedAuthorityOperation
         ):
+            # Local reads compose these ports too; only opening the Sede register needs the browser stack.
+            from ..adapters.outbound.aeat.sede.declarations import open_declarations_register, shared_playwright
+
             try:
                 async with (
                     shared_playwright(session) as playwright,
