@@ -1,0 +1,56 @@
+"""Preparing a calendar's public facts fills the loaders the calendar reads, and changes no calendar."""
+
+from __future__ import annotations
+
+from collections import OrderedDict
+from datetime import timedelta
+
+import pytest
+
+from ....core.time.clock import today_madrid
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.deadlines import engine, festivos
+from ..calendar import build_overview_calendar
+from ..calendar_models import OverviewCalendarRange
+from ..calendar_public_facts import prepare_calendar_public_facts
+from .calendar_test_support import profile
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+
+@pytest.fixture
+def _cold_loaders(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(engine, "DEADLINE_WINDOW_INDEX", OrderedDict())
+    monkeypatch.setattr(festivos, "_holiday_calendar_cache", OrderedDict())
+
+
+@pytest.mark.usefixtures("_cold_loaders")
+def test_preparing_loads_each_covered_year_s_windows_and_holidays_for_the_pinned_generation(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    today = today_madrid()
+    prepare_calendar_public_facts(operation, today=today)
+
+    support = operation.modelo_directory(operation.modelo_ids()[0]).supported_filing_years
+    covered = OverviewCalendarRange(from_date=today, to_date=today + timedelta(days=90)).covered_years()
+    supported = [year for year in covered if support is None or support.admits_filing_year(year)]
+    assert supported
+    windows = {year for pin, year in engine.DEADLINE_WINDOW_INDEX if pin == operation.pin()}
+    holidays = {year for pin, year in festivos._holiday_calendar_cache if pin == operation.pin()}
+    assert set(supported) <= windows
+    assert holidays
+
+
+@pytest.mark.usefixtures("_cold_loaders")
+def test_a_calendar_after_preparation_equals_one_derived_from_nothing(operation: PinnedAuthorityOperation) -> None:
+    today = today_madrid()
+    calendar_range = OverviewCalendarRange(from_date=today, to_date=today + timedelta(days=90))
+    taxpayer = profile()
+
+    derived = build_overview_calendar(taxpayer, calendar_range, operation=operation, today=today)
+    engine.DEADLINE_WINDOW_INDEX.clear()
+    festivos._holiday_calendar_cache.clear()
+    prepare_calendar_public_facts(operation, today=today)
+    prepared = build_overview_calendar(taxpayer, calendar_range, operation=operation, today=today)
+
+    assert prepared.model_dump(exclude={"generated_at"}) == derived.model_dump(exclude={"generated_at"})

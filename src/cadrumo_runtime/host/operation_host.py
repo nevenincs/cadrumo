@@ -323,7 +323,8 @@ class ProfileWorkerOperationHost:
         operation imports those from inside its functions, and the calendar's
         first read paid for the browser adapters one of them loads. These stop
         as soon as a person is admitted; any module not yet loaded is then
-        imported by the act that uses it.
+        imported by the act that uses it. A worker still idle after them loads
+        the public registry facts a first calendar reads.
         """
         with self._imports_lock:
             if self.closed or self.services is not None:
@@ -346,6 +347,22 @@ class ProfileWorkerOperationHost:
                         _log, "worker_operation_family_import_failed", fields=diagnostic_error_fields(error)
                     )
                     return
+        if self._idle():
+            self._prepare_public_calendar_facts()
+
+    def _prepare_public_calendar_facts(self) -> None:
+        """Load the public registry facts a person's first calendar reads, while nobody is waiting for it."""
+        from cadrumo.application.overview.calendar_public_facts import prepare_calendar_public_facts
+        from cadrumo.core.time.clock import today_madrid
+        from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
+        with startup_phase(_log, "worker_public_calendar_facts"):
+            try:
+                with bundled_indexed_authority().operation() as operation:
+                    prepare_calendar_public_facts(operation, today=today_madrid())
+            except Exception as error:
+                # The calendar that needs these facts derives them itself and reports any failure to its caller.
+                diagnostic_event(_log, "worker_public_calendar_facts_failed", fields=diagnostic_error_fields(error))
 
     def _idle(self) -> bool:
         """Whether no person has been admitted or has acted since this worker started."""

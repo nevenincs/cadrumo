@@ -1,0 +1,54 @@
+"""Load the public registry facts a calendar of the coming months reads, before anyone asks for one.
+
+A calendar's first read in a process projects each covered year's deadline
+windows and loads its holiday calendars from the pinned authority: public
+facts, shared per generation pin and year by their own loaders. A worker that
+is idle before sign-in prepares them through those same loaders, so the
+person's first calendar reads them instead of deriving them. Nothing here
+reads a profile.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import TYPE_CHECKING, Final
+
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.deadlines.engine import indexed_deadline_window_year
+from ...domain.deadlines.errors import DeadlineValidationError, NoDeadlineWindowsError
+from ...domain.deadlines.festivos import load_holiday_calendar
+from .calendar_models import OverviewCalendarRange
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
+_PREPARED_HORIZON: Final = timedelta(days=366)
+"""How far past today the prepared years reach: the calendar's own ranges look months ahead."""
+
+
+def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today: date) -> None:
+    """Project the deadline windows and load the holiday calendars of the years a calendar from ``today`` covers.
+
+    A year the registry does not support, or has no windows or published
+    holidays for, is skipped: the calendar that asks for it reports it itself.
+    """
+    calendar_range = OverviewCalendarRange(from_date=today, to_date=today + _PREPARED_HORIZON)
+    modelo_ids = operation.modelo_ids()
+    support = operation.modelo_directory(modelo_ids[0]).supported_filing_years if modelo_ids else None
+    with validating_governed_facts(operation):
+        for year in calendar_range.covered_years():
+            if support is not None and not support.admits_filing_year(year):
+                continue
+            try:
+                indexed_deadline_window_year(operation, year)
+            except NoDeadlineWindowsError:
+                continue
+        # A window of a covered year can close in the year after it.
+        for year in (*calendar_range.covered_years(), calendar_range.to_date.year + 1):
+            try:
+                load_holiday_calendar(year, operation=operation)
+            except DeadlineValidationError:
+                continue
+
+
+__all__ = ["prepare_calendar_public_facts"]

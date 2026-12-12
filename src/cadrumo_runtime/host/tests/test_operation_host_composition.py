@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -27,6 +28,7 @@ from cadrumo.application.operations.composition import OperationComposedServices
 from cadrumo.application.operations.drain import OperationDrainResult
 from cadrumo.domain.calculations.registry import profile_grounding
 from cadrumo.domain.calculations.registry.tests.shared_authority_isolation import isolated_shared_authority
+from cadrumo.domain.deadlines import engine
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 
 from .. import operation_host
@@ -201,7 +203,9 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
     }
     imported: list[str] = []
     monkeypatch.setattr(operation_host, "import_module", imported.append)
+    monkeypatch.setattr(engine, "DEADLINE_WINDOW_INDEX", OrderedDict())
     _GatedHost().warm_imports()
+    assert engine.DEADLINE_WINDOW_INDEX, "an idle worker left the first calendar its deadline windows to derive"
     assert families <= set(imported), "an operation family was left for the person's first act to import"
     compositions = set(operation_host.entrypoint_composition_modules())
     assert "cadrumo.entrypoints.live_state_composition" in compositions
@@ -209,6 +213,7 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
 
     imports = _GatedImports()
     monkeypatch.setattr(operation_host, "import_module", imports)
+    engine.DEADLINE_WINDOW_INDEX.clear()
     admitted = _GatedHost()
     admitted.unblock.set()
 
@@ -225,6 +230,7 @@ def test_an_idle_worker_imports_every_operation_family_and_stops_once_a_person_i
     # The composition's own graph still loads; no family import then holds the interpreter against the person.
     assert imports.imported, "the idle worker skipped the composition's own graph"
     assert set(imports.imported) <= set(operation_host._COMPOSITION_MODULES)
+    assert not engine.DEADLINE_WINDOW_INDEX, "a worker prepared public facts against an admitted person"
 
 
 def test_a_sign_in_reads_the_authority_while_the_idle_imports_run(
