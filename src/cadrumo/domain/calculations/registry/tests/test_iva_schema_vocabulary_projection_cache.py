@@ -110,7 +110,7 @@ def test_the_same_authority_is_asked_again_for_another_date(operation: PinnedAut
 
 def test_a_collected_authority_releases_its_coordinates(operation: PinnedAuthorityOperation) -> None:
     authority = _FixedFact(_vocabulary(operation), operation.supported_filing_years())
-    key = (id(authority), _ON)
+    key = (id(authority), False, _ON)
     resolve_iva_cash_accounting_catalogue(effective_date=_ON, authority=authority)
     assert key in BY_AUTHORITY
 

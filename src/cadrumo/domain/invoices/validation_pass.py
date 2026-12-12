@@ -24,6 +24,11 @@ question instead of recomputing it. The memo is bounded by these invariants:
   each time, so every invoice reports its own failure exactly as before.
 - Answers are shared between invoices, so only immutable values are memoised.
 - With no pass or no authority in scope the projection runs unchanged.
+- :func:`answer_once_per_edition` keys a dated question by the edition span
+  its date falls in rather than by the day, for a projection whose answer
+  depends on the date only through the governed facts it names: every day of
+  one span resolves those facts to the same editions, so a catalogue spread
+  over years asks once per edition instead of once per day.
 
 A pass also reads an invoice as the dated record it is: one older than the
 filing years still validates, against facts marked as a backward projection,
@@ -37,10 +42,12 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from datetime import date
 from typing import cast
 
 from ...core.time.clock import today_madrid
 from ..calculations.registry.facts.resolution import reading_dated_facts_below_support
+from ..calculations.registry.governed_fact_editions import governed_fact_edition_span
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 
 
@@ -98,4 +105,43 @@ def answer_once[**P, R](projection: Callable[P, R], /, *args: P.args, **kwargs: 
     return answer
 
 
-__all__ = ["answer_once", "invoice_validation_pass"]
+def answer_once_per_edition[**P, R](
+    facts: tuple[str, ...], projection: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs
+) -> R:
+    """Return ``projection(*args, **kwargs)``, computed once per pass, authority and edition of ``facts``.
+
+    Exactly one argument is a :class:`~datetime.date`, and ``projection`` reads it
+    only to resolve the governed facts named by ``facts``. Its answer is then the
+    same on every day of the edition span holding that date, so the span's first
+    day stands for the date in the memo key; the projection itself still runs on
+    the real date. Any other shape is memoised by the exact day, as
+    :func:`answer_once` does.
+    """
+    active = _ACTIVE_PASS.get()
+    authority = governed_facts_in_scope()
+    if active is None or authority is None:
+        return projection(*args, **kwargs)
+    dated = [value for value in (*args, *kwargs.values()) if isinstance(value, date)]
+    span = governed_fact_edition_span(authority, facts, dated[0]) if len(dated) == 1 else None
+    if span is None:
+        return answer_once(projection, *args, **kwargs)
+    authority_key = id(authority)
+    active.authorities.setdefault(authority_key, authority)
+    key: tuple[object, ...] = (
+        authority_key,
+        projection,
+        today_madrid(),
+        facts,
+        span.first,
+        tuple(span.first if isinstance(value, date) else value for value in args),
+        tuple(sorted((name, span.first if isinstance(value, date) else value) for name, value in kwargs.items())),
+    )
+    if key in active.answers:
+        # Cast rationale: memo key includes the exact projection, its non-date arguments and the edition span.
+        return cast("R", active.answers[key])  # nosemgrep: no-cast-in-domain-application
+    answer = projection(*args, **kwargs)
+    active.answers[key] = answer
+    return answer
+
+
+__all__ = ["answer_once", "answer_once_per_edition", "invoice_validation_pass"]

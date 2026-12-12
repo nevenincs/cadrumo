@@ -9,7 +9,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Final
 from weakref import ReferenceType, ref
 
-from .facts.resolution import MappingFactQuery, ResolvedMappingFact
+from .facts.resolution import MappingFactQuery, ResolvedMappingFact, dated_facts_read_below_support
 from .facts.string_mapping import (
     MappingValueWhitespace,
     StringMappingFact,
@@ -17,6 +17,7 @@ from .facts.string_mapping import (
     require_resolved_mapping_fact,
     string_mapping_entries,
 )
+from .governed_fact_editions import governed_fact_edition_span
 from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .schema_base import DateAxis
 
@@ -70,7 +71,14 @@ def _entry_projections(resolved: ResolvedMappingFact) -> SchemaVocabularyProject
     return projections
 
 
-BY_AUTHORITY: dict[tuple[int, date | None], tuple[ReferenceType[GovernedFactSource], SchemaVocabularyProjections]] = {}
+#: Projections by authority incarnation, below-support reach and the first day
+#: of the edition span the read date falls in (``None`` for the undated
+#: envelope read). Every day of a span resolves to the same edition, so a ledger
+#: of thousands of dated rows resolves the vocabulary once per edition rather
+#: than once per day.
+BY_AUTHORITY: dict[
+    tuple[int, bool, date | None], tuple[ReferenceType[GovernedFactSource], SchemaVocabularyProjections]
+] = {}
 
 _BY_AUTHORITY_LIMIT = 1024
 
@@ -80,7 +88,7 @@ def _resolve_projections(
     effective_date: date | None,
     authority: GovernedFactSource,
 ) -> SchemaVocabularyProjections:
-    key = (id(authority), effective_date)
+    key = (id(authority), dated_facts_read_below_support(), _edition_key(effective_date, authority))
     with _PROJECTIONS_LOCK:
         cached = BY_AUTHORITY.get(key)
         if cached is not None and cached[0]() is authority:
@@ -101,6 +109,13 @@ def _resolve_projections(
             BY_AUTHORITY.pop(next(iter(BY_AUTHORITY)))
         BY_AUTHORITY[key] = (owner, projections)
     return projections
+
+
+def _edition_key(effective_date: date | None, authority: GovernedFactSource) -> date | None:
+    if effective_date is None:
+        return None
+    span = governed_fact_edition_span(authority, (_FACT_ID,), effective_date)
+    return effective_date if span is None else span.first
 
 
 def _resolve_projections_uncached(

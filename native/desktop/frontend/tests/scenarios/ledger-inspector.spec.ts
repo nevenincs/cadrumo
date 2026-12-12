@@ -1149,7 +1149,7 @@ test("while readiness is not measured, neither inspector draws a reviewed moveme
   await open(target);
   // The page's first readiness check fails, so nothing is measured.
   await target.evaluate(() =>
-    window.__scenarioLedger!.nextReads("ledger.preflight", 1),
+    window.__scenarioLedger!.nextReads("ledger.status", 1),
   );
   await target.locator("[data-rail=ledger]").click();
   await expect(dataRows(target).first()).toBeVisible();
@@ -1376,7 +1376,7 @@ test("a readiness check that fails hides no drawn movement from the selection", 
 }) => {
   await open(target);
   await target.evaluate(() =>
-    window.__scenarioLedger!.nextReads("ledger.preflight", 50),
+    window.__scenarioLedger!.nextReads("ledger.status", 50),
   );
   await target.locator("[data-rail=ledger]").click();
   await expect(dataRows(target).first()).toBeVisible();

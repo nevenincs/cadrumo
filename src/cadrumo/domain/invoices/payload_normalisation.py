@@ -19,8 +19,9 @@ enum rejects, which is the refusal the caller wants.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from types import MappingProxyType
 from typing import Final, NamedTuple
 
 from ...core.aggregation import IntracomOperationType, TravelAgencyMediationType
@@ -51,9 +52,15 @@ from .enums import (
     resolve_invoice_legal_mention,
 )
 from .errors import InvoiceValidationError
-from .validation_pass import answer_once
+from .validation_pass import answer_once, answer_once_per_edition
 
-__all__ = ["canonical_invoice_number", "normalise_invoice_enum_fields", "normalise_invoice_string_fields"]
+__all__ = [
+    "DATED_FIELD_FACTS",
+    "LEGAL_MENTION_FACTS",
+    "canonical_invoice_number",
+    "normalise_invoice_enum_fields",
+    "normalise_invoice_string_fields",
+]
 
 
 class _EnumFieldRule(NamedTuple):
@@ -83,6 +90,12 @@ def _normalise_intracom_operation_type(value: str) -> str:
     """Return the canonical upper-case intracom operation code from raw input."""
     return value.strip().upper()
 
+
+#: The governed fact the legal-mention declarations resolve.
+LEGAL_MENTION_FACTS: Final[tuple[str, ...]] = ("iva-regime-legend-catalogue",)
+
+#: The governed fact the travel-agency mediation vocabulary resolves.
+_TRAVEL_AGENCY_MEDIATION_FACTS: Final[tuple[str, ...]] = ("travel-agency-mediation-catalogue",)
 
 _ENUM_FIELD_RULES: Final[tuple[_EnumFieldRule, ...]] = (
     _EnumFieldRule("kind", InvoiceKind, "kind must be an InvoiceKind"),
@@ -200,7 +213,12 @@ def _coerce_enum_field(payload: dict[str, object], rule: _EnumFieldRule) -> None
     issued_at = payload.get("issued_at")
     effective_date = issued_at if isinstance(issued_at, date) else None
     try:
-        payload[rule.field] = answer_once(_coerce_enum_value, rule, text, effective_date=effective_date)
+        facts = _DATED_ENUM_FACTS.get(rule.enum)
+        payload[rule.field] = (
+            answer_once(_coerce_enum_value, rule, text, effective_date=effective_date)
+            if facts is None or effective_date is None
+            else answer_once_per_edition(facts, _coerce_enum_value, rule, text, effective_date=effective_date)
+        )
     except (RegistryValidationError, TypeError, ValueError) as exc:
         raise InvoiceValidationError(rule.message) from exc
 
@@ -246,6 +264,31 @@ _DATED_ENUMS: Final = (
 )
 
 
+_LEGAL_CLASSIFICATION_FACTS: Final = ("invoice-legal-classification-catalogue",)
+
+#: The governed facts each dated enum's vocabulary resolves, the only way its
+#: coercion reads the issue date.
+_DATED_ENUM_FACTS: Final[dict[type, tuple[str, ...]]] = {
+    OssIossRegime: ("modelo-369-exterior-oss-projection-catalogue",),
+    IvaCategory: ("iva-category-component-catalogue",),
+    InvoiceClass: _LEGAL_CLASSIFICATION_FACTS,
+    InvoiceOperationDateRole: _LEGAL_CLASSIFICATION_FACTS,
+    RectificationMethod: _LEGAL_CLASSIFICATION_FACTS,
+    RectificationCause: _LEGAL_CLASSIFICATION_FACTS,
+    RectificationDirection: _LEGAL_CLASSIFICATION_FACTS,
+    IssuerIncreaseElection: _LEGAL_CLASSIFICATION_FACTS,
+    IssuerMinoracionElection: _LEGAL_CLASSIFICATION_FACTS,
+}
+
+#: The governed facts each dated payload field's coercion resolves, by field.
+DATED_FIELD_FACTS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+    {
+        **{rule.field: _DATED_ENUM_FACTS[rule.enum] for rule in _ENUM_FIELD_RULES if rule.enum in _DATED_ENUM_FACTS},
+        "travel_agency_mediation": _TRAVEL_AGENCY_MEDIATION_FACTS,
+    }
+)
+
+
 def _coerce_legal_mentions(payload: dict[str, object]) -> None:
     """Coerce the legal-mention sequence in place.
 
@@ -271,7 +314,9 @@ def _coerce_legal_mentions(payload: dict[str, object]) -> None:
         if not isinstance(value, str):
             raise InvoiceValidationError("legal_mentions entries must be an InvoiceLegalMention or its value")
         try:
-            coerced.append(answer_once(resolve_invoice_legal_mention, value, effective_date))
+            coerced.append(
+                answer_once_per_edition(LEGAL_MENTION_FACTS, resolve_invoice_legal_mention, value, effective_date)
+            )
         except (RegistryValidationError, TypeError, ValueError) as exc:
             raise InvoiceValidationError("legal_mentions entries must be an InvoiceLegalMention") from exc
     payload["legal_mentions"] = tuple(coerced)
@@ -290,7 +335,8 @@ def _coerce_travel_agency_mediation(payload: dict[str, object]) -> None:
     if not isinstance(effective_date, date):
         raise InvoiceValidationError("travel_agency_mediation requires a normalized issued_at date")
     try:
-        payload["travel_agency_mediation"] = answer_once(
+        payload["travel_agency_mediation"] = answer_once_per_edition(
+            _TRAVEL_AGENCY_MEDIATION_FACTS,
             require_travel_agency_mediation,
             raw,
             effective_date=effective_date,

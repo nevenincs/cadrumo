@@ -15,6 +15,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 from ....core.operations import profile_operation_subject
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...modelo.verification_repository_ports import VerificationRepositoryBundle
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationRequest
@@ -26,6 +27,8 @@ from ...operations.registry import (
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_ports import LedgerActionPorts
 from ..models import LedgerStatusReport
+from ..preflight import LedgerPreflightIssue, LedgerPreflightIssueReason, LedgerPreflightReport
+from ..preflight_operation import LedgerPreflightProjection
 from ..readiness_query import LedgerReadinessIssueV1
 from ..stale_filing_query import LedgerStaleFilingV1
 from ..status_operation import (
@@ -155,7 +158,9 @@ def test_status_projection_roundtrips_zero_absence_decimal_issues_and_stale_fact
         ),
     )
 
-    projection = LedgerStatusProjection.from_report(report, readiness_issues=issues, stale_filings=stale)
+    projection = LedgerStatusProjection.from_report(
+        report, readiness_issues=issues, stale_filings=stale, preflight=None
+    )
     restored = LedgerStatusProjection.model_validate_json(projection.model_dump_json())
 
     assert restored.to_report() == report
@@ -170,6 +175,47 @@ def test_status_projection_roundtrips_zero_absence_decimal_issues_and_stale_fact
     assert restored.readiness_issues[2].iva_amount == str(issues[2].iva_amount)
     assert restored.stale_filings == stale
     assert LedgerStatusReadinessIssueProjection.from_issue(issues[0]).to_issue() == issues[0]
+
+
+def test_a_period_status_carries_its_preflight_through_the_projection() -> None:
+    period = Period.from_year_and_code(filing_year_envelope().horizon, "1T")
+    report = LedgerStatusReport(
+        bucket_id=str(_PROFILE),
+        business_income_total="0.00",
+        business_expense_total="0.00",
+        business_net_total="0.00",
+        total_count=1,
+        active_count=1,
+        archived_count=0,
+        stashed_count=0,
+        pending_review_count=1,
+        reviewed_count=0,
+        skipped_count=0,
+        period=period,
+        checked_transaction_count=1,
+        readiness_issue_count=1,
+        ready=False,
+    )
+    preflight = LedgerPreflightReport(
+        bucket_id=str(_PROFILE),
+        period=period,
+        checked_transaction_count=1,
+        issues=(
+            LedgerPreflightIssue(
+                transaction_id="a" * 64,
+                reason=LedgerPreflightIssueReason.MISSING_CATEGORY,
+                detail="Category is missing.",
+            ),
+        ),
+    )
+
+    projection = LedgerStatusProjection.from_report(report, readiness_issues=(), stale_filings=(), preflight=preflight)
+    restored = LedgerStatusProjection.model_validate_json(projection.model_dump_json())
+
+    assert restored.preflight == LedgerPreflightProjection.from_report(preflight, profile_id=_PROFILE)
+    assert restored.preflight is not None
+    assert restored.preflight.ready is False
+    assert restored.to_report() == report
 
 
 @pytest.mark.parametrize("value", ["not-decimal", "NaN", "Infinity", "-Infinity"])

@@ -13,6 +13,7 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     Field,
+    SkipValidation,
     field_serializer,
     field_validator,
     model_validator,
@@ -1138,8 +1139,11 @@ def _mapping_catalogue_input(data: Mapping[object, object], *, json_mode: bool) 
     payload = string_keyed_mapping(data)
     wrapped = "transactions" in payload
     members = payload["transactions"] if wrapped else payload
-    if json_mode and is_object_mapping(members):
-        members = {key: _json_catalogue_member(value) for key, value in string_keyed_mapping(members).items()}
+    if is_object_mapping(members):
+        members = {
+            key: _catalogue_transaction(value, json_mode=json_mode)
+            for key, value in string_keyed_mapping(members).items()
+        }
     return {**payload, "transactions": members} if wrapped else {"transactions": members}
 
 
@@ -1174,7 +1178,12 @@ class TransactionCatalogue(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
-    transactions: Mapping[str, Transaction] = Field(default_factory=dict)
+    # Every member is a validated Transaction before the field sees it: the
+    # input coercion validates each payload, and an instance passed in already
+    # passed its own validation. Pydantic re-runs a model's after-validators on
+    # an instance handed to a model-typed field, which re-ran every row's
+    # registry rules each time rows were gathered into a catalogue.
+    transactions: Mapping[str, SkipValidation[Transaction]] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod
@@ -1197,8 +1206,10 @@ class TransactionCatalogue(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_mapping_keys(self) -> Self:
-        """Ensure every mapping key matches the embedded transaction ID."""
+        """Ensure every member is a transaction filed under its own ID."""
         for key, transaction in self.transactions.items():
+            if not isinstance(transaction, Transaction):
+                raise TransactionValidationError(f"catalogue member {key!r} is not a transaction")
             if key != transaction.transaction_id:
                 raise TransactionValidationError(
                     f"catalogue key {key!r} does not match transaction_id {transaction.transaction_id!r}",

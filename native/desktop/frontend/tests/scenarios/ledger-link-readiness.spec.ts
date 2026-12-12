@@ -87,9 +87,18 @@ test("a check after the link that fails says so, and the row keeps no earlier co
 }) => {
   const fixing = await openPayment(target);
   const linked = await linkAndSave(target, () =>
-    target.evaluate(() =>
-      window.__scenarioLedger!.nextReads("ledger.preflight", 1),
-    ),
+    // The page's readiness check is the status read of its own period;
+    // other views read the status without one.
+    target.evaluate(() => {
+      const ledger = window.__scenarioLedger!;
+      const period =
+        ledger
+          .requests("ledger.status")
+          .map((request) => request.period)
+          .filter((period) => period != null)
+          .at(-1) ?? null;
+      ledger.nextReads("ledger.status", 1, { period });
+    }),
   );
   await expect(target.locator(".ledger-readiness")).toContainText(
     label("desktop.ledger.readiness.failed"),

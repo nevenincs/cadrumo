@@ -167,6 +167,7 @@ from cadrumo.entrypoints.tests.registered_executor_case_support import (
     conformance_operation_runtime,
 )
 from cadrumo.entrypoints.workbench_generation_composition import compose_secure_workbench_generation_provider
+from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .ledger_benchmark_support import classified_business_transaction, dates_across_year, p95
 
@@ -338,11 +339,7 @@ def _seed_evidence(bucket_id: str, directory: Path) -> str:
     evidence_id = ""
     for idx in range(_EVIDENCE_DOCUMENTS):
         source = directory / f"tui-reads-evidence-{idx:04d}.pdf"
-        source.write_bytes(
-            b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n"
-            + f"% tui reads benchmark document {idx}\n".encode()
-            + b"trailer<</Root 1 0 R>>\n%%EOF\n"
-        )
+        source.write_bytes(text_pdf_bytes((f"tui reads benchmark document {idx}",)))
         evidence_id = service.add(bucket_id=bucket_id, source_path=source).record.evidence_id
     return evidence_id
 

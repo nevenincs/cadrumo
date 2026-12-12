@@ -492,6 +492,16 @@ class MemoryEntriesLedger:
             ready=None if request.period is None else True,
             readiness_issues=(),
             stale_filings=(),
+            preflight=None
+            if request.period is None
+            else LedgerPreflightProjection(
+                profile_id=request.profile_id,
+                period=request.period,
+                bucket_id=str(request.profile_id),
+                checked_transaction_count=len(self.entries),
+                issues=(),
+                ready=True,
+            ),
         )
 
     def check(self, request: LedgerCheckRequest) -> LedgerCheckProjection:

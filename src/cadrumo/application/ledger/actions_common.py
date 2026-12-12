@@ -673,12 +673,13 @@ def _catalogue_from_validated_members(
     Validating the whole mapping re-runs every transaction's model validators,
     so a bulk edit re-validated the entire ledger once per row. Every other
     member came out of a validated catalogue and is frozen; the newcomer is
-    validated through the catalogue's own member contract, which re-derives its
-    id and re-checks its cross-field invariants even when it was produced by a
-    copy that skipped validation. Keys match ids by construction.
+    validated again from its own fields, which re-derives its id and re-checks
+    its cross-field invariants even when it was produced by a copy that skipped
+    validation. The catalogue takes a member as it is, so this is the one check
+    a copied newcomer meets. Keys match ids by construction.
     """
     if newcomer is not None:
-        TransactionCatalogue.model_validate({"transactions": {newcomer.transaction_id: newcomer}})
+        Transaction.model_validate(newcomer.model_dump())
     return TransactionCatalogue.model_construct(transactions=MappingProxyType(members))
 
 

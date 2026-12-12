@@ -7,12 +7,18 @@ category stated, whose counterparty names one is offered that payee's
 classification and category for the person to accept, edit or reject through
 the classify command. Nothing is applied here: a classification rule the person
 wrote has already classified the movement, and a category already on it wins.
+
+A movement dated before the supported filing years is still a record the
+ledger lists. Its payees are read on its own date as a backward projection,
+exactly as the row's own validation reads its vocabulary; no filing reads
+through the offer, and accepting it validates the row again on that date.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ...domain.calculations.registry.facts.resolution import reading_dated_facts_below_support
 from ...domain.categories.public_payee import recognised_public_payee
 from ...domain.categories.spending_category import SpendingCategory
 from ...domain.transactions.dates import transaction_operation_date
@@ -38,11 +44,12 @@ def public_payee_classification(transaction: Transaction) -> PublicPayeeClassifi
         or ledger_transaction_review_status(transaction) is not LedgerReviewStatus.PENDING
     ):
         return None
-    payee = recognised_public_payee(
-        transaction.raw.counterparty,
-        transaction.direction,
-        effective_date=transaction_operation_date(transaction),
-    )
+    with reading_dated_facts_below_support():
+        payee = recognised_public_payee(
+            transaction.raw.counterparty,
+            transaction.direction,
+            effective_date=transaction_operation_date(transaction),
+        )
     if payee is None:
         return None
     return PublicPayeeClassification(payee=payee.token, offered=payee.classification, category=payee.category)

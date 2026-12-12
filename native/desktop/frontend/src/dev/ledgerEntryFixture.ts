@@ -557,13 +557,12 @@ export function entryOperations(
             0,
           ),
       );
-    // Every period's status runs no preflight, as the product's does: it
-    // lists no issues and leaves readiness unmeasured.
+    // "All periods" runs no preflight, as the product's does: it lists no
+    // issues and leaves readiness unmeasured.
     const found = period === null ? [] : issues(ledger, period);
-    // The product counts movements over the whole ledger, whatever period
-    // is asked for, and its review states over the active ones; only the
-    // money totals and the foreign count read the period.
-    const all = ledger.movements;
+    // The product counts the period's movements, or the whole ledger's for
+    // "All periods", and its review states over the active ones.
+    const all = period === null ? ledger.movements : rows;
     const inState = (state: string) =>
       all.filter((movement) => movement.transaction.lifecycle_state === state);
     const active = inState("ACTIVE");
@@ -612,6 +611,7 @@ export function entryOperations(
         iva_amount: null,
       })),
       stale_filings: staleFilings(period),
+      preflight: period === null ? null : preflight(request),
     };
   }
 

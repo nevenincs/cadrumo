@@ -105,6 +105,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from ...domain.modelos.invoice_fingerprint import InvoiceFingerprintVerdict
 from ...domain.transactions.date_partition import LedgerDatePartition
+from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.errors import StoredTransactionDriftError, TransactionIdPrefixError
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -617,26 +618,30 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
     """The status each helper gave when every one of them read the whole catalogue itself."""
     ports = compose_ledger_action_ports(bucket_id=_BUCKET, operation=operation)
     repositories = build_verification_repository_bundle(_BUCKET, operation=operation)
-    report = summarize_manual_transactions(
-        bucket_id=_BUCKET, period=period, ports=ports, catalogue=ports.transaction_repository.load()
+    whole = ports.transaction_repository.load()
+    counted = (
+        whole
+        if period is None or not period.has_date_span()
+        else TransactionCatalogue.from_transactions(
+            transaction for transaction in whole if period.contains(transaction_filing_date(transaction))
+        )
     )
+    report = summarize_manual_transactions(bucket_id=_BUCKET, period=period, ports=ports, catalogue=counted)
     readiness_catalogue = ports.transaction_repository.load()
-    readiness = (
-        ledger_readiness_issues(
-            preflight_ledger_tax_readiness(
-                bucket_id=_BUCKET,
-                period=period,
-                transaction_repository=ports.transaction_repository,
-                usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
-                invoice_reader=ports.invoice_repository,
-                operation=operation,
-                catalogue=readiness_catalogue,
-            ),
-            readiness_catalogue,
+    preflight = (
+        preflight_ledger_tax_readiness(
+            bucket_id=_BUCKET,
+            period=period,
+            transaction_repository=ports.transaction_repository,
+            usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+            invoice_reader=ports.invoice_repository,
+            operation=operation,
+            catalogue=readiness_catalogue,
         )
         if period is not None
-        else ()
+        else None
     )
+    readiness = ledger_readiness_issues(preflight, readiness_catalogue) if preflight is not None else ()
     stale = read_stale_ledger_filings(
         register_reader=lambda revision: revision.activity_asset_consumption,
         invoice_reader=lambda _revision: InvoiceFingerprintVerdict(),
@@ -645,25 +650,31 @@ def _full_scan_status(period: Period | None, operation: PinnedAuthorityOperation
         work_units=repositories.work_unit.load(),
         transactions=ports.transaction_repository.load(),
     )
-    return LedgerStatusProjection.from_report(report, readiness_issues=readiness, stale_filings=stale)
+    return LedgerStatusProjection.from_report(
+        report, readiness_issues=readiness, stale_filings=stale, preflight=preflight
+    )
 
 
 def test_status_reads_the_catalogue_once_and_reports_what_separate_full_reads_reported(
     seeded: _Seeded,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """Counts stay global, the period's money and readiness stay scoped, from one snapshot."""
+    """A period's counts, money, readiness and preflight come from its own partition, read once."""
     for period in (*(period for period in _PERIODS if period.has_date_span()), None):
         outcome, calls, reference = _paired(_status(period, authority_operation))
         assert outcome == reference
         assert outcome == _full_scan_status(period, authority_operation), f"status differs for {period}"
-        assert calls == Counter(load=1), f"status for {period} must read the whole catalogue exactly once"
+        expected_reads = Counter(load=1) if period is None else Counter(partition_by_date_range=1)
+        assert calls - Counter(load_by_ids=calls["load_by_ids"]) == expected_reads, (
+            f"status for {period} must decrypt its snapshot exactly once"
+        )
 
     q4 = _status(_Q4_2030, authority_operation)(_Observer(widen=False, repositories=[]))
     assert isinstance(q4, LedgerStatusProjection)
-    assert q4.total_count == len(_ROWS) + 1 + len(seeded.split_child_ids) + 1
-    assert q4.split_count == 1
     assert q4.checked_transaction_count == len(_Q4_2030_DIRECT) + len(seeded.split_child_ids) + 1
+    assert q4.preflight is not None
+    assert q4.preflight.checked_transaction_count == q4.checked_transaction_count
+    assert q4.ready == q4.preflight.ready
     assert q4.readiness_issue_count == len(q4.readiness_issues)
     assert all(issue.transaction_present for issue in q4.readiness_issues)
 
@@ -701,7 +712,8 @@ def test_status_refuses_a_period_without_a_date_span_before_reading_the_catalogu
     assert q4.period == PublicPeriod.from_period(_Q4_2030)
     assert q4 == _full_scan_status(_Q4_2030, authority_operation)
     assert Decimal(q4.business_income_total) + Decimal(q4.business_expense_total) > 0
-    assert q4.total_count == len(_ROWS) + 1 + len(seeded.split_child_ids) + 1
+    # The period's counts leave out the rows filed in other periods.
+    assert 0 < q4.total_count < len(_ROWS) + 1 + len(seeded.split_child_ids) + 1
 
 
 def _check(period: Period | None, operation: PinnedAuthorityOperation) -> _Run:

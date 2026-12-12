@@ -319,6 +319,7 @@ export type LedgerStatusProjection = {
   ready: boolean | null;
   readiness_issues: LedgerStatusReadinessIssueProjection[];
   stale_filings: LedgerStaleFilingV1[];
+  preflight: LedgerPreflightProjection | null;
 };
 
 /**
@@ -338,7 +339,11 @@ export type LedgerStatusReadinessIssueProjection = {
 };
 
 /**
- * Optional money/readiness period; counts and filing history remain global.
+ * Optional period scoping the counts, money totals and readiness; filing
+ * history remains global.
+ *
+ * With a period, only that period's rows are decrypted, so the counts are the
+ * period's rows by their ledger filing date; without one they span the bucket.
  */
 export type LedgerStatusRequest = {
   profile_id: string;

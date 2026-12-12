@@ -63,6 +63,7 @@ from ..transactions.raw_transaction import RawProvenance, SourceFormat
 from . import normalization
 from .business_premises import BusinessPremisesLease, normalise_legacy_business_premises_lease
 from .enums import (
+    IVA_RATE_SLOT_FACTS,
     InvoiceClass,
     InvoiceLegalMention,
     InvoiceOperationDateRole,
@@ -118,7 +119,7 @@ from .rule_findings import (
     rectification_election_rule_findings,
     rectification_fact_rule_findings,
 )
-from .validation_pass import answer_once, invoice_validation_pass
+from .validation_pass import answer_once, answer_once_per_edition, invoice_validation_pass
 
 if TYPE_CHECKING:
     pass
@@ -128,7 +129,25 @@ from .validators import (
     is_eu_member_state_code,
 )
 
-_SIMPLIFICADA_MANDATORY_TAX_ID_FACT_ID = "invoice-simplificada-counterparty-tax-id-applicability"
+SIMPLIFICADA_MANDATORY_TAX_ID_FACT_ID = "invoice-simplificada-counterparty-tax-id-applicability"
+
+#: The governed fact :func:`~cadrumo.domain.calculations.registry.iva_category_catalogue.require_iva_category`
+#: resolves, the only way it reads its date.
+IVA_CATEGORY_FACTS: tuple[str, ...] = ("iva-category-component-catalogue",)
+
+#: The governed facts the simplified-invoice tax-ID applicability resolves: its
+#: own catalogue and the IVA categories it names.
+SIMPLIFICADA_TAX_ID_FACTS: tuple[str, ...] = (SIMPLIFICADA_MANDATORY_TAX_ID_FACT_ID, *IVA_CATEGORY_FACTS)
+
+#: The governed fact the invoice-class and operation-date vocabulary resolves.
+INVOICE_LEGAL_CLASSIFICATION_FACTS: tuple[str, ...] = ("invoice-legal-classification-catalogue",)
+
+#: The governed facts the three rectification period windows resolve.
+RECTIFICATION_WINDOW_FACTS: tuple[str, ...] = (
+    "liva-art-114-dos-deduction-rectification-window-years",
+    "liva-art-114-dos-non-art-80-deduction-rectification-window-years",
+    "liva-art-89-cinco-minoracion-regularisation-window-years",
+)
 
 
 @final
@@ -184,7 +203,7 @@ def _admits_written_record(info: ValidationInfo) -> bool:
     return info.context is INVOICE_WRITE_ADMISSION
 
 
-def _simplificada_mandatory_tax_id_categories(
+def simplificada_mandatory_tax_id_categories(
     *,
     effective_date: date,
     authority: GovernedFactSource | None = None,
@@ -197,7 +216,7 @@ def _simplificada_mandatory_tax_id_categories(
         )
     resolved = selected_authority.resolve_governed_fact(
         MappingFactQuery(
-            fact_id=_SIMPLIFICADA_MANDATORY_TAX_ID_FACT_ID,
+            fact_id=SIMPLIFICADA_MANDATORY_TAX_ID_FACT_ID,
             date_axis=DateAxis.FILING_PERIOD,
             effective_date=effective_date,
         ),
@@ -237,10 +256,16 @@ def invoice_class_findings(
         series=series,
         rectifies_invoice_number=rectifies_invoice_number,
         intra_community_supply=category
-        == answer_once(require_iva_category, "intra_community_supply", effective_date=effective_date),
+        == answer_once_per_edition(
+            IVA_CATEGORY_FACTS, require_iva_category, "intra_community_supply", effective_date=effective_date
+        ),
         tax_id_missing=tax_id_missing,
         category_mandates_tax_id=category
-        in answer_once(_simplificada_mandatory_tax_id_categories, effective_date=effective_date),
+        in answer_once_per_edition(
+            SIMPLIFICADA_TAX_ID_FACTS,
+            simplificada_mandatory_tax_id_categories,
+            effective_date=effective_date,
+        ),
         category_value=getattr(category, "value", ""),
     )
 
@@ -874,7 +899,7 @@ class Invoice(BaseModel):
         devengo_date = self.operation_date or self.issued_at
         for line in self.lines:
             try:
-                rate = answer_once(iva_rate_percentage, line.iva_rate, devengo_date)
+                rate = answer_once_per_edition(IVA_RATE_SLOT_FACTS, iva_rate_percentage, line.iva_rate, devengo_date)
             except IvaRateNotFoundError as exc:
                 raise figure_refusal(
                     rate_refusal_finding(
@@ -887,7 +912,9 @@ class Invoice(BaseModel):
             if line.oss_rate_kind is not None:
                 continue
             finding = line_iva_finding(line.subtotal, line.iva_amount, rate)
-            if finding is not None and not answer_once(iva_rate_slot_is_published, line.iva_rate, devengo_date):
+            if finding is not None and not answer_once_per_edition(
+                IVA_RATE_SLOT_FACTS, iva_rate_slot_is_published, line.iva_rate, devengo_date
+            ):
                 # The rate is only the nearest edition, so a differing cuota is not shown wrong.
                 finding = rate_refusal_finding(line.iva_rate, devengo_date, coverage_gap=True)
             raise_first_figure_finding((finding,))
@@ -909,7 +936,8 @@ class Invoice(BaseModel):
         )
         devengo_date = self.operation_date or self.issued_at
         all_non_numeric = all(
-            answer_once(iva_rate_percentage, line.iva_rate, devengo_date) is None for line in self.lines
+            answer_once_per_edition(IVA_RATE_SLOT_FACTS, iva_rate_percentage, line.iva_rate, devengo_date) is None
+            for line in self.lines
         )
         if all_non_numeric:
             raise_first_figure_finding(
@@ -1126,7 +1154,9 @@ class Invoice(BaseModel):
         """
         if not _admits_written_record(info):
             return self
-        rectificativa = self.invoice_class == answer_once(invoice_class_rectificativa, effective_date=self.issued_at)
+        rectificativa = self.invoice_class == answer_once_per_edition(
+            INVOICE_LEGAL_CLASSIFICATION_FACTS, invoice_class_rectificativa, effective_date=self.issued_at
+        )
         raise_first_rule_finding(
             rectification_fact_rule_findings(
                 rectificativa=rectificativa,
@@ -1185,7 +1215,8 @@ class Invoice(BaseModel):
 
     def _rectification_election_state(self) -> RectificationElectionState:
         """Resolve the dated answers the election rules need, through fact 0141 and the window facts."""
-        catalogue = answer_once(
+        catalogue = answer_once_per_edition(
+            INVOICE_LEGAL_CLASSIFICATION_FACTS,
             resolve_invoice_legal_classification_catalogue,
             effective_date=self.issued_at,
         )
@@ -1222,7 +1253,9 @@ class Invoice(BaseModel):
 
     def _elected_period_outside_window(self, catalogue: InvoiceLegalClassificationCatalogue) -> str | None:
         """The first elected period field whose own legal window excludes it, if any."""
-        windows = answer_once(resolve_rectification_period_windows, effective_date=self.issued_at)
+        windows = answer_once_per_edition(
+            RECTIFICATION_WINDOW_FACTS, resolve_rectification_period_windows, effective_date=self.issued_at
+        )
         regularisation = self.issuer_minoracion_regularisation_period
         if regularisation is not None and issuer_minoracion_regularisation_period_outside_window(
             issued_at=self.issued_at,
@@ -1292,8 +1325,8 @@ class Invoice(BaseModel):
         M349/export classification decides between; this guard only refuses the
         one identification the category can never legitimately name.
         """
-        intra_community_supply = answer_once(
-            require_iva_category, "intra_community_supply", effective_date=self.issued_at
+        intra_community_supply = answer_once_per_edition(
+            IVA_CATEGORY_FACTS, require_iva_category, "intra_community_supply", effective_date=self.issued_at
         )
         if self.iva_category == intra_community_supply and (
             self.counterparty_identification_state == answer_once(spanish_eu_member_state)
@@ -1504,8 +1537,8 @@ class Invoice(BaseModel):
         )
         advance_payment_role = answer_once(advance_payment_received_role)
         if self.operation_date_role == advance_payment_role:
-            if self.iva_category == answer_once(
-                require_iva_category, "intra_community_supply", effective_date=self.issued_at
+            if self.iva_category == answer_once_per_edition(
+                IVA_CATEGORY_FACTS, require_iva_category, "intra_community_supply", effective_date=self.issued_at
             ):
                 raise InvoiceValidationError(
                     "a pago anticipado devengo does not apply to an entrega intracomunitaria exenta "

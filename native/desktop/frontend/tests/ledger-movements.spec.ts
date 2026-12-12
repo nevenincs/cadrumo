@@ -100,6 +100,7 @@ const status = (
     iva_amount: null,
   })),
   stale_filings: [],
+  preflight: null,
 });
 /** A period's check: the preflight lists its issues. */
 const snapshotOf = (

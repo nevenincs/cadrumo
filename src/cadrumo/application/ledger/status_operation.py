@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -10,6 +11,11 @@ from pydantic import BaseModel, NonNegativeInt, field_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...core.period import Period
+from ...domain.modelos.calculation_revision import CalculationRevision
+from ...domain.transactions.dates import transaction_filing_date
+from ...domain.transactions.models import TransactionCatalogue
+from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
 from ..modelo.verification_repository_ports import VerificationRepositoryBundleFactory
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -27,7 +33,8 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
 from .manual_read import require_summary_period_span, summarize_manual_transactions
 from .models import LedgerStatusReport
-from .preflight import preflight_ledger_tax_readiness
+from .preflight import LedgerPreflightReport, load_period_preflight_catalogue, preflight_ledger_tax_readiness
+from .preflight_operation import LedgerPreflightProjection
 from .read_access import resolve_ledger_request_read_access
 from .readiness_query import LedgerReadinessIssueV1, ledger_readiness_issues
 from .stale_filing_query import LedgerStaleFilingV1, read_stale_ledger_filings
@@ -36,7 +43,11 @@ LEDGER_STATUS_OPERATION_DEFINITION_ID = "ledger.status"
 
 
 class LedgerStatusRequest(CredentialFreeOperationRequest):
-    """Optional money/readiness period; counts and filing history remain global."""
+    """Optional period scoping the counts, money totals and readiness; filing history remains global.
+
+    With a period, only that period's rows are decrypted, so the counts are the
+    period's rows by their ledger filing date; without one they span the bucket.
+    """
 
     profile_id: UUID
     period: PublicPeriod | None = None
@@ -124,6 +135,9 @@ class LedgerStatusProjection(BaseModel):
     ready: bool | None
     readiness_issues: tuple[LedgerStatusReadinessIssueProjection, ...]
     stale_filings: tuple[LedgerStaleFilingV1, ...]
+    #: The period's preflight from the same snapshot as the counts, so a reader
+    #: never asks for it again; "All periods" has none.
+    preflight: LedgerPreflightProjection | None
 
     @classmethod
     def from_report(
@@ -132,6 +146,7 @@ class LedgerStatusProjection(BaseModel):
         *,
         readiness_issues: tuple[LedgerReadinessIssueV1, ...],
         stale_filings: tuple[LedgerStaleFilingV1, ...],
+        preflight: LedgerPreflightReport | None,
     ) -> LedgerStatusProjection:
         """Project canonical facts without a second totals or readiness policy."""
         values = report.model_dump(exclude={"bucket_id", "period"})
@@ -144,12 +159,17 @@ class LedgerStatusProjection(BaseModel):
                     LedgerStatusReadinessIssueProjection.from_issue(issue) for issue in readiness_issues
                 ),
                 "stale_filings": stale_filings,
+                "preflight": (
+                    LedgerPreflightProjection.from_report(preflight, profile_id=UUID(report.bucket_id))
+                    if preflight is not None
+                    else None
+                ),
             }
         )
 
     def to_report(self) -> LedgerStatusReport:
         """Restore the canonical summary for frontend rendering."""
-        values = self.model_dump(exclude={"profile_id", "period", "readiness_issues", "stale_filings"})
+        values = self.model_dump(exclude={"profile_id", "period", "readiness_issues", "stale_filings", "preflight"})
         return LedgerStatusReport.model_validate(
             {
                 **values,
@@ -191,10 +211,14 @@ class LedgerStatusExecutor:
             # The money totals select rows by filing date, so a period without
             # a date span is refused before the catalogue is decrypted.
             require_summary_period_span(period)
-            # Counts and stale filings span the whole bucket, so the whole
-            # catalogue is read once; the period's preflight, its readiness
-            # facts and the summary all inspect that one snapshot.
-            transactions = ports.transaction_repository.load()
+            # A period decrypts only its own date partition: its preflight,
+            # readiness facts, counts and totals all inspect that one snapshot.
+            # Without a period the whole catalogue is the snapshot.
+            transactions = (
+                ports.transaction_repository.load()
+                if period is None
+                else load_period_preflight_catalogue(ports.transaction_repository, period)
+            )
             preflight = (
                 preflight_ledger_tax_readiness(
                     bucket_id=bucket_id,
@@ -209,15 +233,20 @@ class LedgerStatusExecutor:
                 else None
             )
             report = summarize_manual_transactions(
-                bucket_id=bucket_id, period=period, ports=ports, catalogue=transactions, preflight=preflight
+                bucket_id=bucket_id,
+                period=period,
+                ports=ports,
+                catalogue=transactions if period is None else _filed_in_period(transactions, period),
+                preflight=preflight,
             )
             readiness = ledger_readiness_issues(preflight, transactions) if preflight is not None else ()
             work_units = repositories.work_unit.load()
+            revisions = repositories.calculation.load(operation=operation).revisions
             stale = read_stale_ledger_filings(
                 bucket_id=bucket_id,
-                revisions=repositories.calculation.load(operation=operation).revisions,
+                revisions=revisions,
                 work_units=work_units,
-                transactions=transactions,
+                transactions=_with_snapshot_rows(transactions, revisions, ports.transaction_repository),
                 register_reader=filed_register_reader(
                     bucket_id=bucket_id,
                     work_units=work_units,
@@ -231,9 +260,40 @@ class LedgerStatusExecutor:
                     operation=operation,
                 ),
             )
-            return LedgerStatusProjection.from_report(report, readiness_issues=readiness, stale_filings=stale)
+            return LedgerStatusProjection.from_report(
+                report, readiness_issues=readiness, stale_filings=stale, preflight=preflight
+            )
 
         return await capture_read_result(context, read, task_name="ledger-status")
+
+
+def _filed_in_period(transactions: TransactionCatalogue, period: Period) -> TransactionCatalogue:
+    """Narrow the period's partition, a superset chosen by eligible span, to the rows filed in ``period``."""
+    return TransactionCatalogue.from_transactions(
+        transaction for transaction in transactions if period.contains(transaction_filing_date(transaction))
+    )
+
+
+def _with_snapshot_rows(
+    transactions: TransactionCatalogue,
+    revisions: Mapping[str, CalculationRevision],
+    repository: TransactionCatalogueRepositoryProtocol,
+) -> TransactionCatalogue:
+    """Add, read by id, the rows the filings' ledger snapshots name that the snapshot does not hold.
+
+    A filing's staleness compares only the rows its snapshot fingerprinted, so
+    those rows are all it needs from the live ledger, wherever they are dated.
+    """
+    named = {
+        row.transaction_id
+        for revision in revisions.values()
+        if revision.ledger_filing_snapshot is not None
+        for row in revision.ledger_filing_snapshot.rows
+    }
+    missing = sorted(named.difference(transaction.transaction_id for transaction in transactions))
+    if not missing:
+        return transactions
+    return TransactionCatalogue.from_transactions((*transactions, *repository.load_by_ids(missing)))
 
 
 def build_ledger_status_definition(

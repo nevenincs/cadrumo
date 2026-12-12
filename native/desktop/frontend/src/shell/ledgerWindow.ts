@@ -613,7 +613,7 @@ export type Readiness =
    * is no count of the stored rows now, and is never shown as one. */
   | { kind: "failed"; failure: LedgerReadFailure };
 
-/** Runs the status and, for one period, the preflight read. */
+/** Runs the status read; for one period its answer carries the preflight. */
 export async function checkReadiness(
   port: LedgerPort,
   period: LedgerPeriod | null,
@@ -628,21 +628,13 @@ export async function checkReadiness(
       await port.submit("ledger.status", { period: wire }),
     );
     if (status.kind === "failed") return status;
-    let preflight: LedgerPreflightProjection | null = null;
-    if (wire) {
-      const answer = readAnswer(
-        await port.submit("ledger.preflight", { period: wire }),
-      );
-      if (answer.kind === "failed") return answer;
-      preflight = answer.result;
-    }
     return {
       kind: "checked",
       snapshot: {
         period,
         checkedAt: now(),
         status: status.result,
-        preflight,
+        preflight: status.result.preflight,
         savedSince: 0,
       },
     };

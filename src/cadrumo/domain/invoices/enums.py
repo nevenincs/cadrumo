@@ -37,7 +37,7 @@ from ..calculations.registry.iva_rate_kind_catalogue import (
 from ..calculations.registry.schema_base import DateAxis
 from ..iva.errors import IvaRateNotFoundError
 from ..iva.lookup import rate_kinds_for_declared_rate, rate_table_covers, rate_vocabulary_date, resolve_iva_rate
-from ..iva.rates import rate_record_from_fact
+from ..iva.rates import IVA_RATE_FACT_ID, rate_record_from_fact
 from ..iva.schema import IvaRateKind, spanish_eu_member_state
 from .validation_pass import answer_once
 
@@ -456,6 +456,11 @@ def resolve_invoice_legal_mention(
 
 
 _IVA_RATE_SLOT_FACT_ID = "iva-rate-slot-catalogue"
+
+#: Every governed fact :func:`iva_rate_percentage` and
+#: :func:`iva_rate_slot_is_published` resolve, the only way either reads its date:
+#: the slot catalogue, the rate schedule and the member states naming Spain.
+IVA_RATE_SLOT_FACTS: tuple[str, ...] = ("eu-member-state-catalogue", IVA_RATE_FACT_ID, _IVA_RATE_SLOT_FACT_ID)
 
 
 def _iva_rate_slot_registry_values(

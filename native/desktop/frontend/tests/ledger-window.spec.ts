@@ -313,32 +313,32 @@ const status = (ready: boolean | null): LedgerStatusProjection => ({
   ready,
   readiness_issues: [],
   stale_filings: [],
+  preflight:
+    ready === null
+      ? null
+      : {
+          profile_id: PROFILE,
+          period: { filing_year: fixtureYear, code: "3T" },
+          bucket_id: PROFILE,
+          checked_transaction_count: 3,
+          issues: [],
+          ready,
+        },
 });
 
-test("readiness is read through status and preflight and frozen at its check", async () => {
-  const { port, calls } = fakePort((call) => {
-    if (call.kind === "submit" && call.definition === "ledger.status")
-      return { settle: status(false) };
-    return {
-      settle: {
-        profile_id: PROFILE,
-        period: { filing_year: fixtureYear, code: "3T" },
-        bucket_id: PROFILE,
-        checked_transaction_count: 3,
-        issues: [],
-        ready: false,
-      },
-    };
-  });
+test("readiness is one status read, its preflight inside, frozen at its check", async () => {
+  const { port, calls } = fakePort(() => ({ settle: status(false) }));
   const checked = await checkReadiness(port, Q3, () => 1_000);
   expect(
     calls.map((call) => call.kind === "submit" && call.definition),
-  ).toEqual(["ledger.status", "ledger.preflight"]);
+  ).toEqual(["ledger.status"]);
   expect(checked.kind).toBe("checked");
   if (checked.kind !== "checked") return;
   const snapshot = checked.snapshot;
   expect(snapshot.checkedAt).toBe(1_000);
   expect(snapshot.status.ready).toBe(false);
+  expect(snapshot.preflight).toEqual(snapshot.status.preflight);
+  expect(snapshot.preflight?.ready).toBe(false);
   expect(snapshot.savedSince).toBe(0);
 
   // All periods has no preflight.

@@ -1,0 +1,179 @@
+"""The date spans over which a governed fact's resolution cannot change.
+
+A date-addressed read resolves a governed fact through the canonical temporal
+resolver, which picks the edition whose window holds the date. Many reads ask
+the same fact for thousands of different days, and every day inside one span
+between two of the fact's declared edges receives the same edition. An
+:class:`EditionSpan` names such a span, so a caller can keep the answer it
+derived from one resolution for every other day of the span instead of
+resolving each day again.
+
+The span never selects an edition itself: the answer is still the resolver's,
+computed on a real date of the span. It only bounds where the resolver's
+inputs are constant, and it is cut wide of every point where they can change:
+
+- every declared ``valid_from`` and the day after every declared ``valid_to``
+  of every variant of the fact, whatever its selectors or period, so a change
+  of the containing or winning variant on any track falls on an edge;
+- for a track declared a standing rate, the first day on which a later edition
+  becomes nearer than an earlier one across a gap, because such a track
+  answers a date no window holds from its nearest edition;
+- every 1 January, so the support envelope's floor, horizon and hard ceiling,
+  its year admission, the clamp of a coordinate into it and the forward
+  projection of a year beyond the horizon never vary inside one span.
+
+A span answers only for a caller whose answer depends on the date solely
+through the named facts' resolution. A caller that compares the date with
+anything else must not use it.
+"""
+
+from __future__ import annotations
+
+from bisect import bisect_right
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date, timedelta
+from threading import Lock
+from typing import TYPE_CHECKING, Final
+from weakref import ReferenceType, ref
+
+from .governed_fact_scope import CandidateFactAuthority, GovernedFactSource
+
+if TYPE_CHECKING:
+    from .facts.schema import GovernedFact
+
+
+@dataclass(frozen=True, slots=True)
+class EditionSpan:
+    """An inclusive run of days over which the named facts resolve to the same editions."""
+
+    first: date
+    last: date
+
+    def holds(self, coordinate: date) -> bool:
+        """Return whether ``coordinate`` falls inside the span."""
+        return self.first <= coordinate <= self.last
+
+
+_EDGES_LIMIT: Final = 256
+
+#: Declared edges by generation for published authorities, whose fact
+#: definitions are fixed by their logical generation.
+_EDGES_BY_GENERATION: dict[tuple[str, tuple[str, ...]], tuple[date, ...]] = {}
+
+#: Declared edges of any other authority incarnation, held weakly.
+_EDGES_BY_SOURCE: dict[tuple[int, tuple[str, ...]], tuple[ReferenceType[GovernedFactSource], tuple[date, ...]]] = {}
+
+_EDGES_LOCK = Lock()
+
+
+def governed_fact_edition_span(
+    authority: GovernedFactSource,
+    fact_ids: Iterable[str],
+    coordinate: date,
+) -> EditionSpan | None:
+    """Return the span around ``coordinate`` over which every fact of ``fact_ids`` keeps its edition.
+
+    ``None`` when the authority does not expose its fact definitions, so the
+    caller resolves ``coordinate`` itself, exactly as before.
+    """
+    edges = _declared_edges(authority, tuple(sorted(set(fact_ids))))
+    if edges is None:
+        return None
+    first = date(coordinate.year, 1, 1)
+    last = date(coordinate.year, 12, 31)
+    position = bisect_right(edges, coordinate)
+    if position > 0:
+        first = max(first, edges[position - 1])
+    if position < len(edges):
+        last = min(last, edges[position] - timedelta(days=1))
+    return EditionSpan(first=first, last=last)
+
+
+def _declared_edges(authority: GovernedFactSource, fact_ids: tuple[str, ...]) -> tuple[date, ...] | None:
+    from .authority import PinnedAuthorityOperation
+
+    if isinstance(authority, PinnedAuthorityOperation):
+        generation_key = (authority.generation.logical_generation, fact_ids)
+        with _EDGES_LOCK:
+            cached = _EDGES_BY_GENERATION.get(generation_key)
+        if cached is not None:
+            return cached
+        edges = _edges_of(authority, (authority.governed_fact(fact_id) for fact_id in fact_ids))
+        with _EDGES_LOCK:
+            if len(_EDGES_BY_GENERATION) >= _EDGES_LIMIT:
+                _EDGES_BY_GENERATION.pop(next(iter(_EDGES_BY_GENERATION)))
+            _EDGES_BY_GENERATION[generation_key] = edges
+        return edges
+    if isinstance(authority, CandidateFactAuthority):
+        return _candidate_edges(authority, fact_ids)
+    return None
+
+
+def _candidate_edges(authority: CandidateFactAuthority, fact_ids: tuple[str, ...]) -> tuple[date, ...] | None:
+    source_key = (id(authority), fact_ids)
+    with _EDGES_LOCK:
+        cached = _EDGES_BY_SOURCE.get(source_key)
+        if cached is not None and cached[0]() is authority:
+            return cached[1]
+    facts = [authority.catalogue.facts.get(fact_id) for fact_id in fact_ids]
+    if any(fact is None for fact in facts):
+        # An unregistered fact is refused by the resolver; let it say so on its own date.
+        return None
+    edges = _edges_of(authority, (fact for fact in facts if fact is not None))
+
+    def forget(dead: ReferenceType[GovernedFactSource]) -> None:
+        with _EDGES_LOCK:
+            current = _EDGES_BY_SOURCE.get(source_key)
+            if current is not None and current[0] is dead:
+                del _EDGES_BY_SOURCE[source_key]
+
+    with _EDGES_LOCK:
+        if len(_EDGES_BY_SOURCE) >= _EDGES_LIMIT:
+            _EDGES_BY_SOURCE.pop(next(iter(_EDGES_BY_SOURCE)))
+        _EDGES_BY_SOURCE[source_key] = (ref(authority, forget), edges)
+    return edges
+
+
+def _edges_of(authority: GovernedFactSource, facts: Iterable[GovernedFact]) -> tuple[date, ...]:
+    support = authority.supported_filing_years().date_envelope()
+    edges: set[date] = {support.floor}
+    for fact in facts:
+        edges.update(_fact_edges(fact, support.floor))
+    return tuple(sorted(edges))
+
+
+def _fact_edges(fact: GovernedFact, floor: date) -> set[date]:
+    edges: set[date] = set()
+    tracks: dict[tuple[object, ...], list[tuple[date, date | None]]] = {}
+    for variant in fact.variants:
+        valid_from = floor if variant.valid_from is None else variant.valid_from
+        edges.add(valid_from)
+        if variant.valid_to is not None and variant.valid_to < date.max:
+            edges.add(variant.valid_to + timedelta(days=1))
+        if fact.stands_for(variant.selectors):
+            window = (date.min if variant.valid_from is None else valid_from, variant.valid_to)
+            tracks.setdefault(fact.track_key(variant), []).append(window)
+    for windows in tracks.values():
+        edges.update(_nearest_edition_turns(windows))
+    return edges
+
+
+def _nearest_edition_turns(windows: list[tuple[date, date | None]]) -> set[date]:
+    """Return each day a later edition becomes the nearer one across a gap of a standing track.
+
+    The resolver gives a date no window holds to the earlier edition while it is
+    no farther than the later one, so the later edition first answers on the
+    day after the midpoint of every pair of an earlier end and a later start.
+    """
+    turns: set[date] = set()
+    ends = [valid_to for _valid_from, valid_to in windows if valid_to is not None]
+    starts = [valid_from for valid_from, _valid_to in windows]
+    for end in ends:
+        for start in starts:
+            if start > end:
+                turns.add(date.fromordinal((end.toordinal() + start.toordinal()) // 2 + 1))
+    return turns
+
+
+__all__ = ["EditionSpan", "governed_fact_edition_span"]
