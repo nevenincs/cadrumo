@@ -40,6 +40,7 @@ from weakref import ReferenceType, ref
 from .governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 
 if TYPE_CHECKING:
+    from .authority import PinnedAuthorityOperation
     from .facts.schema import GovernedFact
 
 
@@ -190,13 +191,15 @@ def answer_per_edition[T](
     projection: Callable[..., T],
     *args: Hashable,
     effective_date: date | None,
+    authority: GovernedFactSource | None = None,
 ) -> T:
-    """Return ``projection(*args, effective_date=effective_date)``, computed once per edition span and generation.
+    """Return ``projection(*args, effective_date=..., authority=authority)`` once per edition span and generation.
 
     The projection must read the date only through the governed facts
-    ``fact_ids`` names, from the authority in scope. An undated read takes
+    ``fact_ids`` names, from ``authority`` or else the authority in scope,
+    and its answer must not carry the date itself. An undated read takes
     every edition inside the support envelope, never the run date, so it is
-    kept per generation alone. Outside a published authority's scope it is
+    kept per generation alone. With any authority but a published one it is
     computed on the date itself. A refusal is never kept, so it is raised
     again on each read.
     """
@@ -204,14 +207,14 @@ def answer_per_edition[T](
     from .facts.resolution import dated_facts_read_below_support
     from .governed_fact_scope import governed_facts_in_scope
 
-    authority = governed_facts_in_scope()
-    if not isinstance(authority, PinnedAuthorityOperation):
-        return projection(*args, effective_date=effective_date)
-    span = None if effective_date is None else governed_fact_edition_span(authority, fact_ids, effective_date)
+    selected = authority if authority is not None else governed_facts_in_scope()
+    if not isinstance(selected, PinnedAuthorityOperation):
+        return projection(*args, effective_date=effective_date, authority=authority)
+    span = None if effective_date is None else governed_fact_edition_span(selected, fact_ids, effective_date)
     if effective_date is not None and span is None:
-        return projection(*args, effective_date=effective_date)
+        return projection(*args, effective_date=effective_date, authority=authority)
     key = (
-        authority.generation.logical_generation,
+        selected.generation.logical_generation,
         dated_facts_read_below_support(),
         fact_ids,
         projection,
@@ -221,7 +224,7 @@ def answer_per_edition[T](
     with _ANSWERS_LOCK:
         if key in _ANSWERS:
             return cast("T", _ANSWERS[key])
-    answer = projection(*args, effective_date=None if span is None else span.first)
+    answer = projection(*args, effective_date=None if span is None else span.first, authority=authority)
     with _ANSWERS_LOCK:
         if len(_ANSWERS) >= _ANSWERS_LIMIT:
             _ANSWERS.pop(next(iter(_ANSWERS)))
@@ -229,4 +232,28 @@ def answer_per_edition[T](
     return answer
 
 
-__all__ = ["EditionSpan", "answer_per_edition", "governed_fact_edition_span"]
+def answer_per_generation[T](
+    projection: Callable[..., T],
+    *args: Hashable,
+    authority: PinnedAuthorityOperation,
+) -> T:
+    """Return ``projection(*args, authority=authority)``, computed once per generation.
+
+    The answer must depend only on ``args`` and the published facts, so every
+    authority of one generation shares it. A refusal is never kept.
+    """
+    from .facts.resolution import dated_facts_read_below_support
+
+    key = (authority.generation.logical_generation, dated_facts_read_below_support(), projection, args)
+    with _ANSWERS_LOCK:
+        if key in _ANSWERS:
+            return cast("T", _ANSWERS[key])
+    answer = projection(*args, authority=authority)
+    with _ANSWERS_LOCK:
+        if len(_ANSWERS) >= _ANSWERS_LIMIT:
+            _ANSWERS.pop(next(iter(_ANSWERS)))
+        _ANSWERS[key] = answer
+    return answer
+
+
+__all__ = ["EditionSpan", "answer_per_edition", "answer_per_generation", "governed_fact_edition_span"]

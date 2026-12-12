@@ -19,6 +19,7 @@ from ..calculations.registry.facts.string_mapping import (
     StringMappingPolicy,
 )
 from ..calculations.registry.facts.variants import FactSelector
+from ..calculations.registry.governed_fact_editions import answer_per_edition
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.schema_base import DateAxis
 from .spending_category import SpendingCategory, SpendingCategoryFamily
@@ -110,6 +111,15 @@ def resolve_spending_category_catalogue(
     authority: GovernedFactSource | None = None,
 ) -> SpendingCategoryCatalogue:
     """Resolve and validate the dated spending-category catalogue."""
+    # Read once per edition span: thousands of ledger rows share a handful of editions.
+    return answer_per_edition(
+        (_FACT_ID,), _resolved_catalogue, effective_date=effective_date or today_madrid(), authority=authority
+    )
+
+
+def _resolved_catalogue(
+    *, effective_date: date | None, authority: GovernedFactSource | None
+) -> SpendingCategoryCatalogue:
     coordinate = effective_date or today_madrid()
     selected = require_governed_fact_authority(authority, subject="spending category catalogue")
     entries = _ENTRIES_FACT.resolve_entries(selected, effective_date=coordinate)

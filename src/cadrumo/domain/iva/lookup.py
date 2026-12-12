@@ -24,6 +24,7 @@ from ..calculations.registry.facts.resolution import (
     ResolvedMappingFact,
 )
 from ..calculations.registry.facts.variants import FactSelector
+from ..calculations.registry.governed_fact_editions import answer_per_edition
 from ..calculations.registry.iva_rate_kind_catalogue import (
     require_iva_rate_kind,
     resolve_iva_rate_kind_catalogue,
@@ -40,6 +41,11 @@ from .schema import EUMemberState, IvaRateKind, IvaRateRecord
 if TYPE_CHECKING:
     from ..calculations.registry.authority import PinnedAuthorityOperation
     from ..calculations.registry.facts.variants import GovernedFactVariant
+
+
+#: The governed facts a declared rate's tier is read from: the rate schedule,
+#: the words naming its tiers and roles, and the member states it covers.
+DECLARED_RATE_FACTS: tuple[str, ...] = ("eu-member-state-catalogue", IVA_RATE_FACT_ID, "iva-rate-slot-catalogue")
 
 
 def rate_vocabulary_date(on_date: date, operation: PinnedAuthorityOperation) -> date:
@@ -522,6 +528,26 @@ def rate_kinds_for_declared_rate(
         the rate was not a registered Spanish rate on that date -- which is a
         real refusal, not a lookup failure.
     """
+    # Read once per edition span: thousands of ledger rows share a handful of editions.
+    return answer_per_edition(
+        DECLARED_RATE_FACTS,
+        _declared_rate_kinds,
+        member_state,
+        declared_rate,
+        effective_date=on_date,
+        authority=operation,
+    )
+
+
+def _declared_rate_kinds(
+    member_state: EUMemberState,
+    declared_rate: Decimal,
+    *,
+    effective_date: date,
+    authority: PinnedAuthorityOperation,
+) -> tuple[IvaRateKind, ...]:
+    on_date = effective_date
+    operation = authority
     if not _member_state_is_registered(member_state, operation=operation):
         return ()
     matched: list[IvaRateKind] = []

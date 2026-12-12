@@ -15,6 +15,7 @@ from .facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
+from .governed_fact_editions import answer_per_edition
 from .governed_fact_scope import GovernedFactSource
 from .schema_base import DateAxis
 
@@ -118,6 +119,11 @@ def resolve_iva_deduction_catalogue(
     authority: GovernedFactSource | None = None,
 ) -> IvaDeductionCatalogue:
     """Resolve all fifteen IVA-deduction axis tokens from fact 0085."""
+    # Read once per edition span: thousands of ledger rows share a handful of editions.
+    return answer_per_edition((_FACT_ID,), _resolved_catalogue, effective_date=effective_date, authority=authority)
+
+
+def _resolved_catalogue(*, effective_date: date | None, authority: GovernedFactSource | None) -> IvaDeductionCatalogue:
     declarations = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
     kinds = tuple(
         IvaDeductionFactKind(value, _registry_validated=True)

@@ -23,6 +23,7 @@ from .facts.string_mapping import (
     StringMappingPolicy,
     unique_mapping_legal_refs,
 )
+from .governed_fact_editions import answer_per_edition
 from .governed_fact_scope import GovernedFactSource
 from .schema_base import DateAxis
 
@@ -310,6 +311,11 @@ def resolve_iva_flow_direction_catalogue(
     authority: GovernedFactSource | None = None,
 ) -> IvaFlowDirectionCatalogue:
     """Resolve the dated IVA flow and settlement vocabulary from fact 0083."""
+    # Read once per edition span: thousands of ledger rows share a handful of editions.
+    return answer_per_edition((_FACT_ID,), _resolved_catalogue, effective_date=effective_date, authority=authority)
+
+
+def _resolved_catalogue(*, effective_date: date, authority: GovernedFactSource | None) -> IvaFlowDirectionCatalogue:
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
 
 

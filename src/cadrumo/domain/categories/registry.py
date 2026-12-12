@@ -20,6 +20,7 @@ from ..calculations.registry.facts.resolution import (
     ScalarFactQuery,
 )
 from ..calculations.registry.facts.variants import FactSelector
+from ..calculations.registry.governed_fact_editions import answer_per_generation
 from ..calculations.registry.schema_base import DateAxis
 from .errors import CategoryValidationError
 from .iva_hint import require_iva_deductibility_hint
@@ -108,7 +109,14 @@ def resolve_category_profile(
     For a per-row reader that needs a single category: resolving the whole
     catalogue for each ledger row would repeat every other category's work.
     """
-    return _resolve_profile(category, year, materialise_schedule=True, operation=operation)
+    # A year's profile is the generation's alone, and thousands of rows share a few years.
+    return answer_per_generation(_materialised_profile, category, year, authority=operation)
+
+
+def _materialised_profile(
+    category: SpendingCategory, year: int, *, authority: PinnedAuthorityOperation
+) -> CategoryProfile:
+    return _resolve_profile(category, year, materialise_schedule=True, operation=authority)
 
 
 def _resolve_profile(
