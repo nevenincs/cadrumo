@@ -27,6 +27,9 @@ declare global {
       reads(): number;
       writes(): number;
       burst(): void;
+      /** The profile's records changed without an edit here, as when the
+       * answers Home waits for are stored. */
+      recordsChanged(): void;
       complete(): void;
       completeWithMissing(): void;
       /** Every required detail filled and valid, the setup not yet
@@ -250,6 +253,9 @@ export function userProfileFixture(
     writes: () => writes,
     burst() {
       for (let i = 0; i < 25; i++) listeners.forEach((listener) => listener());
+    },
+    recordsChanged() {
+      listeners.forEach((listener) => listener());
     },
   };
   return {

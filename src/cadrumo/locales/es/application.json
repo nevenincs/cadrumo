@@ -2265,12 +2265,14 @@
 "application.overview.served.home.declaration_state.needs_review": "Necesita revisión",
 "application.overview.served.home.declaration_state.ready": "Lista",
 "application.overview.served.home.ledger_readiness": "%{entries} apuntes; %{to_fix} por corregir; %{to_classify} por clasificar; %{documents_to_review} documentos por revisar",
+"application.overview.served.home.ledger_readiness_to_fix_being_prepared": "%{entries} apuntes; aún se están contando los movimientos por corregir; %{to_classify} por clasificar; %{documents_to_review} documentos por revisar",
 "application.overview.served.home.reason.blocked_dependency": "Una dependencia de la declaración está bloqueada",
 "application.overview.served.home.reason.blocked_evidence": "Un bloqueo necesita un justificante",
 "application.overview.served.home.reason.blocked_review": "El trabajo bloqueado necesita revisión",
 "application.overview.served.home.reason.declaration_needs_review": "La declaración necesita revisión",
 "application.overview.served.home.reason.evidence_missing": "Falta un justificante",
 "application.overview.served.home.reason.ledger_classification_pending": "Faltan apuntes por clasificar",
+"application.overview.served.home.zone.agenda_being_prepared": "Estamos preparando tus plazos de presentación a partir de tus facturas. Se actualizará solo en un momento.",
 "application.overview.served.home.zone.calendar_aeat_reader_unavailable": "Aún sin leer - aparece cuando se leen por primera vez los datos de la AEAT",
 "application.overview.served.home.zone.calendar_taxpayer_model_undeclared": "No disponible - el perfil aún no indica qué tipo de contribuyente es",
 "application.overview.served.home.zone.home_actions_projector_unavailable": "No disponible - las próximas acciones aparecen cuando se han comprobado todos tus registros",
@@ -2278,6 +2280,7 @@
 "application.overview.served.home.zone.home_declarations_resume_projector_unavailable": "No disponible - no se pudieron leer las declaraciones que retomar",
 "application.overview.served.home.zone.home_messages_never_pulled": "Aún sin leer - los mensajes de la AEAT aparecen cuando se leen por primera vez los datos de la AEAT",
 "application.overview.served.home.zone.home_taxpayer_profile_incomplete": "No disponible - al perfil le faltan respuestas obligatorias; complétalas en tu perfil",
+"application.overview.served.home.zone.ledger_readiness_being_prepared": "Estamos contando los movimientos que hay que corregir. Se actualizará solo en un momento.",
 "application.overview.served.home.zone.ledger_readiness_unmeasured": "No se ha podido comprobar qué movimientos de tus registros hay que corregir.",
 "application.overview.served.home.zone.ledger_snapshot_projector_unavailable": "No disponible - se muestra cuando se han comprobado todos tus registros",
 "application.prorrata_register.served.gross_declaration_absent": "El registro ha rechazado la eliminación: no hay ninguna base bruta declarada para esa liquidación, así que no hay nada que eliminar.",
@@ -2777,5 +2780,5 @@
 "application.workflow.steps.workflow_failure": "No se pudo completar el flujo de trabajo."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "03d8f406805a052cd71a3c179e3f02d41ea40fd34ebd8c046857990d9b6b05bd"
+"source_sha256": "c9ef9d75212ec3e57491d230c147bc3a3a10a6f7355c0514003a1e3d8ebc9b9f"
 }

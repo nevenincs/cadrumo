@@ -103,6 +103,7 @@ _AVAILABILITY_LOCALE_KEYS: Final = {
     HomeAvailability.STALE: "tui.home.availability.stale",
     HomeAvailability.NEVER_CAPTURED: "tui.home.availability.never_captured",
     HomeAvailability.UNAVAILABLE: "tui.home.availability.unavailable",
+    HomeAvailability.BEING_PREPARED: "tui.home.availability.being_prepared",
 }
 _LINK_LABEL_LOCALE_KEYS: Final = {
     HomeLinkV1.DECLARATIONS: "tui.destination.declarations",

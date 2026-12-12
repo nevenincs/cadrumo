@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from enum import Enum
 from types import MappingProxyType
 from typing import Final
 
@@ -94,7 +95,7 @@ def secure_profile_home_input(
     agenda_evidence_state: HomeZoneState,
     ledger: HomeLedgerCounts | None,
     declarations: HomeDeclarationRows | None,
-    ledger_to_fix: int | None = None,
+    ledger_to_fix: int | StoredAnswerFigure | None = None,
     blocked_revision_ids: frozenset[str] = frozenset(),
     agenda_refusal: HomeZoneState | None = None,
 ) -> HomeProjectionInput:
@@ -110,7 +111,9 @@ def secure_profile_home_input(
     words and with the same deadlines, as that list. ``ledger`` is the ledger's
     own counts, ``None`` when no ledger store was read; ``ledger_to_fix`` is
     its readiness count of movements to fix, ``None`` when it was not
-    measured.
+    measured, and :attr:`StoredAnswerFigure.BEING_PREPARED` while a
+    background refresh is computing it: the zone then shows the other counts,
+    which are current, and says that one is being prepared.
     """
 
     def unavailable(reason_code: str) -> HomeZoneState:
@@ -145,7 +148,11 @@ def secure_profile_home_input(
     )
     actions_state = available if actions is not None else unavailable("workbench.home.actions_projector_unavailable")
     readiness = home_ledger_readiness(ledger, ledger_to_fix)
-    if readiness is not None:
+    if readiness is not None and readiness.to_fix is None:
+        ledger_state = HomeZoneState(
+            availability=HomeAvailability.BEING_PREPARED, reason_code=LEDGER_READINESS_BEING_PREPARED
+        )
+    elif readiness is not None:
         ledger_state = available
     elif ledger is not None and ledger_to_fix is None:
         ledger_state = unavailable(LEDGER_READINESS_UNMEASURED)
@@ -185,6 +192,19 @@ def secure_profile_home_input(
 LEDGER_READINESS_UNMEASURED: Final = "workbench.home.ledger_readiness_unmeasured"
 """The ledger was read but its readiness check did not run, so no count of movements to fix is known."""
 
+LEDGER_READINESS_BEING_PREPARED: Final = "workbench.home.ledger_readiness_being_prepared"
+"""The ledger's count of movements to fix is being computed in the background; the other counts are current."""
+
+AGENDA_BEING_PREPARED: Final = "workbench.home.agenda_being_prepared"
+"""The filing dates wait for the invoices' payer-fact answers, which are being computed in the background."""
+
+
+class StoredAnswerFigure(Enum):
+    """A Home figure answered from a stored answer that is not current yet."""
+
+    BEING_PREPARED = "being_prepared"
+    """A background refresh is computing it; no older value stands in for it."""
+
 
 @dataclass(frozen=True, slots=True)
 class HomeLedgerCounts:
@@ -223,7 +243,9 @@ def home_ledger_counts(ledger: LedgerWorkspaceProjectionV1 | None) -> HomeLedger
     )
 
 
-def home_ledger_readiness(ledger: HomeLedgerCounts | None, to_fix: int | None) -> HomeLedgerReadiness | None:
+def home_ledger_readiness(
+    ledger: HomeLedgerCounts | None, to_fix: int | StoredAnswerFigure | None
+) -> HomeLedgerReadiness | None:
     """Home's Ledger counts, or nothing when any of them was not measured.
 
     The counts are the ledger's own: its entries, the movements its readiness
@@ -231,7 +253,8 @@ def home_ledger_readiness(ledger: HomeLedgerCounts | None, to_fix: int | None) -
     classify and the documents waiting for review. Home renders these as bare
     numbers with no room to qualify them, so an unmeasured count makes the
     whole readiness block refuse rather than publish a zero the operator would
-    read as a finding.
+    read as a finding. A count being prepared is carried as ``None`` beside
+    the current counts, and its zone says it is being prepared.
     """
     if (
         ledger is None
@@ -243,7 +266,7 @@ def home_ledger_readiness(ledger: HomeLedgerCounts | None, to_fix: int | None) -
         return None
     return HomeLedgerReadiness(
         entries=ledger.entries,
-        to_fix=to_fix,
+        to_fix=None if isinstance(to_fix, StoredAnswerFigure) else to_fix,
         to_classify=ledger.to_classify,
         documents_to_review=ledger.documents_to_review,
     )
@@ -561,7 +584,7 @@ def build_workbench_home_source(
     account_session: HomeAccountSession,
     calendar_inputs: WorkbenchCalendarInputs,
     ledger: HomeLedgerCounts | None,
-    ledger_to_fix: int | None,
+    ledger_to_fix: int | StoredAnswerFigure | None,
     declarations: DeclarationsWorkspaceProjectionV1 | None,
     work_units: WorkUnitCatalogue,
     verification: VerificationReportCatalogue | None,
@@ -592,7 +615,7 @@ def build_workbench_generation_inputs(
     ledger: LedgerWorkspaceProjectionV1 | None,
     declarations: DeclarationsWorkspaceProjectionV1 | None,
     aeat_sync: AeatSyncWorkspaceProjectionV1 | None,
-    ledger_to_fix: int | None,
+    ledger_to_fix: int | StoredAnswerFigure | None,
     aeat_sync_refusal: NamespacedId,
     modelo: tuple[ModeloWorkspaceProjectionV1, ...] | None,
     work_units: WorkUnitCatalogue,

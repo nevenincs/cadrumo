@@ -56,6 +56,13 @@ class HomeAvailability(StrEnum):
     STALE = "stale"
     NEVER_CAPTURED = "never_captured"
     UNAVAILABLE = "unavailable"
+    BEING_PREPARED = "being_prepared"
+    """The zone's source is readable, but an answer it needs is still being computed in the background.
+
+    The zone shows only what is current; the figure being prepared is absent,
+    never an older value, and the person's view reads Home again when the
+    computation has stored it.
+    """
 
     @property
     def is_observable(self) -> bool:
@@ -254,7 +261,8 @@ class HomeLedgerReadiness(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     entries: NonNegativeInt
-    to_fix: NonNegativeInt
+    to_fix: NonNegativeInt | None
+    """``None`` exactly while the count is being prepared, in a Ledger zone that says so."""
     to_classify: NonNegativeInt
     documents_to_review: NonNegativeInt
     summary_words: str | None = Field(default=None, min_length=1, max_length=512)
@@ -265,7 +273,7 @@ class HomeLedgerReadiness(BaseModel):
     @pydantic_validation_boundary
     def _enforce_subsets(self) -> Self:
         _validate_words_language(self.summary_words, self.words_language)
-        if any(value > self.entries for value in (self.to_fix, self.to_classify)):
+        if any(value is not None and value > self.entries for value in (self.to_fix, self.to_classify)):
             raise ValueError("Ledger movement counts cannot exceed the entry count")
         return self
 
@@ -401,9 +409,11 @@ def _reject_unavailable_zone_rows(
 
 
 def _validate_ledger_claim(state: HomeZoneState, ledger: HomeLedgerReadiness | None) -> None:
-    if state.availability is HomeAvailability.AVAILABLE and ledger is None:
-        raise ValueError("an available Ledger zone requires readiness counts")
-    if state.availability is not HomeAvailability.AVAILABLE and ledger is not None:
+    if state.availability is HomeAvailability.AVAILABLE and (ledger is None or ledger.to_fix is None):
+        raise ValueError("an available Ledger zone requires every readiness count")
+    if state.availability is HomeAvailability.BEING_PREPARED and (ledger is None or ledger.to_fix is not None):
+        raise ValueError("a Ledger zone preparing its count to fix shows the current counts and not that one")
+    if state.availability not in {HomeAvailability.AVAILABLE, HomeAvailability.BEING_PREPARED} and ledger is not None:
         raise ValueError("a non-available Ledger zone cannot claim readiness counts")
 
 

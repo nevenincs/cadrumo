@@ -111,13 +111,16 @@ class WorkerOperationsAdvanced(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     kind: Literal["operations_advanced"] = "operations_advanced"
     request_id: UUID
-    operation_ids: Annotated[tuple[OperationId, ...], Field(min_length=1, max_length=WORKER_OPERATIONS_ADVANCED_MAX)]
+    # Empty only when no operation moved but the profile's records did, as when a background refresh stored answers.
+    operation_ids: Annotated[tuple[OperationId, ...], Field(max_length=WORKER_OPERATIONS_ADVANCED_MAX)]
     records_changed: bool = False
     # Those whose settlement committed, so the runtime's cue diagnostics keep their lines.
     settled: Annotated[tuple[OperationId, ...], Field(max_length=WORKER_OPERATIONS_ADVANCED_MAX)] = ()
 
     @model_validator(mode="after")
     def _settled_are_reported(self) -> WorkerOperationsAdvanced:
+        if not self.operation_ids and not self.records_changed:
+            raise ValueError("a report names an operation or says the records changed")
         if not set(self.settled) <= set(self.operation_ids):
             raise ValueError("a settled operation is one of the reported operations")
         return self

@@ -35,7 +35,12 @@ export type HomeAccountSession = {
  * Whether one Home zone can make an authoritative claim.
  */
 export type HomeAvailability =
-  "available" | "locked" | "stale" | "never_captured" | "unavailable";
+  | "available"
+  | "locked"
+  | "stale"
+  | "never_captured"
+  | "unavailable"
+  | "being_prepared";
 
 /**
  * Closed operator-facing lifecycle for a resumable declaration.
@@ -53,7 +58,7 @@ export type HomeDeclarationState =
  */
 export type HomeLedgerReadiness = {
   entries: number;
-  to_fix: number;
+  to_fix: number | null;
   to_classify: number;
   documents_to_review: number;
   summary_words: string | null;

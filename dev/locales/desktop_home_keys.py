@@ -10,6 +10,7 @@ from typing import Final
 DESKTOP_HOME_KEYS: Final[frozenset[str]] = frozenset(
     {
         "desktop.home.aeat_evidence",
+        "desktop.home.availability_being_prepared",
         "desktop.home.availability_locked",
         "desktop.home.availability_never_captured",
         "desktop.home.availability_stale",

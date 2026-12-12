@@ -1139,6 +1139,7 @@
 "desktop.google.unknown": "A Google-bejelentkezést most nem sikerült beolvasni.",
 "desktop.google.waiting": "Fejezd be a bejelentkezést a Google-be a böngésződben.",
 "desktop.home.aeat_evidence": "AEAT-adatok: {state}",
+"desktop.home.availability_being_prepared": "Előkészítés alatt; egy pillanat múlva magától frissül.",
 "desktop.home.availability_locked": "Zárolva - oldd fel ezt a profilt, hogy lásd",
 "desktop.home.availability_never_captured": "Még nincs beolvasva",
 "desktop.home.availability_stale": "Elavult",
@@ -7827,6 +7828,7 @@
 "tui.home.aeat_evidence": "AEAT-adatok: %{state}",
 "tui.home.availability.available": "Elérhető",
 "tui.home.availability.available_empty": "%{label} - %{detail}",
+"tui.home.availability.being_prepared": "Előkészítés alatt",
 "tui.home.availability.locked": "Zárolva - oldd fel a kiválasztott profilt az adatok megtekintéséhez",
 "tui.home.availability.never_captured": "Még nincs beolvasva",
 "tui.home.availability.stale": "Elavult - a legutóbbi helyi másolat frissítést igényel",
@@ -10936,5 +10938,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "41315b64d08a1e1252a3f361b971a1a80f80ec11bad0c892d35aa7f5830b4e97"
+"source_sha256": "8deddd66011f3c45ca0db4f0f8504a4357988119b4af2edc7ee438c837ad6159"
 }

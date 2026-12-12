@@ -5133,6 +5133,9 @@ application:
           ready: Kész
         ledger_readiness: '%{entries} tétel; %{to_fix} javítandó; %{to_classify} besorolandó;
           %{documents_to_review} ellenőrzendő dokumentum'
+        ledger_readiness_to_fix_being_prepared: '%{entries} tétel; a javítandó tételek
+          számolása folyamatban; %{to_classify} besorolandó; %{documents_to_review}
+          ellenőrzendő dokumentum'
         reason:
           blocked_dependency: A bevallás egyik függősége blokkolva van
           blocked_evidence: Egy blokkolóhoz bizonylat kell
@@ -5142,6 +5145,8 @@ application:
           ledger_classification_pending: Néhány nyilvántartási tétel besorolása még
             hiányzik
         zone:
+          agenda_being_prepared: A számláid alapján készítjük elő a bevallási határidőidet.
+            Egy pillanat múlva magától frissül.
           calendar_aeat_reader_unavailable: Még nincs beolvasva - akkor jelenik meg,
             amikor az AEAT-adatokat először beolvasták
           calendar_taxpayer_model_undeclared: Nem érhető el - a profil még nem adja
@@ -5156,6 +5161,8 @@ application:
             jelennek meg, amikor az AEAT-adatokat először beolvasták
           home_taxpayer_profile_incomplete: Nem érhető el - a profilból hiányoznak
             kötelező válaszok; töltsd ki őket a profilodban
+          ledger_readiness_being_prepared: Számoljuk a javítandó tételeidet. Egy pillanat
+            múlva magától frissül.
           ledger_readiness_unmeasured: Nem sikerült ellenőrizni, mely tételeidet kell
             javítani.
           ledger_snapshot_projector_unavailable: Nem elérhető - akkor jelenik meg,

@@ -1917,6 +1917,7 @@ desktop:
     waiting: Fejezd be a bejelentkezést a Google-be a böngésződben.
   home:
     aeat_evidence: 'AEAT-adatok: {state}'
+    availability_being_prepared: Előkészítés alatt; egy pillanat múlva magától frissül.
     availability_locked: Zárolva - oldd fel ezt a profilt, hogy lásd
     availability_never_captured: Még nincs beolvasva
     availability_stale: Elavult
@@ -13597,6 +13598,7 @@ tui:
     availability:
       available: Elérhető
       available_empty: '%{label} - %{detail}'
+      being_prepared: Előkészítés alatt
       locked: Zárolva - oldd fel a kiválasztott profilt az adatok megtekintéséhez
       never_captured: Még nincs beolvasva
       stale: Elavult - a legutóbbi helyi másolat frissítést igényel

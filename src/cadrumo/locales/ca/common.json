@@ -1139,6 +1139,7 @@
 "desktop.google.unknown": "Ara no s'ha pogut llegir l'accés a Google.",
 "desktop.google.waiting": "Acaba d'iniciar la sessió a Google al teu navegador.",
 "desktop.home.aeat_evidence": "Dades de l'AEAT: {state}",
+"desktop.home.availability_being_prepared": "En preparació; s'actualitzarà sol en un moment.",
 "desktop.home.availability_locked": "Blocat: desbloqueja aquest perfil per veure-ho",
 "desktop.home.availability_never_captured": "Encara sense llegir",
 "desktop.home.availability_stale": "Desactualitzat",
@@ -7827,6 +7828,7 @@
 "tui.home.aeat_evidence": "Dades de l'AEAT: %{state}",
 "tui.home.availability.available": "Disponible",
 "tui.home.availability.available_empty": "%{label} - %{detail}",
+"tui.home.availability.being_prepared": "En preparació",
 "tui.home.availability.locked": "Blocat - desbloca el perfil seleccionat per veure aquesta informació",
 "tui.home.availability.never_captured": "Encara sense llegir",
 "tui.home.availability.stale": "Desactualitzat - la darrera còpia local necessita actualitzar-se",
@@ -10936,5 +10938,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "23a0b0268674dc72849ea30ce885d4f33874eed4549ecd66214a2da4feb1f32a"
+"source_sha256": "8952010666894693aa6986d717bc067c095c6667eed13a3e5018169c93bf2adb"
 }

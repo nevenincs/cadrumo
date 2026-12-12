@@ -54,7 +54,8 @@ from ..invoices.source_resolver_ports import (
     InvoiceSourceResolverPorts,
 )
 from ..modelo.work_profile import ModeloWorkProfile
-from ..user_profile.projections import projection_for_taxpayer
+from ..user_profile.profile_read_recorder import active_profile_read_recorder
+from ..user_profile.projections import facts_in_force_on, projection_for_taxpayer
 from .modelo202_instalment import Modelo202InstalmentFactsReader
 from .payer_fact_answers import (
     PayerFactAnswer,
@@ -201,8 +202,21 @@ def bind_filing_year_applicability_evidence(
     ports = InvoiceSourceResolverPorts(catalogue_reader=_CatalogueReadOnce(invoice_source_ports.catalogue_reader))
     source_profile = ModeloWorkProfile(record=record, profile_decode_context=operation.profile_decode_context())
 
+    by_facts_in_force: dict[tuple[int, ...], TaxpayerProfile] = {}
+
     def project_profile(as_of: date) -> TaxpayerProfile:
-        return projection_for_taxpayer(record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True)
+        if active_profile_read_recorder() is not None:
+            # A recorded read notes each date's projection, so each is projected.
+            return projection_for_taxpayer(record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True)
+        # Dates whose facts in force are the same project the same taxpayer: each period end of a
+        # year projects once per distinct set, not once per date.
+        in_force = facts_in_force_on(record, as_of)
+        projected = by_facts_in_force.get(in_force)
+        if projected is None:
+            projected = by_facts_in_force[in_force] = projection_for_taxpayer(
+                record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True
+            )
+        return projected
 
     profile_at = _memoized(project_profile)
 

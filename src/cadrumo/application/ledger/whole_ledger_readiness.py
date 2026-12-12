@@ -39,6 +39,21 @@ class _HeldInvoices:
         return self.catalogue
 
 
+def tallied_readiness_periods(ports: LedgerActionPorts) -> tuple[Period, ...] | None:
+    """Return the annual periods whose kept outcomes answer the whole ledger, from the plain tally alone.
+
+    They are the years the store's tally files active movements in. ``None``
+    when no tally reader is bound or the tally is incomplete.
+    """
+    tally = ports.state_tally_reader
+    if tally is None:
+        return None
+    years = tally.tallied_filing_years(TransactionLifecycleState.ACTIVE)
+    if years is None:
+        return None
+    return tuple(Period.from_year_and_code(year, _ANNUAL_CODE) for year in years)
+
+
 def kept_movements_to_fix(*, bucket_id: str, ports: LedgerActionPorts) -> int | None:
     """Count the movements to fix from the kept readiness outcomes alone, decoding no movement or invoice.
 
@@ -48,13 +63,10 @@ def kept_movements_to_fix(*, bucket_id: str, ports: LedgerActionPorts) -> int | 
     incomplete, or a year's kept outcome is not current; the caller then
     counts through :func:`ledger_movements_to_fix`.
     """
-    store, tally = ports.readiness_store, ports.state_tally_reader
-    if store is None or tally is None:
+    store = ports.readiness_store
+    periods = tallied_readiness_periods(ports)
+    if store is None or periods is None:
         return None
-    years = tally.tallied_filing_years(TransactionLifecycleState.ACTIVE)
-    if years is None:
-        return None
-    periods = tuple(Period.from_year_and_code(year, _ANNUAL_CODE) for year in years)
     state = readiness_state(store, bucket_id=bucket_id, operation=ports.operation)
     counts = read_ledger_readiness_counts(store, periods, state=state)
     return None if counts is None else counts.to_fix
@@ -127,4 +139,4 @@ def ledger_movements_to_fix(
     return len(to_fix)
 
 
-__all__ = ["kept_movements_to_fix", "ledger_movements_to_fix"]
+__all__ = ["kept_movements_to_fix", "ledger_movements_to_fix", "tallied_readiness_periods"]

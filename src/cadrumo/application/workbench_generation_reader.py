@@ -25,8 +25,9 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from contextvars import copy_context
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 from zoneinfo import ZoneInfo
 
@@ -114,7 +115,7 @@ from .overview.evidence import (
     CalendarEvidenceProjection,
     CalendarEvidenceReadOutcome,
 )
-from .overview.home import HomeAccountSession, HomeProjectionInput
+from .overview.home import HomeAccountSession, HomeAvailability, HomeProjectionInput, HomeZoneState
 from .overview.payer_fact_answers import (
     PayerFactAnswerStore,
     RevisionedInvoiceCatalogue,
@@ -143,13 +144,23 @@ from .workbench_generation_contracts import (
     WorkbenchGenerationInputsV1,
     WorkbenchGenerationSourceResultV1,
 )
-from .workbench_generation_home import HomeLedgerCounts, build_workbench_generation_inputs, build_workbench_home_source
+from .workbench_generation_home import (
+    AGENDA_BEING_PREPARED,
+    HomeLedgerCounts,
+    StoredAnswerFigure,
+    build_workbench_generation_inputs,
+    build_workbench_home_source,
+)
 
 _LOGGER = get_logger(__name__)
 # A refresh of the stored answers (payer facts and ledger readiness) waits this long after the last request, so a
 # window's burst of reads after a write goes first.
 _STORED_ANSWERS_REFRESH_QUIET_SECONDS: Final = 1.0
 _CAPTURE_PHASE_EVENT: Final = "workbench_capture_phase"
+_NO_PAYER_FACT_ANSWERS: Final = StoredPayerFactAnswers(
+    logical_generation="", profile_digest="", invoice_revision="", years=MappingProxyType({})
+)
+"""What a calendar built while the payer-fact answers are being prepared reads: no answer, and no invoice resolved."""
 _RELATED_PARTY_UNREADABLE: Final = "unreadable"
 """The Modelo 232 revision when the store cannot state one; a revision marker never takes this form."""
 _AEAT_SYNC_READER_UNAVAILABLE: Final[str] = "workbench.aeat_sync.reader_unavailable"
@@ -157,6 +168,8 @@ _AEAT_SYNC_SNAPSHOT_PROJECTOR_UNAVAILABLE: Final[str] = "workbench.aeat_sync.sna
 
 
 if TYPE_CHECKING:
+    from threading import Thread
+
     from ..domain.calculations.registry.authority import PinnedAuthorityOperation
     from .aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader
     from .ledger.action_ports import LedgerActionPorts
@@ -656,7 +669,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         if account_session_reader is None:
             raise InternalInvariantError("a Home read needs the live account session")
         _timed("account_session", account_session_reader)
-        capture = self._capture_declaration_sources()
+        capture = self._capture_declaration_sources(prepare_in_background=True)
         ledger_ports = self.ledger_action_ports
         sources = capture.ledger_sources
         ledger = (
@@ -674,7 +687,12 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             if ledger_ports is None or sources is None
             else _timed(
                 "ledger_readiness",
-                lambda: self._read_ledger_to_fix(sources, ports=ledger_ports, sources_revision=capture.ledger_revision),
+                lambda: self._read_ledger_to_fix(
+                    sources,
+                    ports=ledger_ports,
+                    sources_revision=capture.ledger_revision,
+                    prepare_in_background=True,
+                ),
             )
         )
         account_session = _timed("account_session", account_session_reader)
@@ -775,8 +793,13 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             in conditional_profile_missing_required(record_to_path_values(capture.catalogues.record)),
         )
 
-    def _capture_declaration_sources(self) -> _DeclarationSources:
-        """Read the ordered local declaration and calendar inputs once for either surface."""
+    def _capture_declaration_sources(self, *, prepare_in_background: bool = False) -> _DeclarationSources:
+        """Read the ordered local declaration and calendar inputs once for either surface.
+
+        With ``prepare_in_background``, a stored answer that is not current is
+        not computed here while the session's background refresh can store it:
+        the agenda then says it is being prepared.
+        """
         observed_at = self.clock()
         as_of = observed_at.astimezone(ZoneInfo("Europe/Madrid")).date()
         catalogues = self._load_stored_catalogues()
@@ -830,6 +853,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             ledger_revision=ledger_revision,
             ledger_sources=ledger_sources,
             related_party_revision=related_party_revision,
+            prepare_in_background=prepare_in_background,
         )
         return _DeclarationSources(
             observed_at=observed_at,
@@ -948,30 +972,43 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         ledger_revision: tuple[str, str] | None,
         ledger_sources: _LedgerCataloguesOnDemand | None,
         related_party_revision: str,
+        prepare_in_background: bool = False,
     ) -> WorkbenchCalendarInputs:
         # Records whose revision cannot be stated are neither trusted nor remembered: the
         # calendar is built without them, so Modelo 232 stays undecided, and nothing is reused.
         records_readable = related_party_revision != _RELATED_PARTY_UNREADABLE
         with _capture_phase("calendar_memo_key"):
-            memo = CalendarMemo(
-                memory=self.capture_memory if records_readable else None,
-                key=WorkbenchCalendarMemoKey(
-                    profile_content_digest=record.content_digest,
-                    work_units_revision=work_units_revision,
-                    filings_revision=filings_revision,
-                    as_of=as_of,
-                    generation=operation.generation,
-                    aeat_evidence_revision=content_hash_hex(
-                        {
-                            "state": aeat_evidence.state.model_dump(mode="json"),
-                            "evidence": [row.model_dump(mode="json") for row in aeat_projection.evidence],
-                        }
-                    ),
-                    invoice_catalogue_revision=_invoice_catalogue_revision(ledger_revision, ledger_sources),
-                    related_party_revision=related_party_revision,
+            key = WorkbenchCalendarMemoKey(
+                profile_content_digest=record.content_digest,
+                work_units_revision=work_units_revision,
+                filings_revision=filings_revision,
+                as_of=as_of,
+                generation=operation.generation,
+                aeat_evidence_revision=content_hash_hex(
+                    {
+                        "state": aeat_evidence.state.model_dump(mode="json"),
+                        "evidence": [row.model_dump(mode="json") for row in aeat_projection.evidence],
+                    }
                 ),
+                invoice_catalogue_revision=_invoice_catalogue_revision(ledger_revision, ledger_sources),
+                related_party_revision=related_party_revision,
             )
-        return _timed(
+        memory = self.capture_memory if records_readable else None
+        payer_facts = self._current_payer_fact_answers(record=record, ledger_revision=ledger_revision)
+        preparing = (
+            prepare_in_background
+            and payer_facts is None
+            and self._payer_fact_answers_refreshable(ledger_revision)
+            and self._prepares_in_background()
+            and (memory is None or memory.calendar.kept_key() != key)
+        )
+        if preparing:
+            # The agenda waits for the answers the session's refresh is storing; the calendar built meanwhile
+            # decodes no invoice, is never kept, and Home shows none of its dates.
+            _LOGGER.info("Home agenda being prepared: the stored payer-fact answers are not current yet")
+            memory, payer_facts = None, _NO_PAYER_FACT_ANSWERS
+        memo = CalendarMemo(memory=memory, key=key)
+        inputs = _timed(
             "calendar_inputs",
             lambda: read_workbench_calendar_inputs(
                 record=record,
@@ -989,11 +1026,32 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 ),
                 memo=memo,
                 related_party_records=self.related_party_records if records_readable else None,
-                stored_payer_fact_answers=self._current_payer_fact_answers(
-                    record=record, ledger_revision=ledger_revision
-                ),
+                stored_payer_fact_answers=payer_facts,
             ),
         )
+        if not preparing or inputs.agenda_refusal is not None:
+            return inputs
+        return replace(
+            inputs,
+            agenda_refusal=HomeZoneState(
+                availability=HomeAvailability.BEING_PREPARED, reason_code=AGENDA_BEING_PREPARED
+            ),
+        )
+
+    def _payer_fact_answers_refreshable(self, ledger_revision: tuple[str, str] | None) -> bool:
+        """Whether the session's refresh can store payer-fact answers this read could serve."""
+        ports = self.ledger_action_ports
+        return (
+            self.payer_fact_answers is not None
+            and ports is not None
+            and ledger_revision is not None
+            and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue)
+        )
+
+    def _prepares_in_background(self) -> bool:
+        """Whether this session keeps a background refresh that brings the stored answers up to date."""
+        memory = self.capture_memory
+        return memory is not None and memory.keeps_stored_answers_refresh()
 
     def _current_payer_fact_answers(
         self, *, record: UserProfileRecord, ledger_revision: tuple[str, str] | None
@@ -1027,50 +1085,75 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         context = copy_context()
         memory.keep_stored_answers_refresh(lambda: context.run(self._refresh_stored_answers, memory))
 
-    def _refresh_stored_answers(self, memory: WorkbenchCaptureMemory) -> None:
-        """Bring the stored payer-fact answers and the kept ledger readiness outcomes up to date after a write."""
+    def start_stored_answers_refresh(self) -> Thread | None:
+        """Bring every stored answer a Home read serves up to date in the background, as at sign-in.
+
+        It is the same refresh a settled write starts, kept in the session's
+        memory for the writes and reads that follow. Returns the started
+        thread, or ``None`` when one already runs or no memory or ledger is
+        bound.
+        """
+        memory = self.capture_memory
+        if memory is None or self.ledger_action_ports is None:
+            return None
+        self._keep_stored_answers_refresh()
+        return memory.refresh_stored_answers()
+
+    def _refresh_stored_answers(self, memory: WorkbenchCaptureMemory) -> bool:
+        """Bring the payer-fact answers and the kept readiness outcomes up to date; whether any was stored."""
         store = self.payer_fact_answers
         ports = self.ledger_action_ports
+        stored = False
         if store is not None and ports is not None and isinstance(ports.invoice_repository, RevisionedInvoiceCatalogue):
-            self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
-        self._refresh_kept_readiness(memory)
+            stored = self._refresh_payer_fact_answers(store, ports.invoice_repository, memory)
+        return self._refresh_kept_readiness(memory) or stored
 
-    def _refresh_kept_readiness(self, memory: WorkbenchCaptureMemory) -> None:
-        """Check again the kept readiness periods a write reached, deferring to the requests being served."""
+    def _refresh_kept_readiness(self, memory: WorkbenchCaptureMemory) -> bool:
+        """Check the readiness periods a write reached or none kept yet, deferring to the requests being served.
+
+        Every year the ledger holds movements in is covered, so the first
+        refresh of a session also keeps what a profile never had kept.
+        """
         from ..domain.calculations.registry.governed_fact_scope import validating_governed_facts
         from .ledger.preflight import preflight_ledger_tax_readiness
         from .ledger.readiness_outcomes import refresh_kept_readiness
+        from .ledger.whole_ledger_readiness import tallied_readiness_periods
 
         ports = self.ledger_action_ports
         if ports is None or ports.readiness_store is None:
-            return
+            return False
 
         def going_on() -> bool:
             return memory.yield_to_requests(unless=lambda: False, quiet_for=_STORED_ANSWERS_REFRESH_QUIET_SECONDS)
 
         try:
             with validating_governed_facts(self.operation):
-                refresh_kept_readiness(
-                    ports.readiness_store,
-                    bucket_id=self.profile_id,
-                    operation=self.operation,
-                    check=lambda period: preflight_ledger_tax_readiness(
+                return bool(
+                    refresh_kept_readiness(
+                        ports.readiness_store,
                         bucket_id=self.profile_id,
-                        period=period,
-                        transaction_repository=ports.transaction_repository,
-                        usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
-                        invoice_reader=ports.invoice_repository,
                         operation=self.operation,
-                    ),
-                    going_on=going_on,
+                        check=lambda period: preflight_ledger_tax_readiness(
+                            bucket_id=self.profile_id,
+                            period=period,
+                            transaction_repository=ports.transaction_repository,
+                            usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
+                            invoice_reader=ports.invoice_repository,
+                            operation=self.operation,
+                        ),
+                        going_on=going_on,
+                        also=tallied_readiness_periods(ports) or (),
+                    )
                 )
         except Exception as error:
             # The next readiness read checks its period itself and reports any failure there.
             diagnostic_event(_LOGGER, "ledger_readiness_refresh_failed", fields=diagnostic_error_fields(error))
+            memory.note_stored_answers_refresh_failed()
+            return False
 
     def _refresh_payer_fact_answers(
         self, store: PayerFactAnswerStore, invoices: RevisionedInvoiceCatalogue, memory: WorkbenchCaptureMemory
-    ) -> None:
+    ) -> bool:
         """Store the ledger payer-fact answers for the current state, deferring to the requests being served."""
         from ..domain.calculations.registry.governed_fact_scope import validating_governed_facts
 
@@ -1079,7 +1162,7 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
 
         try:
             with validating_governed_facts(self.operation):
-                refresh_payer_fact_answers(
+                return refresh_payer_fact_answers(
                     store=store,
                     invoices=invoices,
                     load_record=lambda: self.profile_repository.load(self.profile_id),
@@ -1089,6 +1172,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         except Exception as error:
             # The next read resolves the invoices itself and reports any failure there.
             diagnostic_event(_LOGGER, "payer_fact_answers_refresh_failed", fields=diagnostic_error_fields(error))
+            memory.note_stored_answers_refresh_failed()
+            return False
 
     def _capture_is_unchanged(
         self,
@@ -1350,23 +1435,41 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         *,
         ports: LedgerActionPorts,
         sources_revision: tuple[str, str] | None,
-    ) -> int | None:
+        prepare_in_background: bool = False,
+    ) -> int | StoredAnswerFigure | None:
         """Count the movements the ledger's readiness check finds something to fix in, or ``None`` when it cannot.
 
         The kept readiness outcomes answer while every year's is current, with
         no catalogue decoded; otherwise the check runs over the decoded
-        catalogues. A check the pinned authority refuses for a year the ledger
-        holds leaves the count unmeasured: Home then says so instead of
-        claiming none.
+        catalogues. With ``prepare_in_background`` and a session that keeps a
+        background refresh, a stale outcome is not checked here: the refresh is
+        asked for and the count is being prepared. A check the pinned authority
+        refuses for a year the ledger holds leaves the count unmeasured: Home
+        then says so instead of claiming none.
         """
         if sources is None:
             return None
-        from .ledger.whole_ledger_readiness import kept_movements_to_fix, ledger_movements_to_fix
+        from .ledger.whole_ledger_readiness import (
+            kept_movements_to_fix,
+            ledger_movements_to_fix,
+            tallied_readiness_periods,
+        )
 
         try:
             kept = kept_movements_to_fix(bucket_id=self.profile_id, ports=ports)
             if kept is not None:
                 return kept
+            memory = self.capture_memory
+            if (
+                prepare_in_background
+                and memory is not None
+                and memory.keeps_stored_answers_refresh()
+                and ports.readiness_store is not None
+                and tallied_readiness_periods(ports) is not None
+            ):
+                _LOGGER.info("Home's count of movements to fix being prepared: a kept readiness outcome is not current")
+                memory.refresh_stored_answers()
+                return StoredAnswerFigure.BEING_PREPARED
             transactions, invoices = sources.both()
             return ledger_movements_to_fix(
                 bucket_id=self.profile_id,

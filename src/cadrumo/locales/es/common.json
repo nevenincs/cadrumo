@@ -1139,6 +1139,7 @@
 "desktop.google.unknown": "Ahora no se ha podido leer el acceso a Google.",
 "desktop.google.waiting": "Termina de iniciar sesión en Google en tu navegador.",
 "desktop.home.aeat_evidence": "Datos de la AEAT: {state}",
+"desktop.home.availability_being_prepared": "En preparación; se actualizará solo en un momento.",
 "desktop.home.availability_locked": "Bloqueado: desbloquea este perfil para verlo",
 "desktop.home.availability_never_captured": "Aún sin leer",
 "desktop.home.availability_stale": "Desactualizado",
@@ -7827,6 +7828,7 @@
 "tui.home.aeat_evidence": "Datos de la AEAT: %{state}",
 "tui.home.availability.available": "Disponible",
 "tui.home.availability.available_empty": "%{label} - %{detail}",
+"tui.home.availability.being_prepared": "En preparación",
 "tui.home.availability.locked": "Bloqueado - desbloquea el perfil seleccionado para ver esta información",
 "tui.home.availability.never_captured": "Aún sin leer",
 "tui.home.availability.stale": "Desactualizado - la última copia local necesita actualizarse",
@@ -10936,5 +10938,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no puede confirmar el resultado de esta solicitud en esta sesión. Los cambios siguen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "95e0c50eb01ce0066c475538862743f9febc9253f4409f4a074a5a190a748e8d"
+"source_sha256": "21296949410037fd17a682c4c5e2bd1aff9a1eae78b64d127e1e90745b4fe85e"
 }

@@ -61,9 +61,12 @@ class _Services:
     def __init__(self) -> None:
         self.drained: list[timedelta] = []
         self.adoptions = 0
+        self.adoption_fails = False
 
     def adopt_profile_store(self) -> None:
         self.adoptions += 1
+        if self.adoption_fails:
+            raise RuntimeError("adoption failed")
 
     async def drain(self, timeout: timedelta) -> OperationDrainResult:
         self.drained.append(timeout)
@@ -324,3 +327,48 @@ def test_the_after_composition_hook_runs_once_with_the_services_and_never_for_a_
 
     assert observed == [True]
     asyncio.run(host.close())
+
+
+class _PreparingHost(_GatedHost):
+    """Record each preparation of the stored answers a Home read serves, without composing a profile."""
+
+    def __init__(self, *, adoption_fails: bool = False) -> None:
+        super().__init__()
+        self.prepared = threading.Event()
+        self.preparations = 0
+        self._adoption_fails = adoption_fails
+
+    @override
+    def _compose(self) -> OperationComposedServices:
+        services = super()._compose()
+        cast("_Services", services).adoption_fails = self._adoption_fails
+        return services
+
+    @override
+    def _prepare_stored_answers(self) -> None:
+        self.preparations += 1
+        self.prepared.set()
+
+
+@pytest.mark.parametrize("adoption_fails", [False, True])
+def test_a_sign_in_prepares_the_stored_answers_once_its_store_is_adopted(adoption_fails: bool) -> None:
+    host = _PreparingHost(adoption_fails=adoption_fails)
+    host.unblock.set()
+
+    async def admitted() -> None:
+        host.start_composition_ahead()
+        ahead = host._composition_ahead
+        assert ahead is not None
+        await ahead
+        services = host.services
+        assert services is not None
+        # The first act's own upgrade joins the admission's: the answers are prepared once.
+        await host._adopt_profile_store(services)
+        preparation = host._stored_answers_preparation
+        if preparation is not None:
+            await preparation
+        await host.close()
+
+    asyncio.run(admitted())
+
+    assert host.preparations == (0 if adoption_fails else 1)

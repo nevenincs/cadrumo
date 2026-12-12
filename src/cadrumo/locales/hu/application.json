@@ -2265,12 +2265,14 @@
 "application.overview.served.home.declaration_state.needs_review": "Ellenőrzésre vár",
 "application.overview.served.home.declaration_state.ready": "Kész",
 "application.overview.served.home.ledger_readiness": "%{entries} tétel; %{to_fix} javítandó; %{to_classify} besorolandó; %{documents_to_review} ellenőrzendő dokumentum",
+"application.overview.served.home.ledger_readiness_to_fix_being_prepared": "%{entries} tétel; a javítandó tételek számolása folyamatban; %{to_classify} besorolandó; %{documents_to_review} ellenőrzendő dokumentum",
 "application.overview.served.home.reason.blocked_dependency": "A bevallás egyik függősége blokkolva van",
 "application.overview.served.home.reason.blocked_evidence": "Egy blokkolóhoz bizonylat kell",
 "application.overview.served.home.reason.blocked_review": "A blokkolt munka ellenőrzésre vár",
 "application.overview.served.home.reason.declaration_needs_review": "A bevallás ellenőrzésre vár",
 "application.overview.served.home.reason.evidence_missing": "Hiányzik egy bizonylat",
 "application.overview.served.home.reason.ledger_classification_pending": "Néhány nyilvántartási tétel besorolása még hiányzik",
+"application.overview.served.home.zone.agenda_being_prepared": "A számláid alapján készítjük elő a bevallási határidőidet. Egy pillanat múlva magától frissül.",
 "application.overview.served.home.zone.calendar_aeat_reader_unavailable": "Még nincs beolvasva - akkor jelenik meg, amikor az AEAT-adatokat először beolvasták",
 "application.overview.served.home.zone.calendar_taxpayer_model_undeclared": "Nem érhető el - a profil még nem adja meg, milyen típusú adózóról van szó",
 "application.overview.served.home.zone.home_actions_projector_unavailable": "Nem elérhető - a következő teendők akkor jelennek meg, ha a nyilvántartásaidat mind ellenőrizték",
@@ -2278,6 +2280,7 @@
 "application.overview.served.home.zone.home_declarations_resume_projector_unavailable": "Nem elérhető - a folytatandó bevallásokat nem sikerült beolvasni",
 "application.overview.served.home.zone.home_messages_never_pulled": "Még nincs beolvasva - az AEAT-üzenetek akkor jelennek meg, amikor az AEAT-adatokat először beolvasták",
 "application.overview.served.home.zone.home_taxpayer_profile_incomplete": "Nem érhető el - a profilból hiányoznak kötelező válaszok; töltsd ki őket a profilodban",
+"application.overview.served.home.zone.ledger_readiness_being_prepared": "Számoljuk a javítandó tételeidet. Egy pillanat múlva magától frissül.",
 "application.overview.served.home.zone.ledger_readiness_unmeasured": "Nem sikerült ellenőrizni, mely tételeidet kell javítani.",
 "application.overview.served.home.zone.ledger_snapshot_projector_unavailable": "Nem elérhető - akkor jelenik meg, ha a nyilvántartásaidat mind ellenőrizték",
 "application.prorrata_register.served.gross_declaration_absent": "A nyilvántartás elutasította a törlést: erre a bevallási időszakra nincs megadott bruttó alap, így nincs mit törölni.",
@@ -2777,5 +2780,5 @@
 "application.workflow.steps.workflow_failure": "A munkafolyamatot nem sikerült befejezni."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "189146f8c11f6b253d4cb828522ddea50043d21906daa35effcbb0ba29f7680c"
+"source_sha256": "adaa4043452fd3085ee44861fdfa0b6040ff508467242fb2d5abe898031ff884"
 }

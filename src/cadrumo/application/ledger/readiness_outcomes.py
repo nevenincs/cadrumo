@@ -274,15 +274,19 @@ def refresh_kept_readiness(
     operation: PinnedAuthorityOperation,
     check: Callable[[Period], LedgerPreflightReport],
     going_on: Callable[[], bool] = lambda: True,
+    also: Iterable[Period] = (),
 ) -> tuple[str, ...]:
     """Check again every kept period whose outcome is no longer current, and keep what it finds.
 
-    Run once after a write has settled: only the periods the write reached are
-    checked, since an outcome a write did not reach stays current. Returns the
-    tokens checked again.
+    Run after a write has settled: only the periods the write reached are
+    checked, since an outcome a write did not reach stays current. ``also``
+    names periods a read will ask for whether or not anything is kept for
+    them yet, such as each year the ledger holds movements in at sign-in;
+    each is checked unless its kept outcome is current. Returns the tokens
+    checked again.
     """
     refreshed: list[str] = []
-    for token in store.stored_periods():
+    for token in dict.fromkeys((*store.stored_periods(), *(period_token(period) for period in also))):
         if not going_on():
             break
         year, _, code = token.partition("-")

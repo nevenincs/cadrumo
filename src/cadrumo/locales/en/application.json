@@ -2265,12 +2265,14 @@
 "application.overview.served.home.declaration_state.needs_review": "Needs review",
 "application.overview.served.home.declaration_state.ready": "Ready",
 "application.overview.served.home.ledger_readiness": "%{entries} entries; %{to_fix} need fixing; %{to_classify} to classify; %{documents_to_review} documents to review",
+"application.overview.served.home.ledger_readiness_to_fix_being_prepared": "%{entries} entries; movements to fix still being counted; %{to_classify} to classify; %{documents_to_review} documents to review",
 "application.overview.served.home.reason.blocked_dependency": "A declaration dependency is blocked",
 "application.overview.served.home.reason.blocked_evidence": "A blocker needs a supporting document",
 "application.overview.served.home.reason.blocked_review": "Blocked work needs review",
 "application.overview.served.home.reason.declaration_needs_review": "Declaration needs review",
 "application.overview.served.home.reason.evidence_missing": "A supporting document is missing",
 "application.overview.served.home.reason.ledger_classification_pending": "Ledger entries still need classifying",
+"application.overview.served.home.zone.agenda_being_prepared": "Preparing your filing dates from your invoices. This updates by itself in a moment.",
 "application.overview.served.home.zone.calendar_aeat_reader_unavailable": "Not read yet - appears once AEAT data has been read for the first time",
 "application.overview.served.home.zone.calendar_taxpayer_model_undeclared": "Unavailable - the profile does not yet say what kind of taxpayer this is",
 "application.overview.served.home.zone.home_actions_projector_unavailable": "Unavailable - next actions appear once all your records have been checked",
@@ -2278,6 +2280,7 @@
 "application.overview.served.home.zone.home_declarations_resume_projector_unavailable": "Unavailable - the declarations to resume could not be read",
 "application.overview.served.home.zone.home_messages_never_pulled": "Not read yet - AEAT messages appear once AEAT data has been read for the first time",
 "application.overview.served.home.zone.home_taxpayer_profile_incomplete": "Unavailable - the profile is missing required answers; complete them in your profile",
+"application.overview.served.home.zone.ledger_readiness_being_prepared": "Counting the movements that need fixing. This updates by itself in a moment.",
 "application.overview.served.home.zone.ledger_readiness_unmeasured": "Your records could not be checked for movements that need fixing.",
 "application.overview.served.home.zone.ledger_snapshot_projector_unavailable": "Unavailable - shown once all your records have been checked",
 "application.prorrata_register.served.gross_declaration_absent": "The register refused the removal: no gross base is declared for that liquidation period, so there is nothing to remove.",
@@ -2777,5 +2780,5 @@
 "application.workflow.steps.workflow_failure": "Workflow could not be completed."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "7fecc0b3d3c718de155e6a44c913e8af37482ead7c88e578ad1a18998cec1d6c"
+"source_sha256": "601c8d7b0f860cb66b5b60842ab8dc9d217da9407174a46451738723ba6def74"
 }

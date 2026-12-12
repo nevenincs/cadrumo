@@ -14,6 +14,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+import threading
+import time
 from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -47,6 +49,7 @@ from ...application.overview.home import HomeAccountSession, HomeSessionPosture
 from ...application.overview.payer_fact_answers import refresh_payer_fact_answers
 from ...application.user_profile.profile_record_repository import ProfileRecordRepository
 from ...application.user_profile.tests.persona_profile_facts import persona_profile_facts
+from ...application.workbench_capture_memory import WorkbenchCaptureMemory, WorkbenchCaptureMemoryOwner
 from ...application.workbench_generation_home_operation import (
     HomeGenerationState,
     WorkbenchHomeOperationProjection,
@@ -71,6 +74,7 @@ from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction
 from ..ledger_action_composition import compose_ledger_action_ports
 from ..operation_composition import build_production_operation_registry
 from ..workbench_generation_composition import (
+    compose_secure_stored_answers_refresh,
     compose_secure_workbench_generation_provider,
     compose_secure_workbench_home_reader,
 )
@@ -535,3 +539,99 @@ def test_a_home_read_whose_stored_answers_are_current_decodes_no_ledger_catalogu
 
     assert decodes == []
     assert _without_capture_instants(home) == _without_capture_instants(decoded_home)
+
+
+def _stale_stored_answers(world: _HomeWorld) -> None:
+    """Make every stored answer Home serves out of date, as an upgrade or a write elsewhere leaves them."""
+    bucket_id = str(world.profile_id)
+    objects = secure_object_repository_for_bucket(bucket_id, load_settings())
+    store = PayerFactAnswerRepository(objects, bucket_id)
+    current = store.read()
+    assert current is not None, "an earlier read must have stored the payer-fact answers"
+    store.store(replace(current, invoice_revision="stale"))
+    with objects.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE ledger_readiness_period SET inputs = 'stale' WHERE bucket_id = :bucket"), {"bucket": bucket_id}
+        )
+
+
+def _join_stored_answers_refresh() -> None:
+    for thread in threading.enumerate():
+        if thread.name == "stored-answers-refresh":
+            thread.join(timeout=120)
+            assert not thread.is_alive(), "the stored-answers refresh must finish"
+
+
+def _remembered_home(world: _HomeWorld, memory: WorkbenchCaptureMemory) -> object:
+    with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
+        home = compose_secure_workbench_home_reader(
+            profile_id=str(world.profile_id),
+            operation=world.operation,
+            account_session_reader=_session,
+            capture_memory=memory,
+        )()
+    return project_workbench_home(world.profile_id, home).model_dump(mode="json")["home"]
+
+
+def test_a_cold_home_read_says_what_is_being_prepared_and_the_prepared_home_is_the_live_one(
+    world: _HomeWorld,
+) -> None:
+    """A session that keeps the background refresh answers at once; once it stored the answers, Home is the live one."""
+    live = _direct_home(world)
+    _stale_stored_answers(world)
+    busy = threading.Event()
+    busy.set()
+    stored: list[str] = []
+    owner = WorkbenchCaptureMemoryOwner(deferred=busy.is_set, refreshed=lambda: stored.append("stored"))
+    try:
+        memory = owner.for_profile(str(world.profile_id))
+        started = time.perf_counter()
+        cold = _remembered_home(world, memory)
+        took = time.perf_counter() - started
+        assert isinstance(cold, dict)
+        projection = cold["projection"]
+        assert isinstance(projection, dict)
+        assert projection["ledger_state"]["availability"] == "being_prepared"
+        assert projection["ledger"]["to_fix"] is None
+        assert projection["ledger"]["entries"] == _home_entries(live), "the tally is current and always shown"
+        assert projection["agenda_state"]["availability"] == "being_prepared"
+        assert projection["agenda"] == []
+        assert took < 0.5, f"a cold Home read took {took:.3f} s"
+        assert stored == []
+
+        busy.clear()
+        _join_stored_answers_refresh()
+        assert stored == ["stored"], "the session is told once the answers are stored"
+        prepared = _remembered_home(world, memory)
+    finally:
+        owner.close()
+    assert _without_capture_instants(prepared) == _without_capture_instants(live)
+
+
+def test_the_sign_in_refresh_stores_the_answers_before_home_is_read(world: _HomeWorld) -> None:
+    """The refresh a worker starts once the profile's store is adopted leaves Home nothing to prepare."""
+    live = _direct_home(world)
+    _stale_stored_answers(world)
+    owner = WorkbenchCaptureMemoryOwner()
+    try:
+        memory = owner.for_profile(str(world.profile_id))
+        with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
+            thread = compose_secure_stored_answers_refresh(
+                profile_id=str(world.profile_id), operation=world.operation, capture_memory=memory
+            )()
+        assert thread is not None
+        thread.join(timeout=120)
+        assert _kept_to_fix(world) == _home_to_fix(live)
+        home = _remembered_home(world, memory)
+    finally:
+        owner.close()
+    assert _without_capture_instants(home) == _without_capture_instants(live)
+
+
+def _home_entries(home: object) -> object:
+    assert isinstance(home, dict)
+    projection = home["projection"]
+    assert isinstance(projection, dict)
+    ledger = projection["ledger"]
+    assert isinstance(ledger, dict)
+    return ledger["entries"]

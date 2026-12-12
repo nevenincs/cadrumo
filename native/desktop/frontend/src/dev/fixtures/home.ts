@@ -220,6 +220,32 @@ export const PARTIAL_HOME: HomeServed = served({
   messages_requiring_attention: null,
 });
 
+/** Home while the answers it serves are being prepared: the counts that are
+ * current are served, the count to fix and the filing dates are not yet. */
+export const PREPARING_HOME: HomeServed = served({
+  ...READY,
+  ledger_state: withheld(
+    "being_prepared",
+    "workbench.home.ledger_readiness_being_prepared",
+    "Synthetic: the count to fix is being prepared",
+  ),
+  ledger: {
+    entries: 40,
+    to_fix: null,
+    to_classify: 1,
+    documents_to_review: 3,
+    summary_words:
+      "Synthetic: 40 entries; 1 to classify; 3 documents to review",
+    words_language: "en",
+  },
+  agenda_state: withheld(
+    "being_prepared",
+    "workbench.home.agenda_being_prepared",
+    null,
+  ),
+  agenda: [],
+});
+
 /** Home as a whole is not available: no zone is served. */
 export const UNAVAILABLE_HOME: HomeServed = served(null, {
   availability: "unavailable",
@@ -230,6 +256,7 @@ export const UNAVAILABLE_HOME: HomeServed = served(null, {
 export const HOME_SHAPES = {
   empty: EMPTY_HOME,
   partial: PARTIAL_HOME,
+  preparing: PREPARING_HOME,
   unavailable: UNAVAILABLE_HOME,
 } as const;
 export type HomeShape = keyof typeof HOME_SHAPES;

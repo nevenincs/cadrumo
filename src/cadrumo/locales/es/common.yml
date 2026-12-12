@@ -1944,6 +1944,7 @@ desktop:
     waiting: Termina de iniciar sesión en Google en tu navegador.
   home:
     aeat_evidence: 'Datos de la AEAT: {state}'
+    availability_being_prepared: En preparación; se actualizará solo en un momento.
     availability_locked: 'Bloqueado: desbloquea este perfil para verlo'
     availability_never_captured: Aún sin leer
     availability_stale: Desactualizado
@@ -13777,6 +13778,7 @@ tui:
     availability:
       available: Disponible
       available_empty: '%{label} - %{detail}'
+      being_prepared: En preparación
       locked: Bloqueado - desbloquea el perfil seleccionado para ver esta información
       never_captured: Aún sin leer
       stale: Desactualizado - la última copia local necesita actualizarse

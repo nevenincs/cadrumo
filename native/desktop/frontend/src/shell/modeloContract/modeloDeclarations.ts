@@ -91,7 +91,12 @@ export type DeclarationsWorkspaceZone =
  * Whether one Home zone can make an authoritative claim.
  */
 export type HomeAvailability =
-  "available" | "locked" | "stale" | "never_captured" | "unavailable";
+  | "available"
+  | "locked"
+  | "stale"
+  | "never_captured"
+  | "unavailable"
+  | "being_prepared";
 
 /**
  * The details a row opens of a return the AEAT holds with no local work
