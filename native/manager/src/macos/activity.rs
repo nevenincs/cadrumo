@@ -1,6 +1,6 @@
 //! Caller-scoped Quartz console activity, corroborated by retained audit identity.
 //!
-//! Console activity does not prove unlocked or unattended eligibility. Switching
+//! Console activity does not prove unattended eligibility. Switching
 //! away is inactivity, never evidence that the native login session has ended.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

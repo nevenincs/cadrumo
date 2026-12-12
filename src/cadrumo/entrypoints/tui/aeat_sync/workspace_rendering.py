@@ -41,12 +41,15 @@ def render_navigation(navigation: DataTable[str], controller: AeatSyncWorkspaceC
 
 
 def notifications_list_summary(result: NotificationsListPublicResultV1) -> str:
-    """Render only snapshot capture times and public notification-row counts."""
-    lines = [f"{tr('tui.aeat_sync.notifications.title')} · {tr('tui.aeat_sync.status.items', count=result.count)}"]
+    """Render the snapshot total and the first page's capture times and notification-row counts, newest first."""
+    total = len(result.items) if result.total is None else result.total
+    lines = [f"{tr('tui.aeat_sync.notifications.title')} · {tr('tui.aeat_sync.status.items', count=total)}"]
     lines.extend(
         f"{row.captured_at.isoformat()} · {tr('tui.aeat_sync.status.items', count=row.row_count)}"
-        for row in result.rows
+        for row in result.items
     )
+    if result.next_cursor is not None:
+        lines.append(tr("tui.page.more"))
     return "\n".join(lines)
 
 

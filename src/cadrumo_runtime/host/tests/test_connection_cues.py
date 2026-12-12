@@ -20,7 +20,6 @@ from cadrumo.application.operations.frontend_requests import (
 )
 from cadrumo.application.user_profile.access_contracts import (
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     SessionKind,
 )
@@ -32,7 +31,12 @@ from cadrumo_client.contracts.access_vocabulary import AccessScope, Availability
 from cadrumo_client.contracts.contracts import ByteChannel, Peer
 from cadrumo_client.contracts.login import LoginEvidence, LoginInventory
 from cadrumo_client.contracts.operation_access import OperationObserve, OperationObserved
-from cadrumo_client.contracts.service_access import InstalledServiceDescriptor, ServiceLease, VerifiedServicePeer
+from cadrumo_client.contracts.service_access import (
+    InstalledServiceDescriptor,
+    PeerClass,
+    ServiceLease,
+    VerifiedServicePeer,
+)
 from cadrumo_client.contracts.session_events import (
     AttendanceChanged,
     OperationChanged,
@@ -63,15 +67,17 @@ _SCOPE = AccessScope(
 @dataclass
 class _Login:
     login_id: str = "synthetic-native-login"
-    lock_state: OsLockState = OsLockState.UNLOCKED
+    active: bool = True
+
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
 
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id="synthetic-owner",
-            active=True,
-            lock_state=self.lock_state,
-            unattended=LoginEligibility.ELIGIBLE,
+            active=self.active,
+            unattended=LoginEligibility.ELIGIBLE if self.active else LoginEligibility.INELIGIBLE,
             credential_facilities=credential_facilities,
         )
 
@@ -103,6 +109,7 @@ def _person(profiles: RuntimeProfileConnections, profile_id: UUID) -> Connection
         profile_id=profile_id,
         frontend=OperationFrontendProjection.DESKTOP,
         session_id=uuid4(),
+        peer_class=PeerClass.DESKTOP_APPLICATION,
     )
     return context
 
@@ -157,7 +164,7 @@ def test_a_delegated_lease_ending_leaves_sign_in_watchers_alone(tmp_path: Path, 
     assert isinstance(cue, SignInChanged)
 
 
-def test_os_lock_changes_cue_watchers_and_unchanged_logins_do_not(tmp_path: Path) -> None:
+def test_os_logout_cues_watchers_and_unchanged_logins_do_not(tmp_path: Path) -> None:
     native = _Login()
     profiles = _runtime(tmp_path, native)
     watcher = _connected(profiles)
@@ -166,7 +173,7 @@ def test_os_lock_changes_cue_watchers_and_unchanged_logins_do_not(tmp_path: Path
     assert len(profiles.take_events(watcher)) == 1, "the first observation establishes what later ones compare to"
     profiles._login_contexts()
     assert profiles.take_events(watcher) == ()
-    native.lock_state = OsLockState.LOCKED
+    native.active = False
     profiles._login_contexts()
     (cue,) = profiles.take_events(watcher)
     assert isinstance(cue, SignInChanged)

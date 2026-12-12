@@ -88,7 +88,6 @@ _EXPECTED_COMMITTED_M130_DEADLINE_WINDOWS = (
     "modelo-130-2026-1t",
     "modelo-130-2026-2t",
     "modelo-130-2026-3t",
-    "modelo-130-2026-4t",
     "modelo-130-2022-1t",
     "modelo-130-2022-2t",
     "modelo-130-2022-3t",

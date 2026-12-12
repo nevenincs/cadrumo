@@ -38,9 +38,10 @@ from .actions_common import (
     catalogue_modelo_source_ids,
     draft_revision_advisories,
     normalise_timestamp,
+    open_transaction,
     raise_finalized_modelo_blocked,
-    remove_transaction,
-    replace_transaction,
+    remove_transaction_and_events,
+    replace_transaction_and_events,
     require_actor,
     require_recordable_reason,
     require_source_command,
@@ -167,8 +168,7 @@ def restore_manual_transaction(
         TransactionNotFoundError: when no transaction matches ``transaction_id``.
     """
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load()
-    current = require_transaction(catalogue, transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
     if current.lifecycle_state is TransactionLifecycleState.ACTIVE:
         raise TransactionValidationError(
             "ledger transaction is already active; restore applies only to a stashed or archived row",
@@ -187,7 +187,9 @@ def restore_manual_transaction(
                 "state": current.lifecycle_state.value,
             },
         )
-    _require_no_double_count_with_merge(catalogue, current, bucket_id=bucket_id)
+    if current.split_lineage is not None:
+        # A merge cohort is found by its split group, which only the rows themselves carry.
+        _require_no_double_count_with_merge(repository.load(), current, bucket_id=bucket_id)
     return _transition_manual_transaction_lifecycle(
         bucket_id=bucket_id,
         transaction_id=transaction_id,
@@ -244,8 +246,7 @@ def mark_transaction_reviewed_excluded(
     trimmed_source_command = require_source_command(source_command, operation="ledger review exclusion")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    catalogue = repository.load()
-    current = require_transaction(catalogue, transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
     if not takes_changes(current.lifecycle_state):
         raise TransactionValidationError(
             "only active ledger transactions can be reviewed-excluded; archived, stashed, "
@@ -307,11 +308,11 @@ def mark_transaction_reviewed_excluded(
         ),
         decided=True,
     )
-    updated = replace_transaction(catalogue, old_transaction_id=current.transaction_id, replacement=replacement)
-    save_transaction_catalogue_and_events(
+    replace_transaction_and_events(
         transaction_repository=repository,
         event_repository=event_repository,
-        catalogue=updated,
+        current=current,
+        replacement=replacement,
         events=(event,),
     )
     return build_manual_ledger_result(bucket_id, replacement, (event.event_id,))
@@ -344,8 +345,7 @@ def remove_manual_transaction(
     trimmed_source_command = require_source_command(source_command, operation="ledger removal")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    catalogue = repository.load()
-    current = require_transaction(catalogue, transaction_id)
+    current = open_transaction(repository, transaction_id)
     guard_ids = transaction_modelo_source_ids(current)
     blockers = blocking_modelo_references(
         bucket_id=bucket_id,
@@ -362,10 +362,15 @@ def remove_manual_transaction(
     invoices = None
     purchase_evidence_ids: tuple[str, ...] = ()
     updated_invoice_catalogue: InvoiceCatalogue | None = None
+    invoice_catalogue = InvoiceCatalogue()
     if invoice_repository is not None or current.purchase_invoice_evidence_id is not None:
         invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=invoice_repository)
+        # Only the invoices that cite this movement are read, found by keyed lookup.
+        invoice_catalogue = invoices.load_by_ids(
+            invoices.invoice_ids_citing_transactions((current.transaction_id,))[current.transaction_id]
+        )
         purchase_evidence_ids, updated_invoice_catalogue = _detach_transaction_from_purchase_evidence(
-            invoices.load(),
+            invoice_catalogue,
             bucket_id=bucket_id,
             transaction_id=current.transaction_id,
         )
@@ -410,23 +415,21 @@ def remove_manual_transaction(
         attachment_ids=attachment_ids,
         occurred_at=now,
     )
-    updated_transaction_catalogue = remove_transaction(catalogue, transaction_id=current.transaction_id)
-    if invoices is None or updated_invoice_catalogue is None:
-        save_transaction_catalogue_and_events(
-            transaction_repository=repository,
-            event_repository=event_repository,
-            catalogue=updated_transaction_catalogue,
-            events=events,
+    # Only a removal that detaches purchase evidence changes the invoice catalogue.
+    invoice_writes = (
+        invoices.guarded_row_writes(
+            tuple(invoice_catalogue.invoices.values()), tuple(updated_invoice_catalogue.invoices.values())
         )
-    else:
-        save_transaction_catalogue_invoices_and_events(
-            transaction_repository=repository,
-            invoice_repository=invoices,
-            event_repository=event_repository,
-            transaction_catalogue=updated_transaction_catalogue,
-            invoice_catalogue=updated_invoice_catalogue,
-            events=events,
-        )
+        if invoices is not None and updated_invoice_catalogue is not None and purchase_evidence_ids
+        else ()
+    )
+    remove_transaction_and_events(
+        transaction_repository=repository,
+        event_repository=event_repository,
+        current=current,
+        events=events,
+        related_writes=invoice_writes,
+    )
     return LedgerTransactionRemovalReport(
         bucket_id=bucket_id,
         transaction_id=current.transaction_id,
@@ -540,6 +543,7 @@ def _persist_catalogue_reset(
     repository: TransactionCatalogueCoCommitWriterProtocol,
     event_repository: BucketEventHistoryCoCommitWriterProtocol,
     invoices: InvoiceCatalogueCoCommitWriterProtocol | None,
+    invoice_catalogue: InvoiceCatalogue,
     updated_invoice_catalogue: InvoiceCatalogue | None,
     events: tuple[BucketEvent, ...],
 ) -> None:
@@ -557,6 +561,7 @@ def _persist_catalogue_reset(
             invoice_repository=invoices,
             event_repository=event_repository,
             transaction_catalogue=TransactionCatalogue(),
+            opened_invoices=invoice_catalogue,
             invoice_catalogue=updated_invoice_catalogue,
             events=events,
         )
@@ -730,6 +735,7 @@ def reset_ledger_catalogue(
         repository=repository,
         event_repository=event_repository,
         invoices=invoices,
+        invoice_catalogue=invoice_catalogue,
         updated_invoice_catalogue=updated_invoice_catalogue,
         events=events,
     )
@@ -815,8 +821,7 @@ def _transition_manual_transaction_lifecycle(
     trimmed_source_command = require_source_command(source_command, operation="ledger lifecycle")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    catalogue = repository.load()
-    current = require_transaction(catalogue, transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
     if current.lifecycle_state is state:
         raise TransactionValidationError(
             f"ledger transaction is already {state.value.lower()}",
@@ -880,11 +885,11 @@ def _transition_manual_transaction_lifecycle(
             "modified_at": now,
         },
     )
-    updated = replace_transaction(catalogue, old_transaction_id=current.transaction_id, replacement=replacement)
-    save_transaction_catalogue_and_events(
+    replace_transaction_and_events(
         transaction_repository=repository,
         event_repository=event_repository,
-        catalogue=updated,
+        current=current,
+        replacement=replacement,
         events=(event,),
     )
     return build_manual_ledger_result(bucket_id, replacement, (event.event_id,))

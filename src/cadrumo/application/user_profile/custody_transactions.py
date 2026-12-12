@@ -51,6 +51,13 @@ _ModelT = TypeVar("_ModelT", bound="ProfileCustodyDigestModel")
 _PROFILE_LABEL_ADAPTER: TypeAdapter[str] = TypeAdapter(ProfileLabel)
 
 
+def _confirmed(value: bool) -> bool:
+    # A confirmed publication is the only state every record written before this
+    # field existed can hold, so it is left out of the canonical bytes: those
+    # records keep their bytes and self-digest unchanged.
+    return value is False
+
+
 class ProfileCustodyTransactionError(CadrumoError):
     """Base error for local current-format custody transactions."""
 
@@ -286,6 +293,10 @@ class ProfileCustodyTransactionJournal(ProfileCustodyDigestModel):
     requires_inactive_target: bool = False
     confirmation_challenge: Hex64Str | None = None
     tombstone_relative_path: str | None = Field(default=None, min_length=1, max_length=256)
+    #: True while a create's capsule is published but no durability fence has
+    #: succeeded for it.  The create still completes; a later access fences
+    #: again and clears this.
+    publication_unconfirmed: bool = Field(default=False, exclude_if=_confirmed)
     self_digest: PrefixedContentDigest
 
     @field_validator(
@@ -365,6 +376,8 @@ class ProfileCustodyTransactionJournal(ProfileCustodyDigestModel):
             raise ValueError("create transaction cannot carry deletion authorization")
 
     def _validate_delete_operation_shape(self) -> None:
+        if self.publication_unconfirmed:
+            raise ValueError("delete transaction publishes no capsule")
         if self.inventory is None or self.hold_assessment is None or self.confirmation_challenge is None:
             raise ValueError("delete transaction requires inventory, hold assessment, and confirmation challenge")
         if (
@@ -412,6 +425,9 @@ class ProfileCustodyTransactionReceipt(ProfileCustodyDigestModel):
     pointer_cleared: bool
     pointer_published: bool = False
     retained_external_state: tuple[str, ...] = _EXTERNAL_STATE_RETAINED
+    #: A create that completed while its capsule's durability fence had not
+    #: succeeded: the capsule is published and kept, its durability unconfirmed.
+    publication_unconfirmed: bool = Field(default=False, exclude_if=_confirmed)
     self_digest: PrefixedContentDigest
 
     @model_validator(mode="after")
@@ -423,7 +439,7 @@ class ProfileCustodyTransactionReceipt(ProfileCustodyDigestModel):
         if self.operation is ProfileCustodyTransactionOperation.CREATE:
             if not self.pointer_published or self.pointer_cleared:
                 raise ValueError("create receipt requires exactly pointer publication")
-        elif self.pointer_published:
+        elif self.pointer_published or self.publication_unconfirmed:
             raise ValueError("delete receipt cannot claim pointer publication")
         if self.self_digest != self.computed_self_digest:
             raise ValueError("custody receipt self digest does not match")

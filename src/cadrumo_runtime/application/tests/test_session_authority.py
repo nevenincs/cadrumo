@@ -29,7 +29,7 @@ from cadrumo.application.user_profile.access_administration import (
 from cadrumo.application.user_profile.access_contracts import (
     ACCESS_LEASE_MAXIMUM,
     AccessSession,
-    OsLockState,
+    LoginEligibility,
     SessionKind,
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
@@ -198,20 +198,20 @@ def test_revoked_key_and_lost_boot_refuse_refresh(subject: Subject) -> None:
 
 
 def test_child_scope_and_budget_are_narrowed_and_disconnect_cascades(subject: Subject) -> None:
-    parent = subject.admit()
-    assert isinstance(parent, AccessSession) and parent.grant_id is not None
+    parent = subject.authority.admit_human(connection_id=subject.connection)
+    assert isinstance(parent, AccessSession) and parent.kind is SessionKind.HUMAN
     recipient = uuid4()
     subject.owner.connections[recipient] = parent.client_id
     subject.advance(60)
-    child = subject.authority.delegate(
+    child = subject.authority.attend(
         connection_id=subject.connection,
         parent_session_id=parent.session_id,
         recipient_connection_id=recipient,
-        grant_id=parent.grant_id,
         scope=changed(parent.scope, allow_delegation=False, actions=frozenset()),
     )
     assert isinstance(child, AccessSession)
-    assert child.parent_session_id == parent.session_id and child.expires_at == parent.expires_at
+    assert child.parent_session_id == parent.session_id
+    assert child.expires_at == min(parent.expires_at, child.issued_at + ACCESS_LEASE_MAXIMUM)
     assert not child.scope.actions and not child.scope.allow_delegation
     subject.authority.disconnect(subject.connection)
     assert not subject.owner.active
@@ -305,15 +305,36 @@ def test_attended_logout_is_irreversible_and_does_not_revoke_independent_api(sub
     assert not isinstance(status, AccessDenied) and not status.credential_authenticated
 
 
-@pytest.mark.parametrize("lock_state", [OsLockState.LOCKED, OsLockState.UNKNOWN])
-def test_attended_login_without_unlocked_evidence_retires_human_but_not_api(
-    subject: Subject, lock_state: OsLockState
+@pytest.mark.parametrize("unattended", list(LoginEligibility))
+def test_active_login_keeps_human_and_api_sessions_whatever_else_is_known(
+    subject: Subject, unattended: LoginEligibility
 ) -> None:
+    """A screen lock is no input: only whether the originating login is active is read."""
     api = subject.admit()
     human = subject.authority.admit_human(connection_id=subject.connection)
     assert isinstance(api, AccessSession) and isinstance(human, AccessSession)
     before = subject.owner.current.context
-    observed = changed(before.login_contexts[0], lock_state=lock_state)
+    observed = changed(before.login_contexts[0], unattended=unattended)
+    subject.owner.current = SessionAuthorityFacts(
+        subject.owner.current.profile, changed(before, login_contexts=(observed,))
+    )
+    status = subject.authority.status(
+        connection_id=subject.connection,
+        session_id=human.session_id,
+        published_authority=Availability.AVAILABLE,
+        provider=Availability.NOT_REQUIRED,
+    )
+    assert isinstance(status, ProfileAccessStatus) and status.credential_authenticated
+    assert human.session_id in subject.owner.active
+    assert not subject.owner.retired
+
+
+def test_logged_out_login_retires_human_but_not_api(subject: Subject) -> None:
+    api = subject.admit()
+    human = subject.authority.admit_human(connection_id=subject.connection)
+    assert isinstance(api, AccessSession) and isinstance(human, AccessSession)
+    before = subject.owner.current.context
+    observed = changed(before.login_contexts[0], active=False, unattended=LoginEligibility.INELIGIBLE)
     subject.owner.current = SessionAuthorityFacts(
         subject.owner.current.profile, changed(before, login_contexts=(observed,))
     )
@@ -354,20 +375,21 @@ def test_cross_connection_lookup_cannot_disclose_or_retire_victims_session(subje
 
 
 def test_child_expiry_clips_to_remaining_monotonic_parent_budget(subject: Subject) -> None:
-    parent = subject.admit()
-    assert isinstance(parent, AccessSession) and parent.grant_id is not None
+    parent = subject.authority.admit_human(connection_id=subject.connection)
+    assert isinstance(parent, AccessSession) and parent.kind is SessionKind.HUMAN
     recipient = uuid4()
     subject.owner.connections[recipient] = parent.client_id
+    # The wall clock barely moves while the monotonic clock spends all but five seconds of the parent's budget.
+    spent = (parent.expires_at - parent.issued_at).total_seconds() - 5
     context = subject.owner.current.context
     subject.owner.current = SessionAuthorityFacts(
         subject.owner.current.profile,
-        changed(context, now=context.now + timedelta(seconds=1), monotonic_now=context.monotonic_now + 295),
+        changed(context, now=context.now + timedelta(seconds=1), monotonic_now=context.monotonic_now + spent),
     )
-    child = subject.authority.delegate(
+    child = subject.authority.attend(
         connection_id=subject.connection,
         parent_session_id=parent.session_id,
         recipient_connection_id=recipient,
-        grant_id=parent.grant_id,
         scope=parent.scope,
     )
     assert isinstance(child, AccessSession)

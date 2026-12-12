@@ -397,7 +397,7 @@ test("the actual Agent task popup stays in the destination window and child Esca
   const before = await tasks.innerText();
   const mutations = async () =>
     (await calls(page)).filter((call) =>
-      /localModelsSetTask|providerSet|agentAccessIssue/.test(call),
+      /localModelsSetTask|providerSet|agentKeyAdd/.test(call),
     );
   const beforeCalls = await mutations();
   await search(view).fill("font");
@@ -432,11 +432,10 @@ test("the actual Agent task popup stays in the destination window and child Esca
   );
 });
 
-test("reader replacement clears the actual portalled Agent draft and rejects the old held access reply", async ({
+test("reader replacement clears the actual portalled Agent draft", async ({
   page,
 }) => {
   await page.goto(URL);
-  await page.evaluate(() => window.__scenarioAgentAccessHold!.hold());
   const view = await opened(page, () =>
     page
       .locator(".pane-agent")
@@ -458,13 +457,12 @@ test("reader replacement clears the actual portalled Agent draft and rejects the
   await expect(
     view.locator('[data-settings-section="appearance"]'),
   ).toBeVisible();
-  await page.evaluate(() => window.__scenarioAgentAccessHold!.release());
   await expect(view.locator('input[type="password"]')).toHaveCount(0);
   expect(await view.locator("body").textContent()).not.toContain(
     "FAKE-native-old-reader-draft",
   );
   await nav(view, "desktop.pane.agent").click();
-  await expect(view.locator(".agent-access")).toBeVisible();
+  await expect(view.locator(".provider-settings")).toBeVisible();
   await expect(
     view.locator('.provider-settings input[type="password"]'),
   ).toHaveCount(0);

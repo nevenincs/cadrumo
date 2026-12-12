@@ -29,6 +29,7 @@ from cadrumo.domain.portals.errors import PortalRegistryError
 
 from .bounded_pages import REPLY_BYTES, CursorRefusedError, encoded_size, page_rows, page_text
 from .protocol_contract import public_value
+from .served_words import McpNotice, notice
 
 _SCOPED = {"modelo", "filing_year", "period", "as_of"}
 _PAGED = {"limit", "cursor"}
@@ -182,18 +183,6 @@ _FORMULA_SUMMARY = (
     "input_parameters",
     "input_relations",
 )
-_CASILLA_DETAIL = (
-    "Rows are summaries: read one in full with query=casilla, casilla=<casilla_id> and the same modelo, "
-    "filing_year and period"
-)
-_FORMULA_DETAIL = (
-    "Rows are summaries without the expression: read it with query=casilla, casilla=<target_casilla_id> and "
-    "the same modelo, filing_year and period"
-)
-_SUPPORT_DETAIL = "Rows leave out the renames: pass modelo to page one modelo's renames"
-_EXPRESSION_DETAIL = (
-    "formula_expression_json is the expression as JSON text, cut in windows: join the windows in order, then parse"
-)
 
 
 def _summary(row: dict[str, Any], members: tuple[str, ...]) -> dict[str, Any]:
@@ -207,26 +196,31 @@ def _without_renames(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _served_list(query: str, args: dict[str, Any], envelope: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
-    """Serve one page of a list report, its rows as summaries where a row can be long."""
+def _served_list(
+    query: str, args: dict[str, Any], envelope: dict[str, Any], report: dict[str, Any], language: str
+) -> dict[str, Any]:
+    """Serve one page of a list report, its rows as summaries where a row can be long, its details in ``language``."""
     member = _ROWS_MEMBER[query]
     header = {name: value for name, value in report.items() if name != member}
     rows: list[Any] = report[member]
     facts: dict[str, str] = {}
     if query == "casillas":
-        rows, facts = [_summary(row, _CASILLA_SUMMARY) for row in rows], {"detail": _CASILLA_DETAIL}
+        rows = [_summary(row, _CASILLA_SUMMARY) for row in rows]
+        facts = {"detail": notice(McpNotice.CASILLAS_DETAIL, language)}
     elif query == "formulas":
-        rows, facts = [_summary(row, _FORMULA_SUMMARY) for row in rows], {"detail": _FORMULA_DETAIL}
+        rows = [_summary(row, _FORMULA_SUMMARY) for row in rows]
+        facts = {"detail": notice(McpNotice.FORMULAS_DETAIL, language)}
     elif query == "support" and "modelo" in args:
         wanted = args["modelo"].strip()
         entry = next((entry for entry in rows if entry["modelo_id"] == wanted), None)
         if entry is None:
-            raise ReferenceQueryError(f"modelo {wanted} is not in the support matrix")
+            raise ReferenceQueryError(notice(McpNotice.MODELO_NOT_IN_SUPPORT, language, modelo=wanted))
         # The one modelo's renames are the rows that page; its summary rides every page.
         header["entries"] = [_without_renames(entry)]
         member, rows = "renames", entry["renames"]
     elif query == "support":
-        rows, facts = [_without_renames(entry) for entry in rows], {"detail": _SUPPORT_DETAIL}
+        rows = [_without_renames(entry) for entry in rows]
+        facts = {"detail": notice(McpNotice.SUPPORT_DETAIL, language)}
 
     def compose(page: list[Any], paging: dict[str, Any]) -> dict[str, Any]:
         return {**envelope, "report": {**header, member: page}, "paging": paging}
@@ -234,13 +228,15 @@ def _served_list(query: str, args: dict[str, Any], envelope: dict[str, Any], rep
     return page_rows("authority", args, rows, compose, **facts)
 
 
-def _served_casilla(args: dict[str, Any], envelope: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
+def _served_casilla(
+    args: dict[str, Any], envelope: dict[str, Any], report: dict[str, Any], language: str
+) -> dict[str, Any]:
     """Serve one casilla whole, or its formula expression in windows where the whole is too long for one reply."""
     whole = {**envelope, "report": report}
     expression = report.get("formula_expression")
     if expression is None or encoded_size(whole) <= REPLY_BYTES:
         if args.get("cursor"):
-            raise CursorRefusedError("cursor applies only to a formula expression too long for one reply")
+            raise CursorRefusedError(McpNotice.CURSOR_FORMULA_ONLY)
         return whole
     header = {name: value for name, value in report.items() if name != "formula_expression"}
 
@@ -248,12 +244,16 @@ def _served_casilla(args: dict[str, Any], envelope: dict[str, Any], report: dict
         return {**envelope, "report": {**header, "formula_expression_json": window}, "paging": paging}
 
     return page_text(
-        "authority", args, canonical_json_bytes(expression).decode("utf-8"), compose, detail=_EXPRESSION_DETAIL
+        "authority",
+        args,
+        canonical_json_bytes(expression).decode("utf-8"),
+        compose,
+        detail=notice(McpNotice.EXPRESSION_DETAIL, language),
     )
 
 
-def authority_query(args: dict[str, Any]) -> dict[str, Any]:
-    """Return one canonical public report under a single publication pin."""
+def authority_query(args: dict[str, Any], language: str) -> dict[str, Any]:
+    """Return one canonical public report under a single publication pin, its own sentences in ``language``."""
     query, as_of = _validated_query(args)
     try:
         answer = _pinned_report(query, args, as_of)
@@ -264,13 +264,15 @@ def authority_query(args: dict[str, Any]) -> dict[str, Any]:
         }
         report = public_value(answer.report)
         if query in _ROWS_MEMBER:
-            return _served_list(query, args, envelope, report)
+            return _served_list(query, args, envelope, report, language)
         if query == "casilla":
-            return _served_casilla(args, envelope, report)
+            return _served_casilla(args, envelope, report, language)
         return {**envelope, "report": report}
     except catalogue.CededAutonomicModeloError as error:
-        return _refusal("ceded_autonomic_modelo", str(error))
-    except (ReferenceQueryError, CursorRefusedError) as error:
-        return _refusal("invalid_request", str(error))
+        return _refusal("ceded_autonomic_modelo", error.worded(language))
+    except CursorRefusedError as error:
+        return _refusal("invalid_request", error.worded(language))
+    except ReferenceQueryError as error:
+        return _refusal("invalid_request", error.worded(language))
     except PortalRegistryError as error:
-        return _refusal("portal_registry_refused", resolve_error_message(error))
+        return _refusal("portal_registry_refused", resolve_error_message(error, locale=language))

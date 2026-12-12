@@ -8,7 +8,9 @@ Durable grants remain in the existing automation control store.
 
 from __future__ import annotations
 
-from contextlib import ExitStack
+from collections.abc import Callable
+from contextlib import AbstractContextManager, ExitStack
+from datetime import timedelta
 from math import isfinite
 from typing import Final
 from uuid import UUID, uuid4
@@ -23,6 +25,7 @@ from cadrumo.application.user_profile.access_contracts import (
     ProfileAccessBinding,
     SessionKind,
     SessionState,
+    is_key_admitted,
 )
 from cadrumo.application.user_profile.access_policy import intersect_scopes
 from cadrumo.application.user_profile.automation_custody_port import AutomationCustodySnapshot
@@ -31,6 +34,7 @@ from cadrumo.core.logging import get_logger
 from cadrumo.core.profile_session import ProfileSessionRefusalReason, ReceiptBindingRefusal
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import AccessScope
+from cadrumo_client.contracts.session_policy import StoredKey
 from cadrumo_client.contracts.sign_in_outcomes import ProfileLoginOutcome, SignInRefusal
 
 from .session_admission_candidates import (
@@ -42,6 +46,9 @@ from .session_authority_contracts import HumanAdmissionControl, SessionAuthority
 from .session_authority_delegation import SessionAuthorityDelegation
 
 _log = get_logger(__name__)
+
+_KEY_SESSION_LONGEST_TERM: Final = timedelta(days=3650)
+"""The term recorded for a key session whose key has no expiry; nothing ends the session by it."""
 
 _PUBLISH_PHASE_EVENT: Final = "human_admission_publish_phase"
 """One record per sub-step held under the admission guard; closed phase labels and durations only."""
@@ -286,6 +293,111 @@ class SessionAuthorityAdmission(SessionAuthorityDelegation):
             return AccessDenied(code=AccessDenialCode.CUSTODY_CHANGED)
         decision = self._evaluate(candidate.session, current, candidate.grant, candidate.key)
         return decision if isinstance(decision, AccessDenied) else None
+
+    def admit_key(
+        self: SessionAuthorityAdmission,
+        *,
+        connection_id: UUID,
+        session_id: UUID,
+        key: StoredKey,
+        lend_data_key: Callable[[], AbstractContextManager[bytearray]],
+    ) -> AccessSession | AccessDenied:
+        """Admit a key-admitted session on a door connection, its data key unwrapped from the key's own custody.
+
+        No person need be signed in and no grant is read. The owner's key check
+        holds the door, switch, key and secret conditions; it is read before the
+        worker is prepared, again with the data key installed, and again before
+        the session is published.
+        """
+        with self._admission():
+            candidate = self._key_candidate(connection_id, session_id, key)
+            if isinstance(candidate, AccessDenied):
+                return candidate
+            retirement = ProspectiveSessionRetirement(self.owner, lambda: self._retire({session_id}))
+            primary: BaseException | None = None
+            try:
+                with ExitStack() as preparation:
+                    preparation.enter_context(self.owner.prepare_api_admission(connection_id))
+                    with self.owner.admission_guard():
+                        refusal = self._key_recheck(candidate)
+                        if refusal is not None:
+                            return refusal
+                        with lend_data_key() as dek:
+                            retirement.binding_attempted = True
+                            self.owner.activate(candidate, dek)
+                    preparation.close()
+                with self.owner.admission_guard():
+                    refusal = self._key_recheck(candidate)
+                    if refusal is not None:
+                        return refusal
+                    self._sessions[session_id] = candidate
+                    retirement.committed = True
+                    return candidate
+            except BaseException as error:
+                primary = error
+                raise
+            finally:
+                retirement.close_if_uncommitted(primary, retry_task_name="key-session-retirement")
+
+    def _key_candidate(
+        self: SessionAuthorityAdmission, connection_id: UUID, session_id: UUID, key: StoredKey
+    ) -> AccessSession | AccessDenied:
+        with self.owner.admission_guard():
+            if key.binding.profile_id != self.binding.profile_id:
+                return AccessDenied(code=AccessDenialCode.PROFILE_MISMATCH)
+            facts = self._facts(connection_id)
+            if isinstance(facts, AccessDenied):
+                return facts
+            now = facts.context.now
+            # An already expired key is refused by the key check; the record needs only a later instant.
+            expires = key.expires_at if key.expires_at is not None and key.expires_at > now else None
+            if expires is None:
+                expires = now + _KEY_SESSION_LONGEST_TERM
+            candidate = AccessSession(
+                session_id=session_id,
+                binding=self.binding,
+                profile_lock_generation=facts.profile.lock_generation,
+                runtime_boot_id=self.runtime_boot_id,
+                connection_id=connection_id,
+                client_id=facts.context.authenticated_client_id,
+                kind=SessionKind.API_KEY,
+                state=SessionState.ACTIVE,
+                scope=key.scope,
+                key_id=key.key_id,
+                key_generation=1,
+                issued_at=now,
+                expires_at=expires,
+                issued_monotonic=facts.context.monotonic_now,
+            )
+            decision = self._evaluate(candidate, facts, None, None)
+            return decision if isinstance(decision, AccessDenied) else candidate
+
+    def _key_recheck(self: SessionAuthorityAdmission, candidate: AccessSession) -> AccessDenied | None:
+        facts = self._facts(candidate.connection_id)
+        if isinstance(facts, AccessDenied):
+            return facts
+        decision = self._evaluate(candidate, facts, None, None)
+        return decision if isinstance(decision, AccessDenied) else None
+
+    def key_session(self: SessionAuthorityAdmission, *, connection_id: UUID, session_id: UUID) -> AccessDenied | None:
+        """Evaluate one live key-admitted session of the connection now; a lasting failure retires it."""
+        with self.owner.admission_guard():
+            session = self._sessions.get(session_id)
+            if session is None or session.connection_id != connection_id or not is_key_admitted(session):
+                return AccessDenied(code=AccessDenialCode.AUTHENTICATION_REQUIRED)
+            facts = self._facts(connection_id)
+            if isinstance(facts, AccessDenied):
+                return facts
+            decision = self._evaluate(session, facts, None, None)
+            return decision if isinstance(decision, AccessDenied) else None
+
+    def retire_key_sessions(self: SessionAuthorityAdmission, reason: AccessDenialCode) -> tuple[UUID, ...]:
+        """End every key-admitted session of this profile at once, for ``reason``."""
+        with self.owner.admission_guard():
+            ending = {session.session_id for session in self._sessions.values() if is_key_admitted(session)}
+            if ending:
+                self._retire(ending, reason=reason)
+            return tuple(sorted(ending))
 
     def admit_human(
         self: SessionAuthorityAdmission, *, connection_id: UUID, control: HumanAdmissionControl | None = None

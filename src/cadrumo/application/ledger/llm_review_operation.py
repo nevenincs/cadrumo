@@ -37,6 +37,7 @@ from ..operations.interactions import OperationInteractionRequest
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.persistence.journal import serialize_operation_operand
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -153,6 +154,7 @@ def build_ledger_llm_review_definition(
     if definition_id not in LEDGER_LLM_REVIEW_DEFINITION_IDS:
         raise ValueError("unknown ledger LLM review definition")
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=LedgerLlmReviewRequest,
         subject_reference=ledger_llm_review_subject_reference(definition_id),

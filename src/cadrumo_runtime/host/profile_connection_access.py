@@ -53,7 +53,7 @@ class ProfileConnectionAccessMixin:
             ):
                 raise AutomationCustodyError(AutomationCustodyCode.CREDENTIAL_REJECTED)
         observed = connection.login.observe(credential_facilities=Availability.UNAVAILABLE)
-        if not observed.active or not observed.unlocked or observed.os_owner_id != connection.context.peer.os_owner_id:
+        if not observed.active or observed.os_owner_id != connection.context.peer.os_owner_id:
             raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
 
     def _resolve_access_management(

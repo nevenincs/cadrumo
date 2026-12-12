@@ -9,9 +9,10 @@ an HTTP client in the test process. Two barriers cover both:
   it from its runtime as a relayed setting, so a Chromium started in this
   process or in any worker sends every non-loopback request here. The proxy
   answers nothing but a refusal and records the host the request named.
-- In the test process, a stream connect or event-loop connection to a
-  non-loopback address is refused, and a Playwright launch without a loopback
-  proxy is given this one.
+- In the test process, a stream connect or event-loop connection to an
+  address beyond this host is refused, and a Playwright launch without a
+  loopback proxy is given this one. An address one of this host's own
+  interfaces holds names this host: a connection to it never leaves it.
 
 A test during which either barrier saw a non-loopback host fails, naming the
 host. Loopback, ``data:`` and routed pages never reach either barrier. A test
@@ -34,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final, cast, override
 from urllib.parse import urlsplit
 
+import psutil
 import pytest
 
 PROXY_URL_VARIABLE: Final = "CADRUMO_PROXY_URL"
@@ -72,6 +74,29 @@ def is_loopback_host(host: str) -> bool:
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         address = address.ipv4_mapped
     return address.is_loopback or address.is_unspecified
+
+
+def is_this_host(host: str) -> bool:
+    """Return whether ``host`` names this machine: loopback, or an address one of its own interfaces that is up holds."""
+    if is_loopback_host(host):
+        return True
+    try:
+        address = ipaddress.ip_address(host.strip().strip("[]").split("%", 1)[0])
+    except ValueError:
+        return False
+    return address in _own_interface_addresses()
+
+
+def _own_interface_addresses() -> frozenset[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    """Return the addresses this host's interfaces that are up hold now; a down one's address may route away."""
+    up = {name for name, stats in psutil.net_if_stats().items() if stats.isup}
+    return frozenset(
+        ipaddress.ip_address(entry.address.split("%", 1)[0])
+        for name, entries in psutil.net_if_addrs().items()
+        if name in up
+        for entry in entries
+        if entry.family in {socket.AF_INET, socket.AF_INET6}
+    )
 
 
 def _requested_host(head: bytes) -> str | None:
@@ -227,19 +252,19 @@ def _install_socket_barrier(restores: list[Callable[[], None]]) -> None:
 
     def connect(self: socket.socket, address: Any) -> None:
         host = _stream_host(self, address)
-        if GUARD.armed and host is not None and not is_loopback_host(host):
+        if GUARD.armed and host is not None and not is_this_host(host):
             GUARD.refuse(host, "socket.connect")
         return original_connect(self, address)
 
     def connect_ex(self: socket.socket, address: Any) -> int:
         host = _stream_host(self, address)
-        if GUARD.armed and host is not None and not is_loopback_host(host):
+        if GUARD.armed and host is not None and not is_this_host(host):
             GUARD.refuse(host, "socket.connect_ex")
         return original_connect_ex(self, address)
 
     async def create_connection(self: asyncio.BaseEventLoop, *args: Any, **kwargs: Any) -> Any:
         host = kwargs.get("host", args[1] if len(args) > 1 else None)
-        if GUARD.armed and isinstance(host, str) and not is_loopback_host(host):
+        if GUARD.armed and isinstance(host, str) and not is_this_host(host):
             GUARD.refuse(host, "event-loop connection")
         return await original_create_connection(self, *args, **kwargs)
 

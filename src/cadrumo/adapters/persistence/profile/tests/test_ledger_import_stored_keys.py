@@ -1,0 +1,137 @@
+"""An import reads only its batch's keys from the stored ledger and adds its rows in one transaction.
+
+These tests store real encrypted rows and ask the real repository which of a
+batch's ids, fingerprints and day keys it holds, refuse that question for rows
+stored before rows carried the lookups until their store is adopted, and show
+that an import planned against keys that went stale meanwhile adds nothing.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from sqlalchemy import delete
+
+from .....adapters.inbound.financial.ledger_import import build_ledger_import_ports
+from .....application.ledger.actions_import import import_ledger_transactions, stored_import_keys_of_batch
+from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from .....domain.transactions.import_fingerprints import (
+    derive_movement_day_key,
+    existing_transaction_import_fingerprints,
+)
+from .....domain.transactions.models import Transaction
+from ...storage.crypto.encrypted_columns import HashedLookup
+from ...storage.sql.secure_objects import SecureObjectRepository
+from ...storage.sql.tables import secure_object_route_table
+from ...storage.tests.secure_sql import isolated_runtime_profile
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
+from ..transactions import TransactionCatalogueRepository
+from .ledger_action_persistence_support import BUCKET_ID, parsed_import_transaction, repositories
+from .test_transaction_date_index import dated_transaction
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("authority_operation")]
+
+_ROWS = 12
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _rows() -> tuple[Transaction, ...]:
+    return tuple(
+        dated_transaction(
+            provider_id=f"import-key-row-{index}",
+            filing_date=date(_anchor_year() - 2, 1 + index % 12, 1 + index % 27),
+            amount=Decimal("10.00") + index,
+            description=f"synthetic imported row {index}",
+        )
+        for index in range(_ROWS)
+    )
+
+
+def _keys_of(rows: tuple[Transaction, ...]) -> tuple[list[str], list[str], list[str]]:
+    return (
+        [row.transaction_id for row in rows],
+        [fingerprint for row in rows for fingerprint in sorted(existing_transaction_import_fingerprints(row))],
+        [derive_movement_day_key(row.raw) for row in rows],
+    )
+
+
+def test_exactly_the_stored_ids_fingerprints_and_day_keys_of_a_batch_are_found(tmp_path: Path) -> None:
+    stored_rows, absent_rows = _rows()[:6], _rows()[6:]
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
+        ledger = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.repository)
+        ledger.adopt_stored_layout()
+        ledger.insert_with_secure_object_writes(stored_rows, ())
+
+        ids, fingerprints, day_keys = _keys_of(stored_rows + absent_rows)
+        found = ledger.stored_import_keys(ids, fingerprints, day_keys)
+
+        held_ids, held_fingerprints, held_days = _keys_of(stored_rows)
+        assert found.transaction_ids == frozenset(held_ids)
+        assert found.fingerprints == frozenset(held_fingerprints)
+        assert found.day_keys == frozenset(held_days)
+        empty = ledger.stored_import_keys((), (), ())
+        assert (empty.transaction_ids, empty.fingerprints, empty.day_keys) == (frozenset(), frozenset(), frozenset())
+
+
+def test_rows_stored_before_they_carried_the_import_lookups_are_refused_until_adopted(tmp_path: Path) -> None:
+    rows = _rows()
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
+        objects = profile.repository
+        TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects).insert_with_secure_object_writes(rows, ())
+        with objects._engine.begin() as connection:
+            connection.execute(delete(secure_object_route_table))
+        ledger = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects)
+
+        with pytest.raises(ProfileStoreNeedsUpgradeError):
+            ledger.stored_import_keys(*_keys_of(rows[:1]))
+        ledger.adopt_stored_layout()
+
+        assert ledger.stored_import_keys(*_keys_of(rows[:1])).fingerprints == frozenset(_keys_of(rows[:1])[1])
+
+
+def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(secure_objects: SecureObjectRepository) -> None:
+    transactions, events = repositories(secure_objects)
+    first = parsed_import_transaction()
+    second = parsed_import_transaction(transaction_id="provider-row-2", amount=Decimal("48.40"), description="second")
+    stale = stored_import_keys_of_batch(transactions, (first, second))
+    occurred = datetime(_anchor_year(), 5, 4, 9, 30, tzinfo=UTC)
+    import_ledger_transactions(
+        bucket_id=BUCKET_ID,
+        parsed_rows=(first,),
+        ports=build_ledger_import_ports(),
+        transaction_repository=transactions,
+        bucket_event_repository=events,
+        occurred_at=occurred,
+    )
+    events_before = set(events.load().events)
+
+    with pytest.raises(LedgerPersistenceConflictError):
+        import_ledger_transactions(
+            bucket_id=BUCKET_ID,
+            parsed_rows=(first, second),
+            ports=build_ledger_import_ports(),
+            transaction_repository=transactions,
+            bucket_event_repository=events,
+            occurred_at=occurred,
+            stored=stale,
+        )
+
+    assert set(events.load().events) == events_before, "the refused batch leaves no event behind"
+    fresh = stored_import_keys_of_batch(transactions, (first, second))
+    assert len(fresh.transaction_ids) == 1, "the refused batch adds none of its rows"
+
+
+def test_each_distinct_lookup_text_is_digested_once_and_as_compute_would() -> None:
+    digests = HashedLookup.compute_many(["a", "b", "a"])
+    assert set(digests) == {"a", "b"}
+    assert digests["a"] == HashedLookup.compute("a")
+    assert digests["a"] != digests["b"]

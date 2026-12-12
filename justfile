@@ -851,13 +851,14 @@ test-native-release CONFIGURATION="Release": (_native-configure CONFIGURATION)
     cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target verify-release
 
 # The Rust crates under native/ are gated by CTest tests labelled rust_quality: rustfmt,
-# clippy with warnings denied, and cargo-deny against native/deny.toml. The generated
-# contract and metadata they compile against are built first; the ordinary native
-# verification (test-native-bundle) already selects these tests too.
+# clippy with warnings denied, and cargo-deny against native/deny.toml. A lint launches no
+# package, so it compiles the contracts the unit and launch tests compile, built first here;
+# none needs the publisher's provisioning. The ordinary native verification
+# (test-native-bundle) already selects these tests too.
 [doc('Run the native Rust fmt, clippy and cargo-deny CTest gates; read-only apart from build outputs, network required for advisories.')]
 [group('check')]
 check-rust CONFIGURATION="Debug": (_native-configure CONFIGURATION)
-    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract native_metadata
+    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract_unprovisioned native_contract_synthetic
     ctest --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} -L rust_quality --no-tests=error
 
 [doc('Run the desktop frontend type, lint, design-system and formatting checks through CMake.')]
@@ -875,16 +876,19 @@ test-frontend CONFIGURATION="Debug": registry-publish-authority-if-authority-sta
     cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target desktop-frontend-check
     cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target desktop-frontend-test
 
-# The host's Rust unit tests are the CTest cases named `*.rust`; the bundle,
-# staged-package and external-tool cases stay with test-native-bundle. Of the
-# projections they read only the Modelo envelopes, so only that family is
+# The host's Rust unit tests are the CTest cases named `*.rust`, with the launch
+# tests of the platform crate and the manager's supervision; the bundle,
+# staged-package and external-tool cases stay with test-native-bundle. None of
+# them launches a package, so they compile the contract no package embeds, or
+# one binding an obviously fake client, and need no publisher provisioning. Of
+# the projections they read only the Modelo envelopes, so only that family is
 # seeded, into the host's build tree, and CMake names that directory to the
 # tests. Its producer runs from the frontend's packages, so they come first.
-[doc('Seed the Modelo envelopes, then run the native Rust unit tests (CTest cases ending in .rust) without building the bundle.')]
+[doc('Seed the Modelo envelopes, then run the native Rust unit and launch tests without building the bundle or needing publisher provisioning.')]
 [group('test')]
 test-native CONFIGURATION="Debug": setup-desktop-frontend (fixtures-seed "modelo-envelopes") (_native-configure CONFIGURATION)
-    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract native_metadata rust_application
-    ctest --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} -R '[.]rust$' --no-tests=error
+    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract_unprovisioned native_contract_synthetic rust_platform_consumer
+    ctest --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} -R '[.]rust$|^platform[.]resolver$|^manager[.]supervision$' --no-tests=error
 
 [doc('Run the existing frontend and Rust quality gates; requires the configured native toolchain and advisory network access.')]
 [group('check')]
@@ -1227,13 +1231,7 @@ test-calculations:
     set -uo pipefail
     failed=0
     uv run --no-sync pytest -v -n {{pytest_workers}} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests || failed=1
-    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
-    serial_status=$?
-    if [[ "$serial_status" -eq 5 ]]; then
-        echo "No serial calculation tests are currently declared."
-    elif [[ "$serial_status" -ne 0 ]]; then
-        failed=1
-    fi
+    just _test-registry-calculations-serial || failed=1
     exit "$failed"
 
 [doc('Run application calculations plus registry calculation/runtime tests, splitting parallel and serial passes.')]
@@ -1245,14 +1243,8 @@ test-calculations:
     $failed = $false
     uv run --no-sync pytest -v -n {{pytest_workers}} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
     if ($LASTEXITCODE -ne 0) { $failed = $true }
-    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
-    $serialStatus = $LASTEXITCODE
-    if ($serialStatus -eq 5) {
-        Write-Host 'No serial calculation tests are currently declared.'
-    }
-    elseif ($serialStatus -ne 0) {
-        $failed = $true
-    }
+    just _test-registry-calculations-serial
+    if ($LASTEXITCODE -ne 0) { $failed = $true }
     if ($failed) { exit 1 }
 
 # Run the integration test suite in two lanes: the bulk in parallel (xdist,
@@ -1280,6 +1272,33 @@ _test-registry-load:
 _test-registry-calculations-parallel:
     @uv run --no-sync pytest -v -n {{ pytest_workers }} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
 
+# The serial half of `test-calculations`, which calls it. The gate runs it as its
+# own node, so a serial-marked calculation test the parallel lane excludes still
+# runs there. The selection is empty today:
+# pytest's exit 5 means none is declared and passes, as in `test-calculations`.
+[private]
+[unix]
+_test-registry-calculations-serial:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
+    status=$?
+    if [ "$status" -eq 5 ]; then
+        echo "No serial calculation tests are currently declared."
+    fi
+    if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then
+        exit "$status"
+    fi
+
+[private]
+[windows]
+_test-registry-calculations-serial:
+    #!pwsh
+    $ErrorActionPreference = 'Continue'
+    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
+    if ($LASTEXITCODE -eq 5) { Write-Host 'No serial calculation tests are currently declared.' }
+    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { exit $LASTEXITCODE }
+
 # The desktop request tests bundle frontend sources that import the generated
 # window projections; test processes never seed, so the lane produces the families
 # they read first. A current family is left unchanged.
@@ -1295,7 +1314,7 @@ _test-registry-conformance: _test-registry-seed
 [group('test')]
 [no-exit-message]
 test-registry: registry-publish-authority-if-authority-stale setup-desktop-frontend
-    @uv run --no-sync python -m dev.test_runs.command --family test-runs --label test-registry --signal pytest-summary --expected-lane _test-registry-collect --expected-lane _test-registry-load --expected-lane _test-registry-calculations-parallel --expected-lane _test-registry-conformance -- uv run --no-sync python -m dev.test_runs lanes --json-events --no-evidence --preflight-count 2 --lane-kind _test-registry-collect=collection --lane-kind _test-registry-load=load _test-registry-collect _test-registry-load _test-registry-calculations-parallel _test-registry-conformance
+    @uv run --no-sync python -m dev.test_runs.command --family test-runs --label test-registry --signal pytest-summary --expected-lane _test-registry-collect --expected-lane _test-registry-load --expected-lane _test-registry-calculations-parallel --expected-lane _test-registry-calculations-serial --expected-lane _test-registry-conformance -- uv run --no-sync python -m dev.test_runs lanes --json-events --no-evidence --preflight-count 2 --lane-kind _test-registry-collect=collection --lane-kind _test-registry-load=load _test-registry-collect _test-registry-load _test-registry-calculations-parallel _test-registry-calculations-serial _test-registry-conformance
 
 [doc('Run the tooling-owned test-policy, repository-contract, and CI-contract populations.')]
 [group('test')]
@@ -1328,9 +1347,11 @@ test-repository-contracts:
     @just test-repository-contracts-parallel
     @just test-repository-contracts-serial
 
-[doc('Run the parallel pass of the repository and developer-tool contract tests.')]
+# The desktop live-lane tests evaluate the live Playwright configuration, which
+# requires the seeded window projections, so they are seeded first.
+[doc('Seed the window projections, then run the parallel pass of the repository and developer-tool contract tests.')]
 [group('test')]
-test-repository-contracts-parallel:
+test-repository-contracts-parallel: fixtures-seed-window
     @uv run --no-sync pytest -v -n {{pytest_workers}} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not native_package and not resident_service and not private_ingest_corpus and not google_publisher_client" dev/acceptance dev/mcp_eval/tests dev/audit/tests dev/corpus/tests dev/dependency_observation/tests dev/desktop_agent_live/tests dev/docs dev/env/tests dev/fixture_projections/tests dev/identity/tests dev/ingest_harness/tests dev/init/tests dev/locales/tests dev/measure/tests dev/operation_contract_manifest/tests dev/quality/tests dev/readme/tests dev/runtime_lifecycle/tests dev/sanitizer/tests dev/smoke/tests dev/tui/tests dev/tui/harness/tests {{harness_exclusions}} --ignore=dev/docs/tests --ignore=dev/docs/apidocs/tests --ignore=dev/docs/terminology/tests/test_sweep_live_service.py --ignore=dev/quality/tests/test_fixes.py --ignore=dev/quality/tests/test_ty_fix_boundary.py
 
 [doc('Run the serial pass of the repository and developer-tool contract tests.')]
@@ -1667,6 +1688,11 @@ desktop-silent-controls *ARGS:
 [group('test')]
 aeat-request-capture *ARGS:
     uv run --no-sync python -m dev.acceptance.aeat_request_capture {{ARGS}}
+
+[doc('Climb the MCP door ladder against a runtime and write its JSON report (--expect-green gates named rungs).')]
+[group('test')]
+mcp-door-ladder *ARGS:
+    uv run --no-sync python -m dev.mcp_eval.door_ladder {{ARGS}}
 
 [doc('Run, render, diff and ratchet the persona table (run, render, check, diff, baseline); needs a private CADRUMO_AUTHORITY_ROOT.')]
 [group('test')]

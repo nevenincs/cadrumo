@@ -28,6 +28,9 @@ def test_query_ledger_review_rows_filters_quarter_import_and_issue_events(
     tmp_path: Path,
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects, bucket_id=BUCKET_ID)
+    # Profile admission gives the event history its keyed lookups before any read.
+    secure_objects.adopt_row_layout()
+    event_repository.adopt_stored_layout()
     statement = tmp_path / "bank.csv"
     statement.write_text(
         "Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID\n"

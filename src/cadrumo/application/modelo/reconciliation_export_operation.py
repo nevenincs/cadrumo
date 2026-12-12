@@ -35,6 +35,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_payload, require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -44,7 +45,10 @@ from .export_sink import LocalFileExportReceipt, LocalFileExportSink
 from .local_file_export_publication import LOCAL_FILE_EXPORT_CAPABILITIES, publish_local_file_export
 from .reconciliation_export import build_modelo_reconciliation_export_plan
 from .reconciliation_export_labels import ReconciliationWorkbookLabels
-from .reconciliation_list_operation import ModeloReconciliationListEntryProjection, ModeloReconciliationListProjection
+from .reconciliation_list_operation import (
+    ModeloReconciliationHistoryProjection,
+    ModeloReconciliationListEntryProjection,
+)
 from .reconciliation_records import list_modelo_reconciliations
 
 RECONCILIATION_EXPORT_XLSX_OPERATION_DEFINITION_ID = "modelo.reconcile.export-xlsx"
@@ -117,7 +121,7 @@ class ReconciliationExportXlsxPortsFactory(Protocol):
 
 def _read_selected(
     payload: ReconciliationExportXlsxRequest, operation: PinnedAuthorityOperation
-) -> ModeloReconciliationListProjection:
+) -> ModeloReconciliationHistoryProjection:
     entries = list_modelo_reconciliations(
         bucket_id=str(payload.profile_id), operation=operation, work_unit_id=payload.work_unit_id
     )
@@ -125,7 +129,7 @@ def _read_selected(
         entries = tuple(row for row in entries if row.event_id == payload.event_id)
         if len(entries) != 1:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-    return ModeloReconciliationListProjection(
+    return ModeloReconciliationHistoryProjection(
         profile_id=payload.profile_id,
         work_unit_id=payload.work_unit_id,
         reconciliation_count=len(entries),
@@ -195,6 +199,7 @@ class ReconciliationExportXlsxExecutor:
 def build_reconciliation_export_xlsx_definition(factory: ReconciliationExportXlsxPortsFactory) -> OperationDefinition:
     """Enroll a guarded local export without remote reads or filing mutations."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=RECONCILIATION_EXPORT_XLSX_OPERATION_DEFINITION_ID,
         request_type=ReconciliationExportXlsxRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

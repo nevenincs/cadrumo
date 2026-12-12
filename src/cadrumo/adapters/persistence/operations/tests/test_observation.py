@@ -90,6 +90,8 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _STARTED = datetime(2026, 8, 24, 9, tzinfo=UTC)
@@ -154,6 +156,7 @@ def _capabilities() -> OperationCapabilities:
 
 def _registry() -> OperationRegistry:
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=ObservationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -183,6 +186,7 @@ def _review_registry(
     *, interaction_kind: OperationInteractionKind = OperationInteractionKind.REVIEW
 ) -> OperationRegistry:
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=ObservationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

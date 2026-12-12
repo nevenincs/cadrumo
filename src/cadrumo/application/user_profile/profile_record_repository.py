@@ -172,6 +172,20 @@ def active_profile_record_session() -> ProfileRecordSession | None:
     return _active_record_session()
 
 
+def _stale_record_conflict(
+    current: UserProfileRecord, *, expected_revision: int, expected_digest: str
+) -> ProfileRecordConflictError:
+    """The compare-and-swap refusal naming revisions only, never values or content hashes."""
+    return ProfileRecordConflictError(
+        "profile record revision compare-and-swap failed",
+        context={
+            "expected_revision": expected_revision,
+            "current_revision": current.record_revision,
+            "digest_matches": current.content_digest == expected_digest,
+        },
+    )
+
+
 def close_active_profile_record_session() -> None:
     """Zeroise and clear the process-local record authority."""
     session = active_profile_record_session()
@@ -423,7 +437,9 @@ class ProfileRecordRepository:
             raise ProfileNotFoundError("profile record session does not serve the requested UUID")
         current = self.load(identity)
         if current.record_revision != expected_revision or current.content_digest != expected_content_digest:
-            raise ProfileRecordConflictError("profile record revision compare-and-swap failed")
+            raise _stale_record_conflict(
+                current, expected_revision=expected_revision, expected_digest=expected_content_digest
+            )
         if current.setup_state is ProfileSetupState.COMPLETE:
             return current
         profile_context = self.session.profile_decode_context
@@ -499,7 +515,9 @@ class ProfileRecordRepository:
             raise ProfileNotFoundError("profile record session does not serve the requested UUID")
         current = self.load(identity)
         if current.record_revision != expected_revision or current.content_digest != expected_content_digest:
-            raise ProfileRecordConflictError("profile record revision compare-and-swap failed")
+            raise _stale_record_conflict(
+                current, expected_revision=expected_revision, expected_digest=expected_content_digest
+            )
         occurred_at = (now or clock_utc_now()).astimezone(UTC)
         replacement = create_user_profile_record(
             context=self.session.create_context(),

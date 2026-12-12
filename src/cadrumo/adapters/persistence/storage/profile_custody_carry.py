@@ -20,12 +20,6 @@ from ....application.calculations.observations_repository import (
 )
 from ....application.filing.history_ports import FilingHistoryPorts
 from ....application.filing.history_repository import ModeloHistoryRepository
-from ....application.ledger.confirmation_record import (
-    ConfirmationRecordDocument,
-    confirmation_record_object_key,
-)
-from ....application.ledger.evidence import PurchaseInvoiceEvidenceDocument
-from ....application.ledger.extraction_draft_store import ExtractionDraftDocument, extraction_draft_object_key
 from ....application.ledger.rule_repository import ledger_classification_rule_object_key
 from ....application.live.borrador_100 import Borrador100Snapshot, borrador_100_snapshot_object_key
 from ....application.live.expedientes import PersistedExpedientesSnapshot, expedientes_snapshot_object_key
@@ -56,10 +50,13 @@ from ..profile.calculation_observations import (
     CalculationObservationRepository,
     IvaWalletDecisionRepository,
 )
+from ..profile.confirmation_records import confirmation_record_namespace_object_key
 from ..profile.counterparty_establishment import CounterpartyEstablishmentRepository
 from ..profile.credit_resolution_records import CreditResolutionRepositoryAdapter
+from ..profile.extraction_drafts import extraction_draft_namespace_object_key
 from ..profile.filing_drafts import ModeloDraftRepository
 from ..profile.filing_history import FilingHistoryRepositoryAdapter
+from ..profile.invoices import invoice_namespace_object_key
 from ..profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ..profile.iva_remote_state import IvaRemoteStateAcquisitionManifestRepository
 from ..profile.justificante import JustificanteRepository
@@ -73,6 +70,7 @@ from ..profile.m232_related_party_records import (
 from ..profile.modelo_reconciliation import ModeloReconciliationRecordRepository
 from ..profile.percepciones_observations import PercepcionObservationRepositoryAdapter
 from ..profile.prevision_social_contribution_records import PrevisionSocialContributionRecordRepositoryAdapter
+from ..profile.purchase_invoice_evidence import evidence_namespace_object_key
 from ..profile.retencion_observations import RetencionObservationRepositoryAdapter
 from ..profile.retencion_soportada_records import (
     RetencionSoportadaAbsenceRepositoryAdapter,
@@ -85,6 +83,7 @@ from .envelope.contract import Envelope
 from .namespace_registry import STORAGE_NAMESPACE_REGISTRY
 from .runtime_repository import secure_object_repository_for_bucket
 from .secure_object_namespaces import (
+    INVOICE_CATALOGUE_NAMESPACE,
     MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE,
     MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,
     MODELO_FILING_RECORD_CATALOGUE_NAMESPACE,
@@ -192,6 +191,11 @@ def _blob_resolver(record: SecureObjectRecord, _bucket_id: str) -> str:
     return sha256_hex(unwrap_blob_payload(record.payload))
 
 
+def _invoice_resolver(record: SecureObjectRecord, _bucket_id: str) -> str:
+    # The namespace holds a row for each invoice, so the key is read from the object carried.
+    return invoice_namespace_object_key(record.payload)
+
+
 def _json_field_resolver(field: str) -> NaturalKeyResolver:
     def _resolve(record: SecureObjectRecord, _bucket_id: str) -> str:
         envelope = json.loads(record.payload.decode(UTF_8_ENCODING))
@@ -221,6 +225,7 @@ def _natural_key_resolvers(
 
     resolvers["cadrumo.domain.attachments.blobs"] = _blob_resolver
     resolvers["cadrumo.domain.attachments.manifests"] = _json_field_resolver("sha256")
+    resolvers[INVOICE_CATALOGUE_NAMESPACE.namespace] = _invoice_resolver
 
     def _observations_repo() -> CalculationObservationRepository:
         return CalculationObservationRepository()
@@ -252,7 +257,13 @@ def _natural_key_resolvers(
         return CreditResolutionRepositoryAdapter(objects=secure_object_repository_for_bucket(bucket_id))
 
     resolvers["cadrumo.modelo.credit_resolution.records"] = _bound_resolver(_credit_resolution_repo)
-    resolvers["cadrumo.domain.buckets.event_history"] = _fixed_resolver(SECURE_OBJECT_CATALOGUE_KEY)
+
+    def _event_history_key(record: SecureObjectRecord, _bucket_id: str) -> str:
+        # An appended segment names itself in its payload; the catalogue object has no such member.
+        segment_id = json.loads(record.payload.decode(UTF_8_ENCODING))["payload"].get("segment_id")
+        return SECURE_OBJECT_CATALOGUE_KEY if segment_id is None else f"segment:{segment_id}"
+
+    resolvers["cadrumo.domain.buckets.event_history"] = _event_history_key
 
     def _justificante_metadata_repo() -> JustificanteRepository:
         return JustificanteRepository()
@@ -344,9 +355,9 @@ def _natural_key_resolvers(
 
     resolvers["cadrumo.application.evidence.bundles"] = _retained_evidence_bundle_key
 
-    def _purchase_invoice_evidence_key(record: SecureObjectRecord, _bucket_id: str) -> str:
-        document = _envelope_payload(record, PurchaseInvoiceEvidenceDocument)
-        return document.bucket_id
+    def _purchase_invoice_evidence_key(record: SecureObjectRecord, bucket_id: str) -> str:
+        # The namespace holds a row per record and the head, so the key is read from the object carried.
+        return evidence_namespace_object_key(record.payload, bucket_id)
 
     resolvers["cadrumo.application.ledger.purchase_invoice_evidence"] = _purchase_invoice_evidence_key
 
@@ -499,15 +510,15 @@ def _sede_natural_key_resolvers() -> dict[str, NaturalKeyResolver]:
 def _ledger_extraction_natural_key_resolvers() -> dict[str, NaturalKeyResolver]:
     resolvers: dict[str, NaturalKeyResolver] = {}
 
-    def _extraction_draft_key(record: SecureObjectRecord, _bucket_id: str) -> str:
-        document = _envelope_payload(record, ExtractionDraftDocument)
-        return extraction_draft_object_key(document)
+    def _extraction_draft_key(record: SecureObjectRecord, bucket_id: str) -> str:
+        # The namespace holds a row per draft and the head, so the key is read from the object carried.
+        return extraction_draft_namespace_object_key(record.payload, bucket_id)
 
     resolvers["cadrumo.application.ledger.extraction_draft"] = _extraction_draft_key
 
-    def _confirmation_record_key(record: SecureObjectRecord, _bucket_id: str) -> str:
-        document = _envelope_payload(record, ConfirmationRecordDocument)
-        return confirmation_record_object_key(document)
+    def _confirmation_record_key(record: SecureObjectRecord, bucket_id: str) -> str:
+        # The namespace holds a row per record and the head, so the key is read from the object carried.
+        return confirmation_record_namespace_object_key(record.payload, bucket_id)
 
     resolvers["cadrumo.application.ledger.confirmation_record"] = _confirmation_record_key
 

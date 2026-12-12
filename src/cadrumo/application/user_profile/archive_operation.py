@@ -53,6 +53,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -516,6 +517,7 @@ def build_profile_archive_operation_definitions(
     """Register the complete existing human archive family without automation escalation."""
     return (
         build_single_phase_definition(
+            person_act=OperationPersonAct.NONE,
             definition_id=PROFILE_ARCHIVE_EXPORT_OPERATION_DEFINITION_ID,
             request_type=ProfileArchiveExportRequest,
             subject_reference=OperationSubjectReferenceV1.profile(),
@@ -528,6 +530,7 @@ def build_profile_archive_operation_definitions(
             public_error_detail=True,
         ),
         build_single_phase_definition(
+            person_act=OperationPersonAct.NONE,
             definition_id=PROFILE_ARCHIVE_PUSH_OPERATION_DEFINITION_ID,
             request_type=ProfileArchivePushRequest,
             subject_reference=OperationSubjectReferenceV1.profile(),
@@ -539,6 +542,7 @@ def build_profile_archive_operation_definitions(
             capabilities=_capabilities(EFFECTS_WITHOUT_PARTIAL_COMMIT),
         ),
         build_single_phase_definition(
+            person_act=OperationPersonAct.NONE,
             definition_id=PROFILE_ARCHIVE_RECONCILE_OPERATION_DEFINITION_ID,
             request_type=ProfileArchiveReconcileRequest,
             subject_reference=OperationSubjectReferenceV1.profile(),

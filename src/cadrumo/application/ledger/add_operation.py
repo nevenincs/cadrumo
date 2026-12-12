@@ -15,11 +15,12 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.errors import TransactionValidationError
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
+from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_ROW_GUARDED_UPDATE_CAPABILITIES
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -98,7 +99,7 @@ class LedgerAddExecutor:
                 outcome="validation_error",
                 profile_id=payload.profile_id,
                 validation_code=code,
-                validation_messages=build_ledger_add_validation_messages(error),
+                validation_messages=build_ledger_add_validation_messages(error, locale=payload.output_language.value),
             )
             detail_ref = await context.operands.put(detail, written_at=now())
             return OperationRefusalEvidence(
@@ -184,6 +185,7 @@ def build_ledger_add_definition(
 ) -> OperationDefinition:
     """Build the private worker definition for exact-profile manual creation."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_ADD_OPERATION_DEFINITION_ID,
         request_type=LedgerAddRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -195,7 +197,7 @@ def build_ledger_add_definition(
             own_account_repository_factory,
             execution_caller_reader=execution_caller_reader,
         ),
-        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_ROW_GUARDED_UPDATE_CAPABILITIES,
         refusal_detail_codes=frozenset({LEDGER_ADD_VALIDATION_REFUSAL_CODE}),
     )
 

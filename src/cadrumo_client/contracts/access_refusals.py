@@ -1,4 +1,4 @@
-"""Access outcomes that cross the wire: the closed denial codes, the allowed and denied decisions, and the status reply.
+"""Access outcomes that cross the wire: denial codes, decisions, the status reply and decision records.
 
 Each carries only allowlisted facts, never client input, exception text or a credential.
 """
@@ -6,11 +6,12 @@ Each carries only allowlisted facts, never client input, exception text or a cre
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from cadrumo.application.user_profile.access_contracts import ClockState, KeyStoreState
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from cadrumo.core.profile_session import ProfileSessionRefusalReason
 from cadrumo.core.time.utc import UtcInstant
@@ -40,7 +41,6 @@ class AccessDenialCode(StrEnum):
     KEY_INACTIVE = "key_inactive"
     KEY_EXPIRED = "key_expired"
     OS_SESSION_UNAVAILABLE = "os_session_unavailable"
-    OS_LOCKED = "os_locked"
     STORAGE_UNAVAILABLE = "storage_unavailable"
     CUSTODY_UNAVAILABLE = "custody_unavailable"
     CUSTODY_RECOVERING = "custody_recovering"
@@ -62,6 +62,138 @@ class AccessDenialCode(StrEnum):
     ADMINISTRATION_DENIED = "administration_denied"
     PERSON_ACT_REQUIRED = "person_act_required"
     """The act is the person's own in Cadrumo: signing in, sessions, keys, secrets or work outside the profile."""
+    DOOR_UNAVAILABLE = "door_unavailable"
+    """The running desktop no longer vouches for the door the session came through."""
+    DOOR_SWITCHED_OFF = "door_switched_off"
+    """The switch that lets the door admit outside agents is off."""
+    CLOCK_UNTRUSTED = "clock_untrusted"
+    """The clock reads behind the latest instant seen, so a key with an expiry is not admitted."""
+    KEY_STORE_UNAVAILABLE = "key_store_unavailable"
+    """The OS store holding the keys' wrap keys cannot be read."""
+
+
+class KeyVerificationOutcome(StrEnum):
+    """What the runtime found when it verified one presented key; recorded, never shown to the agent."""
+
+    VERIFIED = "verified"
+    KEY_ABSENT = "key_absent"
+    KEY_REMOVED = "key_removed"
+    KEY_EXPIRED = "key_expired"
+    KEY_MISMATCH = "key_mismatch"
+    """The key id matched a stored key and the presented secret did not."""
+    CLOCK_UNTRUSTED = "clock_untrusted"
+    KEY_STORE_UNAVAILABLE = "key_store_unavailable"
+
+    @property
+    def denial(self) -> AccessDenialCode | None:
+        """Return the typed refusal of this outcome, or ``None`` when the key verified."""
+        return _KEY_OUTCOME_DENIALS[self]
+
+
+_KEY_OUTCOME_DENIALS: Final[dict[KeyVerificationOutcome, AccessDenialCode | None]] = {
+    KeyVerificationOutcome.VERIFIED: None,
+    KeyVerificationOutcome.KEY_ABSENT: AccessDenialCode.KEY_INACTIVE,
+    KeyVerificationOutcome.KEY_REMOVED: AccessDenialCode.KEY_INACTIVE,
+    KeyVerificationOutcome.KEY_MISMATCH: AccessDenialCode.KEY_INACTIVE,
+    KeyVerificationOutcome.KEY_EXPIRED: AccessDenialCode.KEY_EXPIRED,
+    KeyVerificationOutcome.CLOCK_UNTRUSTED: AccessDenialCode.CLOCK_UNTRUSTED,
+    KeyVerificationOutcome.KEY_STORE_UNAVAILABLE: AccessDenialCode.KEY_STORE_UNAVAILABLE,
+}
+
+
+class ServiceTreeOrigin(StrEnum):
+    """Who started a service-tree session, read from the ancestry admission walks; attribution only."""
+
+    HOSTED_AGENT = "hosted_agent"
+    CONSOLE = "console"
+
+
+class AccessDecisionKind(StrEnum):
+    """The closed kinds of access decision the runtime records."""
+
+    KEY_VERIFICATION = "key_verification"
+    KEY_SESSION_ADMITTED = "key_session_admitted"
+    KEY_SESSION_RETIRED = "key_session_retired"
+    SERVICE_TREE_ADMITTED = "service_tree_admitted"
+    SERVICE_TREE_REFUSED = "service_tree_refused"
+
+
+_KEY_DECISIONS: Final = frozenset(
+    {
+        AccessDecisionKind.KEY_VERIFICATION,
+        AccessDecisionKind.KEY_SESSION_ADMITTED,
+        AccessDecisionKind.KEY_SESSION_RETIRED,
+    }
+)
+_REFUSING_DECISIONS: Final = frozenset(
+    {AccessDecisionKind.KEY_SESSION_RETIRED, AccessDecisionKind.SERVICE_TREE_REFUSED}
+)
+
+type AttributionText = Annotated[str, Field(min_length=1, max_length=256)]
+
+
+class DoorGateFacts(BaseModel):
+    """The gate of a key-admitted session as the runtime saw it at one decision."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    door_live: bool
+    switch_on: bool
+    clock: ClockState
+    key_store: KeyStoreState
+
+
+class AccessDecisionRecord(BaseModel):
+    """One bounded, typed access decision; repeats of the same refusal are one record with a count.
+
+    Source address, image and self-reported name are attribution only and decide
+    nothing. A record carries no secret and no payload.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    kind: AccessDecisionKind
+    first_at: UtcInstant
+    last_at: UtcInstant
+    count: Annotated[int, Field(ge=1)] = 1
+    code: AccessDenialCode | None = None
+    key_outcome: KeyVerificationOutcome | None = None
+    key_id: UUID | None = None
+    """The key, only where a stored key matched the presented key id."""
+    profile_id: UUID | None = None
+    session_id: UUID | None = None
+    gate: DoorGateFacts | None = None
+    source_address: AttributionText | None = None
+    image_path: Annotated[str, Field(min_length=1, max_length=32768)] | None = None
+    client_name: AttributionText | None = None
+    origin: ServiceTreeOrigin | None = None
+
+    @model_validator(mode="after")
+    def _facts_follow_the_kind(self) -> AccessDecisionRecord:
+        if self.last_at < self.first_at:
+            raise ValueError("a decision record cannot end before it begins")
+        key_decision = self.kind in _KEY_DECISIONS
+        if key_decision != (self.gate is not None):
+            raise ValueError("exactly the decisions on a key carry the door's gate facts")
+        if key_decision and (self.origin is not None or self.image_path is not None):
+            raise ValueError("a key decision has no service-tree origin or image")
+        if not key_decision and (self.origin is None or self.image_path is None):
+            raise ValueError("a service-tree decision names its image and origin")
+        if not key_decision and (self.key_id is not None or self.key_outcome is not None):
+            raise ValueError("a service-tree decision involves no key")
+        if (self.kind is AccessDecisionKind.KEY_VERIFICATION) != (self.key_outcome is not None):
+            raise ValueError("exactly a key verification carries its outcome")
+        if self.key_outcome is KeyVerificationOutcome.KEY_ABSENT and self.key_id is not None:
+            raise ValueError("an absent key matched no stored key")
+        if self.key_outcome is not None and self.code is not self.key_outcome.denial:
+            raise ValueError("a key verification's code is its outcome's refusal")
+        if self.key_outcome is None and (self.code is None) == (self.kind in _REFUSING_DECISIONS):
+            raise ValueError("exactly a retirement or a refusal carries a refusal code")
+        if self.kind in {AccessDecisionKind.KEY_SESSION_ADMITTED, AccessDecisionKind.KEY_SESSION_RETIRED} and (
+            self.key_id is None or self.session_id is None
+        ):
+            raise ValueError("a key-admitted session's admission and retirement name its key and session")
+        return self
 
 
 class AccessDenied(BaseModel):

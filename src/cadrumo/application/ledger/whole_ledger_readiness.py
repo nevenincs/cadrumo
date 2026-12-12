@@ -10,6 +10,7 @@ many issues or years name it. It does not decide readiness itself.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
@@ -19,10 +20,21 @@ from ...domain.transactions.enums import TransactionLifecycleState
 from .preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
 
 if TYPE_CHECKING:
+    from ...domain.invoices.catalogue import InvoiceCatalogue
     from ...domain.transactions.models import TransactionCatalogue
     from .action_ports import LedgerActionPorts
 
 _ANNUAL_CODE: Final = "0A"
+
+
+@dataclass(frozen=True, slots=True)
+class _HeldInvoices:
+    """The invoice catalogue the caller already decoded, served to every year's check."""
+
+    catalogue: InvoiceCatalogue
+
+    def load(self) -> InvoiceCatalogue:
+        return self.catalogue
 
 
 def ledger_movements_to_fix(
@@ -30,15 +42,20 @@ def ledger_movements_to_fix(
     bucket_id: str,
     ports: LedgerActionPorts,
     catalogue: TransactionCatalogue,
+    invoices: InvoiceCatalogue,
 ) -> int:
     """Count the active movements the readiness check finds something to fix in, over every year held.
 
-    ``catalogue`` is the whole bucket's
-    :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`, the
-    snapshot the caller projects beside the count. A missing classification is
-    not counted here: the ledger counts those movements as still to classify.
-    A check that cannot run raises; it is never read as nothing to fix.
+    ``catalogue`` and ``invoices`` are the whole bucket's
+    :class:`~cadrumo.domain.transactions.models.TransactionCatalogue` and
+    :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`, the snapshot
+    the caller projects beside the count; every year's check reads that one
+    snapshot rather than decoding the invoice store again. A missing
+    classification is not counted here: the ledger counts those movements as
+    still to classify. A check that cannot run raises; it is never read as
+    nothing to fix.
     """
+    invoice_reader = _HeldInvoices(invoices)
     years = sorted(
         {
             transaction_filing_date(transaction).year
@@ -52,7 +69,7 @@ def ledger_movements_to_fix(
             bucket_id=bucket_id,
             period=Period.from_year_and_code(year, _ANNUAL_CODE),
             usage_ratio_profile_loader=ports.usage_ratio_profile_loader,
-            invoice_reader=ports.invoice_repository,
+            invoice_reader=invoice_reader,
             operation=ports.operation,
             transaction_repository=ports.transaction_repository,
             catalogue=catalogue,

@@ -83,6 +83,11 @@ _CLASSIFICATION_CHOICE_LOCALE_KEYS: Final[dict[str, str]] = {
 class LedgerAddRequest(BaseModel):
     """Bounded private CLI input; taxpayer-derived values are resolved in the worker.
 
+    A withholding on a ledger row reaches no return by itself: for Modelo 130 and 100 the retención is
+    declared on the issued invoice linked to the incoming row, and for Modelo 111 and 115 on the received
+    invoice linked to the payment. Record the invoice with ``ledger.invoice.add`` (kind ``issued`` or
+    ``received``, ``retention_amount``) and link it to the row with ``ledger.link``.
+
     ``output_language`` is the language the result's transaction link fields are named in.
     """
 
@@ -141,7 +146,14 @@ class LedgerAddRequest(BaseModel):
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.business_pct")),
     ] = None
     category_id: Annotated[
-        _AddOptionalId, Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.category_id"))
+        _AddOptionalId,
+        Field(
+            description=(
+                "Spending category. An outgoing payment settled net of an IRPF withholding is accepted only under "
+                "a net-paid category paired with its irpf_category, as the IRPF ledger category taxonomy declares."
+            ),
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.category_id"),
+        ),
     ] = None
     taxable_base: Annotated[
         _AddOptionalDecimalText,
@@ -149,7 +161,10 @@ class LedgerAddRequest(BaseModel):
     ] = None
     iva_rate: Annotated[
         _AddOptionalDecimalText,
-        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.iva_rate")),
+        Field(
+            description="IVA rate as a decimal fraction, for example 0.21 for 21%; a percentage such as 21 is refused.",
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.iva_rate"),
+        ),
     ] = None
     iva_amount: Annotated[
         _AddOptionalDecimalText,
@@ -227,7 +242,13 @@ class LedgerAddRequest(BaseModel):
     ] = None
     irpf_category: Annotated[
         _AddOptionalText,
-        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.irpf_category")),
+        Field(
+            description=(
+                "IRPF withholding category, which accepts cash below the declared base and IVA. On an outgoing "
+                "payment it must pair with a net-paid category_id, as the IRPF ledger category taxonomy declares."
+            ),
+            json_schema_extra=form_field_schema(label_key="application.ledger.add.field.irpf_category"),
+        ),
     ] = None
     usage_ratio_id: Annotated[
         _AddOptionalId,

@@ -574,38 +574,6 @@ def test_wheel_ships_every_calculation_summary_pdf_asset(wheel_members: frozense
     assert not missing, f"the wheel is missing calculation-summary PDF asset(s) the renderer embeds: {missing!r}"
 
 
-def test_wheel_ships_exact_local_runtime_assets(wheel_archive: Path, wheel_members: frozenset[str]) -> None:
-    """Ship every runtime-owned GNOME asset byte-for-byte, with no stale siblings.
-
-    GNOME producer installation and verification consume both files from the
-    runtime package's data root. The complete expected set comes from the
-    canonical owner, so future assets are covered without a maintained
-    inventory.
-    """
-
-    source_root = "src/cadrumo_runtime/_data/gnome_login"
-    source_paths = repository_files(REPO_ROOT, under=(source_root,))
-    expected = {f"cadrumo_runtime/{path.removeprefix('src/cadrumo_runtime/')}": path for path in source_paths}
-    expected_members = frozenset(expected)
-    producer_prefix = "cadrumo_runtime/_data/gnome_login/"
-    required = {f"{producer_prefix}extension.js", f"{producer_prefix}metadata.json"}
-    assert required <= expected_members, f"the source tree is missing a required GNOME producer asset: {required!r}"
-
-    asset_prefix = "cadrumo_runtime/_data/gnome_login/"
-    actual = {member for member in wheel_members if member.startswith(asset_prefix) and not member.endswith("/")}
-    assert actual == expected_members, (
-        "the wheel's GNOME runtime assets must match the live owner source set exactly; "
-        f"missing={sorted(expected_members - actual)!r}, foreign_or_stale={sorted(actual - expected_members)!r}"
-    )
-    with zipfile.ZipFile(wheel_archive) as archive:
-        mismatched = [
-            member
-            for member, source_path in expected.items()
-            if archive.read(member) != (REPO_ROOT / source_path).read_bytes()
-        ]
-    assert not mismatched, f"the wheel contains local runtime asset bytes that differ from source: {mismatched!r}"
-
-
 def test_wheel_ships_no_corpus_source_binaries(wheel_members: frozenset[str]) -> None:
     """No ``_data/corpus`` pdf/xls/xlsx member survives the wheel-split exclude."""
 

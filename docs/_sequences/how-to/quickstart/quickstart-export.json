@@ -117,6 +117,8 @@
         "0.21",
         "--iva-amount",
         "105",
+        "--deduction-kind",
+        "domestic_current",
         "--purchase-invoice-evidence-id",
         "7e97611149e2fb25",
         "--idempotency-key",
@@ -281,10 +283,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "a2017788a9b514d994de828ac565cf7c3bc8067fff016db73adf2291479d425f",
+          "bucket_event_id": "8f7721023c60e7bbb373742c6cdeec5b129161080d4c64758e99e1f65a93b826",
           "bucket_id": "<bucket-id>",
           "byte_size": 946,
-          "calculation_revision_id": "06d416c72c1e6f585eff56d42e9cc2ae57fae9e125ce1d8585bd72ca18553f5c",
+          "calculation_revision_id": "8b349935fa31838d8a41825abe2b0507a991fb1371224a6c4e564e64efd7486b",
           "file_sha256": "77e3d52f4b731a1ce2a2bc30b3c88ee091ce17b370140d5db054aa32e1a22942",
           "filing_year": 2026,
           "format": "fichero-boe",

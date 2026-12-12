@@ -11,10 +11,14 @@ from importlib.metadata import version
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
-from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
+from cadrumo.application.operations.frontend_requests import (
+    OperationObservationResultV1,
+    OperationObservationSuccessV1,
+)
 from cadrumo.application.operations.models import OperationId
-from cadrumo.application.operations.person_acts import operation_is_persons_act
+from cadrumo.application.operations.person_acts import eligible_for_outside_agent
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.access_policy import scope_admits_operation
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
 from cadrumo.core.logging import get_logger
 from cadrumo.core.operations import OperationEffect, OperationFrontendProjection, OperationLifecycle
@@ -26,22 +30,29 @@ from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationContract,
     OperationContractReply,
+    OperationContracts,
+    OperationContractsReply,
+    OperationContractWithheld,
     OperationControl,
     OperationFinancialInput,
     OperationManage,
     OperationObserve,
     OperationObserved,
+    OperationProjected,
+    OperationRan,
     OperationReply,
     OperationRequest,
     OperationResult,
     OperationResultPage,
     OperationReview,
+    OperationRun,
     OperationSecret,
     OperationSubmit,
     OperationSubmitPayload,
     OperationSubmitted,
 )
 from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileStatus, SecretReady
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.session_events import OperationChanged, ProfileRecordsChanged
 from cadrumo_client.contracts.submission_payload import (
     SUBMISSION_PAYLOAD_TIMEOUT_SECONDS,
@@ -54,7 +65,7 @@ from cadrumo_client.contracts.view_stream import (
     ViewAttachRequest,
     ViewConnect,
 )
-from cadrumo_client.transport.frame_io import write_document
+from cadrumo_client.transport.frame_io import write_document, write_operation_contracts, write_secret
 from cadrumo_client.transport.protected_frames import read_operation_input
 from cadrumo_runtime.contracts.profile_worker import ProfileWorkerOperationReceipt
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
@@ -75,6 +86,9 @@ _OPERATION_WATCHES_PER_CONNECTION = 64
 # A person's submitted changes not yet observed settled; the oldest gives way.
 _PERSON_WRITES_PENDING = 256
 
+_WITHHELD_ONE_DEFINITION: Final = frozenset({AccessDenialCode.OPERATION_DENIED, AccessDenialCode.PERSON_ACT_REQUIRED})
+"""Refusals that concern one definition, so a description set withholds it and describes the rest."""
+
 _SAVED_EFFECTS: Final = frozenset({OperationEffect.UPDATED, OperationEffect.PARTIAL})
 """Settled effects that saved a change; an unknown effect is no evidence that anything saved."""
 
@@ -84,6 +98,7 @@ if TYPE_CHECKING:
 
 type _RuntimeOperationReplyRequest = (
     OperationContract
+    | OperationContracts
     | OperationSubmitPayload
     | OperationSubmit
     | OperationControl
@@ -95,8 +110,11 @@ type _RuntimeOperationReplyRequest = (
 )
 
 
-def _require_scope_admits(connection: ProfileConnection, definition_id: str) -> None:
-    if connection.requested_scope is not None and definition_id not in connection.requested_scope.operations:
+def _require_scope_admits(connection: ProfileConnection, host: RuntimeProfileHost, definition_id: str) -> None:
+    scope = connection.requested_scope
+    if scope is not None and not scope_admits_operation(
+        scope, definition_id, eligible=eligible_for_outside_agent(host.operation_policy_row(definition_id))
+    ):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
 
@@ -174,7 +192,12 @@ def _carries_change(request: OperationRequest) -> bool:
     """Whether ``request`` asks the worker for a change, rather than to read or describe what exists."""
     return not isinstance(
         request,
-        OperationContract | OperationObserve | OperationResult | OperationResultPage | OperationReview,
+        OperationContract
+        | OperationContracts
+        | OperationObserve
+        | OperationResult
+        | OperationResultPage
+        | OperationReview,
     )
 
 
@@ -202,7 +225,7 @@ def log_operation_refusal(
         "runtime operation refused code=%s request=%s definition=%s faults=%s effect=%s",
         error.reason if lost is None else lost.reason,
         type(request).__name__,
-        request.definition_id if isinstance(request, OperationSubmit) else "-",
+        request.definition_id if isinstance(request, OperationSubmit | OperationRun) else "-",
         ",".join(fault.type for fault in error.request_faults)
         if isinstance(error, AutomationCustodyError) and error.request_faults
         else "-",
@@ -271,6 +294,10 @@ def operation_change_cues(
         and connection.session_id is not None
         and any(watches.get(operation_id) == connection.session_id for operation_id in reported)
     ]
+
+
+def _wipe(buffer: bytearray) -> None:
+    buffer[:] = bytes(len(buffer))
 
 
 class ProfileConnectionOperationMixin:
@@ -348,7 +375,10 @@ class ProfileConnectionOperationMixin:
         deadline = time.monotonic() + 5
         # Set once the request may reach the worker; a loss after that may have taken its change with it.
         served_by: RuntimeProfileHost | None = None
+        # The one-shot secret reply a settled result may hand over, wiped on every exit.
+        secret_reply = bytearray()
         with self._language_observed_after(context), ExitStack() as release_guard:
+            release_guard.callback(_wipe, secret_reply)
             try:
                 release_guard.enter_context(self.operation_admission())
                 connection, host = self._operation_target(context, channel, request)
@@ -365,9 +395,19 @@ class ProfileConnectionOperationMixin:
                     reply, expires_at = self._observe_and_watch_operation(
                         connection, host, context, channel, request, release_guard=release_guard
                     )
+                elif isinstance(request, OperationRun):
+                    reply, expires_at = self._operation_run_reply(
+                        connection, host, context, channel, request, release_guard=release_guard
+                    )
                 else:
                     reply, expires_at = self._operation_reply(
-                        connection, host, context, channel, request, release_guard=release_guard
+                        connection,
+                        host,
+                        context,
+                        channel,
+                        request,
+                        release_guard=release_guard,
+                        secret_reply=secret_reply,
                     )
                 deadline = self._operation_deadline(expires_at)
             except (AutomationCustodyError, RefusalError, ProfileAccessRefusedError) as error:
@@ -376,16 +416,28 @@ class ProfileConnectionOperationMixin:
                 deadline = time.monotonic() + 5
             # Write errors propagate: a partially written frame is never retried
             # as a refusal. No private payload escapes the scope of its fence.
-            write_document(channel, reply, deadline=deadline)
+            if isinstance(reply, OperationContractsReply):
+                write_operation_contracts(channel, reply, deadline=deadline)
+            else:
+                write_document(channel, reply, deadline=deadline)
+            if isinstance(reply, OperationProjected) and reply.secret_byte_count is not None:
+                write_secret(channel, secret_reply, deadline=deadline)
         if served_by is None:
             return
         # Every fence of this request is released. A connection's requests are
         # served in order, so a submission is remembered before its own
         # connection can observe it.
         if isinstance(request, OperationObserve):
-            self._renew_after_person_write(served_by, context, request, reply)
-        else:
-            self._note_person_write(served_by, context, channel, request, reply)
+            observed = reply.observation if isinstance(reply, OperationObserved) else None
+            self._renew_after_person_write(
+                served_by, context, request.session_id, request.observation.operation_id, observed
+            )
+            return
+        self._note_person_write(served_by, context, channel, request, reply)
+        if isinstance(request, OperationRun) and isinstance(reply, OperationRan):
+            self._renew_after_person_write(
+                served_by, context, request.session_id, reply.receipt.operation_id, reply.observation
+            )
 
     def _observe_and_watch_operation(
         self: RuntimeProfileConnections,
@@ -466,8 +518,8 @@ class ProfileConnectionOperationMixin:
         never remembered. The renewal itself still requires the live human
         session that submitted the change.
         """
-        if not isinstance(request, OperationSubmit | OperationSubmitPayload) or not isinstance(
-            reply, OperationSubmitted
+        if not isinstance(request, OperationSubmit | OperationSubmitPayload | OperationRun) or not isinstance(
+            reply, OperationSubmitted | OperationRan
         ):
             return
         with self._guard:
@@ -497,8 +549,9 @@ class ProfileConnectionOperationMixin:
         self: RuntimeProfileConnections,
         host: RuntimeProfileHost,
         context: ConnectionContext,
-        request: OperationObserve,
-        reply: OperationReply | AccessRefusal,
+        session_id: UUID,
+        operation_id: OperationId,
+        observation: OperationObservationResultV1 | None,
     ) -> None:
         """Renew the person's session once the same session observes its remembered change settled as saved.
 
@@ -507,14 +560,13 @@ class ProfileConnectionOperationMixin:
         that saved nothing, or settled with an unknown effect, is forgotten
         unrenewed.
         """
-        if not isinstance(reply, OperationObserved) or not isinstance(reply.observation, OperationObservationSuccessV1):
+        if not isinstance(observation, OperationObservationSuccessV1):
             return
-        projection = reply.observation.projection
+        projection = observation.projection
         if projection.lifecycle is not OperationLifecycle.TERMINAL:
             return
-        operation_id = request.observation.operation_id
         with self._guard:
-            if self._person_writes.get(operation_id) != (context.connection_id, request.session_id):
+            if self._person_writes.get(operation_id) != (context.connection_id, session_id):
                 return
             del self._person_writes[operation_id]
         if projection.effect not in _SAVED_EFFECTS:
@@ -524,7 +576,7 @@ class ProfileConnectionOperationMixin:
                 return
             try:
                 # An expired or retired session is refused here and stays ended.
-                self._note_person_activity(host, context.connection_id, request.session_id)
+                self._note_person_activity(host, context.connection_id, session_id)
             except (AutomationCustodyError, RefusalError, ProfileAccessRefusedError) as error:
                 # The change stands and its reply was sent; only this renewal is lost.
                 diagnostic_event(
@@ -543,6 +595,7 @@ class ProfileConnectionOperationMixin:
     ) -> None:
         """Cue each connection of this profile still observing one of the operations its worker reported."""
         log_operation_cue_timing("fanout_start", operation_ids, settled=settled)
+        self._settlement_waits.settled(profile_id, settled)
         cue_attempt_count = 0
         if records_changed:
             with self._guard:
@@ -629,14 +682,19 @@ class ProfileConnectionOperationMixin:
         request: _RuntimeOperationReplyRequest,
         *,
         release_guard: ExitStack,
+        secret_reply: bytearray | None = None,
     ) -> tuple[OperationReply, datetime | None]:
         if isinstance(request, OperationContract):
             return self._contract_reply(connection, host, context, request, release_guard=release_guard)
+        if isinstance(request, OperationContracts):
+            return self._contracts_reply(connection, host, context, request, release_guard=release_guard)
         if isinstance(request, OperationSubmitPayload):
             return self._submit_payload_reply(connection, host, channel, request, release_guard=release_guard)
         # Worker callbacks need this same profile guard; never hold it while
         # waiting for the native execution channel.
-        reply, release, fresh_admission = prepare_operation_projection(host, connection, request)
+        reply, release, fresh_admission = prepare_operation_projection(
+            host, connection, request, secret_reply=secret_reply
+        )
         expires_at = authorize_operation_release(host, connection, release, release_guard, fresh_admission)
         return reply, expires_at
 
@@ -661,18 +719,69 @@ class ProfileConnectionOperationMixin:
         release_guard.enter_context(host.guard)
         status = self._contract_scope(connection, host, request)
         contract = description.contract
-        _require_scope_admits(connection, contract.definition_id)
-        if operation_is_persons_act(
-            contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required
-        ):
-            # The access policy refuses it at submission too; it is not described to an automation either.
-            self._require_persons_frontend(connection.frontend)
+        _require_scope_admits(connection, host, contract.definition_id)
+        # The access policy refuses it at submission too; it is not described to an automation either.
+        self._require_operation_policy(contract, connection, host, request.session_id)
         reply = OperationContractReply(
             request_id=request.request_id,
             runtime_boot_id=self.boot,
             connection_id=context.connection_id,
             contract=contract,
             request_json_schema=description.request_json_schema,
+        )
+        return reply, status.status.session_expires_at
+
+    def _contracts_reply(
+        self: RuntimeProfileConnections,
+        connection: ProfileConnection,
+        host: RuntimeProfileHost,
+        context: ConnectionContext,
+        request: OperationContracts,
+        *,
+        release_guard: ExitStack,
+    ) -> tuple[OperationContractsReply, datetime | None]:
+        """Describe each named definition as one read of it would, all under one fence.
+
+        The descriptions are the registry's own, read from the shipped manifest
+        without composing any operation, so no worker is borrowed and the
+        fence is held from the status read through the final write.
+        """
+        release_guard.enter_context(host.guard)
+        status = _admitted_status(self._status(connection, host, request.request_id, request.session_id))
+        scope = status.status.effective_scope.operations
+        held = {item.definition_id: item.definition_contract_digest for item in request.held}
+        descriptions = []
+        withheld = []
+        unchanged = []
+        for definition_id in sorted(set(request.definition_ids)):
+            try:
+                if definition_id not in scope:
+                    raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+                description = host.describe_public_definition(definition_id)
+                _require_scope_admits(connection, host, definition_id)
+                # The access policy refuses it at submission too; it is not described to an automation either.
+                self._require_operation_policy(description.contract, connection, host, request.session_id)
+            except KeyError:
+                withheld.append(
+                    OperationContractWithheld(definition_id=definition_id, code=AccessDenialCode.OPERATION_UNAVAILABLE)
+                )
+                continue
+            except ProfileAccessRefusedError as refused:
+                if refused.reason not in _WITHHELD_ONE_DEFINITION:
+                    raise
+                withheld.append(OperationContractWithheld(definition_id=definition_id, code=refused.reason))
+                continue
+            if held.get(definition_id) == description.contract.definition_contract_digest:
+                unchanged.append(definition_id)
+            else:
+                descriptions.append(description)
+        reply = OperationContractsReply(
+            request_id=request.request_id,
+            runtime_boot_id=self.boot,
+            connection_id=context.connection_id,
+            descriptions=tuple(descriptions),
+            withheld=tuple(withheld),
+            unchanged=tuple(unchanged),
         )
         return reply, status.status.session_expires_at
 
@@ -699,7 +808,7 @@ class ProfileConnectionOperationMixin:
     ) -> tuple[OperationReply, datetime | None]:
         self._require_upload_session(connection, host, request)
         contract = host.owner.operation_worker().describe(request.session_id, request.definition_id).contract
-        _require_scope_admits(connection, contract.definition_id)
+        _require_scope_admits(connection, host, contract.definition_id)
         if isinstance(request.descriptor, FinancialOperandInputDescriptor) != (
             contract.transient_financial_operand is not None
         ):
@@ -820,7 +929,8 @@ class ProfileConnectionOperationMixin:
     ) -> tuple[ProfileConnection, RuntimeProfileHost]:
         """Require the exact desktop person connection, its profile and its current session."""
         connection = self._request_connection(context, channel, request)
-        if connection.frontend is not OperationFrontendProjection.DESKTOP:
+        if connection.peer_class is not PeerClass.DESKTOP_APPLICATION:
+            # The class proven at admission, not the frontend the connection names.
             raise ProfileAccessRefusedError(AccessDenialCode.FRONTEND_DENIED)
         with self._guard:
             host = self._profiles.get(connection.profile_id)

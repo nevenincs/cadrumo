@@ -39,6 +39,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -237,6 +238,7 @@ def _listed_range(calendar: DeclarationsCalendarProjectionV1) -> OverviewCalenda
 def build_modelo_declarations_list_definition(reader_factory: DeclarationListReaderFactory) -> OperationDefinition:
     """Declare one credential-free request with an encrypted result."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_DECLARATIONS_LIST_OPERATION_DEFINITION_ID,
         request_type=ModeloDeclarationsListRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

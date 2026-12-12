@@ -65,10 +65,15 @@ class _FinishedRunLog(RunLog):
 
 
 def _top_level_environment() -> dict[str, str]:
-    """Return an environment in which a child pytest mints its own run rather than joining this one."""
+    """Return an environment in which a child pytest mints its own run rather than joining this one.
+
+    The child is configured by the repository and its explicit arguments alone: options a gate gives
+    the parent through ``PYTEST_ADDOPTS`` (a disabled cache, the parent's JUnit file) are not the child's.
+    """
     environment = os.environ.copy()
     environment.pop("CADRUMO_TEST_RUN_ROOT", None)
     environment.pop("CADRUMO_TEST_RUN_SCRATCH", None)
+    environment.pop("PYTEST_ADDOPTS", None)
     return environment
 
 

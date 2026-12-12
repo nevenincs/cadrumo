@@ -131,7 +131,7 @@ def _seeded_transaction_id(tmp_path: Path, *, invoke: Callable[[Sequence[str]], 
     assert isinstance(payload, dict), listed.output
     result = payload.get("result", payload)
     assert isinstance(result, dict), listed.output
-    rows = result.get("rows", [])
+    rows = result.get("items", [])
     assert isinstance(rows, list) and rows, listed.output
     first = rows[0]
     assert isinstance(first, dict), listed.output

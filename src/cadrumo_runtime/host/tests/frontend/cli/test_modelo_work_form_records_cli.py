@@ -15,7 +15,6 @@ authority, the newest Modelo 100 year the registry's support envelope admits.
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator, Sequence
 from datetime import date
 from pathlib import Path
@@ -39,8 +38,6 @@ from .cli_runner import invoke_cached_cli as cli_runner_invoke_cached_cli
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _PROFILE_LABEL = "Form records test profile"

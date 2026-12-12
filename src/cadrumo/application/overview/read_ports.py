@@ -11,6 +11,14 @@ if TYPE_CHECKING:
     from .read_request import OverviewReadRequest
 
 
+class OverviewReadProgress(Protocol):
+    """Report how many of a capture's sequential steps have finished, from the capturing thread."""
+
+    def __call__(self, *, completed: int, total: int) -> None:
+        """Record ``completed`` of ``total`` steps before the capture continues."""
+        ...
+
+
 class OverviewReadPorts(Protocol):
     """Return closed captures from existing builders under one held pin."""
 
@@ -19,7 +27,13 @@ class OverviewReadPorts(Protocol):
         """Return the immutable selected bucket identity."""
         ...
 
-    def capture(self, request: OverviewReadRequest, *, operation: PinnedAuthorityOperation) -> OverviewReadPayload:
+    def capture(
+        self,
+        request: OverviewReadRequest,
+        *,
+        operation: PinnedAuthorityOperation,
+        progress: OverviewReadProgress | None = None,
+    ) -> OverviewReadPayload:
         """Capture only the requested overview projection inside its worker."""
         ...
 
@@ -32,4 +46,4 @@ class OverviewReadPortsFactory(Protocol):
         ...
 
 
-__all__ = ["OverviewReadPorts", "OverviewReadPortsFactory"]
+__all__ = ["OverviewReadPorts", "OverviewReadPortsFactory", "OverviewReadProgress"]

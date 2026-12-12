@@ -12,6 +12,7 @@ from ..operations.capabilities import (
 )
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .contracts import (
@@ -57,6 +58,7 @@ def build_m232_related_party_definition(
     request_type = M232_RELATED_PARTY_REQUEST_TYPES[definition_id]
     is_list = definition_id == M232_RELATED_PARTY_LIST_OPERATION_DEFINITION_ID
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

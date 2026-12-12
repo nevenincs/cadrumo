@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import json
 import sqlite3
-import sys
 import tarfile
 from contextlib import closing
 from pathlib import Path
@@ -50,7 +49,9 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_profile_storage,
     isolated_profile_storage_root,
 )
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
+from cadrumo.tests.os_keychain_hook import require_os_credential_store
 from cadrumo.tests.privacy_helpers import assert_public_profile_id_not_leaked
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import native_cli_profile_server
 
@@ -62,9 +63,8 @@ __all__ = ["isolated_profile_storage"]
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="archive export now uses native profile workers"),
 ]
+_BOOKED_YEAR = filing_year_envelope().horizon
 
 
 def _invoke(args: list[str]) -> Result:
@@ -117,7 +117,9 @@ def _restore_from(source: Path, *, label: str, json_format: bool = True) -> Resu
 def _write_bank_csv(csv_path: Path, *rows: int) -> None:
     csv_path.write_text(
         "Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID\n"
-        + "".join(f"2026-02-1{row},Client SL,Factura {row},60{row}.00,EUR,txn-archive-{row}\n" for row in rows),
+        + "".join(
+            f"{_BOOKED_YEAR}-02-1{row},Client SL,Factura {row},60{row}.00,EUR,txn-archive-{row}\n" for row in rows
+        ),
         encoding="utf-8",
     )
 
@@ -221,12 +223,18 @@ def _ledger_row_count(database: sqlite3.Connection) -> int:
     (count,) = database.execute(
         "SELECT count(*) FROM secure_objects WHERE namespace = ?", (TRANSACTION_CATALOGUE_NAMESPACE.namespace,)
     ).fetchone()
-    # A populated catalogue stores one encrypted membership index beside the transactions.
-    return int(count) - 1
+    # The namespace holds one encrypted object per transaction and nothing else: membership is the row index.
+    return int(count)
 
 
+@pytest.mark.os_keychain
 def test_archive_export_restores_wal_rows_from_a_resumed_native_worker(tmp_path: Path) -> None:
-    """Export through resume while the original worker and a pre-commit reader are still live."""
+    """Export through resume while the original worker and a pre-commit reader are still live.
+
+    Every command after ``config login`` names only the profile, so each one resumes the
+    session the login custodied in the OS credential store.
+    """
+    require_os_credential_store()
     from cadrumo.core.config import load_settings
 
     name = "archive-wal-resume"

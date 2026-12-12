@@ -47,6 +47,7 @@ from cadrumo_client.transport.automation_decision import AutomationDecisionCompl
 from cadrumo_client.transport.automation_inventory import AutomationInventoryCompletion
 from cadrumo_client.transport.frontend_client import FrontendClient
 
+from .....frontend.tui import bound_session
 from .....frontend.tui.profile import automation_inventory as subject
 from .....frontend.tui.profile import automation_inventory_details as detail_subject
 from .....frontend.tui.runtime_access_management import RuntimeAccessManagementScreen
@@ -177,8 +178,8 @@ def _inventory(profile_id: UUID) -> AutomationInventoryProjection:
                     scope=scope,
                     expires_at=instant + timedelta(days=1),
                     key_expires_at=instant + timedelta(days=1),
-                    unattended=False,
-                    allow_os_lock=True,
+                    unattended=True,
+                    allow_os_lock=False,
                     target_grant_id=grant_id,
                     target_key_id=key_id,
                 ),
@@ -278,6 +279,9 @@ async def test_known_session_expiry_clears_display_without_a_second_inventory_re
 ) -> None:
     client = _Client()
     reads = 0
+    # The session's deadline is judged on this clock, which moves only when the test moves it, so a
+    # refresh slowed by a loaded host cannot outlive the deadline before its second read.
+    clock = [datetime.now(UTC)]
 
     def read(_bound: FrontendClient) -> AutomationInventoryCompletion:
         nonlocal reads
@@ -285,6 +289,7 @@ async def test_known_session_expiry_clears_display_without_a_second_inventory_re
         return AutomationInventoryCompletion(operation_id="e" * 64, projection=_inventory(client.profile_id))
 
     monkeypatch.setattr(subject, "read_automation_inventory", read)
+    monkeypatch.setattr(bound_session, "wall_now", lambda: clock[0])
     screen = subject.RuntimeAutomationInventoryScreen(client)
     async with ScreenHostApp(screen).run_test(size=(130, 45)) as pilot:
         await settle_until(
@@ -293,11 +298,13 @@ async def test_known_session_expiry_clears_display_without_a_second_inventory_re
             "screen.query_one('#automation-inventory-grants', DataTable).row_cou...",
             workers=False,
         )
-        client.expires_at = datetime.now(UTC) + timedelta(milliseconds=700)
+        client.expires_at = clock[0] + timedelta(milliseconds=700)
         screen.query_one("#automation-inventory-refresh", Button).press()
         await settle_until(
             pilot, lambda: reads == 2 and not screen._busy, "reads == 2 and not screen._busy", workers=False
         )
+        assert not screen.access_lost
+        clock[0] = client.expires_at
         await settle_until(pilot, lambda: screen.access_lost, "screen.access_lost", workers=False)
         assert reads == 2
         assert screen.query_one("#automation-inventory-grants", DataTable).row_count == 0

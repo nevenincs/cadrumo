@@ -10,8 +10,10 @@ See Also:
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
+from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt
 
@@ -71,11 +73,24 @@ class StorageAreaInventoryRow(_StorageReport):
     footprint_bytes: NonNegativeInt
 
 
+class AbandonedProfileCreationItem(_StorageReport):
+    """A profile creation a crash stopped before publication, which reclaiming ``state`` removes.
+
+    Listed only while no custody transaction holds the profile's locks, so a
+    creation still in progress never appears; a published capsule never does.
+    """
+
+    transaction_id: UUID
+    started_at: datetime
+    footprint_bytes: NonNegativeInt
+
+
 class StorageAreaInventoryReport(_StorageReport):
     """One aggregate row for each stable operator-facing storage area."""
 
     storage_root: Path
     rows: tuple[StorageAreaInventoryRow, ...]
+    abandoned_profile_creations: tuple[AbandonedProfileCreationItem, ...] = ()
 
     def row_for(self, area: StorageArea) -> StorageAreaInventoryRow:
         """Return the single aggregate row for ``area``."""
@@ -160,6 +175,7 @@ class StorageReclaimReport(_StorageReport):
 
 
 __all__ = [
+    "AbandonedProfileCreationItem",
     "StorageAreaDisposition",
     "StorageAreaInventoryReport",
     "StorageAreaInventoryRow",

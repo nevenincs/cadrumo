@@ -83,6 +83,10 @@ class _ExecutorPort:
                 owner.loads += 1
                 return owner.catalogue
 
+            def load_by_ids(self, _transaction_ids: object) -> object:
+                assert owner.in_commit
+                return owner.catalogue
+
         class Cancellation:
             @asynccontextmanager
             async def irreversible_section(self):

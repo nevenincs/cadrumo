@@ -19,9 +19,9 @@ from cadrumo.adapters.persistence.storage.custody.capsule import (
     list_current_profile_custody_capsule_ids,
     load_committed_profile_custody_label_record,
     profile_custody_staging_path,
-    publish_profile_custody_capsule,
     publish_staged_profile_custody_capsule,
     rename_profile_custody_capsule_for_deletion,
+    stage_profile_custody_capsule,
     write_profile_custody_deletion_marker,
 )
 from cadrumo.adapters.persistence.storage.custody.capsule_records import ProfileCustodyCapsuleLabel
@@ -31,6 +31,9 @@ from cadrumo.adapters.persistence.storage.custody.records import (
 )
 from cadrumo.adapters.persistence.storage.custody.sentinel import create_profile_custody_sentinel
 from cadrumo.adapters.persistence.storage.custody.sentinel_contract import ProfileCustodySentinelRecord
+from cadrumo.adapters.persistence.storage.custody.tests.committed_capsule import (
+    publish_committed_profile_custody_capsule,
+)
 from cadrumo.adapters.persistence.storage.custody.tests.receipt_sign_in import RECEIPT_LOGIN_ID, committed_sign_in
 from cadrumo.adapters.persistence.storage.master_key.active_session import (
     bind_active_bucket_session,
@@ -107,7 +110,7 @@ def _committed_capsule(
     transaction_id: UUID | None = None,
 ) -> Path:
     envelope, sentinel, data_files = _create_capsule_input(profile_id=profile_id)
-    return publish_profile_custody_capsule(
+    return publish_committed_profile_custody_capsule(
         profile_id=profile_id,
         transaction_id=transaction_id or uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -292,7 +295,7 @@ def _crash_create_at_durable_boundary(root_text: str, transaction_id_text: str, 
     service._repository.create_journal(journal)
     if boundary == "intent":
         os._exit(97)
-    publish_profile_custody_capsule(
+    stage_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=transaction_id,
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -304,7 +307,6 @@ def _crash_create_at_durable_boundary(root_text: str, transaction_id_text: str, 
         },
         root=root,
         published_at=_INSTANT,
-        stage_only=True,
     )
     if boundary == "stage":
         os._exit(97)

@@ -12,11 +12,13 @@ from pathlib import Path
 from uuid import UUID
 
 from ...core.paths import effective_storage_root
+from ...core.time.clock import now as clock_utc_now
 from ...core.time.utc import parse_iso_datetime
 from ...domain.user_profile.errors import ProfileNotFoundError
 from .aggregate import CommittedProfileView
 from .custody_crypto_contracts import ProfileCustodyConcurrentChangeError, ProfileCustodyRecordIntegrityError
 from .custody_ports import profile_custody_port
+from .custody_publication_fence import record_create_publication_fence
 from .custody_record_ports import (
     ProfileCustodyCapsuleLabelPort,
     ProfileCustodyLabelHeadPort,
@@ -87,16 +89,36 @@ def _load_current_custody_state(
     *,
     root: Path,
     profile_id: UUID,
-) -> tuple[ProfileCustodyPasswordMaterialPort, ProfileCustodyCapsuleLabelPort, ProfileCustodyLabelHeadPort]:
+) -> tuple[
+    ProfileCustodyPasswordMaterialPort,
+    ProfileCustodyCapsuleLabelPort,
+    ProfileCustodyLabelHeadPort,
+    ProfileCustodyTransactionJournal,
+]:
+    """Load one committed profile's custody state under its lock.
+
+    A capsule whose publication was never confirmed durable is fenced again
+    here.  It is readable either way, so a fence that fails again does not
+    refuse the access: the journal keeps ``publication_unconfirmed`` and the
+    next access retries; a fence that succeeds clears it.
+    """
     with profile_custody_transaction_lock(root, profile_id):
         custody = profile_custody_port()
         material = custody.load_password_material(profile_id, root=root)
         label_record = custody.load_committed_capsule_label(profile_id, root=root)
-        journal = ProfileCustodyTransactionRepository(root=root).load_journal(material.commit.transaction_id)
+        repository = ProfileCustodyTransactionRepository(root=root)
+        journal = repository.load_journal(material.commit.transaction_id)
         _require_initial_label_witness(profile_id, journal)
         _require_initial_label_match(label_record, journal)
         head = _verify_label_head(root=root, label_record=label_record, source_witness=journal.self_digest)
-    return material, label_record, head
+        journal = record_create_publication_fence(
+            custody=custody,
+            repository=repository,
+            root=root,
+            journal=journal,
+            instant=clock_utc_now().astimezone(UTC),
+        )
+    return material, label_record, head, journal
 
 
 def _published_at(material: ProfileCustodyPasswordMaterialPort) -> datetime:
@@ -147,7 +169,7 @@ class CommittedProfileRepository:
     def _aggregate_for(self, profile_id: UUID, *, label_override: str | None = None) -> CommittedProfileView:
         if profile_custody_port().committed_capsule_path(profile_id, root=self._root) is None:
             raise ProfileNotFoundError("profile has no validated committed custody capsule")
-        material, label_record, head = _load_current_custody_state(root=self._root, profile_id=profile_id)
+        material, label_record, head, journal = _load_current_custody_state(root=self._root, profile_id=profile_id)
         if label_override is not None and label_override != label_record.label:
             raise ProfileNotFoundError("profile label override differs from its authenticated provenance")
         return CommittedProfileView(
@@ -160,6 +182,7 @@ class CommittedProfileRepository:
             label_content_digest=head.label_content_digest,
             label_self_digest=head.label_self_digest,
             label_source_witness=head.self_digest,
+            publication_unconfirmed=journal.publication_unconfirmed,
         )
 
 

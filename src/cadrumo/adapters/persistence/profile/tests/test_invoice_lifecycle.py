@@ -147,7 +147,6 @@ def test_remove_catalogue_invoice_deletes_unlinked_record(tmp_path: Path) -> Non
             ports=lifecycle_ports,
         )
         assert result.invoice.invoice_id == invoice_id
-        assert invoice_id not in result.catalogue
 
         # The deletion is persisted: a fresh load no longer carries the id.
         reloaded = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load()

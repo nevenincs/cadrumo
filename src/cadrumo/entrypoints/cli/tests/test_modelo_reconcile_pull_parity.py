@@ -3,7 +3,8 @@
 The command renders the report it receives through its own result model; the
 operation releases a projection of the same report. Both go through the output
 boundary's redaction, and what the command prints beside the document as notices
-is what the projection carries as advisories.
+is what the projection carries as advisories, each in the operator's words for
+its code.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from ....application.modelo.reconciliation_records import (
     ModeloReconciliationDiffKind,
     ModeloReconciliationVerdict,
 )
+from ....core.i18n.render import tr
 from ....core.json_contract import Notice
 from ....core.output_rendering import jsonable_output_payload, reveal_cli_identifiers_opt_in
 from ....core.redaction.rules import redact_structured_for_cli_output
@@ -103,5 +105,10 @@ def test_the_operation_result_is_the_document_the_command_prints(
     assert released == printed
     notices = cast(tuple[Notice, ...], rendered["notices"])
     assert [(notice.code, notice.message, notice.context) for notice in notices] == [
-        (advisory.code, advisory.message, dict(advisory.context)) for advisory in projection.advisories
+        (
+            advisory.code,
+            tr(f"cli.app.modelo.reconcile.advisory.{advisory.code}", modelo=dict(advisory.context)["modelo"]),
+            dict(advisory.context),
+        )
+        for advisory in projection.advisories
     ]

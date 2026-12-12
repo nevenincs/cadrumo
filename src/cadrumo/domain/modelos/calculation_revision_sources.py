@@ -292,7 +292,9 @@ class CalculationNoteSentence(StrEnum):
     PRIOR_VALUE_UNSTATED = "prior_value_unstated"
     """A box is built on a figure of an earlier filing the filer may state, and neither it nor the filing is held."""
     PRIOR_VALUE_NOT_APPLIED = "prior_value_not_applied"
-    """An amount applied only when a figure of an earlier filing holds is left out, since the filer has not stated it."""
+    """An amount applied only when a figure of an earlier filing holds is left out, since the filer has not
+    stated it.
+    """
     WITHHOLDING_INVOICE_KIND_UNDECLARED = "withholding_invoice_kind_undeclared"
     """A received invoice states a retención and its payment says neither rent nor an activity's fee."""
     WITHHOLDING_INVOICE_ENTITY_PROFESSIONAL_FEE = "withholding_invoice_entity_professional_fee"

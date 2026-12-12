@@ -19,6 +19,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_U
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .filed_history_operation import (
@@ -173,6 +174,7 @@ def build_iva_wallet_history_capture_definition(
         return IvaWalletHistoryCaptureExecutor(composition_factory, browser_resources_factory, provider_preflight)
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=IVA_WALLET_HISTORY_CAPTURE_DEFINITION_ID,
         request_type=IvaWalletHistoryCaptureRequest,
         result_type=IvaCompensationHistoryCaptureReport,

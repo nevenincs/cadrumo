@@ -116,6 +116,12 @@ class _Reader:
         assert since is None
         return (self.run,)
 
+    def page(self, *, before_route_id: int | None, limit: int) -> tuple[tuple[int, WorkflowResult], ...]:
+        pytest.fail(f"a run read paged the inventory after {before_route_id} for {limit}")
+
+    def count(self) -> int:
+        pytest.fail("a run read counted the inventory")
+
 
 def _factory(reader: _Reader, *, bucket_id: str = str(_PROFILE)):
     def factory(*, bucket_id: str) -> WorkflowRunReadPorts:
@@ -244,7 +250,9 @@ def test_inventory_is_complete_profile_scope_and_rejects_duplicate_runs() -> Non
     assert resolved.policy.requires_all_periods
     snapshot = WorkflowRunSnapshot.from_run(reader.run)
     with pytest.raises(ValidationError):
-        WorkflowRunListProjection(profile_id=_PROFILE, runs=(snapshot, snapshot))
+        WorkflowRunListProjection(profile_id=_PROFILE, items=(snapshot, snapshot), total=2)
+    with pytest.raises(ValidationError):
+        WorkflowRunListProjection(profile_id=_PROFILE, items=(snapshot,), total=0)
 
 
 def test_workflow_reads_are_admitted_on_the_external_client_frontend_without_a_commit_door() -> None:

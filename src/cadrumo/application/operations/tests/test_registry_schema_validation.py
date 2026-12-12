@@ -103,7 +103,7 @@ def test_cached_schema_copies_preserve_aliases_and_isolate_custom_metadata() -> 
         @override
         def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
             schema = super().model_json_schema(*args, **kwargs)
-            schema["description"] = description
+            schema["$comment"] = description
             schema["examples"] = [shared, shared]
             return schema
 
@@ -112,13 +112,13 @@ def test_cached_schema_copies_preserve_aliases_and_isolate_custom_metadata() -> 
         first_examples = cast(list[dict[str, list[str]]], first["examples"])
         assert first_examples[0] is first_examples[1]
         first_examples[0]["labels"].append("poison")
-        cast(Description, first["description"]).notes.append("poison")
+        cast(Description, first["$comment"]).notes.append("poison")
         second = strict_model_json_schema(Payload)
         second_examples = cast(list[dict[str, list[str]]], second["examples"])
         assert second_examples == [{"labels": ["initial"]}, {"labels": ["initial"]}]
         assert second_examples[0] is second_examples[1]
         assert second_examples[0] is not first_examples[0]
-        second_description = second["description"]
+        second_description = second["$comment"]
         assert isinstance(second_description, Description)
         assert second_description.notes == ["initial"]
 

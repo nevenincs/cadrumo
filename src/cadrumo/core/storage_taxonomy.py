@@ -217,7 +217,6 @@ class StorageCategory(StrEnum):
     TEMPORARY_FILES = "temporary-files"
     CONNECTION_SOCKETS = "runtime-sockets"
     PLAYWRIGHT_BROWSERS = "playwright-browsers"
-    GNOME_EXTENSIONS = "gnome-extensions"
     SECRETS = "secrets"
     BLOBS = "blobs"
     LIVE_STATE = "live-state"
@@ -285,6 +284,8 @@ class StorageCategory(StrEnum):
     # Written only by a test host admitting a fixed clock for an e2e root; its
     # presence makes every later start without that admitted clock refuse.
     RUNTIME_FIXED_CLOCK_MARKER = "runtime-fixed-clock-marker"
+    # The door's switch: on or off, bind and port, one per root, holding no private data.
+    RUNTIME_DOOR_SWITCH = "runtime-door-switch"
 
     # ── Fixed layout: per-bucket ────────────────────────────────────────────
     BUCKET_DATABASE = "bucket.db"
@@ -301,6 +302,12 @@ class StorageCategory(StrEnum):
     PROFILE_CAPSULE_RECOVERY_ENVELOPE = "profile-capsule.recovery-envelope"
     PROFILE_CAPSULE_DATA = "profile-capsule.data"
     PROFILE_CAPSULE_COMMIT = "profile-capsule.commit"
+    # One record per API key of the profile: verifier, metadata, the wrapped data
+    # key and the key's recoverable copy. Secret class and local to this machine:
+    # the backup archive carries only its named members, and the bundle export and
+    # the mirror carry only SQL namespaces, so no export, backup or mirror holds it;
+    # it lies in the capsule directory, so the deletion inventory counts it.
+    PROFILE_API_KEYS = "profile.api-keys"
 
     # ── Fixed layout: per-keystore ──────────────────────────────────────────
     # The value still says "session" while the artefact it locates is the

@@ -54,6 +54,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -452,6 +453,7 @@ def build_m036_operation_definitions(factory: M036OperationPortsFactory) -> tupl
     """Enroll the complete local recording and separately reviewed read family."""
     reads = tuple(
         build_single_phase_definition(
+            person_act=OperationPersonAct.NONE,
             definition_id=definition_id,
             request_type=M036ReadRequest,
             subject_reference=OperationSubjectReferenceV1.profile(),
@@ -466,6 +468,7 @@ def build_m036_operation_definitions(factory: M036OperationPortsFactory) -> tupl
         )
     )
     recording = build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=M036_RECORD_OPERATION_DEFINITION_ID,
         request_type=M036RecordRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

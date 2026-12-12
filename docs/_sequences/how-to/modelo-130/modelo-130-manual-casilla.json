@@ -407,7 +407,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "6889fedd7d9f0956df06d1ae72d1daf39782a8d7c8d8a25909c04fab39a1f537"
+          "value": "d3238fe14f3e744803d4ea9f8230c40b69d6e748c82a155242d1b2106c7fd69a"
         }
       ],
       "envelope": {
@@ -451,7 +451,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "6889fedd7d9f0956df06d1ae72d1daf39782a8d7c8d8a25909c04fab39a1f537",
+          "calculation_revision_id": "d3238fe14f3e744803d4ea9f8230c40b69d6e748c82a155242d1b2106c7fd69a",
           "casilla_values": {
             "01": "1000.00",
             "02": "525.00",
@@ -512,7 +512,7 @@
             {"absent_by_design":false,"casilla_id":"10","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"11","formula_id":"modelo-130-resultado-apartado-ii","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["09","10"],"operand_refs":["09","10"],"operand_values":["0.00","0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-130-suma-parciales","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"max","operand_casilla_refs":["07","11"],"operand_refs":["07","11"],"operand_values":["-5.00","0.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
-            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"if_then_else","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
+            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"unless_unresolved","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
             {"absent_by_design":false,"casilla_id":"14","formula_id":"modelo-130-neto-tras-minoracion","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["12","13"],"operand_refs":["12","13"],"operand_values":["0.00","100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"-100.00"},
             {"absent_by_design":false,"casilla_id":"15","formula_id":"modelo-130-resultados-negativos-anteriores-cap","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"min","operand_casilla_refs":["14"],"operand_refs":["modelo-130-resultados-negativos-anteriores","14"],"operand_values":["0","-100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"16","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
@@ -533,6 +533,12 @@
           },
           "relation_overrides": {},
           "result_summary": [
+            {
+              "casilla_id": "19",
+              "label": "Final result",
+              "role": "result_ingresar",
+              "value": "-100.00"
+            },
             {
               "casilla_id": "02",
               "label": "Expenses",
@@ -592,16 +598,10 @@
               "label": "Difference",
               "role": "key_figure",
               "value": "-100.00"
-            },
-            {
-              "casilla_id": "19",
-              "label": "Final result",
-              "role": "key_figure",
-              "value": "-100.00"
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 6889fedd7d9f0956df06d1ae72d1daf39782a8d7c8d8a25909c04fab39a1f537 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision d3238fe14f3e744803d4ea9f8230c40b69d6e748c82a155242d1b2106c7fd69a (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",
@@ -687,7 +687,7 @@
         "modelo",
         "work",
         "revision",
-        "6889fedd7d9f0956df06d1ae72d1daf39782a8d7c8d8a25909c04fab39a1f537"
+        "d3238fe14f3e744803d4ea9f8230c40b69d6e748c82a155242d1b2106c7fd69a"
       ],
       "captures": [],
       "envelope": {
@@ -714,7 +714,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "6889fedd7d9f0956df06d1ae72d1daf39782a8d7c8d8a25909c04fab39a1f537",
+          "calculation_revision_id": "d3238fe14f3e744803d4ea9f8230c40b69d6e748c82a155242d1b2106c7fd69a",
           "casilla_values": {
             "01": "1000.00",
             "02": "525.00",
@@ -767,7 +767,7 @@
             {"absent_by_design":false,"casilla_id":"10","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"11","formula_id":"modelo-130-resultado-apartado-ii","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["09","10"],"operand_refs":["09","10"],"operand_values":["0.00","0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-130-suma-parciales","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"max","operand_casilla_refs":["07","11"],"operand_refs":["07","11"],"operand_values":["-5.00","0.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
-            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"if_then_else","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
+            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"unless_unresolved","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
             {"absent_by_design":false,"casilla_id":"14","formula_id":"modelo-130-neto-tras-minoracion","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["12","13"],"operand_refs":["12","13"],"operand_values":["0.00","100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"-100.00"},
             {"absent_by_design":false,"casilla_id":"15","formula_id":"modelo-130-resultados-negativos-anteriores-cap","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"min","operand_casilla_refs":["14"],"operand_refs":["modelo-130-resultados-negativos-anteriores","14"],"operand_values":["0","-100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"16","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
@@ -788,6 +788,12 @@
           },
           "relation_overrides": {},
           "result_summary": [
+            {
+              "casilla_id": "19",
+              "label": "Final result",
+              "role": "result_ingresar",
+              "value": "-100.00"
+            },
             {
               "casilla_id": "02",
               "label": "Expenses",
@@ -845,12 +851,6 @@
             {
               "casilla_id": "17",
               "label": "Difference",
-              "role": "key_figure",
-              "value": "-100.00"
-            },
-            {
-              "casilla_id": "19",
-              "label": "Final result",
               "role": "key_figure",
               "value": "-100.00"
             }

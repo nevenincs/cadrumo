@@ -15,6 +15,7 @@ from uuid import UUID
 import pytest
 
 from cadrumo.application.modelo.work_calculation_contracts import ModeloWorkCalculateRequest
+from cadrumo.core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.binding_targets import revision_bindings_by_id
 from cadrumo.entrypoints.tests.persona_world import PERSONA_ACTOR, MaterialisedPersona, PersonaWorld
@@ -25,8 +26,8 @@ from ..rows import PlannedRow, Stage, TableRow
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
-_YEAR = 7
-"""Any year: the statements under test do not read the registry envelope."""
+_YEAR = FOUR_DIGIT_YEAR_FIRST
+"""Any year a period can be built for: the statements under test do not read the registry envelope."""
 _PROFILE = UUID(int=1)
 _UNIT = "c" * 64
 _IMPORT_SECONDS = 120

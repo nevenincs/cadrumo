@@ -9,6 +9,16 @@ The adapter is deliberately bucket-bound.  A command creates one instance for
 its active bucket and injects it into :class:`VerifyService`; the service never
 needs to know about secure-object records, envelopes, or hashed lookup keys.
 
+Every observation is written with four keyed lookups: one finding every
+observation, one by surface, one by NIF and one by both. A page of the history,
+whole or filtered, reads its lookup's routes newest first and only the
+observations of the page, so it never decrypts one it does not serve. The
+lookups are HMAC digests, never the surface or NIF text. A store holds every
+observation's lookups exactly when the namespace's row count equals the count of
+the lookup finding every observation; a store whose observations arrived
+without them is brought to that state once when the profile is opened, and
+refused by the paged reads until then.
+
 Core types:
 :class:`~cadrumo.adapters.persistence.storage.envelope.contract.Envelope`,
 :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
@@ -16,15 +26,18 @@ Core types:
 
 from __future__ import annotations
 
+import json
 from hmac import compare_digest
 from typing import TYPE_CHECKING, NoReturn, override
 
 from pydantic import ValidationError
 
 from ....application.live.errors import LiveApplicationError, LiveApplicationInputError
-from ....application.live.verify import VerifyObservation, verify_observation_object_key
+from ....application.live.verify import VerifyObservation, VerifySurface, verify_observation_object_key
 from ....application.live.verify_ports import VerifyObservationPersistencePort
 from ....core.external_constants import UTF_8_ENCODING
+from ....core.hashing import sha256_hex
+from ....core.secure_object_write import SecureObjectRoute, SecureObjectWrite
 from ....core.time.clock import now
 from ..storage.crypto.encrypted_columns import HashedLookup
 from ..storage.envelope.contract import Envelope
@@ -37,6 +50,7 @@ from ..storage.errors import (
 from ..storage.runtime_repository import secure_object_repository_for_bucket
 from ..storage.schema_lineage import inner_envelope_classification_is_expected, inner_envelope_version_is_current
 from ..storage.secure_object_namespaces import LIVE_VERIFY_OBSERVATION_NAMESPACE
+from .store_upgrade import ProfileStoreNeedsUpgradeError
 
 if TYPE_CHECKING:  # pragma: no cover - import-cycle/type-only guard
     from ....core.config import Settings
@@ -47,6 +61,24 @@ if TYPE_CHECKING:  # pragma: no cover - import-cycle/type-only guard
 _VERIFY_NAMESPACE = LIVE_VERIFY_OBSERVATION_NAMESPACE.namespace
 _VERIFY_SENSITIVITY = LIVE_VERIFY_OBSERVATION_NAMESPACE.sensitivity
 _VERIFY_SCHEMA_VERSION = LIVE_VERIFY_OBSERVATION_NAMESPACE.schema_version
+_ADOPTION_PAGE = 500
+
+
+def _lookup(bucket_id: str, *, surface: VerifySurface | None, nif: str | None) -> str:
+    """The lookup text finding the observations of ``bucket_id`` with the given surface and NIF; ``None`` is any."""
+    return json.dumps(
+        ["live-verify", bucket_id, None if surface is None else surface.value, nif], separators=(",", ":")
+    )
+
+
+def _lookups(observation: VerifyObservation) -> tuple[str, ...]:
+    bucket, surface, nif = observation.bucket_id, observation.surface, observation.nif
+    return (
+        _lookup(bucket, surface=None, nif=None),
+        _lookup(bucket, surface=surface, nif=None),
+        _lookup(bucket, surface=None, nif=nif),
+        _lookup(bucket, surface=surface, nif=nif),
+    )
 
 
 def _raise_storage_failure(
@@ -328,26 +360,129 @@ class VerifyObservationRepository(VerifyObservationPersistencePort):
                 },
             )
         try:
-            envelope = Envelope[VerifyObservation](
-                schema_version=_VERIFY_SCHEMA_VERSION,
-                written_at=now(),
-                classification=_VERIFY_SENSITIVITY,
-                payload=observation,
-            )
-            self._objects.save(
-                namespace=_VERIFY_NAMESPACE,
-                object_key=verify_observation_object_key(self._bucket_id, observation.observation_id),
-                classification=_VERIFY_SENSITIVITY,
-                schema_version=_VERIFY_SCHEMA_VERSION,
-                written_at=envelope.written_at,
-                payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
-            )
+            self._objects.save_many((self._write(observation),))
         except LiveApplicationInputError:
             raise
         except (TypeError, ValidationError, ValueError) as exc:
             _raise_payload_validation(exc, operation="save")
         except StorageError as exc:
             _raise_storage_failure(exc, operation="save")
+
+    def _write(self, observation: VerifyObservation) -> SecureObjectWrite:
+        envelope = Envelope[VerifyObservation](
+            schema_version=_VERIFY_SCHEMA_VERSION,
+            written_at=now(),
+            classification=_VERIFY_SENSITIVITY,
+            payload=observation,
+        )
+        return SecureObjectWrite(
+            namespace=_VERIFY_NAMESPACE,
+            object_key=verify_observation_object_key(self._bucket_id, observation.observation_id),
+            classification=_VERIFY_SENSITIVITY,
+            schema_version=_VERIFY_SCHEMA_VERSION,
+            written_at=envelope.written_at,
+            payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
+            routes=tuple(
+                SecureObjectRoute(lookup_key=lookup, value=observation.observation_id)
+                for lookup in _lookups(observation)
+            ),
+        )
+
+    def _require_routes(self) -> None:
+        rows = self._objects.namespace_row_count(_VERIFY_NAMESPACE)
+        routed = self._objects.routed_row_count(_VERIFY_NAMESPACE, _lookup(self._bucket_id, surface=None, nif=None))
+        if rows is None or routed is None or rows != routed:
+            raise ProfileStoreNeedsUpgradeError(store="verify")
+
+    @override
+    def page_observations(
+        self,
+        *,
+        bucket_id: str,
+        surface: VerifySurface | None,
+        nif: str | None,
+        before_route_id: int | None,
+        limit: int,
+    ) -> tuple[tuple[int, VerifyObservation], ...]:
+        """Return at most ``limit`` observations matching the filters, newest first, each with its route id.
+
+        Only the page's observations are read.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: An observation has no lookups yet.
+        """
+        bucket = self._require_bound_bucket(bucket_id)
+        self._require_routes()
+        page: list[tuple[int, VerifyObservation]] = []
+        try:
+            for route_id, record in self._objects.page_routed_records(
+                _VERIFY_NAMESPACE,
+                _lookup(bucket, surface=surface, nif=nif),
+                before_route_id=before_route_id,
+                limit=limit,
+                expected_class=_VERIFY_SENSITIVITY,
+                max_supported_version=_VERIFY_SCHEMA_VERSION,
+            ):
+                observation = self._observation_from_record(record, operation="page")
+                if observation.bucket_id != bucket:
+                    raise LiveApplicationInputError(
+                        translated_message="application.live.verify.errors.observation_bucket_mismatch",
+                        context={"observation_bucket": observation.bucket_id, "repository_bucket": bucket},
+                    )
+                self._assert_addressed_by_its_own_key(record, observation, bucket=bucket)
+                page.append((route_id, observation))
+        except StorageError as exc:
+            _raise_storage_failure(exc, operation="page")
+        return tuple(page)
+
+    @override
+    def observation_count(self, *, bucket_id: str, surface: VerifySurface | None, nif: str | None) -> int:
+        """Return how many observations match the filters, from the count the store keeps.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: An observation has no lookups yet.
+        """
+        bucket = self._require_bound_bucket(bucket_id)
+        self._require_routes()
+        counted = self._objects.routed_row_count(_VERIFY_NAMESPACE, _lookup(bucket, surface=surface, nif=nif))
+        if counted is None:
+            raise ProfileStoreNeedsUpgradeError(store="verify")
+        return counted
+
+    def adopt_stored_layout(self) -> None:
+        """Give every stored observation its lookups, once; a store holding them costs a few keyed reads.
+
+        The observations are rewritten unchanged with their lookups in one unit
+        of work, then the store must agree: every row found by the lookup of
+        all observations, by count and by digest of their ids.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: The rewritten store does not agree.
+        """
+        rows = self._objects.namespace_row_count(_VERIFY_NAMESPACE)
+        everything = _lookup(self._bucket_id, surface=None, nif=None)
+        routed = self._objects.routed_row_count(_VERIFY_NAMESPACE, everything)
+        if rows is None or routed is None:
+            raise ProfileStoreNeedsUpgradeError(store="verify")
+        if rows == routed:
+            return
+        observations = self.list_observations(bucket_id=self._bucket_id)
+        if observations:
+            self._objects.save_many(tuple(self._write(observation) for observation in observations))
+        served: list[str] = []
+        before: int | None = None
+        while page := self.page_observations(
+            bucket_id=self._bucket_id, surface=None, nif=None, before_route_id=before, limit=_ADOPTION_PAGE
+        ):
+            served.extend(observation.observation_id for _route_id, observation in page)
+            before = page[-1][0]
+        stored = [observation.observation_id for observation in observations]
+        if len(served) != len(stored) or _ids_digest(served) != _ids_digest(stored):
+            raise ProfileStoreNeedsUpgradeError(store="verify")
+
+
+def _ids_digest(ids: list[str]) -> str:
+    return sha256_hex("\n".join(sorted(ids)).encode(UTF_8_ENCODING))
 
 
 __all__ = ["VerifyObservationRepository"]

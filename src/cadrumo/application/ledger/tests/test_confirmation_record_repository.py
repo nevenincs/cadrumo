@@ -3,30 +3,45 @@
 from __future__ import annotations
 
 from contextvars import Context
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import pytest
 
 from ....core.config import load_settings
 from ....core.errors.hierarchy import InternalInvariantError
 from ..confirmation_record_repository import (
+    ConfirmationRecordRepositoryProtocol,
     bind_confirmation_record_repository_factory,
     confirmation_record_repository,
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+
     from ....core.config import Settings
-    from ..confirmation_record import ConfirmationRecordDocument
+    from ..confirmation_record import InvoiceConfirmationRecord
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-class _Repository:
-    def load(self, identifier: str) -> ConfirmationRecordDocument | None:
-        return None
+class _Repository(ConfirmationRecordRepositoryProtocol):
+    """A binding fixture: composition hands it out, and no test reads or writes through it."""
 
-    def save(self, payload: ConfirmationRecordDocument) -> None:
+    @override
+    def get(self, confirmation_id: str) -> InvoiceConfirmationRecord | None:
+        raise AssertionError("binding fixtures do not read records")
+
+    @override
+    def insert(self, record: InvoiceConfirmationRecord) -> InvoiceConfirmationRecord:
         raise AssertionError("binding fixtures do not persist records")
+
+    @override
+    def confirmed_references(self, evidence_references: Collection[str]) -> frozenset[str]:
+        raise AssertionError("binding fixtures do not read records")
+
+    @override
+    def for_invoice(self, invoice_id: str) -> tuple[InvoiceConfirmationRecord, ...]:
+        raise AssertionError("binding fixtures do not read records")
 
 
 class _Factory:

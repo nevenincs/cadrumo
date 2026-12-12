@@ -18,6 +18,7 @@ from ..operations.capabilities import (
     OperationSensitiveInputPolicy,
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .modelo_spreadsheet_executor import ModeloSpreadsheetExecutor
 from .modelo_spreadsheet_operation_contracts import (
@@ -36,6 +37,7 @@ def build_modelo_spreadsheet_definitions(
         effects = EFFECTS_WITHOUT_PARTIAL_COMMIT
         definitions.append(
             build_single_phase_definition(
+                person_act=OperationPersonAct.NONE,
                 definition_id=definition_id,
                 request_type=request_type,
                 subject_reference=OperationSubjectReferenceV1.profile(),

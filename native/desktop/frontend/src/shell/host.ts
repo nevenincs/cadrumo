@@ -33,7 +33,7 @@ import type {
   SignOutResult,
 } from "../ipc/account";
 import type { ProfileAccounts } from "./profiles";
-import type { AgentAccess } from "./agentAccess";
+import type { AgentAccessPort } from "./agentAccessContract";
 import type { AgentSession } from "./agentSession";
 import type { AgentViews } from "./agentViews";
 import type { InstallationPort } from "./installationHostContract";
@@ -250,9 +250,9 @@ export interface Host {
   /** The signed-in profile's model providers and their keys, where this
    * host offers them. A key is handed to it once and never comes back. */
   readonly providerSettings?: ProviderSettings;
-  /** The keys the signed-in profile issued to agents outside Cadrumo, which
-   * reach it through its MCP server, where this host offers them. */
-  readonly agentAccess?: AgentAccess;
+  /** The network door's switch and the signed-in profile's keys for
+   * applications outside Cadrumo, where this host offers them. */
+  readonly agentAccess?: AgentAccessPort;
   /** Component setup, where this host offers it. Without it the shell shows
    * no Components section and no setup actions. */
   readonly setup?: Setup;

@@ -161,7 +161,7 @@ def test_ledger_history_shows_post_hoc_purchase_invoice_evidence_attach(tmp_path
 
     history = invoke(["--format", "json", "app", "ledger", "history", txn])
     assert history.exit_code == 0, history.output
-    events = json.loads(history.output)["result"]["events"]
+    events = json.loads(history.output)["result"]["items"]
     attach_events = [
         event
         for event in events
@@ -379,7 +379,7 @@ def test_list_and_view_render_accented_descriptions_identically(
     assert "?" not in listed.output
 
     txn = invoke(["--format", "json", "app", "ledger", "list"])
-    transaction_id = json.loads(txn.output)["result"]["rows"][0]["transaction_id"]
+    transaction_id = json.loads(txn.output)["result"]["items"][0]["transaction_id"]
     viewed = invoke(["app", "ledger", "view", transaction_id])
     assert viewed.exit_code == 0, viewed.output
     assert accented in viewed.output

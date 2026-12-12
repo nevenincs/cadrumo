@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -24,8 +23,6 @@ _YEAR = filing_year_envelope().horizon
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
     pytest.mark.usefixtures("authority_operation"),
 ]
 

@@ -49,11 +49,17 @@ class NotificationsLatestRead:
     projection: NotificationsLatestPublicResultV1
 
 
-def read_notifications_list_for_cli(ctx: typer.Context) -> NotificationsListRead:
-    """Read exact-profile local notification snapshot summaries."""
+def read_notifications_list_for_cli(
+    ctx: typer.Context, *, limit: int | None = None, cursor: str | None = None
+) -> NotificationsListRead:
+    """Read one page of exact-profile local notification snapshot summaries, newest first."""
     profile_id = UUID(require_active_bucket_id())
     client = require_profile_client(ctx, expected_profile_id=profile_id)
-    request = NotificationsListRequest(profile_id=profile_id)
+    request = (
+        NotificationsListRequest(profile_id=profile_id, cursor=cursor)
+        if limit is None
+        else NotificationsListRequest(profile_id=profile_id, limit=limit, cursor=cursor)
+    )
     completed = submit_profile_operation(
         client,
         profile_id,
@@ -63,8 +69,8 @@ def read_notifications_list_for_cli(ctx: typer.Context) -> NotificationsListRead
     )
 
     def correlate(projection: NotificationsListPublicResultV1) -> None:
-        if projection.count != len(projection.rows):
-            raise ValueError("notification list result does not match its rows")
+        if len(projection.items) > request.limit:
+            raise ValueError("notification list result serves more rows than its page")
 
     projection = settled_profile_projection(completed, NotificationsListPublicResultV1, profile_id, correlate)
     return NotificationsListRead(completion=completed, projection=projection)

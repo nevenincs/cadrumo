@@ -46,6 +46,7 @@ from ..operations.capabilities import (
 from ..operations.execution_actor import OperationExecutionCallerReader
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -121,6 +122,7 @@ def _build_definition(
 ) -> OperationDefinition:
     mutating = operation_id != M145_COMMUNICATION_VALIDATE_OPERATION_DEFINITION_ID
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=operation_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

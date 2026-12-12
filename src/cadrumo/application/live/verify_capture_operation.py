@@ -44,6 +44,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .errors import LiveNifIvaCertificateRequiredError, raise_if_aeat_session_ended
@@ -263,6 +264,7 @@ def build_verify_capture_definition(
         )
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_definition_id(surface),
         request_type=VerifyCaptureRequest,
         result_type=VerifyCaptureOperationReport,

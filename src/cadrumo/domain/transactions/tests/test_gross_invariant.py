@@ -26,20 +26,65 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from ....core.errors.hierarchy import CadrumoError
+from ....core.i18n.render import tr
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...iva.schema import IvaCategory
 from ..enums import BusinessClassification, TransactionDirection
-from ..gross_validation import GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL
-from ..irpf_categories import ledger_irpf_category, normalize_irpf_category
+from ..gross_validation import (
+    ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY,
+    GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY,
+    GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
+    GROSS_NET_PAID_PAIRS_LOCALE_KEY,
+    GROSS_RECARGO_NOT_RECORDED_LOCALE_KEY,
+    GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS,
+    GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY,
+    GROSS_WITHHOLDING_CATEGORY_ACCEPTED_LOCALE_KEY,
+    NET_PAID_PAIRS_CONTEXT_KEY,
+    RECARGO_AMOUNT_FIELD_CONTEXT_KEY,
+    ROUTE_INVOICE_ADD_OPERATION_CONTEXT_KEY,
+)
+from ..irpf_categories import ledger_irpf_category, ledger_irpf_category_catalogue, normalize_irpf_category
 from ..models import Transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
+_SAID_LANGUAGES = ("en", "es")
+"""Languages the field-naming sentences are read back in; every catalogue carries them."""
+
+
+def _registered_cause(error: ValidationError) -> CadrumoError:
+    """The registered refusal the model validator raised, as Pydantic carries it."""
+    found: object = error.errors()[0].get("ctx", {}).get("error")
+    while isinstance(found, BaseException) and not isinstance(found, CadrumoError):
+        found = found.__cause__
+    assert isinstance(found, CadrumoError)
+    return found
+
+
+def _guidance(cause: CadrumoError, context_key: str, *, locale: str) -> str:
+    """Say the field-naming sentence a context entry of the refusal is served through, from its context alone."""
+    return tr(GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS[context_key], locale=locale, **(cause.context or {}))
+
+
+def _net_paid_irpf_categories(category_id: str) -> tuple[str, ...]:
+    """The taxonomy's IRPF categories declared as net-paid for ``category_id``."""
+    return tuple(
+        descriptor.id
+        for descriptor in ledger_irpf_category_catalogue()
+        if descriptor.net_paid and category_id in descriptor.related_ids
+    )
+
+
 def needs_withholding_category() -> str:
     """The refusal a substrate above the cash gets while no withholding category is declared."""
-    return re.escape(GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL)
+    return re.escape(GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY)
+
+
+_DOES_NOT_RECONSTITUTE = re.escape(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY)
+_ABOVE_SUPPORTED_RATE = re.escape(GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY)
 
 
 @pytest.fixture(autouse=True)
@@ -171,7 +216,7 @@ def test_activity_income_base_cash_is_not_inferred_as_iva_sized_withholding() ->
     movement amount and also records 420.00 IVA. That 420.00 delta is IVA-sized
     and must not be accepted as IRPF withholding for casilla 06.
     """
-    with pytest.raises(ValidationError, match="inferred IRPF withholding exceeds"):
+    with pytest.raises(ValidationError, match=_ABOVE_SUPPORTED_RATE):
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("2000.00")),
@@ -189,7 +234,7 @@ def test_activity_income_base_cash_is_not_inferred_as_iva_sized_withholding() ->
 
 def test_professional_service_base_cash_is_not_inferred_as_iva_sized_withholding() -> None:
     """Paid professional-service cash equal to base must not become retencion."""
-    with pytest.raises(ValidationError, match="inferred IRPF withholding exceeds"):
+    with pytest.raises(ValidationError, match=_ABOVE_SUPPORTED_RATE):
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("1000.00")),
@@ -253,7 +298,15 @@ def test_rent_expense_paid_net_requires_irpf_category() -> None:
                 "iva_amount": Decimal("210.00"),
             },
         )
-    assert all(fragment not in str(raised.value).lower() for fragment in ("aeat", "irpf_category", "ledger categories"))
+    accepted = ", ".join(_net_paid_irpf_categories("arrendamiento_local"))
+    cause = _registered_cause(raised.value)
+    context = cause.context or {}
+    assert context[ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY] == accepted
+    assert (context["direction"], context["category_id"]) == ("OUTGOING", "arrendamiento_local")
+    for locale in _SAID_LANGUAGES:
+        said = _guidance(cause, ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY, locale=locale)
+        assert "irpf_category" in said
+        assert accepted in said
 
 
 def test_rent_expense_paid_net_requires_rental_irpf_category() -> None:
@@ -262,7 +315,7 @@ def test_rent_expense_paid_net_requires_rental_irpf_category() -> None:
     The activity tag routes the row through the bounded activity-withholding
     inference, whose registry rate cap refuses a gap the rent tag never unlocked.
     """
-    with pytest.raises(ValidationError, match=r"exceeds supported activity rate") as raised:
+    with pytest.raises(ValidationError, match=_ABOVE_SUPPORTED_RATE) as raised:
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("1020.00")),
@@ -282,7 +335,7 @@ def test_rent_expense_paid_net_requires_rental_irpf_category() -> None:
 
 def test_outgoing_irpf_category_does_not_relax_non_rent_expense_gross() -> None:
     """IRPF tags alone must not unlock arbitrary outgoing invoice-gross drift."""
-    with pytest.raises(ValidationError, match="must equal the gross to the cent"):
+    with pytest.raises(ValidationError, match=_DOES_NOT_RECONSTITUTE):
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("1020.00")),
@@ -301,7 +354,7 @@ def test_outgoing_irpf_category_does_not_relax_non_rent_expense_gross() -> None:
 
 def test_activity_irpf_category_does_not_relax_non_professional_expense_gross() -> None:
     """actividad_economica is scoped to professional-service expense categories."""
-    with pytest.raises(ValidationError, match="must equal the gross to the cent"):
+    with pytest.raises(ValidationError, match=_DOES_NOT_RECONSTITUTE):
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("1020.00")),
@@ -333,7 +386,63 @@ def test_invoice_gross_above_cash_without_irpf_category_is_rejected() -> None:
                 "iva_amount": Decimal("420.00"),
             },
         )
-    assert all(fragment not in str(raised.value).lower() for fragment in ("aeat", "irpf_category", "ledger categories"))
+    incoming = tuple(
+        descriptor.id
+        for descriptor in ledger_irpf_category_catalogue()
+        if TransactionDirection.INCOMING in descriptor.directions and not descriptor.purpose.endswith("_income")
+    )
+    assert "actividad_economica" in incoming
+    cause = _registered_cause(raised.value)
+    assert ROUTE_INVOICE_ADD_OPERATION_CONTEXT_KEY in (cause.context or {})
+    assert NET_PAID_PAIRS_CONTEXT_KEY not in (cause.context or {})
+    sentences = {
+        locale: _guidance(cause, ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY, locale=locale) for locale in _SAID_LANGUAGES
+    }
+    assert sentences["en"] == tr(
+        GROSS_WITHHOLDING_CATEGORY_ACCEPTED_LOCALE_KEY,
+        locale="en",
+        irpf_category_field="irpf_category",
+        accepted_irpf_categories=", ".join(incoming),
+    )
+    assert len(set(sentences.values())) == len(sentences)
+    assert all("irpf_category" in said and "actividad_economica" in said for said in sentences.values())
+
+
+def test_outgoing_gap_outside_a_net_paid_category_names_both_fields_and_the_taxonomy_pairs() -> None:
+    """A payment above its substrate under an ordinary category names the pairs that would settle it."""
+    with pytest.raises(ValidationError, match=_DOES_NOT_RECONSTITUTE) as raised:
+        Transaction.model_validate(
+            {
+                "raw": _raw(amount=Decimal("1020.00")),
+                "direction": TransactionDirection.OUTGOING,
+                "group_label": None,
+                "source_jurisdiction": "ES",
+                "business_classification": BusinessClassification.BUSINESS,
+                "category_id": "material_oficina",
+                "taxable_base": Decimal("1000.00"),
+                "iva_rate": Decimal("0.21"),
+                "iva_amount": Decimal("210.00"),
+            },
+        )
+    pairs = [
+        f"category_id={'/'.join(descriptor.related_ids)} + irpf_category={descriptor.id}"
+        for descriptor in ledger_irpf_category_catalogue()
+        if descriptor.net_paid and descriptor.related_ids
+    ]
+    assert "category_id=arrendamiento_local + irpf_category=arrendamiento_local" in pairs
+    cause = _registered_cause(raised.value)
+    assert (cause.context or {})[NET_PAID_PAIRS_CONTEXT_KEY] == "; ".join(pairs)
+    assert ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY not in (cause.context or {})
+    sentences = {locale: _guidance(cause, NET_PAID_PAIRS_CONTEXT_KEY, locale=locale) for locale in _SAID_LANGUAGES}
+    assert sentences["en"] == tr(
+        GROSS_NET_PAID_PAIRS_LOCALE_KEY,
+        locale="en",
+        category_id_field="category_id",
+        irpf_category_field="irpf_category",
+        net_paid_pairs="; ".join(pairs),
+    )
+    assert len(set(sentences.values())) == len(sentences)
+    assert all(all(pair in said for pair in pairs) for said in sentences.values())
 
 
 def test_work_irpf_category_does_not_relax_professional_invoice_gross() -> None:
@@ -356,7 +465,7 @@ def test_work_irpf_category_does_not_relax_professional_invoice_gross() -> None:
 
 def test_irpf_category_does_not_accept_understated_invoice_gross() -> None:
     """Withholding may explain cash below invoice gross, never invoice gross below cash."""
-    with pytest.raises(ValidationError, match="must equal the gross to the cent"):
+    with pytest.raises(ValidationError, match=_DOES_NOT_RECONSTITUTE) as raised:
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("2420.00")),
@@ -370,11 +479,18 @@ def test_irpf_category_does_not_accept_understated_invoice_gross() -> None:
                 "irpf_category": "actividad_economica",
             },
         )
+    context = _registered_cause(raised.value).context or {}
+    withholding = {
+        ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY,
+        NET_PAID_PAIRS_CONTEXT_KEY,
+        ROUTE_INVOICE_ADD_OPERATION_CONTEXT_KEY,
+    }
+    assert not withholding & set(context)
 
 
 def test_drifted_triple_is_rejected() -> None:
     """A triple that does not reconstitute the gross raises ValidationError."""
-    with pytest.raises(ValidationError, match="must equal the gross to the cent"):
+    with pytest.raises(ValidationError, match=_DOES_NOT_RECONSTITUTE):
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("121.00")),
@@ -438,7 +554,7 @@ def test_invariant_uses_native_raw_amount_not_value_in_eur() -> None:
 
 def test_invariant_against_native_amount_rejects_eur_split() -> None:
     """A triple splitting the EUR value (not the native amount) is rejected."""
-    with pytest.raises(ValidationError, match="must equal the gross to the cent"):
+    with pytest.raises(ValidationError, match=_DOES_NOT_RECONSTITUTE):
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("100.00"), currency="USD"),
@@ -673,7 +789,7 @@ def test_cash_above_substrate_without_recargo_names_the_surcharge_option() -> No
     relaxations can explain. The refusal names the recargo option rather than
     reporting a bare arithmetic mismatch the operator has to decompose.
     """
-    with pytest.raises(ValidationError, match="recargo de equivalencia"):
+    with pytest.raises(ValidationError, match=_DOES_NOT_RECONSTITUTE) as raised:
         Transaction.model_validate(
             {
                 "raw": _raw(amount=_RECARGO_GROSS),
@@ -686,6 +802,16 @@ def test_cash_above_substrate_without_recargo_names_the_surcharge_option() -> No
                 "iva_amount": _RECARGO_IVA,
             },
         )
+    cause = _registered_cause(raised.value)
+    assert (cause.context or {})[RECARGO_AMOUNT_FIELD_CONTEXT_KEY] == "recargo_amount"
+    sentences = {
+        locale: _guidance(cause, RECARGO_AMOUNT_FIELD_CONTEXT_KEY, locale=locale) for locale in _SAID_LANGUAGES
+    }
+    assert sentences["en"] == tr(
+        GROSS_RECARGO_NOT_RECORDED_LOCALE_KEY, locale="en", recargo_amount_field="recargo_amount"
+    )
+    assert len(set(sentences.values())) == len(sentences)
+    assert all("recargo_amount" in said for said in sentences.values())
 
 
 def test_self_assessed_acquisition_keeps_recargo_out_of_its_gross() -> None:

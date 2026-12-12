@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Final, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, model_validator
@@ -21,10 +21,11 @@ from ...core.operator_action_enums import (
     ActionEvidenceProvenance,
     NoRecoveryOutcome,
 )
-from ...domain.user_profile.values import ProfileSetupState
+from ...domain.user_profile.values import PROFILE_FACT_PATH_MAX_LENGTH, ProfileSetupState
 from ..operations.models import CredentialFreeOperationRequest
 from ..operator_actions.models import ActionArgumentBinding, ActionReference, ConditionEvidence, PreconditionVerdict
 from ..workflow.profile_health import ProfileHealthStatus
+from .commands import PROFILE_VALIDATION_ISSUE_CODE_MAX_LENGTH, PROFILE_VALIDATION_ISSUE_MESSAGE_MAX_LENGTH
 from .family_question import ProfileViewFamilyQuestionItem
 from .family_rows import ProfileViewFamilyDraftItem, ProfileViewFamilyGroupItem, ProfileViewFamilyRowItem
 from .overview import ProfileFieldView
@@ -39,6 +40,25 @@ PROFILE_VIEW_MAX_ITEMS = 128
 # Keep generous space beneath that frame's 64 KiB ceiling for both envelopes.
 PROFILE_VIEW_MAX_RESULT_BYTES = 20_000
 _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iva.regime", "tax_residence.ccaa"})
+# The status page is one indivisible item, so each part of it that grows with
+# the profile holds a fixed share of the page budget at its widest: half for the
+# blocking findings, a quarter for the missing details, an eighth for the scoped
+# facts, and the last eighth for its name, health verdict, counts and the page
+# envelope. Each list is cut to the first entries its share holds, keeping its
+# full count and naming the page that serves every entry. A scoped fact is text
+# of up to PROFILE_TEXT_MAX_LENGTH characters, which JSON writes in up to four
+# bytes each, so no share of the page holds every one at its widest: a fact
+# wider than its equal part of the facts share is named by path instead, and the
+# facts page serves its intact value.
+_STATUS_BLOCKING_NOTICE_BUDGET_BYTES: Final = PROFILE_VIEW_MAX_RESULT_BYTES // 2
+_STATUS_MISSING_PATH_BUDGET_BYTES: Final = PROFILE_VIEW_MAX_RESULT_BYTES // 4
+_STATUS_FACT_BUDGET_BYTES: Final = PROFILE_VIEW_MAX_RESULT_BYTES // 8
+#: The most JSON bytes one scoped fact takes in the status item; a wider one is named on the facts page.
+PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES: Final = _STATUS_FACT_BUDGET_BYTES // len(_STATUS_FACT_PATHS)
+#: The JSON bytes of one missing path at its longest, with its quotes and separator.
+_MISSING_PATH_MAX_JSON_BYTES: Final = PROFILE_FACT_PATH_MAX_LENGTH + len('"",')
+#: How many missing details the status health names; the issues page serves them all.
+PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT: Final = _STATUS_MISSING_PATH_BUDGET_BYTES // _MISSING_PATH_MAX_JSON_BYTES
 
 
 class ProfileViewPageKind(StrEnum):
@@ -52,6 +72,15 @@ class ProfileViewPageKind(StrEnum):
     STATUS = "status"
     QUESTIONS = "questions"
     FAMILY_ROWS = "family_rows"
+
+
+class ProfileViewStatusFactPointer(BaseModel):
+    """A scoped fact too wide for the status item, named by path; the facts page serves its intact value."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    path: str
+    listed_on: Literal[ProfileViewPageKind.FACTS] = ProfileViewPageKind.FACTS
 
 
 class ProfileViewHouseholdDraftFact(BaseModel):
@@ -73,7 +102,10 @@ class ProfileViewHouseholdDraft(BaseModel):
 
 
 class ProfileViewOperationRequest(CredentialFreeOperationRequest):
-    """Read one page, optionally pinned to a previously observed revision.
+    """Read one page; a later page echoes the first page's record_revision and content_digest.
+
+    Pinning keeps every page of one read on the same profile state: a continuation sends
+    them as ``expected_revision`` and ``expected_content_digest``.
 
     ``household_draft`` re-resolves which leaves one household row asks for answers that are
     not saved. It is read for that resolution alone: never stored, logged or echoed, and the
@@ -84,17 +116,34 @@ class ProfileViewOperationRequest(CredentialFreeOperationRequest):
 
     profile_id: UUID
     page_kind: ProfileViewPageKind = Field(
-        description="facts reads saved taxpayer values; questions pairs saved setup answers with canonical prompts, "
+        default=ProfileViewPageKind.STATUS,
+        description="Which page to read; left out, the status page. facts reads saved taxpayer values; "
+        "questions pairs saved setup answers with canonical prompts, "
         "help and choices (no defaults). questions covers scalar setup fields, not all profile facts or tax duties. "
-        "status describes basic setup readiness only. preferences reads only the saved output language. "
+        "status describes basic setup readiness and what stands between an undeclared setup and its completion. "
+        "preferences reads only the saved output language. "
         "family_rows reads the stored descendant and ascendant rows with their wording, and the household questions "
         "setup asks of this profile with the answer each one states. "
-        "Read actual facts before asking the user."
+        "Read actual facts before asking the user.",
     )
-    cursor: NonNegativeInt = 0
+    cursor: NonNegativeInt = Field(
+        default=0,
+        description="Index of the first item to return. Leave it 0 for the first page. A continuation "
+        "(cursor above 0) passes the previous page's next_cursor and must also pin the profile with "
+        "expected_revision and expected_content_digest.",
+    )
     limit: int = Field(default=PROFILE_VIEW_MAX_ITEMS, ge=1, le=PROFILE_VIEW_MAX_ITEMS)
-    expected_revision: int | None = Field(default=None, ge=1)
-    expected_content_digest: ContentDigest | None = None
+    expected_revision: int | None = Field(
+        default=None,
+        ge=1,
+        description="Required when cursor is above 0: the record_revision the first page returned. "
+        "A continuation over a changed profile is refused as stale; read from cursor 0 again.",
+    )
+    expected_content_digest: ContentDigest | None = Field(
+        default=None,
+        description="Required when cursor is above 0: the content_digest the first page returned, "
+        "sent together with expected_revision.",
+    )
     output_language: OutputLanguage = OutputLanguage.ES
     household_draft: ProfileViewHouseholdDraft | None = Field(default=None, repr=False)
 
@@ -104,7 +153,10 @@ class ProfileViewOperationRequest(CredentialFreeOperationRequest):
         if (self.expected_revision is None) != (self.expected_content_digest is None):
             raise ValueError("profile view revision and digest must be pinned together")
         if self.cursor and self.expected_revision is None:
-            raise ValueError("a continuation requires its exact profile revision and digest")
+            raise ValueError(
+                "a continuation (cursor above 0) requires expected_revision and expected_content_digest "
+                "from the first page's record_revision and content_digest"
+            )
         if self.household_draft is not None and self.page_kind is not ProfileViewPageKind.FAMILY_ROWS:
             raise ValueError("a household draft is read through the family rows page")
         return self
@@ -259,8 +311,85 @@ class ProfileViewHealth(BaseModel):
 
     active_profile: str
     status: Literal[ProfileHealthStatus.READY, ProfileHealthStatus.INCOMPLETE]
-    missing_required: tuple[str, ...]
+    missing_required: tuple[str, ...] = Field(
+        description="The first required details still missing, at most "
+        f"{PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT}; missing_required_listed_on names the page serving all of them.",
+    )
+    missing_required_count: NonNegativeInt = Field(description="How many required details are missing in all.")
+    missing_required_listed_on: Literal[ProfileViewPageKind.ISSUES] | None = Field(
+        description="The page that serves every missing detail, each as a finding at its path, or null when "
+        "none is missing.",
+    )
     precondition_verdict: ProfileViewPreconditionVerdict | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _require_bounded_missing_details(self) -> Self:
+        if len(self.missing_required) != min(self.missing_required_count, PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT):
+            raise ValueError("status health names the first missing details up to its bound")
+        if (self.missing_required_listed_on is None) != (self.missing_required_count == 0):
+            raise ValueError("status health names the page of its missing details exactly when one is missing")
+        return self
+
+
+class ProfileViewNoticeContextEntry(BaseModel):
+    """One deterministic non-action notice context pair."""
+
+    model_config = STRICT_FROZEN_CONFIG
+    key: str
+    value: str
+
+
+class ProfileViewNoticeAction(BaseModel):
+    """The action a notice offers, resolved to its command before it is served."""
+
+    model_config = STRICT_FROZEN_CONFIG
+    action_id: str = Field(min_length=1)
+    target_command_key: str = Field(min_length=1)
+    operation_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="The registered operation that performs this action, when one does: submit it by this id. "
+        "Null when the action is a command with no registered operation.",
+    )
+
+
+class ProfileViewNoticeItem(BaseModel):
+    """One notice from the canonical projector, served on the overview and status pages."""
+
+    model_config = STRICT_FROZEN_CONFIG
+    kind: Literal["notice"] = "notice"
+    severity: NoticeSeverity
+    code: str
+    message: str
+    context: tuple[ProfileViewNoticeContextEntry, ...] | None = None
+    action: ProfileViewNoticeAction | None = None
+
+
+def _widest_blocking_notice_json_bytes() -> int:
+    """The JSON bytes of the largest notice one blocking finding becomes, with its separator.
+
+    A finding's code and message are capped in characters, and the widest JSON
+    spelling of one character is a control character's six-byte escape.
+    """
+    widest = "\x00"
+    notice = ProfileViewNoticeItem(
+        severity=NoticeSeverity.WARNING,
+        code=widest * PROFILE_VALIDATION_ISSUE_CODE_MAX_LENGTH,
+        message=widest * PROFILE_VALIDATION_ISSUE_MESSAGE_MAX_LENGTH,
+    )
+    return len(notice.model_dump_json().encode("utf-8")) + len(",")
+
+
+#: How many blocking findings the status item names; the issues page serves them all.
+PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT: Final = (
+    _STATUS_BLOCKING_NOTICE_BUDGET_BYTES // _widest_blocking_notice_json_bytes()
+)
+
+
+def status_fact_fits(fact: ProfileViewFactItem) -> bool:
+    """Whether ``fact`` fits its share of the status item, measured as the page serializes it."""
+    return len(fact.model_dump_json().encode("utf-8")) <= PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES
 
 
 class ProfileViewStatusItem(BaseModel):
@@ -273,14 +402,49 @@ class ProfileViewStatusItem(BaseModel):
     health: ProfileViewHealth
     baseline_ready: bool
     projection_valid: bool
-    facts: tuple[ProfileViewFactItem, ...]
+    facts: tuple[ProfileViewFactItem, ...] = Field(
+        description="The scoped facts the status item carries, each at most "
+        f"{PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES} JSON bytes; a wider one is in facts_listed_on.",
+    )
+    facts_listed_on: tuple[ProfileViewStatusFactPointer, ...] = Field(
+        default=(),
+        description="The scoped facts too wide for the status item, each named by path with the page that "
+        "serves its intact value.",
+    )
+    notices: tuple[ProfileViewNoticeItem, ...] = Field(
+        default=(),
+        description="What stands between an undeclared setup and its completion, as the overview page says it: "
+        f"the first blocking findings, at most {PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT}, or the offer to "
+        "declare the setup complete.",
+    )
+    blocking_count: NonNegativeInt = Field(
+        description="How many blocking findings refuse the completion in all; notices names the first of them.",
+    )
+    blocking_listed_on: Literal[ProfileViewPageKind.ISSUES] | None = Field(
+        description="The page that serves every blocking finding, or null when none blocks the completion.",
+    )
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _require_scoped_facts(self) -> Self:
-        paths = tuple(item.path for item in self.facts)
-        if paths != tuple(sorted(set(paths))) or any(path not in _STATUS_FACT_PATHS for path in paths):
-            raise ValueError("status facts must be distinct, ordered, and scoped")
+        for paths in (tuple(item.path for item in self.facts), tuple(item.path for item in self.facts_listed_on)):
+            if paths != tuple(sorted(set(paths))) or any(path not in _STATUS_FACT_PATHS for path in paths):
+                raise ValueError("status facts must be distinct, ordered, and scoped")
+        if {item.path for item in self.facts} & {item.path for item in self.facts_listed_on}:
+            raise ValueError("a status fact is carried or named on the facts page, never both")
+        if not all(map(status_fact_fits, self.facts)):
+            raise ValueError("a status fact wider than its share is named on the facts page")
+        return self
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _require_bounded_blocking_findings(self) -> Self:
+        if (self.blocking_listed_on is None) != (self.blocking_count == 0):
+            raise ValueError("status names the page of its blocking findings exactly when one blocks")
+        if self.blocking_count and len(self.notices) != min(
+            self.blocking_count, PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT
+        ):
+            raise ValueError("status names the first blocking findings up to its bound")
         return self
 
 
@@ -330,34 +494,6 @@ class ProfileViewMissingItem(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
     kind: Literal["missing"] = "missing"
     path: str
-
-
-class ProfileViewNoticeContextEntry(BaseModel):
-    """One deterministic non-action notice context pair."""
-
-    model_config = STRICT_FROZEN_CONFIG
-    key: str
-    value: str
-
-
-class ProfileViewNoticeAction(BaseModel):
-    """The action a notice offers, resolved to its command before it is served."""
-
-    model_config = STRICT_FROZEN_CONFIG
-    action_id: str = Field(min_length=1)
-    target_command_key: str = Field(min_length=1)
-
-
-class ProfileViewNoticeItem(BaseModel):
-    """One overview notice from the canonical projector."""
-
-    model_config = STRICT_FROZEN_CONFIG
-    kind: Literal["notice"] = "notice"
-    severity: NoticeSeverity
-    code: str
-    message: str
-    context: tuple[ProfileViewNoticeContextEntry, ...] | None = None
-    action: ProfileViewNoticeAction | None = None
 
 
 type ProfileViewItem = Annotated[
@@ -447,13 +583,24 @@ class ProfileViewOperationResult(BaseModel):
     page_kind: ProfileViewPageKind
     outcome: Literal["page", "refused"]
     refusal_code: ProfileViewRefusalCode | None = None
-    record_revision: int = Field(ge=1)
-    content_digest: ContentDigest
+    record_revision: int = Field(
+        ge=1,
+        description="Profile revision this page was read at. Echo it as expected_revision when asking for "
+        "the next page.",
+    )
+    content_digest: ContentDigest = Field(
+        description="Profile content digest this page was read at. Echo it as expected_content_digest when "
+        "asking for the next page."
+    )
     setup_state: ProfileSetupState
     schema_version: int = Field(ge=1)
     valid: bool
     cursor: NonNegativeInt
-    next_cursor: NonNegativeInt | None = None
+    next_cursor: NonNegativeInt | None = Field(
+        default=None,
+        description="Cursor of the next page, or null when this is the last one. Pass it as cursor together "
+        "with expected_revision and expected_content_digest.",
+    )
     total_items: NonNegativeInt
     items: tuple[ProfileViewItem, ...] = ()
 

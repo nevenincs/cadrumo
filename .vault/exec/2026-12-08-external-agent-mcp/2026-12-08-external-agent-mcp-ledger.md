@@ -1,0 +1,1169 @@
+---
+tags:
+  - '#exec'
+  - '#external-agent-mcp'
+date: '2026-12-08'
+modified: '2026-12-10'
+body_schema: 'body-v2'
+body_hash: 'sha256:4470ee7512206b957bb9eba29a6f3f307fde773f11a7488fdd390e906e1c31ed'
+related:
+  - "[[2026-12-08-external-agent-mcp-plan]]"
+---
+
+<!-- Machine-owned, whole file: `vaultspec-core vault exec log` creates it
+     on first use and appends every row; never hand-edit it. Add no
+     frontmatter fields. Wiki-links belong in `related:` only.
+
+     ONE ledger per plan, the only execution artifact. Each row's first
+     column names its Step. -->
+
+# `external-agent-mcp` ledger
+
+## Changes
+
+<!-- MECHANICAL LOG, append-only, one row per path touched per Step, written
+     by `--row`:
+       - `S##` `A` `path`   added
+       - `S##` `M` `path`   modified
+       - `S##` `D` `path`   deleted
+       - `S##` `R` `old` -> `new`   renamed
+     Paths are repo-relative, in backticks. No prose: the Step row states the
+     intent and the commit carries the diff.
+
+     Optional per-Step rows, written by `--verify` and `--by`:
+       - `S##` `verify:` `<command>` -> `pass` | `fail`
+       - `S##` `by:` `<persona>`
+
+     Rows are appended in Step order and never rewritten. Only rows in this
+     section register a Step as covered. `--note` adds a `## Notes` section
+     ONLY on exception (data loss, skipped work, a scaffold left in code, a
+     persistent failure), one `S##`-prefixed line each; it is otherwise
+     omitted. -->
+
+- `S87` `M` `.vaultspec/rules/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `.vaultspec/skills/cadrumo-start/references/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `.claude/rules/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `.claude/skills/cadrumo-start/references/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `.agents/rules/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `.agents/skills/cadrumo-start/references/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `.codex/rules/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `.gemini/rules/04-external-integrations-and-local-runtime.md`
+- `S87` `M` `GEMINI.md`
+- `S87` `M` `.vault/adr/2026-09-26-mcp-purpose-authentication-profile-access-adr.md`
+- `S87` `M` `.vault/adr/2026-09-26-mcp-purpose-authentication-adr.md`
+- `S87` `M` `.vault/adr/2026-10-04-application-sign-in-adr.md`
+- `S87` `M` `.vault/adr/2026-12-01-runtime-manager-architecture-linux-session-binding-adr.md`
+- `S87` `M` `.vault/adr/2026-10-16-idle-churn-adr.md`
+- `S87` `verify:` `vaultspec-core sync --dry-run preview read: 4 rule copies update` -> `pass`
+- `S87` `verify:` `no rule or reference copy holds the desktop-locking sentence (grep)` -> `pass`
+- `S87` `verify:` `five records read for a surviving screen-lock sentence that ends, revokes or refuses anything` -> `pass`
+- `S87` `verify:` `vaultspec-core vault check all: no finding on touched records` -> `pass`
+- `S87` `M` `.vault/adr/2026-10-04-runtime-manager-architecture-adr.md`
+- `S87` `M` `.vault/adr/2026-10-04-runtime-manager-architecture-supervisor-contract-adr.md`
+- `S87` `M` `.vault/adr/2026-10-22-startup-performance-authority-observation-adr.md`
+- `S87` `M` `.vault/adr/2026-12-01-desktop-tui-decoupling-adr.md`
+- `S87` `M` `.vault/adr/2026-12-08-external-agent-mcp-adr.md`
+- `S87` `M` `.vault/plan/2026-12-08-external-agent-mcp-plan.md`
+- `S87` `verify:` `correction of the earlier five-record verify row: application-sign-in still let a positive OS lock end authority; rewritten to positive OS logout` -> `pass`
+- `S87` `verify:` `c.46 extended to the screen-lock sentences of runtime-manager-architecture, runtime-manager-architecture-supervisor-contract, startup-performance-authority-observation and desktop-tui-decoupling; each rewritten with its dated line` -> `pass`
+- `S87` `verify:` `grep of all 565 accepted ADRs and of .vaultspec rules, skills and agents for screen, OS, desktop, WTS, GNOME and logind lock wording: no sentence lets a screen lock end, revoke, pause or refuse anything` -> `pass`
+- `S87` `verify:` `verifier note N4: the 2026-10-22 amendment line restored with its measurement (concurrent session, caller-owned runtime with a batch or service owner logon, whole logon inventory re-read per check, about 0.9 s per profile save) and no screen-lock wording; grep of the record shows only the profile custody lock` -> `pass`
+- `S88` `M` `dev/docs/sequences/runtime_fixture.py`
+- `S88` `M` `dev/docs/sequences/tests/test_runner.py`
+- `S88` `M` `dev/locales/fstring_registry.py`
+- `S88` `M` `dev/operation_contract_manifest/tests/test_google_stored_record_reads_external_access.py`
+- `S88` `D` `dev/packaging/linux_gnome_installation.py`
+- `S88` `D` `dev/packaging/tests/test_gnome_login_observer.py`
+- `S88` `D` `dev/packaging/tests/test_linux_gnome_installation.py`
+- `S88` `M` `dev/packaging/tests/test_wheel_content_boundary.py`
+- `S88` `M` `dev/quality/metadata/import_load_targets.cadrumo_runtime.json`
+- `S88` `M` `dev/quality/metadata/import_load_targets.dev.json`
+- `S88` `M` `dev/quality/metadata/import_load_targets.json`
+- `S88` `M` `dev/runtime_lifecycle/agent_key_proposal.py`
+- `S88` `M` `dev/runtime_lifecycle/tests/test_agent_key_proposal.py`
+- `S88` `M` `dev/runtime_lifecycle/tests/test_mcp_frontend_session_lock_parity.py`
+- `S88` `M` `dev/runtime_lifecycle/tests/test_operation_mcp_surfaces.py`
+- `S88` `M` `dev/runtime_lifecycle/tests/test_runtime_automation_grant_lock_parity.py`
+- `S88` `M` `dev/runtime_lifecycle/tests/test_tui_operations_destination_native.py`
+- `S88` `M` `src/cadrumo/adapters/persistence/storage/custody/tests/enrollment_support.py`
+- `S88` `M` `src/cadrumo/application/auth/tests/test_passphrase_operation_access.py`
+- `S88` `M` `src/cadrumo/application/auth/tests/test_session_acquire_operation_access.py`
+- `S88` `M` `src/cadrumo/application/tests/access_authority_support.py`
+- `S88` `M` `src/cadrumo/application/user_profile/access_administration.py`
+- `S88` `M` `src/cadrumo/application/user_profile/access_contracts.py`
+- `S88` `M` `src/cadrumo/application/user_profile/access_refusal_preconditions.py`
+- `S88` `M` `src/cadrumo/application/user_profile/access_refusal_words.py`
+- `S88` `M` `src/cadrumo/application/user_profile/tests/test_access_policy.py`
+- `S88` `M` `src/cadrumo/application/user_profile/tests/test_access_refusal_door.py`
+- `S88` `M` `src/cadrumo/core/storage_taxonomy.py`
+- `S88` `M` `src/cadrumo/core/storage_taxonomy_locations.py`
+- `S88` `M` `src/cadrumo/core/tests/test_output_dir_state_root.py`
+- `S88` `M` `src/cadrumo/core/tests/test_storage_fingerprint_participation_gate.py`
+- `S88` `M` `src/cadrumo/locales/ca/common.yml`
+- `S88` `M` `src/cadrumo/locales/ca/errors.yml`
+- `S88` `M` `src/cadrumo/locales/en/common.yml`
+- `S88` `M` `src/cadrumo/locales/en/errors.yml`
+- `S88` `M` `src/cadrumo/locales/es/common.yml`
+- `S88` `M` `src/cadrumo/locales/es/errors.yml`
+- `S88` `M` `src/cadrumo/locales/hu/common.yml`
+- `S88` `M` `src/cadrumo/locales/hu/errors.yml`
+- `S88` `M` `src/cadrumo_client/contracts/access_refusals.py`
+- `S88` `M` `src/cadrumo_client/contracts/login.py`
+- `S88` `M` `src/cadrumo_client/contracts/session_policy.py`
+- `S88` `D` `src/cadrumo_runtime/_data/gnome_login/extension.js`
+- `S88` `D` `src/cadrumo_runtime/_data/gnome_login/metadata.json`
+- `S88` `D` `src/cadrumo_runtime/adapters/linux_gnome_lock.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/linux_login.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/linux_login_models.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/linux_logind_bus.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/login_policy.py`
+- `S88` `D` `src/cadrumo_runtime/adapters/macos_console.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/macos_login.py`
+- `S88` `D` `src/cadrumo_runtime/adapters/tests/test_linux_gnome_lock.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_linux_login.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_linux_session_binding.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_login_policy.py`
+- `S88` `D` `src/cadrumo_runtime/adapters/tests/test_macos_console.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_macos_login.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_posix_login_capture.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_server_idle_wait.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_windows_login.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_windows_login_inventory.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_windows_login_inventory_native.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_windows_session_notifications.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/tests/test_worker_progress_delivery.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/windows_desktop_observation.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/windows_login.py`
+- `S88` `M` `src/cadrumo_runtime/adapters/windows_session_notifications.py`
+- `S88` `M` `src/cadrumo_runtime/application/session_login_observation.py`
+- `S88` `M` `src/cadrumo_runtime/application/tests/session_authority_support.py`
+- `S88` `M` `src/cadrumo_runtime/application/tests/test_session_authority.py`
+- `S88` `M` `src/cadrumo_runtime/application/tests/test_session_authority_fences.py`
+- `S88` `M` `src/cadrumo_runtime/application/tests/test_session_authority_recovery.py`
+- `S88` `M` `src/cadrumo_runtime/application/tests/test_session_observation_diagnostics.py`
+- `S88` `M` `src/cadrumo_runtime/application/tests/test_session_scope_lease.py`
+- `S88` `M` `src/cadrumo_runtime/commands/runtime_access_management.py`
+- `S88` `M` `src/cadrumo_runtime/host/bootstrap_delete.py`
+- `S88` `M` `src/cadrumo_runtime/host/bootstrap_reset.py`
+- `S88` `M` `src/cadrumo_runtime/host/enrollment_offer.py`
+- `S88` `M` `src/cadrumo_runtime/host/frontend/tui/profile/automation_inventory_details.py`
+- `S88` `M` `src/cadrumo_runtime/host/frontend/tui/secret/automation_requester.py`
+- `S88` `M` `src/cadrumo_runtime/host/frontend/tui/secret/automation_requester_contracts.py`
+- `S88` `M` `src/cadrumo_runtime/host/frontend/tui/secret/automation_requester_draft.py`
+- `S88` `M` `src/cadrumo_runtime/host/installation_door.py`
+- `S88` `M` `src/cadrumo_runtime/host/login_inventory_reading.py`
+- `S88` `M` `src/cadrumo_runtime/host/main.py`
+- `S88` `M` `src/cadrumo_runtime/host/notice_observation.py`
+- `S88` `M` `src/cadrumo_runtime/host/profile_connection_access.py`
+- `S88` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S88` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S88` `M` `src/cadrumo_runtime/host/profile_host.py`
+- `S88` `R` `src/cadrumo_runtime/host/profile_lock_observation.py` -> `src/cadrumo_runtime/host/profile_logout_observation.py`
+- `S88` `M` `src/cadrumo_runtime/host/sign_in_status.py`
+- `S88` `M` `src/cadrumo_runtime/host/sign_in_sweep.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/frontend/cli/config/tests/isolated_storage_fixture.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/frontend/cli/config/tests/test_runtime_login.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/frontend/cli/portable_human_cli_runtime.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/frontend/cli/test_runtime_installation.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/frontend/tui/entrypoints/tui/operations/tests/test_runtime_controller.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/frontend/tui/profile/test_automation_inventory.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/installation_runtime.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/served_runtime.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_bootstrap_delete.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_bootstrap_reset.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_connection_cues.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_enrollment_lifecycle.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_exit_reasons.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_frontend_client.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_installation_door.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_installation_runtime.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_lifecycle_notices.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_lifecycle_wake.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_login_lifecycle.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_login_observation.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_login_scope_binding.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_profile_binding_retirement.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_profile_connections.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_profile_guard_report.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_receipt_login.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_response_scope.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_sign_in_status.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_submission_commit_admission.py`
+- `S88` `M` `src/cadrumo_runtime/host/tests/test_worker_loss_receipt.py`
+- `S88` `verify:` `uv run --no-sync python -m dev.quality.types --full` -> `pass`
+- `S88` `verify:` `uv run --no-sync lint-imports --config .importlinter --no-cache` -> `pass`
+- `S88` `verify:` `uv run --no-sync python -m dev.operation_contract_manifest.generate --check` -> `pass`
+- `S88` `verify:` `pytest focused runtime, client, user_profile, auth, custody, storage taxonomy, docs sequence runner, wheel content` -> `pass`
+- `S88` `verify:` `pytest dev/locales/tests src/cadrumo/locales` -> `fail`
+- `S88` `verify:` `just check-style` -> `fail`
+- `S88` `verify:` `just check-format` -> `fail`
+- `S88` `verify:` `just check-import-boundaries` -> `fail`
+- `S89` `M` `native/desktop/src-tauri/src/agent/person/native.rs`
+- `S89` `M` `native/desktop/src-tauri/src/agent/supervisor.rs`
+- `S89` `M` `native/desktop/src-tauri/src/agent/supervisor/tests/live.rs`
+- `S89` `M` `src/cadrumo_agent_service/providers/persistence/store.py`
+- `S89` `M` `src/cadrumo_runtime/host/installation_door.py`
+- `S89` `M` `src/cadrumo_runtime/adapters/macos_login.py`
+- `S89` `M` `src/cadrumo_runtime/host/tests/test_receipt_login.py`
+- `S89` `verify:` `grep os_locked over src, native, dev (excluding build output)` -> `pass`
+- `S89` `verify:` `cmake --build --preset debug --target desktop-host-unit-test (1186 passed, 0 failed)` -> `pass`
+- `S89` `verify:` `desktop-host-unit-test filtered to agent::supervisor (44 passed, includes a_sign_in_that_stays_present_keeps_the_service_and_its_tree_read_after_read)` -> `pass`
+- `S89` `verify:` `pytest -m '' src/cadrumo_agent_service (1395 passed; the 16 tests needing the agent checkout and hosted root rerun with both set: 16 passed)` -> `pass`
+- `S89` `verify:` `pytest -m '' src/cadrumo_runtime/host/tests/test_receipt_login.py (6 passed: sign_out, logout, lock_down legs)` -> `pass`
+- `S89` `verify:` `mutation: logout revocation reason changed to authentication_required fails test_receipt_login at the reason assertion` -> `pass`
+- `S89` `verify:` `ruff check and ruff format --check on touched Python files` -> `pass`
+- `S89` `verify:` `rustfmt --check --edition 2024 on touched Rust files` -> `pass`
+- `S89` `verify:` `uv run --no-sync python -m dev.quality.types` -> `fail`
+- `S86` `A` `dev/mcp_eval/door_ladder/__init__.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/__main__.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/agent_probe.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/catalogue.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/door_client.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/evaluation.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/harness.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/key_requester.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/ladder.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/parts.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/planted_defect.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/probe.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/product_facts.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/service_tree.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/stand_in_launcher.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/stand_in_provider.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/verdicts.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_transcripts.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_tree.py`
+- `S86` `verify:` `pytest dev/mcp_eval/tests/test_door_ladder_evaluation.py dev/mcp_eval/tests/test_door_ladder_transcripts.py dev/mcp_eval/tests/test_door_ladder_tree.py -m 'unit or integration'` -> `pass`
+- `S86` `M` `dev/mcp_eval/door_ladder/verdicts.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/ladder.py`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
+- `S90` `D` `docs/technical/articles/198-gnome-native-login-observation.md`
+- `S90` `M` `docs/technical/articles/005-local-runtime-clients-and-native-os-bindings.md`
+- `S90` `M` `docs/technical/articles/174-installed-runtime-profile-host-and-worker-authority.md`
+- `S90` `M` `docs/technical/articles/183-runtime-tui-access-workbench-and-secret-entry-flows.md`
+- `S90` `M` `docs/technical/articles/catalogue.md`
+- `S90` `M` `docs/technical/architecture.md`
+- `S90` `M` `docs/technical/reading-guide.md`
+- `S90` `M` `docs/technical/manifest.json`
+- `S90` `M` `docs/technical/topics/bundled-knowledge-and-localization.md`
+- `S90` `M` `docs/technical/topics/external-integrations-and-local-runtime.md`
+- `S90` `M` `native/CONTRACT.md`
+- `S90` `M` `native/manager/src/macos/activity.rs`
+- `S90` `M` `native/manager/src/macos/login.rs`
+- `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical` -> `pass`
+- `S90` `verify:` `screen-lock wording grep over docs, native/CONTRACT.md and READMEs` -> `pass`
+- `S90` `verify:` `rustfmt --edition 2024 --check native/manager/src/macos/activity.rs native/manager/src/macos/login.rs` -> `pass`
+- `S91` `A` `dev/quality/tests/test_no_screen_lock_input.py`
+- `S91` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (33: tree passes; each name and interface fixture fails; allow_os_lock, profile_lock_state, discard filter, lock-down, own session lock, manager instance lock pass)` -> `pass`
+- `S91` `verify:` `ruff check, ruff format --check, ty, pyrefly on the new file` -> `pass`
+- `S91` `verify:` `pytest no_git_cli, year_literals, lint_scope, production_scan_surface` -> `pass`
+- `S90` `M` `docs/technical/articles/007-windows-login-process-containment-and-worker-authority.md`
+- `S90` `verify:` `rustfmt --edition 2024 --check native/manager/src/macos/login.rs native/manager/src/macos/activity.rs` -> `pass`
+- `S91` `M` `dev/quality/tests/test_no_screen_lock_input.py`
+- `S91` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (45: review fixes F2 and F3; lock_state string key, getattr and TS lockState fail; acquisition_lock.py passes; discard filter else, elif, one-code-twice and widened test fail)` -> `pass`
+- `S91` `verify:` `ruff check, ruff format --check, ty, pyrefly, basedpyright on the gate; pytest test_no_git_cli` -> `pass`
+- `S01` `M` `src/cadrumo_client/contracts/service_access.py`
+- `S01` `M` `src/cadrumo_client/contracts/profile_access.py`
+- `S01` `M` `src/cadrumo_client/contracts/access_refusals.py`
+- `S01` `M` `src/cadrumo/application/user_profile/access_contracts.py`
+- `S01` `M` `src/cadrumo/application/user_profile/access_refusal_words.py`
+- `S01` `M` `src/cadrumo/application/user_profile/access_refusal_preconditions.py`
+- `S01` `M` `src/cadrumo/locales/ca/errors.yml`
+- `S01` `M` `src/cadrumo/locales/en/errors.yml`
+- `S01` `M` `src/cadrumo/locales/es/errors.yml`
+- `S01` `M` `src/cadrumo/locales/hu/errors.yml`
+- `S01` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S01` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S01` `M` `src/cadrumo/application/user_profile/tests/test_access_refusal_door.py`
+- `S01` `A` `src/cadrumo/application/user_profile/tests/test_key_state_contracts.py`
+- `S01` `A` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S01` `A` `src/cadrumo_client/contracts/tests/test_access_decision_records.py`
+- `S01` `verify:` `pytest test_door_access, test_access_decision_records, test_key_state_contracts (110: round trip and malformed refusal of every added part; absent, removed, wrong-secret and expired keys get one outward answer)` -> `pass`
+- `S01` `verify:` `pytest test_access_refusal_door, test_access_refusal_words (249)` -> `pass`
+- `S01` `verify:` `pytest test_server door frames (5: each door frame still ends only its connection with INVALID_FRAME)` -> `pass`
+- `S01` `verify:` `pytest -n 8 src/cadrumo_client src/cadrumo/application/user_profile src/cadrumo_mcp dev/quality/tests/test_no_screen_lock_input.py src/cadrumo/locales dev/locales/tests (6076 passed, 10 failed)` -> `fail`
+- `S01` `verify:` `pytest src/cadrumo_runtime/adapters/tests (836 passed, 1 failed)` -> `fail`
+- `S01` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (45)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (7 diagnostics, all pre-existing, none in a touched file)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.operation_contract_manifest.generate --check (no operation schema changed)` -> `pass`
+- `S01` `verify:` `uv run --no-sync lint-imports --config .importlinter --no-cache (31 kept)` -> `pass`
+- `S01` `verify:` `just check-import-boundaries (2 hard findings in dev/mcp_eval/door_ladder and stale dev load metadata)` -> `fail`
+- `S01` `verify:` `ruff check and ruff format --check on touched Python files` -> `pass`
+- `S01` `verify:` `python -m dev.mcp_eval.door_ladder (windows, harness: R01-R20 not_reachable, none fail; registration, ticket and key-verification parts now detected; R21-R23 and K1-K3 not_run without a package or starter)` -> `pass`
+- `S02` `M` `src/cadrumo_client/contracts/session_policy.py`
+- `S02` `A` `src/cadrumo_client/contracts/tests/test_key_session_policy.py`
+- `S02` `verify:` `pytest src/cadrumo_client/contracts/tests/test_key_session_policy.py (37 passed)` -> `pass`
+- `S02` `verify:` `pytest user_profile/tests, cadrumo_client/contracts/tests, cadrumo_runtime/application/tests, dev/quality/tests/test_no_screen_lock_input.py (2198 passed)` -> `pass`
+- `S02` `verify:` `python -m dev.quality.types --full (exit 0; 7 advisory diagnostics, none in touched files)` -> `pass`
+- `S02` `verify:` `lint-imports --config .importlinter --no-cache (31 kept, 0 broken)` -> `pass`
+- `S02` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S02` `verify:` `python -m dev.operation_contract_manifest.generate --check (matches)` -> `pass`
+- `S02` `verify:` `python -m dev.mcp_eval.door_ladder (exit 0; 26 rungs: 20 not_reachable, 6 not_run; no expect-green set, ladder Step not closed)` -> `pass`
+- `S01` `M` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S01` `verify:` `uv run --no-sync pytest src/cadrumo_client/contracts/tests (699 passed, correction)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (exit 0, same 7 pre-existing advisories, correction)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.operation_contract_manifest.generate --check (correction)` -> `pass`
+- `S04` `M` `src/cadrumo_runtime/application/session_authority_delegation.py`
+- `S04` `M` `src/cadrumo_runtime/application/tests/session_authority_support.py`
+- `S04` `M` `src/cadrumo_runtime/application/tests/test_session_authority.py`
+- `S04` `M` `src/cadrumo_runtime/application/tests/test_session_scope_lease.py`
+- `S04` `verify:` `pytest -m '' src/cadrumo_runtime/application/tests` -> `pass`
+- `S04` `verify:` `grep for delegate callers in src dev native docs: none` -> `pass`
+- `S04` `verify:` `ruff check, ruff format --check, ty on touched files` -> `pass`
+- `S04` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py` -> `pass`
+- `S02` `M` `src/cadrumo_client/contracts/tests/test_key_session_policy.py`
+- `S02` `verify:` `review fix be3115a88f: pytest test_key_session_policy.py, user_profile test_access_policy.py, runtime test_session_authority.py and test_session_scope_lease.py on a HEAD snapshot (113 passed)` -> `pass`
+- `S02` `verify:` `ty check --python .venv and ruff check/format on touched files` -> `pass`
+- `S02` `verify:` `python -m dev.quality.year_literals (64 new, none in touched files; was 65)` -> `pass`
+- `S01` `M` `dev/locales/tests/test_audit.py`
+- `S01` `verify:` `uv run --no-sync pytest src/cadrumo_runtime/adapters/tests/test_server.py -k door_frame (5: each door frame ends only its connection and the runtime records runtime_connection_refused with reason invalid_frame and refusal_check door_frame_not_served, review correction)` -> `pass`
+- `S01` `verify:` `uv run --no-sync pytest src/cadrumo_runtime/adapters/tests/test_server.py test_server_cleanup.py (47 passed, 1 failed: pre-existing test_connection_identity_and_disconnect_are_independent, review correction)` -> `fail`
+- `S01` `verify:` `product-identity prose set against _PROSE_KEYS per locale: no S01 key missing or extra; remaining failure of test_committed_catalogues_follow_contextual_product_identity_contract is the pre-existing desktop.settings.archive_file_filter, font_default, language, language_help and profile.schema.field.auth.numero_soporte.format (review correction)` -> `fail`
+- `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (exit 0, no diagnostic in a touched file, review correction)` -> `pass`
+- `S01` `verify:` `ruff check and ruff format --check on touched Python files (review correction)` -> `pass`
+- `S03` `M` `dev/operation_contract_manifest/tests/test_google_stored_record_reads_external_access.py`
+- `S03` `M` `dev/operation_contract_manifest/tests/test_operation_frontend_source_scan.py`
+- `S03` `M` `dev/runtime_lifecycle/tests/test_operation_mcp_surfaces.py`
+- `S03` `M` `src/cadrumo_client/contracts/access_vocabulary.py`
+- `S03` `M` `src/cadrumo_client/contracts/service_access.py`
+- `S03` `M` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S03` `M` `src/cadrumo_client/contracts/tests/test_key_session_policy.py`
+- `S03` `M` `src/cadrumo_runtime/adapters/tests/test_worker_progress_delivery.py`
+- `S03` `M` `src/cadrumo_runtime/host/bootstrap_delete.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_attendance.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_operations.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_person_acts.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_services.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_host.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_connection_cues.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_enrollment_lifecycle.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_login_scope_binding.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_owner_scope_reuse.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_profile_binding_retirement.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_profile_language_events.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_response_scope.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_submission_commit_admission.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_view_stream_relay.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_worker_construction_cleanup.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/storage/custody/tests/enrollment_support.py`
+- `S03` `M` `src/cadrumo/application/auth/tests/test_passphrase_operation_access.py`
+- `S03` `M` `src/cadrumo/application/auth/tests/test_session_acquire_operation_access.py`
+- `S03` `M` `src/cadrumo/application/operations/person_acts.py`
+- `S03` `A` `src/cadrumo/application/operations/tests/test_operation_policy_rows.py`
+- `S03` `M` `src/cadrumo/application/tests/access_authority_support.py`
+- `S03` `M` `src/cadrumo/application/user_profile/access_contracts.py`
+- `S03` `M` `src/cadrumo/application/user_profile/access_policy.py`
+- `S03` `M` `src/cadrumo/application/user_profile/operation_access_policy.py`
+- `S03` `A` `src/cadrumo/application/user_profile/tests/test_all_eligible_scope.py`
+- `S03` `A` `src/cadrumo/entrypoints/tests/test_operation_policy_table.py`
+- `S03` `verify:` `pytest focused access, operations, contracts, runtime host and adapters, policy table, mcp surfaces` -> `pass`
+- `S03` `verify:` `pytest person act frontend matrix and installation door through the real host` -> `pass`
+- `S03` `verify:` `python -m dev.operation_contract_manifest.generate --check` -> `pass`
+- `S03` `verify:` `python -m dev.quality.types --full` -> `pass`
+- `S03` `verify:` `lint-imports --config .importlinter --no-cache` -> `pass`
+- `S03` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S03` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py` -> `pass`
+- `S03` `verify:` `python -m dev.mcp_eval.door_ladder` -> `pass`
+- `S03` `M` `src/cadrumo_runtime/application/tests/test_session_scope_lease.py`
+- `S03` `verify:` `pytest src/cadrumo_runtime/application/tests` -> `pass`
+- `S03` `verify:` `ty check src dev, no peer_class diagnostic` -> `pass`
+- `S03` `M` `src/cadrumo/entrypoints/tests/test_operation_policy_table.py`
+- `S03` `M` `src/cadrumo/application/live/tests/test_sede_view_operation.py`
+- `S03` `M` `src/cadrumo/application/live/tests/borrador_100_operation_support.py`
+- `S03` `verify:` `pytest test_operation_policy_table test_operation_policy_rows test_sede_view_operation test_person_act_frontend_matrix test_view_stream_relay test_operation_frontend_source_scan test_operation_scope_resolution (159)` -> `pass`
+- `S03` `verify:` `ruff check, ruff format, ty on touched files` -> `pass`
+- `S86` `M` `dev/mcp_eval/door_ladder/catalogue.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/door_client.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/evaluation.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/probe.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/product_facts.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/service_tree.py`
+- `S86` `D` `dev/mcp_eval/door_ladder/stand_in_launcher.py`
+- `S86` `D` `dev/mcp_eval/door_ladder/stand_in_provider.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/stand_in_model_server.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/tree_judgement.py`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_tree.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_model_server.py`
+- `S86` `M` `dev/quality/metadata/import_load_targets.dev.json`
+- `S86` `M` `dev/quality/metadata/import_load_targets.json`
+- `S86` `verify:` `door-ladder[windows] inside.bundled-agent` -> `pass`
+- `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package --expect-green inside.bundled-agent --expect-green legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package` -> `pass`
+- `S86` `verify:` `pytest dev/mcp_eval/tests door ladder (37 passed)` -> `pass`
+- `S86` `verify:` `lint-imports --config .importlinter --no-cache` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check on dev/mcp_eval` -> `pass`
+- `S86` `verify:` `just check-style` -> `fail`
+- `S86` `verify:` `just check-format` -> `fail`
+- `S86` `verify:` `just check-types` -> `fail`
+- `S86` `verify:` `just check-import-boundaries` -> `fail`
+- `S03` `A` `src/cadrumo/application/operations/person_act_declaration.py`
+- `S03` `M` `src/cadrumo/adapters/outbound/aeat/browser/tests/test_real_resource_lifecycle.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/projection_services_support.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/routed_operation_support.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/supervisor_test_support.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_cancellation_cleanup.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_deadline_settlement.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_ephemeral_secret_submission.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_ephemeral_store.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_executor_contract.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_failure_custody_settlement.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_observation.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_restart_reconciliation.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_supervisor_lifecycle.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_supervisor_replay.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_typed_financial_operation.py`
+- `S03` `M` `src/cadrumo/application/actividad_asset/registered_operations.py`
+- `S03` `M` `src/cadrumo/application/aeat_sync/status_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/apoderado_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/certificate_secret_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/certificate_source_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/diagnostic_report_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/operation_definitions.py`
+- `S03` `M` `src/cadrumo/application/auth/read_operation.py`
+- `S03` `M` `src/cadrumo/application/bienes_inversion/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/corpus_search/search_operation.py`
+- `S03` `M` `src/cadrumo/application/diagnostics_operation.py`
+- `S03` `M` `src/cadrumo/application/diagnostics_repair_operations.py`
+- `S03` `M` `src/cadrumo/application/export/calculation_review_xlsx_operation.py`
+- `S03` `M` `src/cadrumo/application/export/google_operation.py`
+- `S03` `M` `src/cadrumo/application/export/google_review_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_claim_candidates_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_evidence_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_options_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_add_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_intake_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_read_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_remove_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_update_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/document_attach_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/duplicate_check_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/figures_preview_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/payment_match_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/presented_declarations_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/add_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/allocate_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/attachment_mutation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/batch_update_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/bulk_classify_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/check_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_apply_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_consent_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_read_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_run.py`
+- `S03` `M` `src/cadrumo/application/ledger/classify_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/counterparty_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/entry_options_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_add_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_followup_registration.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_ingestion_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_mutation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_page_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_probe_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_read_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_verify_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/export_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/history_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/import_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/import_stream_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/invoice_evidence_confirm_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/invoice_evidence_extract_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/known_values_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/lifecycle_mutation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/link_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/list_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/llm_diagnostics_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/llm_review_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/merge_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/operator_iva_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/own_account_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/participation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/participation_rebuild_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/preflight_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/purchase_evidence_release_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/ratios_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/remove_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/reset_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/review_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/rule_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/rule_remove_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/rule_trial_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/sealed_read_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/split_check_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/split_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/staged_check_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/status_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/track_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/unlink_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/update_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/view_operation.py`
+- `S03` `M` `src/cadrumo/application/live/borrador_100_comparison_operation.py`
+- `S03` `M` `src/cadrumo/application/live/borrador_100_operation.py`
+- `S03` `M` `src/cadrumo/application/live/expedientes_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/expedientes_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_bulk_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_history_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_single_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_source_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_remote_state_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_wallet_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_wallet_history_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_wallet_history_operation.py`
+- `S03` `M` `src/cadrumo/application/live/justificante_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/justificante_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/live_operation_registration.py`
+- `S03` `M` `src/cadrumo/application/live/notification_document_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/notification_document_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/notifications_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/notifications_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/sede_view_operation.py`
+- `S03` `M` `src/cadrumo/application/live/verify_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/verify_read_operation.py`
+- `S03` `M` `src/cadrumo/application/m232_related_party/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/aggregate_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/amendment_context_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/calculation_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/calculation_report_verification_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/credit_resolution_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/declarations_list_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/dependency_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/edit_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/export_archive_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/export_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_record_import_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_record_list_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_record_view_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_selection_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/history_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/history_timeline_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/invoice_withholding_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/iva_wallet_balance_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/iva_wallet_mutation.py`
+- `S03` `M` `src/cadrumo/application/modelo/lifecycle_history_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/local_observation_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m036_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m145_communication_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m303_attestation_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m360_solicitud_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/maritime_preview_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/metadata_read_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/modelo_spreadsheet_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/operation_definitions.py`
+- `S03` `M` `src/cadrumo/application/modelo/projection_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/query_read_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/quickfile_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_export_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_import_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_list_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_pull_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/revision_inventory_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/revision_selection_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/revision_snapshot_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/taxation_comparison_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/tests/test_lifecycle_operation_conformance.py`
+- `S03` `M` `src/cadrumo/application/modelo/typed_query_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/verification_report_read_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/wizard_attempt_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/wizard_context_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/work_create_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/work_inventory_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/work_review_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/workbench_operations.py`
+- `S03` `M` `src/cadrumo/application/operation_history/list_operation.py`
+- `S03` `M` `src/cadrumo/application/operations/operation_definition.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_operation_definition.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_public_contracts.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_refusal_evidence.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_registry.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_subject_reference.py`
+- `S03` `M` `src/cadrumo/application/overview/pipeline_operation.py`
+- `S03` `M` `src/cadrumo/application/overview/read_operation.py`
+- `S03` `M` `src/cadrumo/application/prevision_social_contribution/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/prorrata_register/registered_operations.py`
+- `S03` `M` `src/cadrumo/application/retencion_soportada_absence/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/retencion_soportada_certificado/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/review/read_registration.py`
+- `S03` `M` `src/cadrumo/application/search/declarations_search_operation.py`
+- `S03` `M` `src/cadrumo/application/search/ledger_search_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/archive_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/automation_operations.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_certificate_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_file_import_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_prepare_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_preview_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/google_configuration_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/history_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/imputation_election_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/operations.py`
+- `S03` `M` `src/cadrumo/application/user_profile/record_group_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/recovery_revoke_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/recovery_status_operation.py`
+- `S03` `M` `src/cadrumo/application/workbench_generation_operation.py`
+- `S03` `M` `src/cadrumo/application/workflow/resume_operation.py`
+- `S03` `M` `src/cadrumo/application/workflow/run_read_operation.py`
+- `S03` `M` `src/cadrumo/entrypoints/tests/test_reader_consumer_gating.py`
+- `S03` `M` `src/cadrumo_runtime/adapters/tests/test_operation_process_scope.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_model_run_authority.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_operation_admitting_frontend_release.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_operation_scope_resolution.py`
+- `S03` `verify:` `operation policy row mapping before/after the declaration, 351 operations, identical (Sede view desktop_persons_act)` -> `pass`
+- `S03` `verify:` `pytest src/cadrumo/application/operations, adapters/persistence/operations, dev/operation_contract_manifest, every touched test file, policy table, Sede view, MCP surfaces and discovery` -> `pass`
+- `S03` `verify:` `pytest test_person_act_frontend_matrix, test_view_stream_relay, test_operation_scope_resolution (62)` -> `pass`
+- `S03` `verify:` `planted fixtures: undeclared definition refused at construction and given no row; person's act declared open found by the guard; default declaration mutation fails the construction test` -> `pass`
+- `S03` `verify:` `dev.quality.types --full exit 0, 7 advisory diagnostics, none in touched files` -> `pass`
+- `S03` `verify:` `lint-imports 31 kept; ruff check and format; operation contract manifest --check unchanged` -> `pass`
+- `S03` `M` `dev/operation_contract_manifest/tests/test_operation_frontend_parity.py`
+- `S03` `verify:` `pytest dev/operation_contract_manifest/tests/test_operation_frontend_parity.py (360)` -> `pass`
+- `S03` `verify:` `mutations: desktop act admitted to a local client fails the matrix test; a frontend-dependent refusal fails the parity test` -> `pass`
+- `S03` `verify:` `ruff check, ruff format, ty on the file` -> `pass`
+- `S86` `M` `dev/mcp_eval/door_ladder/__main__.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/command.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/agent_probe.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/harness.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/native_custody.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/planted_defect.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/tree_judgement.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_gate.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_provisioning.py`
+- `S86` `M` `.vault/plan/2026-12-08-external-agent-mcp-plan.md`
+- `S86` `verify:` `pytest dev/mcp_eval/tests/test_door_ladder_*.py (53 passed, 53 collected)` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check on dev/mcp_eval/door_ladder and the door-ladder tests` -> `pass`
+- `S86` `verify:` `lint-imports --config .importlinter (31 kept, 0 broken)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder (harness, R01-R20 not_reachable with parts named, none fail)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --expect-green nonexistent --expect-green K1 (exit 2, every repeated name gated)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package (source 2edae742d7, stale against the checkout) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (K1-K3 not_run package.stale, exit 1 as required)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package (source 923f70d03a, checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0)` -> `pass`
+- `S86` `verify:` `door-ladder[windows] inside.bundled-agent` -> `pass`
+- `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package (source 923f70d03a; K1 fail on the outside admission, planted copy removed)` -> `pass`
+- `S86` `verify:` `native credential listing after the package runs equals its capture before them (211 targets)` -> `pass`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_gate.py`
+- `S86` `verify:` `pytest dev/mcp_eval/tests -k door_ladder (59 passed)` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check (worktree and root venv) on the four files` -> `pass`
+- `S86` `verify:` `lint-imports --config .importlinter (31 kept, 0 broken)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package with read_package bound to a source differing only in cadrumo/.../automation_native_identity.py --expect-green inside.bundled-agent --expect-green legacy.stdio-key (K1-K3 not_run package.stale naming that module, exit 1 as required)` -> `pass`
+- `S86` `verify:` `the same with only native/manager/src/activation_probe.rs differing (package.stale naming it for manager and desktop, exit 1 as required)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package (source 923f70d03a; modules and native images and inputs match the checkout) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0)` -> `pass`
+- `S86` `verify:` `door-ladder[windows] inside.bundled-agent` -> `pass`
+- `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package (K1 fail on the outside admission; planted copy and run directory removed)` -> `pass`
+- `S86` `verify:` `native credential listing after the package runs equals its capture before them (211 targets)` -> `pass`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_profile_connections.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/native_commands/test_runtime_automation_list_native.py`
+- `S03` `verify:` `uv run --no-sync pytest test_profile_connections.py test_runtime_automation_list_native.py test_operation_frontend_parity.py test_operation_policy_table.py` -> `pass`
+- `S86` `A` `dev/mcp_eval/door_ladder/served_frames.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/parts.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/native_custody.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_platform_and_frames.py`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_provisioning.py`
+- `S86` `verify:` `pytest dev/mcp_eval/tests/test_door_ladder_*.py (74 passed)` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check dev/mcp_eval, lint-imports (31 kept)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder harness mode from snapshot 3d0141109c (exit 0; 20 not_reachable, 6 not_run, 0 fail)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package stage app from snapshot 3d0141109c (checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0; K1 pass, K3 pass)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package from snapshot 3d0141109c (exit 0; K1 fail on the outside admission; run directory removed)` -> `pass`
+- `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical (exit 0, 6 warnings, none in docs/technical)` -> `pass`
+- `S03` `M` `src/cadrumo/application/operations/contract_manifest.py`
+- `S03` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S03` `M` `src/cadrumo_mcp/mcp/operation_discovery.py`
+- `S03` `M` `src/cadrumo/entrypoints/tests/test_operation_contract_manifest.py`
+- `S03` `M` `src/cadrumo_mcp/mcp/tests/test_operation_search_tool.py`
+- `S03` `M` `dev/runtime_lifecycle/tests/test_mcp_attended_adapter.py`
+- `S03` `M` `dev/quality/metadata/import_load_targets.json`
+- `S03` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S03` `verify:` `pytest policy table, contract manifest, MCP tests, discovery and surfaces, agent key proposal, service descriptors, sede view, session acquire, worker inventory, frontend parity, screen-lock gate (919 passed; the one failure, a search double describing a secret act, corrected: 34 passed); attended adapter (5 passed)` -> `pass`
+- `S03` `verify:` `operation_id to is_persons_act dump over 351 registered operations before and after: the contract-form filter is equal for all 351 (18 acts); the id-only form now names all 18, adding 10 secret-taking acts that discovery already left out at their refused description` -> `pass`
+- `S03` `verify:` `python -m dev.quality.types --full (exit 0; no diagnostic in touched files)` -> `pass`
+- `S03` `verify:` `lint-imports 31 kept, 0 broken; just check-import-boundaries 0 hard findings, one load failure in dev.measure.encrypted_list_seek (sqlcipher3 not installed, environment), import load targets regenerated` -> `pass`
+- `S03` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S03` `verify:` `python -m dev.mcp_eval.door_ladder harness mode from snapshot 953f709f0b (exit 0; 20 not_reachable, 6 not_run, 0 fail)` -> `pass`
+- `S03` `verify:` `python -m dev.mcp_eval.door_ladder --package stage app from snapshot 953f709f0b (checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0; K1 pass, K3 pass)` -> `pass`
+- `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical after the article 174 correction (exit 0, 6 warnings, none in docs/technical)` -> `pass`
+- `S20` `A` `src/cadrumo_mcp/mcp/http_door.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/main.py`
+- `S20` `A` `src/cadrumo_mcp/mcp/tests/test_http_door_bind.py`
+- `S20` `A` `src/cadrumo_mcp/mcp/tests/test_http_door_entry.py`
+- `S20` `verify:` `pytest test_http_door_bind.py test_http_door_entry.py test_installed_stdio.py -p no:cacheprovider -n0 -m integration (25 passed, exit 0)` -> `pass`
+- `S20` `verify:` `ruff check and ruff format --check src/cadrumo_mcp/mcp (exit 0)` -> `pass`
+- `S20` `verify:` `lint-imports --config .importlinter --no-cache (31 kept, 0 broken, exit 0)` -> `pass`
+- `S20` `verify:` `dev.quality.types (0 diagnostics in touched files; 4 in other lanes' uncommitted runtime tests)` -> `pass`
+- `S20` `verify:` `door_ladder harness mode from snapshot e625a4d647 (exit 0; 20 not_reachable, 6 not_run, 0 fail; door.http-serving now present)` -> `pass`
+- `S12` `A` `src/cadrumo/application/user_profile/api_key_store_port.py`
+- `S12` `A` `src/cadrumo/adapters/persistence/storage/custody/api_key_form.py`
+- `S12` `A` `src/cadrumo/adapters/persistence/storage/custody/api_key_store.py`
+- `S12` `A` `src/cadrumo/adapters/persistence/storage/custody/tests/test_api_key_store.py`
+- `S12` `M` `src/cadrumo/adapters/persistence/storage/custody/paths.py`
+- `S12` `M` `src/cadrumo/core/storage_taxonomy.py`
+- `S12` `M` `src/cadrumo/core/storage_taxonomy_locations.py`
+- `S12` `M` `src/cadrumo/core/errors/registry/application_profile.py`
+- `S12` `M` `src/cadrumo/core/errors/tests/declared_code_history.txt`
+- `S12` `verify:` `pytest -m os_keychain -n0 test_api_key_store.py (real Credential Manager; 12 passed, Linux secret service and macOS keychain cases not run on this system)` -> `pass`
+- `S12` `verify:` `Credential Manager listing of cadrumo targets before and after the run identical` -> `pass`
+- `S12` `verify:` `ruff check, ruff format --check, ty, gate ty, pyrefly, basedpyright on touched files` -> `pass`
+- `S12` `verify:` `lint-imports (31 kept)` -> `pass`
+- `S12` `verify:` `error registry, retired codes, storage taxonomy and path agreement gates (59 passed)` -> `pass`
+- `S12` `verify:` `dev.quality.year_literals` -> `pass`
+- `S05` `M` `src/cadrumo_runtime/host/desktop_holder_identity.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connection_services.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connection_sessions.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S05` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S05` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S05` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S05` `M` `src/cadrumo_runtime/host/tests/test_desktop_window_holder.py`
+- `S05` `M` `src/cadrumo_runtime/host/tests/test_desktop_window_holder_macos.py`
+- `S05` `A` `src/cadrumo_runtime/host/tests/test_application_attach.py`
+- `S05` `A` `src/cadrumo_runtime/host/tests/application_attach_peer.py`
+- `S05` `verify:` `pytest -n0 test_application_attach (9, real runtime, Windows) + desktop window/ancestry/server/refusal-logging/hold-report tests: 33 passed, 4 skipped (macOS-only)` -> `pass`
+- `S05` `verify:` `planted defect: hold child granted DESKTOP_APPLICATION fails the hold-child test` -> `pass`
+- `S05` `verify:` `ruff check + ruff format --check on touched files` -> `pass`
+- `S05` `verify:` `python -m dev.quality.types` -> `pass`
+- `S05` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S39` `M` `pyproject.toml`
+- `S39` `M` `native/package-layout.json`
+- `S39` `M` `native/application-environment.toml`
+- `S39` `M` `native/cmake/platforms/Windows.cmake`
+- `S39` `M` `native/cmake/platforms/Posix.cmake`
+- `S39` `M` `native/CONTRACT.md`
+- `S39` `M` `dev/packaging/native/service_descriptors.py`
+- `S39` `M` `dev/packaging/tests/test_native_service_descriptors.py`
+- `S39` `M` `dev/packaging/native/tests/test_build_identity_projection.py`
+- `S39` `M` `dev/runtime_lifecycle/tests/test_console_script_imports.py`
+- `S39` `verify:` `pytest descriptor, application environment, build identity, console script tests` -> `pass`
+- `S39` `verify:` `ruff check and format on touched python` -> `pass`
+- `S39` `verify:` `ty check on touched python` -> `pass`
+- `S06` `A` `src/cadrumo_runtime/host/door_admission.py`
+- `S06` `A` `src/cadrumo_client/transport/door_admission.py`
+- `S06` `M` `src/cadrumo_runtime/application/development_root.py`
+- `S06` `M` `src/cadrumo_runtime/host/desktop_holder_identity.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connection_services.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connection_sessions.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S06` `M` `src/cadrumo_runtime/host/session_events.py`
+- `S06` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S06` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S06` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S06` `M` `src/cadrumo_runtime/host/tests/test_application_attach.py`
+- `S06` `M` `src/cadrumo_runtime/host/tests/application_attach_peer.py`
+- `S06` `verify:` `pytest -n0 test_application_attach, test_desktop_window_holder, adapters test_server, test_door_access, application tests: 218 passed before the unserved-frame table was narrowed, then test_server 11 passed` -> `pass`
+- `S06` `verify:` `planted defects: reusable ticket, attach close without revocation, door descriptor in the generic service paths each fail their test` -> `pass`
+- `S06` `verify:` `ruff check + ruff format --check on touched files` -> `pass`
+- `S06` `verify:` `python -m dev.quality.types` -> `pass`
+- `S06` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S15` `A` `src/cadrumo/application/operations/secret_reply.py`
+- `S15` `A` `src/cadrumo/application/user_profile/api_key_administration.py`
+- `S15` `A` `src/cadrumo/application/operations/tests/test_secret_reply.py`
+- `S15` `A` `src/cadrumo/application/user_profile/tests/test_api_key_administration.py`
+- `S15` `M` `src/cadrumo/adapters/persistence/storage/custody/tests/test_api_key_store.py`
+- `S15` `M` `src/cadrumo/entrypoints/operation_composition.py`
+- `S15` `M` `src/cadrumo/entrypoints/operation_composition_general.py`
+- `S15` `M` `src/cadrumo/entrypoints/operation_composition_inputs.py`
+- `S15` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S15` `M` `src/cadrumo_client/contracts/operation_access.py`
+- `S15` `M` `src/cadrumo_runtime/contracts/profile_worker.py`
+- `S15` `M` `src/cadrumo_runtime/adapters/profile_worker_transport.py`
+- `S15` `M` `src/cadrumo_runtime/adapters/profile_worker_operation_client.py`
+- `S15` `M` `src/cadrumo_runtime/host/operation_authority.py`
+- `S15` `M` `src/cadrumo_runtime/host/operation_host.py`
+- `S15` `M` `src/cadrumo_runtime/host/operation_projection.py`
+- `S15` `M` `src/cadrumo_runtime/host/profile_connection_operations.py`
+- `S15` `M` `src/cadrumo_runtime/host/worker_operation_requests.py`
+- `S15` `M` `src/cadrumo_runtime/host/tests/test_projection_pages.py`
+- `S15` `M` `dev/quality/metadata/import_load_targets.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo_client.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo_mcp.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo_runtime.json`
+- `S15` `verify:` `pytest -m 'os_keychain or unit' -n0 test_api_key_store.py test_api_key_administration.py test_secret_reply.py (16 passed; Linux and macOS store cases not run on this system)` -> `pass`
+- `S15` `verify:` `pytest runtime operation host, profile worker, projection pages, worker transport and cadrumo_mcp suites (490 passed after the projection-pages seam fix)` -> `pass`
+- `S15` `verify:` `pytest contract manifest and operations suites` -> `pass`
+- `S15` `verify:` `dev.operation_contract_manifest.generate --check` -> `pass`
+- `S15` `verify:` `dev.quality.types --full (no type diagnostics)` -> `pass`
+- `S15` `verify:` `ruff check, ruff format --check, venv ty and gate ty on touched files; lint-imports 31 kept` -> `pass`
+- `S07` `A` `src/cadrumo_runtime/application/door_switch.py`
+- `S07` `A` `src/cadrumo_runtime/application/tests/test_door_switch.py`
+- `S07` `A` `src/cadrumo/application/user_profile/door_switch_administration.py`
+- `S07` `A` `dev/packaging/tests/test_native_door_port.py`
+- `S07` `M` `native/application-environment.toml`
+- `S07` `M` `dev/packaging/native/environment_components.py`
+- `S07` `M` `src/cadrumo_client/contracts/service_access.py`
+- `S07` `M` `src/cadrumo_client/contracts/profile_access.py`
+- `S07` `M` `src/cadrumo_client/contracts/session_events.py`
+- `S07` `M` `src/cadrumo_client/transport/door_admission.py`
+- `S07` `M` `src/cadrumo/core/storage_taxonomy.py`
+- `S07` `M` `src/cadrumo/core/storage_taxonomy_locations.py`
+- `S07` `M` `src/cadrumo/core/errors/registry/application_profile.py`
+- `S07` `M` `src/cadrumo/core/errors/tests/declared_code_history.txt`
+- `S07` `M` `src/cadrumo/locales/en/errors.yml`
+- `S07` `M` `src/cadrumo/locales/es/errors.yml`
+- `S07` `M` `src/cadrumo/locales/ca/errors.yml`
+- `S07` `M` `src/cadrumo/locales/hu/errors.yml`
+- `S07` `M` `src/cadrumo/entrypoints/operation_composition.py`
+- `S07` `M` `src/cadrumo/entrypoints/operation_composition_general.py`
+- `S07` `M` `src/cadrumo/entrypoints/operation_composition_inputs.py`
+- `S07` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S07` `M` `src/cadrumo_runtime/host/door_admission.py`
+- `S07` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S07` `M` `src/cadrumo_runtime/host/operation_host.py`
+- `S07` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S07` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S07` `M` `src/cadrumo_runtime/host/tests/application_attach_peer.py`
+- `S07` `M` `src/cadrumo_runtime/host/tests/test_application_attach.py`
+- `S07` `M` `dev/quality/metadata/import_load_targets.json`
+- `S07` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S07` `M` `dev/quality/metadata/import_load_targets.cadrumo_runtime.json`
+- `S07` `verify:` `pytest -n0 test_door_switch + test_application_attach door/switch tests: 8 passed` -> `pass`
+- `S07` `verify:` `pytest packaging door port, local AI address, application environment: 71 passed` -> `pass`
+- `S07` `verify:` `pytest errors, taxonomy, contracts, operations, server: 1660 passed, 1 failed in another lane's uncommitted key verification work, not in this commit` -> `pass`
+- `S07` `verify:` `operation_contract_manifest.generate --check` -> `pass`
+- `S07` `verify:` `ruff check + ruff format --check on touched files and on the staged versions of shared files` -> `pass`
+- `S07` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S20` `M` `src/cadrumo_mcp/mcp/http_door.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/runtime_admission.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/tests/test_http_door_entry.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/tests/test_http_door_bind.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/harness.py`
+- `S20` `A` `dev/mcp_eval/tests/test_door_ladder_starter.py`
+- `S20` `M` `dev/mcp_eval/tests/test_door_ladder_provisioning.py`
+- `S20` `verify:` `pytest -m '' door entry+bind+installed stdio+door ladder tests+real-runtime starter (93 passed)` -> `pass`
+- `S20` `verify:` `ruff check and format` -> `pass`
+- `S20` `verify:` `lint-imports (31 kept)` -> `pass`
+- `S20` `verify:` `dev.quality.types touched files (0 diagnostics)` -> `pass`
+- `S20` `M` `dev/mcp_eval/tests/test_door_ladder_starter.py`
+- `S20` `verify:` `pytest -m '' door bind+entry+ladder provisioning+real-runtime starter with the pushed switch (26 passed)` -> `pass`
+- `S20` `verify:` `ruff check and format` -> `pass`
+- `S20` `verify:` `lint-imports (31 kept)` -> `pass`
+- `S20` `verify:` `ty on touched files` -> `pass`
+- `S18` `A` `src/cadrumo/application/user_profile/agent_client_configurations.py`
+- `S18` `A` `src/cadrumo/application/user_profile/tests/test_agent_client_configurations.py`
+- `S18` `M` `src/cadrumo/application/user_profile/api_key_administration.py`
+- `S18` `M` `src/cadrumo/adapters/persistence/storage/custody/tests/test_api_key_store.py`
+- `S18` `M` `src/cadrumo/entrypoints/operation_composition_general.py`
+- `S18` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S18` `M` `dev/quality/metadata/import_load_targets.json`
+- `S18` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S18` `verify:` `pytest -n0 test_agent_client_configurations, test_api_key_store, test_api_key_administration: 19 passed, 2 platform skips` -> `pass`
+- `S18` `verify:` `ruff check + ruff format --check + ty check on touched files` -> `pass`
+- `S18` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S18` `verify:` `operation_contract_manifest.generate --check` -> `pass`
+- `S09` `A` `src/cadrumo_runtime/host/door_key_sessions.py`
+- `S09` `A` `src/cadrumo_runtime/host/key_sessions.py`
+- `S09` `A` `src/cadrumo_runtime/host/tests/test_key_sessions.py`
+- `S09` `M` `src/cadrumo/application/user_profile/access_contracts.py`
+- `S09` `M` `src/cadrumo_client/contracts/session_policy.py`
+- `S09` `M` `src/cadrumo_client/transport/door_admission.py`
+- `S09` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S09` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S09` `M` `src/cadrumo_runtime/application/session_authority_admission.py`
+- `S09` `M` `src/cadrumo_runtime/application/session_authority_core.py`
+- `S09` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S09` `M` `src/cadrumo_runtime/host/door_admission.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_connection.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_host.py`
+- `S09` `M` `dev/quality/metadata/import_load_targets.json`
+- `S09` `M` `dev/quality/metadata/import_load_targets.cadrumo_runtime.json`
+- `S09` `verify:` `pytest -m '' key sessions, runtime application, client contracts, server, application attach, profile worker operations, operation authority release, user_profile suites (2328 passed)` -> `pass`
+- `S09` `verify:` `dev.quality.types --full exit 0; its one advisory diagnostic is in api_key_administration.py from the configurations commit, not this Step` -> `pass`
+- `S09` `verify:` `ruff check, ruff format, venv ty and gate ty on touched files; lint-imports 31 kept` -> `pass`
+- `S15` `M` `src/cadrumo/application/operations/access_facts.py`
+- `S15` `verify:` `pytest -m '' access-facts coverage, access facts, surface facts (9 passed)` -> `pass`
+- `S15` `verify:` `operation_contract_manifest --check` -> `pass`
+- `S20` `A` `dev/mcp_eval/door_ladder/desktop_acts.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/probe.py`
+- `S20` `verify:` `door ladder provisioning, evaluation, frames and starter tests` -> `pass`
+- `S20` `verify:` `harness ladder R01-R03 and R17` -> `pass`
+- `S35` `M` `native/application/src/runtime_client/framing.rs`
+- `S35` `M` `native/application/src/runtime_client/connection.rs`
+- `S35` `M` `native/application/src/runtime_client/tests/connection.rs`
+- `S35` `M` `native/application/src/runtime_client/tests/framing.rs`
+- `S35` `M` `native/application/src/person_operations/relay.rs`
+- `S35` `M` `native/application/src/person_operations/tests.rs`
+- `S35` `M` `native/desktop/src-tauri/src/agent/person.rs`
+- `S35` `M` `native/desktop/src-tauri/src/agent/person/native.rs`
+- `S35` `M` `native/desktop/src-tauri/src/shell/agent_access/mod.rs`
+- `S35` `M` `native/desktop/src-tauri/src/shell/agent_access/wire.rs`
+- `S35` `A` `native/desktop/src-tauri/src/shell/agent_access/window_schema.rs`
+- `S35` `A` `native/desktop/src-tauri/src/shell/agent_access/agent_access.schema.json`
+- `S35` `M` `native/desktop/src-tauri/src/shell/user_profile.rs`
+- `S35` `D` `native/desktop/src-tauri/src/shell/user_profile/automation.rs`
+- `S35` `M` `native/desktop/src-tauri/src/shell/sign_in/mod.rs`
+- `S35` `M` `native/desktop/frontend/scripts/host_contract.py`
+- `S35` `M` `native/desktop/frontend/src/ipc/contract.ts`
+- `S35` `M` `native/desktop/frontend/src/shell/tauriHost.ts`
+- `S35` `A` `native/desktop/frontend/src/shell/agentAccessContract.ts`
+- `S35` `verify:` `cargo test application runtime_client and person_operations` -> `pass`
+- `S35` `verify:` `desktop-host-unit-test 1176` -> `pass`
+- `S35` `verify:` `desktop-host-unit-clippy` -> `pass`
+- `S35` `verify:` `ctest desktop.fmt application.fmt application.clippy` -> `pass`
+- `S35` `verify:` `host-contract --module agent-access --check` -> `pass`
+- `S35` `verify:` `tsc --noEmit` -> `pass`
+- `S33` `R` `native/desktop/src-tauri/src/agent/runner.rs` -> `native/desktop/src-tauri/src/supervised.rs`
+- `S33` `A` `native/desktop/src-tauri/src/external_agents.rs`
+- `S33` `A` `native/application/src/runtime_client/door.rs`
+- `S33` `M` `native/application/src/runtime_client.rs`
+- `S33` `M` `native/application/src/process/status.rs`
+- `S33` `M` `native/desktop/src-tauri/src/app.rs`
+- `S33` `M` `native/desktop/src-tauri/src/main.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/mod.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/person.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/supervisor.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/supervisor/tests/live.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/scripted.rs`
+- `S33` `M` `native/desktop/src-tauri/src/terminal/tests.rs`
+- `S33` `M` `native/desktop/src-tauri/src/logs/severity.rs`
+- `S33` `verify:` `desktop-host-unit-test external_agents (3 tests)` -> `pass`
+- `S33` `verify:` `desktop-host-unit-test supervised (5 tests)` -> `pass`
+- `S33` `verify:` `desktop-host-unit-test agent::supervisor (44 tests)` -> `pass`
+- `S33` `verify:` `cargo test application runtime_client::door (2 tests)` -> `pass`
+- `S33` `verify:` `rustfmt --check on touched files` -> `pass`
+- `S33` `verify:` `application.clippy` -> `pass`
+- `S33` `verify:` `desktop.clippy` -> `fail`
+- `S20` `M` `dev/mcp_eval/door_ladder/parts.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/product_facts.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/served_frames.py`
+- `S20` `M` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
+- `S20` `verify:` `door ladder evaluation, gate, frames, provisioning and starter tests` -> `pass`
+- `S20` `verify:` `harness ladder R01-R04 R07-R09 R17 R19` -> `pass`
+- `S33` `M` `native/application/src/runtime_client/door.rs`
+- `S33` `M` `native/desktop/src-tauri/src/external_agents.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/agent_access/mod.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/agent_access/window_schema.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/agent_access/agent_access.schema.json`
+- `S33` `M` `native/desktop/frontend/scripts/host_contract.py`
+- `S33` `M` `native/desktop/frontend/src/shell/agentAccessContract.ts`
+- `S33` `verify:` `desktop-host-unit-test agent_access (12 tests)` -> `pass`
+- `S33` `verify:` `desktop-host-unit-test external_agents (3 tests)` -> `pass`
+- `S33` `verify:` `cargo test application runtime_client::door (3 tests)` -> `pass`
+- `S33` `verify:` `ctest desktop.fmt desktop.clippy application.fmt application.clippy` -> `pass`
+- `S33` `verify:` `host-contract.mjs --module agent-access --check` -> `pass`
+- `S33` `verify:` `ruff check and format on host_contract.py` -> `pass`
+- `S44` `M` `dev/locales/desktop_interface_keys.py`
+- `S44` `M` `dev/locales/tests/test_audit.py`
+- `S44` `M` `native/desktop/frontend/package.json`
+- `S44` `M` `native/desktop/frontend/src/components/AgentColumn.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/AgentPane.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/Settings.stories.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/WindowOverlays.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/agent/AgentSettingsDestination.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/agent/AgentSettingsPanel.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/settings/AgentAccess.stories.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/settings/AgentAccess.tsx`
+- `S44` `M` `native/desktop/frontend/src/dev/SettingsStage.tsx`
+- `S44` `M` `native/desktop/frontend/src/dev/agentAccessFixture.ts`
+- `S44` `M` `native/desktop/frontend/src/dev/scenarioHost.ts`
+- `S44` `M` `native/desktop/frontend/src/dev/userProfileFixture.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/agentAccess.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/host.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/settingsNavigation.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/settingsSearch.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/tauriHost.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/agent-access.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/agent-settings-sections.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/provider-settings-first-draw.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/providers.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/unified-settings-agent.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/unified-settings-native.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/unified-settings.spec.ts`
+- `S44` `M` `native/desktop/tests/ux/provider-sign-in.test.mjs`
+- `S44` `M` `src/cadrumo/locales/ca/common.yml`
+- `S44` `M` `src/cadrumo/locales/en/common.yml`
+- `S44` `M` `src/cadrumo/locales/es/common.yml`
+- `S44` `M` `src/cadrumo/locales/hu/common.yml`
+- `S44` `verify:` `tsc --noEmit` -> `pass`
+- `S44` `verify:` `eslint touched files` -> `pass`
+- `S44` `verify:` `host-contract agent-access --check` -> `pass`
+- `S44` `verify:` `playwright settings scenario specs` -> `pass`
+- `S44` `verify:` `dev.locales desktop chrome and navigation tests` -> `pass`
+- `S44` `verify:` `dev.locales test_audit production audit` -> `fail`
+- `S44` `verify:` `pytest dev/locales/tests/test_audit.py` -> `pass`
+- `S44` `verify:` `playwright agent-access spec` -> `pass`
+- `S44` `verify:` `tsc --noEmit` -> `pass`
+- `S28` `M` `src/cadrumo/application/operations/contract_manifest.py`
+- `S28` `M` `src/cadrumo/application/operations/person_acts.py`
+- `S28` `M` `src/cadrumo/application/operations/registry.py`
+- `S28` `M` `src/cadrumo/application/user_profile/access_policy.py`
+- `S28` `M` `src/cadrumo/application/user_profile/access_projections.py`
+- `S28` `M` `src/cadrumo/entrypoints/tests/test_operation_policy_table.py`
+- `S28` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S28` `M` `src/cadrumo_runtime/application/session_authority_access.py`
+- `S28` `M` `src/cadrumo_runtime/host/operation_authority.py`
+- `S28` `M` `src/cadrumo_runtime/host/operation_host.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_connection_operations.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_connection_sessions.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_host.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_scope.py`
+- `S28` `A` `src/cadrumo_runtime/host/tests/test_key_scope_resolution.py`
+- `S28` `A` `dev/mcp_eval/tests/test_door_bearer.py`
+- `S28` `M` `src/cadrumo_client/transport/frontend_client.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/http_door.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/admitted_operations.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/runtime_adapter.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/runtime_admission.py`
+- `S28` `A` `src/cadrumo_mcp/mcp/tests/test_door_bearer_form.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/tests/test_http_door_bind.py`
+- `S28` `verify:` `pytest -m '' door bearer e2e, key scope resolution, policy table, door form/bind, scope algebra (72)` -> `pass`
+- `S28` `verify:` `pytest -m '' user_profile, operations, cadrumo_runtime host/application/adapters, cadrumo_mcp tests: 20 failures + 1 error remain, none in access scope, status or door code` -> `fail`
+- `S28` `verify:` `dev.quality.types --full` -> `pass`
+- `S28` `verify:` `lint-imports` -> `pass`
+- `S28` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S20` `A` `dev/mcp_eval/door_ladder/door_reads.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/desktop_acts.py`
+- `S20` `verify:` `door ladder focused tests 70 passed` -> `pass`
+- `S20` `verify:` `ruff, ty, lint-imports` -> `pass`
+- `S07` `M` `src/cadrumo_runtime/application/door_switch.py`
+- `S07` `M` `src/cadrumo_runtime/application/tests/test_door_switch.py`
+- `S07` `M` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S07` `M` `dev/packaging/tests/test_native_door_port.py`
+- `S07` `M` `native/desktop/frontend/src/dev/agentAccessFixture.ts`
+- `S07` `M` `native/desktop/frontend/src/components/settings/AgentAccess.stories.tsx`
+- `S07` `verify:` `pytest door switch focused` -> `pass`
+- `S07` `verify:` `operation contract manifest --check` -> `pass`
+- `S07` `verify:` `host-contract agent-access --check` -> `pass`
+- `S28` `M` `src/cadrumo_mcp/mcp/tests/test_describe_payload_vocabulary.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/tests/test_execute_request_faults.py`
+- `S28` `M` `dev/mcp_eval/tests/test_door_bearer.py`
+- `S28` `M` `dev/mcp_eval/door_ladder/door_reads.py`
+- `S28` `M` `dev/mcp_eval/door_ladder/probe.py`
+- `S28` `verify:` `pytest dev/mcp_eval/tests/test_door_bearer.py` -> `pass`
+- `S28` `verify:` `pytest src/cadrumo_mcp/mcp/tests` -> `pass`
+- `S44` `verify:` `node scripts/typecheck.mjs` -> `pass`
+- `S44` `verify:` `eslint` -> `pass`
+- `S44` `verify:` `prettier --check` -> `pass`
+- `S44` `verify:` `host-contract.mjs --module agent-access --check` -> `pass`
+- `S44` `verify:` `playwright scenarios agent-access.spec.ts (4)` -> `pass`
+- `S44` `verify:` `pytest dev/locales/tests` -> `pass`
+- `S35` `M` `native/application/src/person_operations/lifecycle.rs`
+- `S35` `A` `native/application/tests/data/api-key-secret-reply-vectors.json`
+- `S35` `A` `src/cadrumo/application/user_profile/tests/api_key_secret_reply_vector_source.py`
+- `S35` `A` `src/cadrumo/application/user_profile/tests/test_api_key_secret_reply_vectors.py`
+- `S35` `verify:` `cargo test application person_operations 46, vector test fails without the fix` -> `pass`
+- `S35` `verify:` `desktop host tests agent_access 13 and agent::person 44 in a private target` -> `pass`
+- `S35` `verify:` `desktop clippy all-targets and application clippy platform` -> `pass`
+- `S35` `verify:` `pytest secret reply vectors, ruff, ty` -> `pass`
+- `S35` `M` `src/cadrumo/application/user_profile/tests/api_key_secret_reply_vector_source.py`
+- `S35` `verify:` `lint-imports 31 kept 0 broken` -> `pass`
+- `S35` `verify:` `vector source --check fresh and pytest vectors 2` -> `pass`
+- `S98` `M` `native/desktop/tests/packaged/host.mjs`
+- `S98` `A` `native/desktop/tests/packaged/compiled-features.test.mjs`
+- `S98` `M` `native/desktop/tests/packaged-harness.test.mjs`
+- `S98` `verify:` `node --test native/desktop/tests/packaged/compiled-features.test.mjs` -> `pass`
+- `S98` `verify:` `packaged_probe` -> `pass`
+
+## Notes
+
+- `S88` Locale tests: 9 failures, none on keys or code this Step touches; style and format failures are in untouched ledger and modelo files; the import gate's one load failure is `dev.measure.encrypted_list_seek` missing sqlcipher3. All pre-existing.
+- `S88` 29 CLI and runtime tests fail identically on the unchanged HEAD tree; pre-existing, not caused by this Step.
+- `S88` Linux-only and macOS-only native tests were not run on this Windows host.
+- `S88` Discovery ran without semantic search; vaultspec-rag was unavailable.
+- `S89` Type harness: 9 diagnostics, all in files this Step does not touch `(dev/mcp_eval/door_ladder,` dev/registry tests, dev/measure, state projection test, ledger list operation); none in a touched file.
+- `S89` No generated contract type or contract manifest carried the token, so nothing was regenerated.
+- `S89` The supervisor's single input, sign-in presence, is proven through the real runtime in Python across a delivered Windows lock and unlock notification (presence stays PRESENT, sessions live), sign-out, logout (reason `OS_SESSION_UNAVAILABLE,` kind revoked) and the profile lock-down (reason and kind `profile_locked);` the supervisor's response to that input is proven through real launcher processes in Rust (present read after read keeps the tree; leaving present stops it). The end-to-end case spanning a packaged runtime, the real agent service and a real system lock is S60's, run against a package.
+- `S89` Corrections of S88 folded in: installation door docstring says an active login; macOS session wording names unattended eligibility only; the logout leg now asserts the delivered retirement reason and an unknown observation delivers nothing.
+- `S89` The 16 agent service tests that need `CADRUMO_DEV_AGENT_CHECKOUT` or `CADRUMO_DEV_AGENT_HOSTED_ROOT` fail without them; environmental, not caused by this Step.
+- `S89` Linux-only and macOS-only tests were not run on this Windows host. Discovery ran without semantic search; vaultspec-rag was unavailable.
+- `S88` Test disposition, deleted: `src/cadrumo_runtime/adapters/tests/test_macos_console.py` (18 tests), `src/cadrumo_runtime/adapters/tests/test_linux_gnome_lock.py` (10), `dev/packaging/tests/test_linux_gnome_installation.py` (7), `dev/packaging/tests/test_gnome_login_observer.py` (5), `test_wheel_content_boundary::test_wheel_ships_exact_local_runtime_assets,` `test_macos_login::test_active_session_propagates_console_lock_state` and `::test_inactive_session_never_observes_console,` `test_installation_door::test_a_verified_login_with_no_lock_surface_is_admitted;` each tested only a removed lock observer or lock input.
+- `S88` Test disposition, rewritten from lock to logout: `src/cadrumo_runtime/host/tests/test_receipt_login.py,` `test_worker_loss_receipt.py,` `test_connection_cues.py,` `test_installation_door.py,` `test_installation_runtime.py,` `test_lifecycle_notices.py,` `test_login_observation.py,` `test_lifecycle_wake.py,` `test_sign_in_status.py;` `src/cadrumo_runtime/application/tests/test_session_authority_recovery.py;` `dev/docs/sequences/tests/test_runner.py;` `src/cadrumo_runtime/adapters/tests/test_linux_login.py,` `test_macos_login.py,` `test_windows_login.py,` `test_windows_login_inventory.py,` `test_windows_login_inventory_native.py.`
+- `S88` Test disposition, inverted to assert a lock changes nothing: `src/cadrumo/application/user_profile/tests/test_access_policy.py,` `test_access_refusal_door.py;` `src/cadrumo_runtime/application/tests/test_session_authority.py;` `src/cadrumo_runtime/adapters/tests/test_windows_session_notifications.py.` Every other test file in the commit only dropped the lock argument from a fixture or constructor.
+- `S88` Pre-existing failures and why each is unrelated: 9 to 10 locale test failures concern desktop settings, justificante import, invoice and ledger keys, modelo reconciliation field keys and casilla translation, none a key this Step removed, and parity shows no missing or extra lock key; check-style and check-format failures are in untouched ledger and modelo files; the import gate's one load failure is `dev.measure.encrypted_list_seek` missing sqlcipher3, a module newer than the previous metadata regeneration; `test_sign_in_status` setup failures come from the Windows capsule durability fence (MoveFileExW write-through, errno 5), vary between runs and pass on rerun; the 29 CLI and runtime failures fail identically on the unchanged parent tree.
+- `S90` The technical collection is English-only and has no index generator; catalogue, topic toctree, counts and manifest entry were edited directly.
+- `S91` Closed before S86: the goal ladder gate does not yet apply to this close.
+- `S91` `lock_state` is matched as a Python identifier only, the login context's field; the AEAT acquisition lock's diagnostic key `'lock_state'` is string data and stays.
+- `S91` The test surface is not scanned: runtime tests post the Windows lock codes to prove they are discarded.
+- `S90` S90 review follow-up: comments and docs only
+- `S91` Review F2: `lock_state` and lockState are now matched as whole names in any form; only `src/cadrumo/application/auth/acquisition_lock.py` may say `lock_state` (the AEAT acquisition lock's state key).
+- `S91` Review F3: the discard filter's allowance is read from the syntax tree: only the int constant definitions and one not-in test naming both distinct codes with no else or elif pass.
+- `S91` Review F1, known limit: the removed Windows reader took the lock from the WTSINFOEX session flags; the gate guards that only by the removed names, and the runtime behaviour tests own the property. Production code unchanged.
+- `S01` Files forced by the contract beyond the Step's four: refusal words, refusal recovery classification and its test, four errors catalogues through dev.locales set-batch, and a runtime dispatch guard with its test that keeps the door frames refused with `INVALID_FRAME` until later Steps serve them (the unions now parse them).
+- `S01` Pre-existing failures, not caused by this Step: 10 locale tests (justificante keys, ledger and invoice extras, desktop chrome, casilla orthography, finding facts), none on a key this Step added; `test_server::test_connection_identity_and_disconnect_are_independent` expects an AccessRefusal field set that lacks `holder_started_at` and `holder_releases_by;` check-import-boundaries hard findings in `dev/mcp_eval/door_ladder` probe.py and `product_facts.py` and stale dev import-load metadata.
+- `S01` Naming choices where the ADR leaves names open: PeerClass.DOOR; frames `application_attach,` `door_registration` `(process_id,` `process_born),` `door_connect` (credential registration|ticket), `door_ticket,` `key_verification` `(key_id,` optional `session_id);` replies `application_attached,` `door_registered,` `door_connected,` `door_ticket_issued` (announces a runtime-to-door secret frame), `key_verified;` DoorSwitch (on, bind, address, port 1024-65535 per c.21, revision); KeyState, ClockState, KeyStoreState; KeyVerificationOutcome with `door_answer;` AccessDecisionRecord with DoorGateFacts and ServiceTreeOrigin; ConsoleHelperAttribution `(package_path,` `image_digest);` `DOOR_ADMISSION_SECRET_VALIDITY` 30 s and `DOOR_ADMISSION_SECRET_BYTES` 32.
+- `S01` Discovery ran without semantic search; vaultspec-rag was unavailable. Linux-only and macOS-only tests were not run on this Windows host.
+- `S02` A key with no expiry cannot be expressed by `AccessAllowed.expires_at` or `KeyVerified.expires_at,` both required instants; the key-session policy returns its own KeySessionAllowed with `key_expires_at` None for such a key, and the wire field needs correcting before the runtime serves key verification.
+- `S02` The per-operation scope condition is the optional `requested_scope` argument; wiring it at private submission is left to the runtime Steps.
+- `S01` Correction (ADR c.11/c.14): `KeyVerified.expires_at` became `key_expires_at,` the key's own expiry, optional (None = key with no expiry), matching KeySessionAllowed; a key-admitted session has no lease. AccessAllowed unchanged: key sessions are decided as KeySessionAllowed, AccessAllowed serves only the existing lineage kinds.
+- `S04` Ladder gate does not apply: S86 open.
+- `S04` Full `src/cadrumo_runtime` run while another lane had host files mid-edit: 31 host native CLI tests failed (an environment input-source refusal and a load flake that passes alone), none reaching delegate or attend; dev.quality.types exit 1 only on `src/cadrumo/application/ledger/list_operation.py,` outside this Step.
+- `S02` Review F1/F2 fixed in be3115a88f: key custody compares `profile_id,` `installation_id,` `os_owner_id` and `dek_epoch,` not `custody_generation` (password change now in the change-nothing facts); NOW built without a filing-century year. Tests ran on a HEAD snapshot because another lane's uncommitted `peer_class` change to `access_contracts.py` and this test file is in the worktree; its two lines in the test file were left uncommitted.
+- `S01` Review correction: the earlier note 'none on a key this Step added' was wrong. The `clock_untrusted,` `door_switched_off` and `door_unavailable` texts name Cadrumo in prose and were missing from `_PROSE_KEYS` in `dev/locales/tests/test_audit.py;` they are now listed (3 each in es, en, ca; 2 in hu, whose `door_unavailable` declines the name as Cadrumót). The product-identity test no longer has a cause from this Step.
+- `S01` Review correction: the door-frame verify line overclaimed, since the runtime writes no refusal frame and the test only saw a RefusalError. The test now asserts the runtime's `runtime_connection_refused` diagnostic carries reason `invalid_frame` and `refusal_check` `door_frame_not_served.` The connection diagnostic merged `diagnostic_error_fields` after the refusal code, so the error chain's reason (the check name) overwrote the code; the explicit code and check now win, as the handler's comment says.
+- `S03` Path additions beyond the Step: `access_vocabulary.py` and `access_contracts.py` (scope mode, verified peer class), `profile_connection*.py` and `profile_host.py` (peer class set once at admission), `bootstrap_delete.py` (passes `LOCAL_CLIENT);` the listed tests only pass the now required peer class.
+- `S03` `test_door_access.py:` the PeerClass test now asserts the closed set door, `desktop_application,` service, `service_tree,` `local_client,` because the policy table decides on the verified peer class and needs those classes.
+- `S03` Pre-existing failures, reproduced at HEAD: `test_command_operation_join.py,` `test_sign_in_status.py` (custody durability fence), `test_worker_startup_import_graph.py` (763 modules at HEAD, encodings.cp1252). Custody suite fails only under parallel load.
+- `S03` Deferred: no key, switch, bind, port, clock or session act is registered yet, so the desktop-only row is empty; key-admitted sessions and runtime scope description read listed operations only, so an all-eligible scope fails closed there until it is resolved on those paths.
+- `S03` Ladder: every rung `not_reachable` or `not_run,` none failed; S86 open, so run without --expect-green.
+- `S03` S04 `test_session_scope_lease.py:148` must pass the required peer class; left to S04, which owns that uncommitted file.
+- `S03` Follow-up: the session scope lease test's host context passes `LOCAL_CLIENT,` the class of a connection with no verified evidence; no other construction lacked the required peer class.
+- `S03` Review F1: the Sede view takes the desktop-only row from `PERSON_DRIVEN_OPERATIONS,` so the table refuses a command-line person whatever frontend it names; the Sede resolver and `sede_view_session` keep their label checks as defence in depth. F3: planning vocabulary removed from `person_acts.py.`
+- `S86` Green set on Windows is K1 and K3, measured on the package of c33fbbd742. K1 sub-checks session-origin and origin-record are `not_reachable;` K2 is `not_reachable` on package.console-helper; R01-R20 are `not_reachable` with parts named, R21-R23 `not_run.` The planted defect fails K1 on the outside tool server's admission.
+- `S86` check-style exit 1, check-format exit 1, check-types exit 1 and check-import-boundaries exit 7 (0 hard findings, 31 of 31 contracts kept, operational failures only): every finding lies outside `dev/mcp_eval,` in concurrent uncommitted src edits.
+- `S86` config profile sessions is not a session leak: three back-to-back calls keep the total at 3, each listing its own session; the previous call's session is gone at the next read.
+- `S03` Review F2: every OperationDefinition now declares `person_act` (none, persons, `desktop_persons)` with no default, as do `build_single_phase_definition,` `build_live_operation_definition` and the auth and user-profile definition helpers; the policy row is read from that declaration alone and an operation taking an ephemeral secret cannot be declared none. The declaration stays off the public contract, so the manifest and its digests are unchanged: the native contract parser takes a closed key set.
+- `S03` S11, S14 and S15 must declare `desktop_persons` for the key, switch, bind, port, clock and session acts they register. No family marker identifies those acts, so the F2(a) guard for them becomes a review check of those Steps.
+- `S03` Pre-existing since accfb5887d, reproduced at 75f8f35f0b: `test_operation_frontend_parity.py's` two frontend-label parity tests fail. `test_command_operation_join.py's` 3 failures are as before. Not run: the whole runtime host suite, which was stopped for low memory; one matrix test hit `KDF_RESOURCE_LIMIT` under that pressure and passed when rerun alone.
+- `S03` Correction: the two frontend-label parity failures started at accfb5887d, so they were an S03 regression, not pre-existing. The tests now assert that no frontend named changes an answer: an ordinary operation is admitted from every frontend to both session kinds, and a person's act gets one answer per connection whatever frontend is named. The person's-act matrix is session kind by verified peer class, with the admitting peers written out in the test, plus a check that every act the public contract shows as the person's is non-open in the table.
+- `S86` Reopened after its review: the earlier 37-passed count was wrong (32 were collected), its verify lines used the wrong form, and its gate row gated K3 alone on a package that did not match the checkout. The green set on Windows is re-recorded here: K1 and K3, on a package matching the checkout.
+- `S86` Two native credentials the review's package run left were deleted by exact full target from the diff of its captures; the listing then equalled its pre-run capture. No other target was touched.
+- `S86` Obligations left to later Steps: R07's before-any-protocol-byte comparison beyond the body, R04's no-verification-attempted and the R21-R23 attach-mode door and key-file inputs belong to S28 and S33. R20 is reconciled in the catalogue: reachable with the door and switch, admission with a key joins it as a sub-check.
+- `S86` just check-import-boundaries exits 7 with 0 hard findings and 31/31 contracts kept: the graph-authority and loadability components report unavailable, an operational status unchanged from the earlier close. Discovery ran without semantic search.
+- `S86` Re-review F2 residual: any differing first-party module under src (cadrumo included) and any native image or native build input that differs from the checkout, or that no build record vouches for, now makes the package stale. The gate row is re-recorded above; the Step stays closed.
+- `S86` K3 now compares only its own root's anchor and wrap targets and its key's client credential with their capture, so credentials other lanes add meanwhile cannot redden it. The planted run creates and removes its own run directory.
+- `S03` Follow-up S03 regressions, 387 passed: `api_key` inventory read now refused `PERSON_ACT_REQUIRED` (table decides first; word and es/ca/en/hu text present; all `human_authority_required` tests pass). View attach refusal was `FRONTEND_DENIED` from `_view_target` `(profile_connection_operations.py:820)` for a `LOCAL_CLIENT` peer relabelled DESKTOP, not the Sede row; test now reaches `OS_SESSION_UNAVAILABLE` via a `DESKTOP_APPLICATION` connection and asserts `FRONTEND_DENIED` for the label-only case.
+- `S86` P01 close review L5: Parallelization starts S86 once S88 is closed, beside the rest of P01, as a sequencing correction inside the approved scope; Verification states the commit-snapshot run, the K1 and K3 package run for Steps changing src or native, the planted-defect cadence and the first-green rule. Prose only, no structure.
+- `S86` P01 close review M5/M6: runtime.door-registration, runtime.connection-ticket and runtime.key-verification are read from a real runtime serving the frame, not the contracts; other name-pattern parts kept (no cheap behaviour probe). An unported keep-green probe is `not_run` with `platform.<system>;` K3 removes credentials by namespace and account. Windows-only still: the held session, the package interpreter location, grant-wrap identifiers and the listing comparison. Step stays closed; green set on Windows unchanged: K1, K3.
+- `S90` P01 close review L7: article 005 no longer lists the removed GNOME installer and screen-lock observer; its Linux paragraph states that unattended eligibility comes from the logind session alone and that a screen lock is not observed.
+- `S03` P01 close review M3: the contract manifest records each definition's `person_act` and refuses a composed group that declares otherwise; the public filter reads its acts from that record, so the two id sets are gone. A reverse guard holds every act declared not none out of the MCP submission, discovery and the service scope ceiling, and finds a planted one. The ceiling is computed at staging from the same filter; no packaged ceiling file needed regenerating. The review check left to S11, S14 and S15 is replaced by this guard. The Step stays closed. Planted defect not run: neither `dev/mcp_eval` nor service admission code changed.
+- `S90` S90 review O1: article 174's coverage list named `gnome_login_observer.py` as a live path; the entry now reads as a removed GNOME login observer with no screen lock observed.
+- `S03` P01 close review M3: the follow-up's pytest verify line carries the 3 earlier `test_command_operation_join.py` failures (selects its operation at run time), unchanged by 953f709f0b; it is not fully green.
+- `S03` P01 close review M3: 953f709f0b also modified `src/cadrumo/application/operations/person_acts.py` (the filter) and `src/cadrumo/entrypoints/tests/test_operation_policy_table.py` (the reverse guard); their S03 M rows already stand from the Step's original work, and the append-only verb does not repeat an identical row.
+- `S20` bind and listener part; pipe start and registration follow once S06 exists
+- `S12` Ladder run and package build not run: Verification since the 2026-12-10 re-cut gates no single Step on the ladder.
+- `S12` Exclusion from export, review, backup and mirror holds by each owner's allowlist (named members or SQL namespaces); the evidence bundle has no producer; one test proves the backup archive carries no key record and the deletion inventory counts it.
+- `S05` Linux and macOS: the attach tests are written for every system but ran on Windows only; the hold-child and login-then-attach tests are Windows-only like the other profile-worker host tests.
+- `S05` A profile login after an attach on the same connection stays allowed; only attach-after-login and a second attach are refused.
+- `S06` The installed door path looks the descriptor up as cadrumo-mcp-door; its image and invocation are verified by the installed verifier. The tests hold the door's module arguments and, for the installed path, the image comparison.
+- `S06` Ran on Windows only; the door tests are written for every system.
+- `S15` The desktop window does not read the secret reply frame yet: the native person-operations client is not in this Step's files and takes it up when the Settings key section is built.
+- `S15` Removal deletes through the store's remove, the one place S09 hooks to retire the key's live sessions; no session fencing was added here.
+- `S15` Narrowing takes chosen operation ids; no operation-group catalogue exists yet, so a key narrows to listed operations. Expiry is stored, not enforced.
+- `S15` Each display is recorded by the operation journal (time, key id in the request, session); the list shows no last used or last displayed yet.
+- `S15` The import load census also listed two door-admission modules that exist only as another lane's uncommitted files; those two entries were left out.
+- `S07` Shared files with another lane's uncommitted work were committed by hunk; the type check of the working tree shows only that lane's unfinished lines.
+- `S07` The person's set and read acts are covered by the manifest and the record store tests, not run end to end through a signed-in desktop session.
+- `S20` pipe start, registration, tickets, 503 and exit; switch wiring follows in a second S20 commit
+- `S18` Codex and Cursor configuration forms were taken from each tool's current documentation; Codex reads the key from an environment variable, so its text names the variable and holds no key.
+- `S09` Key sessions are `API_KEY` leases with no grant: no lease maximum, no lock-down, no grant; door, switch, key, custody and secret conditions run in session evaluation through the key-admitted session policy.
+- `S09` A wrong secret, an unreadable key store or an untrusted clock refuses the use and leaves the session; switch off, door loss, key removal or custody change retire it. Key removal is seen at the lifecycle sweep after the removal request, not by a call from the store.
+- `S09` The clock is taken as trusted: no record of the latest instant this root has seen exists yet. The key's own expiry is judged against the wall clock by the existing policy.
+- `S09` No test admits a key end to end through a registered door process; the runtime path is covered by the policy and held-session tests and the regression suites.
+- `S15` access facts for the api-key and door-switch acts were missing, so the runtime denied every submission; the coverage test is deselected by the default marker
+- `S20` Follow-up after close: stand-in drives the switch and key add acts; R20 remains undriven
+- `S35` reading the secret reply needed inbound secret frames and a relay result request in native/application and agent/person; a key-store fixture against the Python models and the attach-side switch-off are outside this Step
+- `S33` desktop.clippy fails only on SignIn::runtime, left dead by another lane's uncommitted `agent_access` rewrite; it reports nothing in this Step's code.
+- `S33` The door's attach runs on a sessionless runtime connection of the `external_agents` module's own, opened to the window's runtime target, not on the sign-in watch's connection; coordinator ruling: the Implementation line is a hypothesis and constraint 4a needs only an open native connection verified as the desktop. The door is stopped first in the application's shutdown, before agent and sign-in teardown.
+- `S33` The runner moved to the shared supervised module in this Step; the rename itself landed in 7ea23e04bc through a shared-index accident and this Step's commit completes it.
+- `S33` The registration frame is sent with its secret frame at once: the runtime reads the secret as the request's own frame, with no `secret_ready` step, so the attach and registration exchanges were added to the runtime client as door.rs.
+- `S33` The door starts from the packaged cadrumo-mcp-door image through the package manifest, as the agent service does; the host has no development-interpreter launch for either.
+- `S33` Not run against a real runtime: the desktop crate has no runtime fixture, so attach, registration and re-registration after a runtime restart are untested end to end. Primary-only rests on assemble running only for the Primary GUI instance; the test covers that a second start on one host starts no second door.
+- `S33` Linux and macOS: the tests are written for every system but ran on Windows only.
+- `S20` Follow-up after close: key secret-reply and door key-binding detectors retargeted; runtime and door children load the ladder's own product source
+- `S33` Follow-up: the attach turns the door's switch off through `door_switch_off_attached,` which needs no sign-in and answers the switch, a refusal, or unknown when sent but unanswered; without an attach it is unavailable. The window port gains switchDoorOffAttached; the window code that calls it belongs to the settings section.
+- `S33` Follow-up: the fmt and dead-code failures seen at the S33 close were already gone at b87e328794; the four Rust quality gates pass on the current tree.
+- `S44` `test_audit` fails only on operation.definition names for the api-key and door-switch operations, committed in earlier Steps without catalogue names; not this Step's keys
+- `S28` Pre-existing: ready profile worker holds 769 modules over the 765 ceiling before and after this Step `(test_worker_startup_import_graph)`
+- `S28` Unrelated remaining failures: runtime CLI tests refused on invoice IVA category, modelo registry revision, missing Google OAuth client file, live-test gate and sign-in notice wording; not baseline-run
+- `S20` R05, R06, R10-R15 driven on the key path; the stand-in holds one signed-in person, as the runtime does
+- `S28` Follow-up: a key session fills a left-out payload `profile_id` from its key's profile; describe shows it optional; door status names the profile id (status serves no display name)
+- `S28` lint-imports: one broken contract from an uncommitted file of another session `(user_profile/tests/api_key_secret_reply_vector_source.py),` not this change
+- `S35` Add and Show ended Unknown because the relay's closed `operation_projected` envelope refused the `secret_byte_count` member the runtime names before the secret frame; every Unknown now logs its cause, never the key; no desktop build or launch per coordinator
+- `S98` Packaged desktop built incrementally from the branch head: the switch is on by default, and the key was added and shown through the window with its Claude Code configuration; Claude Code outside Cadrumo connected with that configuration and ran status, user-profile.view, two field mutations and ledger.add on a synthetic profile, each read back
+- `S98` Test host read only the flat Cargo fingerprint layout; it now reads either layout
+- `S98` Windows only; Linux and macOS not run

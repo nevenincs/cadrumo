@@ -301,8 +301,13 @@ class ProfileWorkerOperationClient(ProfileWorkerTransport):
         request: OperationResultProjectionRequestV1 | OperationReviewProjectionRequestV1,
         *,
         frontend: OperationFrontendProjection,
+        received: bytearray | None = None,
     ) -> ProfileWorkerProjection:
-        """Resolve a canonical result/review projection with separate output consent."""
+        """Resolve a canonical result/review projection with separate output consent.
+
+        ``received`` takes the one-shot secret reply a settled result may hand
+        over; without it such a reply fences the channel.
+        """
         return self._exchange(
             ProfileWorkerRequest(
                 ProfileWorkerProjectRequest(
@@ -314,6 +319,7 @@ class ProfileWorkerOperationClient(ProfileWorkerTransport):
             ),
             ProfileWorkerProjection,
             operation=True,
+            received=received,
         )
 
     def project_page(

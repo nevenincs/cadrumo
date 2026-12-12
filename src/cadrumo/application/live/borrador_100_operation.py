@@ -49,6 +49,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.public_scalar import PublicDecimal, project_facts
 from ..operations.registry import (
@@ -405,6 +406,7 @@ def build_borrador_100_operation_definitions(
     """Declare full human reads, safe automation queries and human local PDF import."""
     reads = tuple(
         build_single_phase_definition(
+            person_act=OperationPersonAct.NONE,
             definition_id=definition_id,
             request_type=Borrador100ReadRequest,
             subject_reference=OperationSubjectReferenceV1.profile(),
@@ -419,6 +421,7 @@ def build_borrador_100_operation_definitions(
         )
     )
     importing = build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=BORRADOR_100_IMPORT_OPERATION_DEFINITION_ID,
         request_type=Borrador100ImportRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

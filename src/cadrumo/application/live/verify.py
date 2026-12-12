@@ -217,6 +217,24 @@ class VerifyService:
             observations = [o for o in observations if o.nif == nif]
         return tuple(observations)
 
+    def page_observations(
+        self,
+        *,
+        bucket_id: str,
+        surface: VerifySurface | None,
+        nif: str | None,
+        before_route_id: int | None,
+        limit: int,
+    ) -> tuple[tuple[int, VerifyObservation], ...]:
+        """Return at most ``limit`` observations matching the filters, newest first, each with its position id."""
+        return self._persistence.page_observations(
+            bucket_id=bucket_id, surface=surface, nif=nif, before_route_id=before_route_id, limit=limit
+        )
+
+    def observation_count(self, *, bucket_id: str, surface: VerifySurface | None, nif: str | None) -> int:
+        """Return how many observations match the filters, from the store's maintained count."""
+        return self._persistence.observation_count(bucket_id=bucket_id, surface=surface, nif=nif)
+
     def show(
         self,
         *,

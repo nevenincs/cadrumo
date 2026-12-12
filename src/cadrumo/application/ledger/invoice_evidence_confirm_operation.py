@@ -30,6 +30,7 @@ from ..operations.access_resolution import OperationAccessContext, ResolvedOpera
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -287,6 +288,7 @@ def build_ledger_evidence_confirm_definition(
 ) -> OperationDefinition:
     """Register one reviewed invoice confirmation with canonical audit writes."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidenceConfirmRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

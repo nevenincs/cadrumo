@@ -71,6 +71,7 @@ from .section_rows import (
     remove_profile_repeatable_section_row,
     update_profile_repeatable_section_row,
 )
+from .stale_revision import profile_stale_revision_refusal
 from .view_operation import (
     PROFILE_VIEW_PHASES,
     ProfileViewOperationRequest,
@@ -82,20 +83,45 @@ _LOGGER = get_logger(__name__)
 
 
 @asynccontextmanager
-async def _profile_mutation_section(context: OperationExecutorContext) -> AsyncGenerator[None]:
+async def _profile_mutation_section(
+    context: OperationExecutorContext, *, profile_id: UUID, expected_revision: int
+) -> AsyncGenerator[None]:
     """Keep a refused compare-and-swap distinct from an ambiguous write."""
     async with context.cancellation.irreversible_section():
         try:
             yield
         except ProfileRecordConflictError as error:
             await context.events.effect(OperationEffect.NONE)
-            _log_profile_edit_conflict(error, context)
-            raise
+            raise await _stale_revision_refusal(
+                error, context, profile_id=profile_id, expected_revision=expected_revision
+            ) from error
+
+
+async def _stale_revision_refusal(
+    error: ProfileRecordConflictError,
+    context: OperationExecutorContext,
+    *,
+    profile_id: UUID,
+    expected_revision: int,
+) -> ProfileRecordConflictError:
+    """Log a lost profile write as the refusal it is and name the revision a retry expects.
+
+    Every profile write refuses a moved revision the same way, whether its
+    baseline was judged stale or its compare-and-swap was lost at publication.
+    """
+    _log_profile_edit_conflict(error, context)
+    return await profile_stale_revision_refusal(
+        error,
+        profile_id=profile_id,
+        expected_revision=expected_revision,
+        profile_decode_context=context.authority_operation.profile_decode_context(),
+    )
 
 
 def _log_profile_edit_conflict(error: ProfileRecordConflictError, context: OperationExecutorContext) -> None:
     details = error.context or {}
-    _LOGGER.warning(
+    # A moved revision is an expected refusal the caller is told about, logged as refusals are.
+    _LOGGER.info(
         "profile edit conflict operation=%s definition=%s fields=%s "
         "expected_revision=%s current_revision=%s digest_matches=%s",
         context.identity.operation_id,
@@ -107,7 +133,9 @@ def _log_profile_edit_conflict(error: ProfileRecordConflictError, context: Opera
     )
 
 
-async def _judged_before_effect[JudgedT](judge: Callable[[], JudgedT], context: OperationExecutorContext) -> JudgedT:
+async def _judged_before_effect[JudgedT](
+    judge: Callable[[], JudgedT], context: OperationExecutorContext, *, profile_id: UUID, expected_revision: int
+) -> JudgedT:
     """Judge a profile change off the event loop before any effect is announced.
 
     A refusal raised here wrote nothing and announced no effect, so it settles
@@ -116,8 +144,9 @@ async def _judged_before_effect[JudgedT](judge: Callable[[], JudgedT], context: 
     try:
         return await asyncio.to_thread(judge)
     except ProfileRecordConflictError as error:
-        _log_profile_edit_conflict(error, context)
-        raise
+        raise await _stale_revision_refusal(
+            error, context, profile_id=profile_id, expected_revision=expected_revision
+        ) from error
 
 
 def _require_active_profile_subject[PayloadT: BaseModel](request: OperationRequest[PayloadT], profile_id: UUID) -> None:
@@ -182,10 +211,14 @@ class ProfileFieldMutationOperationExecutor:
                 profile_decode_context=decode,
             ),
             context,
+            profile_id=payload.profile_id,
+            expected_revision=payload.expected_revision,
         )
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_FIELD_MUTATION_PHASES[1])
-        async with _profile_mutation_section(context):
+        async with _profile_mutation_section(
+            context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+        ):
             record = await await_cancellation_complete(
                 asyncio.to_thread(
                     publish_manager_profile_field_mutation,
@@ -237,10 +270,14 @@ class ProfilePatchOperationExecutor:
                 operation=context.authority_operation,
             ),
             context,
+            profile_id=payload.profile_id,
+            expected_revision=payload.expected_revision,
         )
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_PATCH_PHASES[1])
-        async with _profile_mutation_section(context):
+        async with _profile_mutation_section(
+            context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+        ):
             record = await await_cancellation_complete(
                 asyncio.to_thread(
                     publish_profile_patch,
@@ -278,7 +315,9 @@ class ProfilePlantillaMediaOperationExecutor:
         await context.events.phase(PROFILE_PLANTILLA_MEDIA_PHASES[1])
 
         async def publish() -> str:
-            async with _profile_mutation_section(context):
+            async with _profile_mutation_section(
+                context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+            ):
                 await context.events.effect(OperationEffect.UNKNOWN)
                 if isinstance(payload.change, ProfilePlantillaMediaSet):
                     mutation = await asyncio.to_thread(
@@ -339,7 +378,9 @@ class ProfileDescendantsOperationExecutor:
         await context.events.phase(PROFILE_DESCENDANTS_PHASES[1])
 
         async def publish() -> str:
-            async with _profile_mutation_section(context):
+            async with _profile_mutation_section(
+                context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+            ):
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
                     mutation = await asyncio.to_thread(
@@ -392,7 +433,9 @@ class ProfileAscendantsOperationExecutor:
         await context.events.phase(PROFILE_ASCENDANTS_PHASES[1])
 
         async def publish() -> str:
-            async with _profile_mutation_section(context):
+            async with _profile_mutation_section(
+                context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+            ):
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
                     mutation = await asyncio.to_thread(
@@ -440,7 +483,9 @@ class ProfileRepeatableRowMutationOperationExecutor:
         values = {item.field_key: item.value for item in payload.values}
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_REPEATABLE_ROW_MUTATION_PHASES[1])
-        async with _profile_mutation_section(context):
+        async with _profile_mutation_section(
+            context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+        ):
             mutation = await await_cancellation_complete(
                 asyncio.to_thread(
                     add_profile_repeatable_section_row,
@@ -483,7 +528,9 @@ class ProfileRepeatableRowUpdateOperationExecutor:
         values = {item.field_key: item.value for item in payload.values}
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_REPEATABLE_ROW_UPDATE_PHASES[1])
-        async with _profile_mutation_section(context):
+        async with _profile_mutation_section(
+            context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+        ):
             mutation = await await_cancellation_complete(
                 asyncio.to_thread(
                     update_profile_repeatable_section_row,
@@ -524,7 +571,9 @@ class ProfileRepeatableRowRemoveOperationExecutor:
         await context.events.phase(PROFILE_REPEATABLE_ROW_REMOVE_PHASES[0])
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_REPEATABLE_ROW_REMOVE_PHASES[1])
-        async with _profile_mutation_section(context):
+        async with _profile_mutation_section(
+            context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+        ):
             mutation = await await_cancellation_complete(
                 asyncio.to_thread(
                     remove_profile_repeatable_section_row,
@@ -558,7 +607,9 @@ class ProfileCompleteSetupOperationExecutor:
         await context.events.phase(PROFILE_COMPLETE_SETUP_PHASES[0])
         await context.events.effect(OperationEffect.UNKNOWN)
         await context.events.phase(PROFILE_COMPLETE_SETUP_PHASES[1])
-        async with _profile_mutation_section(context):
+        async with _profile_mutation_section(
+            context, profile_id=payload.profile_id, expected_revision=payload.expected_revision
+        ):
             record = await await_cancellation_complete(
                 asyncio.to_thread(
                     lambda: ProfileRecordRepository.for_current_session(

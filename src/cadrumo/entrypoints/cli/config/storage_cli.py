@@ -62,7 +62,7 @@ def config_storage_list(
 
     report = collect_storage_area_inventory()
     result = ConfigStorageListResult.from_report(report)
-    notices = (_relocation_notice(str(report.storage_root)),)
+    notices = (_relocation_notice(str(report.storage_root)), *_abandoned_creation_notices(report))
     lines = _inventory_lines(report)
     lines.extend(_storage_notice_block_lines(notices))
     emit_envelope(
@@ -286,7 +286,41 @@ def _inventory_lines(report: StorageAreaInventoryReport) -> list[str]:
         rows,
     )
     lines.extend(table)
+    creations = report.abandoned_profile_creations
+    if creations:
+        lines.extend(
+            ("", f"{_label('abandoned_profile_creations', 'Abandoned profile creations')} ({len(creations)}):")
+        )
+        lines.extend(
+            _table_lines(
+                (_label("started_at", "Started"), _label("footprint", "Footprint")),
+                [
+                    (item.started_at.isoformat(timespec="seconds"), _format_bytes(item.footprint_bytes))
+                    for item in creations
+                ],
+            ),
+        )
     return lines
+
+
+def _abandoned_creation_notices(report: StorageAreaInventoryReport) -> tuple[Notice, ...]:
+    """Say that abandoned profile creations are kept until the operator reclaims ``state``."""
+    if not report.abandoned_profile_creations:
+        return ()
+    count = len(report.abandoned_profile_creations)
+    return (
+        Notice(
+            severity=NoticeSeverity.WARNING,
+            code="storage_abandoned_profile_creations",
+            message=tr(
+                "cli.config.storage.list.abandoned_profile_creations.one"
+                if count == 1
+                else "cli.config.storage.list.abandoned_profile_creations.other",
+                count=str(count),
+            ),
+            context={"abandoned_profile_creations": str(count)},
+        ),
+    )
 
 
 def _label(name: str, default: str) -> str:

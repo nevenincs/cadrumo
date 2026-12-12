@@ -52,6 +52,7 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.installation import installation
 from cadrumo_client.transport.installed_client import open_installed_client
+from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.transport_cleanup import TransportCleanup
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_runtime.adapters.tests.profile_worker_support import NativeRuntimeFixtureOwner, owner_id
@@ -75,8 +76,6 @@ from cadrumo_runtime.host.tests.test_profile_connections import LoginObservation
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
     pytest.mark.usefixtures("authority_operation"),
 ]
 
@@ -118,7 +117,11 @@ def test_human_tui_enrollment_review_delivery_is_inspected_and_revoked_by_cli(
 
     storage_root = tmp_path / "cadrumo-storage"
     storage_root.mkdir()
-    endpoint = WindowsEndpoint(storage_root=storage_root)
+    endpoint = (
+        WindowsEndpoint(storage_root=storage_root)
+        if sys.platform == "win32"
+        else PosixEndpoint(storage_root=storage_root)
+    )
     installation_identity = installation(
         storage_root=storage_root, os_owner_id=owner_id(), storage_identity=endpoint.storage_identity
     )
@@ -515,7 +518,11 @@ def test_cli_created_requests_are_listed_reviewed_and_settled_by_tui(
 
     storage_root = tmp_path / "cadrumo-storage"
     storage_root.mkdir()
-    endpoint = WindowsEndpoint(storage_root=storage_root)
+    endpoint = (
+        WindowsEndpoint(storage_root=storage_root)
+        if sys.platform == "win32"
+        else PosixEndpoint(storage_root=storage_root)
+    )
     installation_identity = installation(
         storage_root=storage_root, os_owner_id=owner_id(), storage_identity=endpoint.storage_identity
     )

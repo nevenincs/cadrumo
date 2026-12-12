@@ -225,7 +225,7 @@ def _reference_corpus_search(ctx: PayloadContext) -> PayloadResult:
 
 
 def _operations_history_list(ctx: PayloadContext) -> PayloadResult:
-    return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id})
+    return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "output_language": OutputLanguage.ES})
 
 
 def _workbench_generation(ctx: PayloadContext) -> PayloadResult:

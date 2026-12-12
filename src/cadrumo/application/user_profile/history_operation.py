@@ -1,8 +1,9 @@
-"""Exact-profile registered reads of the complete local bucket event history.
+"""Exact-profile registered reads of the local bucket event history, a page at a time.
 
 The history carries each event's complete payload. The timeline is the lighter
 read of the same events: it shares the history's reader and admission, and its
-result leaves each event's payload in custody.
+result leaves each event's payload in custody. Both read the page's events by
+key, newest recorded first, whatever else the history records.
 """
 
 from __future__ import annotations
@@ -20,8 +21,9 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.buckets.event import BucketEvent
-from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol, BucketEventSelection
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..bucket_event_pages import bucket_event_filter_digest, bucket_event_page, keyed_bucket_event_reader
 from ..bucket_event_projection import BucketEventProjection
 from ..operations.access_resolution import (
     ADMISSION_REPLAY_ACTIONS,
@@ -37,6 +39,8 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -78,16 +82,47 @@ def _selected_profile_events(
     factory: ProfileHistoryReadPortsFactory,
     payload: ProfileHistoryRequest,
     operation: PinnedAuthorityOperation,
-) -> tuple[BucketEvent, ...]:
-    """Load and filter the exact bucket's complete history under the pinned authority."""
+    definition_id: str,
+) -> tuple[tuple[BucketEvent, ...], str | None]:
+    """Read one page of the exact bucket's filtered history under the pinned authority.
+
+    An object filter reads that object's events by key; otherwise every event
+    of the profile is read by key, a page at a time. The cursor continues only
+    a read of the same operation, profile and filters.
+    """
     bucket_id = str(payload.profile_id)
     ports = factory(bucket_id=bucket_id, operation=operation)
     if ports.bucket_id != bucket_id or ports.operation is not operation:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    return tuple(
-        event
-        for event in ports.event_repository.load().for_bucket(bucket_id, event_types=payload.event_types)
-        if event_matches_profile_history_request(event, payload)
+    selection = (
+        BucketEventSelection(every=True)
+        if payload.object_id is None
+        else BucketEventSelection(object_ids=frozenset({payload.object_id}))
+    )
+
+    def keep(event: BucketEvent) -> bool:
+        return event.bucket_id == bucket_id and event_matches_profile_history_request(event, payload)
+
+    return bucket_event_page(
+        keyed_bucket_event_reader(ports.event_repository),
+        selection=selection,
+        keep=keep,
+        request=PageRequest(limit=payload.limit, cursor=payload.cursor),
+        operation=definition_id,
+        profile_id=payload.profile_id,
+        filter_digest=_filter_digest(payload),
+    )
+
+
+def _filter_digest(payload: ProfileHistoryRequest) -> str:
+    return bucket_event_filter_digest(
+        {
+            "event_types": None if payload.event_types is None else sorted(kind.value for kind in payload.event_types),
+            "since": None if payload.since is None else payload.since.isoformat(),
+            "until": None if payload.until is None else payload.until.isoformat(),
+            "object_id": payload.object_id,
+            "actor": payload.actor,
+        }
     )
 
 
@@ -96,8 +131,8 @@ def _read_profile_history(
     payload: ProfileHistoryRequest,
     operation: PinnedAuthorityOperation,
 ) -> ProfileHistoryExecutionResult:
-    """Project every selected event with its complete payload."""
-    events = _selected_profile_events(factory, payload, operation)
+    """Project one page of the selected events with their complete payloads."""
+    events, next_cursor = _selected_profile_events(factory, payload, operation, PROFILE_HISTORY_OPERATION_DEFINITION_ID)
     return ProfileHistoryExecutionResult(
         projection=ProfileHistoryProjection(
             profile_id=payload.profile_id,
@@ -106,8 +141,8 @@ def _read_profile_history(
             until=payload.until,
             object_id=payload.object_id,
             actor=payload.actor,
-            event_count=len(events),
-            events=tuple(BucketEventProjection.from_event(event) for event in events),
+            items=tuple(BucketEventProjection.from_event(event) for event in events),
+            next_cursor=next_cursor,
         )
     )
 
@@ -117,8 +152,10 @@ def _read_profile_history_timeline(
     payload: ProfileHistoryRequest,
     operation: PinnedAuthorityOperation,
 ) -> ProfileHistoryTimelineExecutionResult:
-    """Project every selected event's declared facts; its payload never enters the result."""
-    events = _selected_profile_events(factory, payload, operation)
+    """Project one page of the selected events' declared facts; no payload enters the result."""
+    events, next_cursor = _selected_profile_events(
+        factory, payload, operation, PROFILE_HISTORY_TIMELINE_OPERATION_DEFINITION_ID
+    )
     return ProfileHistoryTimelineExecutionResult(
         projection=ProfileHistoryTimelineProjection(
             profile_id=payload.profile_id,
@@ -127,8 +164,8 @@ def _read_profile_history_timeline(
             until=payload.until,
             object_id=payload.object_id,
             actor=payload.actor,
-            event_count=len(events),
-            events=tuple(ProfileTimelineEvent.from_event(event) for event in events),
+            items=tuple(ProfileTimelineEvent.from_event(event) for event in events),
+            next_cursor=next_cursor,
         )
     )
 
@@ -173,7 +210,7 @@ class ProfileHistoryExecutor:
         self._factory = factory
 
     async def execute(self, request: OperationRequest[ProfileHistoryRequest], context: OperationExecutorContext) -> str:
-        """Store one complete filtered snapshot and record a NONE effect."""
+        """Store one page of the filtered history and record a NONE effect."""
         payload = request.payload
         if request.definition_id != PROFILE_HISTORY_OPERATION_DEFINITION_ID:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -200,7 +237,7 @@ class ProfileHistoryTimelineExecutor:
         self._factory = factory
 
     async def execute(self, request: OperationRequest[ProfileHistoryRequest], context: OperationExecutorContext) -> str:
-        """Store one complete filtered timeline and record a NONE effect."""
+        """Store one page of the filtered timeline and record a NONE effect."""
         payload = request.payload
         if request.definition_id != PROFILE_HISTORY_TIMELINE_OPERATION_DEFINITION_ID:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -222,6 +259,7 @@ class ProfileHistoryTimelineExecutor:
 def build_profile_history_definition(factory: ProfileHistoryReadPortsFactory) -> OperationDefinition:
     """Declare a read of all periods without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=PROFILE_HISTORY_OPERATION_DEFINITION_ID,
         request_type=ProfileHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -235,6 +273,7 @@ def build_profile_history_definition(factory: ProfileHistoryReadPortsFactory) ->
 def build_profile_history_timeline_definition(factory: ProfileHistoryReadPortsFactory) -> OperationDefinition:
     """Declare the payload-free read of the same events, without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=PROFILE_HISTORY_TIMELINE_OPERATION_DEFINITION_ID,
         request_type=ProfileHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

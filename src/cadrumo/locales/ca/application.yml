@@ -1165,12 +1165,6 @@ application:
           és ambigu; coincideix amb: %{candidates}.'
         empty_invoice_patch: Una correcció de factura ha d'indicar almenys un camp
           a modificar.
-        figure_correction_linked_invoice: 'No es poden corregir les xifres de la factura
-          %{invoice_id}: l''anomenen %{linked_transaction_count} moviments i %{document_count}
-          documents pel seu identificador actual, i corregir-ne les xifres li dona
-          un de nou. Si la factura es va emetre així, corregeix-la amb una factura
-          rectificativa; si va ser un error en anotar-la, desvincula abans els seus
-          moviments amb `aeat app ledger unlink`.'
         figure_correction_needs_one_line: 'No es poden corregir les xifres de la factura
           %{invoice_id}: té %{line_count} línies o una quantitat diferent d''u, i
           les xifres només es corregeixen en una factura anotada amb una base i un
@@ -3416,13 +3410,13 @@ application:
         al camp protegit casilla_values sense fer servir --file.
       external_import_justificante_mismatch: El justificant proporcionat no coincideix
         amb el model %{modelo}, exercici %{filing_year}, període %{period}.
-      external_import_justificante_missing: L’evidència (%{evidence_kind})
-        de la presentació externa no està desada com a justificant. Desa un justificant
-        que ja tens amb `aeat app live justificante import --modelo MODELO --year
-        YEAR --period PERIOD --file PATH --secrets-stdin`, amb el codi esperat al
-        camp de text csv de l’objecte JSON, o obtén el justificant amb `aeat app live
-        justificante pull --modelo MODELO --year YEAR --period PERIOD`. Després fes
-        servir el CSV com a identificador de l’evidència.
+      external_import_justificante_missing: L’evidència (%{evidence_kind}) de la presentació
+        externa no està desada com a justificant. Desa un justificant que ja tens
+        amb `aeat app live justificante import --modelo MODELO --year YEAR --period
+        PERIOD --file PATH --secrets-stdin`, amb el codi esperat al camp de text `csv`
+        de l’objecte JSON, o obtén el justificant amb `aeat app live justificante
+        pull --modelo MODELO --year YEAR --period PERIOD`. Després fes servir el CSV
+        com a identificador de l’evidència.
       external_import_m303_filing_evidence_required: La importació externa del model
         303 requereix evidència tipada completa de la instància de declaració i no
         la pot inferir dels valors de caselles.
@@ -3456,8 +3450,7 @@ application:
       external_import_target_mismatch: L'evidència presentada no correspon al perfil,
         declaració o període seleccionat.
       external_import_tax_id_missing: L'evidència d'importació externa (%{evidence_kind})
-        requereix el NIF del contribuent abans d'associar-se a
-        un registre de justificant.
+        requereix el NIF del contribuent abans d'associar-se a un registre de justificant.
       external_import_unknown_casillas: 'La importació d''una declaració presentada
         fora de Cadrumo conté ids de casella que les definicions del model %{modelo}
         no declaren per a l''exercici %{filing_year}, període %{period}: %{casillas}.'
@@ -3961,6 +3954,11 @@ application:
       value_presentation_data_type_undeclared: No s'ha declarat com mostrar els valors
         del tipus de dada %{data_type}, així que la xifra no es mostra. Les dades
         incloses són incompletes i res del que has introduït ho causa.
+      verification_race_calculation_changed: El càlcul desat ha canviat mentre es
+        comprovava aquesta declaració; no s'ha desat res. Torna-la a comprovar.
+      verification_race_workflow_changed: Les dades en què es basa la comprovació
+        han canviat mentre es comprovava aquesta declaració; no s'ha desat res. Torna-la
+        a comprovar.
       verification_report_not_found: No s'ha trobat cap informe de comprovació amb
         id=%{verification_report_id}.
       withholding_order_number_above_form_ceiling: El número d'ordre %{order_number}
@@ -5078,6 +5076,7 @@ application:
         ledger_counterparty_filing_name: Indica el nom de la contrapart per a la declaració
         ledger_evidence_review_list: Revisa els documents pendents
         ledger_inventory_movement_claim: Assigna el moviment a les teves existències
+        ledger_invoice_update_fx_rate: Indica el tipus de canvi de la factura
         ledger_invoice_update_operation_type: Indica el tipus d'operació de la factura
         ledger_link: Vincula la factura amb el seu pagament
         ledger_preflight: Comprova els llibres d'aquest període
@@ -5128,6 +5127,7 @@ application:
         profile_create: Crea un perfil
         profile_descendiente: Revisa els teus descendents
         profile_edit: Edita el teu perfil
+        profile_finish_create: Acaba de crear aquest perfil i selecciona'l
         profile_inmueble_add: Afegeix l'immoble
         profile_inmueble_edit: Corregeix l'immoble
         profile_list: Revisa els teus perfils
@@ -5299,6 +5299,16 @@ application:
     verdict_matches: Els valors coincideixen
     verdict_mismatches: Hi ha diferències
     year: Exercici
+  reference:
+    refusal:
+      period_token_invalid: '''%{code}'' no és un període del Model %{modelo} per
+        a filing_year %{year}. Els seus períodes són: %{tokens}.'
+      period_token_unknown: '''%{code}'' i filing_year %{year} no formen un període
+        de presentació.'
+      portal_filters_exclusive: Filtra els portals per ``category`` o per ``modelo``,
+        no per tots dos.
+      year_without_period: 'filing_year necessita també un període: tots dos es llegeixen
+        junts com un únic període de presentació.'
   storage:
     calc_sheets:
       engine:
@@ -5644,6 +5654,10 @@ application:
         com a màxim {maximum_utf8_bytes} bytes UTF-8; se n'han rebut {utf8_byte_count}.
       profile_proof_cancelled: S'ha cancel·lat la comprovació de la contrasenya del
         perfil abans d'acabar.
+      profile_text_control_character: El camp %{field} conté un caràcter de control
+        diferent d'un salt de línia o una tabulació; treu-lo.
+      profile_text_lone_surrogate: El camp %{field} conté un substitut UTF-16 aïllat,
+        que no és un caràcter; treu-lo.
       profile_text_too_long: El camp %{field} admet com a màxim %{limit} caràcters;
         escurça'l.
       profile_value_format: No s'ha desat %{field}. %{format}
@@ -5931,9 +5945,10 @@ application:
       edit_missing_modelo_requirements: 'Les dades d''identitat són completes, però
         aquest perfil declara IVA i encara li falten camps obligatoris del Model 303.
         Afegeix aquests flags a la mateixa ordre i torna a executar-la: %{missing_flags}.'
-      imputation_year_required: 'El criteri d''imputació i la resposta sobre el Código
-        de Comercio s''indiquen cadascun per a un exercici. Afegeix aquest indicador
-        i torna a executar l''ordre: %{missing_flags}.'
+      imputation_year_required: El criteri d'imputació i la resposta sobre el Código
+        de Comercio s'indiquen cadascun per a un exercici. Indica'ls per al seu exercici
+        amb %{election_operation}, o dona l'exercici en el mateix canvi com la resposta
+        %{year_question}.
       persist_patch_unknown_question_id: El pedaç de l'assistent referència un id
         de pregunta desconegut.
       profile_flag_required: L'assistent requereix --profile NAME (sense alternativa

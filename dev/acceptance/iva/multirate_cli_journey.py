@@ -640,9 +640,9 @@ def _assert_reopened_persistence(
     issued_transaction_ids: tuple[str, str],
     evidence_id: str,
 ) -> tuple[tuple[str, str], tuple[str, str]]:
-    ledger = result(run(cli, receipts, artifact, ("app", "ledger", "list"), result_keys=()))
-    invoices = result(run(cli, receipts, artifact, ("app", "ledger", "invoice", "list"), result_keys=()))
-    evidence = result(run(cli, receipts, artifact, ("app", "ledger", "evidence", "list"), result_keys=()))
+    ledger = result(run(cli, receipts, artifact, ("app", "ledger", "list", "--all"), result_keys=()))
+    invoices = result(run(cli, receipts, artifact, ("app", "ledger", "invoice", "list", "--all"), result_keys=()))
+    evidence = result(run(cli, receipts, artifact, ("app", "ledger", "evidence", "list", "--all"), result_keys=()))
     if row_ids(ledger, "transaction_id") != set(transaction_ids):
         raise IvaCliJourneyError("fresh-process ledger readback lost a transaction identity")
     if row_ids(invoices, "invoice_id") != set(invoice_ids):

@@ -12,8 +12,17 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.application.modelo.casilla_help import legal_ref_id_citation
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.modelo import Modelo
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.tests.authored_editions import (
+    authored_editions_below_filing_grade,
+    newest_authored_edition,
+    newest_filing_grade_exercise,
+    projected_exercise,
+    revision_covering,
+    revision_selected_for,
+)
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import (
     MODELO_OPERATOR_PROFILE_LABEL,
@@ -157,13 +166,33 @@ def test_readiness_reports_unanswered_iva_question_as_a_missing_profile_field(
     assert not [record for record in caplog.records if record.levelname == "ERROR"]
 
 
+def _readiness_cases() -> list[tuple[str, str, str, str, str, str | None]]:
+    """Modelo 100 projected past its newest edition, a 130 edition authored at calculation grade, and a filing-grade 100."""
+    projected = projected_exercise("100")
+    below = next(
+        edition
+        for edition in authored_editions_below_filing_grade("4T")
+        if edition.modelo == "130" and edition.grade is RegistryAuthorityGrade.CALCULATION
+    )
+    filing = newest_filing_grade_exercise("100", "0A")
+    return [
+        (
+            "100",
+            str(projected),
+            "0A",
+            str(revision_selected_for("100", projected, "0A").id),
+            "es",
+            f"se calcula con las reglas de {newest_authored_edition('100')}",
+        ),
+        ("130", str(below.filing_year), below.period, below.revision_id, "en", "closely enough to file it"),
+        ("100", str(filing), "0A", str(revision_covering("100", filing).id), "en", None),
+    ]
+
+
 @pytest.mark.parametrize(
     ("modelo", "year", "period", "revision_id", "language", "refusal_words"),
-    [
-        ("100", "2026", "0A", "2025", "es", "se calcula con las reglas de 2025"),
-        ("130", "2026", "4T", "2026-4t", "en", "closely enough to file it"),
-        ("100", "2025", "0A", "2025", "en", None),
-    ],
+    _readiness_cases(),
+    ids=["projected-edition", "calculation-grade-edition", "filing-grade-edition"],
 )
 def test_readiness_reports_source_and_export_eligibility_independently(
     modelo: str, year: str, period: str, revision_id: str, language: str, refusal_words: str | None
@@ -216,7 +245,7 @@ def test_readiness_reports_source_and_export_eligibility_independently(
         revision_id,
     )
     if modelo == "100":
-        assert context["authored_filing_year"] == "2025"
+        assert context["authored_filing_year"] == str(newest_authored_edition("100"))
         assert context["projection_direction"] == "forward"
     else:
         assert "projection_direction" not in context

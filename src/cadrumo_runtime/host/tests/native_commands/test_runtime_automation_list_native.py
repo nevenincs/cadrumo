@@ -123,7 +123,8 @@ def _assert_api_key_denied_inventory(profile_id: UUID, credential: bytes) -> Non
         assert not any(proof)
         with pytest.raises(FrontendRefusedError) as denied:
             read_automation_inventory(api)
-        assert denied.value.reason == AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value
+        # The inventory is the person's own act, and the policy table refuses a key session before anything else.
+        assert denied.value.reason == AccessDenialCode.PERSON_ACT_REQUIRED.value
     finally:
         api.close()
 

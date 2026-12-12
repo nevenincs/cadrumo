@@ -17,6 +17,15 @@ required_text = ["Resultado - Resultado ( [69] - [70] + [109] - [112] ) [71]"]
 source_ref = "aeat-modelo-130-instructions"
 required_text = ["Casilla 19. En esta casilla deberá reflejarse el resultado de restar el importe de la casilla 17 del importe de la casilla 18"]
 
+# A modelo whose negative return states its result as a printed zero names, under
+# negative_receipt_results, the one result box that zero is printed in. A receipt marked
+# negative that prints no payment block then reads that printed zero as the amount to pay.
+# Only a modelo whose instructions tie the negative mark to a zero in that box is declared:
+# Modelo 130 marks "Negativa" when box 19 is zero (or negative in the fourth quarter).
+[[fact.variants.source_citations]]
+source_ref = "aeat-modelo-130-instructions"
+required_text = ["Si la cantidad consignada en la casilla 19 es igual a cero"]
+
 [[fact.variants.source_citations]]
 source_ref = "aeat-dr-131-2026-late"
 required_text = ["Resultado de la declaración [15]"]
@@ -93,6 +102,7 @@ kind = "mapping"
 entries = [
   { key = "casillas.303", value = "71" },
   { key = "casillas.130", value = "19" },
+  { key = "negative_receipt_results.130", value = "19" },
   { key = "casillas.131", value = "15" },
   { key = "casillas.111", value = "30" },
   { key = "casillas.115", value = "05" },

@@ -28,6 +28,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDA
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .filed_data_ports import FiledEffectGuard
@@ -190,6 +191,7 @@ def build_notification_document_capture_definition(
         )
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=NOTIFICATION_DOCUMENT_CAPTURE_DEFINITION_ID,
         request_type=NotificationDocumentCaptureRequest,
         result_type=NotificationDocumentCaptureOperationReport,

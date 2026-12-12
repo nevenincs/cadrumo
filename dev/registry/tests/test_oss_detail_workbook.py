@@ -106,15 +106,15 @@ def _assert_form_sections_and_guide(plan, workbook):
         for cell in row
         if cell.value
         in (
-            "1. Declarante",
-            "2. Ejercicio y período",
+            "Declarante",
+            "Ejercicio y período",
             "Datos del pago",
             "Datos complementarios de presentación",
         )
     }
     assert len(section_positions) == 4
-    assert section_positions["1. Declarante"] < section_positions["2. Ejercicio y período"]
-    assert section_positions["2. Ejercicio y período"] < section_positions["Datos del pago"]
+    assert section_positions["Declarante"] < section_positions["Ejercicio y período"]
+    assert section_positions["Ejercicio y período"] < section_positions["Datos del pago"]
     assert section_positions["Datos del pago"] < section_positions["Datos complementarios de presentación"]
     guide = workbook[TabName.GUIDE.value]
     assert tuple(guide.cell(row, 1).value for row in range(7, 11)) == plan.guide.paragraphs

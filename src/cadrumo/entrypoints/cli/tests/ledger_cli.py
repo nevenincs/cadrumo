@@ -10,10 +10,10 @@ from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
 
 def list_ledger_rows_via_cli() -> list[dict[str, Any]]:
     """Return rows from the real registered ``ledger.list`` command."""
-    listed = invoke_cached_cli(["--format", "json", "app", "ledger", "list"])
+    listed = invoke_cached_cli(["--format", "json", "app", "ledger", "list", "--all"])
     if listed.exit_code != 0:
         raise AssertionError(listed.output)
-    rows = require_schema_envelope(listed.output).get("rows")
+    rows = require_schema_envelope(listed.output).get("items")
     if not isinstance(rows, list):
         raise TypeError("ledger.list result rows must be a list")
     typed_rows: list[dict[str, Any]] = []

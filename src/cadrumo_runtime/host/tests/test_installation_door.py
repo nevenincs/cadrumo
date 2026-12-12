@@ -18,7 +18,6 @@ import pytest
 from pydantic import BaseModel
 
 from cadrumo.application.storage_management.errors import StorageReclaimUnconfirmedError
-from cadrumo.application.user_profile.access_contracts import OsLockState
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.hashing import canonical_json_bytes
@@ -105,10 +104,8 @@ class _BufferChannel:
         self.closed = True
 
 
-def _login(
-    *, owner: str = _OWNER, lock_state: OsLockState = OsLockState.UNLOCKED, active: bool = True
-) -> InstallationLogin:
-    return InstallationLogin(owner=owner, lock_state=lock_state, active=active)
+def _login(*, owner: str = _OWNER, active: bool = True) -> InstallationLogin:
+    return InstallationLogin(owner=owner, active=active)
 
 
 def _door(
@@ -228,24 +225,17 @@ def test_a_request_from_an_unverified_peer_or_another_boot_never_reaches_a_handl
 @pytest.mark.parametrize(
     "login",
     [
-        pytest.param(_login(lock_state=OsLockState.LOCKED), id="locked"),
         pytest.param(_login(active=False), id="logged-out"),
         pytest.param(_login(owner="another-owner"), id="another-account"),
     ],
 )
-def test_a_login_that_is_locked_ended_or_anothers_needs_the_person(tmp_path: Path, login: InstallationLogin) -> None:
+def test_a_login_that_ended_or_is_anothers_needs_the_person(tmp_path: Path, login: InstallationLogin) -> None:
     door = _door(tmp_path, _checking_registry(), login)
 
     refusal = _settled(door, _check_request())
 
     assert isinstance(refusal, AccessRefusal)
     assert refusal.code is AutomationCustodyCode.NEEDS_USER
-
-
-def test_a_verified_login_with_no_lock_surface_is_admitted(tmp_path: Path) -> None:
-    door = _door(tmp_path, _checking_registry(), _login(lock_state=OsLockState.NOT_APPLICABLE))
-
-    assert isinstance(_settled(door, _check_request()), StorageCheckReply)
 
 
 def test_a_draining_runtime_refuses_an_act_whether_or_not_it_changes_records(tmp_path: Path) -> None:
@@ -433,7 +423,7 @@ def test_a_handler_that_answers_with_another_acts_reply_fails_its_act(tmp_path: 
 
 @pytest.mark.parametrize(
     "login",
-    [pytest.param(_login(), id="admitted"), pytest.param(_login(lock_state=OsLockState.LOCKED), id="locked")],
+    [pytest.param(_login(), id="admitted"), pytest.param(_login(active=False), id="logged-out")],
 )
 def test_the_same_act_is_admitted_and_answered_identically_by_the_persons_frontends_and_refused_to_mcp(
     tmp_path: Path, login: InstallationLogin
@@ -666,8 +656,8 @@ def test_one_handler_is_refused_by_its_login_before_its_change_and_failed_by_it_
     login = _login()
 
     def reclaim(request: StorageReclaimRequest, exchange: InstallationActExchange) -> StorageReclaimReply:
-        # The door admitted the act on an unlocked login; the handler finds it locked from here on.
-        login.lock_state = OsLockState.LOCKED
+        # The door admitted the act on an active login; the handler finds it ended from here on.
+        login.active = False
         if request.area is StorageArea.LOGS:
             exchange.require_login()
         exchange.changes_begin()
@@ -679,7 +669,7 @@ def test_one_handler_is_refused_by_its_login_before_its_change_and_failed_by_it_
     door = _door(tmp_path, registry, login)
 
     def confirmed(area: StorageArea) -> BaseModel:
-        login.lock_state = OsLockState.UNLOCKED
+        login.active = True
         return _settled(
             door,
             StorageReclaimRequest(

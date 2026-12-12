@@ -37,6 +37,7 @@ from cadrumo.entrypoints.tui.tests.settling import settle, settle_until
 from cadrumo_client.contracts.contracts import ClientHello
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.frontend_client import FrontendClient
+from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import (
     native_cli_profile_scope,
@@ -48,8 +49,6 @@ from ....frontend.tui.profile.manager_client import ProfileManagerClientComposit
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _ANSWERS = {
@@ -313,7 +312,11 @@ def test_native_wizard_registration_authentication_and_completion(
         profile_id = UUID(require_active_bucket_id())
         close_active_bucket_session()
         with native_cli_profile_server(profile.storage_root):
-            endpoint = WindowsEndpoint(storage_root=profile.storage_root)
+            endpoint = (
+                WindowsEndpoint(storage_root=profile.storage_root)
+                if sys.platform == "win32"
+                else PosixEndpoint(storage_root=profile.storage_root)
+            )
             connection = VerifiedConnection(
                 endpoint.connect(timeout=10),
                 expected=ClientHello(product_version=version("cadrumo"), storage_identity=endpoint.storage_identity),

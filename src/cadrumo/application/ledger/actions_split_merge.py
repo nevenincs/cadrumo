@@ -43,6 +43,7 @@ from .actions_common import (
     build_ledger_bucket_event,
     normalise_timestamp,
     raise_finalized_modelo_blocked,
+    replace_transactions_and_events,
     require_actor,
     require_recordable_reason,
     require_source_command,
@@ -151,7 +152,7 @@ def split_transaction(
         repository=ports.transaction_repository,
     )
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    catalogue, catalogue_revision = repository.load_revisioned()
+    catalogue = repository.load_by_ids((transaction_id,))
     parent_after, final_children, event, split_group_id, child_ids = _build_split_state(
         catalogue=catalogue,
         bucket_id=bucket_id,
@@ -167,18 +168,12 @@ def split_transaction(
         released_asset_id=released_asset_id,
     )
 
-    updated_transactions = dict(catalogue.transactions)
-    updated_transactions[parent_after.transaction_id] = parent_after
-    for child_transaction in final_children:
-        updated_transactions[child_transaction.transaction_id] = child_transaction
-    new_catalogue = TransactionCatalogue.model_validate({"transactions": updated_transactions})
-
-    save_transaction_catalogue_and_events(
+    replace_transactions_and_events(
         transaction_repository=repository,
         event_repository=event_repository,
-        catalogue=new_catalogue,
+        opened=(require_transaction(catalogue, transaction_id),),
+        written=(parent_after, *final_children),
         events=(event,),
-        expected_catalogue_revision=catalogue_revision,
     )
 
     return SplitTransactionResult(
@@ -469,7 +464,7 @@ def split_transaction_with_classified_children(
         repository=ports.transaction_repository,
     )
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    catalogue, catalogue_revision = repository.load_revisioned()
+    catalogue = repository.load_by_ids((transaction_id,))
 
     if expected_current is not None and require_transaction(catalogue, transaction_id) != expected_current:
         raise LedgerPersistenceConflictError(
@@ -536,18 +531,12 @@ def split_transaction_with_classified_children(
         classified_children.append(replacement.model_copy(update={"split_lineage": bare_child.split_lineage}))
         child_events.extend(events)
 
-    updated_transactions = dict(catalogue.transactions)
-    updated_transactions[parent_after.transaction_id] = parent_after
-    for classified_child in classified_children:
-        updated_transactions[classified_child.transaction_id] = classified_child
-    new_catalogue = TransactionCatalogue.model_validate({"transactions": updated_transactions})
-
-    save_transaction_catalogue_and_events(
+    replace_transactions_and_events(
         transaction_repository=repository,
         event_repository=event_repository,
-        catalogue=new_catalogue,
+        opened=(require_transaction(catalogue, transaction_id),),
+        written=(parent_after, *classified_children),
         events=(split_event, *child_events),
-        expected_catalogue_revision=catalogue_revision,
     )
 
     return SplitTransactionResult(

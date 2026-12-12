@@ -41,6 +41,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1, OperationReconciliationPolicy
 from ..operations.secret_submission import OperationEphemeralSecretDeclaration
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -338,6 +339,7 @@ def build_justificante_capture_definition(
         return JustificanteCaptureExecutor(composition_factory, browser_resources_factory, provider_preflight)
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=JUSTIFICANTE_CAPTURE_DEFINITION_ID,
         request_type=JustificanteCaptureRequest,
         result_type=JustificanteCaptureOperationReport,
@@ -376,6 +378,7 @@ def build_justificante_import_definition(
 ) -> OperationDefinition:
     """Declare local import with a required, one-use worker secret."""
     return OperationDefinition(
+        person_act=OperationPersonAct.PERSONS,
         definition_id=JUSTIFICANTE_IMPORT_DEFINITION_ID,
         request_type=JustificanteImportRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

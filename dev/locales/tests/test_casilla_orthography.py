@@ -73,6 +73,14 @@ def test_quoted_identifiers_and_truncated_words_are_not_prose() -> None:
 
 @pytest.mark.integration
 @pytest.mark.external_tool
+def test_a_double_backtick_identifier_is_code_while_the_prose_around_it_is_read() -> None:
+    values: Values = {"es": {"operation.x.summary": "Indica ``version`` o ``values``; la descripcion."}}
+
+    assert {item.word for item in unaccented_words(values)} == {"descripcion"}
+
+
+@pytest.mark.integration
+@pytest.mark.external_tool
 def test_a_quoted_protocol_token_passes_while_unaccented_prose_is_still_reported() -> None:
     values: Values = {"es": {_KEY: "TIPO es 'rectificacion'. Escribe la descripcion."}}
 

@@ -1,11 +1,11 @@
 """Composition-root scale gate for ``bulk_classify_from_csv``.
 
 The per-row implementation re-encrypted the entire transaction catalogue on
-every update, so a 270-row batch cost ~400s of O(n) re-encryption. The
-load-once/save-once contract collapses that to a single atomic catalogue write.
+every update, so a 270-row batch cost ~400s of O(n) re-encryption. The batch
+reads the rows it names once and writes them as a single atomic unit.
 
 The robust regression gate is structural, not wall-clock: a 270-row batch must
-persist the catalogue exactly **once**. A generous wall-clock ceiling rides
+write its rows exactly **once**. A generous wall-clock ceiling rides
 along as a smoke check, but the save-count assertion is what fails loudly if the
 O(n)-save regression ever returns.
 """
@@ -113,11 +113,18 @@ def test_bulk_classify_270_rows_persists_catalogue_once(
     atomic_save_events = [
         record
         for record in delivered_records(caplog, "cadrumo.adapters.persistence.profile.transactions")
-        if record.getMessage().startswith(("saved transaction catalogue", "saved guarded transaction catalogue"))
+        if record.getMessage().startswith(
+            (
+                "saved transaction catalogue",
+                "saved guarded transaction catalogue",
+                "wrote opened transaction rows",
+                "inserted transactions",
+            )
+        )
     ]
     assert len(atomic_save_events) == 1
-    assert atomic_save_events[0].getMessage().startswith("saved guarded transaction catalogue")
-    assert f"entries={_ROW_COUNT}" in atomic_save_events[0].getMessage()
+    assert atomic_save_events[0].getMessage().startswith("wrote opened transaction rows")
+    assert f"written={_ROW_COUNT}" in atomic_save_events[0].getMessage()
 
     # Smoke ceiling: a single save keeps a 270-row batch well under the prior
     # ~400s O(n) regression. Generous to absorb CI variance.

@@ -34,6 +34,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_succeeded_receipt_references
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -50,7 +51,11 @@ from .evidence import (
     PurchaseInvoiceEvidenceSnapshotConflictError,
     prepare_purchase_invoice_evidence_update,
 )
-from .evidence_ports import LedgerEvidencePorts, LedgerEvidencePortsFactory
+from .evidence_ports import (
+    LedgerEvidencePorts,
+    LedgerEvidencePortsFactory,
+    RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol,
+)
 from .evidence_read_operation import LedgerEvidenceRecordProjection
 from .read_access import resolve_ledger_request_commit_access
 
@@ -480,9 +485,7 @@ def _require_exact_evidence_ports(ports: LedgerEvidencePorts, *, bucket_id: str)
     event_objects = getattr(ports.bucket_event_repository, "secure_object_repository", None)
     if evidence_objects is None or evidence_objects is not event_objects:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    if not callable(getattr(ports.evidence_repository, "load_revisioned", None)):
-        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-    if not callable(getattr(ports.evidence_repository, "save_if_revision_with_secure_object_writes", None)):
+    if not isinstance(ports.evidence_repository, RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
     if not callable(getattr(ports.bucket_event_repository, "load_revisioned", None)):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
@@ -589,6 +592,7 @@ def build_ledger_evidence_update_definition(
     execution, so an automation's update is recorded under its session's label.
     """
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_EVIDENCE_UPDATE_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidenceUpdateRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -606,6 +610,7 @@ def build_ledger_evidence_remove_definition(
 ) -> OperationDefinition:
     """Declare exact-profile evidence removal with bounded result projection."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_EVIDENCE_REMOVE_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidenceRemoveRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

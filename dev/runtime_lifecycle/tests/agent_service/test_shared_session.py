@@ -54,9 +54,7 @@ def test_administration_reuses_the_live_service(agent_service: AgentServiceSessi
 
 
 def test_cli_reads_the_same_profile_after_shared_setup(agent_service: AgentServiceSession) -> None:
-    code, document = agent_service.cli_read(
-        "app", "ledger", "list", "--limit", "1", "--offset", "0", reveal_identifiers=True
-    )
+    code, document = agent_service.cli_read("app", "ledger", "list", "--limit", "1", reveal_identifiers=True)
     assert code == 0
     assert document["status"] in {"success", "warning"}
     assert document["result"]["bucket_id"] == str(agent_service.profile.profile_id)

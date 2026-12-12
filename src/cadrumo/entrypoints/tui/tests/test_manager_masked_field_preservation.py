@@ -58,7 +58,7 @@ _LABEL = "Masked Field Subject"
 
 #: A masked, optional field: the exact shape an accidental blank destroys.
 _MASKED_PATH = "auth.numero_soporte"
-_MASKED_VALUE = "SUPPORT-0042"
+_MASKED_VALUE = "E00010421"
 
 #: Unmasked and optional, so emptying its box still means what it always did.
 _PLAIN_PATH = "identity.name"

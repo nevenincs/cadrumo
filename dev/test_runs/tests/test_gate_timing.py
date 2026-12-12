@@ -70,7 +70,13 @@ def _pytest_node(name: str, kind: str, tree: Path, target: str) -> dict[str, obj
     }
 
 
-def test_timing_aggregates_each_nodes_real_junit_report_by_test_file(tmp_path: Path) -> None:
+def test_timing_aggregates_each_nodes_real_junit_report_by_test_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The gate hands its own environment to every node. Options a caller gives this
+    # run through ``PYTEST_ADDOPTS`` (its own JUnit file) would redirect the probe
+    # nodes' reports away from the per-node directories the gate reads.
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     tree = _probe_tree(tmp_path)
     graph = parse_gate_graph(
         {

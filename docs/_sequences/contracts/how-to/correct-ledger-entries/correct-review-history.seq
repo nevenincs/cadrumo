@@ -6,5 +6,7 @@
 aeat app ledger history {transaction_id}
 @step Follow the whole split family with the sibling flag.
 @result aeat --format json app ledger history {transaction_id} --include-split-siblings
-@expect result.event_count == 2
+@expect result.items[0].event_type == "ledger.transaction.split"
+@expect result.items[1].event_type == "ledger.transaction.created"
+@expect result.next_cursor == null
 @expect exit_code == 0

@@ -782,7 +782,7 @@ def _capture_calculation_rendering(
     snapshot: RegistrySnapshot, *, operation: PinnedAuthorityOperation
 ) -> CalculationRenderingSnapshot:
     """Join the separately published form under the actual calculation's leased pin."""
-    layout = operation.form_layout(snapshot.modelo.id, snapshot.revision.id)
+    layout = operation.snapshot_form_layout(snapshot)
     if layout is not None:
         snapshot = snapshot.model_copy(
             update={"revision": snapshot.revision.model_copy(update={"form_layouts": (layout,)})}
@@ -1027,7 +1027,7 @@ def _override_admitted_for(
         snapshot,
         binding_id,
         period=work_unit.period.registry_token,
-        layout=ports.operation.form_layout(str(work_unit.modelo), snapshot.revision.id),
+        layout=ports.operation.snapshot_form_layout(snapshot),
     )
 
 

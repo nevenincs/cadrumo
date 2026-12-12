@@ -22,8 +22,10 @@ from ....core.i18n.render import tr
 from ....core.json_contract import ResolvedPreconditionAction
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ..common import emit_envelope, resolve_cli_precondition_action
-from .operation_profile_view import resolve_profile_output_language
+from .operation_profile_view import profile_view_cli_notices, resolve_profile_output_language
 from .status_rendering import blocked_readiness_status
+
+_STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iva.regime", "tax_residence.ccaa"})
 
 
 def _unregistered_status(ctx: typer.Context) -> None:
@@ -66,26 +68,28 @@ def _emit_runtime_status(ctx: typer.Context, status: ProfileViewStatusItem, *, p
     }:
         raise RefusalError(RefusalCode.INVALID_FRAME)
     values = {fact.path: fact.value for fact in status.facts}
-    if len(values) != len(status.facts) or set(values) - {
-        "identity.tax_id",
-        "activities.description",
-        "iva.regime",
-        "tax_residence.ccaa",
-    }:
+    # A fact too wide for the status item is named there; the facts page serves its value.
+    listed = frozenset(pointer.path for pointer in status.facts_listed_on)
+    if (
+        len(values) != len(status.facts)
+        or len(listed) != len(status.facts_listed_on)
+        or (set(values) | listed) - _STATUS_FACT_PATHS
+    ):
         raise RefusalError(RefusalCode.INVALID_FRAME)
+    counts = {"missing_required_count": health.missing_required_count, "blocking_count": status.blocking_count}
     action = (
         resolve_cli_precondition_action(health.precondition_verdict.to_verdict())
         if health.precondition_verdict is not None
         else None
     )
     if health.status is ProfileHealthStatus.INCOMPLETE or not status.baseline_ready:
-        result, lines = _blocked_runtime_status(status, profile_id, values, action)
+        result, lines = _blocked_runtime_status(status, profile_id, values, listed, action)
     elif not status.projection_valid:
         result = ConfigStatusResult(
             active_profile=status.display_name,
             profile_id=str(profile_id),
-            tax_id_present=bool(values.get("identity.tax_id")),
-            activity_present=bool(values.get("activities.description")),
+            tax_id_present=bool(values.get("identity.tax_id")) or "identity.tax_id" in listed,
+            activity_present=bool(values.get("activities.description")) or "activities.description" in listed,
             configured=False,
         )
         lines = (tr("cli.config.status.empty_profile"),)
@@ -93,8 +97,8 @@ def _emit_runtime_status(ctx: typer.Context, status: ProfileViewStatusItem, *, p
         result = ConfigStatusResult(
             active_profile=status.display_name,
             profile_id=str(profile_id),
-            tax_id_present=bool(values.get("identity.tax_id")),
-            activity_present=bool(values.get("activities.description")),
+            tax_id_present=bool(values.get("identity.tax_id")) or "identity.tax_id" in listed,
+            activity_present=bool(values.get("activities.description")) or "activities.description" in listed,
             configured=True,
             iva_regime=values.get("iva.regime", ""),
             tax_residence_ccaa=values.get("tax_residence.ccaa", ""),
@@ -102,13 +106,31 @@ def _emit_runtime_status(ctx: typer.Context, status: ProfileViewStatusItem, *, p
         lines = (
             f"profile\t{status.display_name}",
             f"profile_id\t{profile_id}",
-            f"identity.tax_id\t{values.get('identity.tax_id', '<unset>')}",
-            f"activities.description\t{values.get('activities.description', '<unset>')}",
-            f"iva.regime\t{values.get('iva.regime', '<unset>')}",
-            f"tax_residence.ccaa\t{values.get('tax_residence.ccaa', '<unset>')}",
+            *(
+                _ready_fact_line(path, values, listed)
+                for path in ("identity.tax_id", "activities.description", "iva.regime", "tax_residence.ccaa")
+            ),
             tr("cli.config.status.next_step"),
         )
-    emit_envelope(ctx, command="config.profile.status", result=result, lines=lines)
+    notices = profile_view_cli_notices(status.notices)
+    emit_envelope(
+        ctx,
+        command="config.profile.status",
+        result=result.model_copy(update=counts),
+        lines=(
+            *lines,
+            *(f"{name}\t{count}" for name, count in counts.items()),
+            *(f"notice\t{notice.code}\t{notice.message}" for notice in notices),
+        ),
+        notices=notices,
+    )
+
+
+def _ready_fact_line(path: str, values: dict[str, str], listed: frozenset[str]) -> str:
+    """Render one scoped fact, or name the facts page that serves a value too wide for the status item."""
+    if path in listed:
+        return f"{path}\tlisted_on\t{ProfileViewPageKind.FACTS.value}"
+    return f"{path}\t{values.get(path, '<unset>')}"
 
 
 def config_status(ctx: typer.Context, output_language: OutputLanguage | None = None) -> None:
@@ -133,7 +155,11 @@ def config_status(ctx: typer.Context, output_language: OutputLanguage | None = N
 
 
 def _blocked_runtime_status(
-    status: ProfileViewStatusItem, profile_id: UUID, values: dict[str, str], action: ResolvedPreconditionAction | None
+    status: ProfileViewStatusItem,
+    profile_id: UUID,
+    values: dict[str, str],
+    listed: frozenset[str],
+    action: ResolvedPreconditionAction | None,
 ) -> tuple[ConfigStatusResult, tuple[str, ...]]:
     """Render incomplete and baseline-blocked status without re-evaluating profile facts."""
     health = status.health
@@ -142,6 +168,7 @@ def _blocked_runtime_status(
         active_profile=status.display_name,
         profile_id=str(profile_id) if incomplete else None,
         values=values,
+        listed_on_facts_page=listed,
         precondition_action=action if incomplete else None,
         missing_required=health.missing_required if incomplete else (),
     )

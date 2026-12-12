@@ -6,7 +6,7 @@ aeat --format json app ledger evidence add fixtures/factura-material-oficina.pdf
 @step Record the quarter's sale.
 aeat app ledger add --date 2026-02-10 --amount 1210 --direction INCOMING --description "venta" --classification BUSINESS --taxable-base 1000 --iva-rate 0.21 --iva-amount 210 --idempotency-key irpf-q1-venta
 @step Record the quarter's expense with its purchase invoice already linked.
-aeat app ledger add --date 2026-02-11 --amount 605 --direction OUTGOING --description "compra" --classification BUSINESS --category-id material_oficina --taxable-base 500 --iva-rate 0.21 --iva-amount 105 --purchase-invoice-evidence-id {evidence_id} --idempotency-key irpf-q1-compra
+aeat app ledger add --date 2026-02-11 --amount 605 --direction OUTGOING --description "compra" --classification BUSINESS --category-id material_oficina --taxable-base 500 --iva-rate 0.21 --iva-amount 105 --deduction-kind domestic_current --purchase-invoice-evidence-id {evidence_id} --idempotency-key irpf-q1-compra
 @step Create the first instalment draft.
 aeat app modelo work create --modelo 130 --year 2026 --period 1T
 @step Calculate it with the three first-period carries passed as zeros.

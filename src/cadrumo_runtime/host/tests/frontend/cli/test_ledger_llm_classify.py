@@ -43,11 +43,10 @@ def _import_one_transaction(ledger_llm_profile: NativeCliProfileFixture, tmp_pat
 def _row_by_id(ledger_llm_profile: NativeCliProfileFixture, transaction_id: str) -> dict[str, Any]:
     listed = _invoke(ledger_llm_profile, ["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    rows = unwrap_cli_result(listed)["rows"]
+    rows = unwrap_cli_result(listed)["items"]
     return {r["transaction_id"]: r for r in rows}[transaction_id]
 
 
-@pytest.mark.windows_only
 def test_llm_rejects_combination_with_manual_classification(
     ledger_llm_profile: NativeCliProfileFixture,
     tmp_path: Path,
@@ -66,7 +65,6 @@ def test_llm_rejects_combination_with_manual_classification(
 
 
 @pytest.mark.parametrize("extra_flags", [[], ["--saturate"]])
-@pytest.mark.windows_only
 def test_llm_classify_rejects_unknown_nif_option(
     ledger_llm_profile: NativeCliProfileFixture,
     tmp_path: Path,

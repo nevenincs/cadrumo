@@ -18,6 +18,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_runtime_profile,
 )
 from cadrumo.application.operations.capabilities import (
+    OperationCapabilities,
     OperationConflictScope,
     OperationOwnedResource,
 )
@@ -406,8 +407,21 @@ def test_submit_excludes_only_the_exact_definition_subject_conflict_scope(tmp_pa
         assert asyncio.run(journal.load(separate_operation)).identity.subject_ref == "subject:separate"
 
 
-def test_reads_that_exclude_no_invocation_are_admitted_together_on_one_subject(tmp_path: Path) -> None:
-    """Two reads of one definition and subject both run: neither leases the shared scope."""
+@pytest.mark.parametrize(
+    "declared",
+    [
+        supervisor_capabilities(conflict_scope=OperationConflictScope.NONE),
+        supervisor_capabilities(
+            conflict_scope=OperationConflictScope.ROW_GUARDED,
+            permitted_effects=frozenset({OperationEffect.NONE, OperationEffect.UPDATED, OperationEffect.UNKNOWN}),
+        ),
+    ],
+    ids=["read", "row_guarded_update"],
+)
+def test_invocations_that_exclude_no_other_are_admitted_together_on_one_subject(
+    tmp_path: Path, declared: OperationCapabilities
+) -> None:
+    """Two reads, or two row-guarded updates, of one definition and subject both run: neither leases the shared scope."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         journal, leases, operands = operation_repositories(
             storage_root=tmp_path / "durable-state", profile_objects=profile.repository
@@ -415,7 +429,7 @@ def test_reads_that_exclude_no_invocation_are_admitted_together_on_one_subject(t
         registry = supervisor_registry(
             executor_type=IdleExecutor,
             build=IdleExecutor,
-            capabilities=supervisor_capabilities(conflict_scope=OperationConflictScope.NONE),
+            capabilities=declared,
         )
         first = operation_supervisor(
             registry=registry, journal=journal, leases=leases, operands=operands, owner_id="1" * 64, token="2" * 64

@@ -239,8 +239,8 @@ def test_unbounded_persisted_metadata_refuses_before_result_validation(field: st
 def test_list_terminal_projector_binds_definition_subject_and_success_shape() -> None:
     projection = LedgerEvidenceListProjection(
         profile_id=_PROFILE,
-        count=1,
-        rows=(LedgerEvidenceRecordProjection.from_record(_record()),),
+        total=1,
+        items=(LedgerEvidenceRecordProjection.from_record(_record()),),
     )
     execution_result = LedgerEvidenceListExecutionResult(profile_id=_PROFILE, result=projection)
     receipt = _receipt(definition_id=LEDGER_EVIDENCE_LIST_OPERATION_DEFINITION_ID)

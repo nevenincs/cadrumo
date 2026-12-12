@@ -59,7 +59,7 @@ def import_one_transaction(
     assert result.exit_code == 0, result.output
     listed = invoke_cli(["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    rows = unwrap_cli_result(listed)["rows"]
+    rows = unwrap_cli_result(listed)["items"]
     assert rows, listed.output
     raw_id = rows[0].get("transaction_id")
     assert isinstance(raw_id, str), listed.output

@@ -25,6 +25,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationSubmitted,
     operation_management_action,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
 
 from .profile_connection import ProfileConnection
@@ -41,8 +42,15 @@ def prepare_operation_projection(
     | OperationResultPage
     | OperationReview
     | OperationManage,
+    *,
+    secret_reply: bytearray | None = None,
 ) -> tuple[OperationReply, WorkerAuthorityRequest, OperationId | None]:
-    """Use native worker policy without accepting client-supplied readiness or scopes."""
+    """Use native worker policy without accepting client-supplied readiness or scopes.
+
+    ``secret_reply`` takes the one-shot secret reply a settled result hands
+    over; the reply names its size, and it is released only to the person's
+    verified desktop application.
+    """
     worker = host.owner.operation_worker()
     fresh_admission = None
     if isinstance(request, OperationSubmit):
@@ -87,7 +95,18 @@ def prepare_operation_projection(
         )
     elif isinstance(request, OperationResult | OperationReview):
         if isinstance(request, OperationResult):
-            projected = worker.project(request.session_id, request.result, frontend=connection.frontend)
+            received = bytearray()
+            try:
+                projected = worker.project(
+                    request.session_id, request.result, frontend=connection.frontend, received=received
+                )
+                if received:
+                    # Only the person's desktop window ever holds a secret reply.
+                    if secret_reply is None or connection.peer_class is not PeerClass.DESKTOP_APPLICATION:
+                        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+                    secret_reply.extend(received)
+            finally:
+                received[:] = bytes(len(received))
             expected_operation, expected_action = request.result.operation_id, AccessAction.RESULT
         else:
             projected = worker.project(request.session_id, request.review, frontend=connection.frontend)
@@ -100,6 +119,7 @@ def prepare_operation_projection(
             operation_id=expected_operation,
             projection_kind="result" if isinstance(request, OperationResult) else "review",
             document=projected.document,
+            secret_byte_count=len(secret_reply) if secret_reply is not None and len(secret_reply) else None,
         )
     elif isinstance(request, OperationManage):
         managed = worker.manage(request.session_id, request.management, frontend=connection.frontend)

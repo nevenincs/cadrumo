@@ -123,8 +123,10 @@ def test_consent_list_runs_at_all_on_a_profile_with_no_history(profile: TestRunt
 
     assert exit_code == 0, "the consent survey must run on a profile with no off-host history"
     assert envelope, "the survey must emit an envelope rather than crashing before it"
-    assert envelope["result"]["consented_dispatches"] == []
-    assert envelope["result"]["cloud_derived_artefacts"] == []
+    assert (envelope["result"]["part"], envelope["result"]["items"]) == ("dispatches", [])
+    exit_code, envelope = _envelope(["app", "ledger", "evidence", "consent", "list", "--part", "artefacts"])
+    assert exit_code == 0
+    assert (envelope["result"]["part"], envelope["result"]["items"]) == ("artefacts", [])
 
 
 def test_the_survey_reports_a_cloud_derived_artefact_when_one_exists(profile: TestRuntimeProfile) -> None:
@@ -138,10 +140,10 @@ def test_the_survey_reports_a_cloud_derived_artefact_when_one_exists(profile: Te
     """
     _seed_cloud_artefact(profile)
 
-    exit_code, envelope = _envelope(["app", "ledger", "evidence", "consent", "list"])
+    exit_code, envelope = _envelope(["app", "ledger", "evidence", "consent", "list", "--part", "artefacts"])
 
     assert exit_code == 0
-    artefacts = envelope["result"]["cloud_derived_artefacts"]
+    artefacts = envelope["result"]["items"]
     assert [row["evidence_reference"] for row in artefacts] == [_REFERENCE]
     # The transport, not merely the row: the survey exists to answer WHICH
     # artefacts left the host, and a row with the transport stripped would
@@ -170,7 +172,7 @@ def test_the_survey_reports_a_recorded_dispatch(profile: TestRuntimeProfile) -> 
     exit_code, envelope = _envelope(["app", "ledger", "evidence", "consent", "list"])
 
     assert exit_code == 0
-    dispatches = envelope["result"]["consented_dispatches"]
+    dispatches = envelope["result"]["items"]
     assert len(dispatches) == 1, "a recorded off-host dispatch must reach the operator surface"
     assert dispatches[0]["evidence_content_address"] == _DIGEST
     assert dispatches[0]["provider"] == "openai"
@@ -201,8 +203,12 @@ def test_a_recorded_dispatch_denies_the_nothing_left_this_host_notice(profile: T
     exit_code, envelope = _envelope(["app", "ledger", "evidence", "consent", "list"])
 
     assert exit_code == 0
-    assert envelope["result"]["cloud_derived_artefacts"] == [], "this case must carry no surviving artefact"
     codes = {notice["code"] for notice in envelope["notices"]}
+    artefacts_code, artefacts = _envelope(["app", "ledger", "evidence", "consent", "list", "--part", "artefacts"])
+    assert artefacts_code == 0
+    assert artefacts["result"]["items"] == [], "this case must carry no surviving artefact"
+    # The other half answers the same question: no readings survive, yet a dispatch was recorded.
+    assert "evidence_consent_no_history" not in {notice["code"] for notice in artefacts["notices"]}
     assert "evidence_consent_no_history" not in codes, (
         "a profile with a recorded off-host dispatch must never be told that nothing has left this host, "
         "even once no cloud-derived artefact survives"
@@ -252,7 +258,7 @@ def test_a_dispatch_recorded_under_another_profile_is_not_listed_here(profile: T
     exit_code, envelope = _envelope(["app", "ledger", "evidence", "consent", "list"])
 
     assert exit_code == 0
-    addresses = [row["evidence_content_address"] for row in envelope["result"]["consented_dispatches"]]
+    addresses = [row["evidence_content_address"] for row in envelope["result"]["items"]]
     assert addresses == [_DIGEST], (
         "the survey must list this profile's dispatches only; a row stamped with another profile's "
         f"bucket must not surface here, got {addresses}"

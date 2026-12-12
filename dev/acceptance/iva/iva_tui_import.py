@@ -49,6 +49,8 @@ async def resolve_imported_transaction_ids(pilot: Any, synthetic_rows: tuple[Syn
     """Resolve both opaque row identities from their unique visible synthetic labels."""
     from textual.widgets import DataTable
 
+    from cadrumo.entrypoints.tui.ledger.entries_common import entry_date_words
+
     await open_ledger(pilot)
     await select_public_data_table_row(pilot=pilot, table_selector="#ledger-navigation", row_key="entries")
     await wait_for_public_selector(pilot, "#ledger-entries", polls=180)
@@ -65,10 +67,10 @@ async def resolve_imported_transaction_ids(pilot: Any, synthetic_rows: tuple[Syn
         )
     resolved: list[str] = []
     for item in synthetic_rows:
+        # The grid writes a stored day in the operator's words, never as the ISO text the statement carried.
+        shown_date = entry_date_words(item.entry_date)
         matches = [
-            row_key
-            for row_key in table.rows
-            if item.entry_date in " ".join(str(cell) for cell in table.get_row(row_key))
+            row_key for row_key in table.rows if shown_date in " ".join(str(cell) for cell in table.get_row(row_key))
         ]
         if len(matches) != 1:
             raise InstalledTuiChildError(

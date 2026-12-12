@@ -342,13 +342,9 @@ def _request_builders() -> Mapping[tuple[str, str], frozenset[str]]:
 
     for path in production_operation_sources():
         tree = production_operation_source_tree().parsed(path)
-        for node in tree.body:
-            if not isinstance(node, ast.Assign) or isinstance(node.value, ast.Constant):
-                continue
-            named, deferred = read(path, node.value, read_literals=False)
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    record((path, target.id), named, deferred)
+        for name, value in module_level_bindings(tree):
+            if not isinstance(value, ast.Constant):
+                record((path, name), *read(path, value, read_literals=False))
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 record((path, node.name), *read(path, node, read_literals=True))

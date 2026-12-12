@@ -30,6 +30,7 @@ from .....application.operations.models import OperationRequest
 from .....application.operations.observation import OperationObservationService
 from .....application.operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from .....application.operations.owner import OperationExecutorContext
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .....application.operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -111,6 +112,7 @@ def _registry() -> OperationRegistry:
         effect_receipt_resolver=receipt,
     )
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id="test.typed.batch",
         request_type=_SafeRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

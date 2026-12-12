@@ -111,8 +111,9 @@ def test_applying_a_third_quarter_without_earlier_filings_is_refused(tmp_path: P
     """A correction cannot apply while the required preceding quarterly filings are missing.
 
     The value was admitted; the recalculation refused for the unfiled earlier
-    quarters, so the edit settles as that refusal, opening the creation of the
-    earlier work unit, never as a value to state again.
+    quarters, so the edit settles as that refusal, opening the import of the
+    earlier quarter's filed return on its own filing chain, never as a value to
+    state again.
     """
     with seeded_operator_work(tmp_path, period_code="3T") as work:
         head_before = work.head()
@@ -123,7 +124,7 @@ def test_applying_a_third_quarter_without_earlier_filings_is_refused(tmp_path: P
         door = nested_terminal_precondition_verdict(applied.refusal)
         assert door is not None
         assert door.action is not None
-        assert door.action.action_id == "operator.modelo.work.create"
+        assert door.action.action_id == "operator.modelo.filing_record.import"
         assert applied.effects[-1] is OperationEffect.NONE
         assert work.head() == head_before
 

@@ -32,6 +32,7 @@ from ..operations.capabilities import (
 from ..operations.interactions import OperationInteractionRequest
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.projection_disclosure import profile_and_tax_value_projection_disclosures
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -122,6 +123,7 @@ def project_google_review_result(value: BaseModel, receipt: OperationTerminalRec
 def build_google_review_operation_definition(factory: GoogleReviewOperationPortsFactory) -> OperationDefinition:
     """Enroll one resumable human disclosure followed by guarded native publication."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=GOOGLE_REVIEW_OPERATION_DEFINITION_ID,
         request_type=GoogleReviewRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -136,7 +136,6 @@ export function useSearchElsewhere(
             await port.submit("ledger.list", {
               filters,
               limit: 1,
-              offset: 0,
             }),
           );
           return answer.kind === "answer" ? answer.result.total : null;

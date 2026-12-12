@@ -40,24 +40,51 @@ def declare_host_classes(raw: object) -> dict[str, Any]:
     }
 
 
+_CPYTHON_FLUSH_FAILURE = 120
+
+
 def declare_native_host(raw: object) -> dict[str, Any]:
     """Validate the declared native host."""
     entry = require_table(raw, "native_host")
-    require_keys(entry, "native_host", {"owner", "first", "last", "launch_profile_refused", "refusals"})
+    require_keys(
+        entry,
+        "native_host",
+        {
+            "owner",
+            "first",
+            "last",
+            "launch_profile_refused",
+            "refusals",
+            "installation_unavailable",
+            "installation_refusals",
+        },
+    )
     if not isinstance(entry["owner"], str) or not SLOT.fullmatch(entry["owner"]):
         raise fail("native_host.owner must be a lower-case token")
     first = require_integer(entry["first"], "native_host.first")
     last = require_integer(entry["last"], "native_host.last", minimum=first)
     refused = require_integer(entry["launch_profile_refused"], "native_host.launch_profile_refused")
+    unavailable = require_integer(entry["installation_unavailable"], "native_host.installation_unavailable")
     # POSIX reports only the low byte of an exit status.
-    if last > 0xFF or not first <= refused <= last:
-        raise fail("native_host exit codes must lie in one byte and hold launch_profile_refused")
+    if last > 0xFF or not first <= refused <= last or not first <= unavailable <= last:
+        raise fail(
+            "native_host exit codes must lie in one byte and hold launch_profile_refused and installation_unavailable"
+        )
+    # CPython exits 120 when it cannot flush its standard streams at exit.
+    if unavailable in {refused, _CPYTHON_FLUSH_FAILURE}:
+        raise fail("native_host.installation_unavailable must be its own status, apart from CPython's")
+    refusals = list(require_strings(entry["refusals"], "native_host.refusals", SLOT))
+    installation = list(require_strings(entry["installation_refusals"], "native_host.installation_refusals", SLOT))
+    if not installation or set(installation) & set(refusals):
+        raise fail("native_host.installation_refusals must be declared apart from the launch-profile refusals")
     return {
         "owner": entry["owner"],
         "first": first,
         "last": last,
         "launch_profile_refused": refused,
-        "refusals": list(require_strings(entry["refusals"], "native_host.refusals", SLOT)),
+        "refusals": refusals,
+        "installation_unavailable": unavailable,
+        "installation_refusals": installation,
     }
 
 
@@ -80,6 +107,7 @@ _COMPONENT_VALUES = (
     "profile_variable",
     "local_ai_address",
     "llama_server_address",
+    "mcp_door_port",
 )
 #: Each local AI server's address: IPv4 loopback, a port outside the privileged range and
 #: below every platform's ephemeral range, and never the publisher's default port.
@@ -108,6 +136,16 @@ def declare_components(raw: object, names: Mapping[str, Mapping[str, str]]) -> d
     llama_server_address = _local_ai_address(entry, "llama_server_address")
     if llama_server_address == address:
         raise fail("components.llama_server_address must differ from components.local_ai_address")
+    door_port = entry["mcp_door_port"]
+    if (
+        type(door_port) is not int
+        or door_port not in _LOCAL_AI_PORTS
+        or door_port == _LOCAL_AI_UPSTREAM_PORT
+        or f"127.0.0.1:{door_port}" in {address, llama_server_address}
+    ):
+        raise fail(
+            "components.mcp_door_port must be a port from 1024 to 32767 other than 11434 and the local AI servers'"
+        )
     components.update(
         log_format=entry["log_format"],
         log_max_bytes=require_integer(entry["log_max_bytes"], "components.log_max_bytes"),
@@ -117,6 +155,7 @@ def declare_components(raw: object, names: Mapping[str, Mapping[str, str]]) -> d
         profile_variable=entry["profile_variable"],
         local_ai_address=address,
         llama_server_address=llama_server_address,
+        mcp_door_port=door_port,
     )
     return components
 

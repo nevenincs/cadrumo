@@ -26,6 +26,7 @@ from .app_live_command_spec_support import (
     NO_RESULT_SCHEMA,
     PROFILE_BOUND_NETWORK_CAPTURE_POLICY,
 )
+from .page_options import PAGE_OPTIONS
 
 NOTIFICATION_CERTIFICADO_ID_ARGUMENT: Final[ArgumentSpec] = ArgumentSpec(
     name="certificado_id",
@@ -76,7 +77,7 @@ LIVE_NOTIFICATIONS_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         help_key=translation_key("cli.app.live.notifications.list_help"),
         short_help_key=None,
         invocation=LEAF_INVOCATION,
-        parameters=(),
+        parameters=PAGE_OPTIONS,
         policy=ENCRYPTED_LOCAL_READ_POLICY,
         handler=LazyBinding.available(
             DeferredTarget(".app_live_notifications_commands", "notifications_list", __package__)

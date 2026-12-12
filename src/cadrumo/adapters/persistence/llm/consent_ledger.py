@@ -245,12 +245,7 @@ class EvidenceConsentLedger:
             The profile's consent history, the enumeration a withdrawal reads.
         """
         entries = [
-            # ``model_validate_json`` rather than ``model_validate``: the model is
-            # strict, so a round-tripped ISO timestamp is a `str` the object form
-            # rejects but the JSON form parses.
-            EvidenceConsentLedgerEntry.model_validate_json(
-                json.dumps(json.loads(stored.payload.decode(UTF_8_ENCODING))["entry"]),
-            )
+            _decoded_entry(stored.payload)
             for stored in secure_object_repository_for_active_bucket().list_records(
                 _NAMESPACE,
                 expected_class=_SENSITIVITY,
@@ -258,3 +253,28 @@ class EvidenceConsentLedger:
             )
         ]
         return tuple(sorted(entries, key=lambda entry: (entry.recorded_at, entry.entry_id)))
+
+    def page(self, *, before_row_id: int | None, limit: int) -> tuple[tuple[int, EvidenceConsentLedgerEntry], ...]:
+        """Return at most ``limit`` entries stored before ``before_row_id``, newest stored first, with their row ids.
+
+        Each entry is its own stored object, so only the rows returned are read.
+        """
+        return tuple(
+            (row_id, _decoded_entry(stored.payload))
+            for row_id, stored in secure_object_repository_for_active_bucket().page_records(
+                _NAMESPACE,
+                before_row_id=before_row_id,
+                limit=limit,
+                expected_class=_SENSITIVITY,
+                max_supported_version=_VERSION,
+            )
+        )
+
+
+def _decoded_entry(payload: bytes) -> EvidenceConsentLedgerEntry:
+    # ``model_validate_json`` rather than ``model_validate``: the model is
+    # strict, so a round-tripped ISO timestamp is a `str` the object form
+    # rejects but the JSON form parses.
+    return EvidenceConsentLedgerEntry.model_validate_json(
+        json.dumps(json.loads(payload.decode(UTF_8_ENCODING))["entry"]),
+    )

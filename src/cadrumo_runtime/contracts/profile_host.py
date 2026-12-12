@@ -44,7 +44,19 @@ from cadrumo_client.contracts.profile_selection import (
     LoginTargetReply,
     LoginTargetRequest,
 )
-from cadrumo_client.contracts.service_access import ServiceAdmission, ServiceAdmissionStatusQuery, ServiceConnect
+from cadrumo_client.contracts.service_access import (
+    ApplicationAttach,
+    ApplicationAttached,
+    DoorConnect,
+    DoorRegistration,
+    DoorSwitchOff,
+    DoorSwitchState,
+    DoorTicketRequest,
+    KeyVerification,
+    ServiceAdmission,
+    ServiceAdmissionStatusQuery,
+    ServiceConnect,
+)
 from cadrumo_client.contracts.session_events import ConnectionEvent
 from cadrumo_client.contracts.sign_in import HumanSignedOut, SignInStatusReply, SignInStatusRequest
 from cadrumo_client.contracts.transport import ConnectionContext
@@ -173,6 +185,39 @@ class ProfileHandler(Protocol):
         request: ServiceConnect | ServiceAdmission | ServiceAdmissionStatusQuery,
     ) -> None:
         """Register or human-admit an exact installed service peer."""
+        ...
+
+    def application_attach(
+        self, context: ConnectionContext, channel: ByteChannel, request: ApplicationAttach
+    ) -> ApplicationAttached:
+        """Verify the connection as the desktop application and hold its process while the connection is open."""
+        ...
+
+    def door(
+        self,
+        context: ConnectionContext,
+        channel: ByteChannel,
+        request: DoorRegistration | DoorConnect | DoorTicketRequest,
+    ) -> None:
+        """Serve the door's registration on an attach, its one-time admissions, and its tickets."""
+        ...
+
+    def door_switch_off(
+        self, context: ConnectionContext, channel: ByteChannel, request: DoorSwitchOff
+    ) -> DoorSwitchState:
+        """Turn the door's switch off from the verified desktop application's attach."""
+        ...
+
+    def door_connection(self, connection_id: UUID) -> bool:
+        """Whether the connection holds the door class."""
+        ...
+
+    def key_verification(self, context: ConnectionContext, channel: ByteChannel, request: KeyVerification) -> None:
+        """Verify a key presented on a door connection and write the key-admitted session or the refusal."""
+        ...
+
+    def door_key_session(self, connection_id: UUID) -> bool:
+        """Whether the door connection holds a key-admitted session whose operation frames it may carry."""
         ...
 
     def extension_record(

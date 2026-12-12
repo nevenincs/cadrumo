@@ -28,6 +28,7 @@ from ..operations.capabilities import (
 )
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -126,6 +127,7 @@ def _definition(
     result_type: type[BaseModel] | None,
     executor_type: type[object],
     phase_codes: tuple[str, ...],
+    person_act: OperationPersonAct,
     build: Callable[[], object] | None = None,
     ephemeral_secret: OperationEphemeralSecretDeclaration | None = None,
     permitted_effects: frozenset[OperationEffect] = EFFECTS_WITHOUT_PARTIAL_COMMIT,
@@ -133,6 +135,7 @@ def _definition(
     public_error_detail: bool = False,
 ) -> OperationDefinition:
     return OperationDefinition(
+        person_act=person_act,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -168,6 +171,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
     return (
         _definition(
             definition_id=PROFILE_VIEW_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileViewOperationRequest,
             result_type=ProfileViewOperationResult,
             executor_type=ProfileViewOperationExecutor,
@@ -176,6 +180,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileFieldMutationOperationRequest,
             result_type=ProfileMutationOperationResult,
             executor_type=ProfileFieldMutationOperationExecutor,
@@ -184,6 +189,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_PATCH_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfilePatchOperationRequest,
             result_type=ProfilePatchOperationResult,
             executor_type=ProfilePatchOperationExecutor,
@@ -192,6 +198,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_PLANTILLA_MEDIA_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfilePlantillaMediaOperationRequest,
             result_type=ProfilePlantillaMediaOperationResult,
             executor_type=ProfilePlantillaMediaOperationExecutor,
@@ -200,6 +207,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_DESCENDANTS_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileDescendantsOperationRequest,
             result_type=ProfileDescendantsOperationResult,
             executor_type=ProfileDescendantsOperationExecutor,
@@ -208,6 +216,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_ASCENDANTS_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileAscendantsOperationRequest,
             result_type=ProfileAscendantsOperationResult,
             executor_type=ProfileAscendantsOperationExecutor,
@@ -216,6 +225,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_REPEATABLE_ROW_MUTATION_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileRepeatableRowMutationOperationRequest,
             result_type=ProfileRepeatableRowMutationOperationResult,
             executor_type=ProfileRepeatableRowMutationOperationExecutor,
@@ -224,6 +234,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_REPEATABLE_ROW_UPDATE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileRepeatableRowUpdateOperationRequest,
             result_type=ProfileRepeatableRowChangeOperationResult,
             executor_type=ProfileRepeatableRowUpdateOperationExecutor,
@@ -232,6 +243,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_REPEATABLE_ROW_REMOVE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileRepeatableRowRemoveOperationRequest,
             result_type=ProfileRepeatableRowChangeOperationResult,
             executor_type=ProfileRepeatableRowRemoveOperationExecutor,
@@ -241,6 +253,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=ProfileCompleteSetupOperationRequest,
             result_type=ProfileCompleteSetupOperationResult,
             executor_type=ProfileCompleteSetupOperationExecutor,
@@ -249,6 +262,7 @@ def _user_profile_definitions(rental_ledger_references: RentalLedgerReferenceRea
         ),
         _definition(
             definition_id=PROFILE_BUNDLE_EXPORT_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.PERSONS,
             request_type=ProfileBundleExportOperationRequest,
             result_type=ProfileBundleExportResult,
             executor_type=ProfileBundleExportOperationExecutor,

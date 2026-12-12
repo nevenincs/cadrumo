@@ -141,13 +141,17 @@ def test_mid_batch_failure_rolls_back_both_catalogues(tmp_path: Path) -> None:
         invoice, transaction = _seed(profile.bucket_id)
         invoices_repo = InvoiceCatalogueRepository(bucket_id=profile.bucket_id)
         transactions_repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        opened = invoices_repo.load()
         result = link_invoice_transaction_catalogues(
-            invoices_repo.load(),
+            opened,
             transactions_repo.load(),
             invoice_id=invoice.invoice_id,
             transaction_id=transaction.transaction_id,
         )
-        conflicting_invoice_write = invoices_repo.to_secure_object_write(result.invoices).model_copy(
+        (invoice_write,) = invoices_repo.guarded_row_writes(
+            tuple(opened.invoices.values()), tuple(result.invoices.invoices.values())
+        )
+        conflicting_invoice_write = invoice_write.model_copy(
             update={"expected_revision_id": _STALE_REVISION_ID},
         )
 

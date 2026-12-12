@@ -15,7 +15,7 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import administration_subject
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import LoginEligibility
 from cadrumo.core.config import override_settings
 from cadrumo_client.contracts.contracts import ExitReason
 from cadrumo_client.contracts.login import LoginInventory
@@ -58,7 +58,6 @@ def test_inventory_absence_drains_only_after_verified_eligibility(tmp_path: Path
     current = LoginInventory((native,), complete=True)
     assert profiles._login_contexts() == (native,)
     assert profiles._private_work_available()
-    native.lock_state = OsLockState.LOCKED
     current = LoginInventory((native,), complete=False)
     profiles._login_contexts()
     assert profiles._private_work_available() and not stop.is_set()

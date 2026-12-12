@@ -128,7 +128,15 @@ def _tui_m347_years(operation: PinnedAuthorityOperation) -> set[int]:
     )()
     projection = generation.declarations_calendar.projection
     assert projection is not None
-    return {entry.filing_year for entry in projection.entries if entry.modelo == "347"}
+    # The workbench also lists a period already in progress whose filing window
+    # opens after its range; the CLI date window places rows by filing window
+    # alone, so only the rows whose window meets the range are compared.
+    window = projection.query_range
+    return {
+        entry.filing_year
+        for entry in projection.entries
+        if entry.modelo == "347" and entry.opens_on <= window.to_date and entry.adjusted_closes_on >= window.from_date
+    }
 
 
 @pytest.mark.parametrize(

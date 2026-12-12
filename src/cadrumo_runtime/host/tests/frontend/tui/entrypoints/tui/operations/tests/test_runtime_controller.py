@@ -22,7 +22,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRefusalV1,
     OperationObservationSuccessV1,
 )
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.view_operation import (
     PROFILE_VIEW_OPERATION_DEFINITION_ID,
     ProfileViewOperationRequest,
@@ -55,12 +55,14 @@ class _NativeLogin:
     owner: str
     login_id: str = "tui-controller-native-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=self.owner,
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )

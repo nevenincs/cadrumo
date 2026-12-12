@@ -5,9 +5,13 @@ from __future__ import annotations
 import asyncio
 import sys
 import time
+from collections import OrderedDict
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from threading import Lock
 from typing import TypeGuard
 from uuid import UUID, uuid4
 
@@ -17,17 +21,20 @@ from cadrumo.application.operations.models import OperationId
 from cadrumo.application.user_profile.automation_enrollment import AutomationInventory
 from cadrumo.core.async_cleanup import await_cancellation_complete, close_async_resources
 from cadrumo.core.time.clock import wall_now
+from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
 from cadrumo_client.contracts.profile_access import AccessRefusal
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.frame_io import read_document, write_document, write_secret
 from cadrumo_runtime.contracts.worker_authorization import (
+    WORKER_START_EVALUATION_SECONDS,
     WorkerAuthorityCheck,
     WorkerAuthorityChecked,
     WorkerAuthorityRequest,
     WorkerAuthorizationAcknowledgement,
     WorkerAuthorizationReply,
+    WorkerAuthorizationRequest,
     WorkerAutomationInventoryRequest,
     WorkerOperationsAdvanced,
 )
@@ -41,9 +48,36 @@ from ..application.operation_cue_timing import log_operation_cue_timing
 from .worker_authorization_connections import WorkerAuthorizationConnections
 from .worker_authorization_lease import WorkerAuthorizationLease
 from .worker_authorization_refusals import raise_worker_access_refusal
+from .worker_retirement_watcher import WorkerRetirementWatcher
 from .worker_transport import WorkerChannel
 
 _REPORT_SECONDS = 5.0
+_START_EVALUATIONS_HELD = 256
+"""START evaluations remembered at once; each is useless a quarter of a second after it was asked for."""
+
+
+@dataclass(frozen=True, slots=True)
+class _StartEvaluation:
+    """When the worker asked for a START the runtime then admitted, and the runtime's retirement sequence then."""
+
+    asked_at: float
+    retirement_sequence: int
+    expires_at: datetime
+
+
+def _start_key(request: WorkerAuthorityRequest) -> tuple[UUID, UUID, str, str, str] | None:
+    """Return what makes a START the same START: its connection, session, operation, access request and policy."""
+    if not isinstance(request, WorkerAuthorizationRequest) or request.request.action is not AccessAction.START:
+        return None
+    return (
+        request.connection_id,
+        request.session_id,
+        str(request.operation_id),
+        request.request.model_dump_json(),
+        request.policy.model_dump_json(),
+    )
+
+
 _APPROVAL_PHASE_SECONDS = 60.0
 
 
@@ -54,9 +88,13 @@ class WorkerAuthorizationClient:
         """Bind one immutable worker to its verified runtime parent."""
         self.identity, self.root, self.parent_pid = identity, root, parent_pid
         self.connections = WorkerAuthorizationConnections(identity=identity, root=root, parent_pid=parent_pid)
+        self.retirements = WorkerRetirementWatcher(connections=self.connections)
+        self._start_evaluations: OrderedDict[tuple[UUID, UUID, str, str, str], _StartEvaluation] = OrderedDict()
+        self._start_evaluations_lock = Lock()
 
     def close(self) -> None:
         """Close the pooled connections; an exchange still running closes its own when it ends."""
+        self.retirements.close()
         self.connections.close()
 
     @asynccontextmanager
@@ -72,13 +110,54 @@ class WorkerAuthorizationClient:
                 lease.abandon()
             await close_async_resources(lease, task_name="worker-authority-release")
 
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         """Ask whether one stage is admitted now, for a caller that runs no body under the answer.
 
         The runtime holds no fence and issues no permit. A refusal raises its
-        exact category, as a refused guard does.
+        exact category, as a refused guard does. ``ahead`` is the same
+        operation's START, which the runtime evaluates in the same look as a
+        SUBMIT.
         """
-        await await_cancellation_complete(asyncio.to_thread(self._check, request), task_name="worker-authority-check")
+        await await_cancellation_complete(
+            asyncio.to_thread(self._check, request, ahead), task_name="worker-authority-check"
+        )
+
+    def start_evaluated(self, request: WorkerAuthorityRequest) -> bool:
+        """Return whether the runtime's own evaluation of this exact START still stands, without asking it again.
+
+        It stands when the runtime admitted this START less than
+        :data:`WORKER_START_EVALUATION_SECONDS` ago, the admitting lease has
+        not ended, and the runtime has stated recently that it ended no
+        session since. ``False`` means the runtime must be asked: a watch
+        that is lost or silent costs that round trip, and never lets a START
+        begin on what the worker last heard.
+        """
+        key = _start_key(request)
+        if key is None:
+            return False
+        with self._start_evaluations_lock:
+            held = self._start_evaluations.get(key)
+            if held is not None and (
+                time.monotonic() - held.asked_at >= WORKER_START_EVALUATION_SECONDS or held.expires_at <= wall_now()
+            ):
+                del self._start_evaluations[key]
+                held = None
+        if held is None:
+            return False
+        return self.retirements.current() == held.retirement_sequence
+
+    def _start_admitted(self, request: WorkerAuthorityRequest, asked_at: float, reply: WorkerAuthorityChecked) -> None:
+        """Remember that the runtime admitted this START, asked for at ``asked_at``."""
+        key = _start_key(request)
+        if key is None:
+            return
+        # The evaluation is only of use while the runtime is heard, so the watch opens with the first one.
+        self.retirements.follow()
+        with self._start_evaluations_lock:
+            self._start_evaluations[key] = _StartEvaluation(asked_at, reply.retirement_sequence, reply.expires_at)
+            self._start_evaluations.move_to_end(key)
+            while len(self._start_evaluations) > _START_EVALUATIONS_HELD:
+                self._start_evaluations.popitem(last=False)
 
     async def inventory(self, request: WorkerAutomationInventoryRequest) -> AutomationInventory:
         """Read held human inventory and finish its native release before returning."""
@@ -121,13 +200,15 @@ class WorkerAuthorizationClient:
         finally:
             self.connections.checkin(channel, reusable=clean)
 
-    def _check(self, request: WorkerAuthorityRequest) -> None:
+    def _check(self, request: WorkerAuthorityRequest, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # The runtime may queue this admission behind a running COMMIT's fence.
         deadline = exchange_deadline()
         channel = self.connections.checkout(deadline)
         clean = False
         try:
-            write_document(channel, WorkerAuthorityCheck(authority=request), deadline=deadline)
+            # Taken before the question leaves, so the evaluation is never held younger than it is.
+            asked_at = time.monotonic()
+            write_document(channel, WorkerAuthorityCheck(authority=request, ahead=ahead), deadline=deadline)
             reply = read_document(channel, WorkerAuthorizationReply, deadline=deadline).root
             if (
                 not isinstance(reply, AccessRefusal | WorkerAuthorityChecked)
@@ -143,6 +224,9 @@ class WorkerAuthorizationClient:
             # Admission is checked as the stage starts; a lease already ended admits nothing.
             if reply.expires_at <= wall_now():
                 raise RefusalError(RefusalCode.TIMEOUT)
+            self._start_admitted(request, asked_at, reply)
+            if ahead is not None and reply.ahead_admitted:
+                self._start_admitted(ahead, asked_at, reply)
         finally:
             self.connections.checkin(channel, reusable=clean)
 

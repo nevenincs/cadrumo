@@ -57,7 +57,11 @@ from ...core.payment_instalment_election import (
 )
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.refund_election import RefundElection
-from ...core.result_disposition import ResultDisposition, result_disposition_declares
+from ...core.result_disposition import (
+    ResultDisposition,
+    result_disposition_declares,
+    result_disposition_offers_refund_election,
+)
 from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.payment_instalment_split import first_instalment_share
 from ...domain.calculations.registry.schema_base import CasillaDataType
@@ -472,12 +476,6 @@ class ModeloFormReceipt(BaseModel):
         return self
 
 
-def _declares_refund_or_carry(modelo: str) -> bool:
-    return result_disposition_declares(modelo, ResultDisposition.COMPENSACION) and result_disposition_declares(
-        modelo, ResultDisposition.DEVOLUCION
-    )
-
-
 def _instalment_share(modelo: str, period: Period) -> Decimal | None:
     return first_instalment_share(modelo, period_day=calculation_filing_date(period))
 
@@ -490,14 +488,14 @@ def asks_export_elections(modelo: str, period: Period) -> bool:
     two-instalment payment exists where the registry declares the law admits
     it for the period. Either makes the export ask its settlement elections.
     """
-    return _declares_refund_or_carry(modelo) or _instalment_share(modelo, period) is not None
+    return result_disposition_offers_refund_election(modelo) or _instalment_share(modelo, period) is not None
 
 
 def _asked_elections(modelo: str, period: Period) -> tuple[ModeloFormElection, ...]:
     """The elections exporting ``modelo`` asks, each where its design declares what it chooses between."""
     if not asks_export_elections(modelo, period):
         return ()
-    carry = _declares_refund_or_carry(modelo)
+    carry = result_disposition_offers_refund_election(modelo)
     debit = result_disposition_declares(modelo, ResultDisposition.DOMICILIACION)
     asked = {
         ModeloFormElection.REFUND: carry,

@@ -9,7 +9,7 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, TypeGuard
+from typing import TYPE_CHECKING, Final, TypeGuard
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -21,11 +21,13 @@ from ...application.workflow.persistence import (
 )
 from ...application.workflow.state_models import WorkflowState
 from ...core.classification.policies import SensitivityClass
+from ...core.external_constants import UTF_8_ENCODING
+from ...core.hashing import sha256_hex
 from ...core.logging import get_logger
-from ...core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
+from ...core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectRoute, SecureObjectWrite
 from ...core.time.clock import now as utc_now
 from ...domain.buckets.event import BucketEvent
-from ...domain.buckets.event_repository import append_bucket_event
+from .profile.store_upgrade import ProfileStoreNeedsUpgradeError
 from .storage.envelope.contract import Envelope
 from .storage.errors import (
     ClassificationError,
@@ -50,6 +52,9 @@ _STATE_SENSITIVITY = WORKFLOW_STATE_NAMESPACE.sensitivity
 _RUN_VERSION = WORKFLOW_RUN_NAMESPACE.schema_version
 _RUN_NAMESPACE = WORKFLOW_RUN_NAMESPACE.namespace
 _RUN_SENSITIVITY = WORKFLOW_RUN_NAMESPACE.sensitivity
+# Every run of the profile is found by this one lookup, newest recorded first.
+_RUN_LOOKUP: Final = "workflow-run"
+_ADOPTION_PAGE: Final = 500
 
 
 def _secure_objects(store: WorkflowSecureObjectStorePort) -> SecureObjectRepository:
@@ -216,32 +221,11 @@ class _PersistenceWorkflow:
     ) -> SecureObjectWrite:
         from .profile.buckets import BucketEventHistoryRepository
 
-        repository = BucketEventHistoryRepository(objects=_secure_objects(store))
-        catalogue, revision_id = repository.load_revisioned()
-        for event in events:
-            catalogue = append_bucket_event(catalogue, event)
-        return repository.to_secure_object_write(
-            catalogue,
-            expected_revision_id=revision_id,
-        )
+        # The events are stored as an object of their own: nothing recorded is read or rewritten.
+        return BucketEventHistoryRepository(objects=_secure_objects(store)).append_write(events)
 
     def save_run(self, store: WorkflowSecureObjectStorePort, result: WorkflowResult) -> None:
-        from ...application.workflow.run_models import WorkflowResult
-
-        envelope = Envelope[WorkflowResult](
-            schema_version=_RUN_VERSION,
-            written_at=utc_now(),
-            classification=_RUN_SENSITIVITY,
-            payload=result,
-        )
-        store.save(
-            namespace=_RUN_NAMESPACE,
-            object_key=result.run_id,
-            classification=_RUN_SENSITIVITY,
-            schema_version=_RUN_VERSION,
-            written_at=envelope.written_at,
-            payload=envelope.model_dump_json().encode("utf-8"),
-        )
+        store.save_many((_run_write(result),))
 
     def load_run(self, store: WorkflowSecureObjectStorePort, run_id: str) -> WorkflowResult:
         record = store.load(
@@ -264,23 +248,125 @@ class _PersistenceWorkflow:
         return envelope.payload
 
     def list_runs(self, store: WorkflowSecureObjectStorePort) -> tuple[WorkflowResult, ...]:
-        from .storage.crypto.encrypted_columns import secure_object_key_digest
+        return tuple(
+            _verified_run(record.payload, record.object_key)
+            for record in store.list_records(
+                _RUN_NAMESPACE,
+                expected_class=_RUN_SENSITIVITY,
+                max_supported_version=_RUN_VERSION,
+            )
+        )
 
-        runs: list[WorkflowResult] = []
-        for record in store.list_records(
+    def page_runs(
+        self, store: WorkflowSecureObjectStorePort, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, WorkflowResult], ...]:
+        objects = _secure_objects(store)
+        _require_run_routes(objects)
+        return _run_page(objects, before_route_id=before_route_id, limit=limit)
+
+    def run_count(self, store: WorkflowSecureObjectStorePort) -> int:
+        objects = _secure_objects(store)
+        _require_run_routes(objects)
+        counted = objects.routed_row_count(_RUN_NAMESPACE, _RUN_LOOKUP)
+        if counted is None:
+            raise ProfileStoreNeedsUpgradeError(store="workflow-run")
+        return counted
+
+
+def _run_write(result: WorkflowResult) -> SecureObjectWrite:
+    from ...application.workflow.run_models import WorkflowResult
+    from .storage.crypto.encrypted_columns import secure_object_key_digest
+
+    envelope = Envelope[WorkflowResult](
+        schema_version=_RUN_VERSION,
+        written_at=utc_now(),
+        classification=_RUN_SENSITIVITY,
+        payload=result,
+    )
+    return SecureObjectWrite(
+        namespace=_RUN_NAMESPACE,
+        object_key=result.run_id,
+        classification=_RUN_SENSITIVITY,
+        schema_version=_RUN_VERSION,
+        written_at=envelope.written_at,
+        payload=envelope.model_dump_json().encode("utf-8"),
+        # The route value is stored as given, so it carries the run's keyed digest, never its id.
+        routes=(SecureObjectRoute(lookup_key=_RUN_LOOKUP, value=secure_object_key_digest(result.run_id).hex()),),
+    )
+
+
+def _run_page(
+    objects: SecureObjectRepository, *, before_route_id: int | None, limit: int
+) -> tuple[tuple[int, WorkflowResult], ...]:
+    return tuple(
+        (route_id, _verified_run(record.payload, record.object_key))
+        for route_id, record in objects.page_routed_records(
             _RUN_NAMESPACE,
+            _RUN_LOOKUP,
+            before_route_id=before_route_id,
+            limit=limit,
             expected_class=_RUN_SENSITIVITY,
             max_supported_version=_RUN_VERSION,
-        ):
-            envelope = _validate_workflow_run_envelope(record.payload)
-            result = envelope.payload
-            if secure_object_key_digest(result.run_id) != record.object_key:
-                raise WorkflowError(
-                    translated_message="application.workflow.errors.run_identity_mismatch",
-                    context={"run_id": result.run_id},
-                )
-            runs.append(result)
-        return tuple(runs)
+        )
+    )
+
+
+def _verified_run(payload: bytes, object_key: bytes) -> WorkflowResult:
+    from .storage.crypto.encrypted_columns import secure_object_key_digest
+
+    result = _validate_workflow_run_envelope(payload).payload
+    if secure_object_key_digest(result.run_id) != object_key:
+        raise WorkflowError(
+            translated_message="application.workflow.errors.run_identity_mismatch",
+            context={"run_id": result.run_id},
+        )
+    return result
+
+
+def _require_run_routes(objects: SecureObjectRepository) -> None:
+    rows = objects.namespace_row_count(_RUN_NAMESPACE)
+    routed = objects.routed_row_count(_RUN_NAMESPACE, _RUN_LOOKUP)
+    if rows is None or routed is None or rows != routed:
+        raise ProfileStoreNeedsUpgradeError(store="workflow-run")
+
+
+def _run_ids_digest(run_ids: list[str]) -> str:
+    return sha256_hex("\n".join(sorted(run_ids)).encode(UTF_8_ENCODING))
+
+
+def adopt_workflow_run_routes(store: WorkflowSecureObjectStorePort) -> None:
+    """Give every stored workflow run its lookup, once; a store holding them costs two keyed counts.
+
+    The runs are rewritten unchanged with their lookup in one unit of work,
+    then the store must agree: every run found by the lookup, by count and by
+    digest of their run ids.
+
+    Raises:
+        ProfileStoreNeedsUpgradeError: The rewritten store does not agree.
+    """
+    objects = _secure_objects(store)
+    rows = objects.namespace_row_count(_RUN_NAMESPACE)
+    routed = objects.routed_row_count(_RUN_NAMESPACE, _RUN_LOOKUP)
+    if rows is None or routed is None:
+        raise ProfileStoreNeedsUpgradeError(store="workflow-run")
+    if rows == routed:
+        return
+    runs = tuple(
+        _verified_run(record.payload, record.object_key)
+        for record in objects.list_records(
+            _RUN_NAMESPACE, expected_class=_RUN_SENSITIVITY, max_supported_version=_RUN_VERSION
+        )
+    )
+    if runs:
+        objects.save_many(tuple(_run_write(run) for run in runs))
+    served: list[str] = []
+    before: int | None = None
+    while page := _run_page(objects, before_route_id=before, limit=_ADOPTION_PAGE):
+        served.extend(run.run_id for _route_id, run in page)
+        before = page[-1][0]
+    stored = [run.run_id for run in runs]
+    if len(served) != len(stored) or _run_ids_digest(served) != _run_ids_digest(stored):
+        raise ProfileStoreNeedsUpgradeError(store="workflow-run")
 
 
 # The SQL store stack loads when a store is first opened, so composing this
@@ -305,4 +391,4 @@ def build_workflow_persistence_port() -> WorkflowPersistencePort:
     )
 
 
-__all__ = ["build_workflow_persistence_port"]
+__all__ = ["adopt_workflow_run_routes", "build_workflow_persistence_port"]

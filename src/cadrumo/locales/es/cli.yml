@@ -260,6 +260,9 @@ cli:
           list_help: Muestra cada envío externo y los ficheros derivados de él.
           no_history: 'Ningún byte de evidencia ha salido de este equipo: este perfil
             no tiene ningún envío externo registrado.'
+          part_help: 'Qué mitad del historial listar: ``dispatches``, los documentos
+            enviados fuera de este equipo para ser leídos, o ``artefacts``, las lecturas
+            hechas a partir de ellos.'
         evidence_id_help: Identificador del justificante (coincidencia exacta)
         extract_acknowledge_off_host_help: Confirma, solo para esta lectura, que el
           documento sale de este equipo.
@@ -518,8 +521,8 @@ cli:
           le corresponde (0A, 1T-4T, 01-12), o deja ambos sin indicar.
         euro_rate_unavailable_message: No se encontró tipo de cambio a euros para
           {currency} el {date}, así que la factura se registró sin valor en euros
-          y queda fuera de los totales en euros hasta que se añada un tipo. Indica
-          el tipo con app ledger invoice update --fx-rate.
+          y queda fuera de los totales en euros hasta que se añada un tipo. {action}
+          para que entre en esos totales.
         exercised_deduction_period_help: Token de periodo de esa declaración-liquidación
           (0A, 1T-4T, 01-12). Indícalo junto con el ejercicio; una cadena de calendario
           combinada se rechaza.
@@ -631,11 +634,11 @@ cli:
         rectification_cause_help: Por qué la rectificativa modifica la base y la cuota,
           con una de las causas que el registro declara para la fecha de la factura
           (los apartados del art. 80 de la LIVA, error_fundado_de_derecho u otra_modificacion).
-        rectification_direction_help: Si la rectificación minora (minoracion) o aumenta
-          (aumento) la base y la cuota originales. Los totales siguen siendo positivos;
-          este dato indica el sentido.
+        rectification_direction_help: Si la rectificación minora (`minoracion`) o
+          aumenta (`aumento`) la base y la cuota originales. Los totales siguen siendo
+          positivos; este dato indica el sentido.
         rectification_method_help: 'Cómo expresa sus importes la factura rectificativa
-          (RD 1619/2012 art. 15.5): diferencia si son la rectificación misma, sustitucion
+          (RD 1619/2012 art. 15.5): `diferencia` si son la rectificación misma, `sustitucion`
           si son los importes tal como quedan tras ella.'
         rectifies_help: Número de la factura que corrige esta rectificativa.
         referencia_catastral_help: Referencia catastral del inmueble. Es pertinente
@@ -1162,12 +1165,13 @@ cli:
         app_help: 'Capturas de justificantes de la AEAT (solo lectura): descarga el
           justificante de una declaración presentada y concilia contra él.'
         import_csv_help: Proporciona un código seguro de verificación válido en el
-          campo de texto csv del objeto JSON mediante --secrets-stdin o --secrets-fd.
+          campo de texto `csv` del objeto JSON mediante --secrets-stdin o --secrets-fd.
         import_file_help: El justificante de presentación PDF de la AEAT que se guardará
           cifrado.
         import_help: Guarda un justificante de presentación PDF que ya tienes sin
           contactar con la AEAT. Envía el código seguro de verificación esperado como
-          único campo de texto csv de un objeto JSON mediante --secrets-stdin o --secrets-fd.
+          único campo de texto `csv` de un objeto JSON mediante --secrets-stdin o
+          --secrets-fd.
         list_help: Lista las capturas de justificantes guardadas en el perfil activo.
         pull_help: Descarga de la AEAT el justificante de un periodo presentado y
           lo guarda como evidencia oficial.
@@ -1486,14 +1490,17 @@ cli:
         bucket_id_help: Filtrar por perfil
         evidence_kind_help: Tipo de evidencia importada (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Proporciona el campo JSON de texto evidence_reference_id mediante --secrets-stdin o --secrets-fd. Sin --file, proporciona también casilla_values como texto JSON con una entrada CASILLA_ID=DECIMAL por línea.
+        evidence_reference_id_help: Proporciona el campo JSON de texto evidence_reference_id
+          mediante --secrets-stdin o --secrets-fd. Sin --file, proporciona también
+          casilla_values como texto JSON con una entrada CASILLA_ID=DECIMAL por línea.
         export_button: Exportar presentación seleccionada (XLSX)
         export_help: Exportar la presentación histórica seleccionada como libro de
           revisión del cálculo guardado.
         export_missing: El cálculo histórico seleccionado ya no se conserva; la exportación
           no puede usar el cálculo actual.
         filing_record_id_help: Identificador estable de un registro de presentación
-        import_casilla_help: Proporciona al menos una entrada CASILLA_ID=DECIMAL por línea, sin repetir casillas, en el campo protegido casilla_values.
+        import_casilla_help: Proporciona al menos una entrada CASILLA_ID=DECIMAL por
+          línea, sin repetir casillas, en el campo protegido casilla_values.
         import_declared_kind_help: Tipo de declaración que la AEAT registra para esta
           presentación (`original`, `complementaria`, `sustitutiva`, `rectificativa`);
           obligatorio cuando la AEAT ya tiene una declaración confirmada del periodo
@@ -1502,7 +1509,8 @@ cli:
         import_help: Guarda una declaración presentada fuera de Cadrumo como registro
           de presentación base, con evidencia oficial importada de la AEAT. Envía
           evidence_reference_id como texto JSON por --secrets-stdin o --secrets-fd.
-          Sin --file, incluye el texto casilla_values con una entrada CASILLA_ID=DECIMAL por línea.
+          Sin --file, incluye el texto casilla_values con una entrada CASILLA_ID=DECIMAL
+          por línea.
         include_superseded_help: Incluir los registros de presentación superados (excluidos
           por defecto)
         list_help: Listar los registros de presentación guardados
@@ -2535,6 +2543,8 @@ cli:
     saved: Autenticación guardada.
     still_missing: Sigue faltando {field}.
   common:
+    action_placeholder:
+      fx_rate: tipo
     errors:
       blank_value: El valor no puede estar vacío ni en blanco.
       invalid_iso_date: 'Formato de fecha inválido para %{label}: %{raw}. Se requiere
@@ -3225,6 +3235,12 @@ cli:
           falta.
         help: Modifica una fila identificada de una sección repetible del perfil.
         value_help: Campo de fila como CAMPO=VALOR; repítelo para cada campo que cambies.
+      finish_create:
+        finished: La creación de {profile} ha terminado y {profile} es ahora el perfil
+          seleccionado.
+        help: Termina de crear un perfil cuya creación no terminó y selecciónalo.
+        name_help: Nombre del perfil cuya creación quieres terminar, tal como aparece
+          en el listado de perfiles.
       help: Gestionar valores de configuración del perfil activo
       history:
         invalid_event_type: 'Tipo de evento desconocido: {value}. Tipos de evento
@@ -3267,9 +3283,15 @@ cli:
         row_help: Clave de fila del inmueble, la que muestra `list`.
         value_help: Un dato HECHO=VALOR; repite la opción para varios datos.
       list:
+        creation_unresolved_line: La creación de {profile} no terminó. Iniciar sesión
+          en el perfil la termina; si la selección de perfil ha cambiado desde entonces,
+          solo tú puedes terminarla, porque terminarla selecciona {profile}.
         incoherent_observation_advisory: 'No se pudo obtener un listado fiable de
           perfiles (estado: {outcome}). Vuelve a ejecutar el comando; si persiste,
           revisa el almacenamiento de perfiles.'
+        publication_unconfirmed_line: '{profile} está guardado, pero el disco no ha
+          confirmado que el guardado sea duradero. Al abrir el perfil se vuelve a
+          confirmar.'
       lock:
         all_help: Bloquea el perfil en todas partes y suspende todas las concesiones
           automatizadas.
@@ -3517,6 +3539,7 @@ cli:
           ha creado ninguno.
         help: Crea todos los directorios declarados conservando lo que ya exista
       labels:
+        abandoned_profile_creations: Creaciones de perfil abandonadas
         already_present: Ya presentes
         area: Área
         areas: Áreas
@@ -3538,10 +3561,18 @@ cli:
         removed_entries: Entradas eliminadas
         resolved_paths: Rutas resueltas
         retained_entries: Entradas conservadas
+        started_at: Iniciada
         storage_root: Raíz de almacenamiento
         targets: Destinos
         'yes': sí
       list:
+        abandoned_profile_creations:
+          one: '%{count} creación de perfil se detuvo antes de terminar y sigue en
+            el disco. Al recuperar el área de estado se elimina, solo ella, cuando
+            lo confirmes.'
+          other: '%{count} creaciones de perfil se detuvieron antes de terminar y
+            siguen en el disco. Al recuperar el área de estado se eliminan, solo ellas,
+            cuando lo confirmes.'
         area_help: Muestra la ocupación y el espacio agregado de cada área de almacenamiento
         relocation_is_manual: Para mover el árbol, detén la aplicación, cópialo tú
           mismo y luego apunta %{variable} a la nueva ubicación. Ningún comando lo
@@ -4101,9 +4132,9 @@ cli:
         registros.
       evidence_negative_amount_is_rectificativa: 'El valor de %{label} (%{raw}) es
         negativo. Un documento de compra con un importe negativo es una factura rectificativa,
-        no una justificación: regístrala con app ledger invoice add --kind received
-        --invoice-class RECTIFICATIVA, indica la factura que rectifica con --rectifies-invoice-number,
-        da sus importes sin signo menos e indica la minoración con --rectification-direction.'
+        no una justificación: regístrala en el catálogo de facturas como factura rectificativa
+        recibida, indica la factura que rectifica, da sus importes sin signo menos
+        e indica la minoración como su sentido de rectificación.'
       invalid_decimal: 'Valor decimal no válido para %{label}: %{raw}. Usa el punto
         como separador decimal y sin separador de miles, p. ej. 1234.56.'
       irpf_category_unknown: 'Categoría IRPF desconocida ''%{value}''. Identificadores
@@ -4259,7 +4290,6 @@ cli:
       dialect: Formato detectado
       direction: Sentido
       dry_run: MODO DE PRUEBA (DRY RUN)
-      event_count: eventos
       event_id: id_evento
       export_id: ID de exportación
       id: ID
@@ -4324,15 +4354,11 @@ cli:
         importación, dirección (ingreso/gasto), cuenta (el id de una cuenta bancaria
         propia, p. ej. account=acc-01) o texto. Para filtrar por etiqueta de grupo
         usa la opción --group.
-      footer_truncated: Mostrando filas {start}-{end} de {total} (desplazamiento {offset}).
-        Usa --offset/--limit para paginar.
       group_filter_help: Mostrar solo las filas de esta etiqueta de grupo.
       header: MOVIMIENTOS DE TUS REGISTROS
       help: Listar movimientos de tus registros en el perfil activo
       hide_llm_rejected_help: Oculta las filas cuya sugerencia del modelo más reciente
         fue rechazada (una fila revisada y descartada sale de la cola pendiente).
-      limit_help: 'Número máximo de filas a mostrar (por defecto: todas).'
-      offset_help: 'Omitir este número de filas antes de listar (por defecto: 0).'
       sort_by_help: Ordena las filas listadas por este campo (`date`, `amount`, `description`,
         `created_at`, `modified_at`, ...).
       sort_order_help: 'Orden: `asc` (ascendente) o `desc` (descendente).'
@@ -4941,6 +4967,18 @@ cli:
         por el IVA (común o foral).
       tipo_entidad_unset: En tu perfil aún no consta qué tipo de contribuyente eres.
     year_help: Año de declaración para --period (p. ej. 2024).
+  page:
+    all_help: Muestra todas las filas, leyendo una página tras otra.
+    all_with_cursor: La opción --all lee desde la primera fila, así que no se puede
+      indicar junto con --cursor.
+    cursor_help: 'Continúa después de las filas que una página ya mostró: indica el
+      cursor que imprimió esa página.'
+    cursor_invalid: Este cursor no lo imprimió ninguna página. Ejecuta el comando
+      sin --cursor para empezar desde la primera página.
+    limit_help: Muestra como máximo este número de filas, de 1 a 500. Sin esta opción,
+      el comando muestra su primera página como de costumbre.
+    more: Siguen más filas. Para verlas, ejecuta el comando otra vez con --cursor
+      {cursor}.
   review:
     app_help: 'Tu cola de revisión: clasifica movimientos de tus registros, justificantes
       de facturas recibidas e incidencias de modelo'

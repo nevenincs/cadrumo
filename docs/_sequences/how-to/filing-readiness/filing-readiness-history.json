@@ -30,6 +30,7 @@
           "count": 0,
           "events": [],
           "modelo": "303",
+          "next_cursor": null,
           "operation": "modelo.history",
           "period": null,
           "year": 2026

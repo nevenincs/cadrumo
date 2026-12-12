@@ -32,6 +32,7 @@ from ....application.modelo.edit_models import (
     ModeloEditScalarAddressV1,
 )
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.tests.registry_observations import registry_grounded_modelo_observation
 from ...adapter_composition import profile_adapter_composition
@@ -53,7 +54,16 @@ def _zero(binding_id: BindingId) -> ModeloBindingEditIntentV1:
 
 
 def _store_instalments(year: int) -> None:
-    """Store the year's four Modelo 130 instalments, as an autónomo who filed them holds them."""
+    """Store the year's four Modelo 130 instalments, as an autónomo who filed them holds them.
+
+    Each is grounded at the grade its quarter's edition reaches: an exceptional
+    quarter's edition may sit below filing grade.
+    """
+    with bundled_indexed_authority().operation() as operation:
+        grades = {
+            quarter: operation.reachable_authority_grade("130", filing_year=year, period=quarter)
+            for quarter in _QUARTERS
+        }
     for quarter in _QUARTERS:
         save_stamped_observation(
             CalculationObservationRepository(),
@@ -62,6 +72,7 @@ def _store_instalments(year: int) -> None:
                 filing_year=year,
                 period=quarter,
                 casilla_values={"18": Decimal("0"), "19": Decimal("10.13")},
+                grade=grades[quarter],
             ),
             source_kind="app_filing",
         )

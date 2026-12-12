@@ -34,6 +34,7 @@ import type {
   LedgerEvidenceRemoveProjection,
   LedgerEvidenceVerifyWindowRequest,
   LedgerEvidenceVerifyProjection,
+  LedgerDocumentContracts,
 } from "./ledgerDocumentContract";
 import type {
   LedgerEvidenceConfirmWindowRequest,
@@ -805,7 +806,10 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
   "ledger.invoice.import": InvoiceImportWindowRequest;
   "ledger.evidence.batch": LedgerEvidenceBatchWindowRequest;
   "ledger.evidence.add": LedgerEvidenceAddWindowRequest;
-  "ledger.evidence.list": Record<string, never>;
+  "ledger.evidence.list": Omit<
+    LedgerDocumentContracts["ledger.evidence.list"]["request"],
+    "profile_id"
+  >;
   "ledger.evidence.view": LedgerEvidenceViewWindowRequest;
   "ledger.evidence.update": LedgerEvidenceUpdateWindowRequest;
   "ledger.evidence.remove": LedgerEvidenceRemoveWindowRequest;
@@ -817,7 +821,10 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
   "ledger.evidence.attachment_view": LedgerEvidenceAttachmentViewWindowRequest;
   "ledger.evidence.page": LedgerEvidencePageWindowRequest;
   "ledger.evidence.probe": LedgerEvidenceProbeWindowRequest;
-  "ledger.evidence.consent.list": Record<string, never>;
+  "ledger.evidence.consent.list": Omit<
+    LedgerDocumentContracts["ledger.evidence.consent.list"]["request"],
+    "profile_id"
+  >;
   "ledger.evidence.verify": LedgerEvidenceVerifyWindowRequest;
   "ledger.link": LedgerLinkWindowRequest;
   "ledger.unlink": LedgerUnlinkWindowRequest;

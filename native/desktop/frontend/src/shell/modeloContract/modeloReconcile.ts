@@ -16,6 +16,8 @@ import type {
   LegalRefId,
   ModeloVerificationRegistrySnapshotProjection,
   OutputLanguage,
+  PageCursor,
+  PageLimit,
   PublicPeriod,
   RevisionId,
   SourceRefId,
@@ -146,20 +148,28 @@ export type ModeloReconciliationListEntryProjection = {
 };
 
 /**
- * Bounded, encrypted result for one exact-profile reconciliation listing.
+ * One page of an exact profile's reconciliation history, newest recorded
+ * first.
+ *
+ * `total` counts every reconciliation of the profile, or of the requested work
+ * unit, from the count the store keeps as they are recorded.
  */
 export type ModeloReconciliationListProjection = {
+  items: ModeloReconciliationListEntryProjection[];
+  next_cursor: PageCursor | null;
   result_version: 1;
   profile_id: string;
   work_unit_id: WorkUnitId | null;
-  reconciliation_count: number;
-  reconciliations: ModeloReconciliationListEntryProjection[];
+  total: number;
 };
 
 /**
- * Select one profile's complete reconciliation history or one work unit.
+ * Select one page of one profile's reconciliation history, or of one work
+ * unit's.
  */
 export type ModeloReconciliationListRequest = {
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
   profile_id: string;
   work_unit_id?: WorkUnitId | null;
 };

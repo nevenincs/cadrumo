@@ -3,7 +3,6 @@ import { listen } from "@tauri-apps/api/event";
 import type { DesktopSetup } from "../ipc/componentSetup";
 import type { LogBatch, ShellToken, WindowPresentation } from "../ipc/contract";
 import type { ManagerSignal, SignInSignal } from "../ipc/account";
-import type { AgentAccess } from "./agentAccess";
 import { SEND_PLAN } from "./agentSendRefusals";
 import type {
   AgentServiceStatus,
@@ -570,8 +569,24 @@ export function tauriHost(): Host {
     revealLogs: () => call("logs_reveal", {}).then(() => undefined),
     openExternal,
     providerSettings: tauriProviderSettings(token, openExternal),
+    // The door's switch and the profile's keys for applications outside
+    // Cadrumo. A key's string comes back only in an add's or a display's
+    // answer, which goes straight to the section's dialog.
+    agentAccess: {
+      keys: (profile) => bound("agent_keys_list", { profile }),
+      addKey: (profile, request) =>
+        bound("agent_key_add", { profile, request }),
+      displayKey: (profile, keyId, address) =>
+        bound("agent_key_display", { profile, keyId, address }),
+      removeKey: (profile, keyId, confirmed) =>
+        bound("agent_key_remove", { profile, keyId, confirmed }),
+      doorSwitch: (profile) => bound("door_switch_read", { profile }),
+      setDoorSwitch: (profile, change) =>
+        bound("door_switch_set", { profile, change }),
+      // Off needs no sign-in, so it is not bound to the window's session.
+      switchDoorOffAttached: () => call("door_switch_off_attached", {}),
+    },
     installation: tauriInstallation(token),
-    agentAccess: tauriAgentAccess(call),
     ...tauriAgent(call),
   };
 }
@@ -727,22 +742,6 @@ function tauriProviderSettings(
       },
       openExternal,
     },
-  };
-}
-
-// The keys the signed-in profile has issued to agents outside Cadrumo, served
-// by the host's agent access commands. No call carries a password or a key:
-// each is one token-checked call, and a refusal rejects with the host's
-// `{ code }`. The host refuses to issue a key (`issue_unavailable`) until the
-// product offers issuing as one act of the person's.
-
-function tauriAgentAccess(call: HostCall): AgentAccess {
-  return {
-    list: () => call("agent_access_list", {}),
-    issue: ({ tax_values }) =>
-      call("agent_access_issue", { taxValues: tax_values }),
-    revoke: ({ grant_id }) =>
-      call("agent_access_revoke", { grantId: grant_id }),
   };
 }
 

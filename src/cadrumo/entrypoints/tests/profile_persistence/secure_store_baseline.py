@@ -25,12 +25,23 @@ from cadrumo.adapters.persistence.storage.tests.reopened_runtime_profile import 
 )
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 
-_TABLES = ("secure_objects", "secure_objects_quarantine")
+# The encrypted rows and every table the store derives from them: an index or
+# lookup left from one test would name rows the restore has just removed.
+_TABLES = (
+    "secure_objects",
+    "secure_objects_quarantine",
+    "secure_namespace_generation",
+    "secure_object_route",
+    "invoice_index",
+    "ledger_transaction_index",
+    "ledger_transaction_lineage",
+    "ledger_transaction_day_count",
+)
 
 
 @dataclass(frozen=True, slots=True)
 class SecureStoreBaseline:
-    """Exact rows of every secure-object table at the moment of capture."""
+    """Exact rows of every secure-object table, and of the tables derived from them, at the moment of capture."""
 
     rows: dict[str, tuple[dict[str, Any], ...]]
 

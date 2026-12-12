@@ -87,7 +87,7 @@ static int run_python(bridge_main run, const host_role *role, int argc, char **a
     char *interpreter = join(paths[0], CADRUMO_EXECUTABLE);
     char *marker = calloc(marker_size, 1);
     char **forwarded = calloc((size_t)argc + 5, sizeof(char *));
-    int result = 123;
+    int result = CADRUMO_HOST_BOOTSTRAP_FAILED_EXIT;
     if (command && interpreter && marker && forwarded
         && (!subject || format_command(command, command_size, role) >= 0)
 #ifdef CADRUMO_LINKED_HOST
@@ -124,7 +124,7 @@ static int host_main(const host_role *role, int argc, char **argv) {
     for (char **item = environ; *item; ++item) {
         if (!strncmp(*item, "LD_", 3) || !strncmp(*item, "DYLD_", 5)) {
             fprintf(stderr, "CADRUMO: inherited dynamic-loader controls are not permitted\n");
-            return 120;
+            return CADRUMO_HOST_BOOTSTRAP_FAILED_EXIT;
         }
     }
     cadrumo_context *ctx = NULL;
@@ -132,15 +132,24 @@ static int host_main(const host_role *role, int argc, char **argv) {
     cadrumo_buffer error = {0};
     char *paths[CADRUMO_PATH_KEYS] = {0};
     int interpreter = !role->entrypoint && !role->bundled;
-    int result = 120;
-    if (cadrumo_platform_abi() != CADRUMO_PLATFORM_ABI ||
-        cadrumo_platform_create(CADRUMO_PLATFORM_ABI, &ctx, &error)) goto failure;
+    int result = CADRUMO_HOST_BOOTSTRAP_FAILED_EXIT;
+    /* Set when the installed package cannot start this image; reported last, at exit. */
+    const char *installation = NULL;
+    if (cadrumo_platform_abi() != CADRUMO_PLATFORM_ABI) {
+        fprintf(stderr, "CADRUMO: the bundled platform library does not match this program\n");
+        installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
+        goto done;
+    }
+    uint32_t created = cadrumo_platform_create(CADRUMO_PLATFORM_ABI, &ctx, &error);
+    if (created == 5) installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
+    if (created) goto failure;
     for (uint32_t i = 0; i < CADRUMO_PATH_KEYS; ++i) {
         paths[i] = path(ctx, i);
         if (!paths[i]) goto failure;
     }
     if (!acquire_launch_guard(ctx, &version_guard)) {
         fprintf(stderr, "CADRUMO: installed package is unavailable for launch\n");
+        installation = CADRUMO_INSTALLATION_REFUSAL_PACKAGE_UNAVAILABLE;
         goto done;
     }
     if (interpreter && argc == 2 && (!strcmp(argv[1], "--version") || !strcmp(argv[1], "-V"))) {
@@ -151,11 +160,13 @@ static int host_main(const host_role *role, int argc, char **argv) {
         goto done;
     }
     /* libpython must export symbols to subsequently loaded extension modules. */
-    if (!load(paths[5], CADRUMO_RUNTIME, RTLD_GLOBAL)) goto done;
-    void *bridge = load(paths[5], CADRUMO_BRIDGE, RTLD_LOCAL);
-    if (!bridge) goto done;
-    bridge_main run = (bridge_main)dlsym(bridge, "cadrumo_python_main");
-    if (!run) goto failure;
+    void *bridge = load(paths[5], CADRUMO_RUNTIME, RTLD_GLOBAL) ? load(paths[5], CADRUMO_BRIDGE, RTLD_LOCAL) : NULL;
+    bridge_main run = bridge ? (bridge_main)dlsym(bridge, "cadrumo_python_main") : NULL;
+    if (!run) {
+        if (bridge) fprintf(stderr, "CADRUMO: the bundled interpreter bridge has no entry point\n");
+        installation = CADRUMO_INSTALLATION_REFUSAL_INSTALLATION_DAMAGED;
+        goto done;
+    }
     /* The launch profile defines the environment before Python starts. */
     int defined = define_launch(ctx, role->image, argc, argv, &error);
     if (defined < 0) goto failure;
@@ -184,6 +195,7 @@ failure:
     if (error.data) fprintf(stderr, "CADRUMO: %.*s\n", (int)error.len, error.data);
     else fprintf(stderr, "CADRUMO: native bootstrap failed\n");
 done:
+    if (installation) result = refuse_installation(installation, role->image);
     /* Keep the single version guard alive through loader destructors and exit.
      * The kernel closes its lease descriptor when this process finishes. */
     cadrumo_platform_release(&error);

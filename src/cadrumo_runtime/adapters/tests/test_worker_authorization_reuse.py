@@ -21,26 +21,37 @@ import pytest
 
 from cadrumo.application.user_profile.access_contracts import ProfileAccessBinding
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.access_projections import PublicAutomationGrant
+from cadrumo.application.user_profile.automation_enrollment import AutomationInventory
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import (
     AccessAction,
+    AccessScope,
+    AuthorityState,
     Availability,
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.model_runs import ModelRunOutcome, ModelRunServed
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.windows_process import WindowsProcessScope
 from cadrumo_runtime.contracts.worker_authorization import (
+    WorkerAuthorityCheck,
     WorkerAuthorityRequest,
+    WorkerAuthorizationOwner,
     WorkerAuthorizationRequest,
+    WorkerAutomationInventoryAllowed,
+    WorkerAutomationInventoryRequest,
     WorkerModelRun,
+    WorkerRetirementWatch,
 )
 
 from ..worker_authorization import WorkerAuthorizationServer, worker_authorization_namespace
 from ..worker_transport import WorkerChannel, worker_endpoint
+from .child_markers import read_marker
 from .profile_worker_support import owner_id
 from .worker_authority_support import UnavailableApprovalAuthority
 from .worker_authorization_reuse_fixture import Mode, ReuseSeed
@@ -65,13 +76,56 @@ class Owner(UnavailableApprovalAuthority):
         self.admitted: list[AccessAction] = []
         self.advanced: list[tuple[str, ...]] = []
         self.model_runs = 0
+        self.inventories = 0
+        self.retirements = 0
+
+    @override
+    def retirement_sequence(self) -> int:
+        return self.retirements
+
+    @override
+    @contextmanager
+    def automation_inventory(
+        self, request: WorkerAutomationInventoryRequest
+    ) -> Generator[WorkerAutomationInventoryAllowed]:
+        """Admit the inventory with one grant whose stored label holds a lone surrogate."""
+        if self.seed.mode != "inventory_label":
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+        with self.fence:
+            self.inventories += 1
+            issued = now()
+            grant = PublicAutomationGrant(
+                grant_id=uuid4(),
+                profile_id=request.request.profile_id,
+                client_id=uuid4(),
+                state=AuthorityState.ACTIVE,
+                scope=AccessScope(
+                    operations=frozenset({request.request.definition_id}),
+                    actions=frozenset({AccessAction.START}),
+                    disclosures=frozenset(),
+                    periods=None,
+                    allow_period_independent=True,
+                    allow_delegation=False,
+                ),
+                valid_from=issued,
+                expires_at=issued + timedelta(days=1),
+                unattended=False,
+                allow_os_lock=False,
+                label="synthetic key",
+            )
+            # Validation refuses a lone surrogate, so only an unvalidated copy can carry one.
+            unencodable = grant.model_copy(update={"label": "key \ud800"})
+            yield WorkerAutomationInventoryAllowed(
+                expires_at=issued + timedelta(seconds=300),
+                inventory=AutomationInventory(grants=(unencodable,), keys=(), requests=()),
+            )
 
     @contextmanager
     def authorize(self, request: WorkerAuthorityRequest) -> Generator[AccessAllowed]:
         with self.fence:
             if request.session_id == self.seed.paused_session:
                 (self.root / "authorizing").write_text("1", encoding="ascii")
-                _wait(self.root / "grant")
+                read_marker(self.root / "grant")
             if self.signed_out or request.session_id == self.seed.denied_session:
                 raise ProfileAccessRefusedError(AccessDenialCode.SESSION_INACTIVE)
             self.admitted.append(request.request.action)
@@ -102,27 +156,47 @@ _ACCEPTED_GUARD = Lock()
 
 
 class CountingServer(WorkerAuthorizationServer):
-    """The production server, counting the connections it verified."""
+    """The production server, counting the connections it verified; it can be made silent or unreachable.
+
+    ``accepted`` counts the connections that carried exchanges; the retirement
+    watch, opened beside them once the worker holds a START evaluation, is
+    counted in ``watched`` instead.
+    """
 
     accepted = 0
+    watched = 0
+    silent = False
+    unreachable = False
+
+    @override
+    def _check(
+        self,
+        channel: WorkerChannel,
+        owner: WorkerAuthorizationOwner,
+        check: WorkerAuthorityCheck,
+        replied: list[bool],
+    ) -> None:
+        # An unreachable runtime answers no check: the connection closes before any reply.
+        if self.unreachable:
+            channel.close()
+            raise RefusalError(RefusalCode.CONNECTION_CLOSED)
+        super()._check(channel, owner, check, replied)
+
+    @override
+    def _retirement_watch(self, channel: WorkerChannel, watch: WorkerRetirementWatch) -> None:
+        with _ACCEPTED_GUARD:
+            self.accepted -= 1
+            self.watched += 1
+        # A silent runtime keeps the watch open and says nothing on it.
+        while self.silent and not self._stop.is_set():
+            time.sleep(0.01)
+        super()._retirement_watch(channel, watch)
 
     @override
     def _verify_worker_channel(self, channel: WorkerChannel) -> None:
         with _ACCEPTED_GUARD:
             self.accepted += 1
         super()._verify_worker_channel(channel)
-
-
-def _wait(path: Path, process_handle: int | None = None, timeout: float = 120.0) -> None:
-    """Wait for a marker while noticing a child that ended without writing it."""
-    import win32event
-
-    deadline = time.monotonic() + timeout
-    while not path.exists():
-        if process_handle is not None and win32event.WaitForSingleObject(process_handle, 0) == win32event.WAIT_OBJECT_0:
-            assert path.exists(), f"child ended before {path.name}"
-        assert time.monotonic() < deadline, f"no {path.name}"
-        time.sleep(0.01)
 
 
 def _exit_code(process_handle: int) -> int:
@@ -185,8 +259,7 @@ class Harness:
         self.contained = 0
 
     def wait(self, name: str) -> str:
-        _wait(self.root / name, self.handle)
-        return (self.root / name).read_text(encoding="ascii")
+        return read_marker(self.root / name, self.handle)
 
     def signal(self, name: str) -> None:
         (self.root / name).write_text("1", encoding="ascii")
@@ -215,8 +288,7 @@ def _worker(tmp_path: Path, mode: Mode, *, owns: list[bool] | None = None) -> Ge
             environment=os.environ.copy(),
         )
         handles.append(win32api.OpenProcess(0x100000 | 0x1000, False, process.pid))
-        _wait(tmp_path / "worker.pid", handles[0])
-        worker_pid = int((tmp_path / "worker.pid").read_text(encoding="ascii"))
+        worker_pid = int(read_marker(tmp_path / "worker.pid", handles[0]))
         handle = win32api.OpenProcess(0x100000 | 0x1000, False, worker_pid)
         handles.append(handle)
         harness_box: list[Harness] = []
@@ -257,6 +329,8 @@ def test_one_connection_serves_every_clean_exchange_each_admitted_afresh(tmp_pat
         assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
         assert worker.owner.advanced == [("c" * 64,)]
         assert worker.contained == 0
+        # The START the check admitted opened the retirement watch beside the exchanges' connection.
+        assert worker.server.watched == 1
         worker.server.require_healthy()
 
 
@@ -277,6 +351,51 @@ def test_a_check_refuses_on_failed_admission_and_an_allowed_check_holds_no_fence
         assert worker.owner.admitted == [AccessAction.START, AccessAction.COMMIT, AccessAction.START]
         # The refused check left the connection reusable: one connection served all four exchanges.
         assert worker.server.accepted == 1
+        assert worker.server.watched == 1
+        assert worker.contained == 0
+
+
+def test_a_start_the_runtime_just_admitted_begins_unasked_and_an_older_one_is_asked_for_again(tmp_path: Path) -> None:
+    with _worker(tmp_path, "start_aged") as worker:
+        worker.wait("asked_young")
+        # The opening stage and the one check: the START begun since asked the runtime nothing.
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START]
+        assert worker.wait("young") == "allowed"
+        worker.signal("counted_young")
+        assert worker.wait("aged") == "allowed"
+        assert _exit_code(worker.handle) == 0
+        # Past the evaluation's life the same START was a fresh exchange.
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
+
+
+def test_a_retirement_stated_since_the_evaluation_sends_the_start_back_to_the_runtime(tmp_path: Path) -> None:
+    with _worker(tmp_path, "start_retired") as worker:
+        assert worker.wait("standing") == "allowed"
+        worker.signal("retired")
+        worker.wait("evaluated")
+        # The runtime ends the session after it evaluated: the evaluation the worker holds is younger than its life.
+        worker.owner.retirements += 1
+        worker.owner.signed_out = True
+        worker.signal("retired_again")
+        assert worker.wait("after_retirement") == "access:session_inactive"
+        assert _exit_code(worker.handle) == 0
+
+
+def test_a_start_is_asked_of_the_runtime_while_it_states_no_retirements_and_refused_when_it_cannot_answer(
+    tmp_path: Path,
+) -> None:
+    with _worker(tmp_path, "start_stalled") as worker:
+        worker.server.silent = True
+        worker.signal("stalled")
+        # The runtime admitted this START a moment before; unheard, the worker asks again rather than begin on it.
+        assert worker.wait("stalled_start") == "allowed"
+        worker.wait("asked_stalled")
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
+        worker.server.unreachable = True
+        worker.signal("unreachable")
+        assert worker.wait("unreachable_start") == "refusal:runtime_connection_closed"
+        assert _exit_code(worker.handle) == 0
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
         assert worker.contained == 0
 
 
@@ -431,3 +550,17 @@ def test_the_live_worker_closing_an_idle_reused_connection_contains_nothing(tmp_
         assert worker.server.accepted == 2
         assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
         assert worker.contained == 0
+
+
+def test_an_inventory_without_a_canonical_encoding_is_refused_and_the_connection_serves_on(tmp_path: Path) -> None:
+    """A grant label holding a lone surrogate refuses that inventory exchange alone; the next stage is served."""
+    with _worker(tmp_path, "inventory_label") as worker:
+        assert worker.wait("inventory") == "refusal:runtime_invalid_frame"
+        assert worker.opened() == 1
+        assert _exit_code(worker.handle) == 0
+        assert worker.owner.inventories == 1
+        # The refusal was answered before any permit frame, so the same connection served the following stage.
+        assert worker.server.accepted == 1
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START]
+        assert worker.contained == 0
+        worker.server.require_healthy()

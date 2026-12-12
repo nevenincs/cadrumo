@@ -129,13 +129,13 @@ Restore accepts the same id prefix the other commands accept. To recover several
 
 ## Review what changed
 
-Every correction is recorded. To see every action on a transaction in order, run `ledger history`. The example starts from a payment that is already split, reads its history, then adds the sibling flag to follow the whole split family:
+Every correction is recorded. To see every action on a transaction, newest first, run `ledger history`. The example starts from a payment that is already split, reads its history, then adds the sibling flag to follow the whole split family:
 
 ```{cli-sequence} correct-review-history
-:verify: Confirm the history records the transaction's events in order.
+:verify: Confirm the history records the transaction's events, newest first.
 ```
 
-The history lists each action with its timestamp, event type, and event reference. Details such as the reason and the new values are in the JSON output. To see a value before a change, read the earlier events in the history. `aeat app ledger track <transaction-id>` shows the event lineage of one transaction. The [CLI reference](../cli/index.rst) covers every field the history shows.
+The history lists each action with its timestamp, event type, and event reference, 50 to a page: add `--all` to read every page, or pass the cursor a page prints to `--cursor` to continue after it. Details such as the reason and the new values are in the JSON output. To see a value before a change, read the earlier events in the history. `aeat app ledger track <transaction-id>` shows the event lineage of one transaction. The [CLI reference](../cli/index.rst) covers every field the history shows.
 
 (evidence-and-corrections)=
 ## Supporting documents and corrections

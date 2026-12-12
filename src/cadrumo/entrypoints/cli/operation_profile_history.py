@@ -1,4 +1,4 @@
-"""CLI transport for an authenticated profile's complete event history."""
+"""CLI transport for one page of an authenticated profile's event history."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def read_profile_history_for_cli(
     *,
     request: ProfileHistoryRequest,
 ) -> ProfileHistoryProjection:
-    """Return only the exact-profile, exact-filter registered history result."""
+    """Return only the exact-profile, exact-filter registered history page."""
     client = require_profile_client(ctx, expected_profile_id=request.profile_id)
     completed = run_registered_operation(
         client,
@@ -45,7 +45,7 @@ def _profile_history_receipt_invalid(
     result: ProfileHistoryProjection,
     request: ProfileHistoryRequest,
 ) -> bool:
-    """Require the exact history filters and complete count under a settled read receipt."""
+    """Require the exact history filters and a page within its limit under a settled read receipt."""
     return (
         completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.effect is not OperationEffect.NONE
@@ -56,5 +56,5 @@ def _profile_history_receipt_invalid(
         or (result.until != request.until)
         or (result.object_id != request.object_id)
         or (result.actor != request.actor)
-        or (result.event_count != len(result.events))
+        or (len(result.items) > request.limit)
     )

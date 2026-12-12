@@ -15,6 +15,7 @@ from ...components.host import ScreenHostApp
 from ...components.status import PinnedStatusBar
 from ...tests.manager_pilot import wait_until_settled
 from ...tests.settling import settle
+from ..client_errors import is_profile_edit_conflict
 from ..overview import ProfileManagerScreen
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -58,8 +59,8 @@ async def test_cached_wizard_and_remote_conflict_allow_a_fresh_explicit_edit() -
         if revision != current.record_revision:
             raise ProfileMutationRunError(
                 operation_id="a" * 64,
-                code="FAIL_PROFILE_RECORD_CONFLICT",
-                terminal_condition=OperationTerminalCondition.FAILED,
+                code="REFUSED_PROFILE_STALE_REVISION",
+                terminal_condition=OperationTerminalCondition.REFUSED,
                 effect=OperationEffect.NONE,
             )
         current = _overview(revision + 1, value)
@@ -91,3 +92,21 @@ async def test_cached_wizard_and_remote_conflict_allow_a_fresh_explicit_edit() -
         await wait_until_settled(screen, pilot)
         assert calls[-1] == ("identity.name", "Explicit new edit", 3, f"{3:064x}")
         assert screen.overview.record_revision == 4
+
+
+@pytest.mark.parametrize(
+    ("code", "condition", "effect", "expected"),
+    [
+        ("REFUSED_PROFILE_STALE_REVISION", OperationTerminalCondition.REFUSED, OperationEffect.NONE, True),
+        ("FAIL_PROFILE_RECORD_CONFLICT", OperationTerminalCondition.FAILED, OperationEffect.NONE, True),
+        ("REFUSED_PROFILE_STALE_REVISION", OperationTerminalCondition.REFUSED, OperationEffect.UNKNOWN, False),
+        ("REFUSED_PROFILE_FIELD_VALUE", OperationTerminalCondition.REFUSED, OperationEffect.NONE, False),
+        ("FAIL_PROFILE_RECORD_CONFLICT", OperationTerminalCondition.REFUSED, OperationEffect.NONE, False),
+    ],
+)
+def test_only_a_settled_write_that_lost_to_another_is_an_edit_conflict(
+    code: str, condition: OperationTerminalCondition, effect: OperationEffect, expected: bool
+) -> None:
+    error = ProfileMutationRunError(operation_id="a" * 64, code=code, terminal_condition=condition, effect=effect)
+
+    assert is_profile_edit_conflict(error) is expected

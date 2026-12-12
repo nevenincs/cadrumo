@@ -102,6 +102,10 @@ struct Active {
     busy: bool,
     pending_readers: usize,
     child: Option<Child>,
+    /// The running child's own process group, which it and everything it starts are
+    /// created into, so they end when it is settled however it ended.
+    #[cfg(unix)]
+    group: Option<cadrumo_platform::process_scope::ProcessScope>,
     process: Option<u64>,
     /// What the running child was started for, while it runs.
     identity: Option<HelperIdentity>,
@@ -170,6 +174,10 @@ impl Children {
         let outcome = active.child.as_mut().map(settle).transpose();
         match outcome {
             Ok(Some((status, phase))) => {
+                // What the child started may still hold its output open; its group
+                // ends with it.
+                #[cfg(unix)]
+                drop(active.group.take());
                 if let Some(process) = active.process.take() {
                     self.diagnostics
                         .finish_helper(process, status.code(), phase);
@@ -489,8 +497,11 @@ impl Children {
             }
             measurement.timing.outcome = HelperOutcome::SpawnFailed;
             let spawn_started = Instant::now();
-            // The window's process scope holds the child and what it starts.
-            // Inherited ends are passed only inside the creation lock.
+            // On Windows the window's process scope holds the child and what it
+            // starts. Groups do not nest on Linux and macOS, so there the child gets
+            // a scope of its own, whose guardian ends it and its descendants when the
+            // child is settled or the window ends, however it ends. Inherited ends
+            // are passed only inside the creation lock.
             let create = |command: &mut Command| {
                 cadrumo_application::process::creation::run(|| match inheritance {
                     Some(inheritance) => inheritance
@@ -500,8 +511,14 @@ impl Children {
                 })
             };
             #[cfg(unix)]
-            let spawned = cadrumo_application::process::group::place(&mut command)
-                .and_then(|()| create(&mut command));
+            let mut group = None;
+            #[cfg(unix)]
+            let spawned = cadrumo_platform::process_scope::ProcessScope::new()
+                .and_then(|scope| {
+                    scope.join(&mut command)?;
+                    Ok(group.insert(scope))
+                })
+                .and_then(|_| create(&mut command));
             #[cfg(windows)]
             let spawned = create(&mut command);
             measurement.timing.spawn_ms = Some(milliseconds(spawn_started.elapsed()));
@@ -528,6 +545,10 @@ impl Children {
             let pid = child.id();
             active.busy = true;
             active.child = Some(child);
+            #[cfg(unix)]
+            {
+                active.group = group;
+            }
             active.identity = Some(identity);
             drop(fence);
             let child = active.child.as_mut().unwrap();
@@ -621,7 +642,15 @@ impl Children {
                 (written, stdout, stderr)
             };
             cleanup?;
-            let success = status?.success();
+            let status = status?;
+            let success = status.success();
+            let stderr = stderr?;
+            // The installed package could not start the helper at all: no envelope
+            // follows, and only a reinstall repairs it.
+            if let Some(code) = crate::package_refusal::installation_refusal(status.code(), &stderr)
+            {
+                return Err(failure(ErrorCode::InstallationDamaged).with_reason(code));
+            }
             // Refusal envelopes are still useful when the child exited before
             // consuming stdin. Successful login must have consumed the write.
             if success {
@@ -630,7 +659,7 @@ impl Children {
             Ok(Output {
                 success,
                 stdout: stdout?,
-                stderr: stderr?,
+                stderr,
             })
         });
         measurement.stdout_bytes = stdout_bytes.load(Ordering::Relaxed);
@@ -651,6 +680,8 @@ impl Children {
                     .finish_helper(process, status.code(), ProcessPhase::Exited);
             }
             active.child = None;
+            #[cfg(unix)]
+            drop(active.group.take());
             active.identity = None;
             active.busy = false;
             lane.changed.notify_all();
@@ -771,7 +802,6 @@ fn read(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    #[cfg(windows)]
     pub(super) const TEST_IDENTITY: HelperIdentity = HelperIdentity {
         command: "config.login",
         executable: cadrumo_application::diagnostics::helper::HelperExecutable::Cli,
@@ -893,6 +923,20 @@ pub(crate) mod tests {
         children.stop().unwrap();
         assert!(failures(&children).is_empty());
         assert_eq!(timings(&children)[0].outcome, HelperOutcome::Completed);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn what_a_helper_started_ends_with_it_and_does_not_hold_its_output() {
+        let children = Children::default();
+        let started = Instant::now();
+        let output = children
+            .run(CHANGE, shell("sleep 60 & printf done"), None)
+            .unwrap();
+        assert!(output.success);
+        assert_eq!(&output.stdout[..], b"done");
+        assert!(started.elapsed() < Duration::from_secs(10));
+        children.stop().unwrap();
     }
 
     #[cfg(unix)]
@@ -1106,6 +1150,61 @@ pub(crate) mod tests {
                 .unwrap()
                 .contains("secret-channel-probe")
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_helper_the_installed_package_cannot_start_is_a_damaged_installation() {
+        let children = Children::default();
+        let script = format!(
+            "[Console]::Error.WriteLine('CADRUMO: synthetic package is missing its manifest'); \
+             [Console]::Error.WriteLine('{{\"native_refusal\":\"installation_damaged\",\"subject\":\"cadrumo\"}}'); \
+             exit {}",
+            cadrumo_platform::INSTALLATION_UNAVAILABLE_EXIT
+        );
+        let Err(error) = children.run(TEST_IDENTITY, powershell(&script), None) else {
+            panic!("a damaged installation must not read as a helper answer");
+        };
+        assert_installation_damaged(&children, &error);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_the_installed_package_cannot_start_is_a_damaged_installation() {
+        let children = Children::default();
+        let script = format!(
+            "echo 'CADRUMO: synthetic package is missing its manifest' >&2; \
+             echo '{{\"native_refusal\":\"installation_damaged\",\"subject\":\"cadrumo\"}}' >&2; \
+             exit {}",
+            cadrumo_platform::INSTALLATION_UNAVAILABLE_EXIT
+        );
+        let Err(error) = children.run(TEST_IDENTITY, shell(&script), None) else {
+            panic!("a damaged installation must not read as a helper answer");
+        };
+        assert_installation_damaged(&children, &error);
+    }
+
+    /// The typed state the window shows, logged once as a failure that carries the code.
+    fn assert_installation_damaged(children: &Children, error: &ApplicationError) {
+        assert_eq!(error.code, ErrorCode::InstallationDamaged);
+        assert_eq!(error.reason.as_deref(), Some("installation_damaged"));
+        let logged: Vec<_> = children
+            .diagnostics
+            .snapshot(0)
+            .events
+            .into_iter()
+            .filter(|event| {
+                matches!(
+                    event.kind,
+                    cadrumo_application::diagnostics::EventKind::Failure
+                )
+            })
+            .filter_map(|event| event.failure)
+            .collect();
+        assert_eq!(logged.len(), 1);
+        assert_eq!(logged[0].code, ErrorCode::InstallationDamaged);
+        assert_eq!(logged[0].reason.as_deref(), Some("installation_damaged"));
+        assert!(!serde_json::to_string(&logged).unwrap().contains("manifest"));
     }
 
     #[cfg(windows)]

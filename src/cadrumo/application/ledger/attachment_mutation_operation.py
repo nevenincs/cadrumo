@@ -55,6 +55,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -63,7 +64,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import attach_manual_transaction_evidence, detach_manual_transaction_attachments
 from .models import LedgerRemovalBlocker, ManualLedgerTransactionResult
@@ -263,8 +264,9 @@ class _LedgerAttachmentExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
-            catalogue = await asyncio.to_thread(ports.transaction_repository.load)
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id, catalogue = await asyncio.to_thread(
+                open_stored_transaction, payload.transaction_id, ports.transaction_repository
+            )
         except TransactionIdPrefixError as error:
             refused = _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
             return await _publish_refusal(context, refused)
@@ -585,6 +587,7 @@ def _build_definition(
     if operation_id == LEDGER_ATTACH_OPERATION_DEFINITION_ID:
         permitted_effects.add(OperationEffect.PARTIAL)
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=operation_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

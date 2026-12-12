@@ -24,10 +24,10 @@ from .tui_contracts import ContinuationStateEvidence
 
 def _require_public_invoice_links(invoices: dict[str, object]) -> None:
     """Require public invoice links."""
-    invoice_rows = invoices.get("rows")
+    invoice_rows = invoices.get("items")
     if (
-        invoices.get("count") != 8
-        or not isinstance(invoice_rows, list)
+        not isinstance(invoice_rows, list)
+        or len(invoice_rows) != 8
         or any(
             not isinstance(row, dict)
             or not isinstance(row.get("linked_transaction_ids"), list)
@@ -74,11 +74,11 @@ def public_work_units(cli: InstalledCli, *, year: int) -> dict[str, dict[str, ob
 
 def cli_public_readback(cli: InstalledCli, *, generation: str, year: int) -> ContinuationStateEvidence:
     """Read the installed CLI's public ledger and work state into continuation evidence."""
-    ledger = command_result(cli.run(("app", "ledger", "list")))
-    rows = ledger.get("rows")
+    ledger = command_result(cli.run(("app", "ledger", "list", "--all")))
+    rows = ledger.get("items")
     if not isinstance(rows, list) or len(rows) != 8:
         raise InstalledContinuationError("installed CLI ledger list did not publicly reproduce eight transactions")
-    invoices = command_result(cli.run(("app", "ledger", "invoice", "list")))
+    invoices = command_result(cli.run(("app", "ledger", "invoice", "list", "--all")))
     _require_public_invoice_links(invoices)
     units = public_work_units(cli, year=year)
     q1 = units["1T"]

@@ -38,7 +38,7 @@ def bounded_validation_messages(error: Exception, *, limit: int, fallback: str) 
     return tuple(messages[:limit])
 
 
-def _registered_cause(item: ErrorDetails) -> CadrumoError | None:
+def registered_refusal_cause(item: ErrorDetails) -> CadrumoError | None:
     """Find the registered refusal a Pydantic entry was raised from, if any.
 
     A domain rule that crosses Pydantic's validator protocol is re-raised as a
@@ -68,7 +68,7 @@ def registered_refusal_causes(error: Exception) -> tuple[CadrumoError, ...]:
         return (error,)
     if not isinstance(error, ValidationError):
         return ()
-    found = (_registered_cause(item) for item in error.errors(include_input=False, include_url=False))
+    found = (registered_refusal_cause(item) for item in error.errors(include_input=False, include_url=False))
     return tuple(cause for cause in found if cause is not None)
 
 
@@ -98,7 +98,7 @@ def ledger_refusal_messages(
     if isinstance(error, ValidationError):
         messages: list[str] = []
         for item in error.errors(include_input=False, include_url=False):
-            registered = _registered_cause(item)
+            registered = registered_refusal_cause(item)
             said = resolve_error_message(registered, locale=locale) if registered is not None else _located(item)
             if said:
                 messages.append(said[:_MAX_MESSAGE_LENGTH])
@@ -144,5 +144,6 @@ __all__ = [
     "ledger_refusal_diagnostic",
     "ledger_refusal_messages",
     "ledger_refusal_sentence",
+    "registered_refusal_cause",
     "registered_refusal_causes",
 ]

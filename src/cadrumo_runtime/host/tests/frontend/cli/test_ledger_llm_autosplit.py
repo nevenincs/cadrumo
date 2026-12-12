@@ -62,7 +62,7 @@ def _import_two_transactions(ledger_llm_profile: NativeCliProfileFixture, tmp_pa
     assert imported.exit_code == 0, imported.output
     listed = _invoke(ledger_llm_profile, ["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    rows = require_json_object(unwrap_cli_result(listed))["rows"]
+    rows = require_json_object(unwrap_cli_result(listed))["items"]
     assert isinstance(rows, list)
     transaction_ids: list[str] = []
     for row in rows:
@@ -73,7 +73,6 @@ def _import_two_transactions(ledger_llm_profile: NativeCliProfileFixture, tmp_pa
     return transaction_ids[0], transaction_ids[1]
 
 
-@pytest.mark.windows_only
 def test_auto_split_requires_read_evidence(ledger_llm_profile: NativeCliProfileFixture, tmp_path: Path) -> None:
     tx = _import_one_transaction(ledger_llm_profile, tmp_path)
     result = _invoke(ledger_llm_profile, ["app", "ledger", "classify", tx, "--llm", "--auto-split"])
@@ -89,7 +88,6 @@ def test_auto_split_requires_read_evidence(ledger_llm_profile: NativeCliProfileF
         ["--read-evidence", "--auto-split"],  # auto-split route
     ],
 )
-@pytest.mark.windows_only
 def test_classify_reject_and_apply_are_mutually_exclusive(
     ledger_llm_profile: NativeCliProfileFixture, tmp_path: Path, extra_flags: list[str]
 ) -> None:
@@ -102,7 +100,6 @@ def test_classify_reject_and_apply_are_mutually_exclusive(
     assert "--reject" in result.output and "--apply" in result.output
 
 
-@pytest.mark.windows_only
 def test_list_hide_llm_rejected_retains_unrelated_rows(
     ledger_llm_profile: NativeCliProfileFixture, tmp_path: Path, authority_operation: PinnedAuthorityOperation
 ) -> None:
@@ -141,12 +138,11 @@ def test_list_hide_llm_rejected_retains_unrelated_rows(
 
     filtered = _invoke(ledger_llm_profile, ["--format", "json", "app", "ledger", "list", "--hide-llm-rejected"])
     assert filtered.exit_code == 0, filtered.output
-    shown = {row["transaction_id"] for row in unwrap_cli_result(filtered)["rows"]}
+    shown = {row["transaction_id"] for row in unwrap_cli_result(filtered)["items"]}
     assert rejected_id not in shown
     assert unrelated_id in shown
 
 
-@pytest.mark.windows_only
 def test_view_shows_no_rejection_notice_when_none(ledger_llm_profile: NativeCliProfileFixture, tmp_path: Path) -> None:
     tx = _import_one_transaction(ledger_llm_profile, tmp_path)
     viewed = _invoke(ledger_llm_profile, ["--format", "json", "app", "ledger", "view", tx])
@@ -155,7 +151,6 @@ def test_view_shows_no_rejection_notice_when_none(ledger_llm_profile: NativeCliP
     assert "ledger.view.llm_suggestion_rejected" not in codes
 
 
-@pytest.mark.windows_only
 @pytest.mark.parametrize("extra_flags", [[], ["--read-evidence", "--auto-split"]])
 def test_auto_split_and_classify_refuse_manual_override_before_provider(
     ledger_llm_profile: NativeCliProfileFixture, extra_flags: list[str]
@@ -169,7 +164,6 @@ def test_auto_split_and_classify_refuse_manual_override_before_provider(
     assert "--classification" in result.output
 
 
-@pytest.mark.windows_only
 def test_the_auto_split_flag_rule_is_answered_before_the_shared_ones(
     ledger_llm_profile: NativeCliProfileFixture,
 ) -> None:

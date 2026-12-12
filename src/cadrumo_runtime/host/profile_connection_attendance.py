@@ -37,7 +37,7 @@ from cadrumo_client.contracts.attendance import (
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, RefusalError
 from cadrumo_client.contracts.profile_access import ProfileStatus
-from cadrumo_client.contracts.service_access import ServiceLease
+from cadrumo_client.contracts.service_access import PeerClass, ServiceLease
 from cadrumo_client.contracts.session_events import AttendanceAnswered, AttendanceChanged
 from cadrumo_client.contracts.transport import ConnectionContext
 
@@ -233,6 +233,7 @@ class ProfileConnectionAttendanceMixin:
             request.frontend,
             method=ATTENDANCE_METHOD,
             requested_scope=scope,
+            peer_class=self._nonhuman_peer_class(context, channel) or PeerClass.LOCAL_CLIENT,
         )
         with self._guard:
             if not self._admitting():

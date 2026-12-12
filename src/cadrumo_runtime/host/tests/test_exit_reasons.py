@@ -16,7 +16,7 @@ from uuid import uuid4
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.core.diagnostic_log import DiagnosticFormatter, diagnostic_process
 from cadrumo.core.logging import LOG_FILE_FORMAT
 from cadrumo.tests.log_records import delivered_records
@@ -51,6 +51,9 @@ class _DiagnosticLoginWitness:
     @property
     def login_id(self) -> str:
         return self.context.login_id
+
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
 
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         assert credential_facilities is Availability.UNAVAILABLE
@@ -140,7 +143,6 @@ def test_login_witness_loss_logs_only_counts_and_measured_spans_without_changing
                 login_id=identifier,
                 os_owner_id=private_owner,
                 active=active,
-                lock_state=OsLockState.UNKNOWN,
                 unattended=eligibility,
                 credential_facilities=Availability.UNAVAILABLE,
             )

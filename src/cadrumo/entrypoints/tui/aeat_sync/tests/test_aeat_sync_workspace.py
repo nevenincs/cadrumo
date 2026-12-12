@@ -495,8 +495,9 @@ async def test_successful_notification_list_projects_capture_times_and_row_count
     captured_at = datetime(2026, 9, 28, 12, 30, tzinfo=UTC)
     result = NotificationsListPublicResultV1(
         bucket_id=BUCKET_ID,
-        count=2,
-        rows=(
+        total=2,
+        next_cursor=None,
+        items=(
             NotificationsSnapshotSummaryPublicV1(
                 snapshot_id="1" * 64,
                 captured_at=captured_at,

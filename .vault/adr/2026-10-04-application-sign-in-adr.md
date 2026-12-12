@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#application-sign-in'
 date: '2026-10-04'
-modified: '2026-12-02'
+modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:46dd471ca3725d62e9bdadf01213761902544960a84b883f2e7ca19dfb3652b6'
+body_hash: 'sha256:1a5ff31d65ebfc00974dc072f9379131be872b2e3e2573792abc82804ce70e80'
 related:
   - "[[2026-10-04-application-sign-in-reference]]"
   - "[[2026-09-26-mcp-purpose-authentication-profile-access-adr]]"
@@ -47,12 +47,7 @@ This record decides the sign-in model, its owner, its lifecycle and synchronizat
 - Two further constraints come from other records:
   - The shell holds no runtime connection or authority (`2026-10-04-desktop-shell-adr`), and the manager holds none (`2026-10-04-runtime-manager-architecture-adr`).
   - A Rust transport client is excluded (`2026-10-03-application-packaging-adr`).
-- Native lock observers report `locked` whenever lock state is unknown:
-  - Windows on any native error
-  - Linux without a GNOME lock binding
-  - macOS always
-
-  Runtime human sign-in is therefore impossible today on macOS and non-GNOME Linux.
+- A system screen lock has no bearing on access. Human sign-in depends on a verifiable originating OS login, never on the lock state of the screen.
 - On Windows, every same-account peer binds to the runtime desktop's logon (the reference record covers this).
 - The transport is strictly request-then-response. Pushed events are new protocol.
 
@@ -75,7 +70,7 @@ This record decides the sign-in model, its owner, its lifecycle and synchronizat
 - Signing in again from another login replaces it. Each client still admits its own session on its own connection by presenting the proof. Nothing is delegated or shared.
 - The receipt's authenticated data binds the originating `login_id` and a durable per-profile sign-in generation.
 - On Windows, `login_id` is the logon of the runtime's own desktop. Same-account sessions elsewhere bind to it until the runtime-manager ADR's per-session admission follow-on is decided, and this record follows that decision.
-- Resume refuses when the generation differs or the bound login is positively absent or locked.
+- Resume refuses when the generation differs or the bound login is positively absent.
 - The receipt is minted only after its session is published, and only for a session that is still published.
 - The mint runs under the admission guard and stamps the generation captured when the session was published. If the session is no longer published at mint time, the receipt is discarded.
 - A refusal before publication leaves no receipt.
@@ -116,21 +111,19 @@ This record decides the sign-in model, its owner, its lifecycle and synchronizat
 **Lock-down.**
 - Lock-down is triggered by positive evidence of any of these:
   - lock everywhere
-  - OS lock
   - OS logout
   - password rotation or reset
   - recovery
   - profile deletion
 - Each advances the generation and deletes the receipt, then retires the affected sessions and fences admission.
 - OS logout is best-effort within the platform's session-end budget, and the generation check makes any receipt left behind unusable.
-- An unknown lock or login state only blocks admission. It never deletes the sign-in.
-- Observers therefore report lock state as locked, unlocked or unknown. Today they report a boolean that conflates locked with unknown.
-- After a positive OS lock the password is required again.
+- An unknown login state only blocks admission. It never deletes the sign-in.
+- A system screen lock is not a trigger: it ends, revokes, pauses and replaces nothing, and the person stays signed in until the sign-in's own idle or absolute expiry.
 - `PROFILE_LOCKED` refusals are handed to the TUI, which owns the resume flow.
 
 **Platform scope.**
-- Supported where the runtime can positively observe login and lock: Windows, and Linux with GNOME lock binding.
-- Elsewhere sign-in is reported as unavailable until an observer exists. That covers macOS and other Linux desktops.
+- Sign-in is offered wherever the runtime can verify the originating login, on Windows, Linux and macOS.
+- Where no login can be verified, sign-in is reported as unavailable.
 
 **Synchronization.**
 - The runtime pushes session events to the connections of the affected profile: `revoked{reason}`, `signed_out`, `profile_locked` and `custody_changed`.
@@ -197,7 +190,7 @@ This record decides the sign-in model, its owner, its lifecycle and synchronizat
 
 ### 2026-10-09 authorized admission amendment
 
-The user explicitly removed desktop/logon launch-context admission. Earlier requirements to reject Session 0, missing desktop witnesses, or elevated launch contexts are superseded within Windows manager/runtime operation. A verified same-account native process and its actual token logon may authenticate without a desktop. Desktop lock observation remains applicable when a desktop is positively bound; a native non-desktop logon has no screen-lock surface. Passwords, receipts and enrolled keys remain required; an MCP connection presents a receipt proof, or an enrolled key the person configured by reference in its launch configuration, and never a password. (Amended 2026-10-12 under `2026-10-12-mcp-parity-agent-inside-the-signed-in-profile-adr`. Earlier that day it read "a receipt proof, a password carried as a typed secret, or an approved exact-profile grant"; before that, "Passwords, receipts and approved exact-profile MCP grants remain required".) Native peer identity, executable verification, storage ownership, credential revocation and process ownership are unchanged. Runtime recovery follows the owning manager lifetime until explicit stop or session-end, rather than requiring an active WTS desktop. Evidence and implementation: `2026-10-09-runtime-process-lifecycle-plan`.
+The user explicitly removed desktop/logon launch-context admission. Earlier requirements to reject Session 0, missing desktop witnesses, or elevated launch contexts are superseded within Windows manager/runtime operation. A verified same-account native process and its actual token logon may authenticate without a desktop. A system screen lock has no bearing on access, with or without a desktop. Passwords, receipts and enrolled keys remain required; an MCP connection presents a receipt proof, or an enrolled key the person configured by reference in its launch configuration, and never a password. (Amended 2026-10-12 under `2026-10-12-mcp-parity-agent-inside-the-signed-in-profile-adr`. Earlier that day it read "a receipt proof, a password carried as a typed secret, or an approved exact-profile grant"; before that, "Passwords, receipts and approved exact-profile MCP grants remain required".) Native peer identity, executable verification, storage ownership, credential revocation and process ownership are unchanged. Runtime recovery follows the owning manager lifetime until explicit stop or session-end, rather than requiring an active WTS desktop. Evidence and implementation: `2026-10-09-runtime-process-lifecycle-plan`.
 
 ### 2026-10-10 authorized MCP resume amendment
 
@@ -242,7 +235,7 @@ We will harden the human login receipt into the runtime-owned shared sign-in and
   - crash before and after mint
   - reboot
   - an RDP or SSH second session on Windows
-  - unknown lock state not deleting the sign-in
+  - a system screen lock changing nothing
   - upgrade with a live older receipt
   - keychain unavailability
   - throttling
@@ -268,14 +261,14 @@ Driving the canonical CLI login keeps the desktop free of runtime authority and 
 - One more sign-in after upgrade.
 - Unwipeable WebView copies of a password typed into the desktop.
 - Non-interactive scripts need a password or an API key.
-- Sign-in is unavailable on macOS and non-GNOME Linux until lock observers exist.
+- Sign-in is unavailable where the runtime cannot verify the originating login.
 - On Windows the binding follows the runtime desktop's logon until per-session admission is decided.
 - Same-user native code can still present a live proof.
 
 **Amendments required once accepted:**
 - `2026-10-04-desktop-shell-adr`. Line 89, "The shell shows no authentication UI. Login stays in the TUI", becomes "The shell hosts the application sign-in view of `2026-10-04-application-sign-in-adr`, submitting only through its dedicated host command to the canonical CLI login, and holding no session, receipt or credential". Line 82 admits the sign-in view's sign-in state, typed refusals and the manager-start path. Line 263's reconsideration trigger is recorded as exercised.
 - `2026-10-04-runtime-manager-architecture-adr`. "Authentication and approval prompts belong to the TUI" becomes "Approval prompts belong to the TUI. Application sign-in follows `2026-10-04-application-sign-in-adr`."
-- `2026-09-26-mcp-purpose-authentication-profile-access-adr`: add a "Human sign-out" row. Lock everywhere and positive OS lock or logout also advance the sign-in generation and delete the receipt. Automatic resume defaults to interactive surfaces. This is a client-side default, not an authority control.
+- `2026-09-26-mcp-purpose-authentication-profile-access-adr`: add a "Human sign-out" row. Lock everywhere and OS logout also advance the sign-in generation and delete the receipt. Automatic resume defaults to interactive surfaces. This is a client-side default, not an authority control.
 - `2026-08-13-profile-password-custody-rollup-adr`:
   - The human receipt binds the originating login and the sign-in generation.
   - It is minted after publication and is extended or deleted only by the runtime.
@@ -286,7 +279,6 @@ Driving the canonical CLI login keeps the desktop free of runtime authority and 
 - per-window scoping is required
 - WebView secret exposure becomes unacceptable, in which case the view moves to a dedicated window
 - per-session admission changes the Windows binding
-- lock observers arrive for macOS or other Linux desktops
 
 Amended 2026-10-12 under `2026-10-12-mcp-parity-attended-live-sign-in-adr`: the one live human sign-in of a profile may also be a held one, which is never persisted. It lives on the holding process's runtime connection, and ends when that connection closes, the person signs out, the profile is locked, the deadline passes or the runtime stops. `aeat config logout --secrets-stdin` proves the person by password to end a sign-in that no stored receipt can prove.
 
@@ -294,7 +286,7 @@ Amended 2026-10-12 on the owner's first-hand ruling "i followw your recommedatio
 
 ## Authorized active-use lifetime amendment 2026-10-15
 
-Accepted under the user's requirement that a live profile must not time out while the person works, followed by explicit authorization to keep digging and fixing. Evidence is recorded in `2026-10-15-session-lifetime-repair-reference`. This supersedes the fixed original-login absolute cap under Lifetime only for actively renewed human sign-in. Explicit keyboard, pointer, scroll and assistant-send input on admitted person frontends extends the idle deadline at a bounded rate. Status polling, service traffic, assistant calls and scripts do not. The runtime checks the native nonhuman-peer fence as well as the frontend and live human session. Idle expiry, positive OS lock/logout, explicit sign-out, profile replacement, runtime stop and generation revocation still end authority. Expired or retired leases cannot be renewed.
+Accepted under the user's requirement that a live profile must not time out while the person works, followed by explicit authorization to keep digging and fixing. Evidence is recorded in `2026-10-15-session-lifetime-repair-reference`. This supersedes the fixed original-login absolute cap under Lifetime only for actively renewed human sign-in. Explicit keyboard, pointer, scroll and assistant-send input on admitted person frontends extends the idle deadline at a bounded rate. Status polling, service traffic, assistant calls and scripts do not. The runtime checks the native nonhuman-peer fence as well as the frontend and live human session. Idle expiry, positive OS logout, explicit sign-out, profile replacement, runtime stop and generation revocation still end authority. Expired or retired leases cannot be renewed.
 
 Renewal extends existing live human roots of the same profile and originating login, preserving their identities and original issuance for descendant compatibility. Existing attended descendants retain their own bounded deadlines and may be freshly issued through their existing approval. API leases and grant windows are unchanged. The worker retains only the supplied or minted receipt-sealing key while human custody is live, reseals the existing receipt with current generation and exact identity checks, and wipes the key when human custody ends. Receipt persistence failure is reported separately from live in-memory authority.
 
@@ -318,7 +310,7 @@ Accepted under the user's instruction of 2026-10-24 to implement native desktop 
 - A window that finds the profile already signed in, or loses its connection, resumes the stored sign-in on a fresh connection of its own by presenting the receipt proof, as every other frontend does.
 - The desktop starts no `session hold` child. The command remains the runtime's canonical holder for development probes and attended admission under `2026-10-12-mcp-parity-attended-live-sign-in-adr`.
 - A sign-in that names another profile still runs `aeat config login`, because selecting a profile is the product's act. Profile creation and listing are unchanged.
-- Non-Windows desktops are unchanged: sign-in stays unavailable where no positive login and lock observer exists, as **Constraints** already states.
+- Non-Windows desktops offer sign-in wherever the originating login can be verified, as **Platform scope** states.
 - The host's password buffers are zeroized as before; the password now reaches the runtime in one secret frame instead of a child's standard input.
 - A reply to the window is bounded by the relay's assembled-document bound (16 MiB, `native/application/src/person_operations.rs`), not by the 64 KiB line the hold could write to its pipe; ruled by the user on 2026-10-24 ("lift") so that a settled ledger period or form read reaches the window in one reply.
 
@@ -342,3 +334,5 @@ Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the 
 - The desktop never hands sign-in, recovery or a `PROFILE_LOCKED` resume to a TUI. "`PROFILE_LOCKED` refusals are handed to the TUI, which owns the resume flow" and "Recovery and `PROFILE_LOCKED` hand over to the TUI" now apply to the TUI's own command-line use only; the window handles a locked profile in its own sign-in view.
 - "It is shown before the TUI pane starts whenever the active profile has no live sign-in" now reads "It is shown whenever the active profile has no live sign-in".
 - The TUI's own behaviour as a command-line interface is unchanged: automatic resume first, the "Stay signed in" opt-in, event subscription, global sign-out and "Lock this window".
+
+Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.

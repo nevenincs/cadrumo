@@ -117,7 +117,7 @@ export function InvoicePaymentReference({
     const otherGroup = t("desktop.ledger.invoices.payment_reference.other");
     for (const read of [issuedYear, nextYear])
       for (const { transaction: found } of read?.kind === "done"
-        ? read.result.rows
+        ? read.result.items
         : []) {
         if (listed.has(found.transaction_id)) continue;
         const referenced = referencedOf(found);
@@ -141,7 +141,10 @@ export function InvoicePaymentReference({
       ? t("desktop.ledger.form.reading")
       : reads.some((read) => read?.kind !== "done")
         ? t("desktop.ledger.form.failed")
-        : reads.some((read) => read?.kind === "done" && read.result.truncated)
+        : reads.some(
+              (read) =>
+                read?.kind === "done" && read.result.next_cursor !== null,
+            )
           ? t("desktop.ledger.invoices.payment_reference.cut", {
               count: LEDGER_PAGE_SIZE,
             })

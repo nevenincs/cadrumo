@@ -55,9 +55,10 @@ from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
 from types import CodeType, FunctionType, ModuleType
-from typing import Final
+from typing import IO, Final
 
 import pytest
+from click.testing import CliRunner
 
 import cadrumo
 from cadrumo.application.live.notification_ports import NotificationsSnapshot, NotificationType, RemoteNotification
@@ -72,6 +73,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import validating_
 from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
 from cadrumo.entrypoints.live_state_composition import compose_notifications_ports
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.offline_seal import OfflineGuard, offline_guard_fixture
 from cadrumo_client.commands.compiler import build_command_app
 from cadrumo_client.commands.graph import CommandSpecGraph
@@ -97,7 +99,7 @@ from cadrumo_runtime.commands.command_targets import resolve_deferred_target
 
 from .....commands.command_specs import RUNTIME_COMMAND_GRAPH
 from .....commands.tests.config.runtime_cli import invoke_runtime_cli
-from .cli_runner import invoke_uncached_typer_app
+from .cli_runner import cadrumo_click_command, invoke_uncached_typer_app, structured_result_channel
 from .command_drive_support import seeded_probe_runtime, synthetic_aeat_credentials
 from .portable_human_cli_runtime import PortableHumanCliRuntime
 
@@ -123,6 +125,13 @@ _AEAT_ADAPTERS: Final = ("adapters", "outbound", "aeat")
 
 #: Optional parameters a command's own handler requires one of.
 _HANDLER_REQUIRED_OPTIONS: Final[dict[str, tuple[str, ...]]] = {}
+
+#: Commands that read their own document from standard input. The profile
+#: passphrase reaches them through a descriptor that is a different source, and
+#: their standard input is a real, empty pipe.
+_STDIN_DOCUMENT_COMMANDS: Final = frozenset(
+    {"app_ledger_evidence_add_stream", "app_ledger_import_stream", "app_ledger_invoice_import_stream"}
+)
 
 #: The quarterly self-assessment modelo the period-scoped live reads are asked
 #: for; any modelo the Sede register holds would do.
@@ -499,7 +508,19 @@ def _drive(key: str, tmp_path: Path, *, json_output: bool = False) -> tuple[Aeat
             seeder(runtime)
         with observe_aeat_contact(handler_code(handler.target, resolver=graph.resolver)) as observed:
             arguments = ["--format", "json", *argv] if json_output else argv
-            if (
+            if key in _STDIN_DOCUMENT_COMMANDS:
+                passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
+                with _secrets_descriptor(json.dumps({"profile_passphrase": passphrase})) as (descriptor, document):
+                    command = ["--profile", runtime.label, "--profile-secrets-fd", str(descriptor), *arguments]
+                    if graph is RUNTIME_COMMAND_GRAPH:
+                        result = invoke_runtime_cli(command, input=document)
+                    else:
+                        # Typer's runner takes only text; Click's reads the real pipe the gate compares.
+                        result = structured_result_channel(
+                            CliRunner().invoke(cadrumo_click_command(), command, input=document), command
+                        )
+                assert passphrase not in result.output
+            elif (
                 graph is RUNTIME_COMMAND_GRAPH
                 and spec.profile_authentication is ProfileAuthenticationPosture.RESUME_FALLBACK
             ):
@@ -514,6 +535,18 @@ def _drive(key: str, tmp_path: Path, *, json_output: bool = False) -> tuple[Aeat
             else:
                 result = runtime.invoke(arguments)
     return observed, result.exit_code, result.output
+
+
+@contextmanager
+def _secrets_descriptor(secrets: str) -> Generator[tuple[int, IO[bytes]]]:
+    """Yield a descriptor holding the profile secrets and an empty document on a distinct stdin pipe."""
+    document_reader, document_writer = os.pipe()
+    os.close(document_writer)
+    with (
+        handed_pipe_descriptor(secrets.encode("utf-8")) as secrets_reader,
+        os.fdopen(document_reader, "rb") as document,
+    ):
+        yield secrets_reader, document
 
 
 def test_the_declared_sede_client_is_the_one_in_the_source_tree() -> None:

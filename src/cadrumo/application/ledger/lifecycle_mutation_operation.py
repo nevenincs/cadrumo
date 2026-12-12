@@ -39,6 +39,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -50,7 +51,7 @@ from .actions_lifecycle import (
     restore_manual_transaction,
     stash_manual_transaction,
 )
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .lifecycle_contracts import (
     LEDGER_ARCHIVE_OPERATION_DEFINITION_ID,
     LEDGER_EXCLUDE_OPERATION_DEFINITION_ID,
@@ -122,6 +123,7 @@ class _TrackedTransactionRepository:
         self._repository = repository
         self.write_started = threading.Event()
         self._read_before_write: TransactionCatalogue | None = None
+        self._replaced_row: Transaction | None = None
 
     @property
     def bucket_id(self) -> str:
@@ -140,6 +142,8 @@ class _TrackedTransactionRepository:
 
     def replaced(self, transaction_id: str) -> Transaction | None:
         """Return the stored row the action read before it wrote, if it read one."""
+        if self._replaced_row is not None and self._replaced_row.transaction_id == transaction_id:
+            return self._replaced_row
         if self._read_before_write is None:
             return None
         return self._read_before_write.get(transaction_id)
@@ -172,6 +176,8 @@ class _TrackedTransactionRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
     ) -> None:
         self.write_started.set()
+        # A one-row write is guarded on the row it opened, so that row is the state it replaced.
+        self._replaced_row = current
         self._repository.replace_if_current_with_secure_object_writes(current, replacement, extra_writes)
 
 
@@ -224,11 +230,10 @@ class _LedgerLifecycleExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         _require_exact_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
-            catalogue = await asyncio.to_thread(ports.transaction_repository.load)
             transaction_id = await asyncio.to_thread(
-                resolve_transaction_id,
+                resolve_stored_transaction_id,
                 payload.transaction_id,
-                catalogue.transactions,
+                ports.transaction_repository,
             )
         except (TransactionIdPrefixError, TransactionNotFoundError, TransactionValidationError) as error:
             refused = lifecycle_validation_result(
@@ -410,6 +415,7 @@ def _build_definition(
     execution_caller_reader: OperationExecutionCallerReader | None,
 ) -> OperationDefinition:
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=operation_id,
         request_type=LedgerLifecycleMutationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -67,7 +67,7 @@ from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.tests.aeat_literal_fixtures import justificante_cotejo_url
 
 from ...core.hashing import sha256_hex
-from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_covering
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -75,7 +75,7 @@ _YEAR = filing_year_envelope().horizon
 
 _BUCKET_ID = "13000000-0000-4000-8000-0000000000c1"
 _TAX_ID = "X0001500M"
-_REVISION_ID = str(revision_covering("130", _YEAR).id)
+_REVISION_ID = str(revision_serving_period("130", _YEAR, "1T").id)
 _PERIOD = Period.from_year_and_code(_YEAR, "1T")
 _T0 = datetime(_YEAR, 4, 1, 9, 0, tzinfo=UTC)
 _T1 = datetime(_YEAR, 4, 10, 9, 0, tzinfo=UTC)
@@ -763,9 +763,10 @@ def test_entry_without_content_leaves_the_pending_entry_unstamped(
     )
 
 
-def test_receipt_without_a_declared_total_map_is_unverifiable(
+def test_receipt_against_a_calculation_without_its_result_casilla_is_unverifiable(
     profile: _Profile, operation: PinnedAuthorityOperation
 ) -> None:
+    """Modelo 130 reconciles its receipt with casilla 19; a pending entry that never produced it cannot confirm."""
     work_unit = _work_unit(profile, operation)
     _seed_local_filing(profile, operation, work_unit, {_C01: Decimal("1500")}, at=_T1)
     receipt = _justificante("M130RECEIPT0001", modelo="130", total_a_ingresar=Decimal("1500"))
@@ -779,7 +780,7 @@ def test_receipt_without_a_declared_total_map_is_unverifiable(
 
     assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
     assert [(notice.code, notice.context.get("reason")) for notice in result.notices] == [
-        (FilingReconciliationNoticeCode.RECEIPT_TOTALS_NOT_RECONCILED, "map_not_declared"),
+        (FilingReconciliationNoticeCode.RECEIPT_TOTALS_NOT_RECONCILED, "no_persisted_revision"),
     ]
     assert profile.ports.justificante_repository.load(receipt.csv) == receipt
 

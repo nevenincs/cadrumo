@@ -404,6 +404,32 @@ errors:
       de equivalencia együtt {reconstituted}, az összeg viszont {expected}. Javítsd
       az alapot és az áfa összegét, vagy az összeget, hogy egyezzenek, majd mentsd
       újra.
+    ledger_gross_net_paid_pairs: 'Ha ezt a kifizetést IRPF-levonással csökkentett
+      nettó összegben egyenlítették ki, a különbség csak a(z) {category_id_field}
+      és {irpf_category_field} következő párosításainál fogadható el: {net_paid_pairs}.'
+    ledger_gross_recargo_not_recorded: 'A tényleges pénzmozgás meghaladja a megadott
+      adóalapot és az áfát. Ha ez kiskereskedőnek történő, vagy kiskereskedőtől származó,
+      recargo de equivalencia alá eső szállítás (LIVA art. 161), a pótlék a felszámított
+      összeg része: rögzítsd a(z) {recargo_amount_field} mezőben, hogy az összegek
+      egyezzenek.'
+    ledger_gross_self_assessed_base_mismatch: 'Olyan tételnél, amelynek áfáját te
+      magad vallod be (fordított adózás), az adóalapnak meg kell egyeznie a mozgatott
+      összeggel: az adóalap {taxable_base}, az összeg viszont {expected}. Javítsd
+      az adóalapot vagy az összeget, majd mentsd újra.'
+    ledger_gross_withholding_above_supported_rate: Az adóalap és az áfa összege, valamint
+      a tényleges pénzmozgás közötti különbség, {inferred_withholding}, nagyobb, mint
+      amekkora IRPF-levonást egy tevékenység kulcsa megenged, vagyis {maximum_withholding}.
+      Lehet, hogy az összeg a számla áfa nélküli adóalapja; ellenőrizd az összeget,
+      az adóalapot és az áfa összegét.
+    ledger_gross_withholding_category_accepted: 'Ezt a levonást (retención) a(z) {irpf_category_field}
+      mezőben add meg; ennél a tételnél a következő értékek fogadhatók el: {accepted_irpf_categories}.'
+    ledger_withholding_route: 'A főkönyvi tételen szereplő levonás (retención) önmagában
+      nem kerül be egyetlen bevallásba sem: a(z) {issued_invoice_modelos} Modelo esetén
+      a bejövő tételhez kapcsolt kiállított számlán, a(z) {received_invoice_modelos}
+      Modelo esetén a kifizetéshez kapcsolt befogadott számlán kell bevallani. Rögzítsd
+      a számlát a(z) {invoice_add_operation} művelettel ({kind_field} {issued_kind}
+      vagy {received_kind}, a(z) {retention_field} mezővel), és kapcsold a tételhez
+      a(z) {link_operation} művelettel.'
     m145_communication_record_not_found: Nincs olyan Modelo 145 helyi kommunikációs
       rekord, amely megfelelne a kért azonosítónak.
     m145_communication_service: A Modelo 145 helyi kommunikációs szolgáltatás egyik
@@ -539,6 +565,9 @@ errors:
       el. Várj néhány percet, és próbáld újra.
     fail_pattern_search_unavailable: A mintakeresést nem sikerült elindítani vagy
       értelmezni, ezért semmit sem kerestünk.
+    fail_profile_custody_publication_unconfirmed: A profilod mentése megtörtént, de
+      a lemez nem erősítette meg, hogy a mentés tartós. A profil megmarad, és amikor
+      megnyitod, a mentés megerősítése újra lefut.
     fail_review_source_load: A forrásfájl jelen van, de nem elemezhető.
     fail_sancion_arithmetic: A szankciós dokumentumon nyomtatott összegek nem egyeztethetők
       össze egymással.
@@ -1111,6 +1140,10 @@ errors:
     integrity_profile_answer_type: Egy profilválasz-mező váratlan típust kapott.
     integrity_profile_bucket_mismatch: A(z) %{profile_id} profil nem tartozik a(z)
       %{bucket_id} tárolóhoz; egy profiltároló pontosan egy profilazonosítót tartalmaz.
+    integrity_profile_cotejo_revision_not_advanced: 'A cenzusösszevetés írt a profilba,
+      de a mentett profil revíziója nem a várt módon lépett előre: a(z) %{published_revision}.
+      revíziónál tart, nem a(z) %{expected_revision}. revíziónál. Nem ismert, mi lett
+      elmentve. Olvasd be a profilt, mielőtt újra megpróbálod.'
     integrity_profile_record_schema_migration_required: A profilrekordot egy korábbi
       profilséma szerint tárolták, ezért olvasás előtt át kell alakítani.
     integrity_profile_snapshot_hash_mismatch: A profil-pillanatkép hashje nem egyezik
@@ -1263,6 +1296,8 @@ errors:
     locked_journal_busy: Egy naplófájlt egy másik program használatban tartott, ezért
       nem lehetett olvasni vagy írni. Semmi sem veszett el; próbáld újra egy kis idő
       múlva.
+    locked_modelo_verification_race: Egy másik művelet módosította ezt a bevallást
+      ellenőrzés közben; semmi sem lett mentve. Ellenőrizd újra.
     locked_storage_bucket_busy: A tárolási bucket egy másik folyamat által van használatban.
       Várd meg, amíg az a folyamat befejeződik, és próbáld újra.
     locked_storage_bucket_session: Ehhez a művelethez feloldott tárolási bucket szükséges.
@@ -1396,8 +1431,8 @@ errors:
     ledger_evidence_empty: A bizonylatfájl üres. Válaszd ki magát a dokumentumfájlt,
       és add hozzá újra.
     ledger_evidence_format_unrecognised: 'A fájl nem PDF, nem strukturált XML-számla
-      és nem kép: az első {header_search_bytes} bájtjában nincs PDF-fejléc, és más
-      olvasható formátumnak sem felel meg. Ezek egyikében add hozzá a dokumentumot.'
+      és nem kép: az első {header_search_bytes} bájtban nincs PDF-fejléc, és más olvasható
+      formátumnak sem felel meg. Ezek egyikében add hozzá a dokumentumot.'
     ledger_evidence_pdf_unopenable: 'A fájlnak van PDF-fejléce, de PDF-ként nem nyitható
       meg: sérült vagy hiányos lehet. Töltsd le vagy exportáld újra, és az új példányt
       add hozzá.'
@@ -1553,6 +1588,9 @@ errors:
     profile_access_clock_invalid: A számítógép órája nem elég megbízható a hozzáférés
       ellenőrzéséhez, ezért elutasítottuk. Javítsd ki a rendszeridőt, majd próbáld
       újra.
+    profile_access_clock_untrusted: A számítógép órája korábbi időt mutat, mint amire
+      a Cadrumo számít, ezért ezt a hozzáférést elutasította. Erősítsd meg az órát
+      a Cadrumóban, és próbáld újra.
     profile_access_connection_mismatch: Ez a kérés más kapcsolaton érkezett, mint
       amelyet engedélyeztünk, ezért elutasítottuk.
     profile_access_custody_changed: A profil védett tárolása megváltozott, mióta bejelentkeztél.
@@ -1563,6 +1601,10 @@ errors:
       el. Próbáld újra egy kis idő múlva.
     profile_access_disclosure_denied: A jelenlegi hozzáféréseddel ezek az adatok nem
       jeleníthetők meg, ezért a kérést elutasítottuk.
+    profile_access_door_switched_off: A Cadrumo most nem fogad kapcsolatot külső alkalmazásoktól,
+      ezért ezt a kérést elutasította.
+    profile_access_door_unavailable: A külső alkalmazások kapcsolatai most nem érhetők
+      el. Nyisd meg a Cadrumót ezen a számítógépen, és próbáld újra.
     profile_access_fresh_password_required: Ehhez a művelethez újra szükség van a
       jelszavadra. Jelentkezz be újra a jelszavaddal.
     profile_access_frontend_denied: Ez a művelet ebből a felületből nem engedélyezett,
@@ -1577,12 +1619,13 @@ errors:
       ki személyesen új kulcsot, majd próbáld újra.
     profile_access_key_inactive: Ennek a kérésnek a hozzáférési kulcsa nem aktív.
       Állíts ki személyesen új kulcsot, majd próbáld újra.
+    profile_access_key_store_unavailable: A rendszer hitelesítőadat-tárolója most
+      nem olvasható, ezért ezt a hozzáférést elutasította. Oldd fel a zárolását, és
+      próbáld újra.
     profile_access_operation_denied: Ez a művelet a jelenlegi hozzáféréseddel nem
       engedélyezett, ezért elutasítottuk.
     profile_access_operation_unavailable: Ez a művelet jelenleg nem érhető el. Próbáld
       újra később.
-    profile_access_os_locked: A számítógép zárolva van. Told fel a zárolást, majd
-      próbáld újra.
     profile_access_os_session_unavailable: A számítógép felhasználói munkamenete nem
       érhető el, ezért a hozzáférés nem ellenőrizhető. Jelentkezz be a számítógépre,
       majd próbáld újra.
@@ -1629,6 +1672,9 @@ errors:
     profile_passphrase_rotation: A profil jelszavát nem sikerült megváltoztatni.
     profile_recovery: A helyreállítási kérést nem sikerült végrehajtani.
     profile_registration: A profil regisztrációja nem sikerült.
+    profile_store_needs_upgrade: A profil tárolt rekordjait még nem hoztuk a jelenlegi
+      felépítésre, ezért nem olvashatók. Zárd be a profilt, majd nyisd meg újra a
+      frissítés futtatásához. Semmi sem változott.
     prorrata_preflight: A prorrata módosítása nem ment át az előzetes ellenőrzésen.
       A folytatás előtt javítsd a jelzett értékeket.
     purchase_invoice_evidence_snapshot_changed: A beszerzési számla bizonyítéka az
@@ -1729,6 +1775,9 @@ errors:
     refused_diagnostic_model_invariant: A DiagnosticCheck konstrukciós invariánsa
       sérült; ellenőrizd, hogy az elmaradás/figyelmeztetés sorokban pontosan az egyik
       next_action vagy dead_end van-e beállítva, az ok sorokban pedig egyik sem.
+    refused_door_switch: 'A hálózati hozzáférés beállítása nem változott: azóta módosult,
+      hogy beolvastad, vagy a port olyan, amelyet a Cadrumo maga használ. Olvasd be
+      újra, és ha kell, válassz másik portot.'
     refused_einvoice_xml_parse: Az elektronikus számla XML-je nem volt olvasható,
       ezért elutasításra került részleges feldolgozás helyett.
     refused_export_field: Mező-validációs invariáns sérült a táblázatos exportálás
@@ -2073,6 +2122,8 @@ errors:
     refused_outbound_storage_validation: A tárolási művelet paraméterei nem mentek
       át az érvényesítésen.
     refused_output_format: A kért kimeneti formátum nem támogatott.
+    refused_page_cursor: 'Ez a listapozíció itt nem használható: hibás, vagy egy másik
+      lista vagy profil adta ki. Olvasd be újra a listát az első oldaltól.'
     refused_pattern_search_overrun: A mintáddal végzett keresés nem fejeződött be
       a korláton belül, ezért leállítottuk.
     refused_pattern_search_unreadable: A mintát nem sikerült beolvasni.
@@ -2087,6 +2138,10 @@ errors:
       nyilvántartása nem ment át az ellenőrzésen.
     refused_profile_binding_resolution: A számításhoz szükséges profiladatot nem sikerült
       a megfelelő kötési csatornává feloldani.
+    refused_profile_creation_not_unresolved: Ennek a profilnak nincs befejezetlen
+      létrehozása. Semmi sem változott.
+    refused_profile_creation_selection_changed: A profilválasztás megváltozott, miközben
+      a létrehozás befejezése folyt, ezért semmi sem változott. Futtasd újra a parancsot.
     refused_profile_custody_kdf_resource_busy: A kulcslevezetés nem fejeződött be
       időben, mert a gép terhelt. Ez semmit nem mond a jelszavadról; próbáld újra
       egy kicsit később.
@@ -2130,6 +2185,10 @@ errors:
       ezt a profilt.
     refused_profile_schema_validation: A profiladatok sértik a séma-szerződést. Javítsd
       a megjelenített értékeket.
+    refused_profile_stale_revision: 'Egy másik módosítás előbb érte el ezt a profilt,
+      ezért semmi sem lett mentve: a profil most a(z) %{current_revision}. revíziónál
+      tart, nem a(z) %{expected_revision}. revíziónál. Olvasd be újra a profilt, és
+      ismételd meg a módosítást a(z) %{current_revision}. revízióra.'
     refused_renta_date_required: Ez a mentesség a jövedelem adóévében hatályos szabályoktól
       függ, ezért a számítás nem a mai dátumot használja. Add meg az adóévet.
     refused_renta_maritime_exemption_inactive: A tengeri munkából származó jövedelem

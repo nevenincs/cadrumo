@@ -1,4 +1,4 @@
-"""Kernel peer audit sessions with fresh, identity-bound console lock evidence."""
+"""Kernel peer audit sessions with fresh, identity-bound lifetime evidence."""
 
 from __future__ import annotations
 
@@ -10,11 +10,10 @@ import struct
 import sys
 from dataclasses import dataclass, replace
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 
-from .macos_console import observe_console_lock
 from .macos_process import read_macos_process
 
 
@@ -112,7 +111,7 @@ def _require_current_process_version(payload: bytes) -> str:
 
 @dataclass(frozen=True, slots=True)
 class MacosSessionObservation:
-    """Security framework session facts; graphic access is not unlocked proof."""
+    """Security framework session facts; graphic access is not unattended eligibility."""
 
     session_id: int
     attributes: int
@@ -142,7 +141,7 @@ def session_observation(session_id: int, status: int, observed: int, attributes:
     """Return the macOS session observation, None when no session, or refuse when inconsistent."""
     # SessionGetInfo forwards audit session flags, including bsm/audit.h's
     # console-access (0x2000) and authenticated (0x4000) facts. Neither is
-    # proof of an unlocked desktop or unattended eligibility.
+    # proof of unattended eligibility.
     if status == -60500:
         return None
     if status != 0 or observed != session_id or attributes & ~0x7031:
@@ -162,12 +161,15 @@ class MacosLoginBinding:
         """Bind the native owner and Security framework's unique session identity."""
         return f"macos:{self.os_owner_id}:{self.audit_session_id}"
 
-    def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
-        """Re-observe the audit session and its exact current console membership.
+    @property
+    def logout_pushed(self) -> bool:
+        """No session notification reaches the runtime here, so logout is observed on an interval."""
+        return False
 
-        A graphical audit session alone grants no unlock authority. Missing
-        native console evidence remains unknown; unattended eligibility is
-        deliberately unchanged.
+    def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
+        """Re-observe the audit session's lifetime; a screen lock is not observed.
+
+        Unattended eligibility is deliberately unchanged.
 
         Args:
             credential_facilities: Independent native custody readiness facts.
@@ -184,7 +186,6 @@ class MacosLoginBinding:
             login_id=self.login_id,
             os_owner_id=self.os_owner_id,
             active=active,
-            lock_state=observe_console_lock(self.os_owner_id, self.audit_session_id) if active else OsLockState.UNKNOWN,
             unattended=eligibility,
             credential_facilities=credential_facilities,
         )

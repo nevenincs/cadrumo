@@ -31,7 +31,7 @@ def test_create_commits_the_catalogue_invoice_and_its_audit_entry_together() -> 
         actor="operator",
     )
 
-    assert result.catalogue.get(invoice.invoice_id) == invoice
+    assert ports.invoice_repository.load().get(invoice.invoice_id) == invoice
     assert len(result.bucket_event_ids) == 1
     event = ports.event_repository.load().events[result.bucket_event_ids[0]]
     assert event.event_type is BucketEventType.PAYABLE_INVOICE_CREATED

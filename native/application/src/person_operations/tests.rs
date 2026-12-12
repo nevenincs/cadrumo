@@ -14,7 +14,7 @@ use super::timestamps::{utc_isoformat, utc_text};
 use crate::canonical_json::{canonical_json, compact_json};
 use crate::runtime_client::framing::MAXIMUM_FRAME_BYTES;
 use crate::runtime_client::{
-    connection::SessionExchange,
+    connection::{SecretReply, SessionExchange},
     events::{Event, Pushed},
     framing::MAXIMUM_SECRET_BYTES,
     refusal::Refusal,
@@ -90,6 +90,8 @@ struct Fake {
     /// What was written on the secret frame, each only after the runtime
     /// answered a request for it with `secret_ready`.
     secrets: Mutex<Vec<Vec<u8>>>,
+    /// The secret frame the runtime writes after the next result projection.
+    secret_reply: Mutex<Option<Vec<u8>>>,
     subscribers: Mutex<Vec<mpsc::Sender<Pushed>>>,
 }
 
@@ -99,6 +101,7 @@ impl Fake {
             steps: Mutex::new(steps.into()),
             sent: Mutex::new(Vec::new()),
             secrets: Mutex::new(Vec::new()),
+            secret_reply: Mutex::new(None),
             subscribers: Mutex::new(Vec::new()),
         }
     }
@@ -160,6 +163,18 @@ impl SessionExchange for Fake {
         }
         self.secrets.lock().unwrap().push(secret.to_vec());
         self.answer()
+    }
+
+    /// As the connection does: a result projection is followed by the
+    /// secret frame the runtime announced, where it wrote one.
+    fn exchange_receiving_secret(
+        &self,
+        request: &Value,
+        deadline: Instant,
+    ) -> Result<(Map<String, Value>, Option<SecretReply>), Refusal> {
+        let reply = self.exchange(request, deadline)?;
+        let secret = self.secret_reply.lock().unwrap().take();
+        Ok((reply, secret.map(SecretReply::new)))
     }
 
     /// Records the upload's header with the bytes it streamed, after
@@ -2495,4 +2510,106 @@ fn a_language_set_refuses_a_stale_foreign_or_unsettled_mutation() {
     );
     assert!(matches!(failure, Err(RelayFailure::Invalid)));
     assert!(fake.sent().is_empty());
+}
+
+fn result_document(contract: &Value) -> Value {
+    json!({
+        "outcome": "success",
+        "result_schema": contract["result_schema"],
+        "definition_contract_digest": contract["definition_contract_digest"],
+        "result": {"key_id": PROFILE},
+    })
+}
+
+#[test]
+fn a_secret_result_is_the_settled_result_with_the_frame_the_runtime_wrote_after_it() {
+    let contract = relay_contract();
+    let fake = Fake::new(vec![
+        reply(observed(succeeded(&operation(), &contract))),
+        reply(projected_reply(
+            &operation(),
+            "result",
+            result_document(&contract),
+        )),
+    ]);
+    *fake.secret_reply.lock().unwrap() = Some(b"{\"kind\":\"api_key\"}".to_vec());
+    let (document, secret) = OperationRelay::new()
+        .secret_result(&fake, &session(), &operation(), "ledger.example-review")
+        .unwrap();
+    assert_eq!(document["result"]["key_id"], PROFILE);
+    assert_eq!(&secret[..], b"{\"kind\":\"api_key\"}");
+    let sent = fake.sent();
+    assert_eq!(sent[1]["action"], "operation_result");
+    assert_eq!(
+        sent[1]["result"]["definition_contract_digest"],
+        contract["definition_contract_digest"]
+    );
+    assert_eq!(sent[1]["result"]["terminal_revision"], 3);
+    assert!(fake.finished());
+}
+
+#[test]
+fn a_secret_result_without_its_frame_or_not_yet_settled_or_of_another_act_is_refused() {
+    let contract = relay_contract();
+    let refused = |fake: &Fake, definition: &str| match OperationRelay::new().secret_result(
+        fake,
+        &session(),
+        &operation(),
+        definition,
+    ) {
+        Err(RelayFailure::Refused { code, .. }) => code,
+        other => panic!("{:?}", other.map(|(document, _)| document)),
+    };
+    // Taken once already: the runtime writes no frame for a second read.
+    let taken = Fake::new(vec![
+        reply(observed(succeeded(&operation(), &contract))),
+        reply(projected_reply(
+            &operation(),
+            "result",
+            result_document(&contract),
+        )),
+    ]);
+    assert_eq!(refused(&taken, "ledger.example-review"), "no_secret_reply");
+    // Nothing is asked of a result that has not settled, or of another act.
+    let running_fake = Fake::new(vec![reply(observed(running(&operation(), &contract)))]);
+    assert_eq!(refused(&running_fake, "ledger.example-review"), "no_result");
+    let other = Fake::new(vec![reply(observed(succeeded(&operation(), &contract)))]);
+    assert_eq!(refused(&other, "user-profile.api-key.display"), "no_result");
+    for fake in [&running_fake, &other] {
+        assert_eq!(fake.sent().len(), 1);
+    }
+}
+
+/// The key acts' settled results and secret frames as the runtime writes
+/// them on the person's desktop connection, produced by its own models.
+const KEY_SECRET_VECTORS: &str = include_str!("../../tests/data/api-key-secret-reply-vectors.json");
+
+#[test]
+fn a_key_acts_secret_result_reads_as_the_runtime_frames_it_with_its_announced_byte_count() {
+    let vectors: Value = serde_json::from_str(KEY_SECRET_VECTORS).unwrap();
+    for act in ["add", "display"] {
+        let vector = &vectors[act];
+        let contract = vector["contract"].clone();
+        let definition = contract["definition_id"].as_str().unwrap().to_owned();
+        let secret = vector["secret"].as_str().unwrap().as_bytes();
+        assert_eq!(
+            vector["projected"]["secret_byte_count"].as_u64(),
+            Some(secret.len() as u64)
+        );
+        let fake = Fake::new(vec![
+            reply(observed(succeeded(&operation(), &contract))),
+            reply(vector["projected"].clone()),
+        ]);
+        *fake.secret_reply.lock().unwrap() = Some(secret.to_vec());
+        let (document, read) = OperationRelay::new()
+            .secret_result(&fake, &session(), &operation(), &definition)
+            .unwrap_or_else(|failure| panic!("{act}: {failure:?}"));
+        assert_eq!(
+            Value::Object(document),
+            vector["projected"]["document"],
+            "{act}"
+        );
+        assert_eq!(&read[..], secret, "{act}");
+        assert!(fake.finished(), "{act}");
+    }
 }

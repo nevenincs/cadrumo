@@ -10,6 +10,7 @@ succeeded) are read the way a frontend in another process reads them.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
@@ -255,7 +256,7 @@ def test_a_queue_with_nothing_to_review_has_no_precondition_to_state(
 ) -> None:
     queue = _queue(runtime_without_postcode)
 
-    assert queue.rows == ()
+    assert queue.items == ()
     assert queue.confirm_precondition is None
 
 
@@ -265,8 +266,8 @@ def test_a_profile_with_a_postcode_confirms_and_its_queue_states_no_precondition
     stored = _store_draft(runtime, operation, _FACTURAE, declared_kind=InvoiceKind.RECEIVED)
     queue = _queue(runtime)
     assert queue.confirm_precondition is None
-    assert [row.unread_fields for row in queue.rows] == [()]
-    assert _review(runtime, stored).unread_fields.received == queue.rows[0].unread_fields
+    assert [row.unread_fields for row in queue.items] == [()]
+    assert _review(runtime, stored).unread_fields.received == queue.items[0].unread_fields
 
     settled = _confirm(runtime, stored)
 
@@ -281,11 +282,11 @@ def test_a_confirmed_draft_leaves_the_queue_and_one_still_awaiting_review_stays(
 ) -> None:
     confirmed = _store_draft(runtime, operation, _FACTURAE)
     waiting = _store_draft(runtime, operation, _UBL_TWO_RATES)
-    assert {row.evidence_reference for row in _queue(runtime).rows} == {confirmed.evidence_id, waiting.evidence_id}
+    assert {row.evidence_reference for row in _queue(runtime).items} == {confirmed.evidence_id, waiting.evidence_id}
 
     assert _confirm(runtime, confirmed).condition is OperationTerminalCondition.SUCCEEDED
 
-    assert [row.evidence_reference for row in _queue(runtime).rows] == [waiting.evidence_id]
+    assert [row.evidence_reference for row in _queue(runtime).items] == [waiting.evidence_id]
 
 
 def test_a_document_attached_to_a_ledger_movement_leaves_the_queue_and_one_still_awaiting_review_stays(
@@ -316,7 +317,7 @@ def test_a_document_attached_to_a_ledger_movement_leaves_the_queue_and_one_still
         ports=ports,
     )
 
-    assert [row.evidence_reference for row in _queue(runtime).rows] == [waiting.evidence_id]
+    assert [row.evidence_reference for row in _queue(runtime).items] == [waiting.evidence_id]
 
 
 def test_a_document_attached_to_a_catalogue_invoice_leaves_the_queue_with_no_movement_to_attach_it_to(
@@ -339,7 +340,7 @@ def test_a_document_attached_to_a_catalogue_invoice_leaves_the_queue_with_no_mov
     )
 
     assert attach.condition is OperationTerminalCondition.SUCCEEDED
-    assert [row.evidence_reference for row in _queue(runtime).rows] == [waiting.evidence_id]
+    assert [row.evidence_reference for row in _queue(runtime).items] == [waiting.evidence_id]
 
 
 def test_a_refused_confirm_leaves_the_draft_in_the_queue(
@@ -349,7 +350,7 @@ def test_a_refused_confirm_leaves_the_draft_in_the_queue(
 
     assert _confirm(runtime_without_postcode, stored).condition is OperationTerminalCondition.REFUSED
 
-    assert [row.evidence_reference for row in _queue(runtime_without_postcode).rows] == [stored.evidence_id]
+    assert [row.evidence_reference for row in _queue(runtime_without_postcode).items] == [stored.evidence_id]
 
 
 # -- the direction a review opens on ------------------------------------------
@@ -465,9 +466,10 @@ def _distance_sale_document(path: Path, *, charged_spanish_iva: bool) -> Path:
         "</cac:Country></cac:PostalAddress><cac:PartyTaxScheme>"
         '<cbc:CompanyID schemeID="VA">FR00123456789</cbc:CompanyID>'
     )
+    xml, dated = re.subn(r"(?<=<cbc:IssueDate>)[^<]+(?=</cbc:IssueDate>)", on.isoformat(), xml, count=1)
+    assert dated == 1
     xml = (
-        xml.replace("2024-11-18", on.isoformat())
-        .replace('<cac:PartyTaxScheme>\n        <cbc:CompanyID schemeID="VA">ESX0001500M</cbc:CompanyID>', customer)
+        xml.replace('<cac:PartyTaxScheme>\n        <cbc:CompanyID schemeID="VA">ESX0001500M</cbc:CompanyID>', customer)
         .replace("<cbc:Note>Inversion del sujeto pasivo - art. 84.Uno.2 LIVA</cbc:Note>", "")
         .replace("<cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode>", "")
         .replace("Ejecucion de obra de rehabilitacion", "Lámpara de mesa")

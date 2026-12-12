@@ -266,7 +266,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "3db8283c159fdb514dd43393b311ce22c0c1e1270e2fff6af5d863436edc4696"
+          "value": "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6"
         }
       ],
       "envelope": {
@@ -294,7 +294,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "3db8283c159fdb514dd43393b311ce22c0c1e1270e2fff6af5d863436edc4696",
+          "calculation_revision_id": "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6",
           "casilla_values": {
             "01": "1000",
             "02": "525.00",
@@ -355,7 +355,7 @@
             {"absent_by_design":false,"casilla_id":"10","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"11","formula_id":"modelo-130-resultado-apartado-ii","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["09","10"],"operand_refs":["09","10"],"operand_values":["0.00","0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-130-suma-parciales","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"max","operand_casilla_refs":["07","11"],"operand_refs":["07","11"],"operand_values":["95.00","0.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"95.00"},
-            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"if_then_else","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
+            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"unless_unresolved","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
             {"absent_by_design":false,"casilla_id":"14","formula_id":"modelo-130-neto-tras-minoracion","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["12","13"],"operand_refs":["12","13"],"operand_values":["95.00","100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"-5.00"},
             {"absent_by_design":false,"casilla_id":"15","formula_id":"modelo-130-resultados-negativos-anteriores-cap","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"min","operand_casilla_refs":["14"],"operand_refs":["modelo-130-resultados-negativos-anteriores","14"],"operand_values":["0","-5.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"16","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
@@ -376,6 +376,12 @@
           },
           "relation_overrides": {},
           "result_summary": [
+            {
+              "casilla_id": "19",
+              "label": "Final result",
+              "role": "result_ingresar",
+              "value": "-5.00"
+            },
             {
               "casilla_id": "02",
               "label": "Expenses",
@@ -435,16 +441,10 @@
               "label": "Difference",
               "role": "key_figure",
               "value": "-5.00"
-            },
-            {
-              "casilla_id": "19",
-              "label": "Final result",
-              "role": "key_figure",
-              "value": "-5.00"
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 3db8283c159fdb514dd43393b311ce22c0c1e1270e2fff6af5d863436edc4696 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",
@@ -530,7 +530,7 @@
         "modelo",
         "work",
         "verify",
-        "3db8283c159fdb514dd43393b311ce22c0c1e1270e2fff6af5d863436edc4696"
+        "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6"
       ],
       "captures": [],
       "envelope": {
@@ -551,7 +551,7 @@
               "source_period": "0A",
               "source_refs": "aeat-dr-130-2019-v12, aeat-modelo-130-instructions"
             },
-            "message": "Modelo 100 for 2025, period 0A, is not used here, because you said your activity started on 2026-01-01.",
+            "message": "Modelo 100 for 2025, period annual, is not used here, because you said your activity started on Jan 1, 2026.",
             "severity": "warning"
           },
           {
@@ -578,7 +578,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "3db8283c159fdb514dd43393b311ce22c0c1e1270e2fff6af5d863436edc4696",
+          "calculation_revision_id": "b3a2bd7b3f2cea6fe831c13f03f8a6434606877eb0d8970b881bf3fff6b380d6",
           "completeness_status": "complete",
           "findings": [
             {
@@ -589,7 +589,7 @@
               "legal_refs": [
                 "rd-1065-2007:art-9"
               ],
-              "message": "Modelo 100 for 2025, period 0A, is not used here, because you said your activity started on 2026-01-01.",
+              "message": "Modelo 100 for 2025, period annual, is not used here, because you said your activity started on Jan 1, 2026.",
               "severity": "warning",
               "source_refs": [
                 "aeat-dr-130-2019-v12",
@@ -624,7 +624,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "2bb3239c1a8fe72faa8a0d09ecdcf889f64bed1592620e531aa16c49e955b4d2",
+          "verification_report_id": "536f12f5493c71ee5c1593e293ee03d66281586e37d34f223ba492f70c4a2487",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",

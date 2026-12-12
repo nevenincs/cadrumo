@@ -178,6 +178,15 @@ Each profile belongs to one program. The host validates a launch parameter again
 - **Sets itself:** `CADRUMO_STORAGE_ROOT` to the storage root the package's rule resolves (an absolute value you set wins, otherwise the per-user, per-channel default), `TEMP`, `TMP` and `TMPDIR` to the temporary-files location beneath the storage root and `CADRUMO_AUTHORITY_ROOT` to the package's registry authority
 - **Search path (`PATH`):** set by the package to the directory of the package's interpreter; the existing absolute directories `CADRUMO_EXTERNAL_BIN_DIRS` names; the package's native program directory; those of the usual installation directories that exist (`%USERPROFILE%\.local\bin` on Windows, `%USERPROFILE%\scoop\shims` on Windows, `%APPDATA%\npm` on Windows, `$HOME/.local/bin` on Linux and macOS, `/usr/local/bin` on Linux and macOS and `/opt/homebrew/bin` on macOS); the system directory (`%SYSTEMROOT%\System32` on Windows, `/usr/bin` and `/bin` elsewhere), in that order
 
+#### `cadrumo-mcp-door`
+
+- **Program:** `cadrumo-mcp-door`
+- **Started with:** any arguments
+- **Starts from:** only the operating-system groups `system`, `session` and `network`
+- **Passes from its caller:** the name groups `presentation` and `package`
+- **Sets itself:** `CADRUMO_STORAGE_ROOT` to the storage root the package's rule resolves (an absolute value you set wins, otherwise the per-user, per-channel default), `TEMP`, `TMP` and `TMPDIR` to the temporary-files location beneath the storage root and `CADRUMO_AUTHORITY_ROOT` to the package's registry authority
+- **Search path (`PATH`):** set by the package to the directory of the package's interpreter; the existing absolute directories `CADRUMO_EXTERNAL_BIN_DIRS` names; the package's native program directory; those of the usual installation directories that exist (`%USERPROFILE%\.local\bin` on Windows, `%USERPROFILE%\scoop\shims` on Windows, `%APPDATA%\npm` on Windows, `$HOME/.local/bin` on Linux and macOS, `/usr/local/bin` on Linux and macOS and `/opt/homebrew/bin` on macOS); the system directory (`%SYSTEMROOT%\System32` on Windows, `/usr/bin` and `/bin` elsewhere), in that order
+
 #### `cadrumo-runtime`
 
 - **Program:** `cadrumo-runtime`
@@ -270,5 +279,11 @@ A program whose profile refuses a launch exits with status 125 before Python sta
 - `launch_value_missing`: a required launch parameter is absent.
 - `launch_value_malformed`: a launch parameter fails the check its kind declares.
 - `invocation_undeclared`: the program was started with arguments its table does not declare.
+
+A program the installed package cannot start exits with status 119 before Python starts, with the same last line on standard error, where the subject names the program and the code is one of the following. Reinstalling Cadrumo repairs each:
+
+- `installation_damaged`: a file the installed package needs to start the program is missing or unusable.
+- `package_unavailable`: the installed package is being replaced or removed and cannot start programs.
+- `runtime_incompatible`: the package's bundled Python does not match the one the package was built with.
 
 `cadrumo-agent` accepts only the invocations its profiles list above and refuses every other, so it does not serve as a general interpreter.

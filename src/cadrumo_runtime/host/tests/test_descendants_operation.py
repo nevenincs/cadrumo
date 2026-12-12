@@ -121,8 +121,8 @@ def _refuse_stale_and_malformed(
             timeout=90,
         )
     assert stale.value.operation_id
-    assert stale.value.reason == "FAIL_PROFILE_RECORD_CONFLICT"
-    assert stale.value.terminal_condition is OperationTerminalCondition.FAILED
+    assert stale.value.reason == "REFUSED_PROFILE_STALE_REVISION"
+    assert stale.value.terminal_condition is OperationTerminalCondition.REFUSED
     assert stale.value.effect is not OperationEffect.UPDATED
     assert profile_view_facts(client)[:2] == (revision, digest)
 

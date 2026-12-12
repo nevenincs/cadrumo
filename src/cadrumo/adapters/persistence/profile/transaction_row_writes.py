@@ -1,4 +1,4 @@
-"""Secure-object writes composing a transaction catalogue batch: rows, membership, deletions and figure traces.
+"""Secure-object writes composing a transaction catalogue batch: rows, deletions and figure traces.
 
 A write that stops storing business figures a row's classification refuses
 records each dropped figure in the bucket event history of the same batch;
@@ -13,21 +13,32 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from ....domain.buckets.event import BucketEventHistoryCatalogue, BucketEventObjectType, BucketEventType
+from ....domain.buckets.event import (
+    BucketEvent,
+    BucketEventHistoryCatalogue,
+    BucketEventObjectType,
+    BucketEventType,
+)
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
+from ....domain.transactions.import_fingerprints import (
+    derive_movement_day_key,
+    existing_transaction_import_fingerprints,
+)
 from ....domain.transactions.models import Transaction, validate_stored_transaction_json
-from ....domain.transactions.repository import transaction_index_object_key, transaction_object_key
+from ....domain.transactions.repository import transaction_object_key
 from ....domain.transactions.withheld_figures import (
     WITHHELD_FIGURE_COUNT_KEY,
     figures_held_without_business,
     withheld_figures_event_entries,
 )
 from ..storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE, TRANSACTION_CATALOGUE_NAMESPACE
+from .bucket_event_segments import SEGMENT_KEY_PREFIX, BucketEventHistorySegment
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
-    from ....core.secure_object_write import SecureObjectWrite
+    from ....core.secure_object_write import SecureObjectRoute, SecureObjectWrite
     from ..storage.sql.secure_object_records import SecureObjectDeletion
     from ..storage.sql.secure_objects import SecureObjectRepository
+    from .buckets import BucketEventHistoryRepository
 
 
 type FigureDrop = tuple[Mapping[str, object], datetime]
@@ -39,46 +50,94 @@ _STORED_ROW_WRITE_ACTOR = "cadrumo.ledger.stored-row-write"
 _WITHHELD_FIGURE_EVENT_PAYLOAD_VERSION = 1
 
 
+def invoice_citation_lookup(bucket_id: str, invoice_id: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` that cite ``invoice_id`` are found by."""
+    return f"movement-citing-invoice:{bucket_id}:{invoice_id}"
+
+
+def invoice_citations_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its invoice citation lookup."""
+    return f"movement-citations-built:{bucket_id}"
+
+
+def evidence_reference_lookup(bucket_id: str, reference: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` that hold evidence ``reference`` are found by."""
+    return f"movement-holding-evidence:{bucket_id}:{reference}"
+
+
+def evidence_references_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its evidence reference lookups."""
+    return f"movement-evidence-references-built:{bucket_id}"
+
+
+def import_fingerprint_lookup(bucket_id: str, fingerprint: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` a re-import would recognise by ``fingerprint`` carry."""
+    return f"movement-import-fingerprint:{bucket_id}:{fingerprint}"
+
+
+def movement_day_lookup(bucket_id: str, day_key: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` sharing one day and amount are found by."""
+    return f"movement-day-amount:{bucket_id}:{day_key}"
+
+
+def import_keys_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its import and day lookups."""
+    return f"movement-import-keys-built:{bucket_id}"
+
+
+def held_evidence_references(transaction: Transaction) -> tuple[str, ...]:
+    """Return the evidence a movement holds: its purchase-invoice evidence and its attachments, each once."""
+    references = (
+        *(() if transaction.purchase_invoice_evidence_id is None else (transaction.purchase_invoice_evidence_id,)),
+        *transaction.attachment_ids,
+    )
+    return tuple(dict.fromkeys(references))
+
+
+def transaction_row_routes(bucket_id: str, transaction: Transaction) -> tuple[SecureObjectRoute, ...]:
+    """Return the keyed lookups of one transaction row.
+
+    The row is found by the invoice it cites, the evidence it holds, every
+    fingerprint a re-import of its movement would carry, and its day and
+    amount, each without any row being decrypted.
+    """
+    from ....core.secure_object_write import SecureObjectRoute
+
+    lookups = (
+        *(() if transaction.invoice_id is None else (invoice_citation_lookup(bucket_id, transaction.invoice_id),)),
+        *(evidence_reference_lookup(bucket_id, reference) for reference in held_evidence_references(transaction)),
+        *(
+            import_fingerprint_lookup(bucket_id, fingerprint)
+            for fingerprint in sorted(existing_transaction_import_fingerprints(transaction))
+        ),
+        movement_day_lookup(bucket_id, derive_movement_day_key(transaction.raw)),
+    )
+    return tuple(SecureObjectRoute(lookup_key=lookup, value=transaction.transaction_id) for lookup in lookups)
+
+
 def transaction_row_write(
     *,
     bucket_id: str,
-    transaction_id: str,
+    transaction: Transaction,
     written_at: datetime,
     payload: bytes,
     expected_revision_id: str | None = None,
 ) -> SecureObjectWrite:
-    """The encrypted-row write of one transaction, optionally guarded on its expected revision."""
+    """The encrypted-row write of ``transaction``, optionally guarded on its expected revision.
+
+    The row carries the keyed lookups of :func:`transaction_row_routes`.
+    """
     from ....core.secure_object_write import SecureObjectWrite
 
     return SecureObjectWrite(
         namespace=TRANSACTION_CATALOGUE_NAMESPACE.namespace,
-        object_key=transaction_object_key(bucket_id, transaction_id),
+        object_key=transaction_object_key(bucket_id, transaction.transaction_id),
         classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
         schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
         written_at=written_at,
         payload=payload,
         expected_revision_id=expected_revision_id,
-    )
-
-
-def membership_index_write(
-    *,
-    bucket_id: str,
-    written_at: datetime,
-    payload: bytes,
-    expected_revision_id: str | None = None,
-) -> SecureObjectWrite:
-    """The write of a bucket's membership index, optionally guarded on its expected revision."""
-    from ....core.secure_object_write import SecureObjectWrite
-
-    return SecureObjectWrite(
-        namespace=TRANSACTION_CATALOGUE_NAMESPACE.namespace,
-        object_key=transaction_index_object_key(bucket_id),
-        classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
-        schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
-        written_at=written_at,
-        payload=payload,
-        expected_revision_id=expected_revision_id,
+        routes=transaction_row_routes(bucket_id, transaction),
     )
 
 
@@ -159,33 +218,60 @@ def with_withheld_figure_trace(
     from .buckets import BucketEventHistoryRepository
 
     history = BucketEventHistoryRepository(objects=objects)
-    stored_history, stored_revision = history.load_revisioned()
     position = _event_history_write_position(extra_writes)
-    if position is None:
-        catalogue, expected_revision = stored_history, stored_revision
-    else:
-        catalogue, expected_revision = _composed_event_history(extra_writes[position])
-    named = _transactions_named_with_withheld_figures(catalogue, stored_history)
-    for transaction_id, (figures, occurred_at) in sorted(drops.items()):
-        if transaction_id in named:
-            continue
-        catalogue = append_bucket_event(
-            catalogue,
-            build_bucket_event(
-                bucket_id=bucket_id,
-                event_type=BucketEventType.LEDGER_TRANSACTION_UPDATED,
-                occurred_at=occurred_at,
-                actor=_STORED_ROW_WRITE_ACTOR,
-                object_type=BucketEventObjectType.LEDGER_TRANSACTION,
-                object_id=transaction_id,
-                payload={"mutation_kind": "withheld_figures_dropped", **withheld_figures_event_entries(figures)},
-                payload_version=_WITHHELD_FIGURE_EVENT_PAYLOAD_VERSION,
-            ),
-        )
-    trace = history.to_secure_object_write(catalogue, expected_revision_id=expected_revision)
+    if position is not None and not extra_writes[position].object_key.startswith(SEGMENT_KEY_PREFIX):
+        return _with_trace_in_composed_catalogue(history, bucket_id, extra_writes, position, drops)
+    appended = () if position is None else _appended_events(extra_writes[position])
+    named = _transactions_named_with_withheld_figures(appended)
+    traced = tuple(
+        _withheld_figure_event(bucket_id, transaction_id, figures, occurred_at)
+        for transaction_id, (figures, occurred_at) in sorted(drops.items())
+        if transaction_id not in named
+    )
+    if not traced:
+        return extra_writes
+    trace = history.append_write((*appended, *traced))
     if position is None:
         return (*extra_writes, trace)
     return (*extra_writes[:position], trace, *extra_writes[position + 1 :])
+
+
+def _with_trace_in_composed_catalogue(
+    history: BucketEventHistoryRepository,
+    bucket_id: str,
+    extra_writes: tuple[SecureObjectWrite, ...],
+    position: int,
+    drops: Mapping[str, FigureDrop],
+) -> tuple[SecureObjectWrite, ...]:
+    """Add the figure trace to a write that stores the whole history, keeping that write's revision guard."""
+    stored_history, _stored_revision = history.load_revisioned()
+    catalogue, expected_revision = _composed_event_history(extra_writes[position])
+    named = _transactions_named_with_withheld_figures(
+        event for event_id, event in catalogue.events.items() if event_id not in stored_history.events
+    )
+    for transaction_id, (figures, occurred_at) in sorted(drops.items()):
+        if transaction_id not in named:
+            catalogue = append_bucket_event(
+                catalogue, _withheld_figure_event(bucket_id, transaction_id, figures, occurred_at)
+            )
+    trace = history.to_secure_object_write(catalogue, expected_revision_id=expected_revision)
+    return (*extra_writes[:position], trace, *extra_writes[position + 1 :])
+
+
+def _withheld_figure_event(
+    bucket_id: str, transaction_id: str, figures: Mapping[str, object], occurred_at: datetime
+) -> BucketEvent:
+    """The event recording the figures a stored row loses on this write."""
+    return build_bucket_event(
+        bucket_id=bucket_id,
+        event_type=BucketEventType.LEDGER_TRANSACTION_UPDATED,
+        occurred_at=occurred_at,
+        actor=_STORED_ROW_WRITE_ACTOR,
+        object_type=BucketEventObjectType.LEDGER_TRANSACTION,
+        object_id=transaction_id,
+        payload={"mutation_kind": "withheld_figures_dropped", **withheld_figures_event_entries(figures)},
+        payload_version=_WITHHELD_FIGURE_EVENT_PAYLOAD_VERSION,
+    )
 
 
 def _event_history_write_position(extra_writes: tuple[SecureObjectWrite, ...]) -> int | None:
@@ -208,14 +294,17 @@ def _composed_event_history(composed: SecureObjectWrite) -> tuple[BucketEventHis
     return catalogue, composed.expected_revision_id
 
 
-def _transactions_named_with_withheld_figures(
-    catalogue: BucketEventHistoryCatalogue, stored_history: BucketEventHistoryCatalogue
-) -> set[str]:
+def _appended_events(composed: SecureObjectWrite) -> tuple[BucketEvent, ...]:
+    """The events a caller's composed append carries."""
+    from ..storage.envelope.contract import Envelope
+
+    return tuple(Envelope[BucketEventHistorySegment].model_validate_json(composed.payload).payload.events.values())
+
+
+def _transactions_named_with_withheld_figures(new_events: Iterable[BucketEvent]) -> set[str]:
     """The transactions a new ledger event of this batch already records withheld figures for."""
     return {
         event.object_id
-        for event_id, event in catalogue.events.items()
-        if event_id not in stored_history.events
-        and event.object_type is BucketEventObjectType.LEDGER_TRANSACTION
-        and WITHHELD_FIGURE_COUNT_KEY in event.payload
+        for event in new_events
+        if event.object_type is BucketEventObjectType.LEDGER_TRANSACTION and WITHHELD_FIGURE_COUNT_KEY in event.payload
     }

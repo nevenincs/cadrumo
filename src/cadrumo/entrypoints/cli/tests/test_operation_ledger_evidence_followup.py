@@ -16,15 +16,15 @@ from cadrumo_client.contracts.contracts import RefusalCode
 
 from ....application.ledger.attachment_review import AttachmentReviewItem
 from ....application.ledger.confirmation_block_words import served_block_reason_words
+from ....application.ledger.consent_history_part import ConsentHistoryPart
 from ....application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
-    CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentWithdrawalSurveyProjection,
+    EvidenceReferenceKind,
     EvidenceReviewQueueRowProjection,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
@@ -49,6 +49,7 @@ from .. import operation_ledger_evidence_followup as bridge
 from ..ledger_business_payloads import (
     AttachmentReviewQueueResult,
     AttachmentReviewViewResult,
+    ConsentedDispatchPayload,
     EvidenceConsentListResult,
     EvidenceReviewListResult,
     EvidenceReviewRowPayload,
@@ -97,33 +98,28 @@ def _projection(definition_id: str, *, profile_id: UUID) -> BaseModel:
     if definition_id == LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID:
         return LedgerEvidenceConsentListProjection(
             profile_id=profile_id,
-            survey=ConsentWithdrawalSurveyProjection(
-                consented_dispatches=(
-                    ConsentedDispatchProjection(
-                        profile_bucket_id=str(profile_id),
-                        evidence_content_address="b" * 64,
-                        provider="openai",
-                        model="fixture-model",
-                        surface="app.ledger.evidence.extract",
-                        recorded_at=_CAPTURED_AT,
-                    ),
-                ),
-                cloud_derived_artefacts=(
-                    CloudDerivedArtefactProjection(
-                        evidence_reference=_EVIDENCE_REFERENCE,
-                        provenance_stamp="fixture-reader",
-                        transport="openai",
-                        drafted_at=_CAPTURED_AT,
-                    ),
+            part=ConsentHistoryPart.DISPATCHES,
+            items=(
+                ConsentedDispatchProjection(
+                    profile_bucket_id=str(profile_id),
+                    evidence_content_address="b" * 64,
+                    reference_kind=EvidenceReferenceKind.ATTACHMENT,
+                    source_file_name="supplier-invoice.pdf",
+                    provider="openai",
+                    model="fixture-model",
+                    surface="app.ledger.evidence.extract",
+                    recorded_at=_CAPTURED_AT,
                 ),
             ),
         )
     if definition_id == LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID:
         return LedgerEvidenceReviewListProjection(
             profile_id=profile_id,
-            rows=(
+            items=(
                 EvidenceReviewQueueRowProjection(
                     evidence_reference=_EVIDENCE_REFERENCE,
+                    reference_kind=EvidenceReferenceKind.EVIDENCE,
+                    source_file_name="supplier-invoice.pdf",
                     extractor="fixture-reader",
                     drafted_at=_CAPTURED_AT,
                     blocking_count=0,
@@ -227,14 +223,19 @@ def test_each_bridge_submits_its_exact_profile_request_and_preserves_complete_re
         assert result.provider_locator == _DRIVE_FILE_ID
     elif isinstance(result, EvidenceConsentListResult):
         assert result.transmitted_bytes_are_unrecallable is True
-        assert result.consented_dispatches[0].evidence_content_address == "b" * 64
-        assert result.cloud_derived_artefacts[0].transport == "openai"
+        assert result.part == "dispatches"
+        (row,) = result.items
+        assert isinstance(row, ConsentedDispatchPayload)
+        assert (row.evidence_content_address, row.source_file_name) == ("b" * 64, "supplier-invoice.pdf")
+        assert result.next_cursor is None
     elif isinstance(result, EvidenceReviewListResult):
-        assert result.rows[0].evidence_reference == _EVIDENCE_REFERENCE
-        assert result.rows[0].reason_words == []
-        assert result.rows[0].reason_words_language is None
+        assert result.items[0].evidence_reference == _EVIDENCE_REFERENCE
+        assert result.items[0].source_file_name == "supplier-invoice.pdf"
+        assert result.items[0].reason_words == []
+        assert result.items[0].reason_words_language is None
         assert isinstance(projection, LedgerEvidenceReviewListProjection)
-        assert result.rows[0].model_dump(mode="json") == projection.rows[0].model_dump(mode="json")
+        assert result.items[0].model_dump(mode="json") == projection.items[0].model_dump(mode="json")
+        assert result.next_cursor is None
     else:
         assert isinstance(result, LedgerEvidenceReviewViewProjection)
         assert isinstance(projection, LedgerEvidenceReviewViewProjection)
@@ -288,6 +289,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
     words = tuple(sentence for sentence, _language in served)
     row = EvidenceReviewQueueRowProjection(
         evidence_reference=_EVIDENCE_REFERENCE,
+        reference_kind=EvidenceReferenceKind.ATTACHMENT,
         extractor="fixture-reader",
         drafted_at=_CAPTURED_AT,
         blocking_count=len(reasons),
@@ -298,7 +300,7 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
         advisories=(ReviewAdvisoryKind.PARTY_ATTRIBUTION,),
         unread_fields=("currency", "supplier_name"),
     )
-    projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, filters=("blocking_only",), rows=(row,))
+    projection = LedgerEvidenceReviewListProjection(profile_id=_PROFILE, filters=("blocking_only",), items=(row,))
     submitted: list[BaseModel] = []
     _bind(
         monkeypatch,
@@ -313,18 +315,21 @@ def test_review_list_preserves_every_populated_row_field_and_its_served_words(
     assert submitted == [LedgerEvidenceReviewListRequest(profile_id=_PROFILE, blocking_only=True)]
     assert result.bucket_id == str(_PROFILE)
     assert result.filters == ["blocking_only"]
-    assert len(result.rows) == 1
-    assert result.rows[0].model_dump(mode="json") == row.model_dump(mode="json")
-    assert result.rows[0].reasons == [reason.value for reason in reasons]
-    assert result.rows[0].reason_words == list(words)
-    assert result.rows[0].reason_words_language == language.value
-    assert result.rows[0].advisories == [ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
-    assert result.rows[0].unread_fields == ["currency", "supplier_name"]
+    assert len(result.items) == 1
+    assert result.items[0].model_dump(mode="json") == row.model_dump(mode="json")
+    assert result.items[0].reference_kind == "attachment"
+    assert result.items[0].source_file_name is None
+    assert result.items[0].reasons == [reason.value for reason in reasons]
+    assert result.items[0].reason_words == list(words)
+    assert result.items[0].reason_words_language == language.value
+    assert result.items[0].advisories == [ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
+    assert result.items[0].unread_fields == ["currency", "supplier_name"]
 
 
 def _review_row_wire(**changes: object) -> dict[str, object]:
     return {
         "evidence_reference": _EVIDENCE_REFERENCE,
+        "reference_kind": "evidence",
         "extractor": "fixture-reader",
         "drafted_at": _CAPTURED_AT.isoformat(),
         "blocking_count": 1,
@@ -394,7 +399,7 @@ def test_review_list_text_names_unread_fields_in_words_not_tokens(monkeypatch: p
         _review_row_wire(blocking_count=0, reasons=[], reason_words=[], reason_words_language=None)
         | {"unread_fields": ["supplier_tax_id", "currency"]}
     )
-    result = EvidenceReviewListResult(bucket_id=str(_PROFILE), rows=[row])
+    result = EvidenceReviewListResult(bucket_id=str(_PROFILE), items=[row])
     captured: dict[str, object] = {}
     monkeypatch.setattr(commands, "run_ledger_evidence_review_list", lambda *_a, **_k: result)
     monkeypatch.setattr(commands, "emit_envelope", lambda _ctx, **kwargs: captured.update(kwargs))

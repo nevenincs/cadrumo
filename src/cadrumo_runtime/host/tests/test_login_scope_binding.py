@@ -8,12 +8,13 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope, Availability
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.contracts.login import LoginEvidence
 from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileLogin
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.tests.memory_channel import MemoryChannel
 
@@ -31,12 +32,14 @@ class Login:
     def __init__(self, os_owner_id: str) -> None:
         self.os_owner_id = os_owner_id
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=self.os_owner_id,
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )
@@ -90,6 +93,7 @@ def _admitted_connection(context: ConnectionContext, profile_id: UUID, scope: Ac
         frontend=OperationFrontendProjection.EXTERNAL_CLIENT,
         method="api_key",
         requested_scope=scope,
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
 
 
@@ -107,11 +111,13 @@ def test_a_key_connection_cannot_change_its_requested_scope_after_its_first_logi
     connections._connections[context.connection_id] = connection
 
     same_scope = _login(profile_id, scope=original_scope)
-    assert connections._existing_or_captured_connection(context, channel, same_scope) is connection
+    assert (
+        connections._existing_or_captured_connection(context, channel, same_scope, PeerClass.LOCAL_CLIENT) is connection
+    )
 
     changed = _login(profile_id, scope=changed_scope)
     with pytest.raises(AutomationCustodyError) as conflict:
-        connections._existing_or_captured_connection(context, channel, changed)
+        connections._existing_or_captured_connection(context, channel, changed, PeerClass.LOCAL_CLIENT)
     assert conflict.value.reason is AutomationCustodyCode.CONFLICT
 
     reply = connections.handle(context, channel, changed)

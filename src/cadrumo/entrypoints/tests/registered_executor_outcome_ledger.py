@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import get_args
 
@@ -120,7 +120,7 @@ from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.service import LinkInconsistency
 from ...domain.iva.schema import IvaCategory
 from ...domain.transactions.enums import BusinessClassification
-from ...domain.transactions.models import TransactionCatalogue
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..adapter_composition_work_ports import build_ledger_evidence_ports
 from .registered_executor_case_support import (
     resolve_result_projection,
@@ -249,8 +249,8 @@ def assert_ledger_evidence_list_outcome(ctx: ExecutorOutcome) -> None:
     listed = ctx.resolve(LedgerEvidenceListProjection)
     assert isinstance(listed, LedgerEvidenceListProjection)
     assert listed.profile_id == ctx.profile_id
-    assert listed.count == len(listed.rows) == 1
-    assert listed.rows[0].bucket_id == str(ctx.profile_id)
+    assert listed.total == len(listed.items) == 1 and listed.next_cursor is None
+    assert listed.items[0].bucket_id == str(ctx.profile_id)
 
 
 def assert_ledger_evidence_view_outcome(ctx: ExecutorOutcome) -> None:
@@ -479,6 +479,11 @@ def _stored_documents(ctx: ExecutorOutcome) -> InvoiceDocumentIndex:
     return InvoiceDocumentIndex.read(AttachmentStore(bucket_id=str(ctx.profile_id)))
 
 
+def _stored_movements(ctx: ExecutorOutcome) -> Mapping[str, Transaction]:
+    """The profile's movements, from which a read says what an invoice's linked movements pay."""
+    return TransactionCatalogueRepository(bucket_id=str(ctx.profile_id)).load().transactions
+
+
 def assert_ledger_invoice_add_outcome(ctx: ExecutorOutcome) -> None:
     """Check the ledger.invoice.add public result and effects."""
     created = ctx.resolve(InvoiceAddResult)
@@ -532,11 +537,14 @@ def assert_invoice_list_outcome(ctx: ExecutorOutcome) -> None:
     assert inventory.profile_id == ctx.profile_id
     assert inventory.kind is None
     assert ctx.invoice_catalogue_before is not None
-    assert tuple(inventory.invoices) == tuple(
-        CatalogueInvoiceSnapshot.from_invoice(invoice, documents=_stored_documents(ctx))
+    assert tuple(inventory.items) == tuple(
+        CatalogueInvoiceSnapshot.from_invoice(
+            invoice, documents=_stored_documents(ctx), transactions=_stored_movements(ctx)
+        )
         for invoice in ctx.invoice_catalogue_before.values()
     )
-    assert len(inventory.invoices) == 1
+    assert len(inventory.items) == 1
+    assert inventory.next_cursor is None
     assert_invoice_catalogue_unchanged(ctx)
 
 
@@ -550,7 +558,9 @@ def assert_invoice_view_outcome(ctx: ExecutorOutcome) -> None:
     assert isinstance(selection.outcome, InvoiceViewSuccess)
     assert ctx.invoice_catalogue_before is not None
     assert selection.outcome.invoice == CatalogueInvoiceSnapshot.from_invoice(
-        ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id], documents=_stored_documents(ctx)
+        ctx.invoice_catalogue_before.invoices[ctx.payload.invoice_id],
+        documents=_stored_documents(ctx),
+        transactions=_stored_movements(ctx),
     )
     assert_invoice_catalogue_unchanged(ctx)
 
@@ -641,9 +651,13 @@ def assert_ledger_preflight_outcome(ctx: ExecutorOutcome) -> None:
     }
     selected_transaction_id = transaction_ids_by_description["conformance preflight selected-period issue"]
     outside_transaction_id = transaction_ids_by_description["conformance preflight outside-period issue"]
-    assert len(preflight.issues) == 1
-    assert preflight.issues[0].transaction_id == selected_transaction_id
-    assert preflight.issues[0].reason is LedgerPreflightIssueReason.MISSING_CATEGORY
+    # The selected-period expense names no category, and with no invoice attached
+    # or linked its cuota stays out of the deducible IVA (LIVA art. 97.Uno).
+    assert {(issue.transaction_id, issue.reason) for issue in preflight.issues} == {
+        (selected_transaction_id, LedgerPreflightIssueReason.MISSING_CATEGORY),
+        (selected_transaction_id, LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE),
+    }
+    assert len(preflight.issues) == 2
     assert outside_transaction_id not in {issue.transaction_id for issue in preflight.issues}
     assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 
@@ -744,15 +758,14 @@ def assert_ledger_list_outcome(ctx: ExecutorOutcome) -> None:
     assert isinstance(selection, LedgerListProjection)
     assert selection.profile_id == ctx.profile_id
     assert selection.total == 3
-    assert selection.truncated is True
-    assert selection.offset == ctx.payload.offset == 1
-    assert selection.limit == ctx.payload.limit == 2
+    assert ctx.payload.limit == 2
+    assert selection.next_cursor is not None
     assert selection.by_group is False
-    assert [row.transaction.description for row in selection.rows] == [
+    assert [row.transaction.description for row in selection.items] == [
+        "ledger list page A",
         "ledger list page B",
-        "ledger list page C",
     ]
-    assert all(row.group_label == LEDGER_LIST_PRIVATE_FILTER_SENTINEL for row in selection.rows)
+    assert all(row.group_label == LEDGER_LIST_PRIVATE_FILTER_SENTINEL for row in selection.items)
     materialization = asyncio.run(
         ctx.driver.services.observation.reader.read_observation(
             ctx.submitted.receipt.operation_id,
@@ -782,8 +795,8 @@ def assert_ledger_history_outcome(ctx: ExecutorOutcome) -> None:
     assert history.profile_id == ctx.profile_id
     assert history.transaction_prefix == ctx.payload.transaction_prefix
     assert history.include_split_siblings is False
-    assert history.event_count == 1
-    assert len(history.events) == 1
+    assert len(history.items) == 1
+    assert history.next_cursor is None
     assert history.transaction_id in history.object_ids
 
 

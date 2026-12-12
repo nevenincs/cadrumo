@@ -10,7 +10,6 @@ through ``ledger classify --file`` and asserts every row is applied.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -62,8 +61,6 @@ def test_classify_fixture_matches_oracle_derivation() -> None:
     assert _FIXTURE.read_text(encoding="utf-8") == _expected_csv_text()
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 @pytest.mark.usefixtures("authority_operation")
 def test_classify_fixture_applies_through_bulk_classify(tmp_path: Path) -> None:
     with native_cli_profile_scope(tmp_path) as profile:

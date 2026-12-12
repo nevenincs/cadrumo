@@ -16,11 +16,11 @@ import {
   provisionActionOf,
   setupActionOf,
 } from "../../../shell/provisioningRecovery";
-import type { LedgerEvidenceConsentListProjection } from "../../../shell/ledgerDocumentContract";
 import type {
-  AttachmentReviewItem,
-  LedgerEvidenceRecordProjection,
+  CloudDerivedArtefactProjection,
+  ConsentedDispatchProjection,
 } from "../../../shell/ledgerDocumentContract";
+import type { AttachmentReviewItem } from "../../../shell/ledgerDocumentContract";
 import {
   servedNextStep,
   servedRefusalWords,
@@ -42,8 +42,11 @@ import { landingSettle, useWritePause, WriteHold } from "../WritePause";
 import { batchStatusLabel, sourceLabel } from "./documentWords";
 import { extractionLanding } from "./documentLanding";
 import { ServedStep } from "./ServedStep";
-import { fileName } from "./documentsModel";
 import type { Read } from "./useLedgerRead";
+import type { LedgerPages } from "../useLedgerPages";
+
+type ConsentHistoryRow =
+  ConsentedDispatchProjection | CloudDerivedArtefactProjection;
 
 function Failed({
   t,
@@ -439,7 +442,7 @@ export function FolderIntake({
         // is what says the ledger can be read again.
         settle: landingSettle(t, what, async () => {
           const read = await port
-            .submit("ledger.evidence.list", {})
+            .submit("ledger.evidence.list", { limit: 1 })
             .catch(() => null);
           return read?.kind === "settled" ? "repeatable" : null;
         }),
@@ -612,37 +615,47 @@ export function FolderIntake({
 // ---- What left this computer ------------------------------------------------------
 
 /** Every document sent off this computer to be read, and what was made
- * from one. What was sent cannot be recalled. */
+ * from one, each half a page at a time. What was sent cannot be recalled. */
 export function ConsentHistory({
   locale,
-  read,
-  records,
+  dispatches,
+  artefacts,
   onRetry,
 }: {
   locale: string;
-  read: Read<LedgerEvidenceConsentListProjection>;
-  records: LedgerEvidenceRecordProjection[];
+  dispatches: LedgerPages<ConsentHistoryRow>;
+  artefacts: LedgerPages<ConsentHistoryRow>;
   onRetry(): void;
 }) {
   const t = useStrings();
-  if (read.phase === "failed")
-    return <Failed t={t} read={read} onRetry={onRetry} />;
-  if (!read.value) return <Reading t={t} />;
-  const survey = read.value.survey;
-  const dispatches = survey.consented_dispatches ?? [];
-  const artefacts = survey.cloud_derived_artefacts ?? [];
-  const named = (address: string) => {
-    const found = records.find(
-      (record) =>
-        record.source_sha256 === address ||
-        record.evidence_id === address ||
-        record.attachment_id === address,
+  const unread =
+    dispatches.items === null
+      ? dispatches.failure
+      : artefacts.items === null
+        ? artefacts.failure
+        : null;
+  if (unread !== null)
+    return (
+      <Failed
+        t={t}
+        read={{ phase: "failed", failure: unread, value: null }}
+        onRetry={onRetry}
+      />
     );
-    return found ? fileName(found.source_path) : address.slice(0, 12);
-  };
+  if (dispatches.items === null || artefacts.items === null)
+    return <Reading t={t} />;
+  const sent = dispatches.items.filter(
+    (row): row is ConsentedDispatchProjection => row.kind === "dispatch",
+  );
+  const derived = artefacts.items.filter(
+    (row): row is CloudDerivedArtefactProjection => row.kind === "artefact",
+  );
+  // A document the history keeps no file name for is told apart by its address.
+  const named = (file: string | null | undefined, reference: string) =>
+    file ?? reference.slice(0, 12);
   const when = t("desktop.ledger.documents.column.when");
   const documentName = t("desktop.ledger.documents.column.document");
-  const dispatchColumns: ViewColumn<(typeof dispatches)[number]>[] = [
+  const dispatchColumns: ViewColumn<ConsentedDispatchProjection>[] = [
     {
       id: "when",
       label: when,
@@ -653,7 +666,8 @@ export function ConsentHistory({
       id: "document",
       label: documentName,
       name: documentName,
-      sortValue: (dispatch) => named(dispatch.evidence_content_address),
+      sortValue: (dispatch) =>
+        named(dispatch.source_file_name, dispatch.evidence_content_address),
     },
     {
       id: "provider",
@@ -668,7 +682,7 @@ export function ConsentHistory({
       sortValue: (dispatch) => dispatch.model,
     },
   ];
-  const artefactColumns: ViewColumn<(typeof artefacts)[number]>[] = [
+  const artefactColumns: ViewColumn<CloudDerivedArtefactProjection>[] = [
     {
       id: "when",
       label: when,
@@ -679,7 +693,8 @@ export function ConsentHistory({
       id: "document",
       label: documentName,
       name: documentName,
-      sortValue: (artefact) => named(artefact.evidence_reference),
+      sortValue: (artefact) =>
+        named(artefact.source_file_name, artefact.evidence_reference),
     },
     {
       id: "stamp",
@@ -688,38 +703,60 @@ export function ConsentHistory({
       sortValue: (artefact) => artefact.provenance_stamp,
     },
   ];
+  const moreFailed = (pages: LedgerPages<ConsentHistoryRow>) =>
+    pages.failure !== null && (
+      <p role="alert" className="text-sm text-destructive">
+        {t("desktop.ledger.documents.read_failed")}
+      </p>
+    );
   return (
     <div className="ledger-consent grid gap-4 p-3">
       <p className="text-sm text-muted-foreground">
         {t("desktop.ledger.documents.consent_note")}
       </p>
-      {dispatches.length === 0 ? (
+      {sent.length === 0 && derived.length === 0 && !dispatches.more ? (
         <p className="ledger-consent-none text-sm">
           {t("desktop.ledger.documents.consent_none")}
         </p>
       ) : (
-        <Table
-          label={t("desktop.ledger.documents.tab.sent")}
-          columns={dispatchColumns}
-          rows={dispatches}
-          rowKey={(dispatch) =>
-            `${dispatch.recorded_at}:${dispatch.evidence_content_address}`
-          }
-          renderRow={(dispatch) => (
-            <tr className="ledger-consent-dispatch">
-              <td className={`${cell} tabular-nums`}>
-                {formatTime(locale, dispatch.recorded_at)}
-              </td>
-              <td className={cell}>
-                {named(dispatch.evidence_content_address)}
-              </td>
-              <td className={cell}>{dispatch.provider}</td>
-              <td className={cell}>{dispatch.model}</td>
-            </tr>
+        <section className="grid gap-2">
+          <Table
+            label={t("desktop.ledger.documents.tab.sent")}
+            columns={dispatchColumns}
+            rows={sent}
+            rowKey={(dispatch) =>
+              `${dispatch.recorded_at}:${dispatch.evidence_content_address}`
+            }
+            renderRow={(dispatch) => (
+              <tr className="ledger-consent-dispatch">
+                <td className={`${cell} tabular-nums`}>
+                  {formatTime(locale, dispatch.recorded_at)}
+                </td>
+                <td className={cell}>
+                  {named(
+                    dispatch.source_file_name,
+                    dispatch.evidence_content_address,
+                  )}
+                </td>
+                <td className={cell}>{dispatch.provider}</td>
+                <td className={cell}>{dispatch.model}</td>
+              </tr>
+            )}
+          />
+          {moreFailed(dispatches)}
+          {dispatches.more && (
+            <Button
+              variant="ghost"
+              className="ledger-consent-more-sent justify-self-start"
+              disabled={dispatches.reading}
+              onClick={dispatches.more}
+            >
+              {t("desktop.ledger.documents.more_sent")}
+            </Button>
           )}
-        />
+        </section>
       )}
-      {artefacts.length > 0 && (
+      {(derived.length > 0 || artefacts.more) && (
         <section className="grid gap-2">
           <h3 className="text-sm font-semibold">
             {t("desktop.ledger.documents.derived")}
@@ -727,7 +764,7 @@ export function ConsentHistory({
           <Table
             label={t("desktop.ledger.documents.derived")}
             columns={artefactColumns}
-            rows={artefacts}
+            rows={derived}
             rowKey={(artefact) =>
               `${artefact.drafted_at}:${artefact.evidence_reference}`
             }
@@ -736,13 +773,29 @@ export function ConsentHistory({
                 <td className={`${cell} tabular-nums`}>
                   {formatTime(locale, artefact.drafted_at)}
                 </td>
-                <td className={cell}>{named(artefact.evidence_reference)}</td>
+                <td className={cell}>
+                  {named(
+                    artefact.source_file_name,
+                    artefact.evidence_reference,
+                  )}
+                </td>
                 <td className={`${cell} font-mono text-xs`}>
                   {artefact.provenance_stamp}
                 </td>
               </tr>
             )}
           />
+          {moreFailed(artefacts)}
+          {artefacts.more && (
+            <Button
+              variant="ghost"
+              className="ledger-consent-more-derived justify-self-start"
+              disabled={artefacts.reading}
+              onClick={artefacts.more}
+            >
+              {t("desktop.ledger.documents.more_derived")}
+            </Button>
+          )}
         </section>
       )}
     </div>

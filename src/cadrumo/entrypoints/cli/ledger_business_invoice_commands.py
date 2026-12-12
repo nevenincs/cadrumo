@@ -36,8 +36,10 @@ from ...application.invoices.catalogue_intake_contracts import (
     InvoiceImportProjection,
 )
 from ...application.invoices.catalogue_lifecycle import CatalogueInvoicePatch
+from ...application.invoices.catalogue_read_operation import InvoiceListProjection
 from ...application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
 from ...application.invoices.catalogue_update_operation import InvoiceUpdatePatch, InvoiceUpdateResult
+from ...application.invoices.euro_rate_remedy import EURO_RATE_ACTION_ID, euro_value_pending_verdict
 from ...application.invoices.simplificada_advisory import (
     SimplificadaTaxIdAdvisory,
     resolve_simplificada_tax_id_advisory,
@@ -45,6 +47,7 @@ from ...application.invoices.simplificada_advisory import (
 )
 from ...application.invoices.source_observations import iva_category_for_operation_type
 from ...application.operations.public_scalar import PublicDecimal
+from ...application.operator_actions.served_actions import ACTION_WORDS_LOCALE_KEYS
 from ...core.aggregation import IntracomOperationType
 from ...core.errors.error_codes import resolve_error_message
 from ...core.external_constants import DEFAULT_CURRENCY
@@ -65,6 +68,7 @@ from .common import (
     active_bucket_id_or_refuse,
     bad,
     emit_envelope,
+    resolve_cli_precondition_action,
 )
 from .date_parsing import parse_iso_date
 from .decimal_parsing import parse_fraction, parse_optional_decimal_amount
@@ -89,6 +93,7 @@ from .ledger_catalogue_invoice_results import (
 )
 from .ledger_support import ledger_cli_no_recovery, ledger_invoice_validation_no_recovery
 from .operation_invoice_catalogue import (
+    InvoiceCatalogueListRead,
     add_invoice_catalogue,
     attach_invoice_document,
     read_invoice_catalogue,
@@ -97,6 +102,7 @@ from .operation_invoice_catalogue import (
     view_invoice_catalogue,
 )
 from .operation_invoice_intake import submit_invoice_import, submit_invoice_import_stream, submit_invoice_wizard
+from .page_options import page_more_line, read_cli_page
 from .period_parsing import optional_canonical_period
 
 
@@ -181,7 +187,10 @@ def _euro_value_pending_notices(
 
     The invoice is kept and held back from every euro figure until a rate is
     stamped on it. Without this notice the first sign was a refusal at
-    calculation, far from the capture that could have been corrected.
+    calculation, far from the capture that could have been corrected. The
+    message names the remedy in the words its typed action is served under,
+    so the sentence and the control the operator acts on cannot drift apart;
+    the action names the invoice and leaves the rate for the operator to give.
     """
     if pending is None:
         if not isinstance(invoice, Invoice):
@@ -197,6 +206,12 @@ def _euro_value_pending_notices(
                 "cli.app.ledger.invoice.euro_rate_unavailable_message",
                 currency=invoice.currency,
                 date=invoice.issued_at.isoformat(),
+                action=tr(ACTION_WORDS_LOCALE_KEYS[EURO_RATE_ACTION_ID]),
+            ),
+            action=resolve_cli_precondition_action(
+                euro_value_pending_verdict(
+                    invoice_id=invoice.invoice_id, currency=invoice.currency, issued_at=invoice.issued_at
+                )
             ),
             context={
                 "invoice_id": invoice.invoice_id,
@@ -756,22 +771,36 @@ def invoice_import_stream(
 def invoice_list(
     ctx: typer.Context,
     kind: InvoiceKind | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
 ) -> None:
-    """List the rich reconciliation catalogue invoices for the active bucket."""
-    read = read_invoice_catalogue(ctx, kind=kind)
+    """List one page of the active bucket's catalogue invoices, newest issue date first; ``--all`` reads them all."""
+    reads: list[InvoiceCatalogueListRead] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> InvoiceListProjection:
+        read = read_invoice_catalogue(ctx, kind=kind, limit=page_limit, cursor=page_cursor)
+        reads.append(read)
+        return read.completion.projection
+
+    invoices, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    read = reads[-1]
     try:
-        rows = [snapshot_invoice_payload(invoice) for invoice in read.invoices]
+        rows = [snapshot_invoice_payload(invoice) for invoice in invoices]
         bucket_id = str(read.completion.projection.profile_id)
-        lines = [f"bucket\t{bucket_id}", f"count\t{len(rows)}"]
+        lines = [f"bucket\t{bucket_id}"]
         for invoice in rows:
             lines.append(
                 f"{invoice.invoice_id}\t{invoice.kind.value}\t{invoice.counterparty_tax_id}\t"
                 f"{invoice.invoice_number}\t{invoice.issued_at.isoformat()}\t{format(invoice.grand_total, 'f')}",
             )
+        more = page_more_line(next_cursor)
+        if more is not None:
+            lines.append(more)
         emit_envelope(
             ctx,
             command="ledger.invoice.list",
-            result=CatalogueInvoiceListResult(bucket_id=bucket_id, rows=rows, count=len(rows)),
+            result=CatalogueInvoiceListResult(bucket_id=bucket_id, items=rows, next_cursor=next_cursor),
             lines=lines,
         )
     except typer.Exit:

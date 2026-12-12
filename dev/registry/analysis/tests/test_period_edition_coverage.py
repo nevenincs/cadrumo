@@ -26,8 +26,8 @@ def test_modelo_with_one_edition_per_period_is_clean(modelo: ModeloDefinition) -
 
 
 def test_two_editions_covering_the_same_period_are_reported_as_overlap(modelo: ModeloDefinition) -> None:
-    (only,) = ordered_revisions(modelo)
-    twin = only.model_copy(update={"id": f"{only.id}-twin"})
+    edition = ordered_revisions(modelo)[0]
+    twin = edition.model_copy(update={"id": f"{edition.id}-twin"})
     doubled = modelo.model_copy(update={"revisions": {**modelo.revisions, twin.id: twin}})
     findings = period_coverage_findings([doubled], SUPPORT)
     assert findings

@@ -171,7 +171,7 @@ SAVED_REVIEW_EXPORT_CONFORMANCE_FAMILY = ConformanceFamily(
             OperationTerminalCondition.REFUSED,
             OperationEffect.NONE,
             (GOOGLE_REVIEW_OPERATION_DEFINITION_ID + ".prepare",),
-            expected_refusal_ref="REFUSED_PROFILE_ACCESS",
+            expected_refusal_ref="REFUSED_GOOGLE_REVIEW_ACCOUNT_REQUIRED",
         ),
         RegisteredExecutorConformanceCase(
             RECONCILIATION_EXPORT_XLSX_OPERATION_DEFINITION_ID,

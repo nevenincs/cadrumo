@@ -350,9 +350,7 @@ _CASES: tuple[_Case, ...] = (
         lambda: build_ledger_list_definition(_UNUSED),
         build_ledger_list_registration,
         LedgerListRequest(profile_id=_PROFILE_ID, limit=200),
-        lambda profile: LedgerListProjection(
-            profile_id=profile, rows=(), total=0, truncated=False, offset=0, limit=200, by_group=False
-        ),
+        lambda profile: LedgerListProjection(profile_id=profile, items=(), next_cursor=None, total=0, by_group=False),
         OperationEffect.NONE,
     ),
     _Case(

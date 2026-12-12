@@ -29,8 +29,8 @@ class SeedState:
         #: The earliest seeded year; assets in service before it enter with their known opening history.
         self.first_year = first_year
 
-    def _result(self, args: Sequence[str], *, stage: str) -> dict[str, Any]:
-        document = self.cli.run(tuple(args), allow_error=True)
+    def _result(self, args: Sequence[str], *, stage: str, stdin_payload: str | None = None) -> dict[str, Any]:
+        document = self.cli.run(tuple(args), allow_error=True, stdin_payload=stdin_payload)
         if document.get("status") == "error":
             error = document.get("error") or {}
             code = str(error.get("code")) if isinstance(error, dict) else "unknown"
@@ -55,8 +55,8 @@ class SeedState:
 
     def _stored_transaction(self, description: str) -> str | None:
         """Find a transaction an interrupted run already added, so a resume never replays the add."""
-        listed = self._result(("app", "ledger", "list"), stage="lookup.transactions")
-        rows = listed.get("rows")
+        listed = self._result(("app", "ledger", "list", "--all"), stage="lookup.transactions")
+        rows = listed.get("items")
         matches = [
             str(row["transaction_id"])
             for row in (rows if isinstance(rows, list) else ())
@@ -68,8 +68,8 @@ class SeedState:
 
     def _stored_invoice(self, kind: str, number: str) -> str | None:
         """Find an invoice an interrupted run already recorded under its deterministic number."""
-        listed = self._result(("app", "ledger", "invoice", "list", "--kind", kind), stage="lookup.invoices")
-        rows = listed.get("rows")
+        listed = self._result(("app", "ledger", "invoice", "list", "--kind", kind, "--all"), stage="lookup.invoices")
+        rows = listed.get("items")
         matches = [
             str(row["invoice_id"])
             for row in (rows if isinstance(rows, list) else ())

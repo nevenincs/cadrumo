@@ -243,6 +243,9 @@ cli:
           list_help: List every off-host dispatch and the files derived from one.
           no_history: 'No evidence bytes have left this host: this profile has no
             recorded off-host dispatch.'
+          part_help: 'Which half of the history to list: dispatches, the documents
+            sent off this computer to be read, or artefacts, the readings made from
+            them.'
         evidence_id_help: Evidence id (exact match)
         extract_acknowledge_off_host_help: Acknowledge, for this one read, that the
           document leaves this machine.
@@ -487,14 +490,14 @@ cli:
           leave both out.
         euro_rate_unavailable_message: No euro exchange rate for {currency} on {date}
           was found, so this invoice was recorded without a euro value and is left
-          out of euro totals until a rate is added. State the rate with app ledger
-          invoice update --fx-rate.
+          out of euro totals until a rate is added. {action} to bring it into those
+          totals.
         exercised_deduction_period_help: Period token of that declaracion-liquidacion
           (0A, 1T-4T, 01-12). Give it with the year; a combined calendar string is
           refused.
-        exercised_deduction_year_help: Filing year of the declaracion-liquidacion
+        exercised_deduction_year_help: Filing year of the declaración-liquidación
           the original deduction was exercised in (AAAA). RIVA art. 24.2.b.3 routes
-          an art. 80.Tres minoracion there; give it with the period token.
+          an art. 80.Tres minoración there; give it with the period token.
         fx_rate_help: 'Exchange rate of a foreign invoice: the euro value of one unit
           of its currency at the devengo, which is the operation date when you record
           one and otherwise the invoice date, for example 0.9250 (LIVA art. 79.Once:
@@ -531,16 +534,16 @@ cli:
           founded on a LIVA art. 80 ground or on an error fundado de derecho (art.
           89.Cinco): incluir_en_el_periodo to declare the difference in the period
           the rectification is made in, autoliquidacion_rectificativa to file a corrective
-          self-assessment with recargo e intereses.'
-        issuer_minoracion_election_help: 'Which route you take for an issued minoracion
+          self-assessment with recargo and interest.'
+        issuer_minoracion_election_help: 'Which route you take for an issued minoración
           (LIVA art. 89.Cinco): procedimiento_120_3_lgt for the art. 120.3 LGT procedure,
-          regularizacion_en_autoliquidacion to regularise it in a declaracion-liquidacion,
+          regularizacion_en_autoliquidacion to regularise it in a declaración-liquidación,
           which also obliges you to reintegrate the recipient.'
         issuer_minoracion_regularisation_period_help: Period token of that declaracion-liquidacion
           (0A, 1T-4T, 01-12). Give it with the year; a combined calendar string is
           refused.
-        issuer_minoracion_regularisation_year_help: Filing year of the declaracion-liquidacion
-          you regularise the issued minoracion in (AAAA). Give it with the period
+        issuer_minoracion_regularisation_year_help: Filing year of the declaración-liquidación
+          you regularise the issued minoración in (AAAA). Give it with the period
           token; LIVA art. 89.Cinco allows up to one year.
         iva_category_help: IVA treatment of the operation. Required for a renta income
           calculation to ground it.
@@ -589,18 +592,18 @@ cli:
         recipient_increase_period_help: Period token of that declaracion-liquidacion
           (0A, 1T-4T, 01-12). Give it with the year; a combined calendar string is
           refused.
-        recipient_increase_year_help: Filing year of the declaracion-liquidacion you
+        recipient_increase_year_help: Filing year of the declaración-liquidación you
           declare a received aumento in (AAAA). Give it with the period token; LIVA
           art. 114.Dos.1 allows the reception period or a later one within four years.
         rectification_cause_help: Why the rectificativa modifies the base and the
           cuota, as one of the grounds the registry declares for the invoice date
-          (the LIVA art. 80 apartados, error_fundado_de_derecho, or otra_modificacion).
-        rectification_direction_help: Whether the correction lowers (minoracion) or
-          raises (aumento) the original base and cuota. The totals stay positive;
+          (a LIVA art. 80 apartado, error_fundado_de_derecho, or otra_modificacion).
+        rectification_direction_help: Whether the correction lowers (`minoracion`)
+          or raises (`aumento`) the original base and cuota. The totals stay positive;
           this carries the sense.
         rectification_method_help: 'How the factura rectificativa states its figures
-          (RD 1619/2012 art. 15.5): diferencia if they are the correction itself,
-          sustitucion if they are the figures as they stand after it.'
+          (RD 1619/2012 art. 15.5): `diferencia` if they are the correction itself,
+          `sustitucion` if they are the figures as they stand after it.'
         rectifies_help: Number of the invoice this rectificativa corrects.
         referencia_catastral_help: Cadastral reference for the premises. It is relevant
           to situation codes 1 and 2; do not enter it for codes 3 or 4.
@@ -1090,11 +1093,11 @@ cli:
         app_help: 'AEAT justificante captures (read-only): pull a receipt for a submitted
           declaration and reconcile against it.'
         import_csv_help: Supply a valid verification code (CSV) in the JSON string
-          field csv through --secrets-stdin or --secrets-fd.
+          field `csv` through --secrets-stdin or --secrets-fd.
         import_file_help: The held AEAT filing receipt PDF to store in encrypted custody.
         import_help: Store a held filing receipt PDF locally without contacting the
           AEAT. Send the expected verification code (CSV) as the sole string field
-          named csv in a JSON object through --secrets-stdin or --secrets-fd.
+          named `csv` in a JSON object through --secrets-stdin or --secrets-fd.
         list_help: List persisted justificante captures in the active profile.
         pull_help: Pull the AEAT justificante for a submitted period and save it as
           official evidence.
@@ -1392,22 +1395,25 @@ cli:
         bucket_id_help: Filter by profile
         evidence_kind_help: Kind of imported evidence (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Supply a JSON string named evidence_reference_id through --secrets-stdin or --secrets-fd. Without --file, also supply casilla_values as a JSON string with one CASILLA_ID=DECIMAL entry per line.
+        evidence_reference_id_help: Supply a JSON string named evidence_reference_id
+          through --secrets-stdin or --secrets-fd. Without --file, also supply casilla_values
+          as a JSON string with one CASILLA_ID=DECIMAL entry per line.
         export_button: Export selected filing (XLSX)
         export_help: Export the selected historical filing as a saved calculation
           review workbook.
         export_missing: The selected historical calculation is no longer retained;
           export cannot use the current calculation.
         filing_record_id_help: Stable filing-record identifier
-        import_casilla_help: Supply at least one unique CASILLA_ID=DECIMAL entry per line in the protected casilla_values string.
+        import_casilla_help: Supply at least one unique CASILLA_ID=DECIMAL entry per
+          line in the protected casilla_values string.
         import_declared_kind_help: Declaration type AEAT records for this presentation
           (`original`, `complementaria`, `sustitutiva`, `rectificativa`); required
           when AEAT already holds a confirmed declaration for the period
         import_file_help: Path to a CSV or XLSX casilla manifest exported from the
           external filing source
         import_help: Store a return filed outside Cadrumo as a baseline filing record
-          carrying imported AEAT-attested evidence. Send evidence_reference_id as a JSON
-          string through --secrets-stdin or --secrets-fd. Without --file, include
+          carrying imported AEAT-attested evidence. Send evidence_reference_id as
+          a JSON string through --secrets-stdin or --secrets-fd. Without --file, include
           the casilla_values string with one CASILLA_ID=DECIMAL entry per line.
         include_superseded_help: Include superseded filing records (excluded by default)
         list_help: List registered filing records
@@ -2385,6 +2391,8 @@ cli:
     saved: Authentication settings saved.
     still_missing: '{field} is still missing.'
   common:
+    action_placeholder:
+      fx_rate: rate
     errors:
       blank_value: The value cannot be empty or blank.
       invalid_iso_date: 'Invalid date format for %{label}: %{raw}. ISO 8601 (YYYY-MM-DD)
@@ -3016,6 +3024,13 @@ cli:
         clear_help: Declared row field to clear explicitly; repeat as needed.
         help: Modify an identified row in a repeatable profile section.
         value_help: Row field as FIELD=VALUE; repeat for each field to change.
+      finish_create:
+        finished: Creating {profile} is finished, and {profile} is now the selected
+          profile.
+        help: Finish creating a profile whose creation did not finish, and select
+          it.
+        name_help: Name of the profile whose creation to finish, as the profile listing
+          shows it.
       help: Manage active profile configuration values
       history:
         invalid_event_type: 'Unknown event type: {value}. Valid event types: {valid}.'
@@ -3055,9 +3070,14 @@ cli:
         row_help: Row key of the property, as «list» shows it.
         value_help: One FACT=VALUE fact; repeat the option for several facts.
       list:
+        creation_unresolved_line: Creating {profile} did not finish. Signing in to
+          it finishes it; if the profile selection has changed since, only you can
+          finish it, because finishing selects {profile}.
         incoherent_observation_advisory: 'The profile listing could not be read coherently
           (outcome: {outcome}). Run the command again; if it persists, inspect the
           profile storage.'
+        publication_unconfirmed_line: '{profile} is saved, but the disk has not confirmed
+          the save is durable. Opening the profile confirms it again.'
       lock:
         all_help: Lock the profile everywhere and suspend all automation grants.
         help: Lock this session, or lock the whole profile with --all.
@@ -3284,6 +3304,7 @@ cli:
           created.
         help: Create every declared directory, preserving everything already there
       labels:
+        abandoned_profile_creations: Abandoned profile creations
         already_present: Already present
         area: Area
         areas: Areas
@@ -3305,10 +3326,17 @@ cli:
         removed_entries: Removed entries
         resolved_paths: Resolved paths
         retained_entries: Retained entries
+        started_at: Started
         storage_root: Storage root
         targets: Targets
         'yes': 'yes'
       list:
+        abandoned_profile_creations:
+          one: '%{count} profile creation stopped before it finished and is kept on
+            disk. Reclaiming the state area removes it, and only it, once you confirm.'
+          other: '%{count} profile creations stopped before they finished and are
+            kept on disk. Reclaiming the state area removes them, and only them, once
+            you confirm.'
         area_help: Show aggregate occupancy and footprint for every storage area
         relocation_is_manual: To move the tree, stop the application, copy it yourself,
           then point %{variable} at the new location. No command moves it, because
@@ -3832,10 +3860,10 @@ cli:
       confirm_required: Pass --yes to confirm this destructive operation on your records.
       evidence_negative_amount_is_rectificativa: 'The value for %{label} (%{raw})
         is negative. A purchase document with a negative amount is a rectifying invoice
-        (factura rectificativa), not evidence: record it with app ledger invoice add
-        --kind received --invoice-class RECTIFICATIVA, name the invoice it rectifies
-        with --rectifies-invoice-number, give its amounts without a minus sign and
-        state the reduction with --rectification-direction.'
+        (factura rectificativa), not evidence: record it in the invoice catalogue
+        as a received rectifying invoice, name the invoice it rectifies, give its
+        amounts without a minus sign and state the reduction as its rectification
+        direction.'
       invalid_decimal: 'Invalid decimal value for %{label}: %{raw}. Use a dot decimal
         separator with no thousands grouping, e.g. 1234.56.'
       irpf_category_unknown: 'Unknown IRPF category ''%{value}''. Accepted ids: %{accepted}.'
@@ -3984,7 +4012,6 @@ cli:
       dialect: Detected format
       direction: Direction
       dry_run: DRY RUN MODE
-      event_count: Event count
       event_id: Event id
       export_id: Export ID
       id: ID
@@ -4047,15 +4074,11 @@ cli:
         plus year (e.g. year=2026), classification, issue, import, direction (ingreso/gasto),
         account (an own bank account id, e.g. account=acc-01) or text. To filter by
         organisational group label use the separate --group option.
-      footer_truncated: Showing rows {start}-{end} of {total} (offset {offset}). Use
-        --offset/--limit to page.
       group_filter_help: Show only rows in this group label.
       header: TRANSACTIONS IN YOUR RECORDS
       help: List transactions in the active profile's records
       hide_llm_rejected_help: Hide rows whose most recent LLM suggestion was rejected
         (a reviewed-and-declined row drops out of the pending queue).
-      limit_help: 'Maximum rows to show (default: all rows).'
-      offset_help: 'Skip this many rows before listing (default: 0).'
       sort_by_help: Sort the listed rows by this field (`date`, `amount`, `description`,
         `created_at`, `modified_at`, ...).
       sort_order_help: 'Sort order: `asc` (ascending) or `desc` (descending).'
@@ -4631,6 +4654,17 @@ cli:
       tipo_entidad_unset: Your profile does not yet record which kind of taxpayer
         you are.
     year_help: Filing year for --period (e.g. 2024).
+  page:
+    all_help: Show every row, read one page after another.
+    all_with_cursor: The --all option reads from the first row, so it cannot be given
+      together with --cursor.
+    cursor_help: 'Continue after the rows a page already showed: give the cursor that
+      page printed.'
+    cursor_invalid: This cursor was not printed by a page. Run the command without
+      --cursor to start from the first page.
+    limit_help: Show at most this many rows, from 1 to 500. Without it the command
+      shows its first page as usual.
+    more: More rows follow. To see them, run the command again with --cursor {cursor}.
   review:
     app_help: 'Your review queue: triage transactions in your records, supporting
       documents for received invoices, and modelo issues'

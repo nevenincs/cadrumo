@@ -32,7 +32,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     dev_test_database_password,
     isolated_cli_backend,
 )
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.custody_ports import bind_profile_custody_port
 from cadrumo.application.user_profile.login_session import authenticate_profile_candidate
 from cadrumo.application.user_profile.login_session_port import bind_profile_login_session_port
@@ -85,12 +85,14 @@ class _Keyring:
 class _NativeLoginObservation:
     login_id = "cli-runtime-receipt-test-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=owner_id(),
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )

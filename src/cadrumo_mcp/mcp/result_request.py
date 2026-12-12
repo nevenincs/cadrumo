@@ -26,25 +26,35 @@ _RUNTIME_SUPPLIED = ("terminal_revision", "definition_contract_digest", "result_
 
 
 def resolve_result_request(
-    client: FrontendClient, contracts: OperationContractCache, value: dict[str, Any], deadline: float
+    client: FrontendClient,
+    contracts: OperationContractCache,
+    value: dict[str, Any],
+    deadline: float,
+    *,
+    observed: OperationObserved | None = None,
 ) -> OperationResultProjectionRequestV1:
     """Parse a result request, reading any identifying value the caller left out.
 
     A caller that names the operation only gets the terminal revision from the
     operation's current observation, and the contract digest and result schema
     from its current contract. Values the caller supplies are never replaced;
-    the runtime still checks each of them.
+    the runtime still checks each of them. ``observed`` is that observation
+    when the caller has just read it, so it is not read a second time.
     """
     if "operation_id" not in value or all(key in value for key in _RUNTIME_SUPPLIED):
         return parse_model(OperationResultProjectionRequestV1, value)
     request = parse_model(
         OperationObservationRequestV1, {"operation_id": value["operation_id"], "after_cursor": 0, "page_limit": 1}
     )
-    reply = client.operation(
-        OperationObserve(
-            request_id=uuid4(), profile_id=client.profile_id, session_id=client.session_id, observation=request
-        ),
-        deadline=deadline,
+    reply = (
+        observed
+        if observed is not None
+        else client.operation(
+            OperationObserve(
+                request_id=uuid4(), profile_id=client.profile_id, session_id=client.session_id, observation=request
+            ),
+            deadline=deadline,
+        )
     )
     if not isinstance(reply, OperationObserved):
         raise RefusalError(RefusalCode.INVALID_FRAME)

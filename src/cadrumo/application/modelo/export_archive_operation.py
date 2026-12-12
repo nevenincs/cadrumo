@@ -50,6 +50,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -359,6 +360,7 @@ def build_modelo_export_archive_build_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_EXPORT_ARCHIVE_BUILD_OPERATION_DEFINITION_ID,
         request_type=ModeloExportArchiveBuildRequest,
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("calculation_revision_id"),

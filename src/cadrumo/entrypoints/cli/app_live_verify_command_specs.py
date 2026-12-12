@@ -26,6 +26,7 @@ from .app_live_command_spec_support import (
     NO_RESULT_SCHEMA,
     PROFILE_BOUND_NETWORK_CAPTURE_POLICY,
 )
+from .page_options import PAGE_OPTIONS
 
 VERIFY_EXPECTED_OPTION: Final[OptionSpec] = OptionSpec(
     name="expected",
@@ -84,6 +85,7 @@ LIVE_VERIFY_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 flag_value=None,
                 constraint=ParameterConstraint(minimum=None, maximum=None),
             ),
+            *PAGE_OPTIONS,
         ),
         policy=ENCRYPTED_LOCAL_READ_POLICY,
         handler=LazyBinding.available(DeferredTarget(".app_live_verify_commands", "verify_list", __package__)),

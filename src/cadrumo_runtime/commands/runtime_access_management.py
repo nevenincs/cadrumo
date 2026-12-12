@@ -299,7 +299,6 @@ def _review_lines(review: AutomationReviewProjection) -> tuple[str, ...]:
         f"target_grant_id\t{proposal.target_grant_id or ''}",
         f"target_key_id\t{proposal.target_key_id or ''}",
         f"unattended\t{str(proposal.unattended).lower()}",
-        f"allow_os_lock\t{str(proposal.allow_os_lock).lower()}",
         *_scope_lines(proposal.scope),
     )
 

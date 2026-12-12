@@ -20,6 +20,14 @@ class WorkflowRunReader(Protocol):
         """Return recorded runs in the canonical newest-first order."""
         ...
 
+    def page(self, *, before_route_id: int | None, limit: int) -> tuple[tuple[int, WorkflowResult], ...]:
+        """Return at most ``limit`` runs, newest recorded first, after ``before_route_id``, with their route ids."""
+        ...
+
+    def count(self) -> int:
+        """Return how many runs the profile holds."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class WorkflowRunReadPorts:

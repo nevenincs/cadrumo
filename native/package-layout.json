@@ -41,6 +41,7 @@
   "entrypoints": {
     "aeat": "Cadrumo command line",
     "cadrumo-mcp": "Cadrumo MCP server",
+    "cadrumo-mcp-door": "Cadrumo MCP door",
     "cadrumo-runtime": "Cadrumo local runtime",
     "cadrumo-agent-service": "Cadrumo agent service"
   },

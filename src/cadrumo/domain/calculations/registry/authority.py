@@ -960,7 +960,10 @@ class PinnedAuthorityOperation:
         return value
 
     def snapshot_form_layout(self, snapshot: RegistrySnapshot) -> FormLayoutDefinition | None:
-        """Extend the authored layout with the admitted calculation-only evidence input."""
+        """Extend the authored layout with the admitted calculation-only evidence input.
+
+        ``snapshot`` is the :class:`RegistrySnapshot` whose layout is extended.
+        """
         from .schema_form_layouts import FormPlacementDefinition, FormPlacementKind
 
         layout = self.form_layout(snapshot.modelo.id, snapshot.revision.id)

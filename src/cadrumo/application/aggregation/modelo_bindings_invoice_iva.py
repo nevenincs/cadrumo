@@ -345,7 +345,7 @@ def _one_stop_shop_line_observation(
     The supply is not subject to Spanish IVA by the place-of-supply rules (LIVA
     arts. 68 and 70) and is taxed in the Member State of consumption at that
     state's rate (art. 163 octiesdecies), so its base is declared in the
-    one-stop-shop box and the VAT it charges is never a Spanish cuota: the
+    one-stop-shop box and the tax it charges is never a Spanish cuota: the
     observation carries the base alone. A destination rate such as 19 % has no
     Spanish slot, so the line names its tier in ``oss_rate_kind``; without one,
     the slot's own tier stands, and a slot with no tier (the not-subject slot)

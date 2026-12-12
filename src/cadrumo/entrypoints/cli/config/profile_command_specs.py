@@ -48,6 +48,7 @@ from cadrumo_client.contracts.command_ports import (
 
 from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from ....core.transport_locus import TransportLocus, TransportRole, TransportShape
+from ..page_options import PAGE_OPTIONS
 from .lazy_bindings import lazy_handler
 
 if TYPE_CHECKING:
@@ -96,6 +97,7 @@ _HANDLER_MODULES: Final[dict[str, str]] = {
     "_censo_transport": ".censo_commands",
     "_complete_setup_cli": ".profile_setup_commands",
     "_descendiente": ".descendiente",
+    "_profile_creation_finish": ".profile_creation_finish_commands",
     "_google": ".google",
     "_manager_dispatch": ".profile_commands",
     "_plantilla_media": ".plantilla_media",
@@ -1036,6 +1038,7 @@ PROFILE_COMMAND_SPECS = (
             _option("until", ("--until",), TEXT_VALUE, "cli.config.profile.history_until_help"),
             _option("object_id", ("--object-id",), TEXT_VALUE, "cli.config.profile.history_object_id_help"),
             _option("actor", ("--actor",), TEXT_VALUE, "cli.config.profile.history_actor_help"),
+            *PAGE_OPTIONS,
             _LANGUAGE,
         ),
         profile_target_parameter="profile",
@@ -1102,6 +1105,19 @@ PROFILE_COMMAND_SPECS = (
         "ConfigProfileViewResult",
         ENCRYPTED_READ,
         (_argument("name", TEXT_VALUE, "cli.config.profile.show_name_help", required=False), _LANGUAGE),
+        profile_target_parameter="name",
+    ),
+    _leaf(
+        "config_profile_finish_create",
+        "config_profile",
+        "finish-create",
+        "cli.config.profile.finish_create.help",
+        "_profile_creation_finish",
+        "config_profile_finish_create",
+        f"{_CONFIG}.profile_creation_finish_results",
+        "ProfileCreationFinishResult",
+        ENCRYPTED_WRITE,
+        (_argument("name", TEXT_VALUE, "cli.config.profile.finish_create.name_help"), _LANGUAGE),
         profile_target_parameter="name",
     ),
     _leaf(

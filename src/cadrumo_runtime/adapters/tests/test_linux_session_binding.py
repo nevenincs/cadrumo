@@ -137,7 +137,7 @@ class _PidfdLibrary:
 
 
 def _record(session_id: str, *, uid: int = 1000, kind: str = "wayland", state: str = "active") -> SessionRecord:
-    return SessionRecord(session_id, uid, 500_000, "user", kind, state, False, False)
+    return SessionRecord(session_id, uid, 500_000, "user", kind, state, False)
 
 
 class _Inventory:

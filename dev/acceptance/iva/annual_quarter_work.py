@@ -177,7 +177,7 @@ def calculate_and_verify_quarter(
                     "--period",
                     period,
                     "--observed-at",
-                    journey_year.noon_utc(12, 31),
+                    journey_year.first_noon_utc_after_year_end(),
                 ),
                 result_keys=("attachment_id",),
             )

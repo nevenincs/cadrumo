@@ -52,6 +52,64 @@ from ..storage.sql.secure_objects import SecureObjectRepository
 from .revision_guarded_singleton_mutation import mutate_revision_guarded_singleton
 
 
+def decode_enveloped_payload[DocumentT: BaseModel](
+    payload: bytes,
+    *,
+    definition: SecureObjectNamespaceDefinition,
+    model_type: type[DocumentT],
+    object_key: str,
+    validation_context: object | None = None,
+) -> DocumentT:
+    """Return the document of one decrypted payload, refusing an envelope its namespace does not declare.
+
+    The inner envelope's classification and schema version are checked
+    against ``definition`` independently of the outer row's columns, as
+    defence in depth against a row whose embedded metadata has drifted.
+
+    Raises:
+        :class:`~adapters.persistence.storage.errors.ClassificationError`: The
+            inner envelope's classification disagrees with the namespace's.
+        :class:`~adapters.persistence.storage.errors.EnvelopeVersionError`: The
+            inner envelope's schema version is not the namespace's current one.
+    """
+    from ..storage.envelope.contract import Envelope
+    from ..storage.schema_lineage import (
+        inner_envelope_classification_is_expected,
+        inner_envelope_version_is_current,
+    )
+
+    envelope_cls: type[Envelope[DocumentT]] = Envelope[DocumentT].for_payload_type(model_type)
+    envelope = envelope_cls.model_validate_json(payload, context=validation_context)
+    if not inner_envelope_classification_is_expected(envelope.classification, definition.sensitivity):
+        from ..storage.errors import ClassificationError
+
+        raise ClassificationError(
+            f"{definition.namespace}/{object_key} has classification {envelope.classification}; "
+            f"consumer expected {definition.sensitivity}",
+            context={
+                "reason": "classification_mismatch",
+                "expected_classification": definition.sensitivity.value,
+                "actual_classification": envelope.classification.value,
+            },
+        )
+    if not inner_envelope_version_is_current(envelope.schema_version, definition.schema_version):
+        from ..storage.errors import EnvelopeVersionError
+
+        raise EnvelopeVersionError(
+            f"{definition.namespace}/{object_key} is at version {envelope.schema_version}; "
+            f"consumer supports up to {definition.schema_version}",
+            context={
+                "reason": "unsupported_envelope_version",
+                "stored_schema_version": envelope.schema_version,
+                "max_supported_version": definition.schema_version,
+            },
+        )
+    decoded = envelope.payload
+    if not isinstance(decoded, model_type):
+        raise TypeError(f"{definition.namespace}/{object_key} envelope payload has an unexpected type")
+    return decoded
+
+
 class ProfileEnvelopedModelSecurePersistence[DocumentT: BaseModel]:
     """Persist one Envelope-wrapped strict Pydantic document through a governed secure object.
 
@@ -128,42 +186,13 @@ class ProfileEnvelopedModelSecurePersistence[DocumentT: BaseModel]:
         validation_context: Mapping[str, object] | None = None,
     ) -> DocumentT:
         """Validate one loaded encrypted payload against the Envelope contract."""
-        from ..storage.envelope.contract import Envelope
-        from ..storage.schema_lineage import (
-            inner_envelope_classification_is_expected,
-            inner_envelope_version_is_current,
+        return decode_enveloped_payload(
+            payload,
+            definition=self._definition,
+            model_type=self._model_type,
+            object_key=self.object_key,
+            validation_context=validation_context,
         )
-
-        envelope_cls: type[Envelope[DocumentT]] = Envelope[DocumentT].for_payload_type(self._model_type)
-        envelope = envelope_cls.model_validate_json(payload, context=validation_context)
-        if not inner_envelope_classification_is_expected(envelope.classification, self._definition.sensitivity):
-            from ..storage.errors import ClassificationError
-
-            raise ClassificationError(
-                f"{self.namespace}/{self.object_key} has classification {envelope.classification}; "
-                f"consumer expected {self._definition.sensitivity}",
-                context={
-                    "reason": "classification_mismatch",
-                    "expected_classification": self._definition.sensitivity.value,
-                    "actual_classification": envelope.classification.value,
-                },
-            )
-        if not inner_envelope_version_is_current(envelope.schema_version, self._definition.schema_version):
-            from ..storage.errors import EnvelopeVersionError
-
-            raise EnvelopeVersionError(
-                f"{self.namespace}/{self.object_key} is at version {envelope.schema_version}; "
-                f"consumer supports up to {self._definition.schema_version}",
-                context={
-                    "reason": "unsupported_envelope_version",
-                    "stored_schema_version": envelope.schema_version,
-                    "max_supported_version": self._definition.schema_version,
-                },
-            )
-        decoded = envelope.payload
-        if not isinstance(decoded, self._model_type):
-            raise TypeError(f"{self.namespace}/{self.object_key} envelope payload has an unexpected type")
-        return decoded
 
     def load_revisioned(
         self,

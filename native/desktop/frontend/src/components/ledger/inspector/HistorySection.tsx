@@ -2,7 +2,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { facts, listed } from "@/shell/compose";
-import type { LedgerHistoryTypedProjection } from "../../../shell/ledgerMovementCheckContract";
+import type {
+  LedgerHistoryTypedEvent,
+  LedgerHistoryTypedProjection,
+} from "../../../shell/ledgerMovementCheckContract";
 import type { LedgerTrackProjection } from "../../../shell/ledgerMovementCheckContract";
 import type { StagedRowChanges } from "../../../shell/ledgerStage";
 import { useStrings } from "../../../shell/strings";
@@ -18,6 +21,7 @@ import {
   seals,
 } from "./inspectorWords";
 import type { InspectorRead } from "./useInspectorReads";
+import type { LedgerPages } from "../useLedgerPages";
 import { formatAmount } from "../../../shared/numbers";
 import { formatTime } from "../../../shared/dateFormats";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
@@ -39,7 +43,8 @@ export function HistorySection({
 }: {
   row: LedgerTransactionReviewProjection;
   changes: StagedRowChanges | undefined;
-  history: InspectorRead<LedgerHistoryTypedProjection> | null;
+  /** The movement's events, newest first, a page at a time. */
+  history: LedgerPages<LedgerHistoryTypedEvent, LedgerHistoryTypedProjection>;
   track: InspectorRead<LedgerTrackProjection> | null;
   /** The window's movements, by id, for the split's other parts. */
   rows: ReadonlyMap<string, LedgerTransactionReviewProjection>;
@@ -50,7 +55,7 @@ export function HistorySection({
   const t = useStrings();
   const id = row.transaction.transaction_id;
   const pending = Object.keys(changes ?? {}) as (keyof StagedRowChanges)[];
-  const read = history?.kind === "ready" ? history.result : null;
+  const read = history.page;
   const lineage = new Set(
     (track?.kind === "ready" ? track.result.tracking.edit_lineage : []).map(
       (entry) => entry.previous_transaction_id,
@@ -80,21 +85,21 @@ export function HistorySection({
             </span>
           </li>
         )}
-        {history?.kind === "reading" ? (
+        {history.items === null && history.reading ? (
           <li className="text-sm text-muted-foreground">
             <span role="status">{t("desktop.ledger.loading")}</span>
           </li>
-        ) : history === null || history.kind === "failed" ? (
-          // Null: the movement has no id the ledger can be asked about.
+        ) : history.items === null ? (
+          // Unread: it failed, or the movement has no id the ledger can be asked about.
           <li className="text-sm">
             <span role="alert">{t("desktop.ledger.inspector.unread")}</span>
           </li>
-        ) : history.result.events.length === 0 ? (
+        ) : history.items.length === 0 ? (
           <li className="text-sm text-muted-foreground">
             {t("desktop.ledger.inspector.history.none")}
           </li>
         ) : (
-          [...history.result.events].reverse().map((event) => {
+          history.items.map((event) => {
             const reason =
               event.details.reason ?? event.details.operator_reason;
             const detail = [
@@ -134,6 +139,22 @@ export function HistorySection({
           })
         )}
       </ul>
+      {history.items !== null && history.failure !== null && (
+        <p className="text-sm" role="alert">
+          {t("desktop.ledger.inspector.unread")}
+        </p>
+      )}
+      {history.more !== null && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ledger-history-more justify-self-start"
+          disabled={history.reading}
+          onClick={history.more}
+        >
+          {t("desktop.ledger.inspector.history.more")}
+        </Button>
+      )}
 
       {relatives.length > 0 && (
         <div className="grid gap-1">

@@ -14,11 +14,12 @@ from cadrumo.core.logging import get_logger
 from ..contracts.access_management import SessionInventoryTransfer
 from ..contracts.contracts import ByteChannel, RefusalCode, RefusalError, ServerHello
 from ..contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY, remaining_budget
-from ..contracts.operation_access import OperationSecret, OperationSecretInput
+from ..contracts.operation_access import OperationContractsTransfer, OperationSecret, OperationSecretInput
 from ..contracts.profile_access import AccessRefusal, ProfileStatusTransfer, Reply, SecretReady
 from ..contracts.session_events import CONNECTION_EVENT_TYPES, ConnectionEvent, LifecycleNotice
 from .frame_io import (
     SecretBearingRequest,
+    read_operation_contracts,
     read_profile_status,
     read_reply_or_event,
     read_session_inventory,
@@ -264,6 +265,8 @@ class VerifiedTransport:
             result = Reply(read_profile_status(self._channel, result.root, deadline=deadline))
         elif isinstance(result.root, SessionInventoryTransfer):
             result = Reply(read_session_inventory(self._channel, result.root, deadline=deadline))
+        elif isinstance(result.root, OperationContractsTransfer):
+            result = Reply(read_operation_contracts(self._channel, result.root, deadline=deadline))
         return result
 
     def _request_reply[ReplyT](

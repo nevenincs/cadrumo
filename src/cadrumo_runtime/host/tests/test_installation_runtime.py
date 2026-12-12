@@ -16,7 +16,6 @@ from pydantic import SecretBytes
 
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import PROFILE_INPUT, administration_subject
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
-from cadrumo.application.user_profile.access_contracts import OsLockState
 from cadrumo.application.user_profile.custody_ports import (
     load_profile_custody_recovery_material,
     unlock_profile_custody_recovery,
@@ -147,18 +146,18 @@ def test_acts_settle_over_the_native_transport_and_a_large_reply_arrives_whole(
     assert isinstance(again, StorageCheckReply)
 
 
-def test_a_locked_login_is_refused_over_the_native_transport_until_it_is_unlocked(tmp_path: Path) -> None:
-    login = InstallationLogin(owner=owner_id(), lock_state=OsLockState.LOCKED)
+def test_each_act_reobserves_the_login_over_the_native_transport(tmp_path: Path) -> None:
+    login = InstallationLogin(owner=owner_id(), active=False)
     request = StorageCheckRequest(request_id=uuid4(), frontend=OperationFrontendProjection.TUI)
 
     with _running_runtime(tmp_path, login) as (endpoint, _root), _client(endpoint) as client:
-        with pytest.raises(FrontendRefusedError) as locked:
+        with pytest.raises(FrontendRefusedError) as ended:
             client.perform(request, StorageCheckReply)
-        login.lock_state = OsLockState.UNLOCKED
-        unlocked = client.perform(request.model_copy(update={"request_id": uuid4()}), StorageCheckReply)
+        login.active = True
+        active = client.perform(request.model_copy(update={"request_id": uuid4()}), StorageCheckReply)
 
-    assert locked.value.reason == "needs_user"
-    assert isinstance(unlocked, StorageCheckReply)
+    assert ended.value.reason == "needs_user"
+    assert isinstance(active, StorageCheckReply)
 
 
 def test_every_frontend_gets_the_same_answer_from_the_running_runtime(tmp_path: Path) -> None:

@@ -61,7 +61,7 @@ def test_test_program_target_dir_is_not_a_cargo_override(tmp_path: Path) -> None
 def test_quality_commands_use_owned_cargo_paths(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, arguments: list[str]
 ) -> None:
-    native = tmp_path / "cargo/native"
+    native = tmp_path / "cargo/native/components"
     (tmp_path / "build-paths.json").write_text(
         json.dumps({"paths": {"generated": "generated", "cargo": "cargo/native", "desktop_cargo": "cargo/desktop"}}),
         encoding="utf-8",
@@ -101,7 +101,7 @@ def test_toolchain_change_rebuilds_real_crate_and_preserves_desktop_sibling(
     assert cargo is not None
     build = tmp_path / "build"
     (build / "generated").mkdir(parents=True)
-    native = build / "cargo/native"
+    native = build / "cargo/native/components"
     desktop = build / "cargo/desktop"
     desktop.mkdir(parents=True)
     sentinel = desktop / "retain"
@@ -153,6 +153,62 @@ def test_toolchain_change_rebuilds_real_crate_and_preserves_desktop_sibling(
     assert sentinel.read_bytes() == b"desktop bytes"
 
 
+def test_toolchain_change_cleans_a_target_built_after_its_sibling_and_keeps_the_sibling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cargo = shutil.which("cargo")
+    assert cargo is not None
+    build = tmp_path / "build"
+    (build / "generated").mkdir(parents=True)
+    native = build / "cargo/native"
+    (build / "build-paths.json").write_text(
+        json.dumps({"paths": {"generated": "generated", "cargo": "cargo/native", "desktop_cargo": "cargo/desktop"}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CARGO_TARGET_DIR", str(native / "components"))
+    crate = tmp_path / "crate"
+    (crate / "src").mkdir(parents=True)
+    (crate / "Cargo.toml").write_text(
+        '[package]\nname="sibling-fixture"\nversion="0.0.0"\nedition="2024"\n', encoding="utf-8"
+    )
+    (crate / "src/main.rs").write_text("fn main() {}\n", encoding="utf-8")
+    wrapper = tmp_path / "linker-wrapper"
+    wrapper.write_bytes(b"reviewed wrapper bytes")
+    command = [cargo, "build", "--offline", "--manifest-path", str(crate / "Cargo.toml")]
+    # A sibling target directory built first creates the shared parent, which Cargo never tags.
+    sibling = run_configured_command(build, _toolchain(wrapper), [*command, "--target-dir", str(native / "tests")])
+    assert sibling.returncode == 0, sibling.stdout + sibling.stderr
+    sibling_outputs = sorted(path for path in (native / "tests").rglob("*") if path.is_file())
+    result = run_configured_command(build, _toolchain(wrapper), command)
+    assert result.returncode == 0, result.stdout + result.stderr
+    wrapper.write_bytes(b"changed reviewed wrapper bytes")
+    result = run_configured_command(build, _toolchain(wrapper), command)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sorted(path for path in (native / "tests").rglob("*") if path.is_file()) == sibling_outputs
+
+
+def test_a_target_directory_inside_another_is_refused_before_launch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    native = tmp_path / "cargo/native"
+    (tmp_path / "build-paths.json").write_text(
+        json.dumps({"paths": {"generated": "generated", "cargo": "cargo/native", "desktop_cargo": "cargo/desktop"}}),
+        encoding="utf-8",
+    )
+
+    def unexpected_command(*args: object, **kwargs: object) -> Any:
+        raise AssertionError("A nested target directory must be refused before any Cargo command")
+
+    monkeypatch.setattr(cargo_command, "run_command", unexpected_command)
+    for exported, override in ((native, None), (native / "components", native / "components/tests")):
+        monkeypatch.setenv("CARGO_TARGET_DIR", str(exported))
+        argv = [str(tmp_path / "cargo.exe"), "build"]
+        if override is not None:
+            argv += ["--target-dir", str(override)]
+        with pytest.raises(ValueError, match="target directory"):
+            run_configured_command(tmp_path, {}, argv)
+
+
 def test_overlapping_previous_native_cargo_root_is_refused_before_clean(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -181,7 +237,7 @@ def test_failed_cargo_action_keeps_identity_unpublished_and_retry_rebuilds(
 ) -> None:
     generated = tmp_path / "generated"
     generated.mkdir()
-    native = tmp_path / "cargo/native"
+    native = tmp_path / "cargo/native/components"
     (tmp_path / "build-paths.json").write_text(
         json.dumps(
             {
@@ -250,7 +306,7 @@ def test_configured_clippy_ignores_conflicting_ambient_subcommands(
     shutil.copyfile(executable, poison / f"clippy-driver{suffix}")
     (poison / f"clippy-driver{suffix}").chmod(executable.stat().st_mode)
 
-    native = tmp_path / "cargo/native"
+    native = tmp_path / "cargo/native/components"
     (tmp_path / "build-paths.json").write_text(
         json.dumps({"paths": {"generated": "generated", "cargo": "cargo/native", "desktop_cargo": "cargo/desktop"}}),
         encoding="utf-8",

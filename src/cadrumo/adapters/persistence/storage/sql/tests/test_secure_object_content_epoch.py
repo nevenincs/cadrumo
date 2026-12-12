@@ -51,9 +51,8 @@ def test_an_insert_a_rewrite_and_a_deletion_in_any_namespace_each_move_the_epoch
         assert repo.delete(_OTHER_NAMESPACE, "beta")
         deleted = repo.content_epoch()
 
-        epochs = [empty, inserted, rewritten, elsewhere]
-        assert len(set(epochs)) == len(epochs)
-        assert deleted == rewritten, "removing the only row added since restores the store it was"
+        epochs = [empty, inserted, rewritten, elsewhere, deleted]
+        assert len(set(epochs)) == len(epochs), "the epoch counts changes, so a deletion never returns an earlier one"
 
 
 def test_a_write_to_an_excluded_namespace_leaves_the_epoch_and_any_other_moves_it(tmp_path: Path) -> None:

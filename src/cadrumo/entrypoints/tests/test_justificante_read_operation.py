@@ -101,6 +101,23 @@ class _SnapshotPersistence:
     def list_snapshots(self) -> tuple[object, ...]:
         return tuple(self.snapshots)
 
+    def _active(self) -> list[tuple[int, object]]:
+        return [
+            (route_id, snapshot)
+            for route_id, snapshot in enumerate(self.snapshots, start=1)
+            if not isinstance(snapshot, JustificanteCaptureSnapshot) or snapshot.state is SnapshotLifecycleState.ACTIVE
+        ]
+
+    def page_active(self, *, before_route_id: int | None, limit: int) -> tuple[tuple[int, object], ...]:
+        return tuple(
+            (route_id, snapshot)
+            for route_id, snapshot in reversed(self._active())
+            if before_route_id is None or route_id < before_route_id
+        )[:limit]
+
+    def active_count(self) -> int:
+        return len(self._active())
+
     def resolve(self, snapshot_id: str) -> object:
         matches = tuple(
             snapshot
@@ -344,8 +361,8 @@ def test_registered_justificante_reads_project_only_existing_cli_fields(tmp_path
 
     listed = listed_result.projection
     assert isinstance(listed, JustificanteListPublicResultV1)
-    assert (listed.bucket_id, listed.count) == (profile.bucket_id, 1)
-    assert (listed.rows[0].snapshot_id, listed.rows[0].period, listed.rows[0].state) == (
+    assert (listed.bucket_id, listed.total, listed.next_cursor) == (profile.bucket_id, 1, None)
+    assert (listed.items[0].snapshot_id, listed.items[0].period, listed.items[0].state) == (
         _SNAPSHOT_ID,
         "1T",
         SnapshotLifecycleState.ACTIVE.value,

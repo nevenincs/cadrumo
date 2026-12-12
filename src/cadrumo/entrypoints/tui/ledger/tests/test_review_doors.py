@@ -16,6 +16,7 @@ from textual.containers import VerticalScroll
 from textual.pilot import Pilot
 from textual.widgets import Button, DataTable
 
+from cadrumo.application.operations.page_contract import PAGE_LIMIT_MAX
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from .....application.ledger.evidence_followup_contracts import LedgerEvidenceReviewListRequest
@@ -240,7 +241,7 @@ async def test_the_evidence_area_lists_the_drafts_the_review_list_operation_answ
         async with ScreenHostApp[None](screen).run_test(size=(120, 50)) as pilot:
             await settle(pilot)
             assert _keys(screen, "ledger-evidence-review-queue") == [f"{1:016x}", f"{2:016x}"]
-            assert door.requests == [LedgerEvidenceReviewListRequest(profile_id=door.profile_id)]
+            assert door.requests == [LedgerEvidenceReviewListRequest(profile_id=door.profile_id, limit=PAGE_LIMIT_MAX)]
             table = cast("DataTable[str]", screen.query_one("#ledger-evidence-review-queue", DataTable))
             assert [str(cell) for cell in table.get_row(f"{2:016x}")] == ["000000000000", "2026-03-14", "2", "1"]
             table.focus()
@@ -344,7 +345,10 @@ async def test_a_thousand_drafts_render_one_page_and_page_forward_and_back() -> 
             await _page(pilot, "ledger-evidence-review-queue-previous")
             assert _keys(screen, "ledger-evidence-review-queue") == references[:_EVIDENCE_PAGE]
             assert screen.query_one("#ledger-evidence-review-queue-previous", Button).disabled
-    assert len(door.requests) == 1
+    assert [(request.limit, request.cursor is None) for request in door.requests] == [
+        (PAGE_LIMIT_MAX, True),
+        (PAGE_LIMIT_MAX, False),
+    ]
 
 
 def test_the_evidence_area_opens_on_the_drafts_door_alone() -> None:

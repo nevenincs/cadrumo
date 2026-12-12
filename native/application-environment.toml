@@ -267,16 +267,22 @@ cleared_names = ["VIRTUAL_ENV", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "__PYVENV_L
 namespace_prefix = "CADRUMO_"
 
 # ---------------------------------------------------------------------------
-# The native interpreter host's reserved exit statuses. The host exits with
-# launch_profile_refused after writing one refusal line, before Python starts.
+# The native interpreter host's reserved exit statuses. Before Python starts, the
+# host exits with launch_profile_refused after writing one refusal line naming
+# one of refusals, and with installation_unavailable after writing one naming one
+# of installation_refusals: the installed package cannot run this image, so the
+# same launch refuses again until Cadrumo is reinstalled. 120 is CPython's own
+# flush failure, so no host refusal uses it.
 # ---------------------------------------------------------------------------
 
 [native_host]
 owner = "native_host"
-first = 120
+first = 119
 last = 125
 launch_profile_refused = 125
 refusals = ["launch_value_missing", "launch_value_malformed", "invocation_undeclared"]
+installation_unavailable = 119
+installation_refusals = ["installation_damaged", "package_unavailable", "runtime_incompatible"]
 
 # ---------------------------------------------------------------------------
 # Locations of package components under the storage root, and the defaults the
@@ -313,6 +319,11 @@ local_ai_address = "127.0.0.1:23743"
 # The packaged llama-server's own loopback address, beside the Ollama server's, under
 # the same rules, so either engine's server can run while the other's port stays free.
 llama_server_address = "127.0.0.1:23744"
+# The network MCP door's port until the person chooses another, under the same rules
+# and beside the local AI servers' ports. The door listens on it only while its switch
+# is on; the runtime's switch record states the same value and a package-side test
+# keeps them equal.
+mcp_door_port = 23745
 
 # ---------------------------------------------------------------------------
 # The storage root: its one variable, the per-platform per-user default under the
@@ -445,6 +456,16 @@ base_groups = ["system", "session", "terminal", "display", "network"]
 pins = true
 operator = ["presentation", "remote", "package"]
 slots = [{ name = "CADRUMO_PROFILE_ROOT", required = false }]
+path = "package"
+
+# The network MCP door the desktop application starts and holds. It reaches the
+# runtime only; it starts no program and serves no terminal.
+[profiles.cadrumo-mcp-door]
+image = "cadrumo-mcp-door"
+base = "groups"
+base_groups = ["system", "session", "network"]
+pins = true
+operator = ["presentation", "package"]
 path = "package"
 
 [profiles.cadrumo-runtime]

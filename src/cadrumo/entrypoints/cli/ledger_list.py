@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ...application.ledger.id_resolution import compute_display_id_width
-from ...application.ledger.list_operation import LedgerListProjection as LedgerListSnapshot
 from ...application.ledger.transaction_projection import LedgerTransactionReviewProjection
 from ...core.i18n.render import tr
 from ...core.terminal_encoding import encode_terminal_field
 from .ledger_results import LedgerListRowPayload
+from .page_options import page_more_line
 
 
 @dataclass(frozen=True)
@@ -19,46 +20,32 @@ class LedgerListProjection:
     bucket_id: str
     rows: list[LedgerListRowPayload]
     total: int
-    shown: int
-    offset: int
-    limit: int | None
-    truncated: bool
+    next_cursor: str | None
     lines: list[str]
 
 
-def project_ledger_list(page: LedgerListSnapshot) -> LedgerListProjection:
-    """Render the admitted immutable page without opening profile custody."""
-    bucket_id = str(page.profile_id)
-    results = page.rows
-    total = page.total
-    truncated = page.truncated
-    offset = page.offset
-    limit = page.limit
+def project_ledger_list(
+    results: Sequence[LedgerTransactionReviewProjection],
+    *,
+    bucket_id: str,
+    total: int,
+    by_group: bool,
+    next_cursor: str | None,
+) -> LedgerListProjection:
+    """Render the admitted rows read, and the line naming the cursor of the rows after them, without opening custody.
+
+    ``total`` is how many rows the selection holds, of which ``results`` are
+    the ones read.
+    """
     rows, lines = _ledger_list_rows_and_lines(
-        results=results,
+        results=tuple(results),
         all_transaction_ids=tuple(result.transaction.transaction_id for result in results),
-        by_group=page.by_group,
+        by_group=by_group,
     )
-    if truncated:
-        lines.append(
-            tr(
-                "cli.ledger.list.footer_truncated",
-                start=offset + 1 if rows else offset,
-                end=offset + len(rows),
-                total=total,
-                offset=offset,
-            ),
-        )
-    return LedgerListProjection(
-        bucket_id=bucket_id,
-        rows=rows,
-        total=total,
-        shown=len(rows),
-        offset=offset,
-        limit=limit,
-        truncated=truncated,
-        lines=lines,
-    )
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
+    return LedgerListProjection(bucket_id=bucket_id, rows=rows, total=total, next_cursor=next_cursor, lines=lines)
 
 
 def _ledger_list_rows_and_lines(

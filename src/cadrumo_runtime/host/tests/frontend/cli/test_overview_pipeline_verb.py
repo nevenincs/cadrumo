@@ -17,7 +17,6 @@ cross-domain pipeline-health dashboard's operator contract from #238:
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -134,8 +133,6 @@ def _create_calculated_130_unit() -> tuple[str, Result]:
 
 
 @pytest.mark.usefixtures("_native_backend")
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_pipeline_fresh_profile_reports_not_ready_with_empty_modelos() -> None:
     """A brand-new profile with no ledger data and no work units for the
     period: zero ledger rows, an empty modelo list, and an honest
@@ -159,8 +156,6 @@ def test_pipeline_fresh_profile_reports_not_ready_with_empty_modelos() -> None:
 
 
 @pytest.mark.usefixtures("_native_backend")
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_pipeline_surfaces_unclassified_ledger_pending_count() -> None:
     """A manually-added transaction with no classification shows up as a
     pending-review row in the ledger section and keeps the period unready."""
@@ -187,8 +182,6 @@ def test_pipeline_surfaces_unclassified_ledger_pending_count() -> None:
 
 
 @pytest.mark.usefixtures("_native_backend")
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_pipeline_shows_filed_modelo_readiness_row_and_reports_ready() -> None:
     """A Modelo 130 work unit driven through calculate/verify/file for the
     period reports a ``filed`` readiness row with zero outstanding
@@ -237,8 +230,6 @@ def test_pipeline_shows_filed_modelo_readiness_row_and_reports_ready() -> None:
 
 
 @pytest.mark.usefixtures("_native_backend")
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_pipeline_calculated_but_unverified_unit_is_not_ready() -> None:
     """A modelo whose current revision is calculated but not yet verified
     reports the ``calculated`` state and keeps the pipeline unready."""
@@ -286,8 +277,6 @@ def test_pipeline_calculated_but_unverified_unit_is_not_ready() -> None:
 
 
 @pytest.mark.usefixtures("_native_backend")
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_pipeline_distinguishes_persisted_incomplete_from_never_verified() -> None:
     """The latest persisted completeness outcome, not findings or revision state,
     decides readiness.
@@ -371,8 +360,6 @@ def test_pipeline_distinguishes_persisted_incomplete_from_never_verified() -> No
 
 
 @pytest.mark.usefixtures("_native_backend")
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_pipeline_is_read_only_and_safe_to_run_repeatedly() -> None:
     """Running the report twice in a row must be a pure read: the second
     invocation reports identical state, proving no mutation occurred."""

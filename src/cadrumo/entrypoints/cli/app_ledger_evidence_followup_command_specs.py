@@ -17,6 +17,7 @@ from cadrumo_client.commands.spec import CommandSpec, InvocationSpec
 from cadrumo_client.contracts.command_ports import CommandNodeKind
 
 from .app_ledger_command_spec_policies import POLICY_5
+from .page_options import PAGE_OPTIONS
 
 LEDGER_EVIDENCE_FOLLOWUP_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
@@ -27,7 +28,27 @@ LEDGER_EVIDENCE_FOLLOWUP_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         help_key=TranslationKey("cli.app.ledger.evidence.consent.list_help"),
         short_help_key=None,
         invocation=InvocationSpec(invoke_without_command=False, no_args_is_help=False, context_parameter="ctx"),
-        parameters=(),
+        parameters=(
+            OptionSpec(
+                name="part",
+                declarations=("--part",),
+                value=ValueContract(
+                    DeferredTarget("...application.ledger.consent_history_part", "ConsentHistoryPart", __package__)
+                ),
+                default=ParameterDefault.value("dispatches"),
+                help_key=TranslationKey("cli.app.ledger.evidence.consent.part_help"),
+                metavar=None,
+                is_flag=False,
+                flag_value=None,
+                multiple=False,
+                count=False,
+                eager=False,
+                constraint=ParameterConstraint(),
+                show_default=True,
+                hidden=False,
+            ),
+            *PAGE_OPTIONS,
+        ),
         policy=POLICY_5,
         handler=LazyBinding.available(DeferredTarget(".ledger_evidence_consent_commands", "consent_list", __package__)),
         result_schema=ResultSchemaSpec(
@@ -111,6 +132,7 @@ LEDGER_EVIDENCE_FOLLOWUP_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 show_default=True,
                 hidden=False,
             ),
+            *PAGE_OPTIONS,
         ),
         policy=POLICY_5,
         handler=LazyBinding.available(DeferredTarget(".ledger_evidence_review_commands", "review_list", __package__)),

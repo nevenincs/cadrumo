@@ -29,6 +29,8 @@ from ...core.hex import is_hex16, is_hex64
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.invoices.payload_normalisation import canonical_invoice_number
 
+_STREAM_INPUT_REFUSAL_LOCALE_KEY = "cli.app.ledger.evidence.stream_input_refused"
+
 
 def run_ledger_evidence_add(
     ctx: typer.Context,
@@ -107,7 +109,7 @@ def run_ledger_evidence_add_stream(
         request_version=1,
         result_version=1,
         timeout=120,
-        secret=lambda: read_protected_document_stdin(refusal_message="cli.app.ledger.evidence.stream_input_refused"),
+        secret=lambda: read_protected_document_stdin(refusal_message=_STREAM_INPUT_REFUSAL_LOCALE_KEY),
     )
     return _require_evidence_add_completion(completed, request)
 

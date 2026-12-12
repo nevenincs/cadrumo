@@ -87,12 +87,9 @@
         ],
         "result": {
           "bucket_id": "<bucket-id>",
-          "limit": null,
-          "offset": 0,
-          "rows": [],
-          "shown": 0,
-          "total": 0,
-          "truncated": false
+          "items": [],
+          "next_cursor": null,
+          "total": 0
         },
         "schema_version": "2",
         "status": "warning"

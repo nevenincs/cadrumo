@@ -6,7 +6,6 @@ import base64
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from ....adapters.persistence.storage.custody.capsule import publish_profile_custody_capsule
 from ....adapters.persistence.storage.custody.capsule_records import ProfileCustodyCapsuleLabel
 from ....adapters.persistence.storage.custody.records import (
     ProfileCustodyEnvelope,
@@ -14,6 +13,7 @@ from ....adapters.persistence.storage.custody.records import (
     ProfileCustodyWrappedDek,
 )
 from ....adapters.persistence.storage.custody.sentinel import create_profile_custody_sentinel
+from ....adapters.persistence.storage.custody.tests.committed_capsule import publish_committed_profile_custody_capsule
 from ....core.config import Settings
 from ....core.profile_publication import ProfilePublicationKind
 
@@ -41,7 +41,7 @@ def publish_labelled_profile(root: Path, profile_id: UUID, label: str) -> None:
             tag_b64=base64.b64encode(b"t" * 16).decode("ascii"),
         ),
     )
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=profile_id,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,

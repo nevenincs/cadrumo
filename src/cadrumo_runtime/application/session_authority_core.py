@@ -21,6 +21,7 @@ from cadrumo.application.user_profile.access_contracts import (
     ApiKeyRecord,
     AutomationGrant,
     ProfileAccessBinding,
+    is_key_admitted,
 )
 from cadrumo.application.user_profile.automation_custody_port import AutomationCustodyPort, AutomationCustodySnapshot
 from cadrumo.application.user_profile.automation_enrollment import AutomationKeyIssuer
@@ -40,6 +41,24 @@ from .session_authority_contracts import SessionAuthorityFacts, SessionAuthority
 from .session_login_observation import observable_login_ids, unavailable_observation_reason, uncertain_login_denial
 
 _log = get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class KeySessionRefusal:
+    """Why a key-admitted session is refused now, and whether that ends it.
+
+    A refusal that ends the session is one of its lasting conditions failing:
+    the door, the switch, the key or its custody. A key store that cannot be
+    read, an untrusted clock or a request presented with a secret that does
+    not match refuses the use and leaves the session standing.
+    """
+
+    code: AccessDenialCode
+    retires: bool
+
+
+type KeySessionCheck = Callable[[AccessSession, SessionAuthorityFacts], KeySessionRefusal | None]
+"""Evaluate a key-admitted session's door, switch, key and secret conditions; ``None`` when they hold."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +102,7 @@ class SessionAuthorityCore:
         suspended: Callable[[tuple[AccessSession, ...]], None] | None = None,
         rebound: Callable[[tuple[AccessSession, ...]], None] | None = None,
         recovery: CustodyRecoveryPolicy | None = None,
+        key_session: KeySessionCheck | None = None,
     ) -> None:
         """Bind trusted collaborators; construction grants no session authority.
 
@@ -90,6 +110,8 @@ class SessionAuthorityCore:
         lease at once. With it the loss suspends them for the recovery window
         under a fresh owner; ``suspended`` hears which leases wait and
         ``rebound`` which returned to custody after a fresh proof.
+        ``key_session`` evaluates a key-admitted session's own conditions;
+        without it every key-admitted session is refused.
         """
         self.binding = binding
         self.runtime_boot_id = runtime_boot_id
@@ -102,6 +124,8 @@ class SessionAuthorityCore:
         self._recovery_deadline: float | None = None
         self._last_worker_loss: float | None = None
         self._pending_retirements: set[UUID] = set()
+        # Rises each time a published lease ends, so a watcher can order an evaluation against a retirement.
+        self.retirement_sequence = 0
         self._last_observation: tuple[UtcInstant, float] | None = None
         self._closed = False
         self._human_admission_generation = 0
@@ -112,6 +136,7 @@ class SessionAuthorityCore:
         self._suspended_notice = suspended
         self._rebound_notice = rebound
         self._recovery = CustodyRecoveryPolicy() if recovery is None else recovery
+        self._key_session = key_session
 
     @contextmanager
     def _admission(self) -> Generator[None]:
@@ -297,6 +322,16 @@ class SessionAuthorityCore:
         grant: AutomationGrant | None,
         key: ApiKeyRecord | None,
     ) -> AccessDecision:
+        if is_key_admitted(session):
+            refusal = (
+                KeySessionRefusal(AccessDenialCode.DOOR_UNAVAILABLE, retires=True)
+                if self._key_session is None
+                else self._key_session(session, facts)
+            )
+            if refusal is not None:
+                if refusal.retires and session.session_id in self._sessions:
+                    self._retire({session.session_id}, reason=refusal.code)
+                return AccessDenied(code=refusal.code)
         decision = evaluate_session_authority(
             session=session,
             ancestors=self._ancestors(session),
@@ -401,6 +436,8 @@ class SessionAuthorityCore:
             for identity in retired
             if (lease := self._sessions.pop(identity, None) or self._suspended.pop(identity, None)) is not None
         )
+        if published:
+            self.retirement_sequence += 1
         if not self._suspended:
             self._recovery_deadline = None
         self._pending_retirements.update(retired)

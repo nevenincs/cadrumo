@@ -31,6 +31,7 @@ from ..operations.capabilities import (
 )
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.projection_disclosure import profile_and_tax_value_projection_disclosures
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -141,6 +142,7 @@ def build_google_configuration_definitions(
         stored_record_read = definition_id in GOOGLE_STORED_RECORD_READ_DEFINITION_IDS
         definitions.append(
             OperationDefinition(
+                person_act=OperationPersonAct.NONE,
                 definition_id=definition_id,
                 request_type=request_type,
                 subject_reference=OperationSubjectReferenceV1.profile(),

@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import LoginEligibility
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import RefusalError
 
@@ -46,6 +46,6 @@ def test_real_native_logon_is_accepted_without_requiring_a_desktop() -> None:
 def test_unknown_native_logon_never_becomes_an_eligible_session() -> None:
     missing = WindowsLoginBinding("S-1-0-0", 0x7FFFFFFFFFFFFFFF, 0x7FFFFFFF, 1)
     observed = observe_windows_login(missing, credential_facilities=Availability.AVAILABLE)
-    assert not observed.active and observed.lock_state is OsLockState.UNKNOWN
+    assert not observed.active
     assert observed.unattended is LoginEligibility.UNKNOWN
     assert observed.credential_facilities is Availability.UNAVAILABLE

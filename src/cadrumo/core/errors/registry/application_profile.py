@@ -408,6 +408,26 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.api_key_store_port.ApiKeyStoreError",
+        ErrorCode(
+            code="REFUSED_API_KEY_STORE",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_storage_profile_custody",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.user_profile.door_switch_administration.DoorSwitchError",
+        ErrorCode(
+            code="REFUSED_DOOR_SWITCH",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_door_switch",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.access_errors.ProfileAccessRefusedError",
         ErrorCode(
             code="REFUSED_PROFILE_ACCESS",
@@ -543,6 +563,26 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.custody_service.ProfileCreationSelectionChangedError",
+        ErrorCode(
+            code="REFUSED_PROFILE_CREATION_SELECTION_CHANGED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_creation_selection_changed",
+            retryable=True,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.user_profile.custody_service.ProfileCreationNotUnresolvedError",
+        ErrorCode(
+            code="REFUSED_PROFILE_CREATION_NOT_UNRESOLVED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_creation_not_unresolved",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.custody_transactions.ProfileCustodyTransactionRefusalError",
         ErrorCode(
             code="REFUSED_PROFILE_CUSTODY_TRANSACTION",
@@ -653,6 +693,20 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.custody_crypto_contracts.ProfileCustodyPublicationUnconfirmedError",
+        ErrorCode(
+            code="FAIL_PROFILE_CUSTODY_PUBLICATION_UNCONFIRMED",
+            category=ErrorCategory.FAIL,
+            message_key="errors.fail.fail_profile_custody_publication_unconfirmed",
+            # Not retryable: the capsule is already published, so repeating the
+            # creation meets its own label. Custody records the state on the
+            # create journal and receipt instead of failing; opening the
+            # profile repeats the fence and clears it.
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.custody_crypto_contracts.ProfileCustodyConcurrentChangeError",
         ErrorCode(
             code="LOCKED_PROFILE_CUSTODY_PORT_CAPSULE_GENERATION",
@@ -673,11 +727,33 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.stale_revision.ProfileStaleRevisionError",
+        ErrorCode(
+            code="REFUSED_PROFILE_STALE_REVISION",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_stale_revision",
+            # The same request repeats the same stale revision; only a re-read and a new request succeed.
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.capsule_record.ProfileRecordIntegrityError",
         ErrorCode(
             code="INTEGRITY_PROFILE_RECORD",
             category=ErrorCategory.INTEGRITY,
             message_key="errors.integrity.integrity_storage_profile_custody_record",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.user_profile.cotejo_apply.CotejoRevisionNotAdvancedError",
+        ErrorCode(
+            code="INTEGRITY_PROFILE_COTEJO_REVISION_NOT_ADVANCED",
+            category=ErrorCategory.INTEGRITY,
+            message_key="errors.integrity.integrity_profile_cotejo_revision_not_advanced",
+            # The write already landed; repeating it could apply the same change twice.
             retryable=False,
             runbook_id=None,
         ),

@@ -64,6 +64,13 @@ const REFUSALS: Record<string, { key: string; tone: Tone; icon: IconName }> = {
     tone: "warning",
     icon: "alert",
   },
+  // The installed package cannot start the product's programs: only a reinstall
+  // repairs it, so trying again would meet the same refusal.
+  INSTALLATION_DAMAGED: {
+    key: "desktop.signin.refused.installation_damaged",
+    tone: "danger",
+    icon: "alert",
+  },
   CREDENTIAL_REJECTED: {
     key: "desktop.signin.refused.invalid",
     tone: "danger",

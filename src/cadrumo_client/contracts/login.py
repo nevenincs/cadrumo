@@ -16,8 +16,13 @@ class LoginEvidence(Protocol):
         """Identify one non-reused native login incarnation."""
         ...
 
+    @property
+    def logout_pushed(self) -> bool:
+        """Say whether the OS reports this login's logout through its session-change notifications."""
+        ...
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
-        """Reobserve native lifetime and lock state independently of store readiness."""
+        """Reobserve native lifetime independently of store readiness."""
         ...
 
 

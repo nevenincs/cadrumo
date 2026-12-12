@@ -37,7 +37,11 @@ from .....application.storage.calc_sheets.records import (
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.period import Period
 from .....domain.calculations.registry.ids import LegalRefId
-from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_covering
+from .....domain.calculations.registry.tests.authored_editions import (
+    filing_year_envelope,
+    revision_covering,
+    revision_serving_period,
+)
 from ..calc_sheets_apply import (
     build_structural_cleanup_requests,
     developer_metadata_pairs,
@@ -304,7 +308,7 @@ def test_structural_cleanup_deletes_only_adapter_managed_metadata_and_protected_
     plan = SheetExportPlan(
         metadata=SheetExportMetadata(
             modelo_id="130",
-            revision_id=revision_covering("130", _YEAR).id,
+            revision_id=revision_serving_period("130", _YEAR, "1T").id,
             filing_year=_YEAR,
             period=Period.from_year_and_code(_YEAR, "1T"),
             engine_version="calc-sheets/0.1.0",

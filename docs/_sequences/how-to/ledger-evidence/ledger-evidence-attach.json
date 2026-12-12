@@ -21,13 +21,15 @@
         "--iva-rate",
         "21",
         "--iva-amount",
-        "21.00"
+        "21.00",
+        "--notes",
+        "Office supplies, March"
       ],
       "captures": [
         {
           "json_path": "result.evidence_id",
           "name": "evidence_id",
-          "value": "4fbeef4e52f5c0a8"
+          "value": "ee678fa9b328d79d"
         }
       ],
       "envelope": null,
@@ -86,7 +88,7 @@
         "attach",
         "0cd656fe8ae4c7387bef5c335a4fcec3e8ffe314d34269147920f60a72052eec",
         "--purchase-invoice-evidence-id",
-        "4fbeef4e52f5c0a8"
+        "ee678fa9b328d79d"
       ],
       "captures": [],
       "envelope": null,
@@ -145,6 +147,10 @@
             "deduction_fact_kind": null,
             "description": "Material de oficina",
             "direction": "OUTGOING",
+            "eur_figures_origin": null,
+            "eur_figures_rate": null,
+            "eur_figures_rate_date": null,
+            "eur_figures_rate_source": null,
             "figures_derived": false,
             "fx_rate": null,
             "gasto_capital_inmobiliario": null,
@@ -153,6 +159,7 @@
             "invoice_id": null,
             "irpf_category": null,
             "iva_amount": "21",
+            "iva_amount_eur": null,
             "iva_category": null,
             "iva_rate": "0.21",
             "lifecycle_state": "ACTIVE",
@@ -184,11 +191,14 @@
             "notes": "",
             "operation_date": null,
             "prorrata_reference": null,
-            "purchase_invoice_evidence_id": "4fbeef4e52f5c0a8",
+            "purchase_invoice_evidence_id": "ee678fa9b328d79d",
             "recargo_amount": null,
+            "recargo_amount_eur": null,
+            "regularized_year": null,
             "source_jurisdiction": "ES",
             "statement_reference": null,
             "taxable_base": "100",
+            "taxable_base_eur": null,
             "transaction_id": "0cd656fe8ae4c7387bef5c335a4fcec3e8ffe314d34269147920f60a72052eec",
             "usage_ratio_id": null,
             "value_date": null,

@@ -1307,7 +1307,7 @@ def _resolve_bucket_aggregation_run(
             work_unit=preparation.work_unit,
             snapshot=snapshot,
             boxes=snapshot_printed_boxes(ports.operation, snapshot),
-            layout=ports.operation.form_layout(str(preparation.work_unit.modelo), snapshot.revision.id),
+            layout=ports.operation.snapshot_form_layout(snapshot),
         )
         if refusal is None:
             raise

@@ -23,6 +23,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDA
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .expedientes import PersistedExpedientesSnapshot, capture_expedientes_bulk, capture_expedientes_with_outcome
@@ -282,6 +283,7 @@ def build_expedientes_single_capture_definition(
         )
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=EXPEDIENTES_SINGLE_CAPTURE_DEFINITION_ID,
         request_type=ExpedientesSingleCaptureRequest,
         result_type=ExpedientesSingleCaptureReport,
@@ -313,6 +315,7 @@ def build_expedientes_bulk_capture_definition(
         )
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=EXPEDIENTES_BULK_CAPTURE_DEFINITION_ID,
         request_type=ExpedientesBulkCaptureRequest,
         result_type=ExpedientesBulkCaptureReport,

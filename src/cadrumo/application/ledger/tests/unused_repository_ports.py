@@ -56,6 +56,15 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
     ) -> Never:
         raise AssertionError("this unit test does not replace a transaction")
 
+    def invoice_ids_with_prefix(self, prefix: str) -> Never:
+        raise AssertionError("this unit test does not resolve an invoice selector")
+
+    def invoice_ids_citing_transactions(self, transaction_ids: object) -> Never:
+        raise AssertionError("this unit test does not look up citing invoices")
+
+    def guarded_row_writes(self, opened: object, written: object) -> Never:
+        raise AssertionError("this unit test does not prepare invoice row writes")
+
 
 class UnusedAttachmentStore:
     """Refuse attachment access when an isolated worker owns the tested outcome."""

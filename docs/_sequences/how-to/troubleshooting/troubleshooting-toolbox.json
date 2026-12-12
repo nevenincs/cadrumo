@@ -28,7 +28,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "profile\tdocs-sequence-sandbox\nprofile_id\t<profile-id>\nidentity.tax_id\tsha256:7a828de5\nactivities.description\t<unset>\niva.regime\tGENERAL\ntax_residence.ccaa\tmadrid\nNext step: `aeat app overview status`\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "profile\tdocs-sequence-sandbox\nprofile_id\t<profile-id>\nidentity.tax_id\tsha256:7a828de5\nactivities.description\t<unset>\niva.regime\tGENERAL\ntax_residence.ccaa\tmadrid\nNext step: `aeat app overview status`\nmissing_required_count\t0\nblocking_count\t0\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -80,11 +80,11 @@
             },
             {
               "namespace": "cadrumo.domain.buckets.event_history",
-              "readable": 1,
+              "readable": 3,
               "unreadable": 0
             }
           ],
-          "readable_total": 4,
+          "readable_total": 6,
           "unreadable_total": 0
         },
         "schema_version": "2",

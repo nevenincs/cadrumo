@@ -53,6 +53,75 @@
     {
       "argv": [
         "aeat",
+        "config",
+        "profile",
+        "descendiente",
+        "add",
+        "--descendiente",
+        "NACIMIENTO=2017-05-11,CONVIVENCIA=true,PRORRATA=true,NIF=00000002W,APELLIDOS_NOMBRE=Ortega Navarro Pablo",
+        "--descendiente",
+        "NACIMIENTO=2024-03-21,CONVIVENCIA=true,PRORRATA=true,MESES_TRABAJO=01;02;03;04;05;06;07;08;09;10;11;12,GASTOS_GUARDERIA_MENSUAL=01:220;02:220;03:220;04:220;05:220;06:220;07:220;09:220;10:220;11:220;12:220,COTIZACIONES_SS_MADRE=2332.80,NIF=00000003A,APELLIDOS_NOMBRE=Ortega Navarro Irene"
+      ],
+      "captures": [],
+      "envelope": null,
+      "envelope_source": null,
+      "exit_code": 0,
+      "kind": "setup",
+      "stderr_text": null,
+      "text": null
+    },
+    {
+      "argv": [
+        "aeat",
+        "--format",
+        "json",
+        "app",
+        "ledger",
+        "account",
+        "add",
+        "Cuenta nómina",
+        "--holding",
+        "titular",
+        "--secrets-stdin"
+      ],
+      "captures": [
+        {
+          "json_path": "result.own_account_id",
+          "name": "own_account_1",
+          "value": "acc-01"
+        }
+      ],
+      "envelope": null,
+      "envelope_source": null,
+      "exit_code": 0,
+      "kind": "setup",
+      "stderr_text": null,
+      "text": null
+    },
+    {
+      "argv": [
+        "aeat",
+        "app",
+        "ledger",
+        "account",
+        "designate",
+        "acc-01",
+        "--role",
+        "refund",
+        "--modelo",
+        "100"
+      ],
+      "captures": [],
+      "envelope": null,
+      "envelope_source": null,
+      "exit_code": 0,
+      "kind": "setup",
+      "stderr_text": null,
+      "text": null
+    },
+    {
+      "argv": [
+        "aeat",
         "--format",
         "json",
         "app",
@@ -165,7 +234,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "checked_revision_id",
-          "value": "3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c"
+          "value": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506"
         }
       ],
       "envelope": null,
@@ -184,7 +253,7 @@
         "modelo",
         "work",
         "verify",
-        "3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c"
+        "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506"
       ],
       "captures": [],
       "envelope": null,
@@ -242,7 +311,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "stated_revision_id",
-          "value": "3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c"
+          "value": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506"
         }
       ],
       "envelope": {
@@ -253,11 +322,11 @@
             "action": null,
             "code": "modelo.work.attest_work_income.reused_sealed_revision",
             "context": {
-              "calculation_revision_id": "3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c",
-              "current_calculation_revision_id": "aa7b68d197f9cc8ae85ae89d8479df9e31ced5aed45a4ce1ca0ef1a1815a72c3",
+              "calculation_revision_id": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506",
+              "current_calculation_revision_id": "9d757a691f43b8ebc329b9d7fbf45786585d821c807eee03c68994e0bedd7946",
               "state": "verificado_completo"
             },
-            "message": "These inputs match calculation 3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c (state: checked and complete). No new draft was created. Select this saved calculation by its revision ID, or change the inputs.",
+            "message": "These inputs match calculation ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506 (state: checked and complete). No new draft was created. Select this saved calculation by its revision ID, or change the inputs.",
             "severity": "info"
           },
           {
@@ -271,11 +340,11 @@
         "result": {
           "applied": true,
           "bucket_id": "<bucket-id>",
-          "calculation_revision_id": "3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c",
+          "calculation_revision_id": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506",
           "filing_year": 2025,
           "findings": [],
           "modelo": "100",
-          "receipt_id": "1bc55b28fb67c6ff090bb3e9a7fa601d0feb149988c30fc64e2ce08f3c9542cb",
+          "receipt_id": "e354932c678e35ef33a805b8c9fcaebe03726fa7b5038c4d7f6e169cdc81ae23",
           "statements": [
             {
               "action_words": "I have no employer contributions or protected-estate contributions to state",
@@ -311,7 +380,7 @@
         "export",
         "d36dd9ebe261dac47a36150e43ff53fdb815d4d1a45c0adbd4b8cdafd119d9fd",
         "--revision",
-        "3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c",
+        "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506",
         "--output",
         "./modelo-100.boe"
       ],
@@ -422,18 +491,18 @@
           }
         ],
         "result": {
-          "bucket_event_id": "0d23b19dce1ec7e3c81902af5ee2417bde85de1fcd67b6f5c2cb82fa33effe1f",
+          "bucket_event_id": "4c887dba5003fdc7d839e29b8be1f0a91c64eef28a90a5444368b5ed7162d6e9",
           "bucket_id": "<bucket-id>",
-          "byte_size": 2665,
-          "calculation_revision_id": "3f3531ad0322f090fc5448ba17c92ba981a0a1666121f3495909a5aeaecc428c",
-          "file_sha256": "447bf85cf387fdc33ebe422e457c58a8960899389b0552309ce02ce24bd0955a",
+          "byte_size": 2986,
+          "calculation_revision_id": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506",
+          "file_sha256": "df63bb7a63de15dfb95065a60717f70705dbea393f220435bd86e74ef2077cf9",
           "filing_year": 2025,
           "format": "xml-dictionary",
           "iva_wallet_decision_provenance": null,
           "modelo": "100",
           "operation": "modelo.export",
           "output_path": "<sandbox-workdir>/modelo-100.boe",
-          "payment_election": "ingreso",
+          "payment_election": null,
           "period": {
             "code": "0A",
             "filing_year": 2025
@@ -446,7 +515,11 @@
             "election": "keep"
           },
           "refund_election": null,
-          "resolved_result_disposition": "I",
+          "resolved_result_disposition": "D",
+          "selected_account": {
+            "own_account_id": "acc-01",
+            "role": "refund"
+          },
           "software_identity_grade": null,
           "work_unit_id": "d36dd9ebe261dac47a36150e43ff53fdb815d4d1a45c0adbd4b8cdafd119d9fd"
         },

@@ -70,7 +70,8 @@ _PLATFORM_ATTRIBUTES: Final[dict[str, str]] = {
 }
 
 #: A recipe header: a name at column zero, then optional parameters, then a colon.
-_RECIPE_HEADER: Final[re.Pattern[str]] = re.compile(r"^(?P<name>[a-z][\w-]*)\b[^:\n]*:(?![=])")
+#: A private recipe's leading underscore is part of its name, so a private pair is compared too.
+_RECIPE_HEADER: Final[re.Pattern[str]] = re.compile(r"^(?P<name>_?[a-z][\w-]*)\b[^:\n]*:(?![=])")
 
 #: A pytest marker expression, in either quoting style.
 _MARKER_EXPRESSION: Final[re.Pattern[str]] = re.compile(r"-m\s+(['\"])(?P<expression>.*?)\1")

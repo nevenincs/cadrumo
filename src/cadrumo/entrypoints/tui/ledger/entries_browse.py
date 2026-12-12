@@ -65,6 +65,7 @@ from .entries_common import (
     short_id,
 )
 from .entries_doors import LedgerEntriesDoorsV1, LedgerLifecycleDoorV1
+from .page_trail import PageTrailV1
 from .served_periods import ServedPeriodPicker
 from .workspace_presentation import door_refusal_text
 from .workspace_screen import LedgerTransactionDetailRequested, LedgerWorkspaceScreen
@@ -97,6 +98,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         )
         if self.request.profile_id != doors.profile_id or self.request.limit != BROWSE_PAGE_SIZE:
             raise ValueError("Browse entries reads one bounded page for its own profile")
+        self.trail = initial.trail
         self.page: LedgerListProjection | None = None
         self.selected_id: str | None = initial.selected_id
         self.marked: dict[str, str] = dict(initial.marked)
@@ -129,7 +131,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         """Show the filters the request already holds, then read its page off the loop."""
         self._show_request_in_form()
         self._repaint()
-        self._read(self.request)
+        self._read(self.request, self.trail)
 
     @override
     async def refresh_language(self) -> None:
@@ -185,13 +187,16 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
 
     # -- reading ---------------------------------------------------------
 
-    def _read(self, request: LedgerListRequest) -> None:
+    def _read(self, request: LedgerListRequest, trail: PageTrailV1) -> None:
         self._set_busy(True)
         self.query_one("#ledger-flow-status", Static).update(tr("tui.ledger.entry_tools.browse.reading"))
-        self.run_worker(self._load(request), exclusive=True, group="entries-browse")
+        self.run_worker(self._load(request, trail), exclusive=True, group="entries-browse")
 
-    async def _load(self, request: LedgerListRequest, *, then: str = "") -> None:
-        """Read exactly one page and show it; ``then`` is a settled write's outcome to keep on screen."""
+    async def _load(self, request: LedgerListRequest, trail: PageTrailV1, *, then: str = "") -> None:
+        """Read exactly one page and show it; ``then`` is a settled write's outcome to keep on screen.
+
+        ``trail`` names the pages before the one ``request`` reads.
+        """
         status = self.query_one("#ledger-flow-status", Static)
         refusal = self.query_one("#ledger-refusal", Static)
         try:
@@ -208,9 +213,10 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         finally:
             self._set_busy(False)
         self.request = request
+        self.trail = trail
         self.page = page
         self._paint()
-        status.update(then or ("" if page.rows else tr("tui.ledger.entry_tools.browse.empty")))
+        status.update(then or ("" if page.items else tr("tui.ledger.entry_tools.browse.empty")))
 
     def _repaint(self) -> None:
         """Redraw every table after a language change cleared them."""
@@ -246,7 +252,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         for name, key, size in columns:
             header = tr(key)
             table.add_column(header, key=name, width=max(size, len(header)))
-        rows = () if self.page is None else self.page.rows
+        rows = () if self.page is None else self.page.items
         for row in rows:
             cells = row_cells(row, self.marked)
             table.add_row(*(cells[name] for name in names), key=row.transaction.transaction_id)
@@ -258,7 +264,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         page = self.page
         previous = self.query_one("#entries-browse-previous", Button)
         following = self.query_one("#entries-browse-next", Button)
-        show_browse_window(window, previous, following, page, self.busy)
+        show_browse_window(window, previous, following, page, self.busy, rows_before=self.trail.rows_before)
 
     def on_resize(self) -> None:
         """Re-take the column set for the new width, keeping the selection."""
@@ -268,7 +274,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
     # -- selection -------------------------------------------------------
 
     def _selected_row(self) -> LedgerTransactionReviewProjection | None:
-        rows = () if self.page is None else self.page.rows
+        rows = () if self.page is None else self.page.items
         return next((row for row in rows if row.transaction.transaction_id == self.selected_id), None)
 
     def _show_selection(self) -> None:
@@ -318,6 +324,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
             chosen=chosen,
             marked_count=len(self.marked),
             page=self.page,
+            rows_before=self.trail.rows_before,
         )
 
     # -- actions ---------------------------------------------------------
@@ -336,10 +343,18 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
             except ValueError as error:
                 refusal.update(str(error))
                 return
-            self._read(request)
-        elif button_id in {"entries-browse-previous", "entries-browse-next"}:
-            step = BROWSE_PAGE_SIZE if button_id == "entries-browse-next" else -BROWSE_PAGE_SIZE
-            self._read(self.request.model_copy(update={"offset": max(self.request.offset + step, 0)}))
+            self._read(request, PageTrailV1())
+        elif button_id == "entries-browse-previous":
+            turned = self.trail.back()
+            if turned is not None:
+                self._read(self.request.model_copy(update={"cursor": turned[1]}), turned[0])
+        elif button_id == "entries-browse-next":
+            page = self.page
+            if page is not None and page.next_cursor is not None:
+                self._read(
+                    self.request.model_copy(update={"cursor": page.next_cursor}),
+                    self.trail.forward(self.request.cursor, len(page.items)),
+                )
         else:
             self._act(button_id)
 
@@ -535,7 +550,7 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
 
     def _reread(self, outcome: str) -> None:
         """Re-read the page a write changed, keeping the chosen entry by its identity."""
-        self.run_worker(self._load(self.request, then=outcome), exclusive=True, group="entries-browse")
+        self.run_worker(self._load(self.request, self.trail, then=outcome), exclusive=True, group="entries-browse")
 
     def _settle_without_write(self) -> None:
         self._set_busy(False)
@@ -566,7 +581,10 @@ class LedgerEntriesBrowseScreen(LedgerWorkspaceScreen):
         from .entries_trace import LedgerEntryTraceScreen
 
         state = LedgerBrowseStateV1(
-            request=self.request, selected_id=self.selected_id, marked=tuple(self.marked.items())
+            request=self.request,
+            trail=self.trail,
+            selected_id=self.selected_id,
+            marked=tuple(self.marked.items()),
         )
         doors = self.doors
 

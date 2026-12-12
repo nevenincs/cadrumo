@@ -61,12 +61,13 @@ def test_cadrumo_package_imports_in_subprocess() -> None:
 
 
 def test_console_scripts_expose_only_the_canonical_cadrumo_commands() -> None:
-    """The distribution ships its tax CLI, MCP harness, runtime and agent service."""
+    """The distribution ships its tax CLI, MCP harness and door, runtime and agent service."""
     pyproject = parse_toml((_PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert pyproject["project"]["scripts"] == {
         "aeat": "cadrumo_runtime.host.frontend.cli.bootstrap:console_main",
         "cadrumo-mcp": "cadrumo_mcp.mcp.main:main",
+        "cadrumo-mcp-door": "cadrumo_mcp.mcp.main:main",
         "cadrumo-runtime": "cadrumo_runtime.host.bootstrap:main",
         "cadrumo-agent-service": "cadrumo_agent_service.bootstrap:main",
     }

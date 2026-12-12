@@ -71,6 +71,10 @@ def operation_guidance(tool: str, value: dict[str, Any], *, compact: bool = Fals
         return value
     projection = cast(dict[str, Any], projection)
     next_call = _continuation_call(projection)
+    completion = value.get("completion")
+    if isinstance(completion, dict) and cast(dict[str, Any], completion).get("outcome") == "reply":
+        # The refusal document the result read releases is already here.
+        next_call = None
     if compact:
         value = _compact_reply(value, reply, observation, projection)
     return value if next_call is None else {**value, "next_call": next_call}

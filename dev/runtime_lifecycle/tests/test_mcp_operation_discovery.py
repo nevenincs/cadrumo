@@ -26,9 +26,10 @@ from cadrumo.application.operations.registry import OperationPublicDefinitionDes
 from cadrumo.application.user_profile.profile_operation_contracts import PROFILE_PATCH_OPERATION_DEFINITION_ID
 from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.core.i18n.render import output_language
 from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
-from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import stored_sign_in_runtime
 from dev.operation_contract_manifest.tests.test_operation_catalogue import production_operation_registry
 
@@ -105,12 +106,12 @@ async def test_with_nobody_signed_in_discovery_is_refused_and_the_runtime_admits
             await adapter.close()
 
         assert (status["session"], status["denial"]) == ("none", "authentication_required")
-        assert status["remedy"] == SIGN_IN_REMEDY
+        assert status["remedy"] == notice(McpNotice.SIGN_IN_REMEDY, output_language())
         for name, answer in answers.items():
             assert answer == {
                 "outcome": "refused",
                 "code": "authentication_required",
-                "remedy": SIGN_IN_REMEDY,
+                "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
             }, name
         # Attendance carries no receipt proof; nobody held or approved a lease.
         assert "sign_in_reason" not in status

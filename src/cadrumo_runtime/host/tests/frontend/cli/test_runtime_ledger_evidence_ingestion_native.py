@@ -13,7 +13,7 @@ import pytest
 from click.testing import Result
 
 from cadrumo.adapters.persistence.profile.extraction_drafts import ExtractionDraftRepository
-from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import PurchaseInvoiceEvidenceRepository
+from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import PROFILE_INPUT
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
@@ -100,15 +100,15 @@ def _assert_first_batch_commits_once(
         assert attachment_store.read_bytes(invoice_digest) == invoice_bytes
 
         objects = secure_object_repository_for_active_bucket()
-        evidence = PurchaseInvoiceEvidenceRepository(objects=objects).load(bucket_id)
-        assert evidence is not None
-        matching = tuple(row for row in evidence.records if row.source_sha256 == invoice_digest)
+        matching = LedgerEvidenceRepositoryAdapter(objects=objects).holding_source(
+            bucket_id=bucket_id, source_sha256=invoice_digest
+        )
         assert len(matching) == 1
         assert Path(matching[0].source_path) == Path("invoices") / _STRUCTURED_INVOICE
-        drafts = ExtractionDraftRepository(bucket_id=bucket_id, settings=load_settings()).load(bucket_id)
-        assert drafts is not None and len(drafts.drafts) == 1
-        assert drafts.drafts[0].evidence_reference == matching[0].evidence_id
-        assert drafts.drafts[0].draft.supplier_tax_id is not None
+        drafts = ExtractionDraftRepository(bucket_id=bucket_id, settings=load_settings()).load_all()
+        assert len(drafts) == 1
+        assert drafts[0].evidence_reference == matching[0].evidence_id
+        assert drafts[0].draft.supplier_tax_id is not None
     return first_row
 
 

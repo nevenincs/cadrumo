@@ -132,10 +132,8 @@ const agentState =
         ?.closest("details");
     await waitFor(async () => {
       const providers = group("agent-providers");
-      const access = group("agent-access");
       await expect(providers).toBeVisible();
-      await expect(access).toBeVisible();
-      if (!providers || !access) return;
+      if (!providers) return;
       if (state === "failed") {
         await expect(
           within(providers).getByText(t("desktop.providers.load_failed"), {
@@ -164,16 +162,6 @@ const agentState =
           providers.querySelector('[data-slot="lane-expander"]'),
         ).toBeVisible();
       }
-      if (state === "pending") {
-        await expect(
-          access.querySelector('[role="status"][aria-busy="true"]'),
-        ).toBeVisible();
-        await expect(
-          access.querySelector(".agent-access"),
-        ).not.toBeInTheDocument();
-      } else {
-        await expect(access.querySelector(".agent-access")).toBeVisible();
-      }
     });
   };
 export const Agent: Story = {
@@ -181,7 +169,7 @@ export const Agent: Story = {
   play: agentState("ready"),
 };
 export const AgentPending: Story = {
-  name: "Agent session and access pending",
+  name: "Agent session pending",
   args: { section: "agent", agentRead: "pending" },
   play: agentState("pending"),
 };

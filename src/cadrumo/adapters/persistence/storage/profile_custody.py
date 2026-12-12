@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import os
 from collections.abc import Callable, Generator, Iterable, Mapping
-from contextlib import AbstractContextManager, closing, contextmanager
+from contextlib import AbstractContextManager, ExitStack, closing, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
@@ -20,6 +20,7 @@ from ....application.user_profile.authentication import ProfilePasswordProofOper
 from ....application.user_profile.automation_custody_port import AutomationSecretStore
 from ....application.user_profile.custody_crypto_contracts import (
     ProfileCustodyConcurrentChangeError,
+    ProfileCustodyPublicationUnconfirmedError,
     ProfileCustodyRecordIntegrityError,
     ProfilePassphraseEncryptedRecord,
     ProfilePassphraseKdfParameters,
@@ -60,7 +61,7 @@ from ....application.user_profile.custody_record_ports import (
 )
 from ....application.user_profile.kdf_strength import ProfileKdfStrength
 from ....application.user_profile.proof_cancellation import ProfileProofCancellation
-from ....core.config import Settings
+from ....core.config import settings_for_profile_at_root
 from ....core.hashing import prefixed_digest
 from ....core.profile_publication import ProfilePublicationKindValue
 from ....core.storage_taxonomy import StorageCategory, StorageCustodyProfile
@@ -91,14 +92,17 @@ from .custody.capsule import (
     load_staged_profile_custody_label_record,
     open_committed_profile_archive_database,
     profile_custody_deletion_path,
+    profile_custody_publication_unconfirmed,
     profile_custody_staging_path,
-    publish_profile_custody_capsule,
     publish_staged_profile_custody_capsule,
     recognize_current_profile_capsule,
+    refence_published_profile_custody_capsule,
     remove_committed_profile_custody_recovery_envelope,
+    remove_profile_custody_abandoned_stage,
     remove_profile_custody_deletion_tombstone,
     rename_profile_custody_capsule_for_deletion,
     replace_committed_profile_custody_envelope,
+    stage_profile_custody_capsule,
     verify_profile_custody_deletion_marker,
     verify_profile_custody_deletion_tombstone,
     write_profile_custody_deletion_marker,
@@ -106,7 +110,9 @@ from .custody.capsule import (
 from .custody.capsule_records import PROFILE_CUSTODY_LABEL_FILENAME, ProfileCustodyCapsuleLabel
 from .custody.envelope import create_profile_custody_password_envelope
 from .custody.errors import (
+    ProfileCustodyCapsuleUnfencedError,
     ProfileCustodyConcurrentCapsuleChangeError,
+    ProfileCustodyLockContendedError,
     ProfileCustodyPasswordError,
     ProfileCustodyRecordError,
     ProfileCustodyRecoverySecretError,
@@ -220,6 +226,17 @@ class _PersistenceProfileCustodyLocalRecordStore:
 
     def clear_unheld_lock(self, path: Path) -> bool:
         return clear_unheld_profile_custody_local_lock(path)
+
+    @contextmanager
+    def hold_if_unheld(self, root: Path, leaf: Path, *, timeout_seconds: float) -> Generator[bool]:
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(profile_custody_root_lock(root, timeout_seconds=timeout_seconds))
+                stack.enter_context(profile_custody_local_lock(leaf, timeout_seconds=timeout_seconds))
+            except ProfileCustodyLockContendedError:
+                yield False
+                return
+            yield True
 
     def entry_names(self, directory: Path) -> frozenset[str]:
         return profile_custody_local_entry_names(directory)
@@ -528,7 +545,7 @@ class _PersistenceProfileCustody:
         published_at: datetime,
         stage_initializer: Callable[[Path], None] | None,
     ) -> Path:
-        return publish_profile_custody_capsule(
+        return stage_profile_custody_capsule(
             profile_id=profile_id,
             transaction_id=transaction_id,
             publication_kind=publication_kind,
@@ -544,7 +561,6 @@ class _PersistenceProfileCustody:
             },
             root=root,
             published_at=published_at,
-            stage_only=True,
             stage_initializer=stage_initializer,
         )
 
@@ -562,11 +578,23 @@ class _PersistenceProfileCustody:
         )
 
     def publish_staged(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> Path:
-        return publish_staged_profile_custody_capsule(
-            profile_id=profile_id,
-            transaction_id=transaction_id,
-            root=root,
-        )
+        try:
+            return publish_staged_profile_custody_capsule(
+                profile_id=profile_id,
+                transaction_id=transaction_id,
+                root=root,
+            )
+        except ProfileCustodyCapsuleUnfencedError as exc:
+            raise ProfileCustodyPublicationUnconfirmedError(str(exc)) from exc
+
+    def publication_unconfirmed(self, profile_id: UUID, *, root: Path) -> bool:
+        return profile_custody_publication_unconfirmed(profile_id, root=root)
+
+    def refence_committed(self, profile_id: UUID, *, root: Path) -> None:
+        try:
+            refence_published_profile_custody_capsule(profile_id, root=root)
+        except ProfileCustodyCapsuleUnfencedError as exc:
+            raise ProfileCustodyPublicationUnconfirmedError(str(exc)) from exc
 
     def write_deletion_marker(
         self,
@@ -626,6 +654,9 @@ class _PersistenceProfileCustody:
             transaction_id=transaction_id,
             root=root,
         )
+
+    def remove_abandoned_stage(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> None:
+        remove_profile_custody_abandoned_stage(profile_id=profile_id, transaction_id=transaction_id, root=root)
 
     def bucket_storage(self) -> ProfileBucketStoragePort:
         return _PersistenceProfileBucketStorage()
@@ -982,8 +1013,9 @@ class _PersistenceProfileCustody:
 
         active = current_active_bucket_session()
         if database_file is None and session_serves_bucket(active, str(profile_id)):
-            settings = Settings(cadrumo_storage_root=root, cadrumo_active_profile=str(profile_id))
-            yield secure_object_repository_for_bucket(str(profile_id), settings)
+            yield secure_object_repository_for_bucket(
+                str(profile_id), settings_for_profile_at_root(root, str(profile_id))
+            )
             return
 
         if database_file is None:

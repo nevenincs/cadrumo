@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -25,12 +26,22 @@ from .. import runtime_admission as mcp_admission
 from ..operation_discovery import operation_summary
 from ..runtime_adapter import RuntimeMcpAdapter
 from .admitted_lease import admitted_access_status, public_descriptions
+from .notices import profile_view_storing_no_language
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
 _AT = datetime(2026, 10, 3, 12, tzinfo=UTC)
 _READ = "auth.local-read"
-_FOUND = {"outcome": "found", "operations": [operation_summary(public_descriptions()[_READ])]}
+
+
+def _found() -> dict[str, object]:
+    """The search page an admitted session reads, worded in its output language."""
+    return {
+        "outcome": "found",
+        "operations": [operation_summary(public_descriptions()[_READ], language=output_language())],
+    }
+
+
 _STATUS_REFUSALS = (
     ("denial", "grant_expired"),
     ("profile", "profile_mismatch"),
@@ -130,6 +141,9 @@ class Client:
     def subscribe_lifecycle_notices(self, receive: object) -> None:
         """The runtime sends this double no lifecycle notice."""
 
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
+
     def close(self) -> None:
         self.close_count += 1
 
@@ -188,7 +202,7 @@ async def test_reauthentication_retires_existing_session_only_after_candidate_st
             assert original.session_id == original_session
             assert candidate.close_count == (0 if failure == "admission" else 1)
             assert (await adapter.call("status", {}))["outcome"] == "status"
-            assert await adapter.call("search", {}) == _FOUND
+            assert await adapter.call("search", {}) == _found()
             assert original.describe_calls == ["auth.local-read"]
             assert candidate.describe_calls == []
     finally:
@@ -217,7 +231,7 @@ async def test_search_requires_exact_live_admission_before_listing_private_opera
     try:
         result = await adapter.call("search", {})
         if expected_code is None:
-            assert result == _FOUND
+            assert result == _found()
             assert client.describe_calls == ["auth.local-read"]
             assert samples == [_AT]
         else:

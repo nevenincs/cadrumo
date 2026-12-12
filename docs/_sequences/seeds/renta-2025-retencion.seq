@@ -1,8 +1,17 @@
 :persona: asalariada-familia
 :profile: tax-id name surnames irpf-income-categories taxpayer-birth-date tax-residence-ccaa taxation-type taxpayer-sex taxpayer-marital-status situacion-familiar taxpayer-marriage-date spouse-tax-id spouse-name spouse-surnames spouse-birth-date spouse-sex spouse-non-resident-irpf
+:household: descendants
+:accounts: all
 @step State the taxpayer's Renta profile: a married Madrid-resident employee filing an individual return.
 :generated: begin
 @setup aeat config profile edit docs-sequence-sandbox --quiet --tax-id 00000027G --name Lucía --surnames "Navarro Ibáñez" --irpf-income-categories trabajo --taxpayer-birth-date 1987-06-14 --tax-residence-ccaa madrid --taxation-type 1 --taxpayer-sex M --taxpayer-marital-status 2 --situacion-familiar casado --taxpayer-marriage-date 2014-09-15 --spouse-tax-id 00000001R --spouse-name Daniel --spouse-surnames "Ortega Pina" --spouse-birth-date 1985-01-30 --spouse-sex H --no-spouse-non-resident-irpf
+@step State the taxpayer's descendants as the household records them.
+@setup aeat config profile descendiente add --descendiente "NACIMIENTO=2017-05-11,CONVIVENCIA=true,PRORRATA=true,NIF=00000002W,APELLIDOS_NOMBRE=Ortega Navarro Pablo" --descendiente "NACIMIENTO=2024-03-21,CONVIVENCIA=true,PRORRATA=true,MESES_TRABAJO=01;02;03;04;05;06;07;08;09;10;11;12,GASTOS_GUARDERIA_MENSUAL=01:220;02:220;03:220;04:220;05:220;06:220;07:220;09:220;10:220;11:220;12:220,COTIZACIONES_SS_MADRE=2332.80,NIF=00000003A,APELLIDOS_NOMBRE=Ortega Navarro Irene"
+@step Register the taxpayer's own account Cuenta nómina and designate it for the roles the persona states.
+@setup aeat --format json app ledger account add "Cuenta nómina" --holding titular --secrets-stdin
+@stdin {"iban":"ES5500000000000000000001"}
+@capture own_account_1 result.own_account_id
+@setup aeat app ledger account designate {own_account_1} --role refund --modelo 100
 :generated: end
 @step Record the payer's withholding from the employee's own declaration of it.
 @setup aeat --format json app ledger retencion-soportada record B00010009 --ejercicio 2025 --income-class trabajo --origin operator_declaration --retencion 2400 --ingreso-a-cuenta 0 --importe-integro 24000 --reducciones-aplicables 0 --gastos-deducibles 0 --payer-name "Pagador Sintetico SL"

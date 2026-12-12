@@ -55,6 +55,7 @@ import {
   type StageState,
 } from "../../../shell/ledgerStage";
 import {
+  EMPTY_HELD_WINDOW,
   readinessSnapshot,
   shownRows,
   windowComplete,
@@ -254,7 +255,7 @@ export function MovementsSection({
     replaceFilters(next);
   };
 
-  const held = shownRows(periodWindow) ?? { rows: [], total: 0 };
+  const held = shownRows(periodWindow) ?? EMPTY_HELD_WINDOW;
   const rows = held.rows;
   const partial = rows.length < held.total;
   const complete = windowComplete(periodWindow) && !partial;

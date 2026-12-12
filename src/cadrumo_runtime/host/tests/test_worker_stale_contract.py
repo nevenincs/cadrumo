@@ -2,7 +2,10 @@
 
 The operation channel, its request loop, the registry that checks the shipped
 manifest and the refusal frame are real. The registry's group builder composes
-nothing, which is how a group that drifted from the manifest presents.
+nothing, which is how a group that drifted from the manifest presents. A
+contract is described from the manifest without composing its group, so the
+drift surfaces where a submitted payload is decoded against the composed
+request model.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
+from cadrumo.application.operations.composition import OperationSubmission
 from cadrumo.application.operations.contract_manifest import (
     ManifestOperationRegistry,
     OperationGroupBuild,
@@ -28,6 +32,7 @@ from cadrumo.application.operations.contract_manifest import (
 )
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
 from cadrumo.application.user_profile.access_contracts import ProfileAccessBinding
+from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.frame_io import read_document, write_document
@@ -35,10 +40,12 @@ from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_client.transport.windows_channel import WindowsChannel
 from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerContractRequest,
+    ProfileWorkerOperationContract,
     ProfileWorkerRefusal,
     ProfileWorkerReply,
     ProfileWorkerRequest,
     ProfileWorkerSubmissionAbortRequest,
+    ProfileWorkerSubmitRequest,
     ProfileWorkerUploadAccepted,
 )
 
@@ -67,7 +74,7 @@ _IDENTITY = ProfileWorkerIdentity(
 
 
 class _StaleHost(ProfileWorkerOperationHost):
-    """Describe through a registry whose composed group drifted from the shipped manifest."""
+    """Describe and decode through a registry whose composed group drifted from the shipped manifest."""
 
     def __init__(self) -> None:
         self.custody = cast("ProfileWorkerCustody", SimpleNamespace(identity=_IDENTITY))
@@ -78,6 +85,21 @@ class _StaleHost(ProfileWorkerOperationHost):
     @override
     def describe(self, session_id: UUID, definition_id: str) -> OperationPublicDefinitionDescriptionV1:
         return self.registry.describe_public_definition(definition_id)
+
+    @override
+    async def submit_payload(
+        self,
+        *,
+        session_id: UUID,
+        frontend: OperationFrontendProjection,
+        definition_id: str,
+        subject_ref: str,
+        payload_json: str,
+        idempotency_key: str | None = None,
+        omit_failure_detail: bool = False,
+    ) -> OperationSubmission:
+        self.registry.decode_request_payload(definition_id, payload_json)
+        raise AssertionError("a drifted group must not decode a payload")
 
 
 @contextmanager
@@ -114,9 +136,22 @@ def test_a_stale_contract_is_refused_as_unavailable_and_the_worker_keeps_serving
                 worker_operation_requests.operate(worker, _StaleHost(), failed, uploads, changed, input_executor)
             )
             try:
+                described = ProfileWorkerContractRequest(
+                    request_id=uuid4(), session_id=uuid4(), definition_id=definition_id
+                )
+                write_document(runtime, ProfileWorkerRequest(described), deadline=time.monotonic() + 5)
+                contract = await asyncio.to_thread(reply, runtime)
+                assert isinstance(contract, ProfileWorkerOperationContract)
+                assert contract.request_id == described.request_id
+                assert contract.contract.definition_id == definition_id
                 for _ in range(2):
-                    stale = ProfileWorkerContractRequest(
-                        request_id=uuid4(), session_id=uuid4(), definition_id=definition_id
+                    stale = ProfileWorkerSubmitRequest(
+                        request_id=uuid4(),
+                        session_id=uuid4(),
+                        frontend=OperationFrontendProjection.EXTERNAL_CLIENT,
+                        definition_id=definition_id,
+                        subject_ref="profile:synthetic",
+                        payload_json="{}",
                     )
                     write_document(runtime, ProfileWorkerRequest(stale), deadline=time.monotonic() + 5)
                     refusal = await asyncio.to_thread(reply, runtime)

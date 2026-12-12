@@ -26,6 +26,22 @@ static void write_launch_refusal(const cadrumo_buffer *line) {
     fflush(stderr);
 }
 
+/* A host failure that is neither refusal: memory, a storage root the platform refuses,
+ * or an argument the interpreter cannot be prepared with. CPython's own flush failure
+ * is 120, so the host never exits with it. */
+#define CADRUMO_HOST_BOOTSTRAP_FAILED_EXIT 123
+
+/* The installed package cannot start this image: a file it needs is missing or unusable,
+ * the package is being replaced, or its bundled CPython does not match. Only a reinstall
+ * repairs it, so the line, written last like a launch refusal, names a declared code and
+ * the image and nothing else; the returned status is reserved for it. */
+static int refuse_installation(const char *code, const char *image) {
+    fflush(stdout);
+    fprintf(stderr, "{\"native_refusal\":\"%s\",\"subject\":\"%s\"}\n", code, image);
+    fflush(stderr);
+    return CADRUMO_INSTALLATION_UNAVAILABLE_EXIT;
+}
+
 /* Define this process's environment from the profile the image's invocation selects.
  * Returns 0 when defined, CADRUMO_LAUNCH_PROFILE_REFUSED_EXIT after reporting a
  * refusal, or -1 with the platform's message in error. Python has not started. */

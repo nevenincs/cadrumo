@@ -124,6 +124,13 @@ _REFUSAL_MEANING: Final[Mapping[str, str]] = {
 }
 """What each refusal code the declaration names means; a code without an entry stops generation."""
 
+_INSTALLATION_REFUSAL_MEANING: Final[Mapping[str, str]] = {
+    "installation_damaged": "a file the installed package needs to start the program is missing or unusable",
+    "package_unavailable": "the installed package is being replaced or removed and cannot start programs",
+    "runtime_incompatible": "the package's bundled Python does not match the one the package was built with",
+}
+"""What each installation refusal code the declaration names means; a code without an entry stops generation."""
+
 _PLATFORM_LABEL: Final[Mapping[str, str]] = {"windows": "Windows", "posix": "Linux and macOS"}
 
 
@@ -304,7 +311,9 @@ def render_installed_package(declaration: ApplicationEnvironment, settings_names
     settings table above already describes from the ones only the package declares.
     """
     absent_roles = set(NAME_ROLES) - set(_ROLE_MEANING)
-    absent_codes = set(declaration.native_host["refusals"]) - set(_REFUSAL_MEANING)
+    absent_codes = (set(declaration.native_host["refusals"]) - set(_REFUSAL_MEANING)) | (
+        set(declaration.native_host["installation_refusals"]) - set(_INSTALLATION_REFUSAL_MEANING)
+    )
     if absent_roles or absent_codes:
         raise RuntimeError(
             f"the environment reference does not describe roles {sorted(absent_roles)} "
@@ -386,6 +395,9 @@ def _refused_launches(declaration: ApplicationEnvironment) -> list[str]:
     defaulted = {profile["image"] for profile in declaration.profiles.values() if not profile["invoked"]}
     refusing = sorted({profile["image"] for profile in declaration.profiles.values()} - defaulted)
     refusals = [f"- `{code}`: {_REFUSAL_MEANING[code]}." for code in native_host["refusals"]]
+    installation = [
+        f"- `{code}`: {_INSTALLATION_REFUSAL_MEANING[code]}." for code in native_host["installation_refusals"]
+    ]
     lines += [
         "",
         "### Refused launches",
@@ -396,6 +408,12 @@ def _refused_launches(declaration: ApplicationEnvironment) -> list[str]:
         "program and never a value. The code is one of:",
         "",
         *refusals,
+        "",
+        f"A program the installed package cannot start exits with status {native_host['installation_unavailable']} "
+        "before Python starts, with the same last line on standard error, where the subject names the program "
+        "and the code is one of the following. Reinstalling Cadrumo repairs each:",
+        "",
+        *installation,
     ]
     if refusing:
         lines += [

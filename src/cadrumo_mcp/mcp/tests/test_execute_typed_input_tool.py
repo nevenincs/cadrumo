@@ -39,15 +39,18 @@ from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
     OperationFinancialInput,
+    OperationRan,
     OperationReply,
+    OperationRun,
     OperationSubmit,
     OperationSubmitted,
 )
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ..protocol_contract import PERSON_ACT_REMEDY
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice
 from ..server import build_server
+from .notices import default_notice
 from .session import connected_server_and_client_session
 from .test_operation_search_tool import AdmittedClient
 
@@ -96,8 +99,12 @@ class AnsweringClient:
         self._boot, self._connection = uuid4(), uuid4()
 
     @property
-    def submissions(self) -> list[OperationSubmit | OperationFinancialInput]:
-        return [item for item in self.exchanges if isinstance(item, OperationSubmit | OperationFinancialInput)]
+    def submissions(self) -> list[OperationSubmit | OperationRun | OperationFinancialInput]:
+        return [
+            item
+            for item in self.exchanges
+            if isinstance(item, OperationSubmit | OperationRun | OperationFinancialInput)
+        ]
 
     def status(self) -> SimpleNamespace:
         return self._lease.status()
@@ -105,12 +112,24 @@ class AnsweringClient:
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
         return self._lease.describe(definition_id, deadline=deadline)
 
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return self._lease.read_profile_view(page_kinds)
+
     def close(self) -> None:
         self._lease.close()
 
     def operation(self, request: object, *, deadline: float) -> OperationReply:
         assert deadline > 0
         self.exchanges.append(request)
+        if isinstance(request, OperationRun):
+            # A run is submitted and started at once; this transport observes nothing.
+            return OperationRan(
+                request_id=request.request_id,
+                runtime_boot_id=self._boot,
+                connection_id=self._connection,
+                receipt=OperationSubmissionReceiptV1(operation_id=new_operation_id(), secret_requirement=None),
+                started=True,
+            )
         if isinstance(request, OperationSubmit | OperationFinancialInput):
             return OperationSubmitted(
                 request_id=request.request_id,
@@ -158,9 +177,8 @@ async def test_an_operation_that_requires_a_secret_is_the_persons_act_and_nothin
     assert called.structured_content == {
         "outcome": "refused",
         "code": AccessDenialCode.PERSON_ACT_REQUIRED.value,
-        "remedy": PERSON_ACT_REMEDY,
+        "remedy": default_notice(McpNotice.PERSON_ACT_REMEDY),
     }
-    assert "Ask the person to do this in Cadrumo" in PERSON_ACT_REMEDY
     assert client.exchanges == []
 
 

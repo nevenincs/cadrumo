@@ -18,6 +18,7 @@ from ...calculations.registry.binding_grade_cap_reach import capped_binding_reac
 from ...calculations.registry.facts.resolution import GovernedFactQuery, MappingFactQuery, ResolvedGovernedFact
 from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.schema_references import TemporalSupportEnvelope
+from ...calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ...calculations.registry.tests.grade_cap_support import recapped_revision
 from ...calculations.registry.tests.registry_tree import full_published_modelo
 from ..retenciones_routing_integrity import (
@@ -149,10 +150,13 @@ def test_modelo_130_snapshot_builds_cleanly_for_every_quarter() -> None:
     ``RegistryValidationError`` at snapshot build, not as a runtime redirect
     to a non-existent casilla.
     """
+    exercise = filing_year_envelope().horizon
     with bundled_indexed_authority().operation() as operation:
         for period in ("1T", "2T", "3T", "4T"):
-            snapshot = operation.snapshot(Modelo("130"), filing_year=2026, period=period)
-            assert snapshot.revision.id == "2019-y-siguientes"
+            # A quarter an exceptional edition governs builds at the grade that edition reaches.
+            grade = operation.reachable_authority_grade(Modelo("130"), filing_year=exercise, period=period)
+            snapshot = operation.snapshot(Modelo("130"), filing_year=exercise, period=period, grade=grade)
+            assert snapshot.revision.id == revision_serving_period("130", exercise, period).id
 
 
 class _RecordingFacts:

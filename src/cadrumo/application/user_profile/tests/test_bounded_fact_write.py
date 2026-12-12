@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from pydantic import ValidationError
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.user_profile.errors import ProfileSchemaValidationError
 from ....domain.user_profile.values import (
     ProfileFactEffectiveWindow,
@@ -24,7 +25,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _PATH = "iva.intracommunity_operations_exceed_50000_eur"
 _PROFILE = "00000000-0000-4000-8000-000000000000"
-_WINDOW = ProfileFactEffectiveWindow(valid_from=date(2024, 3, 1), valid_to=date(2024, 5, 31))
+_YEAR = filing_year_envelope().horizon
+_WINDOW = ProfileFactEffectiveWindow(valid_from=date(_YEAR, 3, 1), valid_to=date(_YEAR, 5, 31))
+_DAY = timedelta(days=1)
 
 
 def _record(operation: PinnedAuthorityOperation, *facts: UserProfileFact) -> UserProfileRecord:
@@ -45,12 +48,12 @@ def test_inclusive_boundaries_override_overlaps_and_leave_surrounding_facts(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     unrelated = UserProfileFact(path="iva.does_intracomunitario", value=True)
-    later = UserProfileFact(path=_PATH, value=True, valid_from=date(2024, 7, 1))
+    later = UserProfileFact(path=_PATH, value=True, valid_from=date(_YEAR, 7, 1))
     before = _record(
         authority_operation,
         UserProfileFact(path=_PATH, value=True),
-        UserProfileFact(path=_PATH, value=True, valid_from=date(2024, 2, 1), valid_to=date(2024, 6, 15)),
-        UserProfileFact(path=_PATH, value=False, valid_from=date(2024, 4, 1), valid_to=date(2024, 6, 30)),
+        UserProfileFact(path=_PATH, value=True, valid_from=date(_YEAR, 2, 1), valid_to=date(_YEAR, 6, 15)),
+        UserProfileFact(path=_PATH, value=False, valid_from=date(_YEAR, 4, 1), valid_to=date(_YEAR, 6, 30)),
         later,
         unrelated,
     )
@@ -58,9 +61,15 @@ def test_inclusive_boundaries_override_overlaps_and_leave_surrounding_facts(
 
     assert unrelated in after.facts
     assert later in after.facts
-    for outside in (date(2024, 1, 31), date(2024, 2, 29), date(2024, 6, 1), date(2024, 6, 16), date(2024, 7, 1)):
+    for outside in (
+        date(_YEAR, 1, 31),
+        _WINDOW.valid_from - _DAY,
+        _WINDOW.valid_to + _DAY,
+        date(_YEAR, 6, 16),
+        date(_YEAR, 7, 1),
+    ):
         assert record_to_path_values(after, as_of=outside) == record_to_path_values(before, as_of=outside)
-    for inside in (_WINDOW.valid_from, date(2024, 4, 1), _WINDOW.valid_to):
+    for inside in (_WINDOW.valid_from, date(_YEAR, 4, 1), _WINDOW.valid_to):
         assert record_to_path_values(after, as_of=inside)[_PATH] == "true"
     assert _edit(authority_operation, after).facts == after.facts
 
@@ -68,10 +77,10 @@ def test_inclusive_boundaries_override_overlaps_and_leave_surrounding_facts(
 def test_an_unanswered_fact_stays_unanswered_outside_the_window(authority_operation: PinnedAuthorityOperation) -> None:
     after = _edit(authority_operation, _record(authority_operation))
 
-    assert _PATH not in record_to_path_values(after, as_of=date(2024, 2, 29))
+    assert _PATH not in record_to_path_values(after, as_of=_WINDOW.valid_from - _DAY)
     assert record_to_path_values(after, as_of=_WINDOW.valid_from)[_PATH] == "true"
     assert record_to_path_values(after, as_of=_WINDOW.valid_to)[_PATH] == "true"
-    assert _PATH not in record_to_path_values(after, as_of=date(2024, 6, 1))
+    assert _PATH not in record_to_path_values(after, as_of=_WINDOW.valid_to + _DAY)
 
 
 def test_modelo_349_declaration_periods_use_the_fact_at_period_end(
@@ -93,7 +102,7 @@ def test_modelo_349_declaration_periods_use_the_fact_at_period_end(
     codes = {
         target.period.registry_token
         for target in targets
-        if target.modelo == "349" and target.period.filing_year == 2024
+        if target.modelo == "349" and target.period.filing_year == _YEAR
     }
 
     assert {"03", "04", "05", "2T", "3T", "4T"} <= codes

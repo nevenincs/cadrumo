@@ -32,6 +32,7 @@ from .app_live_command_spec_support import (
     REQUIRED_YEAR_OPTION,
 )
 from .modelo_nonwork_command_spec_policies import MODEL_WRITE
+from .page_options import PAGE_OPTIONS
 
 LIVE_JUSTIFICANTE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
@@ -122,7 +123,7 @@ LIVE_JUSTIFICANTE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         help_key=translation_key("cli.app.live.justificante.list_help"),
         short_help_key=None,
         invocation=LEAF_INVOCATION,
-        parameters=(),
+        parameters=PAGE_OPTIONS,
         policy=ENCRYPTED_LOCAL_READ_POLICY,
         handler=LazyBinding.available(
             DeferredTarget(".app_live_justificante_commands", "justificante_list", __package__)

@@ -43,7 +43,6 @@ class LinuxSessionObservation:
     session_class: str
     session_type: str
     state: str
-    locked_hint: bool
 
     def __post_init__(self) -> None:
         """Reject unsupported or malformed native facts before they become evidence."""
@@ -55,7 +54,7 @@ class LinuxSessionObservation:
             raise unavailable()
         if self.session_class != "user" or self.session_type not in ("x11", "wayland"):
             raise unavailable()
-        if self.state not in ("active", "online", "closing") or type(self.locked_hint) is not bool:
+        if self.state not in ("active", "online", "closing"):
             raise unavailable()
 
 
@@ -69,7 +68,6 @@ class SessionRecord:
     session_class: str
     session_type: str
     state: str
-    locked_hint: bool
     remote: bool
 
     def __post_init__(self) -> None:
@@ -82,7 +80,7 @@ class SessionRecord:
             raise unavailable()
         if not all(_valid_native_label(value) for value in (self.session_class, self.session_type, self.state)):
             raise unavailable()
-        if type(self.locked_hint) is not bool or type(self.remote) is not bool:
+        if type(self.remote) is not bool:
             raise unavailable()
 
     def desktop(self) -> LinuxSessionObservation:
@@ -94,7 +92,6 @@ class SessionRecord:
             self.session_class,
             self.session_type,
             self.state,
-            self.locked_hint,
         )
 
     @property

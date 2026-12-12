@@ -23,7 +23,7 @@ from ...core.filing_year import FilingYear
 from ...core.identity.aeat_expediente import AeatExpedienteId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
-from .snapshot_base import SnapshotRepository
+from .snapshot_base import PagedSnapshotRepository
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -81,7 +81,7 @@ class ExpedientesDeclarationReaderProtocol(Protocol):
         ...
 
 
-ExpedientesSnapshotRepositoryFactory = Callable[[str], SnapshotRepository[Any]]
+ExpedientesSnapshotRepositoryFactory = Callable[[str], PagedSnapshotRepository[Any]]
 
 
 @dataclass(frozen=True, slots=True)

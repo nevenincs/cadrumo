@@ -43,6 +43,7 @@ from ...domain.transactions.errors import TransactionIdPrefixError
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from .actions_common import transaction_modelo_source_ids
+from .protocols import TransactionRowWriterProtocol
 
 MINIMUM_DISPLAY_ID_WIDTH = 8
 _FULL_ID_LENGTH = 64
@@ -90,6 +91,39 @@ def resolve_transaction_id(prefix: str, transaction_ids: Iterable[str]) -> str:
     """
     normalized = normalise_transaction_id_prefix(prefix)
     return _resolve_normalised_transaction_id(prefix, normalized, transaction_ids)
+
+
+def resolve_stored_transaction_id(prefix: str, repository: TransactionCatalogueRepositoryProtocol) -> str:
+    """Resolve ``prefix`` to the one stored transaction id it names, as :func:`resolve_transaction_id` does.
+
+    A repository that keeps an id index answers from it, reading no
+    transaction. A repository without one is resolved against the ids of its
+    loaded catalogue. The refusals are the same either way.
+
+    Raises:
+        TransactionIdPrefixError: As :func:`resolve_transaction_id`.
+    """
+    normalized = normalise_transaction_id_prefix(prefix)
+    if isinstance(repository, TransactionRowWriterProtocol):
+        return _resolve_normalised_transaction_id(
+            prefix, normalized, repository.transaction_ids_with_prefix(normalized)
+        )
+    return _resolve_normalised_transaction_id(prefix, normalized, repository.load().transactions)
+
+
+def open_stored_transaction(
+    prefix: str, repository: TransactionCatalogueRepositoryProtocol
+) -> tuple[str, TransactionCatalogue]:
+    """Resolve ``prefix`` as :func:`resolve_stored_transaction_id` does and read the one row it names.
+
+    Returns:
+        The resolved id and a catalogue holding that row alone.
+
+    Raises:
+        TransactionIdPrefixError: As :func:`resolve_transaction_id`.
+    """
+    transaction_id = resolve_stored_transaction_id(prefix, repository)
+    return transaction_id, repository.load_by_ids((transaction_id,))
 
 
 def normalise_transaction_id_prefix(prefix: str) -> str:
@@ -253,15 +287,43 @@ def resolve_lineage_transaction(
         addressed = repository.load_by_ids((normalized,))
         if normalized in addressed:
             return normalized, addressed
+    if isinstance(repository, TransactionRowWriterProtocol):
+        resolved = _resolve_stored_lineage_transaction_id(prefix, normalized, repository)
+        return resolved, repository.load_by_ids((resolved,))
     catalogue = repository.load()
     return resolve_lineage_transaction_id(prefix, catalogue), catalogue
+
+
+def _resolve_stored_lineage_transaction_id(
+    prefix: str, normalized: str, repository: TransactionRowWriterProtocol
+) -> str:
+    """Resolve as :func:`resolve_lineage_transaction_id` does, from the repository's id and lineage indexes."""
+    try:
+        return _resolve_normalised_transaction_id(
+            prefix, normalized, repository.transaction_ids_with_prefix(normalized)
+        )
+    except TransactionIdPrefixError as live_error:
+        if live_error.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
+            raise
+        heirs = repository.transaction_ids_superseding_prefix(normalized)
+        if not heirs:
+            raise
+        heir, *others = heirs
+        if others:
+            raise TransactionIdPrefixError(
+                translated_message="application.ledger.errors.transaction_id_prefix_ambiguous",
+                context={"prefix": repr(prefix), "count": len(heirs), "matches": ", ".join(heirs)},
+            ) from live_error
+        return heir
 
 
 __all__ = [
     "MINIMUM_DISPLAY_ID_WIDTH",
     "compute_display_id_width",
     "normalise_transaction_id_prefix",
+    "open_stored_transaction",
     "resolve_lineage_transaction",
     "resolve_lineage_transaction_id",
+    "resolve_stored_transaction_id",
     "resolve_transaction_id",
 ]

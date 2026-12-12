@@ -27,7 +27,7 @@ from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_location
 from ...core.type_guards import is_object_dict
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
-from ...domain.buckets.event_repository import append_bucket_event, build_bucket_event
+from ...domain.buckets.event_repository import build_bucket_event
 from ...domain.user_profile.errors import UserProfileError
 from ...domain.user_profile.schema_migration import (
     MIGRATED_PROFILE_SCHEMA_VERSION,
@@ -588,10 +588,8 @@ class ProfileRecordStore:
         writer = writing_session or self.session
         event_value = _build_record_event(writer, record, event)
         events = default_profile_bucket_event_history_repository(objects=objects)
-        history, observed_event_revision = events.load_revisioned()
-        if observed_event_revision != expected_event_revision_id:
+        if events.catalogue_revision() != expected_event_revision_id:
             raise ProfileRecordConflictError("bucket event history changed before the profile record command committed")
-        next_history = append_bucket_event(history, event_value)
         record_write = SecureObjectWrite(
             namespace=profile_custody_secure_object_namespace().namespace,
             object_key=profile_record_object_key(writer.profile_id),
@@ -603,8 +601,10 @@ class ProfileRecordStore:
             source_event_id=event_value.event_id,
             expected_revision_id=expected_row_revision_id,
         )
-        event_write = events.to_secure_object_write(next_history, expected_revision_id=expected_event_revision_id)
-        objects.apply_batch((record_write, event_write))
+        # The event is stored as an object of its own, keyed by its id: the write reads nothing of
+        # the history and a later read finds the record's witness by that key, however many events
+        # the profile has recorded.
+        objects.apply_batch((record_write, events.append_write((event_value,))))
 
 
 def _load_profile_record_row(
@@ -721,8 +721,7 @@ def _load_profile_record_event(
     event_id = raw.source_event_id
     if event_id is None:
         raise ProfileRecordIntegrityError("profile record row lacks its bucket event witness")
-    history = default_profile_bucket_event_history_repository(objects=objects).load()
-    event = history.get(event_id)
+    event = default_profile_bucket_event_history_repository(objects=objects).event(event_id)
     if event is None:
         raise ProfileRecordIntegrityError("profile record row names no durable bucket event")
     return event_id, event
@@ -754,8 +753,7 @@ def validate_staged_profile_record_database(
 
 
 def _event_history_revision(objects: ProfileCustodySecureObjectRepositoryPort) -> str:
-    _history, revision = default_profile_bucket_event_history_repository(objects=objects).load_revisioned()
-    return revision
+    return default_profile_bucket_event_history_repository(objects=objects).catalogue_revision()
 
 
 def _build_record_event(

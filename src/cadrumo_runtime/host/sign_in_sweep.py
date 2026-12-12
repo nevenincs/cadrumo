@@ -23,7 +23,6 @@ from cadrumo.adapters.persistence.storage.custody.filesystem_primitives import a
 from cadrumo.adapters.persistence.storage.custody.sign_in_generation import SignInGenerationCustody
 from cadrumo.application.user_profile.access_contracts import (
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
 )
@@ -128,7 +127,7 @@ def saved_sign_in_retired(
     logins: tuple[OsLoginContext, ...],
     inventory_complete: bool,
 ) -> bool:
-    """Require replacement or positive login loss before retiring a saved sign-in."""
+    """Require replacement or positive logout before retiring a saved sign-in; a screen lock is neither."""
     custody_changed = saved_custody_changed(receipt, binding)
     matching = tuple(
         login
@@ -136,10 +135,7 @@ def saved_sign_in_retired(
         if login.os_owner_id == installation.os_owner_id
         and profile_session_login_matches(record=receipt, login_id=login.login_id)
     )
-    positive = any(
-        login.lock_state is OsLockState.LOCKED or (not login.active and login.unattended is LoginEligibility.INELIGIBLE)
-        for login in matching
-    )
+    positive = any(not login.active and login.unattended is LoginEligibility.INELIGIBLE for login in matching)
     return custody_changed or positive or (not matching and inventory_complete)
 
 

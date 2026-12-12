@@ -32,6 +32,7 @@ from ...adapters.persistence.profile.tests.cross_period_seeding import (
     seed_clean_cross_period_sources,
 )
 from ...adapters.persistence.profile.tests.justificante_metadata import persist_justificante_metadata
+from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...application.calculations.binding_prefill import extract_modelo_303_local_iva_compensation_recurrence
 from ...application.calculations.iva_wallet_reconciliation import reconcile_modelo_303_iva_compensation
 from ...application.calculations.tests.filing_evidence import general_m303_filing_evidence
@@ -481,7 +482,8 @@ def workflow_result(
 
 
 def seeded_justificante_snapshot(profile_id: UUID):
-    """Persist one synthetic receipt for local list/show executor scenarios."""
+    """Persist one synthetic receipt for local list/show executor scenarios, in a store adopted as a worker adopts it."""
+    secure_object_repository_for_bucket(str(profile_id)).adopt_row_layout()
     pdf_bytes = b"%PDF-1.4\nregistered executor conformance\n%%EOF"
     return build_justificante_capture_service(str(profile_id)).capture(
         modelo="130",

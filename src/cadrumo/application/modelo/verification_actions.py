@@ -43,6 +43,7 @@ from ..calculations.m303_regimen_simplificado_annual_summary import (
 )
 from ..calculations.verification_report_gate import require_verification_report_coordinates_current
 from ..ledger.persistence_ports import LedgerPersistenceConflictError
+from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from ..wizard.status import taxpayer_profile_from_record
 from ..workflow.engine import WorkflowEngine
 from ..workflow.run_models import WorkflowPurpose
@@ -50,6 +51,7 @@ from .action_errors import (
     CalculationRevisionNotFoundError,
     CalculationRevisionStateError,
     ModeloProfileReadinessError,
+    ModeloVerificationRaceError,
     WorkUnitNotFoundError,
 )
 from .calculation_note_gate import require_work_unit_calculation_unblocked
@@ -63,6 +65,7 @@ from .lifecycle_clock_gate import (
     require_lifecycle_clock_not_before,
     verification_ordering_instants,
 )
+from .lifecycle_view_refusal_doors import no_active_profile_verdict
 from .m123_count_authority_gate import Modelo123CountAuthorityStage, require_modelo_123_count_authority
 from .m303_regimen_simplificado_scope import (
     m303_regimen_simplificado_annual_summary_applies_to_profile,
@@ -71,6 +74,7 @@ from .m303_regimen_simplificado_scope import (
 from .modelo_bucket_events import build_modelo_bucket_event
 from .participation_writes import build_participation_writes
 from .preconditions import ModeloPreconditionFailure
+from .projection_next_steps import verify_work_step
 from .prorrata_seed_gate import require_filed_prorrata_seed_current
 from .registry_helpers import assert_revision_content_integrity
 from .required_binding_gate import (
@@ -222,6 +226,7 @@ def _prepare_verification_profile(
         raise ModeloProfileReadinessError(
             translated_message="application.modelo.errors.profile_readiness_profile_missing",
             context={"bucket_id": work_unit.bucket_id},
+            profile_precondition_verdict=no_active_profile_verdict("profile_readiness_profile"),
         )
     validate_m303_regimen_simplificado_annual_summary_target_revision(
         target_work_unit=work_unit,
@@ -294,6 +299,9 @@ def verify_modelo_revision_with_preconditions(
     Direct callers have the same guarded batch through the repository bundle.
     ``workflow_profile`` and ``profile`` remain accepted for existing callers.
     Verification and the workflow derive their profile from the current record.
+
+    ``workflow_profile`` is a :class:`TaxpayerProfile`; the ledger is read as a
+    :class:`TransactionCatalogue`.
     """
     repos = verification_repositories
     revisions, _, target, work_unit = _load_verification_context(calculation_revision_id, repos, operation)
@@ -489,7 +497,10 @@ def _finish_verification(
         if outcome is None:
             raise publication_conflict
     if outcome is None:
-        raise InternalInvariantError("verification publication returned without a result")
+        raise InternalInvariantError(
+            "verification publication returned without a result",
+            precondition_verdict=internal_invariant_verdict("verification_publication.outcome_settled"),
+        )
     return outcome
 
 
@@ -513,7 +524,10 @@ def _prepare_publication(
     if existing is not None:
         return existing, None, revision_id
     if current != target:
-        raise LedgerPersistenceConflictError("calculation revision changed during verification")
+        raise ModeloVerificationRaceError(
+            translated_message="application.modelo.errors.verification_race_calculation_changed",
+            next_step=verify_work_step(work_unit),
+        )
 
     seal = None
     if report.granted_verificado_completo:
@@ -531,7 +545,10 @@ def _prepare_publication(
             if not workflow_current or refreshed_inputs.workflow_profile != inputs.workflow_profile:
                 # The earlier workflow also gates a grant. Its preparation
                 # and audit stay outside this write attempt.
-                raise LedgerPersistenceConflictError("workflow inputs changed during verification")
+                raise ModeloVerificationRaceError(
+                    translated_message="application.modelo.errors.verification_race_workflow_changed",
+                    next_step=verify_work_step(work_unit),
+                )
             seal = _verified_revision_writes(
                 target=target,
                 actor=report.verified_by,

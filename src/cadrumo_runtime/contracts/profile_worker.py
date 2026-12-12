@@ -21,6 +21,7 @@ from cadrumo.application.operations.models import (
     OperationReference,
 )
 from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1
+from cadrumo.application.operations.secret_reply import MAXIMUM_SECRET_REPLY_BYTES
 from cadrumo.application.operations.secret_submission import OperationSecretRequirement
 from cadrumo.application.user_profile.access_contracts import AccessSession
 from cadrumo.core.identity.digest import ContentDigest
@@ -541,6 +542,8 @@ class ProfileWorkerProjection(BaseModel):
     request_id: UUID
     document: dict[str, JsonValue]
     release: WorkerAuthorityRequest
+    secret_byte_count: Annotated[int, Field(ge=1, le=MAXIMUM_SECRET_REPLY_BYTES)] | None = None
+    """Set when one protected secret frame of this many bytes follows: the act's one-shot secret reply."""
 
 
 class ProfileWorkerProjectionPage(BaseModel):

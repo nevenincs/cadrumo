@@ -2,7 +2,7 @@ use super::super::protocol::{Launch, Observation, Observe, Prepared, State};
 use super::super::retry::RetryBudget;
 use super::super::{STARTUP_TIMEOUT, Supervisor, handle, lock, next_due, retire_failed_person};
 use super::{every, observed};
-use crate::agent::{launcher::Event, runner::Signal};
+use crate::{agent::launcher::Event, supervised::Signal};
 use cadrumo_application::diagnostics::Diagnostics;
 use cadrumo_application::diagnostics::service::AgentRefusal as Refusal;
 use cadrumo_application::diagnostics::service::{AgentStopCause, ServiceFact};
@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 
-use crate::agent::runner::tests::{alive, launcher_script, powershell, reported};
 use crate::shell::sign_in::process::tests::{Gate, HANG_GUARD};
+use crate::supervised::tests::{alive, launcher_script, powershell, reported};
 use tauri::ipc::InvokeResponseBody;
 use tokio::sync::watch;
 
@@ -76,6 +76,8 @@ async fn launcher_refusal_is_handled_while_status_read_is_pending() {
 struct Rig {
     supervisor: Supervisor,
     observation: Arc<Mutex<Result<Observation>>>,
+    /// How many times the supervisor has read the sign-in.
+    reads: Arc<AtomicU64>,
     statuses: Arc<Mutex<Vec<serde_json::Value>>>,
     diagnostics: Arc<Diagnostics>,
     holders: Arc<Mutex<Vec<HolderFixture>>>,
@@ -228,7 +230,10 @@ fn rig_with_service_gate(
 ) -> Rig {
     let observation = Arc::new(Mutex::new(observed(true, true, Some("A"))));
     let source = observation.clone();
+    let reads = Arc::new(AtomicU64::new(0));
+    let counted = reads.clone();
     let observe: Observe = Arc::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
         let current = lock(&source).clone();
         Box::pin(async move { current })
     });
@@ -288,6 +293,7 @@ fn rig_with_service_gate(
     Rig {
         supervisor,
         observation,
+        reads,
         statuses,
         diagnostics,
         holders,
@@ -645,7 +651,7 @@ async fn a_retired_person_stops_the_service_without_a_service_failure_retry() {
 async fn each_sign_in_trigger_stops_the_launcher_and_its_tree() {
     for (trigger, observation, published) in [
         (
-            "sign-out, lock or expiry",
+            "sign-out, lock-down or expiry",
             observed(false, true, Some("A")),
             "refused",
         ),
@@ -754,6 +760,47 @@ async fn each_sign_in_trigger_stops_the_launcher_and_its_tree() {
         rig.supervisor.close().await.unwrap();
         assert!(lock(&rig.supervisor.shared.running).is_none());
     }
+}
+
+// A system screen lock moves nothing the supervisor reads: the sign-in stays
+// present. Read after read of a present sign-in, the service and its process
+// tree stay exactly as they are, and nothing stops.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_that_stays_present_keeps_the_service_and_its_tree_read_after_read() {
+    let rig = rig(false, false);
+    let pids = serving(&rig, 0).await;
+    let processes = started(pids);
+    let gateway = rig.supervisor.gateway().unwrap();
+    let published = lock(&rig.statuses).len();
+    let reads = rig.reads.load(Ordering::SeqCst);
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while rig.reads.load(Ordering::SeqCst) < reads + 10 {
+            *lock(&rig.observation) = observed(true, true, Some("A"));
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the supervisor reads the sign-in again");
+    assert_eq!(
+        instances(pids),
+        processes,
+        "every process of the tree still runs"
+    );
+    assert!(
+        rig.supervisor
+            .gateway()
+            .is_some_and(|current| current.same_instance(&gateway)),
+        "the same service still serves"
+    );
+    assert!(
+        lock(&rig.statuses)[published..]
+            .iter()
+            .all(|status| status["state"] == "ready"),
+        "nothing but the ready status is published"
+    );
+    assert!(stop_causes(&rig).is_empty(), "nothing stops the service");
+    assert!(lock(&rig.supervisor.shared.running).is_some());
+    rig.supervisor.close().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -67,12 +67,13 @@ _SAFETY_REASONS: Final[frozenset[AccessDenialCode]] = frozenset(
 )
 
 # Reasons the person resolves outside any catalogued action: waiting for the
-# holder of a busy subject, unlocking the operating-system session, renewing a
-# grant or key, approving automation, or acting in person.
+# holder of a busy subject, signing back in to the operating-system session,
+# renewing a grant or key, approving automation, acting in person, opening the
+# desktop application, letting outside applications connect, or accepting the
+# present clock.
 _DECISION_REASONS: Final[frozenset[AccessDenialCode]] = frozenset(
     {
         AccessDenialCode.SUBJECT_BUSY,
-        AccessDenialCode.OS_LOCKED,
         AccessDenialCode.OS_SESSION_UNAVAILABLE,
         AccessDenialCode.AUTOMATION_SUSPENDED,
         AccessDenialCode.GRANT_INACTIVE,
@@ -84,6 +85,9 @@ _DECISION_REASONS: Final[frozenset[AccessDenialCode]] = frozenset(
         AccessDenialCode.TRANSACTION_AUTHORITY_REQUIRED,
         AccessDenialCode.HUMAN_AUTHORITY_REQUIRED,
         AccessDenialCode.PERSON_ACT_REQUIRED,
+        AccessDenialCode.DOOR_UNAVAILABLE,
+        AccessDenialCode.DOOR_SWITCHED_OFF,
+        AccessDenialCode.CLOCK_UNTRUSTED,
     }
 )
 

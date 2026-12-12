@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
+from pydantic import ValidationError
 
 from ...application.operations.contract_manifest import (
     OPERATION_CONTRACT_MANIFEST_PARTS,
@@ -26,6 +27,8 @@ from ...application.operations.contract_manifest import (
     OperationGroupBuild,
     load_operation_contract_manifest,
 )
+from ...application.operations.person_act_declaration import OperationPersonAct
+from ...application.operations.registry import OperationRegistry
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.resources.bundled_data import packaged_data
 from ..operation_composition import (
@@ -84,6 +87,32 @@ def test_contracts_are_answered_from_the_manifest() -> None:
         assert registry.lookup_public_contract(entry.contract.definition_id) == entry.contract
 
 
+def test_descriptions_are_answered_from_the_manifest_as_the_composed_operation_describes_them() -> None:
+    manifest = load_operation_contract_manifest()
+    registry = build_manifest_operation_registry(manifest=manifest)
+    entry = _entry_in(manifest, _GROUP)
+    definition_id = entry.contract.definition_id
+    described = registry.describe_public_definition(definition_id)
+    assert not registry._definitions
+    assert described.contract == entry.contract
+    assert described.request_json_schema == entry.request_json_schema
+    composed = OperationRegistry.describe_public_definition(registry, definition_id)
+    assert composed == described
+
+
+def test_a_manifest_entry_whose_request_schema_misses_its_fingerprint_is_never_described() -> None:
+    manifest = load_operation_contract_manifest()
+    entry = _entry_in(manifest, _GROUP)
+    recorded = entry.model_dump(mode="json")
+    recorded["request_json_schema"] = {**entry.request_json_schema, "title": "Another schema"}
+    tampered = OperationContractManifestEntryV1.model_validate_json(json.dumps(recorded))
+    registry = build_manifest_operation_registry(manifest=_with_entry(manifest, tampered))
+    for _ in range(2):
+        # The check runs when the description is first served, and a refused one is never kept.
+        with pytest.raises(ValidationError, match="does not match its registered fingerprint"):
+            registry.describe_public_definition(entry.contract.definition_id)
+
+
 def test_a_manifest_recording_an_outdated_contract_refuses_composition() -> None:
     manifest = load_operation_contract_manifest()
     entry = _entry_in(manifest, _GROUP)
@@ -91,6 +120,17 @@ def test_a_manifest_recording_an_outdated_contract_refuses_composition() -> None
         update={"ephemeral_secret_required": not entry.contract.ephemeral_secret_required}
     )
     stale = _with_entry(manifest, entry.model_copy(update={"contract": stale_contract}))
+    registry = build_manifest_operation_registry(manifest=stale)
+    with pytest.raises(InternalInvariantError, match="no longer matches the contract manifest"):
+        registry.lookup(entry.contract.definition_id)
+
+
+def test_a_manifest_recording_another_person_act_refuses_composition() -> None:
+    """The public filter reads whose act an operation is from the manifest, so a stale record of it refuses."""
+    manifest = load_operation_contract_manifest()
+    entry = _entry_in(manifest, _GROUP)
+    others = [act for act in OperationPersonAct if act is not entry.person_act]
+    stale = _with_entry(manifest, entry.model_copy(update={"person_act": others[0]}))
     registry = build_manifest_operation_registry(manifest=stale)
     with pytest.raises(InternalInvariantError, match="no longer matches the contract manifest"):
         registry.lookup(entry.contract.definition_id)
@@ -178,6 +218,8 @@ registry = build_manifest_operation_registry()
 assert registry.public_contract_set.definitions
 for entry in manifest.operations:
     registry.lookup_public_contract(entry.contract.definition_id)
+    registry.describe_public_definition(entry.contract.definition_id)
+registry.declared_person_acts()
 registry.ephemeral_secret_lifetimes()
 registry.declares_transient_financial_operands()
 owned = {entry.module for entry in manifest.operations} | {"cadrumo." + entry.group for entry in manifest.operations}

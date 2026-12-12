@@ -11,7 +11,7 @@
         "add",
         "fixtures/factura-material-oficina.pdf",
         "--supplier",
-        "Papelería Sol SL",
+        "Papelería Central SL",
         "--invoice-number",
         "2026-0142",
         "--invoice-date",
@@ -21,13 +21,15 @@
         "--iva-rate",
         "21",
         "--iva-amount",
-        "21.00"
+        "21.00",
+        "--notes",
+        "Office supplies, March"
       ],
       "captures": [
         {
           "json_path": "result.evidence_id",
           "name": "evidence_id",
-          "value": "4fbeef4e52f5c0a8"
+          "value": "66193bd79dfa0ab8"
         }
       ],
       "envelope": null,
@@ -44,7 +46,7 @@
         "ledger",
         "evidence",
         "remove",
-        "4fbeef4e52f5c0a8",
+        "66193bd79dfa0ab8",
         "--yes"
       ],
       "captures": [],
@@ -53,7 +55,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "evidence_id\t4fbeef4e52f5c0a8\nbucket_id\t<bucket-id>\nsource_path\tfixtures/factura-material-oficina.pdf\nsource_sha256\t725afbe3c64d4e96faaed8b63b83ed2e7df161334681d98d8b877bd7cddbfc16\nmedia_kind\tpdf\nsupplier\tPapelería Sol SL\ninvoice_number\t2026-0142\ninvoice_date\t2026-03-10\ntaxable_base\t100\niva_rate\t21\niva_amount\t21\nnotes\t-\ncreated_at\t2026-04-01T09:00:00Z\nupdated_at\t2026-04-01T09:00:00Z\nbucket_event_ids\te0cd1c6d0c07c20521672f7d19db3f8a22429bba593e3b33876e52d429a53c13\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "evidence_id\t66193bd79dfa0ab8\nbucket_id\t<bucket-id>\nsource_path\tfixtures/factura-material-oficina.pdf\nsource_sha256\t725afbe3c64d4e96faaed8b63b83ed2e7df161334681d98d8b877bd7cddbfc16\nmedia_kind\tpdf\nsupplier\tPapelería Central SL\ninvoice_number\t2026-0142\ninvoice_date\t2026-03-10\ntaxable_base\t100\niva_rate\t21\niva_amount\t21\nnotes\tOffice supplies, March\ncreated_at\t2026-04-01T09:00:00Z\nupdated_at\t2026-04-01T09:00:00Z\nbucket_event_ids\t6aed3178b98d37d4b10e65f4276b2e9bfccc480c840c6afa26e24f0b07dfc50d\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -64,7 +66,7 @@
         "ledger",
         "evidence",
         "view",
-        "4fbeef4e52f5c0a8"
+        "66193bd79dfa0ab8"
       ],
       "captures": [],
       "envelope": {
@@ -95,7 +97,7 @@
           "code": "REFUSED_LEDGER_EVIDENCE_NOT_FOUND",
           "context": {
             "effect": "none",
-            "operation_id": "fc3c0b61c29d40f188326c7d1ab144525e071a88b6daa5a08856639b5dc4395b",
+            "operation_id": "5ad86fb70ae54e7685b78cc7f5b3a8b85d0f43a7f7f994af9cdac4c25966732e",
             "refusal_code": "REFUSED_LEDGER_EVIDENCE_NOT_FOUND",
             "terminal_condition": "refused"
           },

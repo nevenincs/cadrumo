@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel
 
+from ...core.config import load_settings
 from ...core.errors.hierarchy import CadrumoError
 from ...core.hashing import bounded_canonical_json_bytes, canonical_json_bytes
 from ...core.identity.bucket import BucketId
@@ -26,6 +27,9 @@ from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.product_identity import PRODUCT_IDENTITY
 from ...core.profile_archive_limits import PROFILE_ARCHIVE_MAX_DATABASE_BYTES, PROFILE_ARCHIVE_MAX_METADATA_BYTES
+from ...core.storage_environment import ensure_storage_root
+from ...core.storage_taxonomy import StorageCategory
+from ...core.storage_taxonomy_locations import storage_path
 from ...core.time.clock import now as clock_now
 from ...core.type_guards import is_str_keyed_dict
 from .capsule_restore import ProfileCapsuleSource, read_profile_capsule_source
@@ -167,7 +171,13 @@ def inspect_profile_capsule_archive(source: Path) -> ProfileCapsuleArchiveInspec
 @contextmanager
 def open_profile_capsule_archive(source: Path) -> Generator[ProfileCapsuleSource]:
     """Decode bounded ciphertext to a private file held through restore."""
-    with TemporaryFile() as temporary, os.fdopen(temporary.fileno(), "r+b", closefd=False) as database:
+    # The decoded database is plaintext profile data, so it stays under the storage root, never in process temp.
+    # It is unnamed (unlinked on POSIX, delete-on-close on Windows), so a crash leaves nothing to sweep.
+    temporary_root = ensure_storage_root(storage_path(StorageCategory.TEMPORARY_FILES, settings=load_settings()))
+    with (
+        TemporaryFile(dir=temporary_root) as temporary,
+        os.fdopen(temporary.fileno(), "r+b", closefd=False) as database,
+    ):
         with open_profile_capsule_archive_container(source) as contents:
             size, metadata = _decode_payload(contents.payload, database)
             header = contents.header

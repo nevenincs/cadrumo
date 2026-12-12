@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, cast
+from types import TracebackType
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 from uuid import UUID
 
 import anyio
@@ -14,17 +16,22 @@ from cadrumo.domain.calculations.registry.authority import release_bundled_index
 from .operation_guidance import operation_guidance
 from .progress_relay import ProgressSink, RelayedProgress, relayed_progress
 from .protocol_contract import (
-    MCP_TOOL_CATALOGUE,
     MCP_TOOL_HINTS,
     UNKNOWN_OUTCOME_MEMBER,
     has_refusal,
-    unknown_outcome_instruction,
+    mcp_tool_catalogue,
+    tool_title,
+    unknown_outcome_notice,
 )
+from .served_words import notice
 from .surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface
 
 if TYPE_CHECKING:
     from mcp.server import Server
     from mcp.server.context import ServerRequestContext
+    from mcp.shared.message import SessionMessage
+    from mcp.types import JSONRPCError, RequestId
+    from pydantic_core import ErrorDetails
 
     from .runtime_adapter import RuntimeMcpAdapter
 
@@ -41,10 +48,10 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
         ToolAnnotations,
     )
 
-    def annotations(name: str) -> ToolAnnotations:
+    def annotations(name: str, language: str) -> ToolAnnotations:
         hints = MCP_TOOL_HINTS[name]
         return ToolAnnotations(
-            title=hints.title,
+            title=tool_title(name, language),
             read_only_hint=hints.read_only,
             destructive_hint=hints.destructive,
             idempotent_hint=hints.idempotent,
@@ -52,15 +59,17 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
         )
 
     async def list_tools(_context: object, _params: object) -> ListToolsResult:
+        # Before a session is held this reads nothing of the runtime: the settings default words the list.
+        language = await adapter.language()
         return ListToolsResult(
             tools=[
                 Tool(
                     name=name,
                     description=description,
                     input_schema=cast(dict[str, Any], schema),
-                    annotations=annotations(name),
+                    annotations=annotations(name, language),
                 )
-                for name, description, schema in MCP_TOOL_CATALOGUE
+                for name, description, schema in mcp_tool_catalogue(language)
                 if name in adapter.surface.tools
             ]
         )
@@ -68,9 +77,10 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
     async def call_tool(context: ServerRequestContext[Any], params: CallToolRequestParams) -> CallToolResult:
         result = await adapter.call(params.name, params.arguments or {})
         await _relay_progress(context, params.name, result)
-        instruction = unknown_outcome_instruction(result)
-        if instruction is not None:
-            result = {**result, UNKNOWN_OUTCOME_MEMBER: instruction}
+        unknown = unknown_outcome_notice(result)
+        if unknown is not None:
+            which, values = unknown
+            result = {**result, UNKNOWN_OUTCOME_MEMBER: notice(which, await adapter.language(), **values)}
         result = operation_guidance(params.name, result, compact=(params.arguments or {}).get("compact") is True)
         # The text block repeats the document for a client that reads no structured content.
         return CallToolResult(
@@ -139,7 +149,7 @@ def serve(
             server = build_server(adapter)
             async with stdio_server() as (read_stream, write_stream):
                 await server.run(
-                    read_stream,
+                    MalformedLineAnsweringStream(read_stream, write_stream),
                     write_stream,
                     server.create_initialization_options(NotificationOptions(), experimental_capabilities={}),
                 )
@@ -147,6 +157,128 @@ def serve(
             await adapter.close()
 
     serve_until_orderly_shutdown(lambda: anyio.run(run))
+
+
+_PARSE_ERROR_MESSAGE = "Parse error"
+"""The JSON-RPC 2.0 wording for code -32700, as the SDK's HTTP door answers an unparseable body."""
+
+_INVALID_REQUEST_MESSAGE = "Invalid Request"
+"""The JSON-RPC 2.0 wording for code -32600, JSON that is not a message; the SDK names only the code."""
+
+
+class _InboundItems(Protocol):
+    """What the stdio reader yields: a message, or the exception a line raised."""
+
+    last_context: contextvars.Context | None
+
+    async def receive(self) -> SessionMessage | Exception: ...
+    async def aclose(self) -> None: ...
+
+
+class _OutboundMessages(Protocol):
+    async def send(self, item: SessionMessage, /) -> None: ...
+
+
+class MalformedLineAnsweringStream:
+    """Relay a stdio read stream, answering each line that is not a JSON-RPC message with a JSON-RPC error.
+
+    The stdio reader puts the exception a line raised into the read stream,
+    and the server loop drops it unanswered, so a client would wait out its
+    timeout. JSON-RPC 2.0 answers text that is not JSON with code -32700 and a
+    null id, since no id can be read from it, and JSON that is not a message
+    with code -32600, naming the request's id only where one can be read.
+    MCP takes no batches, so any array, even an empty one, is one invalid request.
+    """
+
+    __slots__ = ("_inner", "_write_stream")
+
+    def __init__(self, inner: _InboundItems, write_stream: _OutboundMessages) -> None:
+        """Relay ``inner``, writing each refusal to ``write_stream``, the server's own output."""
+        self._inner = inner
+        self._write_stream = write_stream
+
+    @property
+    def last_context(self) -> contextvars.Context | None:
+        """The sender context the relayed stream carried with its last item."""
+        # The SDK's server loop restores the sender context of any stream that carries one.
+        return self._inner.last_context
+
+    async def receive(self) -> SessionMessage | Exception:
+        """Return the next item the server can serve, having answered every malformed line before it."""
+        from mcp.shared.message import SessionMessage
+
+        while True:
+            item = await self._inner.receive()
+            refusal = _refusal_of(item)
+            if refusal is None:
+                return item
+            await self._write_stream.send(SessionMessage(refusal))
+
+    async def aclose(self) -> None:
+        """Close the relayed stream."""
+        await self._inner.aclose()
+
+    def __aiter__(self) -> MalformedLineAnsweringStream:
+        """Iterate the relayed items."""
+        return self
+
+    async def __anext__(self) -> SessionMessage | Exception:
+        """Return the next relayed item; the end of input ends the iteration."""
+        try:
+            return await self.receive()
+        except anyio.EndOfStream:
+            raise StopAsyncIteration from None
+
+    async def __aenter__(self) -> Self:
+        """Enter as the stream itself."""
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> bool | None:
+        """Close the relayed stream on leaving."""
+        await self.aclose()
+        return None
+
+
+def _refusal_of(item: object) -> JSONRPCError | None:
+    """The JSON-RPC error answering a line the stdio reader could not read as a message, or ``None`` to serve it."""
+    from mcp.types import INVALID_REQUEST, PARSE_ERROR, ErrorData, JSONRPCError
+    from pydantic import ValidationError
+
+    if not isinstance(item, ValidationError):
+        return None
+    errors = item.errors()
+    if all(error["type"] == "json_invalid" for error in errors):
+        return JSONRPCError(jsonrpc="2.0", id=None, error=ErrorData(code=PARSE_ERROR, message=_PARSE_ERROR_MESSAGE))
+    return JSONRPCError(
+        jsonrpc="2.0",
+        id=_readable_request_id(errors),
+        error=ErrorData(code=INVALID_REQUEST, message=_INVALID_REQUEST_MESSAGE),
+    )
+
+
+def _readable_request_id(errors: list[ErrorDetails]) -> RequestId | None:
+    """The id of a JSON object that failed as every message shape, if it carries a string or integer id.
+
+    The reader keeps only the validation errors, not the line. A field missing
+    from one message shape carries the whole top-level object as its input,
+    so that object, when present, is where the id is read.
+    """
+    for error in errors:
+        if error["type"] != "missing" or len(error["loc"]) != 2:
+            continue
+        message = error["input"]
+        if not isinstance(message, dict):
+            continue
+        request_id = cast("dict[str, object]", message).get("id")
+        if isinstance(request_id, str) or (isinstance(request_id, int) and not isinstance(request_id, bool)):
+            return request_id
+        return None
+    return None
 
 
 def serve_until_orderly_shutdown(serve_transport: Callable[[], object]) -> None:

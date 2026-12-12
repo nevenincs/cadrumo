@@ -38,7 +38,7 @@ from cadrumo.application.ledger.ratios import (
 )
 from cadrumo.application.ledger.usage_ratio_repository import load_usage_ratio_profile
 from cadrumo.core.secure_object_write import SecureObjectWrite
-from cadrumo.domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue, BucketEventType
+from cadrumo.domain.buckets.event import BucketEvent, BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.usage_ratios.errors import UsageRatioValidationError
@@ -217,24 +217,16 @@ def test_the_audit_events_name_the_actor_that_set_and_cleared_an_override() -> N
 _STALE_REVISION = "f" * 64
 
 
-class _StaleGuardEvents(BucketEventHistoryRepository):
-    """The real event repository, whose first ``stale_attempts`` writes carry a lost revision race."""
+class _RefusedEvents(BucketEventHistoryRepository):
+    """The real event repository, whose appended event is refused when its write commits."""
 
-    def __init__(self, *, stale_attempts: int) -> None:
+    def __init__(self) -> None:
         super().__init__(objects=secure_object_repository_for_bucket(_BUCKET))
-        self._remaining = stale_attempts
 
     @override
-    def to_secure_object_write(
-        self,
-        catalogue: BucketEventHistoryCatalogue,
-        *,
-        expected_revision_id: str | None = None,
-    ) -> SecureObjectWrite:
-        if self._remaining > 0:
-            self._remaining -= 1
-            return super().to_secure_object_write(catalogue, expected_revision_id=_STALE_REVISION)
-        return super().to_secure_object_write(catalogue, expected_revision_id=expected_revision_id)
+    def append_write(self, events: tuple[BucketEvent, ...]) -> SecureObjectWrite:
+        # No object is stored under the event's key, so a write guarded on a stored revision is refused.
+        return super().append_write(events).model_copy(update={"expected_revision_id": _STALE_REVISION})
 
 
 def _ratio_events() -> list[BucketEvent]:
@@ -250,7 +242,7 @@ def test_a_refused_event_write_leaves_no_override_behind() -> None:
     category = _eligible_category()
     with _profile() as operation:
         with (
-            bind_bucket_event_history_repository_factory(lambda *, bucket_id: _StaleGuardEvents(stale_attempts=99)),
+            bind_bucket_event_history_repository_factory(lambda *, bucket_id: _RefusedEvents()),
             pytest.raises(LedgerPersistenceConflictError),
         ):
             apply_usage_ratio_override(
@@ -270,7 +262,7 @@ def test_a_refused_event_write_leaves_the_override_in_place_when_clearing() -> N
             bucket_id=_BUCKET, category=category, ratio=Decimal("0.40"), year=_YEAR, operation=operation
         )
         with (
-            bind_bucket_event_history_repository_factory(lambda *, bucket_id: _StaleGuardEvents(stale_attempts=99)),
+            bind_bucket_event_history_repository_factory(lambda *, bucket_id: _RefusedEvents()),
             pytest.raises(LedgerPersistenceConflictError),
         ):
             clear_usage_ratio_override(bucket_id=_BUCKET, category=category, operation=operation)
@@ -279,18 +271,3 @@ def test_a_refused_event_write_leaves_the_override_in_place_when_clearing() -> N
 
     assert stored == Decimal("0.40")
     assert [event.event_type for event in events] == [BucketEventType.LEDGER_RATIOS_SET]
-
-
-def test_a_lost_event_race_is_retried_and_commits_one_override_with_one_event() -> None:
-    category = _eligible_category()
-    with _profile() as operation:
-        with bind_bucket_event_history_repository_factory(lambda *, bucket_id: _StaleGuardEvents(stale_attempts=2)):
-            apply_usage_ratio_override(
-                bucket_id=_BUCKET, category=category, ratio=Decimal("0.40"), year=_YEAR, operation=operation
-            )
-        stored = load_usage_ratio_profile(bucket_id=_BUCKET, operation=operation).ratios.get(category)
-        events = _ratio_events()
-
-    assert stored == Decimal("0.40")
-    assert len(events) == 1
-    assert events[0].payload == {"category": category.value, "prior": "", "new": "0.40"}

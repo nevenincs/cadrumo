@@ -24,9 +24,9 @@ import pytest
 
 from ....domain.transactions.enums import TransactionDirection
 from ....domain.transactions.import_fingerprints import derive_import_fingerprint
-from ....domain.transactions.models import TransactionCatalogue, derive_transaction_id
+from ....domain.transactions.models import derive_transaction_id
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from ...tests.parsed_ledger_row_support import ParsedLedgerRowFake
+from ...tests.parsed_ledger_row_support import ParsedLedgerRowFake, stored_import_keys_holding
 from ...transactions.import_diagnostics import import_ledger_with_diagnostics
 from ..actions_import import evaluate_import_rows
 from ..protocols import ParsedLedgerRowProtocol
@@ -68,12 +68,12 @@ def _both_paths(raws: tuple[RawTransaction, ...]) -> tuple[int, int, int, int]:
     verify = import_ledger_with_diagnostics(
         source_path=_SOURCE_PATH,
         raw_transactions=raws,
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
         import_fingerprints=fingerprints,
     )
     plan = evaluate_import_rows(
         bucket_id="preview",
-        catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
         parsed_rows=parsed_rows,
     )
     return (verify.imported_count, verify.skipped_count, len(plan.imported), len(plan.skipped_refs))
@@ -83,7 +83,7 @@ def test_an_imported_row_keeps_the_operation_date_its_source_states_and_invents_
     raws = (_raw("stated", description="venta uno"), _raw("silent", description="venta dos"))
     plan = evaluate_import_rows(
         bucket_id="preview",
-        catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
         parsed_rows=(
             ParsedLedgerRowFake(raw=raws[0], direction=TransactionDirection.OUTGOING, operation_date=date(2026, 3, 30)),
             ParsedLedgerRowFake(raw=raws[1], direction=TransactionDirection.OUTGOING),

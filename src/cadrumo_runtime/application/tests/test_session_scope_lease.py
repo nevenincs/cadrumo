@@ -26,7 +26,6 @@ from cadrumo.application.user_profile.access_contracts import (
     ApiKeyRecord,
     AutomationGrant,
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
     ProfileAccessState,
@@ -52,6 +51,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.sign_in_outcomes import ProfileLoginOutcome
 
 from ..session_authority import ProfileSessionAuthority
@@ -68,6 +68,7 @@ _NOW = datetime(1980, 10, 10, 12, tzinfo=UTC)
 _BOOT = UUID("5cc00000-0000-4000-8000-000000000001")
 _CONNECTION = UUID("5cc00000-0000-4000-8000-000000000002")
 _RECIPIENT_CONNECTION = UUID("5cc00000-0000-4000-8000-000000000003")
+_CHILD_CONNECTION = UUID("5cc00000-0000-4000-8000-000000000011")
 _CLIENT = UUID("5cc00000-0000-4000-8000-000000000004")
 _GRANT = UUID("5cc00000-0000-4000-8000-000000000005")
 _KEY = UUID("5cc00000-0000-4000-8000-000000000006")
@@ -157,12 +158,12 @@ class _Host:
                         login_id=_LOGIN,
                         os_owner_id=_BINDING.os_owner_id,
                         active=True,
-                        lock_state=OsLockState.UNLOCKED,
                         unattended=LoginEligibility.ELIGIBLE,
                         credential_facilities=Availability.AVAILABLE,
                     ),
                 ),
                 private_work_available=True,
+                peer_class=PeerClass.LOCAL_CLIENT,
             ),
         )
 
@@ -393,14 +394,21 @@ def test_hosted_tool_attendance_reads_profile_and_ends_with_human_sign_out(allow
 @pytest.mark.parametrize("parent_scope", [_SCOPE, _READ_ONLY_SCOPE])
 def test_a_delegated_lease_cannot_expand_its_parent_operation_scope(parent_scope: AccessScope) -> None:
     authority, registry = _authority(), _registry()
-    parent = _admit(authority, parent_scope)
-
-    child = authority.delegate(
-        connection_id=_CONNECTION,
-        parent_session_id=parent.session_id,
+    human = _resume(authority)
+    parent = authority.attend(
+        connection_id=human.connection_id,
+        parent_session_id=human.session_id,
         recipient_connection_id=_RECIPIENT_CONNECTION,
-        grant_id=_GRANT,
+        scope=parent_scope,
+    )
+    assert isinstance(parent, AccessSession), parent
+
+    child = authority.attend(
+        connection_id=parent.connection_id,
+        parent_session_id=parent.session_id,
+        recipient_connection_id=_CHILD_CONNECTION,
         scope=_SCOPE,
+        delegated_parent=True,
     )
 
     assert isinstance(child, AccessSession), child

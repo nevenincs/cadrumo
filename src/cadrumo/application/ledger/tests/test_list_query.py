@@ -10,7 +10,7 @@ frontend rely on it rather than reimplementing it.
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 from ....core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from ....domain.transactions.date_partition import (
     LedgerDatePartition,
@@ -32,16 +33,23 @@ from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.usage_ratios.model import UsageRatioProfile
+from ...operations.page_contract import PageCursorRefusedError, PageSortKey
 from ...review.filter import LedgerReviewFilterSpec
 from ...tests.ledger_partition_support import CatalogueTransactionRepository
 from ..action_ports import LedgerActionPorts
 from ..list_operation import ledger_list_row
-from ..list_query import LedgerTransactionListQuery, query_ledger_transaction_list, sort_ledger_results
+from ..list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from ..transaction_projection import LedgerTransactionReviewProjection
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 _BUCKET = "11111111-1111-4111-8111-111111111111"
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
 
 
 def _transaction(
@@ -94,8 +102,8 @@ class _QueryOverrides(TypedDict, total=False):
 
     group: str | None
     by_group: bool
-    limit: int | None
-    offset: int
+    limit: int
+    after: PageSortKey | None
     sort_by: LedgerSortField | None
     sort_order: LedgerSortOrder
     exclude_llm_rejected: bool
@@ -139,7 +147,7 @@ def _page(repository: TransactionCatalogueRepositoryProtocol, query: LedgerTrans
         return query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports)
 
 
-def test_an_unfiltered_listing_returns_every_row_and_is_not_truncated() -> None:
+def test_an_unfiltered_listing_of_fewer_rows_than_a_page_returns_every_row_and_names_no_page_after() -> None:
     """The baseline every other case is measured against."""
     with _stored(
         _transaction(provider_id="a", amount=Decimal("10.00")),
@@ -149,7 +157,7 @@ def test_an_unfiltered_listing_returns_every_row_and_is_not_truncated() -> None:
 
     assert page.total == 2
     assert len(page.results) == 2
-    assert page.truncated is False
+    assert page.next_after is None
     assert page.bucket_id == _BUCKET
 
 
@@ -165,16 +173,79 @@ def test_total_counts_the_filtered_set_not_the_returned_window() -> None:
 
     assert page.total == 5
     assert len(page.results) == 2
-    assert page.truncated is True
+    assert page.next_after is not None
 
 
-def test_a_window_that_starts_past_the_first_row_is_truncated() -> None:
-    """Truncation covers an offset window, not only a short one."""
-    with _stored(*(_transaction(provider_id=str(index), amount=Decimal("10.00")) for index in range(3))) as repository:
-        page = _page(repository, _query(offset=1))
+@pytest.mark.parametrize(
+    "order",
+    [
+        _QueryOverrides(),
+        _QueryOverrides(sort_by=LedgerSortField.DATE, sort_order=LedgerSortOrder.DESC),
+        _QueryOverrides(sort_by=LedgerSortField.AMOUNT),
+        _QueryOverrides(sort_by=LedgerSortField.AMOUNT, sort_order=LedgerSortOrder.DESC),
+        _QueryOverrides(by_group=True),
+        _QueryOverrides(by_group=True, sort_by=LedgerSortField.AMOUNT),
+    ],
+)
+def test_following_each_page_position_serves_every_row_once_in_the_listing_order(order: _QueryOverrides) -> None:
+    """Pages of two cover the seven rows exactly as one page of them all does, whatever the order."""
+    rows = tuple(
+        _transaction(
+            provider_id=str(index),
+            amount=Decimal(10 * (index % 3) + 10),
+            group_label=("alpha", None, "beta")[index % 3],
+            filing_date=date(_anchor_year(), 4, 10 + index % 2),
+        )
+        for index in range(7)
+    )
+    with _stored(*rows) as repository:
+        whole = [item.transaction.transaction_id for item in _page(repository, _query(**order)).results]
+        served: list[str] = []
+        page = _page(repository, _query(**(order | _QueryOverrides(limit=2))))
+        served.extend(item.transaction.transaction_id for item in page.results)
+        while page.next_after is not None:
+            page = _page(repository, _query(**(order | _QueryOverrides(limit=2, after=page.next_after))))
+            assert page.total == 7
+            served.extend(item.transaction.transaction_id for item in page.results)
 
-    assert len(page.results) == 2
-    assert page.truncated is True
+    assert len(whole) == 7
+    assert served == whole
+
+
+def test_a_date_ordered_page_continues_past_a_row_removed_since_the_page_before() -> None:
+    """The position is a date and an id, not a row that must still exist."""
+    rows = [
+        _transaction(provider_id=str(index), amount=Decimal("10.00"), filing_date=date(_anchor_year(), 4, 10 + index))
+        for index in range(4)
+    ]
+    with _stored(*rows) as repository:
+        first = _page(repository, _query(limit=2))
+    assert first.next_after is not None
+    with _stored(rows[0], *rows[2:]) as repository:
+        second = _page(repository, _query(limit=2, after=first.next_after))
+
+    assert [item.transaction.transaction_id for item in second.results] == [row.transaction_id for row in rows[2:]]
+    assert second.next_after is None
+
+
+@pytest.mark.parametrize(
+    ("order", "after"),
+    [
+        (_QueryOverrides(), lambda: ("not-a-date", "a")),
+        (_QueryOverrides(), lambda: ("a",)),
+        (_QueryOverrides(), lambda: (1, 2)),
+        (_QueryOverrides(sort_by=LedgerSortField.AMOUNT), lambda: (f"{_anchor_year()}-04-10", "a")),
+        (_QueryOverrides(sort_by=LedgerSortField.AMOUNT), lambda: ("a-row-this-listing-does-not-hold",)),
+    ],
+)
+def test_a_position_that_does_not_fit_the_listing_is_refused(
+    order: _QueryOverrides, after: Callable[[], PageSortKey]
+) -> None:
+    with (
+        _stored(_transaction(provider_id="a", amount=Decimal("10.00"))) as repository,
+        pytest.raises(PageCursorRefusedError),
+    ):
+        _page(repository, _query(**(order | _QueryOverrides(after=after()))))
 
 
 def test_a_group_selection_keeps_only_that_group() -> None:
@@ -272,19 +343,6 @@ def test_the_sort_is_stable_and_tie_broken_by_transaction_id() -> None:
     assert ordered == sorted(ordered)
 
 
-def test_sort_ledger_results_is_reusable_on_its_own() -> None:
-    """The sort is public because a second frontend needs it without the query."""
-    with _stored(
-        _transaction(provider_id="a", amount=Decimal("30.00")),
-        _transaction(provider_id="b", amount=Decimal("10.00")),
-    ) as repository:
-        results = _page(repository, _query()).results
-
-    ordered = sort_ledger_results(results, sort_by=LedgerSortField.AMOUNT, sort_order=LedgerSortOrder.ASC)
-
-    assert [item.transaction.raw.amount for item in ordered] == [Decimal("10.00"), Decimal("30.00")]
-
-
 def _cash_accounting_transaction(*, provider_id: str, filing_date: date, operation_date: date) -> Transaction:
     """A criterio-de-caja row whose devengo date sits apart from its ledger filing date."""
     base = _transaction(provider_id=provider_id, amount=Decimal("1210.00"), filing_date=filing_date)
@@ -365,7 +423,7 @@ def test_a_period_listing_reads_only_that_periods_date_partition() -> None:
     assert repository.windows == [(date(2024, 4, 1), date(2024, 6, 30))]
     assert [item.transaction.raw.provider_transaction_id for item in page.results] == ["first", "last"]
     assert page.total == 2
-    assert page.truncated is False
+    assert page.next_after is None
 
 
 def test_a_period_listing_narrows_the_partition_superset_to_the_filing_date() -> None:

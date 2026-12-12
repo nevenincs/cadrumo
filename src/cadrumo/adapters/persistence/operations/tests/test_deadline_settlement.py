@@ -61,6 +61,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import (
     governed_facts_in_scope,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .supervision_support import run_to_settlement
 from .supervisor_test_support import operation_repositories, supervisor_capabilities
 
@@ -191,6 +192,7 @@ class HeldExecutor:
 
 def _definition(executor: HeldExecutor) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=DeadlineRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

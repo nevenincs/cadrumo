@@ -29,6 +29,7 @@ from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, Aut
 from cadrumo_client.contracts.contracts import ChannelWake, Peer, RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import TimeoutDeadline
 from cadrumo_client.contracts.profile_access import AccessRefusal, HumanProof, ProfileLogin
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.tests.test_windows_process_cleanup import native  # noqa: F401
@@ -330,6 +331,7 @@ def test_busy_native_observation_does_not_retire_the_original_session_owner(tmp_
             authenticated_client_id=uuid4(),
             login_contexts=(),
             private_work_available=True,
+            peer_class=PeerClass.LOCAL_CLIENT,
         ),
     )
     owner._observe = lambda connected: facts

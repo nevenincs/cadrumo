@@ -24,8 +24,10 @@ import cadrumo.domain.calculations.registry.modelo_localization as modelo_locali
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition
+from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
+from cadrumo.domain.calculations.registry.schema_formula import ProjectedCalculationDelta
 from dev.paths import REPO_ROOT
-from dev.registry.compiler.loader import load_registry_tree
+from dev.registry.compiler.authority import compile_registry_tree
 
 from ..casilla_keys import is_delta_keyed_leaf
 from ..registry_scanner import scan_modelo_schema_keys
@@ -40,15 +42,30 @@ _REDECLARATION_ROOTS = (
 
 
 @pytest.fixture(scope="module")
-def modelos() -> tuple[ModeloDefinition, ...]:
-    """Load the complete shipped schema corpus without a hand-maintained subset."""
-    loaded, _catalogues = load_registry_tree(bundled_path("registry", "aeat"))
-    return loaded
+def registry_tree() -> tuple[tuple[ModeloDefinition, ...], RegistryCatalogues]:
+    """Compile the complete shipped schema corpus and the catalogues the authority publishes with it.
+
+    The calculation deltas are compiled from the modelo manifests and the
+    official corpus; a raw tree load leaves them empty.
+    """
+    return compile_registry_tree(bundled_path("registry", "aeat"), bundled_path())
 
 
-def _runtime_schema_keys(modelos: Iterable[ModeloDefinition]) -> frozenset[str]:
-    """Return every concrete locale key attached to loaded schema objects."""
-    keys: set[str] = set()
+@pytest.fixture(scope="module")
+def modelos(registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues]) -> tuple[ModeloDefinition, ...]:
+    """The shipped Modelo definitions."""
+    return registry_tree[0]
+
+
+def _runtime_schema_keys(
+    modelos: Iterable[ModeloDefinition], calculation_deltas: Iterable[ProjectedCalculationDelta]
+) -> frozenset[str]:
+    """Return every concrete locale key attached to loaded schema objects.
+
+    A projected calculation delta adds its evidence box to a snapshot when it is
+    taken, so its label is attached at runtime from the catalogue, not the revision.
+    """
+    keys: set[str] = {delta.evidence_label_key for delta in calculation_deltas}
     for modelo in modelos:
         keys.add(modelo.title_localization_key)
         keys.add(modelo.official_name_localization_key)
@@ -195,10 +212,11 @@ def _append_locale_key_builder_declarations(
 
 
 def test_runtime_scanner_covers_every_key_attached_to_shipped_schema_objects(
-    modelos: tuple[ModeloDefinition, ...],
+    registry_tree: tuple[tuple[ModeloDefinition, ...], RegistryCatalogues],
 ) -> None:
     """The scanner and runtime compiler agree on the complete shipped inventory."""
-    runtime_keys = _runtime_schema_keys(modelos)
+    modelos, catalogues = registry_tree
+    runtime_keys = _runtime_schema_keys(modelos, catalogues.calculation_deltas)
     scanner_keys = frozenset(scan_modelo_schema_keys())
 
     assert runtime_keys, "the registry loader yielded no Modelo localization identities"

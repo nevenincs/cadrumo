@@ -27,19 +27,25 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_payload, require_operation_profile
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .history import assemble_modelo_lifecycle_history
+from .history import read_modelo_lifecycle_history_page
 from .history_ports import ModeloHistoryPortsFactory
 
 MODELO_HISTORY_TIMELINE_OPERATION_DEFINITION_ID = "modelo.history.timeline"
 
 
-class ModeloHistoryTimelineRequest(CredentialFreeOperationRequest):
-    """Select one profile's Modelo timeline with optional canonical filters."""
+class ModeloHistoryTimelineRequest(CredentialFreeOperationRequest, PageRequest):
+    """Select one profile's Modelo timeline with optional canonical filters, and the page asked for.
+
+    ``cursor`` is the ``next_cursor`` of the page before; it continues only a
+    read of the same modelo, year and period.
+    """
 
     profile_id: UUID
     modelo: str = Field(min_length=1, max_length=16)
@@ -74,8 +80,8 @@ class ModeloTimelineEvent(BaseModel):
         return cls(event_id=event.event_id, event_type=event.event_type, occurred_at=event.occurred_at)
 
 
-class ModeloHistoryTimelineProjection(BaseModel):
-    """Closed automation result preserving full event count and canonical order."""
+class ModeloHistoryTimelineProjection(PageResult[ModeloTimelineEvent]):
+    """One page of the Modelo timeline, newest recorded first, as a closed automation result."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -85,15 +91,11 @@ class ModeloHistoryTimelineProjection(BaseModel):
     modelo: str = Field(min_length=1, max_length=16)
     year: FourDigitYear | None = None
     period: str | None = Field(default=None, min_length=1, max_length=32)
-    count: int = Field(ge=0)
-    events: tuple[ModeloTimelineEvent, ...]
 
     @model_validator(mode="after")
-    def _complete_ordered_timeline(self) -> Self:
-        if self.count != len(self.events) or len({event.event_id for event in self.events}) != len(self.events):
-            raise ValueError("timeline count or event identity mismatch")
-        if tuple(sorted(self.events, key=lambda event: (event.occurred_at, event.event_id))) != self.events:
-            raise ValueError("timeline is not canonically ordered")
+    def _distinct_timeline_events(self) -> Self:
+        if len({event.event_id for event in self.items}) != len(self.items):
+            raise ValueError("timeline repeats an event")
         return self
 
 
@@ -123,8 +125,14 @@ class ModeloHistoryTimelineExecutor:
             ):
                 if repository.bucket_id != bucket_id:
                     raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            history = assemble_modelo_lifecycle_history(
-                payload.modelo, filing_year=payload.year, period=payload.period, ports=ports
+            history = read_modelo_lifecycle_history_page(
+                payload.modelo,
+                filing_year=payload.year,
+                period=payload.period,
+                ports=ports,
+                page=PageRequest(limit=payload.limit, cursor=payload.cursor),
+                operation=MODELO_HISTORY_TIMELINE_OPERATION_DEFINITION_ID,
+                profile_id=payload.profile_id,
             )
             return ModeloHistoryTimelineProjection(
                 authority_generation=context.authority_operation.generation.logical_generation,
@@ -132,8 +140,8 @@ class ModeloHistoryTimelineExecutor:
                 modelo=str(history.modelo),
                 year=history.filing_year,
                 period=history.period,
-                count=len(history.events),
-                events=tuple(ModeloTimelineEvent.from_event(event) for event in history.events),
+                items=tuple(ModeloTimelineEvent.from_event(event) for event in history.events),
+                next_cursor=history.next_cursor,
             )
 
         return await capture_read_result(context, read, task_name="modelo-history-timeline")
@@ -142,6 +150,7 @@ class ModeloHistoryTimelineExecutor:
 def build_modelo_history_timeline_definition(factory: ModeloHistoryPortsFactory) -> OperationDefinition:
     """Declare a metadata-only automation timeline with no domain write capability."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_HISTORY_TIMELINE_OPERATION_DEFINITION_ID,
         request_type=ModeloHistoryTimelineRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

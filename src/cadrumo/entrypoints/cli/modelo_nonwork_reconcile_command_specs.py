@@ -32,6 +32,7 @@ from .modelo_nonwork_common_command_parameters import (
     optional_text_option,
     optional_whole_number_option,
 )
+from .page_options import PAGE_OPTIONS
 
 RECONCILE_TARGET_PARAMETERS: Final[tuple[ArgumentSpec | OptionSpec, ...]] = (
     optional_text_argument("work_unit_id", "cli.app.modelo.reconcile.work_unit_id_help"),
@@ -198,6 +199,7 @@ MODELO_NONWORK_RECONCILE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             optional_text_option(
                 "work_unit_id", ("--work-unit-id",), "cli.app.modelo.reconcile.list_work_unit_id_help"
             ),
+            *PAGE_OPTIONS,
         ),
         policy=MODEL_READ,
         handler=LazyBinding.available(DeferredTarget(".modelo_reconcile_commands", "reconcile_list_verb", __package__)),

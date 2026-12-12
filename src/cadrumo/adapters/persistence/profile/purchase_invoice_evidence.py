@@ -7,8 +7,8 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, ClassVar, override
+from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import TYPE_CHECKING, Final, override
 
 from ....application.ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceDocument
 from ....application.ledger.evidence_errors import PurchaseInvoiceEvidenceInputError
@@ -18,10 +18,9 @@ from ....application.ledger.evidence_ports import (
     RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol,
 )
 from ....application.ledger.preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdict
-from ....core.classification.policies import SensitivityClass
 from ....core.hashing import sha256_hex
 from ....core.identity.digest import ContentDigest
-from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
+from ....core.secure_object_write import SecureObjectRoute, SecureObjectWrite
 from ....domain.attachments.enums import AttachmentKind, AttachmentSource
 from ....domain.attachments.service import (
     AttachmentBytesContent,
@@ -30,108 +29,151 @@ from ....domain.attachments.service import (
     add_attachment,
 )
 from ..storage.attachment import AttachmentStore
-from ..storage.envelope.secure_bound_repository import SecureBoundRepository
-from ..storage.errors import SecureObjectRowIdentityError
 from ..storage.secure_object_namespaces import LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE
+from .keyed_rows import KeyedRowLayout, KeyedRowStore, keyed_row_namespace_object_key
 
 if TYPE_CHECKING:
     from ..storage.sql.secure_objects import SecureObjectRepository
 
+_EVIDENCE_LAYOUT: Final = KeyedRowLayout(
+    definition=LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE,
+    store="evidence",
+    row_type=PurchaseInvoiceEvidence,
+    prefix="evidence",
+    id_field="evidence_id",
+    row_bucket=lambda row: row.bucket_id,
+    routes=lambda row: (SecureObjectRoute(lookup_key=_source_route(row.source_sha256), value=row.evidence_id),),
+    legacy_type=PurchaseInvoiceEvidenceDocument,
+    legacy_field="records",
+)
 
-class PurchaseInvoiceEvidenceRepository(SecureBoundRepository[PurchaseInvoiceEvidenceDocument]):
-    """Encrypted repository for one bucket's evidence catalogue."""
 
-    namespace: ClassVar[str] = LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE.namespace
-    sensitivity: ClassVar[SensitivityClass] = LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE.sensitivity
-    schema_version: ClassVar[int] = LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE.schema_version
-    payload_type = PurchaseInvoiceEvidenceDocument
+def _source_route(source_sha256: str) -> str:
+    """Return the lookup text the records of one source document are found by."""
+    return f"evidence-source:{source_sha256}"
 
-    @override
-    def extract_identifier(self, payload: PurchaseInvoiceEvidenceDocument) -> str:
-        return payload.bucket_id
 
-    def load_revisioned(self, bucket_id: str) -> tuple[PurchaseInvoiceEvidenceDocument | None, str]:
-        """Load one evidence document with the exact encrypted-row revision observed."""
-        record = self.secure_object_repository.load(
-            self.namespace,
-            bucket_id,
-            expected_class=self.sensitivity,
-            max_supported_version=self.schema_version,
-        )
-        if record is None:
-            return None, ABSENT_SECURE_OBJECT_REVISION_ID
-        envelope = self._validate_envelope(record.payload, subject=f"{self.namespace}/{bucket_id}")
-        payload = envelope.payload
-        payload_identifier = self.extract_identifier(payload)
-        if payload_identifier != bucket_id:
-            identity_error = SecureObjectRowIdentityError(
-                self.namespace,
-                expected_identifier=bucket_id,
-                payload_identifier=payload_identifier,
-            )
-            translated = self._translate_row_identity_error(identity_error)
-            if translated is identity_error:
-                raise translated
-            raise translated from identity_error
-        return payload, record.revision_id
+def evidence_namespace_object_key(payload: bytes, bucket_id: str) -> str:
+    """Return the key a decrypted object of the evidence namespace is stored under."""
+    return keyed_row_namespace_object_key(payload, bucket_id, layout=_EVIDENCE_LAYOUT)
 
 
 class LedgerEvidenceRepositoryAdapter(RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol):
-    """Translate encrypted evidence documents into application record tuples."""
+    """One encrypted row per evidence record, newest first by the row's storage id.
+
+    Every mutation rewrites the store's head guarded on the revision its
+    caller read, so mutations of one profile are serialised, while a read of
+    one record, a batch or one page reads only those rows. A store written
+    before records had their own rows is refused until
+    :meth:`adopt_stored_layout` turns its document into rows, once, when the
+    profile is opened.
+    """
 
     def __init__(
         self, *, objects: SecureObjectRepository, mutation_writer: Callable[[Callable[[], None]], None] | None = None
     ) -> None:
         """Bind the encrypted purchase-evidence object repository."""
-        self._repository = PurchaseInvoiceEvidenceRepository(objects=objects)
+        self._objects = objects
         self._mutation_writer = mutation_writer
+        self._stores: dict[str, KeyedRowStore[PurchaseInvoiceEvidence]] = {}
 
     @property
     def secure_object_repository(self) -> SecureObjectRepository:
         """Return the secure-object backend shared with sibling profile repositories."""
-        return self._repository.secure_object_repository
+        return self._objects
+
+    def _rows(self, bucket_id: str) -> KeyedRowStore[PurchaseInvoiceEvidence]:
+        store = self._stores.get(bucket_id)
+        if store is None:
+            store = KeyedRowStore(
+                objects=self._objects,
+                layout=_EVIDENCE_LAYOUT,
+                bucket_id=bucket_id,
+                mutation_writer=self._mutation_writer,
+            )
+            self._stores[bucket_id] = store
+        return store
+
+    @override
+    def page(
+        self, *, bucket_id: str, before_row_id: int | None, limit: int
+    ) -> tuple[tuple[int, PurchaseInvoiceEvidence], ...]:
+        """Return at most ``limit`` records stored before ``before_row_id``, newest first, with their row ids."""
+        return self._rows(bucket_id).page(before_row_id=before_row_id, limit=limit)
 
     @override
     def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
-        """Load evidence records for one bucket."""
-        document = self._repository.load(bucket_id)
-        return () if document is None else tuple(document.records)
+        """Return every record of the bucket, oldest first."""
+        return self._rows(bucket_id).load_all()
 
     @override
-    def load_revisioned(self, *, bucket_id: str) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
-        """Load the bucket's evidence rows with their singleton revision."""
-        document, revision_id = self._repository.load_revisioned(bucket_id)
-        return (() if document is None else tuple(document.records), revision_id)
+    def get(self, *, bucket_id: str, evidence_id: str) -> PurchaseInvoiceEvidence | None:
+        """Return the record with ``evidence_id``, read by its key, or ``None``."""
+        return self._rows(bucket_id).get(evidence_id)
+
+    def get_many(self, *, bucket_id: str, evidence_ids: Collection[str]) -> Mapping[str, PurchaseInvoiceEvidence]:
+        """Return the stored records among ``evidence_ids`` by key, one read per batch; absent ids are left out."""
+        return self._rows(bucket_id).get_many(evidence_ids)
+
+    def keeping_documents(self, *, bucket_id: str, digests: Collection[str]) -> Mapping[str, PurchaseInvoiceEvidence]:
+        """Return, for each of ``digests`` some record keeps the bytes of, the oldest such record.
+
+        Every digest is found by its keyed lookup, in one read per batch, and
+        the records it finds are read by key in one read per batch.
+        """
+        rows = self._rows(bucket_id)
+        wanted = tuple(dict.fromkeys(digests))
+        routed = rows.routed(tuple(_source_route(digest) for digest in wanted))
+        records = rows.get_many({evidence_id for found in routed.values() for evidence_id in found})
+        kept: dict[str, PurchaseInvoiceEvidence] = {}
+        for digest in wanted:
+            holders = [
+                records[evidence_id] for evidence_id in routed.get(_source_route(digest), ()) if evidence_id in records
+            ]
+            if holders:
+                kept[digest] = min(holders, key=lambda record: (record.created_at, record.evidence_id))
+        return kept
 
     @override
-    def save(self, *, bucket_id: str, records: Sequence[PurchaseInvoiceEvidence]) -> None:
-        """Persist evidence records for one bucket."""
-        self._repository.save(
-            PurchaseInvoiceEvidenceDocument(bucket_id=bucket_id, records=tuple(records)),
-        )
+    def holding_source(self, *, bucket_id: str, source_sha256: str) -> tuple[PurchaseInvoiceEvidence, ...]:
+        """Return the records of one source document, found by its keyed lookup."""
+        rows = self._rows(bucket_id)
+        found = rows.get_many(rows.routed((_source_route(source_sha256),))[_source_route(source_sha256)])
+        return tuple(found.values())
 
     @override
-    def save_if_revision_with_secure_object_writes(
+    def row_count(self, *, bucket_id: str) -> int:
+        """Return how many records the bucket holds, as the store's head counts them."""
+        return self._rows(bucket_id).row_count()
+
+    @override
+    def mutation_revision(self, *, bucket_id: str) -> str:
+        """Return the head's revision, which the next mutation is guarded on."""
+        return self._rows(bucket_id).mutation_revision()
+
+    @override
+    def commit_if_revision(
         self,
         *,
         bucket_id: str,
-        records: Sequence[PurchaseInvoiceEvidence],
+        inserted: Sequence[PurchaseInvoiceEvidence] = (),
+        replaced: Sequence[PurchaseInvoiceEvidence] = (),
+        removed: Sequence[str] = (),
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
     ) -> None:
-        """Atomically compare-and-swap the catalogue with sibling secure-object writes."""
-        evidence_write = self._repository.to_secure_object_write(
-            PurchaseInvoiceEvidenceDocument(bucket_id=bucket_id, records=tuple(records)),
+        """Commit row changes and sibling writes iff the head is still at ``expected_revision_id``."""
+        self._rows(bucket_id).commit_if_revision(
+            inserted=inserted,
+            replaced=replaced,
+            removed=removed,
             expected_revision_id=expected_revision_id,
+            extra_writes=extra_writes,
         )
 
-        def write() -> None:
-            self._repository.secure_object_repository.apply_batch((evidence_write, *extra_writes))
-
-        if self._mutation_writer is None:
-            write()
-        else:
-            self._mutation_writer(write)
+    def adopt_stored_layout(self, *, bucket_id: str) -> None:
+        """Turn a stored one-document catalogue into one row per record, once; see :class:`KeyedRowStore`."""
+        self._rows(bucket_id).adopt_stored_layout()
 
 
 class LedgerEvidenceAttachmentIngestor(ProfileBoundEvidenceAttachmentIngestorProtocol):
@@ -191,5 +233,5 @@ class LedgerEvidenceAttachmentIngestor(ProfileBoundEvidenceAttachmentIngestorPro
 __all__ = [
     "LedgerEvidenceAttachmentIngestor",
     "LedgerEvidenceRepositoryAdapter",
-    "PurchaseInvoiceEvidenceRepository",
+    "evidence_namespace_object_key",
 ]

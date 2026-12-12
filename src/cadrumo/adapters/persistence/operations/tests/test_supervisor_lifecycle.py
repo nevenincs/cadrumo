@@ -56,6 +56,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .supervision_support import run_to_settlement
 from .supervisor_test_support import close_host_over_live_executor, operation_repositories
 
@@ -255,6 +256,7 @@ def _supervisor(
         close_policy=OperationClosePolicy.DETACH_ALLOWED,
     )
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id="operation.supervisor.lifecycle",
         request_type=LifecycleRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

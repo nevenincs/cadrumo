@@ -251,7 +251,7 @@ def seeded_rows(envelope: Mapping[str, Any]) -> int:
     total = result.get("total")
     if isinstance(total, int) and not isinstance(total, bool):
         return total
-    rows = result.get("rows")
+    rows = result.get("items")
     return len(rows) if isinstance(rows, list) else 0
 
 

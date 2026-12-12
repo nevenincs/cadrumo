@@ -289,4 +289,13 @@ def test_box_59_collects_goods_and_service_intracommunity_supplies_in_every_edit
         assert categories == {"intra_community_supply", "intra_community_service_supply"}, revision.id
         assert str(_casilla(revision, "59").binding) == str(binding.id), revision.id
         assert "[59]" in _design(revision), revision.id
-        assert _casilla(revision, "120").input_kind is not InputKind.BOUND, revision.id
+        # Box 120 takes the supplies the place-of-supply rules locate abroad,
+        # "excepto" the intra-community services box 59 already declares.
+        box_120 = _casilla(revision, "120")
+        assert box_120.input_kind is InputKind.BOUND, revision.id
+        box_120_binding = next(item for item in revision.bindings if str(item.id) == str(box_120.binding))
+        box_120_categories = {
+            str(category) for category in box_120_binding.model_dump(mode="json")["provider"]["categories"]
+        }
+        assert box_120_categories, revision.id
+        assert not box_120_categories & categories, revision.id

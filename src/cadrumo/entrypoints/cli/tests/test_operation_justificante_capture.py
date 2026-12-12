@@ -26,6 +26,7 @@ from ....application.live.justificante_capture_operation import (
 from ....application.live.snapshot_base import SnapshotLifecycleState
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ....core.period import Period
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .. import operation_justificante_capture as bridge
 from .operation_bridge_support import bind_profile_submission
 
@@ -34,7 +35,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _OTHER_PROFILE = UUID("6bb00000-0000-4000-8000-0000000000bb")
 _OPERATION_ID = "a" * 64
-_CAPTURED_AT = datetime(2025, 3, 6, 7, 8, tzinfo=UTC)
+_FILING_YEAR = filing_year_envelope().horizon
+_CAPTURED_AT = datetime(_FILING_YEAR, 3, 6, 7, 8, tzinfo=UTC)
 _SNAPSHOT_ID = "b4e2" * 16
 _PDF_SHA256 = "a3f1" * 16
 _FILING_RECORD_ID = "c" * 64
@@ -45,7 +47,7 @@ def _projection(**updates: object) -> JustificanteCapturePublicResultV1:
         bucket_id=str(_PROFILE),
         snapshot_id=_SNAPSHOT_ID,
         modelo="130",
-        filing_year=2025,
+        filing_year=_FILING_YEAR,
         period="1T",
         expediente_id="202513000000001Z",
         csv="ABCD1234EFGH",
@@ -75,8 +77,8 @@ def _capture() -> bridge.JustificanteCaptureRead:
         cast(typer.Context, cast(object, None)),
         profile_id=_PROFILE,
         modelo="130",
-        year=2025,
-        period=Period.from_year_and_code(2025, "1T"),
+        year=_FILING_YEAR,
+        period=Period.from_year_and_code(_FILING_YEAR, "1T"),
     )
 
 
@@ -94,7 +96,7 @@ def test_capture_submits_exact_profile_and_filing_pair(monkeypatch: pytest.Monke
             JustificanteCaptureRequest(
                 profile_id=_PROFILE,
                 modelo="130",
-                year=2025,
+                year=_FILING_YEAR,
                 period="1T",
             ),
             {
@@ -115,7 +117,7 @@ def test_capture_submits_exact_profile_and_filing_pair(monkeypatch: pytest.Monke
     [
         {"bucket_id": str(_OTHER_PROFILE)},
         {"modelo": "303"},
-        {"filing_year": 2024},
+        {"filing_year": _FILING_YEAR - 1},
         {"period": "2T"},
         {"source_kind": ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE},
     ],
@@ -146,7 +148,7 @@ def _import() -> JustificanteImportPublicResultV1:
         cast(typer.Context, cast(object, None)),
         profile_id=_PROFILE,
         modelo="130",
-        period=Period.from_year_and_code(2025, "1T"),
+        period=Period.from_year_and_code(_FILING_YEAR, "1T"),
         source_path="held.pdf",
         expected_csv="ABCD1234EFGH",
     )
@@ -165,7 +167,7 @@ def test_local_import_submits_the_code_only_as_an_operation_secret(monkeypatch: 
     assert _import() == projection
     ((request, options),) = submissions
     assert request == JustificanteImportRequest(
-        profile_id=_PROFILE, modelo="130", year=2025, period="1T", source_path="held.pdf"
+        profile_id=_PROFILE, modelo="130", year=_FILING_YEAR, period="1T", source_path="held.pdf"
     )
     assert "ABCD1234EFGH" not in request.model_dump_json()
     assert options["definition_id"] == JUSTIFICANTE_IMPORT_DEFINITION_ID
@@ -236,8 +238,8 @@ def test_capture_refuses_a_period_for_a_different_year_before_submission(
             cast(typer.Context, cast(object, None)),
             profile_id=_PROFILE,
             modelo="130",
-            year=2025,
-            period=Period.from_year_and_code(2024, "1T"),
+            year=_FILING_YEAR,
+            period=Period.from_year_and_code(_FILING_YEAR - 1, "1T"),
         )
 
     assert bound_profiles == []

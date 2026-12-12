@@ -61,13 +61,13 @@ def _tui_only_transaction_identity(cli: InstalledCli, updated_description: str) 
     listing = installed_tui_cli_transport_result(
         cli_command(
             cli,
-            ("app", "ledger", "list"),
+            ("app", "ledger", "list", "--all"),
             stage="TUI-only CLI oracle transaction discovery",
             command="ledger.list",
         ),
         stage="TUI-only CLI oracle transaction discovery",
     )
-    rows = listing.get("rows")
+    rows = listing.get("items")
     if not isinstance(rows, list):
         raise LedgerInstalledTuiError("TUI-only CLI oracle did not expose public transaction rows")
     matches = [row for row in rows if isinstance(row, dict) and row.get("description") == updated_description]
@@ -181,13 +181,13 @@ def find_invoice_by_number(cli: InstalledCli, invoice_number: str, *, stage: str
     listing = installed_tui_cli_transport_result(
         cli_command(
             cli,
-            ("app", "ledger", "invoice", "list"),
+            ("app", "ledger", "invoice", "list", "--all"),
             stage=stage,
             command="ledger.invoice.list",
         ),
         stage=stage,
     )
-    rows = listing.get("rows")
+    rows = listing.get("items")
     if not isinstance(rows, list):
         raise LedgerInstalledTuiError(f"{stage} did not expose public invoice rows")
     matches = [row for row in rows if isinstance(row, dict) and row.get("invoice_number") == invoice_number]

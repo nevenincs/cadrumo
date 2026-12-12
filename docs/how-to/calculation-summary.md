@@ -65,7 +65,7 @@ NIF and name.
 
 The boxes follow in the order the official modelo prints them, grouped under the
 headings of its parts, as a table of box, concept and amount. A rate that the
-official form prints, such as a Modelo 303 tipo from 2023 onward, shows that
+official form prints, such as a Modelo 303 IVA rate from 2023 onward, shows that
 rate. Three states read differently:
 
 - a figure, including a zero, is a calculated value;

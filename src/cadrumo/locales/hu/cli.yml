@@ -256,6 +256,9 @@ cli:
             fájlokat.
           no_history: 'Egyetlen bizonyítékbájt sem hagyta el ezt a gépet: ehhez a
             profilhoz nincs rögzített gépen kívüli továbbítás.'
+          part_help: 'Az előzmények melyik felét listázza: ``dispatches``, a gépen
+            kívülre beolvasásra küldött dokumentumokat, vagy ``artefacts``, az ezekből
+            készült beolvasásokat.'
         evidence_id_help: Bizonyíték azonosítója (pontos egyezés).
         extract_acknowledge_off_host_help: Megerősítés arról, hogy a dokumentum ennél
           az egy beolvasásnál elhagyja a gépet.
@@ -509,8 +512,8 @@ cli:
           vagy hagyd ki mindkettőt.
         euro_rate_unavailable_message: Nem található euró árfolyam {currency} pénznemre
           {date} napra, ezért a számla euróérték nélkül került rögzítésre, és kimarad
-          az eurós összesítésekből, amíg árfolyam nem kerül hozzá. Add meg az árfolyamot
-          az app ledger invoice update --fx-rate paranccsal.
+          az eurós összesítésekből, amíg árfolyam nem kerül hozzá. {action}, hogy
+          bekerüljön ezekbe az összesítésekbe.
         exercised_deduction_period_help: Ennek a bevallásnak az időszak-tokenje (0A,
           1T-4T, 01-12). Add meg az évvel együtt; az összevont naptári írásmódot elutasítja.
         exercised_deduction_year_help: Annak a bevallásnak az éve, amelyben az eredeti
@@ -621,12 +624,12 @@ cli:
         rectification_cause_help: Miért helyesbíti a számla az adóalapot és az adót;
           a nyilvántartás által a számla dátumára meghirdetett jogalapok egyike (a
           LIVA 80. cikkének bekezdései, error_fundado_de_derecho vagy otra_modificacion).
-        rectification_direction_help: A helyesbítés csökkenti (minoracion) vagy növeli
-          (aumento) az eredeti adóalapot és adót. A végösszegek pozitívak maradnak;
-          ez az adat adja meg az irányt.
+        rectification_direction_help: A helyesbítés csökkenti (`minoracion`) vagy
+          növeli (`aumento`) az eredeti adóalapot és adót. A végösszegek pozitívak
+          maradnak; ez az adat adja meg az irányt.
         rectification_method_help: 'Hogyan adja meg az összegeit a helyesbítő számla
-          (factura rectificativa, RD 1619/2012 15.5. cikk): diferencia, ha magát a
-          helyesbítést, sustitucion, ha a helyesbítés utáni összegeket.'
+          (factura rectificativa, RD 1619/2012 15.5. cikk): `diferencia`, ha magát
+          a helyesbítést, `sustitucion`, ha a helyesbítés utáni összegeket.'
         rectifies_help: Annak a számlának a száma, amelyet ez a rectificativa javít.
         referencia_catastral_help: Az ingatlan kataszteri azonosítója. Az 1. és 2.
           fekvési kódnál releváns; a 3. vagy 4. kódhoz ne add meg.
@@ -666,10 +669,10 @@ cli:
           kapcsolói használhatók. Javításonként egy forrást válasszon.
         update_figures_stdin_help: A javítás számainak beolvasása decimális karakterláncként
           egy JSON-objektumból az átirányított szabványos bemenetről.
-        update_figures_stdin_refused: Adjon meg egy legfeljebb 8192 bájtos, UTF-8
-          kódolású JSON-objektumot az átirányított szabványos bemeneten. A taxable_base,
-          iva_amount, total, retention_rate, retention_amount vagy fx_rate mezők legalább
-          egyike tartalmazzon decimális karakterláncot.
+        update_figures_stdin_refused: Adj meg egy legfeljebb 8192 bájtos, UTF-8 kódolású
+          JSON-objektumot az átirányított szabványos bemeneten. A `taxable_base`,
+          `iva_amount`, `total`, `retention_rate`, `retention_amount` vagy `fx_rate`
+          mezők legalább egyike tartalmazzon decimális karakterláncot.
         update_help: Üzleti számla adatainak frissítése.
         update_taxable_base_help: Javított adóalap. Ha az áfa összege nincs megadva,
           a rendszer a tétel kulcsával számolja újra. A számla azonosítójának változásakor
@@ -1144,11 +1147,11 @@ cli:
         app_help: 'AEAT-igazolás-rögzítések (csak olvasható): töltsd le egy benyújtott
           bevallás igazolását, és egyeztesd vele.'
         import_csv_help: Adj meg érvényes biztonságos ellenőrző kódot a JSON-objektum
-          csv nevű szövegmezőjében a --secrets-stdin vagy a --secrets-fd kapcsolóval.
+          `csv` nevű szövegmezőjében a --secrets-stdin vagy a --secrets-fd kapcsolóval.
         import_file_help: A titkosított tárolóba mentendő AEAT benyújtási igazolás
           PDF.
         import_help: Meglévő benyújtási igazolás PDF helyi mentése az AEAT megkeresése
-          nélkül. A várt biztonságos ellenőrző kódot a JSON-objektum egyetlen, csv
+          nélkül. A várt biztonságos ellenőrző kódot a JSON-objektum egyetlen, `csv`
           nevű szövegmezőjében add meg a --secrets-stdin vagy a --secrets-fd kapcsolóval.
         list_help: Listázd az aktív profil mentett igazolás-rögzítéseit.
         pull_help: Letölti az AEAT igazolást egy benyújtott időszakra, és hivatalos
@@ -1465,14 +1468,18 @@ cli:
         bucket_id_help: Szűrés profil szerint.
         evidence_kind_help: Importált bizonyíték típusa (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture).
-        evidence_reference_id_help: Az evidence_reference_id JSON-szövegmezőt a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül add meg a casilla_values JSON-szövegmezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
+        evidence_reference_id_help: Az evidence_reference_id JSON-szövegmezőt a --secrets-stdin
+          vagy a --secrets-fd kapcsolóval add meg. A --file nélkül add meg a casilla_values
+          JSON-szövegmezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
         export_button: Kiválasztott benyújtás exportálása (XLSX)
         export_help: A kiválasztott korábbi bevallás exportálása a mentett számítás
           áttekintő munkafüzeteként.
         export_missing: A kiválasztott korábbi számítás már nem érhető el; az export
           nem használhatja az aktuális számítást.
         filing_record_id_help: Stabil benyújtási rekord-azonosító.
-        import_casilla_help: Adj meg legalább egy CASILLA_ID=DECIMAL bejegyzést a védett casilla_values mezőben, soronként egyet, ismétlődő mezőazonosítók nélkül.
+        import_casilla_help: Adj meg legalább egy CASILLA_ID=DECIMAL bejegyzést a
+          védett casilla_values mezőben, soronként egyet, ismétlődő mezőazonosítók
+          nélkül.
         import_declared_kind_help: Az AEAT által erre a benyújtásra rögzített bevallásfajta
           (`original`, `complementaria`, `sustitutiva`, `rectificativa`); kötelező,
           ha az AEAT-nál már van megerősített bevallás az időszakra
@@ -1480,8 +1487,8 @@ cli:
           elérési útja.
         import_help: Cadrumón kívül benyújtott bevallás mentése alap-benyújtási rekordként,
           importált AEAT-igazolt bizonyítékkal. Az evidence_reference_id JSON-szövegmezőt
-          a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül add meg
-          a casilla_values mezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
+          a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül
+          add meg a casilla_values mezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
         include_superseded_help: Felváltott benyújtási rekordok bevonása (alapértelmezés
           szerint kizárva).
         list_help: Regisztrált benyújtási rekordok listázása.
@@ -2509,6 +2516,8 @@ cli:
     saved: Hitelesítési beállítások mentve.
     still_missing: '{field} még hiányzik.'
   common:
+    action_placeholder:
+      fx_rate: árfolyam
     errors:
       blank_value: Az érték nem lehet üres vagy csak szóközökből álló.
       invalid_iso_date: 'Érvénytelen dátumformátum a(z) %{label} mezőhöz: %{raw}.
@@ -3196,6 +3205,12 @@ cli:
         clear_help: Kifejezetten törlendő deklarált sormező; szükség szerint ismételhető.
         help: Az ismételhető profilszakasz azonosított sorának módosítása.
         value_help: Sormező MEZŐ=ÉRTÉK alakban; ismételd meg minden módosítandó mezőhöz.
+      finish_create:
+        finished: A(z) {profile} profil létrehozása befejeződött, és most a(z) {profile}
+          a kiválasztott profil.
+        help: Befejezi egy félbemaradt létrehozású profil létrehozását, és kiválasztja.
+        name_help: Annak a profilnak a neve, amelynek létrehozását befejeznéd, ahogy
+          a profillistában szerepel.
       help: Aktív profilkonfigurációs értékek kezelése.
       history:
         invalid_event_type: 'Ismeretlen eseménytípus: {value}. Érvényes eseménytípusok:
@@ -3238,9 +3253,15 @@ cli:
         row_help: Az ingatlan sorkulcsa, ahogy a `list` mutatja.
         value_help: Egy TÉNY=ÉRTÉK adat; több adathoz ismételd az opciót.
       list:
+        creation_unresolved_line: A(z) {profile} profil létrehozása nem fejeződött
+          be. A profilba való bejelentkezés befejezi; ha a profilválasztás azóta megváltozott,
+          csak te fejezheted be, mert a befejezés kiválasztja a(z) {profile} profilt.
         incoherent_observation_advisory: 'A profillista nem volt megbízhatóan beolvasható
           (állapot: {outcome}). Futtasd újra a parancsot; ha továbbra is fennáll,
           ellenőrizd a profiltárolót.'
+        publication_unconfirmed_line: A(z) {profile} profil mentése megtörtént, de
+          a lemez nem erősítette meg, hogy a mentés tartós. A profil megnyitásakor
+          a megerősítés újra lefut.
       lock:
         all_help: A profil mindenhol zárolása és az összes automatizálási jogosultság
           felfüggesztése.
@@ -3484,6 +3505,7 @@ cli:
           létre.
         help: Létrehozza az összes deklarált könyvtárat, megőrizve a meglévő tartalmat
       labels:
+        abandoned_profile_creations: Félbehagyott profillétrehozások
         already_present: Már jelen van
         area: Terület
         areas: Területek
@@ -3505,10 +3527,18 @@ cli:
         removed_entries: Eltávolított bejegyzések
         resolved_paths: Feloldott útvonalak
         retained_entries: Megőrzött bejegyzések
+        started_at: Indítva
         storage_root: Tárolási gyökér
         targets: Célok
         'yes': igen
       list:
+        abandoned_profile_creations:
+          one: '%{count} profillétrehozás leállt, mielőtt befejeződött volna, és a
+            lemezen maradt. Az állapotterület felszabadítása törli, és csak azt, ha
+            megerősíted.'
+          other: '%{count} profillétrehozás leállt, mielőtt befejeződött volna, és
+            a lemezen maradt. Az állapotterület felszabadítása törli őket, és csak
+            őket, ha megerősíted.'
         area_help: Megjeleníti minden tárolóterület összesített foglaltságát és méretét
         relocation_is_manual: A fa áthelyezéséhez állítsd le az alkalmazást, másold
           át saját magad, majd irányítsd a(z) %{variable} változót az új helyre. Egyetlen
@@ -4050,10 +4080,9 @@ cli:
         művelet megerősítéséhez.
       evidence_negative_amount_is_rectificativa: 'A(z) %{label} értéke (%{raw}) negatív.
         A negatív összegű beszerzési bizonylat helyesbítő számla (factura rectificativa),
-        nem igazolás: rögzítsd az app ledger invoice add --kind received --invoice-class
-        RECTIFICATIVA paranccsal, a helyesbített számlát add meg a --rectifies-invoice-number
-        kapcsolóval, az összegeit mínuszjel nélkül add meg, a csökkentést pedig a
-        --rectification-direction kapcsolóval jelöld.'
+        nem igazolás: rögzítsd a számlakatalógusban kapott helyesbítő számlaként,
+        add meg a helyesbített számlát, az összegeit mínuszjel nélkül add meg, a csökkentést
+        pedig a helyesbítés irányaként jelöld.'
       invalid_decimal: 'Érvénytelen tizedes érték a(z) %{label} mezőhöz: %{raw}. Használj
         tizedespontot ezreselválasztó nélkül, pl. 1234.56.'
       irpf_category_unknown: 'Ismeretlen IRPF-kategória: ''%{value}''. Elfogadott
@@ -4208,7 +4237,6 @@ cli:
       dialect: Észlelt formátum
       direction: Irány
       dry_run: PRÓBA MÓD
-      event_count: Események száma
       event_id: Eseményazonosító
       export_id: Export azonosítója
       id: Azonosító
@@ -4271,15 +4299,11 @@ cli:
         és év (pl. year=2026), besorolás, eltérés, import, irány (bevétel/kiadás),
         számla (saját bankszámla azonosítója, pl. account=acc-01) vagy szöveg szerint.
         Csoportcímke szerinti szűréshez használd a külön --group kapcsolót.
-      footer_truncated: '{start}-{end}. sor megjelenítése, összesen {total} (eltolás
-        {offset}). Lapozáshoz használd a --offset/--limit kapcsolót.'
       group_filter_help: Csak az adott csoportcímkéhez tartozó sorok megjelenítése.
       header: TRANZAKCIÓK A NYILVÁNTARTÁSBAN
       help: Tranzakciók listázása az aktív profil nyilvántartásában.
       hide_llm_rejected_help: Elrejti azokat a sorokat, amelyek legutóbbi modelljavaslatát
         elutasították (a felülvizsgált és elutasított sor kikerül a függő sorból).
-      limit_help: 'Megjelenítendő sorok maximális száma (alapértelmezett: az összes).'
-      offset_help: 'Ennyi sor kihagyása a listázás előtt (alapértelmezett: 0).'
       sort_by_help: A listázott sorok rendezése e mező szerint (`date`, `amount`,
         `description`, `created_at`, `modified_at`, ...).
       sort_order_help: 'Rendezési sorrend: `asc` (növekvő) vagy `desc` (csökkenő).'
@@ -4880,6 +4904,18 @@ cli:
       tipo_entidad_unset: A profilodban még nem szerepel, hogy milyen típusú adózó
         vagy.
     year_help: Bevallási év a --period kapcsolóhoz (pl. 2024).
+  page:
+    all_help: Minden sort megmutat, egyik oldalt a másik után olvasva.
+    all_with_cursor: Az --all kapcsoló az első sortól olvas, ezért nem adható meg
+      a --cursor kapcsolóval együtt.
+    cursor_help: 'Folytatás azok után a sorok után, amelyeket egy oldal már megjelenített:
+      add meg a kurzort, amelyet az az oldal kiírt.'
+    cursor_invalid: Ezt a kurzort nem írta ki egyetlen oldal sem. Futtasd a parancsot
+      --cursor nélkül, hogy az első oldalról indulj.
+    limit_help: Legfeljebb ennyi sort mutat, 1 és 500 között. Nélküle a parancs a
+      szokásos módon az első oldalát mutatja.
+    more: További sorok következnek. Hogy lásd őket, futtasd újra a parancsot a --cursor
+      {cursor} kapcsolóval.
   review:
     app_help: 'A felülvizsgálati sorod: a nyilvántartás tranzakcióinak, a beérkezett
       számlák bizonylatainak és a nyomtatvány-problémáknak az osztályozása.'

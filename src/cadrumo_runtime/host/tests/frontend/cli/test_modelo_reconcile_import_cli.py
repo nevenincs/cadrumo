@@ -4,9 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
-from collections.abc import Generator
-from contextlib import contextmanager, suppress
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -23,6 +20,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 from cadrumo.core.config import load_settings
 from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import invoke_filing_import
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.inventory import FIXTURES_DIR
 from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes, text_pdf_bytes
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import native_cli_profile_scope
@@ -107,7 +105,7 @@ def test_a_matching_receipt_with_nothing_calculated_is_refused_and_opens_the_cal
     assert work_unit_id in json.dumps(error["action"]["argument_bindings"]), imported.output
     history = invoke_cached_cli(["--format", "json", "app", "modelo", "reconcile", "list"])
     assert history.exit_code == 0, history.output
-    assert unwrap_schema_envelope(history.output)["reconciliation_count"] == 0
+    assert unwrap_schema_envelope(history.output)["total"] == 0
 
 
 def test_a_receipt_for_another_modelo_still_reports_the_mismatch_and_says_totals_were_not_compared() -> None:
@@ -239,19 +237,6 @@ def _receipt_import_args(source: Path) -> tuple[str, ...]:
     )  # fmt: skip
 
 
-@contextmanager
-def _protected_input(payload: str) -> Generator[int]:
-    reader, writer = os.pipe()
-    try:
-        with os.fdopen(writer, "wb") as stream:
-            stream.write(payload.encode("utf-8"))
-        yield reader
-    finally:
-        # A selected descriptor is closed by the CLI after reading it.
-        with suppress(OSError):
-            os.close(reader)
-
-
 def _store_receipt(
     source: Path,
     *,
@@ -264,8 +249,8 @@ def _store_receipt(
     if passphrase is None:
         passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
     with (
-        _protected_input(json.dumps({"profile_passphrase": passphrase})) as profile_fd,
-        _protected_input(json.dumps({"csv": csv})) as csv_fd,
+        handed_pipe_descriptor(json.dumps({"profile_passphrase": passphrase}).encode("utf-8")) as profile_fd,
+        handed_pipe_descriptor(json.dumps({"csv": csv}).encode("utf-8")) as csv_fd,
     ):
         args = (
             "--format", output_format, "--language", "en", "--profile", label,
@@ -314,7 +299,7 @@ def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(
     repeated = _store_receipt(source)
     assert repeated.exit_code == 0, repeated.output
     assert unwrap_schema_envelope(repeated.output)["snapshot_id"] == payload["snapshot_id"]
-    assert _list_receipts()["count"] == 1
+    assert _list_receipts()["total"] == 1
     leaking_loggers = [record.name for record in caplog.records if _HELD_CSV in record.getMessage()]
     assert not leaking_loggers, leaking_loggers
     viewed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "view", payload["snapshot_id"]])
@@ -381,7 +366,7 @@ def test_a_held_receipt_with_wrong_identity_leaves_no_capture(
         )
     )
 
-    assert _list_receipts()["count"] == 0
+    assert _list_receipts()["total"] == 0
     expected_csv = "WRONGCSV1234" if mismatch == "csv" else _HELD_CSV
     refused = _store_receipt(source, csv=expected_csv)
 
@@ -392,7 +377,7 @@ def test_a_held_receipt_with_wrong_identity_leaves_no_capture(
         assert "does not match the expected CSV" in error["message"]
     assert expected_csv not in caplog.text
     assert _HELD_CSV not in caplog.text
-    assert _list_receipts()["count"] == 0
+    assert _list_receipts()["total"] == 0
 
 
 def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> None:
@@ -420,14 +405,14 @@ def test_unreadable_held_receipt_is_refused_before_any_capture(tmp_path: Path) -
     source = tmp_path / "not-a-receipt.pdf"
     source.write_bytes(text_pdf_bytes(("A declaration copy with no filing receipt",)))
 
-    assert _list_receipts()["count"] == 0
+    assert _list_receipts()["total"] == 0
     imported = _store_receipt(source)
 
     assert imported.exit_code != 0, imported.output
     error = json.loads(imported.output)["error"]
     assert error["code"] == "REFUSED_RECONCILIATION_EVIDENCE_INVALID", imported.output
     assert "No receipt has been stored" in error["message"], imported.output
-    assert _list_receipts()["count"] == 0
+    assert _list_receipts()["total"] == 0
 
 
 def test_held_receipt_import_help_and_legacy_option_do_not_echo_the_code(tmp_path: Path) -> None:
@@ -437,7 +422,7 @@ def test_held_receipt_import_help_and_legacy_option_do_not_echo_the_code(tmp_pat
     help_text = semantic_cli_output(help_result)
     assert "--secrets-stdin" in help_text
     assert "--secrets-fd" in help_text
-    assert "field named csv" in " ".join(help_text.split())
+    assert "field named `csv`" in " ".join(help_text.split())
     assert "--csv" not in help_text
 
     for legacy_args in (("--csv", _HELD_CSV), (f"--csv={_HELD_CSV}",)):
@@ -463,7 +448,7 @@ def test_held_receipt_import_requires_the_protected_csv_payload(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     _create_profile(parse_justificante(_RECEIPT).tax_id)
-    assert _list_receipts()["count"] == 0
+    assert _list_receipts()["total"] == 0
     args = ("--language", "en", *_receipt_import_args(tmp_path / "held.pdf"))
 
     missing = invoke_cached_cli(("--format", "json", *args))
@@ -474,11 +459,9 @@ def test_held_receipt_import_requires_the_protected_csv_payload(
     assert refused.exit_code != 0
     assert "Supply a valid verification code" in json.loads(refused.output)["error"]["message"]
     assert _HELD_CSV not in caplog.text
-    assert _list_receipts()["count"] == 0
+    assert _list_receipts()["total"] == 0
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_native_held_receipt_import_uses_distinct_profile_and_csv_channels(tmp_path: Path) -> None:
     tax_id = parse_justificante(_RECEIPT).tax_id
     content = _held_receipt(tax_id)

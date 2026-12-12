@@ -156,8 +156,7 @@ class TestEvidenceIdContentAddressed:
         and assert the reload surfaces the tampered content as strict inequality —
         so a broken save/load path could not pass this test.
         """
-        from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import PurchaseInvoiceEvidenceRepository
-        from cadrumo.application.ledger.evidence import PurchaseInvoiceEvidenceDocument
+        from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
 
         svc = make_svc(isolated_settings, secure_objects)
         original = svc.add(
@@ -168,11 +167,15 @@ class TestEvidenceIdContentAddressed:
             notes="original notes",
         ).record
 
-        repository = PurchaseInvoiceEvidenceRepository(objects=secure_objects)
-        document = repository.load(BUCKET_ID)
-        assert document is not None
+        repository = LedgerEvidenceRepositoryAdapter(objects=secure_objects)
+        assert repository.get(bucket_id=BUCKET_ID, evidence_id=original.evidence_id) == original
         tampered = original.model_copy(update={"supplier": "Tampered SL", "notes": "TAMPERED"})
-        repository.save(PurchaseInvoiceEvidenceDocument(bucket_id=BUCKET_ID, records=(tampered,)))
+        repository.commit_if_revision(
+            bucket_id=BUCKET_ID,
+            replaced=(tampered,),
+            expected_revision_id=repository.mutation_revision(bucket_id=BUCKET_ID),
+            extra_writes=(),
+        )
 
         reloaded = make_svc(isolated_settings, secure_objects).view(
             bucket_id=BUCKET_ID,

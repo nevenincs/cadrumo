@@ -34,6 +34,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.public_scalar import PublicDecimal
 from ..operations.refusal_evidence import OperationRefusalEvidence
@@ -242,6 +243,7 @@ def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> 
 def build_inventory_claim_candidates_definition(ports_factory: InventoryServicePortsFactory) -> OperationDefinition:
     """Declare the exact-profile read of the transactions a purchase may claim."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=INVENTORY_CLAIM_CANDIDATES_OPERATION_DEFINITION_ID,
         request_type=InventoryClaimCandidatesRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

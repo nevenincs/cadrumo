@@ -27,7 +27,7 @@ from .event import (
     derive_bucket_event_id,
     verify_bucket_event_id,
 )
-from .protocols import BucketEventHistoryRepositoryProtocol
+from .protocols import BucketEventAppendRepositoryProtocol, BucketEventHistoryRepositoryProtocol
 
 if TYPE_CHECKING:
     from ...core.secure_object_write import SecureObjectWrite
@@ -123,6 +123,11 @@ def bucket_event_history_write(
     current catalogue; it is a pure function of what it reads, so re-running is
     safe.
     """
+    if isinstance(repository, BucketEventAppendRepositoryProtocol):
+        # The history is append-only, so a repository that stores an append as
+        # an object of its own composes it without reading what is recorded:
+        # nothing is written back, so there is no earlier event to discard.
+        return repository.append_write(tuple(events))
     revisioned = getattr(repository, "load_revisioned", None)
     if revisioned is None:
         # The narrow port promises only exists/load/save, so an injected
@@ -251,8 +256,23 @@ def emit_bucket_event(
         payload=payload,
         payload_version=payload_version,
     )
-    _append_through_the_guard(repository, lambda current: append_bucket_event(current, event))
+    _append_events(repository, (event,))
     return event
+
+
+def _append_events(repository: BucketEventHistoryRepositoryProtocol, events: tuple[BucketEvent, ...]) -> None:
+    """Append ``events`` as their own stored object when the repository offers that, else through its guard."""
+    if isinstance(repository, BucketEventAppendRepositoryProtocol):
+        repository.append_events(events)
+        return
+
+    def _append_all(current: BucketEventHistoryCatalogue) -> BucketEventHistoryCatalogue:
+        catalogue = current
+        for event in events:
+            catalogue = append_bucket_event(catalogue, event)
+        return catalogue
+
+    _append_through_the_guard(repository, _append_all)
 
 
 def _append_through_the_guard(
@@ -312,14 +332,7 @@ def emit_bucket_events(
     if not events:
         return
 
-    def _append_all(current: BucketEventHistoryCatalogue) -> BucketEventHistoryCatalogue:
-        """Append every event to whichever catalogue this attempt was handed."""
-        catalogue = current
-        for event in events:
-            catalogue = append_bucket_event(catalogue, event)
-        return catalogue
-
-    _append_through_the_guard(repository, _append_all)
+    _append_events(repository, tuple(events))
 
 
 __all__ = [

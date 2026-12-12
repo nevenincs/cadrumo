@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#runtime-manager-architecture'
 date: '2026-12-01'
-modified: '2026-12-01'
+modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:b27d8cc179ae3503775e80b5ede6227108415fee1fc1f8acae62987b67e0c8fc'
+body_hash: 'sha256:26b8793d6a1118cc64d80a50d1f07a1979f3659cb3bd2848de0bd08ad766a10c'
 related:
   - "[[2026-10-08-runtime-manager-architecture-linux-placement-adr]]"
   - "[[2026-10-04-runtime-manager-architecture-adr]]"
@@ -21,7 +21,7 @@ Accepted by the operator on 2026-12-01. Basis: the operator's answer "Design Lin
 
 ## Problem Statement
 
-Linux admission binds a peer to its login only through `sd_pidfd_get_session`, which resolves a process to a logind session only while its cgroup is under a `session-*.scope`. On the default Ubuntu 24.04 GNOME profile, applications and autostart entries run under `user@UID.service/app.slice`, where that call returns ENODATA (`2026-10-08-runtime-manager-architecture-linux-placement-research`). The desktop window, the manager it hosts and the GNOME Shell lock producer are therefore all refused, and Linux has no desktop sign-in. `2026-12-01-desktop-tui-decoupling-adr` requires a Linux desktop sign-in before the embedded TUI pane is removed.
+Linux admission binds a peer to its login only through `sd_pidfd_get_session`, which resolves a process to a logind session only while its cgroup is under a `session-*.scope`. On the default Ubuntu 24.04 GNOME profile, applications and autostart entries run under `user@UID.service/app.slice`, where that call returns ENODATA (`2026-10-08-runtime-manager-architecture-linux-placement-research`). The desktop window and the manager it hosts are therefore both refused, and Linux has no desktop sign-in. `2026-12-01-desktop-tui-decoupling-adr` requires a Linux desktop sign-in before the embedded TUI pane is removed.
 
 ## Considerations
 
@@ -42,8 +42,8 @@ Linux admission binds a peer to its login only through `sd_pidfd_get_session`, w
 2. A process with no session binds through the user manager only when all of these hold: its owner uid equals the expected owner; its system unit is exactly `user@UID.service` for that uid and it has a user unit; the uid has exactly one local graphical login session (class `user`, type `x11` or `wayland`, not remote, state `active` or `online`); that session's state is `active`; and the boot id read before and after the facts is the same.
 3. Refuse when the uid has no such session, more than one, the one session is not active, the peer is outside that uid's user manager, the owner differs, the boot id changes, or any fact cannot be read. Each refusal is a typed reason, and the desktop says it in plain words.
 4. No environment variable is evidence for the binding. The process is held by pidfd while its facts are read, and the binding is revalidated by pidfd as today: every revalidation reads the same facts again and must reach the same session.
-5. Lock observation is unchanged. The GNOME Shell producer is bound by the same rule, and a verified non-desktop logon still has no screen-lock surface.
-6. `2026-10-08-runtime-manager-architecture-linux-placement-adr` is accepted with this record. The amendment of `2026-10-04-application-sign-in-adr` that offers the desktop sign-in on Linux is listed in `2026-12-01-desktop-tui-decoupling-adr` and applied by its plan; its Platform scope then reads "Linux, where the peer is bound to a login session under this record and its lock is observed through the GNOME lock binding".
+5. Linux has no lock observation: a system screen lock has no bearing on access. Unattended eligibility comes from the verified logind session to which the peer is bound under this record.
+6. `2026-10-08-runtime-manager-architecture-linux-placement-adr` is accepted with this record. The amendment of `2026-10-04-application-sign-in-adr` that offers the desktop sign-in on Linux is listed in `2026-12-01-desktop-tui-decoupling-adr` and applied by its plan; its Platform scope then reads "Linux, where the peer is bound to a login session under this record".
 
 ## Implementation
 
@@ -60,5 +60,7 @@ The chosen binding uses only facts the kernel, logind and systemd own, and it re
 - Linux desktops that place applications under the user manager can sign in from the desktop.
 - A person with two graphical logins of the same account cannot sign in from either until one ends; the desktop says why.
 - Same-uid processes of the user manager bind to the single graphical login. That is the accepted cost of the design.
-- Unproven until a Linux host run: GNOME on Wayland and X11, KDE and other desktops, logout and lock behaviour, and the installed autostart profile.
+- Unproven until a Linux host run: GNOME on Wayland and X11, KDE and other desktops, logout behaviour, and the installed autostart profile.
 - Reconsider if a supported desktop runs several graphical sessions of one uid at once, or if logind gains a native per-process binding for user-manager units.
+
+Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.

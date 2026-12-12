@@ -44,7 +44,7 @@ from .. import worker_authorization
 from ..worker_authorization import WorkerAuthorizationServer
 from .profile_worker_support import owner_id
 from .worker_approval_phase_fixture import PhaseSeed
-from .worker_completion import wait_file, wait_process
+from .worker_completion import read_published, wait_process
 
 pytestmark = [
     pytest.mark.integration,
@@ -72,6 +72,10 @@ class PhaseAuthority:
         self.authorize_calls += 1
         raise AssertionError("an approval phase cannot acquire a COMMIT permit")
         yield  # pragma: no cover
+
+    def retirement_sequence(self) -> int:
+        """No session of this owner is ever ended."""
+        return 0
 
     def automation_inventory(
         self, request: WorkerAutomationInventoryRequest
@@ -264,8 +268,7 @@ def test_protected_approval_phase_preflight_and_lost_result_cleanup(
             directory=tmp_path,
             environment=os.environ.copy(),
         )
-        wait_file(tmp_path / "worker.pid", process)
-        worker_pid = int((tmp_path / "worker.pid").read_text(encoding="ascii"))
+        worker_pid = int(read_published(tmp_path / "worker.pid", process))
         assert worker_pid in scope.active_process_ids()
         authority = PhaseAuthority(seed, tmp_path)
         refused_proofs: list[UUID] = []

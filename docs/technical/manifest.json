@@ -1369,13 +1369,6 @@
       "body_sha256": "a1774a4bf7d9e1d896f08ef7c3bf7ec018bdadd8a69ea767902e3150d4eeaa19"
     },
     {
-      "source": "map/stage-2/STAGE-2-198.md",
-      "source_sha256": "4eff8d5ad41a150c16c902076cd1ffdc70ae091e7ffc42e175358b5ad3de1fb6",
-      "page": "articles/198-gnome-native-login-observation.md",
-      "section": "article",
-      "body_sha256": "0e429f4c3b3e295b0dc604a1679a49bff5d2bb2511ad08f160c27fad514b616a"
-    },
-    {
       "source": "map/stage-2/STAGE-2-199.md",
       "source_sha256": "3bb8db1c7a834b0bbec1d6a993912c207726c034551d50d5d14fc0b0e0dfc8c7",
       "page": "articles/199-aeat-official-manual-corpus-text.md",

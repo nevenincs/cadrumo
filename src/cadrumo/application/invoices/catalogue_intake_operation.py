@@ -15,6 +15,7 @@ from ..operations.capabilities import (
 from ..operations.execution_actor import OperationExecutionCallerReader
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.secret_submission import OperationEphemeralSecretDeclaration
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -46,6 +47,7 @@ def _definition(
     request_type = INVOICE_INTAKE_REQUEST_TYPES[definition_id]
     capabilities = RECORDED_IDEMPOTENT_SECURE_INPUT_PARTIAL_UPDATE_CAPABILITIES
     ephemeral_secret = None
+    person_act = OperationPersonAct.NONE
     if definition_id == INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID:
         # Metadata alone cannot replay a one-use workbook. The canonical
         # invoice identities still guard each newly admitted apply.
@@ -53,7 +55,9 @@ def _definition(
         ephemeral_secret = OperationEphemeralSecretDeclaration(
             secret_kind=INVOICE_IMPORT_WORKBOOK_INPUT_KIND, lifetime=timedelta(minutes=1)
         )
+        person_act = OperationPersonAct.PERSONS
     return build_single_phase_definition(
+        person_act=person_act,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

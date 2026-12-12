@@ -27,9 +27,12 @@ from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, Refusal
 from cadrumo_client.contracts.enrollment_access import EnrollmentPrepare
 from cadrumo_client.contracts.installation import Installation
 from cadrumo_client.contracts.profile_access import ProfileLogin, ProfileStatus
+from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached, PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.installation import installation
 
+from ..application.development_root import require_development_form
+from .desktop_holder_identity import ApplicationAttachment, development_application_attach, verify_application_attach
 from .profile_connection import ProfileConnection
 from .profile_host import RuntimeProfileHost
 
@@ -119,6 +122,7 @@ class ProfileConnectionAdmissionMixin:
                         recovery=self._custody_recovery,
                         worker_lost=self.lifecycle_changed,
                         fixed_clock=self.fixed_clock,
+                        key_gate=self._key_gate,
                     )
                     if not self._admitting():
                         raise RefusalError(RefusalCode.DRAINING)
@@ -170,19 +174,70 @@ class ProfileConnectionAdmissionMixin:
         request: ProfileLogin,
     ) -> tuple[ProfileConnection, RuntimeProfileHost]:
         self.validate_login_request(request)
-        if self._nonhuman_peer(context, channel) and is_persons_frontend(request.frontend):
+        service_class = self._nonhuman_peer_class(context, channel)
+        if service_class is not None and is_persons_frontend(request.frontend):
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="nonhuman_peer_person_frontend")
         if request.method in {"password", "receipt"}:
             self._require_persons_frontend(request.frontend)
+        peer_class = service_class or PeerClass.LOCAL_CLIENT
         if request.frontend is OperationFrontendProjection.DESKTOP:
-            self._verify_desktop_holder(context, channel, request)
+            # Only the desktop-window evidence raises the class; the frontend the client names alone never does.
+            peer_class = self._verify_desktop_holder(context, channel, request)
         if request.frontend is OperationFrontendProjection.INSTALLED_SERVICE:
             raise RefusalError(RefusalCode.INVALID_FRAME)
-        connection = self._existing_or_captured_connection(context, channel, request)
+        connection = self._existing_or_captured_connection(context, channel, request, peer_class)
         host = self._host(request.profile_id, context)
         with host.guard:
             self._prepare_profile_login(connection, host, context, request)
         return connection, host
+
+    def application_attach(
+        self: RuntimeProfileConnections, context: ConnectionContext, channel: ByteChannel, request: ApplicationAttach
+    ) -> ApplicationAttached:
+        """Verify this connection as the desktop application and hold its process until the connection closes.
+
+        The attach grants no session, no profile and no sign-in. A connection
+        attaches once, and never after it holds a profile login or a service
+        registration; either is refused with its own check, which ends the
+        connection and so any attach it held.
+        """
+        if context.runtime_boot_id != self.boot or context.peer != channel.peer:
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="application_attach_context_rebound")
+        self._require_attach_unheld(context)
+        # Native process inspection can stall; it runs outside the connection guard.
+        descriptor = self._service_descriptors.get("desktop-session")
+        if descriptor is None and not self._service_descriptors:
+            # A package with no installed descriptors attaches only on a marked development root.
+            require_development_form(
+                self.root, self.storage_identity, check="application_attach_development_form_refused"
+            )
+            attachment = development_application_attach(context, channel)
+        else:
+            attachment = verify_application_attach(context, channel, descriptor, self._service_verifier)
+        with self._guard:
+            if not self._admitting():
+                raise RefusalError(RefusalCode.DRAINING)
+            self._require_attach_unheld(context)
+            self._application_attaches[context.connection_id] = attachment
+        return ApplicationAttached(
+            request_id=request.request_id, runtime_boot_id=self.boot, connection_id=context.connection_id
+        )
+
+    def _require_attach_unheld(self: RuntimeProfileConnections, context: ConnectionContext) -> None:
+        with self._guard:
+            if context.connection_id in self._application_attaches:
+                raise RefusalError(RefusalCode.INVALID_FRAME, check="application_attach_repeated")
+            if (
+                context.connection_id in self._connections
+                or context.connection_id in self._pending_logins
+                or context.connection_id in self._services
+            ):
+                raise RefusalError(RefusalCode.INVALID_FRAME, check="application_attach_after_login")
+
+    def application_attachment(self: RuntimeProfileConnections, connection_id: UUID) -> ApplicationAttachment | None:
+        """Return the desktop application the open connection ``connection_id`` attached as, if it did."""
+        with self._guard:
+            return self._application_attaches.get(connection_id)
 
     @staticmethod
     def validate_login_request(request: ProfileLogin) -> None:
@@ -203,6 +258,7 @@ class ProfileConnectionAdmissionMixin:
         context: ConnectionContext,
         channel: ByteChannel,
         request: ProfileLogin,
+        peer_class: PeerClass,
     ) -> ProfileConnection:
         with self._guard:
             previous = self._connections.get(context.connection_id)
@@ -221,7 +277,13 @@ class ProfileConnectionAdmissionMixin:
         if not observed.active or observed.os_owner_id != context.peer.os_owner_id:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="login_owner_inactive_or_mismatch")
         return ProfileConnection(
-            context, login, uuid4(), request.profile_id, request.frontend, requested_scope=request.scope
+            context,
+            login,
+            uuid4(),
+            request.profile_id,
+            request.frontend,
+            requested_scope=request.scope,
+            peer_class=peer_class,
         )
 
     def _prepare_profile_login(
@@ -235,7 +297,7 @@ class ProfileConnectionAdmissionMixin:
             raise RefusalError(RefusalCode.DRAINING)
         rebinding = self._retire_invalid_prior_session(connection, host, context, request)
         observation = connection.login.observe(credential_facilities=Availability.UNAVAILABLE)
-        if not observation.active or (request.method in {"password", "receipt"} and not observation.unlocked):
+        if not observation.active:
             raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
         connection.method = request.method
         connection.persist_human_receipt = request.persist_receipt
@@ -320,10 +382,19 @@ class ProfileConnectionAdmissionMixin:
                 raise AutomationCustodyError(AutomationCustodyCode.CONFLICT)
         login = self._capture(channel)
         observed = login.observe(credential_facilities=Availability.UNAVAILABLE)
-        if not observed.active or not observed.unlocked or observed.os_owner_id != context.peer.os_owner_id:
-            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="automation_login_locked_or_mismatch")
+        if not observed.active or observed.os_owner_id != context.peer.os_owner_id:
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="automation_login_inactive_or_mismatch")
         host = self._host(request.profile_id, context)
-        connection = ProfileConnection(context, login, uuid4(), request.profile_id, request.frontend, method=method)
+        # A service or service-tree peer was refused above, and no holder evidence is taken here.
+        connection = ProfileConnection(
+            context,
+            login,
+            uuid4(),
+            request.profile_id,
+            request.frontend,
+            method=method,
+            peer_class=PeerClass.LOCAL_CLIENT,
+        )
         with host.guard, self._guard:
             if not self._admitting():
                 raise RefusalError(RefusalCode.DRAINING)

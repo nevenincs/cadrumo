@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from threading import BoundedSemaphore, Event, RLock
-from typing import cast
+from typing import Final, cast
 from uuid import uuid4
 
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
@@ -40,6 +40,7 @@ from cadrumo_client.contracts.installation_requests import InstallationActReques
 from cadrumo_client.contracts.model_runs import ModelRunCompleteRequest, ModelRunFetchRequest
 from cadrumo_client.contracts.operation_access import (
     OperationContract,
+    OperationContracts,
     OperationControl,
     OperationFinancialInput,
     OperationManage,
@@ -48,6 +49,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationResult,
     OperationResultPage,
     OperationReview,
+    OperationRun,
     OperationSecret,
     OperationSubmit,
     OperationSubmitPayload,
@@ -70,7 +72,19 @@ from cadrumo_client.contracts.profile_selection import (
     LoginTargetReply,
     LoginTargetRequest,
 )
-from cadrumo_client.contracts.service_access import ServiceAdmission, ServiceAdmissionStatusQuery, ServiceConnect
+from cadrumo_client.contracts.service_access import (
+    ApplicationAttach,
+    ApplicationAttached,
+    DoorConnect,
+    DoorRegistration,
+    DoorSwitchOff,
+    DoorSwitchState,
+    DoorTicketRequest,
+    KeyVerification,
+    ServiceAdmission,
+    ServiceAdmissionStatusQuery,
+    ServiceConnect,
+)
 from cadrumo_client.contracts.sign_in import HumanSignedOut, SignInStatusReply, SignInStatusRequest
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.view_stream import ViewAttachRequest, ViewConnect
@@ -107,7 +121,32 @@ type _ProfileConnectionRequest = (
     | ModelRunFetchRequest
     | ModelRunCompleteRequest
     | ViewAttachRequest
+    | ApplicationAttach
+    | DoorSwitchOff
 )
+
+_DOOR_KEY_SESSION_REQUESTS: Final = (
+    OperationSubmit,
+    OperationRun,
+    OperationSubmitPayload,
+    OperationControl,
+    OperationObserve,
+    OperationContract,
+    OperationContracts,
+    OperationResult,
+    OperationResultPage,
+    OperationReview,
+    OperationManage,
+    OperationSecret,
+)
+"""The operation frames a door connection carries for the key-admitted session it holds; each is authorized as usual."""
+
+
+def _door_status_read(request: object) -> bool:
+    """Whether ``request`` only reads a session's status, the one session request a door connection may send."""
+    return (
+        isinstance(request, SessionRequest) and request.action == "session_status" and request.target_session_id is None
+    )
 
 
 class RuntimeConnectionHandling:
@@ -192,7 +231,7 @@ class RuntimeConnectionHandling:
                 "runtime_connection_closed"
                 if error.reason is RefusalCode.CONNECTION_CLOSED
                 else "runtime_connection_refused",
-                fields={"reason": error.reason.value, "refusal_check": error.check, **diagnostic_error_fields(error)},
+                fields={**diagnostic_error_fields(error), "reason": error.reason.value, "refusal_check": error.check},
                 # A peer that closes its connection is the ordinary end of every command.
                 level=logging.DEBUG if error.reason is RefusalCode.CONNECTION_CLOSED else logging.INFO,
             )
@@ -257,6 +296,28 @@ class RuntimeConnectionHandling:
                 self.profiles.view_connect(context, channel, request)
                 return
             first = False
+            if isinstance(request, KeyVerification):
+                if self.profiles is None:
+                    raise RefusalError(RefusalCode.UNAVAILABLE, check="door_runtime_without_profiles")
+                self.profiles.key_verification(context, channel, request)
+                continue
+            if (
+                self.profiles is not None
+                and self.profiles.door_connection(context.connection_id)
+                and not isinstance(request, DoorTicketRequest)
+                and not (
+                    (isinstance(request, _DOOR_KEY_SESSION_REQUESTS) or _door_status_read(request))
+                    and self.profiles.door_key_session(context.connection_id)
+                )
+            ):
+                # The door class carries its own frames, key verification, and its key session's operation
+                # frames and status read; the status is answered only for the session this connection holds.
+                raise RefusalError(RefusalCode.INVALID_FRAME, check="door_class_frame_refused")
+            if isinstance(request, DoorRegistration | DoorConnect | DoorTicketRequest):
+                if self.profiles is None:
+                    raise RefusalError(RefusalCode.UNAVAILABLE, check="door_runtime_without_profiles")
+                self.profiles.door(context, channel, request)
+                continue
             status = self._dispatch_profile_request(channel, context, request)
             if self.profiles is not None:
                 # What the request changed may move a lease's deadline or end one.
@@ -282,6 +343,8 @@ class RuntimeConnectionHandling:
         | AttendancePending
         | AttendanceInventory
         | AttendanceDecided
+        | ApplicationAttached
+        | DoorSwitchState
         | AccessRefusal
         | None
     ):
@@ -295,6 +358,10 @@ class RuntimeConnectionHandling:
             )
         if isinstance(request, ServiceConnect | ServiceAdmission | ServiceAdmissionStatusQuery):
             return self.profiles.service(context, channel, request)
+        if isinstance(request, ApplicationAttach):
+            return self.profiles.application_attach(context, channel, request)
+        if isinstance(request, DoorSwitchOff):
+            return self.profiles.door_switch_off(context, channel, request)
         if isinstance(request, ProfileDeletePrepare | ProfileDelete):
             self.profiles.bootstrap_delete(context, channel, request)
             return None
@@ -352,10 +419,12 @@ class RuntimeConnectionHandling:
         if isinstance(
             request,
             OperationSubmit
+            | OperationRun
             | OperationSubmitPayload
             | OperationControl
             | OperationObserve
             | OperationContract
+            | OperationContracts
             | OperationResult
             | OperationResultPage
             | OperationReview

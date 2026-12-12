@@ -135,6 +135,13 @@ The host refuses before Python starts, so this is a launch failure of the
 image and never a runtime exit reason.
 """
 
+NATIVE_HOST_INSTALLATION_UNAVAILABLE_EXIT_CODE: Final = 119
+"""The native interpreter host's exit status when the installed package cannot start an image.
+
+The host refuses before Python starts, so this too is a launch failure of the
+image and never a runtime exit reason.
+"""
+
 RESERVED_HOST_EXIT_CODES: tuple[ReservedExitCodes, ...] = (
     # Uncaught Python exceptions, CPython configuration errors and forced job termination.
     ReservedExitCodes("python_failure", 1, 1),
@@ -142,9 +149,11 @@ RESERVED_HOST_EXIT_CODES: tuple[ReservedExitCodes, ...] = (
     ReservedExitCodes("usage", 2, 2),
     # The Windows C runtime's abort().
     ReservedExitCodes("c_runtime_abort", 3, 3),
-    # CPython's finalization failure (120) and the native interpreter host's startup refusals,
-    # the last of which is a launch-profile refusal.
-    ReservedExitCodes("native_host", 120, NATIVE_HOST_LAUNCH_PROFILE_REFUSED_EXIT_CODE),
+    # The native interpreter host's startup refusals, the first of which is an installation
+    # refusal and the last a launch-profile refusal, and CPython's finalization failure (120).
+    ReservedExitCodes(
+        "native_host", NATIVE_HOST_INSTALLATION_UNAVAILABLE_EXIT_CODE, NATIVE_HOST_LAUNCH_PROFILE_REFUSED_EXIT_CODE
+    ),
     # POSIX signal exits reported as 128 + N, and negative codes wrapped to a byte.
     ReservedExitCodes("posix_signal", 128, 255),
     # NTSTATUS warning and error codes, including STATUS_CONTROL_C_EXIT (0xC000013A).

@@ -468,6 +468,21 @@ fn an_image_without_a_package_manifest_is_not_installed() {
     let located = storage::Package::locate(&entrypoint).unwrap();
     assert_eq!(located.root, package);
     assert!(!located.packaged);
+    // The host reads this apart from every other create failure: its package is damaged.
+    let ambient = |_: &str| None;
+    match context_for(&entrypoint, &ambient) {
+        Err(ContextError::NotInstalled(message)) => {
+            assert_eq!(message, storage::Package::not_installed(&entrypoint));
+        }
+        other => panic!("{:?}", other.err()),
+    }
+    // The same image under an unusable storage root is no installation fault.
+    package_fixture(&package, true);
+    let relative = |name: &str| (name == ROOT_VARIABLE).then(|| OsString::from("relative"));
+    assert!(matches!(
+        context_for(&entrypoint, &relative),
+        Err(ContextError::Failed(_))
+    ));
 }
 
 #[test]

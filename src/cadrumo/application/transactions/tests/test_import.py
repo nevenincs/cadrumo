@@ -6,7 +6,7 @@ diagnostic over an imported batch of raw transactions:
 - PARSER WARNING when the batch is empty (the source file produced
   no rows).
 - DUPLICATE INFO when a row's stable id is already present in the
-  existing catalogue.
+  stored import keys.
 - DUPLICATE WARNING when two rows inside the same batch share a
   stable id.
 - GAP WARNING when the sorted ``value_date or booked_date`` deltas
@@ -37,9 +37,10 @@ from pydantic import ValidationError
 
 from ....core.errors.severity import BaseSeverity
 from ....domain.transactions.enums import TransactionDirection
-from ....domain.transactions.import_fingerprints import derive_import_fingerprint
-from ....domain.transactions.models import Transaction, TransactionCatalogue, derive_transaction_id
+from ....domain.transactions.import_fingerprints import StoredImportKeys, derive_import_fingerprint
+from ....domain.transactions.models import Transaction, derive_transaction_id
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ...tests.parsed_ledger_row_support import stored_import_keys_holding
 from ..diagnostics import LedgerImportDiagnosticKind
 from ..import_diagnostics import LedgerImportResult, import_ledger_with_diagnostics
 
@@ -50,7 +51,7 @@ def _diagnose(
     *,
     source_path: Path,
     raw_transactions: Iterable[RawTransaction],
-    existing_catalogue: TransactionCatalogue,
+    stored: StoredImportKeys,
     import_fingerprints: Iterable[str] | None = None,
     original_source_path: Path | None = None,
 ) -> LedgerImportResult:
@@ -68,7 +69,7 @@ def _diagnose(
     return import_ledger_with_diagnostics(
         source_path=source_path,
         raw_transactions=rows,
-        existing_catalogue=existing_catalogue,
+        stored=stored,
         import_fingerprints=(
             tuple(derive_import_fingerprint(raw) for raw in rows)
             if import_fingerprints is None
@@ -123,7 +124,7 @@ def test_import_empty_batch_emits_parser_warning_and_zero_counts() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     assert result.imported_count == 0
@@ -144,7 +145,7 @@ def test_import_empty_batch_short_circuits_before_original_file_check(tmp_path: 
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
         original_source_path=original,
     )
 
@@ -163,7 +164,7 @@ def test_import_single_row_yields_one_imported_no_diagnostics() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw,),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     assert result.imported_count == 1
@@ -186,7 +187,7 @@ def test_import_duplicate_within_file_emits_duplicate_warning() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw_a, raw_b),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     assert result.imported_count == 1
@@ -211,12 +212,11 @@ def test_import_duplicate_against_catalogue_emits_duplicate_info() -> None:
             "source_jurisdiction": "ES",
         },
     )
-    catalogue = TransactionCatalogue.model_validate({transaction.transaction_id: transaction})
 
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw,),
-        existing_catalogue=catalogue,
+        stored=stored_import_keys_holding((transaction,)),
     )
 
     assert result.imported_count == 0
@@ -241,12 +241,11 @@ def test_import_duplicate_against_catalogue_uses_supplied_direction_fingerprint(
             "source_jurisdiction": "ES",
         },
     )
-    catalogue = TransactionCatalogue.model_validate({transaction.transaction_id: transaction})
 
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw,),
-        existing_catalogue=catalogue,
+        stored=stored_import_keys_holding((transaction,)),
         import_fingerprints=(fingerprint,),
     )
 
@@ -257,8 +256,12 @@ def test_import_duplicate_against_catalogue_uses_supplied_direction_fingerprint(
     assert duplicate_diagnostics[0].severity is BaseSeverity.INFO
 
 
-def test_import_preview_keeps_opposite_direction_movement() -> None:
-    """Preview and persistence retain movements that differ only by direction."""
+def test_import_preview_never_overwrites_a_stored_row_of_the_same_id() -> None:
+    """A movement differing from a stored one only by direction shares its id, so it is skipped, not written over it.
+
+    The fingerprints differ, but the id the ledger keys on does not: importing
+    the row would replace the stored movement, so it is reported as stored.
+    """
     raw = _raw_transaction("mirror")
     existing = Transaction.model_validate(
         {
@@ -273,13 +276,13 @@ def test_import_preview_keeps_opposite_direction_movement() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw,),
-        existing_catalogue=TransactionCatalogue.model_validate({existing.transaction_id: existing}),
+        stored=stored_import_keys_holding((existing,)),
         import_fingerprints=(outgoing_fingerprint,),
     )
 
-    assert result.imported_count == 1
-    assert result.skipped_count == 0
-    assert not any(diagnostic.kind is LedgerImportDiagnosticKind.DUPLICATE for diagnostic in result.diagnostics)
+    assert result.imported_count == 0
+    assert result.skipped_count == 1
+    assert any(diagnostic.kind is LedgerImportDiagnosticKind.DUPLICATE for diagnostic in result.diagnostics)
 
 
 def test_import_duplicate_diagnostic_carries_affected_transaction_id() -> None:
@@ -293,7 +296,7 @@ def test_import_duplicate_diagnostic_carries_affected_transaction_id() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw_a, raw_b),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     duplicate_diagnostic = next(d for d in result.diagnostics if d.kind is LedgerImportDiagnosticKind.DUPLICATE)
@@ -316,7 +319,7 @@ def test_import_consecutive_dates_emit_no_gap_diagnostic() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=rows,
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     kinds = [d.kind for d in result.diagnostics]
@@ -333,7 +336,7 @@ def test_import_36_day_gap_emits_single_gap_warning() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=rows,
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     gap_diagnostics = [d for d in result.diagnostics if d.kind is LedgerImportDiagnosticKind.GAP]
@@ -353,7 +356,7 @@ def test_import_multiple_gaps_emit_only_one_diagnostic() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=rows,
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     gap_diagnostics = [d for d in result.diagnostics if d.kind is LedgerImportDiagnosticKind.GAP]
@@ -370,7 +373,7 @@ def test_import_gap_uses_value_date_with_booked_date_fallback() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=rows,
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     gap_diagnostics = [d for d in result.diagnostics if d.kind is LedgerImportDiagnosticKind.GAP]
@@ -391,7 +394,7 @@ def test_import_original_source_present_emits_original_file_info(tmp_path: Path)
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(_raw_transaction("tx-1"),),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
         original_source_path=original,
     )
 
@@ -410,7 +413,7 @@ def test_import_original_source_missing_emits_no_original_file_diagnostic(tmp_pa
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(_raw_transaction("tx-1"),),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
         original_source_path=missing_original,
     )
 
@@ -425,7 +428,7 @@ def test_import_no_original_source_emits_no_original_file_diagnostic() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(_raw_transaction("tx-1"),),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     kinds = [d.kind for d in result.diagnostics]
@@ -442,7 +445,7 @@ def test_import_returns_strict_frozen_result() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(_raw_transaction("tx-1"),),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     attr = "imported_count"
@@ -456,7 +459,7 @@ def test_import_diagnostics_is_tuple_not_list() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     assert isinstance(result.diagnostics, tuple)
@@ -489,7 +492,7 @@ def test_two_identical_same_day_movements_both_import_and_are_only_advised() -> 
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw_a, raw_b),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     assert result.imported_count == 2, "a genuine movement was previewed as skipped"
@@ -511,7 +514,7 @@ def test_rows_colliding_on_the_catalogue_key_are_still_skipped() -> None:
     result = _diagnose(
         source_path=_SOURCE_PATH,
         raw_transactions=(raw, _raw_transaction("tx-1")),
-        existing_catalogue=TransactionCatalogue(),
+        stored=stored_import_keys_holding(()),
     )
 
     assert result.imported_count == 1
@@ -540,5 +543,5 @@ def test_import_fingerprints_is_required_so_dedup_cannot_fail_open() -> None:
         inspect.signature(import_ledger_with_diagnostics).bind(
             source_path=_SOURCE_PATH,
             raw_transactions=(_raw_transaction("tx-1"),),
-            existing_catalogue=TransactionCatalogue(),
+            stored=stored_import_keys_holding(()),
         )

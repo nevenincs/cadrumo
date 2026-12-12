@@ -1,4 +1,4 @@
-"""Native login provenance with optional desktop lifetime and lock observation."""
+"""Native login provenance with optional desktop lifetime observation."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.login import LoginInventory
@@ -37,11 +37,18 @@ class WindowsLoginBinding:
     session_id: int
     desktop_logon_time: int
     desktop_bound: bool = True
+    # Whether the logon has a desktop session, whose logoff the session notifications report.
+    session_reported: bool = True
 
     @property
     def login_id(self) -> str:
         """Identify this exact token logon and desktop generation without a credential."""
         return f"windows:{self.authentication_id:x}:{self.session_id}:{self.desktop_logon_time}"
+
+    @property
+    def logout_pushed(self) -> bool:
+        """A desktop session's logoff is pushed; another logon's end is observed on an interval."""
+        return self.session_reported
 
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         """Reobserve this exact native login without recapturing a reused session ID."""
@@ -62,7 +69,7 @@ def _require_logon_time(logon: WindowsLogonRecord) -> None:
 
 
 def _same_desktop(before: WindowsDesktopObservation, after: WindowsDesktopObservation) -> bool:
-    """Retain the WTS generation; lock transitions do not create another login."""
+    """Retain the WTS generation; session state transitions do not create another login."""
     return (
         before.session_id == after.session_id
         and before.os_owner_id == after.os_owner_id
@@ -74,8 +81,8 @@ def capture_windows_login(process_handle: int, *, expected_owner: str) -> Window
     """Capture verified same-account peers without requiring a runtime desktop.
 
     The retained peer token establishes account ownership. The runtime's
-    interactive desktop supplies lock observation when available. Otherwise
-    the peer's actual token logon supplies identity and lifetime.
+    interactive desktop supplies the desktop generation when available.
+    Otherwise the peer's actual token logon supplies identity and lifetime.
     """
     if sys.platform != "win32":
         raise RefusalError(RefusalCode.UNAVAILABLE)
@@ -91,7 +98,7 @@ def capture_windows_login(process_handle: int, *, expected_owner: str) -> Window
             logon = read_windows_logon(identity.authentication_id)
             # CreateProcessWithTokenW can place this native logon in the caller's
             # process session. The LUID and account establish logon provenance;
-            # its LSA session remains the coordinate for desktop lock observation.
+            # its LSA session remains the coordinate of its desktop.
             if identity.owner != expected_owner or logon.owner != identity.owner:
                 raise RefusalError(RefusalCode.PEER_UNTRUSTED)
             try:
@@ -137,7 +144,6 @@ def _observe_non_desktop_login(binding: WindowsLoginBinding, credential_faciliti
         login_id=binding.login_id,
         os_owner_id=binding.os_owner_id,
         active=valid,
-        lock_state=_native_lock_state(logon) if valid else OsLockState.UNKNOWN,
         unattended=LoginEligibility.ELIGIBLE if valid else LoginEligibility.INELIGIBLE,
         credential_facilities=credential_facilities,
     )
@@ -172,7 +178,6 @@ def observe_windows_login(binding: WindowsLoginBinding, *, credential_facilities
             login_id=binding.login_id,
             os_owner_id=binding.os_owner_id,
             active=valid,
-            lock_state=_desktop_lock_state(valid, verified),
             unattended=LoginEligibility.ELIGIBLE if valid else LoginEligibility.INELIGIBLE,
             credential_facilities=credential_facilities,
         )
@@ -181,17 +186,9 @@ def observe_windows_login(binding: WindowsLoginBinding, *, credential_facilities
             login_id=binding.login_id,
             os_owner_id=binding.os_owner_id,
             active=False,
-            lock_state=OsLockState.UNKNOWN,
             unattended=LoginEligibility.UNKNOWN,
             credential_facilities=Availability.UNAVAILABLE,
         )
-
-
-def _desktop_lock_state(valid: bool, verified: WindowsDesktopObservation) -> OsLockState:
-    """WTS session flags are lock evidence only for the bound desktop generation."""
-    if not valid:
-        return OsLockState.UNKNOWN
-    return OsLockState.LOCKED if verified.flags == 0 else OsLockState.UNLOCKED
 
 
 def windows_login_inventory(*, expected_owner: str) -> LoginInventory:
@@ -232,21 +229,18 @@ def windows_login_inventory(*, expected_owner: str) -> LoginInventory:
 
 
 def _native_login_binding(authentication_id: int, logon: WindowsLogonRecord) -> WindowsLoginBinding:
-    """Bind a real token logon without claiming a desktop or an unlocked screen."""
+    """Bind a real token logon without claiming a desktop."""
     if logon.logon_time is None:
         raise RefusalError(RefusalCode.UNAVAILABLE)
     ticks = ((logon.logon_time - datetime(1601, 1, 1, tzinfo=UTC)) // timedelta(microseconds=1)) * 10
-    return WindowsLoginBinding(logon.owner, authentication_id, logon.session, ticks, desktop_bound=False)
-
-
-def _native_lock_state(logon: WindowsLogonRecord) -> OsLockState:
-    """Non-desktop logons have no lock surface; desktops retain real WTS lock evidence."""
-    if logon.session == 0 or logon.kind not in (2, 10, 11, 12):
-        return OsLockState.NOT_APPLICABLE
-    observed = windows_desktop_observation(logon.session)
-    verified = windows_desktop_observation(logon.session)
-    valid = _same_desktop(observed, verified) and verified.os_owner_id == logon.owner
-    return _desktop_lock_state(valid, verified)
+    return WindowsLoginBinding(
+        logon.owner,
+        authentication_id,
+        logon.session,
+        ticks,
+        desktop_bound=False,
+        session_reported=logon.session != 0 and logon.kind in (2, 10, 11, 12),
+    )
 
 
 def _native_login_inventory(before: tuple[int, ...], expected_owner: str, deadline: float) -> LoginInventory:

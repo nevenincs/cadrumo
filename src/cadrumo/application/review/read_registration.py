@@ -10,6 +10,7 @@ from ..ledger.read_access import resolve_ledger_request_read_access
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES
 from ..operations.models import OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .read_contracts import (
@@ -39,6 +40,7 @@ def _build_definition(
     build: Callable[[], object],
 ) -> OperationDefinition:
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

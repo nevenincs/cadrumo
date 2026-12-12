@@ -170,18 +170,19 @@ modelo:
             neto-positivo-ordinario:
               label: Az általános kulcs alá eső tevékenységek pozitív nettó jövedelme
             rentas-territoriales-art-68-4:
-              help: Írd be, hogy no, ha az I. részben szereplő tevékenységek egyike
+              help: Írd be, hogy „no”, ha az I. részben szereplő tevékenységek egyike
                 sem jogosít a ceutai, melillai vagy La Palma-i kedvezményes kulcsra.
                 Egyszerűsített közvetlen becslésnél add meg a kedvezményre nem jogosító
                 tevékenységek pozitív jövedelmének összegét is. Ha bármelyik tevékenység
-                jogosít a kedvezményre, írd be, hogy detalle, majd add meg csoportonként
+                jogosít a kedvezményre, írd be, hogy „detalle”, majd add meg csoportonként
                 a pozitív jövedelmek összegét és a területi tevékenységek előjeles
                 összegét. A költségátalány és a 32. cikk (1) bekezdése szerinti csökkentés
                 előtti, év elejétől összesített jövedelmet használd. A pozitív összegbe
                 csak a nyereséges tevékenységeket számítsd be, üres csoportnál adj
                 meg nullát, az előjeles összegben pedig a veszteségeket is vedd figyelembe.
                 Ha más tevékenységed is beleszámít az éves korlátba, vagy nem tudod
-                megerősíteni a bontást, írd be, hogy si. A számítás így függőben marad.
+                megerősíteni a bontást, írd be, hogy „si”. A számítás így függőben
+                marad.
               label: Kedvezményes adóelőleg-kulcsra jogosító jövedelem
           field:
             label: 2026. negyedik negyedév

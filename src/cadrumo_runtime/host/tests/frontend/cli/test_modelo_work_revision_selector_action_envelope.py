@@ -110,7 +110,8 @@ def _assert_address_absent_refusal(
     assert isinstance(error, dict)
     assert error["code"] == "REFUSED_RUNTIME_FRONTEND", document
     assert error["action"] is None, document
-    assert error["context"] == {"reason": "operation_denied", "request_faults": "", "sign_in": "null"}
+    # No sign-in and no request fault: an unset attribute names nothing to the operator.
+    assert error["context"] == {"reason": "operation_denied"}, error
     # The caller's supplied address is not authority to disclose persisted
     # candidates, nor has an operation been admitted to mint a receipt.
     for value in evidence_values.values():

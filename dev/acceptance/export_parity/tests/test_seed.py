@@ -31,6 +31,7 @@ class _RecordingCli(InstalledCli):
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, ...]] = []
+        self.stdin_payloads: list[str | None] = []
 
     @override
     def run(
@@ -43,6 +44,7 @@ class _RecordingCli(InstalledCli):
         command: str | None = None,
     ) -> dict[str, Any]:
         self.calls.append(tuple(args))
+        self.stdin_payloads.append(stdin_payload)
         return {"status": "success", "result": {"provenance": "operator_seed"}}
 
 
@@ -121,6 +123,7 @@ class _LedgerCli(_RecordingCli):
         command: str | None = None,
     ) -> dict[str, Any]:
         self.calls.append(tuple(args))
+        self.stdin_payloads.append(stdin_payload)
         minted = f"{len(self.calls):064x}"
         if tuple(args[:3]) == ("app", "ledger", "add"):
             if "--purchase-invoice-evidence-id" in args:
@@ -143,7 +146,13 @@ def test_every_registered_asset_names_the_invoice_its_payment_holds_and_the_regi
 
     _seeder(cli, tmp_path).ledger(_SEEDED_YEAR)
 
-    created = [json.loads(call[4]) for call in cli.calls if call[:4] == ("app", "ledger", "actividad-asset", "create")]
+    documents = [
+        json.loads(str(payload))
+        for call, payload in zip(cli.calls, cli.stdin_payloads, strict=True)
+        if call == ("app", "ledger", "actividad-asset", "create", "--asset-stdin")
+    ]
+    assert all(document["descriptor"] == {"name": "Parity element"} for document in documents)
+    created = [document["revision"] for document in documents]
     registered = {asset.asset_id for asset in ASSETS if asset.in_service.year <= _SEEDED_YEAR}
     assert {revision["asset_id"] for revision in created} == registered
     for revision in created:

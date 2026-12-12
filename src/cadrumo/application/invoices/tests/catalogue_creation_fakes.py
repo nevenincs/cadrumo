@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import date
 from decimal import Decimal
 
@@ -13,6 +13,7 @@ from ....domain.buckets.event_repository import append_bucket_event
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.tests.fx_lookup import eur_rate_lookup
 from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.invoices.models import Invoice
 from ....domain.transactions.models import TransactionCatalogue
 from ..catalogue_creation_ports import CatalogueCreationPorts
 from ..catalogue_lifecycle_ports import InvoiceCorrection, InvoiceCorrectionCommitPort, InvoiceCorrectionPlan
@@ -30,6 +31,23 @@ class _InMemoryInvoiceRepository:
     def mutate(self, mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue]) -> InvoiceCatalogue:
         self._catalogue = mutation(self._catalogue)
         return self._catalogue
+
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        return tuple(sorted(key for key in self._catalogue.invoices if key.startswith(prefix)))
+
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        named = set(invoice_ids)
+        return InvoiceCatalogue.model_validate(
+            {"invoices": {key: value for key, value in self._catalogue.invoices.items() if key in named}}
+        )
+
+    def remove(self, opened: Invoice) -> bool:
+        if self._catalogue.get(opened.invoice_id) != opened:
+            return False
+        self._catalogue = InvoiceCatalogue.model_validate(
+            {"invoices": {key: value for key, value in self._catalogue.invoices.items() if key != opened.invoice_id}}
+        )
+        return True
 
 
 class _InMemoryEventRepository:
@@ -76,6 +94,17 @@ class _InMemoryAuditCommit:
     def __init__(self, invoices: _InMemoryInvoiceRepository, events: _InMemoryEventRepository) -> None:
         self._invoices = invoices
         self._events = events
+
+    def add_with_event(self, invoice: Invoice, event: BucketEvent) -> bool:
+        stored = self._invoices.load()
+        if invoice.invoice_id in stored:
+            return False
+        updated_events = append_bucket_event(self._events.load(), event)
+        self._invoices._catalogue = InvoiceCatalogue.model_validate(
+            {"invoices": {**stored.invoices, invoice.invoice_id: invoice}}
+        )
+        self._events._catalogue = updated_events
+        return True
 
     def mutate_with_event(
         self,

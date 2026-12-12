@@ -10,7 +10,6 @@ service, then invoke the registered exact-profile worker route.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -38,8 +37,6 @@ from .cli_runner import invoke_cached_cli
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="reconcile now uses native profile workers"),
 ]
 
 _RECONCILE_ARGV = ("--format", "json", "config", "profile", "archive", "reconcile")

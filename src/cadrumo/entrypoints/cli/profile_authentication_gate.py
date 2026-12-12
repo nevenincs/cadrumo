@@ -368,6 +368,7 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "config_profile_edit_row",
         "config_profile_remove_row",
         "config_profile_complete_setup",
+        "config_profile_finish_create",
         "config_profile_capabilities_view",
         "config_profile_capabilities_set",
     }

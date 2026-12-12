@@ -27,6 +27,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_C
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -255,6 +256,7 @@ def _validated_auth_read_result(
 def build_auth_read_definition(ports_factory: Callable[[UUID], AuthReadPorts]) -> OperationDefinition:
     """Build the real read executor for production enrollment."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=AUTH_READ_OPERATION_DEFINITION_ID,
         request_type=AuthReadRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

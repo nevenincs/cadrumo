@@ -32,7 +32,11 @@ if TYPE_CHECKING:
     from ..contracts.access_management import ProfileResume, SessionInventoryReply, SessionInventoryTransfer
     from ..contracts.bootstrap import PasswordReset
     from ..contracts.enrollment_access import EnrollmentSubmit
-    from ..contracts.operation_access import OperationSecret
+    from ..contracts.operation_access import (
+        OperationContractsReply,
+        OperationContractsTransfer,
+        OperationSecret,
+    )
     from ..contracts.profile_access import ProfileLogin, ProfileStatus, ProfileStatusTransfer
 
 MAXIMUM_FRAME_BYTES = 64 * 1024
@@ -147,9 +151,27 @@ def _unnamed_optional_members(document: BaseModel) -> set[str]:
     return {name for name in omitted if isinstance(name, str) and getattr(document, name) is None}
 
 
+def encode_canonical_document(document: BaseModel, *, exclude: set[str] | None = None) -> bytes:
+    """Encode a document as canonical UTF-8 JSON, refusing one that has no such encoding.
+
+    A lone surrogate in a string member, a non-finite number or a value JSON
+    cannot carry refuses as an invalid frame, the same refusal a peer reading
+    such bytes would answer, and no frame byte exists yet to be written.
+    """
+    dumped = document.model_dump(mode="json", exclude=exclude)
+    try:
+        return canonical_json_bytes(dumped)
+    except (ValueError, TypeError, RecursionError):
+        raise RefusalError(RefusalCode.INVALID_FRAME, check="document_not_canonical_json") from None
+
+
 def document_frame(document: BaseModel) -> bytes:
-    """Build one bounded credential-free JSON frame before channel ownership changes."""
-    payload = canonical_json_bytes(document.model_dump(mode="json", exclude=_unnamed_optional_members(document)))
+    """Build one bounded credential-free JSON frame before channel ownership changes.
+
+    The whole frame is encoded before any caller writes it, so a document that
+    cannot be framed refuses with nothing sent.
+    """
+    payload = encode_canonical_document(document, exclude=_unnamed_optional_members(document))
     if not 0 < len(payload) <= MAXIMUM_FRAME_BYTES:
         raise RefusalError(RefusalCode.INVALID_FRAME)
     return encode_frame(DOCUMENT_FRAME_KIND, payload)
@@ -179,14 +201,21 @@ def write_session_inventory(channel: ByteChannel, inventory: SessionInventoryRep
     _write_bounded_reply(channel, inventory, SessionInventoryTransfer, deadline=deadline)
 
 
+def write_operation_contracts(channel: ByteChannel, reply: OperationContractsReply, *, deadline: float) -> None:
+    """Write a description set in one frame when it fits, else announced and chunked."""
+    from ..contracts.operation_access import OperationContractsTransfer
+
+    _write_bounded_reply(channel, reply, OperationContractsTransfer, deadline=deadline)
+
+
 def _write_bounded_reply(
     channel: ByteChannel,
-    reply: ProfileStatus | SessionInventoryReply,
-    transfer_type: type[ProfileStatusTransfer] | type[SessionInventoryTransfer],
+    reply: ProfileStatus | SessionInventoryReply | OperationContractsReply,
+    transfer_type: type[ProfileStatusTransfer] | type[SessionInventoryTransfer] | type[OperationContractsTransfer],
     *,
     deadline: float,
 ) -> None:
-    payload = canonical_json_bytes(reply.model_dump(mode="json"))
+    payload = encode_canonical_document(reply)
     if len(payload) <= MAXIMUM_FRAME_BYTES:
         write_document(channel, reply, deadline=deadline)
         return
@@ -277,9 +306,18 @@ def read_session_inventory(
     return _read_bounded_reply(channel, header, SessionInventoryReply, deadline=deadline)
 
 
-def _read_bounded_reply[Reply: ProfileStatus | SessionInventoryReply](
+def read_operation_contracts(
+    channel: ByteChannel, header: OperationContractsTransfer, *, deadline: float
+) -> OperationContractsReply:
+    """Release only a complete description set matching its transfer identity."""
+    from ..contracts.operation_access import OperationContractsReply
+
+    return _read_bounded_reply(channel, header, OperationContractsReply, deadline=deadline)
+
+
+def _read_bounded_reply[Reply: ProfileStatus | SessionInventoryReply | OperationContractsReply](
     channel: ByteChannel,
-    header: ProfileStatusTransfer | SessionInventoryTransfer,
+    header: ProfileStatusTransfer | SessionInventoryTransfer | OperationContractsTransfer,
     reply_type: type[Reply],
     *,
     deadline: float,

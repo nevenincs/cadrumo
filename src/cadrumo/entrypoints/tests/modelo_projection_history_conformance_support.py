@@ -8,12 +8,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ...application.bucket_event_projection import BucketEventProjection
 from ...application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
-from ...application.modelo.history import assemble_modelo_lifecycle_history
 from ...application.modelo.history_timeline_operation import (
     ModeloHistoryTimelineProjection,
     ModeloHistoryTimelineRequest,
@@ -35,6 +35,7 @@ from ...application.modelo.work_lifecycle import create_work_unit
 from ...application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from ...core.operations import OperationEffect
 from ...core.period import Period
+from ...domain.buckets.event import bucket_event_order_key
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.tests.cross_period_seeding import resolved_revision
 from ...domain.user_profile.values import UserProfileFact
@@ -82,38 +83,49 @@ def prepare_modelo_projection_history_conformance_case(
     """Seed canonical work/calculation doors; derive expected rows outside the executor."""
     bucket_id = str(profile_id)
     modelo_operation_test_support.seeded_modelo_calculation_revision(profile_id, operation=operation)
+    year = modelo_operation_test_support.MODELO_FILING_YEAR
     if definition_id in {"modelo.history", "modelo.history.timeline"}:
-        history = assemble_modelo_lifecycle_history(
-            "130",
-            filing_year=2025,
-            period="1T",
-            ports=build_modelo_history_ports(bucket_id=bucket_id, operation=operation),
+        adopt_event_history(bucket_id)
+        # The expected page is read from the whole stored history, not through the keyed page under test:
+        # every event naming modelo 130 for 2025 1T, newest first. The seed records them one write at a
+        # time in the order they occur, so the newest recorded is the newest occurred.
+        stored = build_modelo_history_ports(bucket_id=bucket_id, operation=operation).bucket_event_repository.load()
+        expected_events = tuple(
+            sorted(
+                (
+                    event
+                    for event in stored.events.values()
+                    if event.payload.get("modelo") == "130"
+                    and event.payload.get("filing_year") == str(year)
+                    and event.payload.get("period") == "1T"
+                ),
+                key=bucket_event_order_key,
+                reverse=True,
+            )
         )
-        assert len(history.events) >= 2
+        assert len(expected_events) >= 2
         if definition_id == "modelo.history.timeline":
             return ModeloProjectionHistoryConformanceCase(
-                request=ModeloHistoryTimelineRequest(profile_id=profile_id, modelo="130", year=2025, period="1T"),
+                request=ModeloHistoryTimelineRequest(profile_id=profile_id, modelo="130", year=year, period="1T"),
                 expected_projection=ModeloHistoryTimelineProjection(
                     authority_generation=operation.generation.logical_generation,
                     profile_id=profile_id,
-                    modelo=str(history.modelo),
-                    year=history.filing_year,
-                    period=history.period,
-                    count=len(history.events),
-                    events=tuple(ModeloTimelineEvent.from_event(event) for event in history.events),
+                    modelo="130",
+                    year=year,
+                    period="1T",
+                    items=tuple(ModeloTimelineEvent.from_event(event) for event in expected_events),
                 ),
                 expected_effect=OperationEffect.NONE,
                 expected_phase_codes=("modelo.history.timeline",),
             )
         return ModeloProjectionHistoryConformanceCase(
-            request=ModeloHistoryOperationRequest(profile_id=profile_id, modelo="130", year=2025, period="1T"),
+            request=ModeloHistoryOperationRequest(profile_id=profile_id, modelo="130", year=year, period="1T"),
             expected_projection=ModeloHistoryOperationProjection(
                 profile_id=profile_id,
-                modelo=str(history.modelo),
-                year=history.filing_year,
-                period=history.period,
-                count=len(history.events),
-                events=tuple(BucketEventProjection.from_event(event) for event in history.events),
+                modelo="130",
+                year=year,
+                period="1T",
+                items=tuple(BucketEventProjection.from_event(event) for event in expected_events),
             ),
             expected_effect=OperationEffect.NONE,
             expected_phase_codes=("modelo.history",),
@@ -131,7 +143,7 @@ def prepare_modelo_projection_history_conformance_case(
     )
     if definition_id == "modelo.project":
         expected = project_modelo_100_from_m130(
-            year=2025,
+            year=year,
             ccaa="madrid",
             bucket_id=bucket_id,
             ports=build_calculation_action_ports(bucket_id=bucket_id, operation=operation),
@@ -140,7 +152,7 @@ def prepare_modelo_projection_history_conformance_case(
         assert expected.quarters_filed == 1 and expected.quarters_available == ("1T",)
         return ModeloProjectionHistoryConformanceCase(
             # The region is left to the profile, whose tax residence states the one expected above.
-            request=ModeloProjectOperationRequest(profile_id=profile_id, year=2025),
+            request=ModeloProjectOperationRequest(profile_id=profile_id, year=year),
             expected_projection=ModeloProjectOperationProjection.from_service(
                 profile_id, expected, authority_generation=operation.generation.logical_generation
             ),

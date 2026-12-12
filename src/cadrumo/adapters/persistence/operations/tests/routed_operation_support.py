@@ -33,6 +33,8 @@ from cadrumo.core.operations import (
     OperationEffect,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
+
 EPHEMERAL_DEFINITION_ID = "operation.synthetic.routed-read"
 RECORDED_DEFINITION_ID = "operation.synthetic.routed-record"
 
@@ -59,6 +61,7 @@ class _Executor:
 
 def _definition(definition_id: str, *, ephemeral: bool) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=SyntheticRequest,
         result_type=SyntheticResult,

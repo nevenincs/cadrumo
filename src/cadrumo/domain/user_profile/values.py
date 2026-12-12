@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Final
 from uuid import uuid4
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator, model_validator
@@ -38,12 +38,14 @@ _SnapshotId = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z_0-9.:-]*$"),
 ]
+#: The longest fact path a profile record holds, in characters (every one ASCII).
+PROFILE_FACT_PATH_MAX_LENGTH: Final = 256
 _FieldPath = Annotated[
     str,
     StringConstraints(
         strip_whitespace=True,
         min_length=1,
-        max_length=256,
+        max_length=PROFILE_FACT_PATH_MAX_LENGTH,
         pattern=r"^[a-z][a-z0-9_]*(?:\.(?:[0-9]+|[a-z][a-z0-9_]*))+$",
     ),
 ]
@@ -545,6 +547,7 @@ def decode_user_profile_record(
 
 
 __all__ = [
+    "PROFILE_FACT_PATH_MAX_LENGTH",
     "PayloadSchemaVersion",
     "ProfileContext",
     "ProfileSetupState",

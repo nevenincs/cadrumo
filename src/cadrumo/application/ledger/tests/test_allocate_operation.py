@@ -159,6 +159,11 @@ async def test_executor_loads_and_resolves_the_current_catalogue_inside_commit(
             loads.append(current_catalogue)
             return current_catalogue
 
+        @override
+        def load_by_ids(self, transaction_ids: object) -> TransactionCatalogue:
+            assert in_commit
+            return current_catalogue
+
     transaction_repository = TransactionRepository(str(_PROFILE))
 
     def unused_ratio_loader(*, bucket_id: str, operation: PinnedAuthorityOperation) -> UsageRatioProfile:

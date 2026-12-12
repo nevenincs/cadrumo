@@ -52,7 +52,12 @@ from ..ledger.overview import LedgerOverviewScreen
 from ..ledger.review import LedgerReviewScreen
 from ..ledger.routes import ledger_screen_factory
 from ..ledger.tests.actividad_asset_fixtures import ActivityAssetActionStub, activity_asset_revision
-from ..ledger.tests.workspace_fixtures import ledger_projection, ledger_review_action, ledger_review_door
+from ..ledger.tests.workspace_fixtures import (
+    ledger_period_options,
+    ledger_projection,
+    ledger_review_action,
+    ledger_review_door,
+)
 from ..navigation import (
     TUI_DESTINATION_CATALOGUE,
     TuiDestinationAdmissionV1,
@@ -169,6 +174,7 @@ def _catalogue(
         classify_action=ActionReference(action_id=lookup_action("operator.ledger.classify").action_id),
         exclusion_submitter=door,
         activity_asset_actions=activity_asset_actions,
+        link_options_door=ledger_period_options(),
     )
     return build_destination_catalogue(admissions=admissions, factories=factories)
 

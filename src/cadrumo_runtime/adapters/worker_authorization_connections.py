@@ -84,6 +84,13 @@ class WorkerAuthorizationConnections:
         for channel in idle:
             self._discard(channel)
 
+    def open_unpooled(self, deadline: float) -> WorkerChannel:
+        """Open one verified connection its caller owns and closes; it never joins the exchanges' pool."""
+        with self._condition:
+            if self._closed:
+                raise RefusalError(RefusalCode.CONNECTION_CLOSED)
+        return self._verified_parent_channel(deadline)
+
     def _take_idle(self, deadline: float) -> WorkerChannel | None:
         """Pop the most recently used idle connection, or claim room to open one; the caller holds the lock."""
         while True:

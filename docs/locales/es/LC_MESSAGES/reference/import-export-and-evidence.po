@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:39+0100\n"
+"POT-Creation-Date: 2026-12-09 11:35+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo Localization <docs@cadrumo.example>\n"
 "Language: es\n"
@@ -562,15 +562,15 @@ msgstr ""
 #: ../../reference/import-export-and-evidence.md:137
 msgid ""
 "An export archive is a plain ZIP, written with `aeat app modelo export-"
-"archive build`; in the desktop app, use **Archivo de exportación** in the"
-" filing view. It holds two things. The first is a summary text file in "
-"your language: the modelo, the period and the state of the work in words,"
-" the taxpayer, when the archive was prepared, every box with a value, and"
-" the movements or invoices those values rest on. The second is the "
-"official filing file for the AEAT. It carries no checksum manifest, no "
-"internal identifiers and no signature. The archive is not encrypted and "
-"not signed. It is yours to keep, to open, or to send wherever you decide;"
-" Cadrumo makes no assumption about where it goes."
+"archive build`; in the desktop app, use **Export archive** in the filing "
+"view. It holds two things. The first is a summary text file in your "
+"language: the modelo, the period and the state of the work in words, the "
+"taxpayer, when the archive was prepared, every box with a value, and the "
+"movements or invoices those values rest on. The second is the official "
+"filing file for the AEAT. It carries no checksum manifest, no internal "
+"identifiers and no signature. The archive is not encrypted and not "
+"signed. It is yours to keep, to open, or to send wherever you decide; "
+"Cadrumo makes no assumption about where it goes."
 msgstr ""
 "Un archivo de exportación es un ZIP sencillo, que se escribe con `aeat "
 "app modelo export-archive build`; en la aplicación de escritorio, usa "
@@ -655,9 +655,11 @@ msgstr "Mostrar qué se presentó"
 
 #: ../../reference/import-export-and-evidence.md:174
 msgid "To keep a readable copy of a calculation, write an export archive."
-msgstr "Para conservar una copia legible de un cálculo, escribe un archivo de exportación."
+msgstr ""
+"Para conservar una copia legible de un cálculo, escribe un archivo de "
+"exportación."
 
-#: ../../reference/import-export-and-evidence.md:179
+#: ../../reference/import-export-and-evidence.md:176
 msgid ""
 "To show that a return was actually filed, you need the official AEAT "
 "receipt (justificante) or the captured filed copy. To show what facts, "
@@ -669,11 +671,11 @@ msgstr ""
 "mostrar qué hechos, normas y cálculos la produjeron, usa el archivo de "
 "exportación y tus justificantes. El archivo no sustituye al justificante."
 
-#: ../../reference/import-export-and-evidence.md:184
+#: ../../reference/import-export-and-evidence.md:181
 msgid "Important limitations"
 msgstr "Limitaciones importantes"
 
-#: ../../reference/import-export-and-evidence.md:186
+#: ../../reference/import-export-and-evidence.md:183
 msgid ""
 "Support is limited to Modelo and revision combinations backed by "
 "registered, authoritative layouts and real evidence. Consequently:"
@@ -682,7 +684,7 @@ msgstr ""
 " por disposiciones registradas y con autoridad y por pruebas reales. En "
 "consecuencia:"
 
-#: ../../reference/import-export-and-evidence.md:189
+#: ../../reference/import-export-and-evidence.md:186
 msgid ""
 "Import and export support must not be described as universal across all "
 "Modelos and periods."
@@ -690,13 +692,13 @@ msgstr ""
 "El soporte de importación y exportación no debe describirse como "
 "universal para todos los modelos y periodos."
 
-#: ../../reference/import-export-and-evidence.md:191
+#: ../../reference/import-export-and-evidence.md:188
 msgid "Filed return-PDF extraction requires an exact registered profile."
 msgstr ""
 "La extracción del PDF de una declaración presentada requiere un perfil "
 "registrado exacto."
 
-#: ../../reference/import-export-and-evidence.md:192
+#: ../../reference/import-export-and-evidence.md:189
 msgid ""
 "A local observation you supplied, local export, Google Sheet, or export "
 "archive cannot prove AEAT acceptance. A locally held AEAT receipt "
@@ -709,7 +711,7 @@ msgstr ""
 " prueba oficial. Impórtalo a través del flujo de justificantes de la "
 "AEAT."
 
-#: ../../reference/import-export-and-evidence.md:196
+#: ../../reference/import-export-and-evidence.md:193
 msgid ""
 "Supporting documents are encrypted in normal custody. An export archive "
 "is a deliberate plaintext export; where it goes afterwards is your "
@@ -719,7 +721,7 @@ msgstr ""
 " es una exportación en texto plano deliberada; adónde va después es "
 "decisión tuya."
 
-#: ../../reference/import-export-and-evidence.md:200
+#: ../../reference/import-export-and-evidence.md:196
 msgid ""
 "For storage, recovery, and external-access boundaries, see [Protect "
 "access to taxpayer data](../how-to/protect-data-access.md) and "

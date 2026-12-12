@@ -163,11 +163,21 @@ def test_the_bindings_read_names_every_source_the_casillas_command_reports(
 
     assert document["code"] == printed["code"] and document["revision"] == printed["revision"]
     assert bound <= {row["binding_id"] for row in document["rows"]}
+    # A scoped read resolves the edition serving that period, which need not be the unscoped one: compare it with
+    # the casillas of the same coordinates.
+    scoped_casillas = json.loads(
+        read_reference(
+            ReferenceQuery(ReferenceRead.CASILLAS, modelo="130", input_kind="bound", year=_YEAR, period="1T")
+        ).model_dump_json()
+    )
+    scoped_bound = {row["binding"] for row in scoped_casillas["rows"] if row["binding"]}
+    assert scoped_bound
     scoped = json.loads(
         read_reference(ReferenceQuery(ReferenceRead.BINDINGS, modelo="130", year=_YEAR, period="1T")).model_dump_json()
     )
     assert scoped["filing_year"] == _YEAR and scoped["period"] == "1T"
-    assert bound <= {row["binding_id"] for row in scoped["rows"]}
+    assert scoped["revision"] == scoped_casillas["revision"]
+    assert scoped_bound <= {row["binding_id"] for row in scoped["rows"]}
 
 
 @pytest.mark.parametrize(

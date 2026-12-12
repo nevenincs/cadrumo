@@ -42,6 +42,7 @@ from ...application.live.justificante_ports import (
     JustificanteDeclaration,
     JustificanteRegistrationPorts,
 )
+from ...application.live.snapshot_base import SnapshotLifecycleState
 from ...application.modelo.filing_chain_reconciliation import (
     AeatRegisterEntry,
     FilingReconciliationOutcome,
@@ -102,6 +103,20 @@ class _SnapshotPersistence:
 
     def list_snapshots(self) -> tuple[JustificanteCaptureSnapshot, ...]:
         return tuple(self.snapshots.values())
+
+    def page_active(
+        self, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, JustificanteCaptureSnapshot], ...]:
+        active = [
+            (route_id, snapshot)
+            for route_id, snapshot in enumerate(self.snapshots.values(), start=1)
+            if snapshot.state is SnapshotLifecycleState.ACTIVE
+            and (before_route_id is None or route_id < before_route_id)
+        ]
+        return tuple(reversed(active))[:limit]
+
+    def active_count(self) -> int:
+        return sum(snapshot.state is SnapshotLifecycleState.ACTIVE for snapshot in self.snapshots.values())
 
     def resolve(self, snapshot_id: str) -> JustificanteCaptureSnapshot:
         matches = tuple(

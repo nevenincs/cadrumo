@@ -11,6 +11,8 @@ from datetime import date
 import pytest
 
 from cadrumo.application.aggregation.renta_imputation import ActivityImputationCriterion
+from cadrumo.application.operations.error_detail import build_operation_error_detail
+from cadrumo.core.config import override_settings
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.user_profile.setup_answers import SetupAnswers
 
@@ -116,6 +118,25 @@ def test_a_blank_answer_is_a_dated_clear_and_a_missing_answer_is_nothing(registr
 def test_an_answer_without_its_ejercicio_is_refused(registry_setup_flow: WizardFlow, supplied: dict[str, str]) -> None:
     with pytest.raises(WizardMissingFlagError):
         election_changes(registry_setup_flow, supplied)
+
+
+@pytest.mark.parametrize("language", ["es", "ca", "en", "hu"])
+def test_the_undated_refusal_names_the_election_operation_and_the_year_answer_on_every_surface(
+    registry_setup_flow: WizardFlow, language: str
+) -> None:
+    # The detail is what a refused operation records for another process to show,
+    # so its words carry no command-line flag and do not fall back to a generic text.
+    with pytest.raises(WizardMissingFlagError) as refused:
+        election_changes(registry_setup_flow, {CRITERION_QUESTION_ID: "devengo"})
+    with override_settings(cadrumo_output_language=language):
+        detail = build_operation_error_detail(refused.value)
+    assert detail is not None
+    assert detail.message_key == "application.wizard.errors.imputation_year_required"
+    assert detail.refusal_words is not None
+    assert detail.refusal_words_language == language
+    assert "user-profile.imputation-election.set" in detail.refusal_words
+    assert YEAR_QUESTION_ID in detail.refusal_words
+    assert "--" not in detail.refusal_words
 
 
 def test_an_unknown_criterion_and_a_malformed_accounting_answer_are_refused(registry_setup_flow: WizardFlow) -> None:

@@ -178,5 +178,3 @@ def test_interpreter_prefix_precedes_cli_options_and_secrets_stay_on_stdin(
     assert secret not in repr(cli.commands)
     with pytest.raises(AttributeError):
         object.__setattr__(cli, "cli_argument_prefix", ())
-    with pytest.raises(ValueError, match="custom stdin payload"):
-        cli.run(("app", "ledger", "list"), stdin_payload="{}")

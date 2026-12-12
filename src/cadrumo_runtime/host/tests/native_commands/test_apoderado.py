@@ -1,8 +1,6 @@
 # serial: shares the process-global master-key-provider / active-profile state
 # that flakes under `-n auto` worker interleaving; runs in the serial (-n0) pass.
 import json
-import os
-from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -11,6 +9,7 @@ from pydantic import StringConstraints, ValidationError
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from cadrumo.application.auth.apoderado_text import ApoderadoNotes
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo_client.commands.payloads import (
     ApoderadoCheckResult,
     ApoderadoClearResult,
@@ -37,26 +36,13 @@ __all__ = ["diagnostics_native_profile"]
 _SYNTHETIC_NIF = "X0001502F"
 
 
-def _nif_descriptor(represented_nif: str) -> int:
-    """Stage the represented NIF on an inherited descriptor; profile admission already owns stdin."""
-    read_end, write_end = os.pipe()
-    try:
-        os.write(write_end, json.dumps({"represented_nif": represented_nif}).encode("utf-8"))
-    finally:
-        os.close(write_end)
-    return read_end
-
-
 def _configure(represented_nif: str, *arguments: str):
-    descriptor = _nif_descriptor(represented_nif)
-    try:
+    # The represented NIF rides an inherited descriptor because profile admission already owns stdin. A
+    # refusal before the read leaves the descriptor open; a read closes it, and the number is then not ours.
+    with handed_pipe_descriptor(json.dumps({"represented_nif": represented_nif}).encode("utf-8")) as descriptor:
         return invoke_diagnostics_cli(
             ["config", "auth", "apoderado", "configure", *arguments, "--secrets-fd", str(descriptor)]
         )
-    finally:
-        # A refusal before the read leaves the descriptor open; a read closes it.
-        with suppress(OSError):
-            os.close(descriptor)
 
 
 def test_apoderado_status_refuses_when_runtime_is_unavailable(tmp_path: Path) -> None:

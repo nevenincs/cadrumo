@@ -62,12 +62,12 @@ def test_scope_enters_after_fresh_store_validation_and_retains_both_reopens_on_r
             result = {"transaction_id": "sale" if "INCOMING" in args else "purchase"}
         elif args[:4] == ("app", "ledger", "invoice", "add"):
             result = {"invoice_id": "issued" if "issued" in args else "received"}
-        elif args == ("app", "ledger", "list"):
-            result = {"rows": [{"transaction_id": "sale"}, {"transaction_id": "purchase"}]}
-        elif args == ("app", "ledger", "invoice", "list"):
-            result = {"rows": [{"invoice_id": "issued"}, {"invoice_id": "received"}]}
-        elif args == ("app", "ledger", "evidence", "list"):
-            result = {"rows": [{"evidence_id": "evidence"}]}
+        elif args == ("app", "ledger", "list", "--all"):
+            result = {"items": [{"transaction_id": "sale"}, {"transaction_id": "purchase"}]}
+        elif args == ("app", "ledger", "invoice", "list", "--all"):
+            result = {"items": [{"invoice_id": "issued"}, {"invoice_id": "received"}]}
+        elif args == ("app", "ledger", "evidence", "list", "--all"):
+            result = {"items": [{"evidence_id": "evidence"}]}
         elif args[:4] == ("app", "modelo", "work", "create"):
             result = {"work_unit_id": "work"}
         elif args[:4] == ("app", "modelo", "work", "calculate"):
@@ -98,7 +98,7 @@ def test_scope_enters_after_fresh_store_validation_and_retains_both_reopens_on_r
         )
     assert (scope.entered, scope.exited, scope.active) == (1, 1, False)
     assert scope.exit_error is refusal.value
-    assert ("app", "ledger", "list") in stages
+    assert ("app", "ledger", "list", "--all") in stages
     assert stages[-1] == ("app", "modelo", "work", "verify", "revision")
     assert not any(args[:3] == ("app", "modelo", "export") for args in stages)
 

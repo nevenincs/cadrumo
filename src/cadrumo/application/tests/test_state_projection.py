@@ -16,7 +16,11 @@ from cadrumo.application.state_projection import (
     resolve_modelo_readiness_registry,
 )
 from cadrumo.application.state_projection_models import ModeloReadinessRequest, ModeloRegistryRefusalCause
-from cadrumo.application.state_projection_ports import StateProjectionProfileRead, StateProjectionReadPorts
+from cadrumo.application.state_projection_ports import (
+    StateProjectionProfileRead,
+    StateProjectionReadPorts,
+    StateProjectionWorkspaceRead,
+)
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import override_settings
@@ -25,7 +29,13 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
-from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition, projected_exercise
+from cadrumo.domain.calculations.registry.tests.authored_editions import (
+    filing_year_envelope,
+    newest_authored_edition,
+    projected_exercise,
+)
+from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
+from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 
 from .workbench_generation_support import PROFILE_ID, profile_record
 
@@ -50,6 +60,32 @@ class _DifferentRevisionAuthority:
 
     def snapshot(self, *args: object, **kwargs: object) -> SimpleNamespace:
         return SimpleNamespace(revision=SimpleNamespace(id="actual"))
+
+
+class _HeldProfile:
+    def __init__(self, profile: StateProjectionProfileRead) -> None:
+        self._profile = profile
+
+    def read_profile(self, *, profile_id: str) -> StateProjectionProfileRead | None:
+        return self._profile
+
+
+class _UnreadWorkspace:
+    def read_workspace(self, *, bucket_id: str) -> StateProjectionWorkspaceRead:
+        raise AssertionError("readiness reads no workspace counters")
+
+
+class _UnreadInvoices:
+    def load(self) -> InvoiceCatalogue:
+        raise AssertionError("the replaced ledger preflight reads no invoice")
+
+
+def _unread_invoices_for(*, bucket_id: str) -> _UnreadInvoices:
+    return _UnreadInvoices()
+
+
+def _unread_usage_ratios(*, bucket_id: str, operation: PinnedAuthorityOperation) -> UsageRatioProfile:
+    raise AssertionError("the replaced ledger preflight reads no usage ratio")
 
 
 def test_registry_readiness_refusals_have_no_authored_describe_command() -> None:
@@ -160,16 +196,14 @@ def test_readiness_of_the_newest_authored_year_resolves_unchanged(operation: Pin
 def test_modelo_130_readiness_reports_only_carries_with_source_periods(
     operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch, quarter: str
 ) -> None:
-    period = Period.from_year_and_code(2026, quarter)
+    period = Period.from_year_and_code(filing_year_envelope().horizon, quarter)
     revision = operation.reading_snapshot("130", filing_year=period.filing_year, period=quarter).revision
     profile = StateProjectionProfileRead(PROFILE_ID, profile_record(operation))
-    ports = cast(
-        StateProjectionReadPorts,
-        SimpleNamespace(
-            profile=SimpleNamespace(read_profile=lambda *, profile_id: profile),
-            usage_ratio_profile_loader=None,
-            invoice_reader_for=lambda *, bucket_id: None,
-        ),
+    ports = StateProjectionReadPorts(
+        workspace=_UnreadWorkspace(),
+        profile=_HeldProfile(profile),
+        usage_ratio_profile_loader=_unread_usage_ratios,
+        invoice_reader_for=_unread_invoices_for,
     )
     preflight = LedgerPreflightReport(bucket_id=PROFILE_ID, period=period, checked_transaction_count=0)
     monkeypatch.setattr(state_projection, "preflight_ledger_tax_readiness", lambda **kwargs: preflight)

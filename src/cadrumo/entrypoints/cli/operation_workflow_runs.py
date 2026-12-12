@@ -35,10 +35,10 @@ class WorkflowRunReadCompletion:
 
 @dataclass(frozen=True, slots=True)
 class WorkflowRunsReadCompletion:
-    """Keep an exact inventory receipt beside its correlated run snapshots."""
+    """Keep an exact inventory receipt beside its correlated page of run snapshots."""
 
     completion: RegisteredOperationCompletion[WorkflowRunListProjection]
-    runs: tuple[WorkflowRunSnapshot, ...]
+    projection: WorkflowRunListProjection
 
 
 def read_workflow_run(ctx: typer.Context, *, run_id: str) -> WorkflowRunReadCompletion:
@@ -67,12 +67,16 @@ def read_workflow_run(ctx: typer.Context, *, run_id: str) -> WorkflowRunReadComp
     return WorkflowRunReadCompletion(completion=completed, run=projection.run)
 
 
-def read_workflow_runs(ctx: typer.Context) -> WorkflowRunsReadCompletion:
-    """Capture the complete history only with all-period profile authority."""
+def read_workflow_runs(
+    ctx: typer.Context, *, limit: int | None = None, cursor: str | None = None
+) -> WorkflowRunsReadCompletion:
+    """Capture one page of the history only with all-period profile authority."""
     client = require_profile_client(ctx, expected_profile_id=UUID(require_active_bucket_id()))
     completed = run_registered_operation(
         client,
-        WorkflowRunListRequest(profile_id=client.profile_id),
+        WorkflowRunListRequest(
+            profile_id=client.profile_id, cursor=cursor, **({} if limit is None else {"limit": limit})
+        ),
         definition_id=WORKFLOW_RUN_LIST_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(client.profile_id)),
         result_type=WorkflowRunListProjection,
@@ -83,9 +87,10 @@ def read_workflow_runs(ctx: typer.Context) -> WorkflowRunsReadCompletion:
     projection = completed.projection
     if (
         projection.profile_id != client.profile_id
+        or (limit is not None and len(projection.items) > limit)
         or completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.refusal_code is not None
         or completed.effect is not OperationEffect.NONE
     ):
         raise invalid_completion_error(completed)
-    return WorkflowRunsReadCompletion(completion=completed, runs=projection.runs)
+    return WorkflowRunsReadCompletion(completion=completed, projection=projection)

@@ -37,6 +37,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPAB
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -539,6 +540,7 @@ def build_google_sheets_export_operation_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID,
         request_type=GoogleSheetsExportOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

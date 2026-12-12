@@ -1112,7 +1112,6 @@ def test_work_calculate_rejects_decimal_override_for_text_casilla(seed_profile: 
     assert "text" in result.output
 
 
-@pytest.mark.windows_only
 def test_work_calculate_value_free_published_iban_refusal(tmp_path: Path) -> None:
     """The published M100 IBAN input refusal keeps its typed identity but withholds the value."""
 

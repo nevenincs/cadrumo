@@ -91,7 +91,7 @@ def test_native_imported_value_date_correction_keeps_statement_provenance_and_de
         edit_event_id = tracking["edit_lineage"][-1]["bucket_event_id"]
         history = _ledger(profile, "history", original_id)
         assert history["transaction_id"] == corrected_id
-        assert {event["event_id"] for event in history["events"]} >= {imported["bucket_event_ids"][0], edit_event_id}
+        assert {event["event_id"] for event in history["items"]} >= {imported["bucket_event_ids"][0], edit_event_id}
 
         replayed = _ledger(profile, *import_args)
         assert (replayed["imported"], replayed["skipped"], replayed["bucket_event_ids"]) == (0, 1, [])

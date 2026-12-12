@@ -14,7 +14,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "dry_run\ttrue\nwould_quarantine\t0\nwould_retain\t2\n"
+      "text": "dry_run\ttrue\nwould_quarantine\t0\nwould_retain\t4\n"
     },
     {
       "argv": [
@@ -41,12 +41,12 @@
             },
             {
               "namespace": "cadrumo.domain.buckets.event_history",
-              "readable": 1,
+              "readable": 3,
               "unreadable": 0
             }
           ],
           "quarantined": null,
-          "readable_total": 2,
+          "readable_total": 4,
           "reason": null,
           "retained": null,
           "unreadable_total": 0

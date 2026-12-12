@@ -309,9 +309,9 @@ def test_a_rust_flag_change_moves_every_component(build: Path, checkout: Path) -
 def test_a_file_the_last_build_read_counts_even_when_undeclared(build: Path, checkout: Path) -> None:
     shared = checkout / "native/shared/strings.txt"
     _write(shared, "first\n")
-    record = build / "cargo/native/x86_64-pc-windows-msvc/debug/cadrumo-manager.d"
+    record = build / "cargo/native/components/x86_64-pc-windows-msvc/debug/cadrumo-manager.d"
     listed = " ".join(str(path).replace(" ", "\\ ") for path in (checkout / "native/manager/src/lib.rs", shared))
-    _write(record, f"{build / 'cargo/native/out.exe'}: {listed}\n")
+    _write(record, f"{build / 'cargo/native/components/out.exe'}: {listed}\n")
     assert uncovered_inputs("manager", build, root=checkout) == ["native/shared/strings.txt"]
     before = _all(build, checkout)
     _write(shared, "second\n")
@@ -365,7 +365,7 @@ def test_a_real_cargo_build_reports_an_undeclared_source_it_compiled(
     result = run_command(
         [cargo, "build", "--offline", "--target", triple, "--manifest-path", str(crate / "Cargo.toml")],
         cwd=tmp_path,
-        environment=dict(os.environ, CARGO_TARGET_DIR=str(build / "cargo/native")),
+        environment=dict(os.environ, CARGO_TARGET_DIR=str(build / "cargo/native/components")),
     )
     assert result.returncode == 0, result.stderr
     assert uncovered_inputs("manager", build, root=checkout) == ["native/shared/text.txt"]

@@ -1,10 +1,11 @@
 use super::failure::{Failure, Outcome};
 use super::protocol::{
-    CANCELLATION_REFUSALS, Contract, ERROR_DETAIL_SCHEMA, Observed, PROJECTION_DOCUMENT_MAX_BYTES,
-    PROJECTION_PAGE_BYTES, PROJECTION_PAGE_MAX_ENCODED, Projection, Review, SECRET_IDENTITY_KEYS,
-    SECRET_REQUIREMENT_KEYS, SUBJECT_REF_MAX_CHARS, closed, content_hash, contract, count,
-    definition_id, dotted, envelope, flag, hex64, members, nullable_utc, observed, one_of,
-    refusal_code, request_hex64, schema_identity, succeeded, text, version_one,
+    CANCELLATION_REFUSALS, Contract, ENVELOPE, ERROR_DETAIL_SCHEMA, Observed,
+    PROJECTION_DOCUMENT_MAX_BYTES, PROJECTION_PAGE_BYTES, PROJECTION_PAGE_MAX_ENCODED, Projection,
+    Review, SECRET_IDENTITY_KEYS, SECRET_REQUIREMENT_KEYS, SUBJECT_REF_MAX_CHARS, closed,
+    content_hash, contract, count, definition_id, dotted, envelope, flag, hex64, members,
+    nullable_utc, observed, one_of, refusal_code, request_hex64, schema_identity, succeeded, text,
+    version_one,
 };
 use super::sensitive::sent_then_wiped;
 use super::transport::{Held, remaining};
@@ -233,12 +234,20 @@ pub(super) struct Projected {
     pub(super) document: Map<String, Value>,
 }
 
+/// An `operation_projected` reply. On the person's desktop connection a
+/// settled act's result also names `secret_byte_count`, the length of the one
+/// secret frame the connection already read after it.
 pub(super) fn projected(reply: &Map<String, Value>) -> Outcome<Projected> {
-    envelope(
-        reply,
-        "operation_projected",
-        &["operation_id", "projection_kind", "document"],
-    )?;
+    let required = ["operation_id", "projection_kind", "document"];
+    let allowed: Vec<&str> = ENVELOPE
+        .iter()
+        .chain(&required)
+        .chain(&["secret_byte_count"])
+        .copied()
+        .collect();
+    if text(reply, "kind") != Some("operation_projected") || !closed(reply, &allowed, &required) {
+        return Err(Failure::frame());
+    }
     Ok(Projected {
         operation_id: hex64(reply, "operation_id")?.to_owned(),
         projection_kind: one_of(reply, "projection_kind", &["result", "review"])?.to_owned(),

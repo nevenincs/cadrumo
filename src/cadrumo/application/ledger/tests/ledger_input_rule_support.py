@@ -100,6 +100,9 @@ def executor_ports(authority: PinnedAuthorityOperation, current: Transaction) ->
         def load(self) -> TransactionCatalogue:
             return catalogue
 
+        def load_by_ids(self, _transaction_ids: object) -> TransactionCatalogue:
+            return catalogue
+
     return SimpleNamespace(
         operation=authority,
         transaction_repository=TransactionRepository(),

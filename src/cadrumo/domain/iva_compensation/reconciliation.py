@@ -17,18 +17,18 @@ regulatory invariant relating ``selected_authority`` to
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Final, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ...core.errors.hierarchy import pydantic_validation_boundary
+from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
 from ...core.filing_year import FilingYear
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
-from ...core.time.clock import now
+from ...core.time.clock import MADRID_TZ, now
 from ...core.time.utc import UtcInstant
 from ..calculations.registry.form_codes import form_for_role
 from ..calculations.registry.schema_references import RegistrySnapshotRef
@@ -1000,7 +1000,11 @@ def is_wallet_stale(
     decided_at: datetime,
     max_wallet_age_days: int,
 ) -> bool:
-    """Apply the wallet capture age limit consistently during capture and replay."""
+    """Apply the wallet capture age limit consistently during capture and replay.
+
+    The age is counted in Madrid business days, the date a served form is keyed
+    by, so every instant of one Spanish day gives the same answer.
+    """
     if captured_at is None:
         return False
     if max_wallet_age_days < 0:
@@ -1008,7 +1012,15 @@ def is_wallet_stale(
             translated_message="errors.refused.refused_iva_wallet_reconciliation_invariant",
             context={"max_wallet_age_days": str(max_wallet_age_days), "non_negative": False},
         )
-    return decided_at - captured_at > timedelta(days=max_wallet_age_days)
+    age = _madrid_business_date(decided_at) - _madrid_business_date(captured_at)
+    return age.days > max_wallet_age_days
+
+
+def _madrid_business_date(instant: datetime) -> date:
+    """The Spanish civil date of an aware instant; a naive one names no instant and is refused."""
+    if instant.tzinfo is None:
+        raise CoreValidationError("datetime must be timezone-aware")
+    return instant.astimezone(MADRID_TZ).date()
 
 
 __all__ = [

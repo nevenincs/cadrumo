@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from ....core.modelo import Modelo
 from ....core.period import Period
 from ....domain.calculations.registry.schema_base import CasillaDataType
-from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_covering
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ....domain.modelos.codes import ModeloCode
 from ...operations.schema_identity import OperationSchemaIdentityV1
 from ..edit_contract import ModeloEditCompatibilityTupleV1, ModeloEditMutationFamily, ModeloEditMutationResultReceiptV1
@@ -54,7 +54,7 @@ _BASELINE_ID = "d" * 64
 _RECEIPT_ID = "e" * 64
 _BUCKET_EVENT_ID = "f" * 64
 _OPERATION_ID = "0" * 64
-_REVISION_ID = str(revision_covering("130", _YEAR).id)
+_REVISION_ID = str(revision_serving_period("130", _YEAR, "1T").id)
 
 
 def _schema_identity() -> OperationSchemaIdentityV1:

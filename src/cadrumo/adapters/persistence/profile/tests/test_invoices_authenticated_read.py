@@ -31,7 +31,7 @@ from ...storage.tests.secure_sql import (
     isolated_runtime_profile,
     mutate_encrypted_secure_object_json,
 )
-from ..invoices import InvoiceCatalogueRepository
+from ..invoices import InvoiceCatalogueRepository, invoice_object_key
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -45,7 +45,7 @@ def _catalogue(payloads: list[dict[str, object]], *, bucket_id: str | None = Non
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
 
 
-def _mutate_stored(profile: TestRuntimeProfile, mutate: Callable[[dict[str, Any]], None]) -> None:
+def _mutate_stored(profile: TestRuntimeProfile, invoice_id: str, mutate: Callable[[dict[str, Any]], None]) -> None:
     from sqlalchemy import select
 
     from ...storage.sql.tables import secure_objects_table
@@ -53,7 +53,8 @@ def _mutate_stored(profile: TestRuntimeProfile, mutate: Callable[[dict[str, Any]
     mutate_encrypted_secure_object_json(
         profile.repository._engine,
         row_statement=select(secure_objects_table).where(
-            secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace
+            secure_objects_table.c.namespace == INVOICE_CATALOGUE_NAMESPACE.namespace,
+            secure_objects_table.c.object_key == invoice_object_key(invoice_id),
         ),
         mutate=mutate,
     )
@@ -105,9 +106,9 @@ def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
         (invoice_id,) = original.invoices
 
         def renumber(envelope: dict[str, Any]) -> None:
-            envelope["payload"]["invoices"][invoice_id]["invoice_number"] = "PASS-9999"
+            envelope["payload"]["invoice_number"] = "PASS-9999"
 
-        _mutate_stored(profile, renumber)
+        _mutate_stored(profile, invoice_id, renumber)
 
         assert repo.load_authenticated().require(invoice_id).invoice_number == "PASS-9999"
         with pytest.raises(ValidationError, match=_DERIVED_ID_REFUSAL):
@@ -132,9 +133,9 @@ def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_ret
         stale_id, fine_id = catalogue.invoices
 
         def move_out_of_window(envelope: dict[str, Any]) -> None:
-            envelope["payload"]["invoices"][stale_id]["issued_at"] = "2025-02-03"
+            envelope["payload"]["issued_at"] = "2025-02-03"
 
-        _mutate_stored(profile, move_out_of_window)
+        _mutate_stored(profile, stale_id, move_out_of_window)
         trusted = repo.load_authenticated()
 
         assert trusted.require(fine_id).invoice_id == fine_id
@@ -157,9 +158,9 @@ def test_an_inner_schema_stamp_other_than_current_is_refused_before_anything_is_
 
         def restamp_and_renumber(envelope: dict[str, Any]) -> None:
             envelope["schema_version"] = INVOICE_CATALOGUE_NAMESPACE.schema_version + 1
-            envelope["payload"]["invoices"][invoice_id]["invoice_number"] = "PASS-9999"
+            envelope["payload"]["invoice_number"] = "PASS-9999"
 
-        _mutate_stored(profile, restamp_and_renumber)
+        _mutate_stored(profile, invoice_id, restamp_and_renumber)
 
         with pytest.raises(EnvelopeVersionError):
             repo.load_authenticated()
@@ -185,9 +186,9 @@ def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
         _first, second = catalogue.invoices
 
         def attribute_elsewhere(envelope: dict[str, Any]) -> None:
-            envelope["payload"]["invoices"][second]["bucket_id"] = "00000000-0000-4000-8000-0000000000ff"
+            envelope["payload"]["bucket_id"] = "00000000-0000-4000-8000-0000000000ff"
 
-        _mutate_stored(profile, attribute_elsewhere)
+        _mutate_stored(profile, second, attribute_elsewhere)
 
         with pytest.raises(InvoicePersistenceError, match="carries invoices attributed to"):
             repo.load_authenticated()
@@ -195,7 +196,7 @@ def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
 
 _ENTRY_POINT: Final = "decode_authenticated_invoice_catalogue"
 _REPOSITORY_MODULE: Final = "src/cadrumo/adapters/persistence/profile/invoices.py"
-_REPOSITORY_METHOD: Final = "load_authenticated"
+_REPOSITORY_METHOD: Final = "_authenticated"
 
 
 def _entry_point_references(source: str) -> list[str]:
@@ -231,7 +232,7 @@ def test_the_reference_scan_sees_aliased_and_attribute_references() -> None:
 
 
 def test_only_the_repository_authenticated_read_reaches_the_trusted_entry_point() -> None:
-    """No production module but the repository names the entry point, and only inside ``load_authenticated``."""
+    """No production module but the repository names the entry point, and only where its authenticated reads decode."""
     callers: dict[str, list[str]] = {}
     for path in production_python_files():
         references = _entry_point_references(path.read_text(encoding="utf-8"))

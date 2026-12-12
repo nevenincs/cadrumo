@@ -682,6 +682,8 @@ def filer_distance_sale_place(
 
     ``None`` whenever a fact the answer needs is unstated, which the assembly
     then reports as a missing input naming the facts.
+
+    The facts are read from ``record``, the filer's :class:`UserProfileRecord`.
     """
     if on is None:
         return None

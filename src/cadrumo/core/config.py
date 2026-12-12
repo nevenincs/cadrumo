@@ -953,6 +953,17 @@ def constructed_settings(
         _settings_pointer_observation.reset(token)
 
 
+@lru_cache(maxsize=8)
+def settings_for_profile_at_root(root: Path, bucket_id: str) -> Settings:
+    """Build the settings that route to ``bucket_id`` beneath ``root`` and hold them.
+
+    A caller that names both the storage root and the profile needs no pointer,
+    so these are held on the two alone. Every read of a profile's own record
+    asks for them, and building them anew each time cost more than the read.
+    """
+    return Settings(cadrumo_storage_root=root, cadrumo_active_profile=bucket_id)
+
+
 def reset_settings_cache() -> None:
     """Drop every held settings instance so the next load rebuilds.
 
@@ -962,6 +973,7 @@ def reset_settings_cache() -> None:
     does not disturb the cache at all.
     """
     constructed_settings.cache_clear()
+    settings_for_profile_at_root.cache_clear()
 
 
 def load_settings() -> Settings:
@@ -1004,16 +1016,55 @@ def configured_authority_root() -> Path | None:
 def override_settings(**overrides: object) -> Generator[Settings]:
     """Override one or more :class:`Settings` fields for the with-block.
 
-    Overrides are validated through normal model construction so derived route,
-    token, log, and storage-substrate paths stay coherent. The helper preserves
-    ``model_fields_set`` to keep the distinction between explicit operator
-    settings and computed defaults visible to route classification.
+    Overrides use normal model validation to keep derived paths coherent.
+    A lone, already typed output language can reuse the validated settings
+    because language neither derives paths nor changes other fields.
 
     Every storage member resolves beneath ``cadrumo_storage_root``, so
     overriding the root moves them all; the database URL is the one derived
     field that must be re-derived under the new root.
     """
-    current = load_settings()
+    new_settings = _settings_with_overrides(load_settings(), overrides)
+    # The output-language cache keys an override block by ``id(override)``; a
+    # GC'd block's Settings address can be reused by the next block, so the
+    # cache must be invalidated at both boundaries or a stale language leaks
+    # across blocks. The one exception is a block opened by the language
+    # resolution itself, which the invalidator recognises and skips -- see
+    # ``clear_output_language_cache_for_settings_override``. Lazy import:
+    # ``i18n._render`` imports this module.
+    from .i18n.render import clear_output_language_cache_for_settings_override
+
+    token = settings_override.set(new_settings)
+    fields_token = settings_override_fields.set(settings_override_fields.get() | overrides.keys())
+    clear_output_language_cache_for_settings_override()
+    try:
+        yield new_settings
+    finally:
+        settings_override_fields.reset(fields_token)
+        settings_override.reset(token)
+        clear_output_language_cache_for_settings_override()
+
+
+def _holds_value(current: Settings, field: str, value: object) -> bool:
+    """Whether ``current`` already holds exactly ``value``, of the same type, in ``field``."""
+    if field not in type(current).model_fields:
+        return False
+    held: object = getattr(current, field)
+    return type(held) is type(value) and bool(held == value)
+
+
+def _settings_with_overrides(current: Settings, overrides: dict[str, object]) -> Settings:
+    language = overrides.get("cadrumo_output_language")
+    if len(overrides) == 1 and isinstance(language, OutputLanguage):
+        return current.model_copy(update={"cadrumo_output_language": language})
+
+    if all(_holds_value(current, field, value) for field, value in overrides.items()):
+        # An override that restates what already holds changes no value and derives nothing anew,
+        # so there is nothing to validate: only the fields it names become explicitly set.
+        restated = current.model_copy()
+        object.__setattr__(restated, "__pydantic_fields_set__", current.model_fields_set | overrides.keys())
+        return restated
+
     # ``model_copy(update=)`` skips validators in Pydantic v2; route the
     # merged dict through ``model_validate`` so a malformed override
     # fails fast at entry, before the ContextVar is set.
@@ -1034,21 +1085,4 @@ def override_settings(**overrides: object) -> Generator[Settings]:
     # explicitly set plus the override keys themselves.
     explicit_fields = current.model_fields_set | set(overrides.keys())
     object.__setattr__(new_settings, "__pydantic_fields_set__", explicit_fields)
-    # The output-language cache keys an override block by ``id(override)``; a
-    # GC'd block's Settings address can be reused by the next block, so the
-    # cache must be invalidated at both boundaries or a stale language leaks
-    # across blocks. The one exception is a block opened by the language
-    # resolution itself, which the invalidator recognises and skips -- see
-    # ``clear_output_language_cache_for_settings_override``. Lazy import:
-    # ``i18n._render`` imports this module.
-    from .i18n.render import clear_output_language_cache_for_settings_override
-
-    token = settings_override.set(new_settings)
-    fields_token = settings_override_fields.set(settings_override_fields.get() | overrides.keys())
-    clear_output_language_cache_for_settings_override()
-    try:
-        yield new_settings
-    finally:
-        settings_override_fields.reset(fields_token)
-        settings_override.reset(token)
-        clear_output_language_cache_for_settings_override()
+    return new_settings

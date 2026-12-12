@@ -83,24 +83,36 @@ class OperationSecureReferenceRepository:
         payload = serialize_operation_operand(operand)
         reference = sha256_hex(payload)
         objects = self._repository()
+        if self._holds(objects, reference):
+            return reference
+        try:
+            objects.save(
+                namespace=self._namespace.namespace,
+                object_key=reference,
+                classification=self._namespace.sensitivity,
+                schema_version=self._namespace.schema_version,
+                written_at=written_at,
+                payload=payload,
+            )
+        except RepositoryError:
+            # Two submissions of the same content store the same operand: the
+            # one that lost the insert finds the other's row and uses it.
+            if not self._holds(objects, reference):
+                raise
+        return reference
+
+    def _holds(self, objects: SecureObjectRepository, reference: ContentDigest) -> bool:
+        """Whether the operand is stored under ``reference``, with the content that digest names."""
         existing = objects.load(
             self._namespace.namespace,
             reference,
             expected_class=self._namespace.sensitivity,
             max_supported_version=self._namespace.schema_version,
         )
-        if existing is not None:
-            self._require_matching_digest(reference, existing.payload)
-            return reference
-        objects.save(
-            namespace=self._namespace.namespace,
-            object_key=reference,
-            classification=self._namespace.sensitivity,
-            schema_version=self._namespace.schema_version,
-            written_at=written_at,
-            payload=payload,
-        )
-        return reference
+        if existing is None:
+            return False
+        self._require_matching_digest(reference, existing.payload)
+        return True
 
     async def resolve[OperandT: BaseModel](
         self,

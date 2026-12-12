@@ -406,10 +406,15 @@ REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
         "PDFs",
         # The ledger's action that takes a row's mark off again:
         "Unmark",
+        # Sentence-initial form of the reviewed unlink, in ledger refusals
+        # and the operation that takes a link off again:
+        "Unlink",
+        "unlinks",
         # AEAT's own names for the declaration kinds:
         "Complementaria",
         "Rectificativa",
         "Sustitutiva",
+        "sustitutiva",
         # LIS art. 12.3 names these entities in Spanish:
         "sociedades",
         "laborales",
@@ -456,9 +461,20 @@ REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
         "comunidad",
         "período",
         "SICAVs",
+        # The self-employed taxpayer (trabajador autónomo) is named by its
+        # Spanish term in the English invoice and movement descriptions:
+        # https://www.boe.es/buscar/act.php?id=BOE-A-2007-13409
+        "autónomo",
         # English legal, business and technical forms in the same catalogue.
         "usufruct",
         "Usufruct",
+        # https://www.merriam-webster.com/dictionary/usufructuary
+        # https://dictionary.cambridge.org/dictionary/english/telecom
+        # https://www.merriam-webster.com/dictionary/automation
+        "Usufructuary",
+        "telecom",
+        "automations",
+        "Automations",
         "investee",
         "mutuals",
         "Computable",

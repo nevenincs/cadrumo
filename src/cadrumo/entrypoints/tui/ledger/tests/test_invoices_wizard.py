@@ -100,7 +100,7 @@ async def test_the_wizard_moves_step_by_step_and_records_exactly_the_reviewed_re
         await _press(pilot, screen, "ledger-invoices-wizard-confirm")
         assert screen.flow_state is LedgerFlowState.SUCCEEDED
         assert _text(screen, "#ledger-flow-status") == tr(
-            "tui.ledger.invoices.wizard.recorded", number="W-0001", total="121,00 €"
+            "tui.ledger.invoices.wizard.recorded", number="W-0001", total="121,00\u00a0€"
         )
     assert door.requests == [
         InvoiceWizardRequest(

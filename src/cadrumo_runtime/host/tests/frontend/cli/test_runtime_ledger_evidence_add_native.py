@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 import os
-import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from hashlib import sha256
 from pathlib import Path
 
 import pytest
-from click.testing import Result
+from click.testing import CliRunner, Result
 
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.master_key.active_session import (
@@ -21,6 +21,7 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.core.redaction.rules import redact_structured_for_cli_output
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.cli_envelope import unwrap_cli_result
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes, text_pdf_bytes
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import (
     RuntimeFailureObservation,
@@ -28,14 +29,12 @@ from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture impo
 )
 
 from ...native_profile_facts import native_general_iva_facts
-from .cli_runner import invoke_cached_cli
+from .cli_runner import cadrumo_click_command, structured_result_channel
 from .profile_cli_support import invoke_native_profile
 
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
     pytest.mark.usefixtures("authority_operation"),
 ]
 
@@ -90,28 +89,29 @@ def test_native_exact_profile_evidence_add_replay_and_readback(
             if not streamed:
                 return invoke_native_profile(profile, *command)
             close_active_bucket_session()
-            reader, writer = os.pipe()
-            try:
-                os.write(writer, json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8"))
-                os.close(writer)
-                return invoke_cached_cli(
-                    (
-                        "--language",
-                        "en",
-                        "--format",
-                        "json",
-                        "--profile",
-                        label,
-                        "--profile-secrets-fd",
-                        str(reader),
-                        *command,
-                    ),
-                    input=invoice_bytes,
+            # The gate compares the two channels by descriptor, so the document travels on a pipe too: the
+            # runner's in-memory stdin has none. It exceeds one pipe buffer, so it is written while being read.
+            input_reader, input_writer = os.pipe()
+
+            def write_invoice() -> None:
+                with suppress(BrokenPipeError), os.fdopen(input_writer, "wb") as stream:
+                    stream.write(invoice_bytes)
+
+            credential = json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8")
+            with (
+                handed_pipe_descriptor(credential) as reader,
+                ThreadPoolExecutor(max_workers=1) as pool,
+                os.fdopen(input_reader, "rb") as source,
+            ):
+                written = pool.submit(write_invoice)
+                args = ("--language", "en", "--format", "json", "--profile", label, "--profile-secrets-fd", str(reader))
+                arguments = (*args, *command)
+                result = structured_result_channel(
+                    CliRunner().invoke(cadrumo_click_command(), arguments, input=source), arguments
                 )
-            finally:
-                for descriptor in (reader, writer):
-                    with suppress(OSError):
-                        os.close(descriptor)
+                source.close()
+                written.result(timeout=5)
+            return result
 
         first = invoke_add()
         assert first.exit_code == 0, (first.output, failures)

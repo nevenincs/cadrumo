@@ -246,7 +246,7 @@ def _listing(count: int) -> dict[str, Any]:
         )
         for index in range(count)
     ]
-    return _success("ledger.list", LedgerListResult(bucket_id="synthetic-bucket", rows=rows, total=count, shown=count))
+    return _success("ledger.list", LedgerListResult(bucket_id="synthetic-bucket", items=rows, total=count))
 
 
 @dataclass(frozen=True)
@@ -1235,7 +1235,7 @@ def test_an_unknown_lane_or_an_unreadable_catalogue_is_a_named_refusal(
     settings_service: tuple[LocalModelListService, Any],
 ) -> None:
     _models, exchange = settings_service
-    with pytest.raises(SetupStepRefusedError, match="local_model_add refused: unknown"):
+    with pytest.raises(SetupStepRefusedError, match="local_model_add refused: lane_not_served"):
         apply_window_settings(exchange, lane="no_such_lane", model=KEYLESS_TEXT_MODEL, placement=LocalPlacement.AUTO)
 
     models = LocalModelListService(
@@ -2036,7 +2036,7 @@ class _RecordedJobs:
             )
             for movement, description in zip(self.movements, self.descriptions, strict=True)
         ]
-        listed = LedgerListResult(bucket_id="synthetic-bucket", rows=rows, total=len(rows), shown=len(rows))
+        listed = LedgerListResult(bucket_id="synthetic-bucket", items=rows, total=len(rows))
         return _success("ledger.list", listed)
 
     def log_run(self) -> None:
@@ -2064,6 +2064,7 @@ class _RecordedJobs:
         dispatches = [
             ConsentedDispatchPayload(
                 evidence_content_address=f"sha256:{index:064x}",
+                reference_kind="attachment",
                 provider="deepseek",
                 model="deepseek-flash",
                 surface="ledger.classify.job.run",
@@ -2073,9 +2074,9 @@ class _RecordedJobs:
         ]
         listed = EvidenceConsentListResult(
             bucket_id="synthetic-bucket",
+            part="dispatches",
             transmitted_bytes_are_unrecallable=True,
-            consented_dispatches=dispatches,
-            cloud_derived_artefacts=[],
+            items=dispatches,
         )
         return _success("ledger.evidence.consent.list", listed)
 

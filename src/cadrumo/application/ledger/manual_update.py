@@ -57,14 +57,13 @@ from .actions_common import (
     optional_patched,
     primary_lineage_event_id,
     raise_finalized_modelo_blocked,
-    replace_transaction,
+    replace_transaction_and_events,
     require_actor,
     require_source_command,
     require_transaction,
     required_patched,
     resolve_bucket_event_repository,
     resolve_transaction_repository,
-    save_transaction_catalogue_and_events,
     transaction_modelo_source_ids,
     verify_evidence_references,
     verify_usage_ratio_reference,
@@ -115,7 +114,7 @@ def attach_manual_transaction_evidence(
     trimmed_actor = require_actor(actor, operation="ledger evidence attachment")
     trimmed_source_command = require_source_command(source_command, operation="ledger evidence attachment")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load()
+    catalogue = repository.load_by_ids((transaction_id,))
     current = require_transaction(catalogue, transaction_id)
     normalized_purchase_evidence_id = (purchase_invoice_evidence_id or "").strip() or None
     normalized_attachment_ids = normalise_attachment_patch_ids(attachment_ids)
@@ -193,7 +192,7 @@ def detach_manual_transaction_attachments(
     trimmed_actor = require_actor(actor, operation="ledger evidence detachment")
     trimmed_source_command = require_source_command(source_command, operation="ledger evidence detachment")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load()
+    catalogue = repository.load_by_ids((transaction_id,))
     current = require_transaction(catalogue, transaction_id)
     requested = normalise_attachment_patch_ids(attachment_ids)
     if not requested:
@@ -272,7 +271,7 @@ def update_manual_transaction(
         bucket_id=command.bucket_id, repository=ports.bucket_event_repository
     )
     if catalogue is None:
-        catalogue = repository.load()
+        catalogue = repository.load_by_ids((transaction_id,))
     current = require_transaction(catalogue, transaction_id)
     _require_expected_current_transaction(current=current, expected_current=expected_current)
     blockers, evidence_only = _manual_update_preconditions(
@@ -298,13 +297,14 @@ def update_manual_transaction(
             context={"transaction_id": transaction_id},
         )
     replacement, events = prepared
-    save_transaction_catalogue_and_events(
+    # The edit is written against the row it was built from, so it never depends on
+    # how much of the ledger the caller's snapshot holds.
+    replace_transaction_and_events(
         transaction_repository=repository,
         event_repository=event_repository,
-        catalogue=replace_transaction(catalogue, old_transaction_id=transaction_id, replacement=replacement),
-        events=events,
-        expected_current=expected_current,
+        current=current,
         replacement=replacement,
+        events=events,
     )
     new_attachment_ids = tuple(
         attachment_id for attachment_id in replacement.attachment_ids if attachment_id not in current.attachment_ids
@@ -669,7 +669,7 @@ def update_manual_transaction_fields(
         )
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     if catalogue is None:
-        catalogue = repository.load()
+        catalogue = repository.load_by_ids((transaction_id,))
     current = require_transaction(catalogue, transaction_id)
     _require_expected_current_transaction(current=current, expected_current=expected_current)
     command = command_from_patch(

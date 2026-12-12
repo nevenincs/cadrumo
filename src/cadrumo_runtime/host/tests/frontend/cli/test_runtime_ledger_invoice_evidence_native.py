@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib.resources import files
@@ -28,8 +27,6 @@ from .cli_runner import invoke_cached_cli
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
     pytest.mark.usefixtures("authority_operation"),
 ]
 
@@ -98,12 +95,12 @@ def _off_host_refusal_writes_nothing(run: _Run) -> None:
     before_off_host = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert before_off_host.exit_code == 0, (before_off_host.output, run.failures)
     before_off_host_catalogue = unwrap_cli_result(before_off_host)
-    assert before_off_host_catalogue["count"] == 0
+    assert before_off_host_catalogue["items"] == []
     before_off_host_evidence = _invoke(run.profile, "app", "ledger", "evidence", "view", run.evidence_id)
     assert before_off_host_evidence.exit_code == 0, (before_off_host_evidence.output, run.failures)
     before_off_host_drafts = _invoke(run.profile, "app", "ledger", "evidence", "review", "list")
     assert before_off_host_drafts.exit_code == 0, (before_off_host_drafts.output, run.failures)
-    assert unwrap_cli_result(before_off_host_drafts)["rows"] == []
+    assert unwrap_cli_result(before_off_host_drafts)["items"] == []
 
     off_host_refusal = _invoke(
         run.profile,
@@ -181,7 +178,7 @@ def _confirm_reviewed_draft(run: _Run, *, source_sha256: str, draft_review_sha25
     """Confirm the reviewed draft with an operator invoice number and check what was stamped."""
     unconfirmed = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert unconfirmed.exit_code == 0, (unconfirmed.output, run.failures)
-    assert unwrap_cli_result(unconfirmed)["count"] == 0
+    assert unwrap_cli_result(unconfirmed)["items"] == []
 
     confirmed = _invoke(
         run.profile,
@@ -227,8 +224,8 @@ def _stale_digest_refusal_changes_nothing(
     listed = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert listed.exit_code == 0, (listed.output, run.failures)
     catalogue_before = unwrap_cli_result(listed)
-    assert catalogue_before["count"] == 1
-    catalogue_rows_before = catalogue_before["rows"]
+    assert len(catalogue_before["items"]) == 1
+    catalogue_rows_before = catalogue_before["items"]
 
     stale_digest = "0" * 64 if draft_review_sha256 != "0" * 64 else "1" * 64
     refused = _invoke(
@@ -259,9 +256,9 @@ def _stale_digest_refusal_changes_nothing(
     listed_after = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert listed_after.exit_code == 0, (listed_after.output, run.failures)
     catalogue_after = unwrap_cli_result(listed_after)
-    assert catalogue_after["count"] == catalogue_before["count"] == 1
-    assert catalogue_after["rows"] == catalogue_rows_before
-    assert catalogue_after["rows"][0]["invoice_id"] == invoice["invoice_id"]
+    assert len(catalogue_after["items"]) == 1
+    assert catalogue_after["items"] == catalogue_rows_before
+    assert catalogue_after["items"][0]["invoice_id"] == invoice["invoice_id"]
 
 
 def test_native_structured_extract_confirm_readback_and_stale_digest_refusal(tmp_path: Path) -> None:

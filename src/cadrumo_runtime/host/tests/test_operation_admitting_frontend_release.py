@@ -70,6 +70,7 @@ from cadrumo.application.operations.models import (
 from cadrumo.application.operations.operation_definition import build_single_phase_definition
 from cadrumo.application.operations.owner import OperationExecutorContext
 from cadrumo.application.operations.persistence.journal import OperationSecureReferenceStore
+from cadrumo.application.operations.person_act_declaration import OperationPersonAct
 from cadrumo.application.operations.projection_services import OperationResponseCapability
 from cadrumo.application.operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -112,7 +113,7 @@ from cadrumo_client.contracts.projection_pages import (
     project_encoded_page,
 )
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 
 from ...adapters.worker_authorization_client import WorkerAuthorizationClient
 from ...adapters.worker_authorization_lease import WorkerAuthorizationLease
@@ -185,6 +186,7 @@ _EXCLUSIVE_READ_CAPABILITIES = RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITI
 
 def _registry(capabilities: OperationCapabilities) -> OperationRegistry:
     definition = build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION,
         request_type=_DocumentRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -240,7 +242,7 @@ class _ScopeCeilingPermit(WorkerAuthorizationClient):
         self._custody = custody
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass
@@ -534,8 +536,12 @@ def test_every_frontend_reads_the_same_result_and_page_whichever_frontend_admitt
     _exercise(tmp_path, scenario)
 
 
-def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_authority(tmp_path: Path) -> None:
-    """Paging spares the invocation read, never the disclosure guard or a reader's own read."""
+def test_releases_of_one_operation_read_its_invocation_once_and_each_rechecks_authority(tmp_path: Path) -> None:
+    """A release spares the read of what its operation was asked to do, never its own disclosure guard.
+
+    The record pins the invocation when the operation is admitted, so it is
+    read once for every reader; it is forgotten with the delivered result.
+    """
 
     async def scenario(worker: _Worker) -> None:
         operation_id = await worker.run(worker.person, _CLI)
@@ -552,9 +558,11 @@ def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_a
             reads.append(read_id)
             return await original_read(read_id, require_idle=require_idle)
 
-        def counted_guard(identity: OperationIdentity, action: AccessAction, binding: Any) -> Any:
+        def counted_guard(
+            identity: OperationIdentity, action: AccessAction, binding: Any, *, authorized_on_output: bool = False
+        ) -> Any:
             guards.append(action)
-            return original_guard(identity, action, binding)
+            return original_guard(identity, action, binding, authorized_on_output=authorized_on_output)
 
         patch = pytest.MonkeyPatch()
         patch.setattr(host, "stored_invocation", counted_read)
@@ -565,6 +573,7 @@ def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_a
             async with host.project_page(session.session_id, request, frontend=_CLI, page=wanted) as (released, _):
                 return released
 
+        host.release_delivered_result(operation_id)
         first = await page(worker.person, 0, None)
         whole = first.decode()
         assert (await page(worker.person, 1, first.document_digest)).decode() == whole[1:]
@@ -573,11 +582,17 @@ def test_later_pages_reuse_one_invocation_only_for_the_same_reader_and_recheck_a
         assert guards == [AccessAction.RESULT] * 3
 
         assert (await page(worker.key, 1, first.document_digest)).decode() == whole[1:]
-        assert reads == [operation_id, operation_id]
+        assert reads == [operation_id]
+        assert guards == [AccessAction.RESULT] * 4
 
         host.release_delivered_result(operation_id)
         assert (await page(worker.key, 1, first.document_digest)).decode() == whole[1:]
+        assert reads == [operation_id, operation_id]
+
+        host.forget_settled_ephemeral()
+        assert (await page(worker.key, 1, first.document_digest)).decode() == whole[1:]
         assert reads == [operation_id, operation_id, operation_id]
+        assert guards == [AccessAction.RESULT] * 6
         patch.undo()
 
     _exercise(tmp_path, scenario)
@@ -793,6 +808,63 @@ def test_a_subject_held_by_an_unsettled_operation_is_refused_as_busy(tmp_path: P
         # A receipt the holder's own session takes is released as before.
         async with worker.host.release_submission(worker.person.session_id, held, _CLI) as receipt:
             assert receipt.request.frontend is _CLI
+
+    _exercise(tmp_path, scenario)
+
+
+def test_a_disclosure_is_authorized_once_by_the_runtime_that_sends_it_and_withheld_when_that_refuses(
+    tmp_path: Path,
+) -> None:
+    """A session revoked while its observation and result were prepared receives neither.
+
+    The worker takes no permit of its own for a reply it only prepares: it
+    names the release, and the runtime's fence over the reply is the one
+    authorization. Revoked in between, that fence refuses and nothing is sent.
+    """
+
+    async def scenario(worker: _Worker) -> None:
+        operation_id = await worker.run(worker.person, _CLI)
+        request = await worker.result_request(operation_id)
+        execution = worker.host.execution
+        assert execution is not None
+        permits: list[AccessAction] = []
+        original_guard = execution.client.guard
+
+        def counted_permit(asked: WorkerAuthorityRequest) -> Any:
+            permits.append(asked.request.action)
+            return original_guard(asked)
+
+        patch = pytest.MonkeyPatch()
+        patch.setattr(execution.client, "guard", counted_permit)
+        revoked = ProfileAccessRefusedError(AccessDenialCode.SESSION_INACTIVE)
+
+        @contextmanager
+        def withheld(_release: WorkerAuthorityRequest) -> Generator[None]:
+            raise revoked
+            yield
+
+        parent = cast(RuntimeProfileHost, SimpleNamespace(authorize=withheld))
+        connection = cast(ProfileConnection, SimpleNamespace(frontend=_CLI))
+
+        def final_fence(release: WorkerAuthorityRequest) -> None:
+            with ExitStack() as guard, pytest.raises(ProfileAccessRefusedError) as refused:
+                authorize_operation_release(parent, connection, release, guard, None)
+            assert refused.value is revoked
+
+        observation = OperationObservationRequestV1(operation_id=operation_id, after_cursor=0, page_limit=32)
+        session_id = worker.person.session_id
+        async with worker.host.observe(session_id, observation, frontend=_CLI) as (_observed, release):
+            assert release.request.action is AccessAction.OBSERVE and release.session_id == session_id
+            await asyncio.to_thread(final_fence, release)
+        async with worker.host.project(session_id, request, frontend=_CLI) as (_document, release):
+            assert release.request.action is AccessAction.RESULT and release.session_id == session_id
+            await asyncio.to_thread(final_fence, release)
+        page = ProjectionPageRequest(offset=0, expected_digest=None)
+        async with worker.host.project_page(session_id, request, frontend=_CLI, page=page) as (_page, release):
+            assert release.request.action is AccessAction.RESULT and release.session_id == session_id
+            await asyncio.to_thread(final_fence, release)
+        assert permits == []
+        patch.undo()
 
     _exercise(tmp_path, scenario)
 

@@ -22,6 +22,7 @@
         "cadrumo_mcp.mcp.authority_query",
         "cadrumo_mcp.mcp.bounded_pages",
         "cadrumo_mcp.mcp.corpus_query",
+        "cadrumo_mcp.mcp.http_door",
         "cadrumo_mcp.mcp.lifecycle_notices",
         "cadrumo_mcp.mcp.main",
         "cadrumo_mcp.mcp.operation_contract_cache",
@@ -37,7 +38,9 @@
         "cadrumo_mcp.mcp.runtime_adapter",
         "cadrumo_mcp.mcp.runtime_admission",
         "cadrumo_mcp.mcp.runtime_cleanup",
+        "cadrumo_mcp.mcp.served_words",
         "cadrumo_mcp.mcp.server",
+        "cadrumo_mcp.mcp.service_build",
         "cadrumo_mcp.mcp.surfaces",
         "cadrumo_mcp.mcp.view_register"
       ]

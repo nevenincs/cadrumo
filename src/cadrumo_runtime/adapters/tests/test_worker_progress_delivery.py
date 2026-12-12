@@ -16,7 +16,6 @@ import pytest
 from cadrumo.application.operations.models import OperationId
 from cadrumo.application.user_profile.access_contracts import (
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
 )
@@ -24,6 +23,7 @@ from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import Peer
 from cadrumo_client.contracts.login import LoginInventory
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.native_wake import NativeWake
@@ -53,12 +53,14 @@ pytestmark = [
 class _Login:
     login_id = "synthetic-progress-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=owner_id(),
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )
@@ -142,6 +144,7 @@ def test_native_signal_failure_retries_partial_fanout_without_duplicate_cues(
             profile_id=identity.binding.profile_id,
             frontend=OperationFrontendProjection.DESKTOP,
             session_id=session_id,
+            peer_class=PeerClass.DESKTOP_APPLICATION,
         )
         profiles._operation_watches[context.connection_id] = {"c" * 64: session_id}
         contexts.append(context)

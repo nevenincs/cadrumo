@@ -75,6 +75,23 @@ class DisclosureCategoryGrant(BaseModel):
         return permission.destination_id == self.destination_id and permission.category is self.category
 
 
+class OperationsMode(StrEnum):
+    """How a scope names its operations."""
+
+    LISTED = "listed"
+    """Exactly the operations the scope lists."""
+    ALL_ELIGIBLE = "all_eligible"
+    """Every registered operation the policy table opens to an outside agent, read from the registry at each use.
+
+    An operation an upgrade registers is covered without restating the scope;
+    the person's acts and the operations no caller may run never are.
+    """
+
+
+def _listed(mode: OperationsMode) -> bool:
+    return mode is OperationsMode.LISTED
+
+
 class AccessScope(BaseModel):
     """Explicit allow sets; no operation wildcard or implicit all-profile scope.
 
@@ -83,6 +100,10 @@ class AccessScope(BaseModel):
     cannot turn a period-restricted grant into unrestricted access.
     ``disclosure_categories`` consents to whole categories for one destination;
     it is absent from every scope that predates it, which consented to none.
+    ``operations_mode`` is ``LISTED`` in every scope that predates it and is not
+    written for one, so a listed scope keeps the bytes and digests it had. An
+    ``ALL_ELIGIBLE`` scope lists no operation: what it covers is resolved from
+    the registry wherever it is evaluated, never stored.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -96,6 +117,13 @@ class AccessScope(BaseModel):
     disclosure_categories: frozenset[DisclosureCategoryGrant] = frozenset[DisclosureCategoryGrant]()
     allow_changes_records: bool = True
     allow_network: bool = True
+    operations_mode: Annotated[OperationsMode, Field(exclude_if=_listed)] = OperationsMode.LISTED
+
+    @model_validator(mode="after")
+    def _all_eligible_lists_nothing(self) -> AccessScope:
+        if self.operations_mode is OperationsMode.ALL_ELIGIBLE and self.operations:
+            raise ValueError("a scope of all eligible operations lists none")
+        return self
 
 
 class GrantUse(StrEnum):

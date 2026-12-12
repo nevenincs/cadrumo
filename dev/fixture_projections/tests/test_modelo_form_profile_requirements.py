@@ -13,6 +13,7 @@ import json
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -42,7 +43,7 @@ def producer() -> ModuleType:
     return module
 
 
-def _recorded_profile_requirements(producer: ModuleType, tmp_path: Path, *, unanswered: bool) -> list[str]:
+def _recorded_profile_requirements(producer: ModuleType, tmp_path: Path, *, unanswered: bool) -> list[dict[str, Any]]:
     """Record the persona's first-quarter Modelo 303 form, its schedule fact taken back first where asked.
 
     The completion door now owes the schedule fact, so no operator door takes it
@@ -90,6 +91,10 @@ def test_a_form_whose_schedule_fact_is_unanswered_asks_for_it(producer: ModuleTy
 
     # ANTI-VACUITY: the persona answers the schedule, so its own form asks for nothing more.
     assert answered == []
-    # Taking the answer back leaves exactly one more requirement: the schedule condition, by its catalogue label.
+    # Taking the answer back leaves exactly one more requirement: the schedule condition, by its catalogue label,
+    # with the door that opens that same profile field.
     section, field = _SCHEDULE_FACT.split(".")
-    assert unanswered == [tr(profile_field_label_key(section, field), locale="en")]
+    (requirement,) = unanswered
+    assert requirement["label"] == tr(profile_field_label_key(section, field), locale="en")
+    assert requirement["next_step"]["kind"] == "open_profile_field"
+    assert requirement["next_step"]["path"] == _SCHEDULE_FACT

@@ -25,6 +25,17 @@ own files state:
   copies; a document the persona generates from its row (a Facturae invoice)
   is written to ``fixtures/personas/<persona>/`` and checked for drift like
   the frames.
+- ``:household: descendants`` states the persona's descendants after the
+  profile answers: one ``config profile descendiente add`` carrying a
+  ``--descendiente`` row for each member of its household, or ``--none`` when
+  the persona states that it has none. A Modelo 100 return verifies only once
+  the profile records its descendants or states that there are none.
+- ``:accounts: all`` registers every own bank account the persona states, then
+  designates it for each role it states. The account number reaches
+  ``app ledger account add`` only through its ``--secrets-stdin`` channel, as
+  the frame's ``@stdin`` payload, never on argv. Captures name each account
+  (``own_account_1``, ...). A Modelo 100 refund exports only once an account is
+  designated to receive it.
 - ``:carry: <modelo>`` records, before any filing, the Modelo 303 compensation
   balance the persona's first period of its fiscal year starts from: the
   casilla 110 (cuotas pendientes de compensación de periodos anteriores) of
@@ -45,6 +56,7 @@ runs, so a recipe without them is still an ordinary recipe.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -53,9 +65,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Final
 
+from cadrumo.entrypoints.tests.persona_replay_requests import DESCENDANT_FLAG_KEYS, household_leaves
 from cadrumo.tests.persona_expectations import values_in_force
 from cadrumo.tests.persona_invoices import GeneratedDocument, generated_documents
-from cadrumo.tests.persona_types import LedgerRow, Persona, YearEnvelope
+from cadrumo.tests.persona_types import HouseholdMember, LedgerRow, OwnAccount, Persona, YearEnvelope
 from dev.paths import REPO_ROOT, UTF_8
 
 from .persona_profile import SANDBOX_PERSONA_ID, pinned_persona, profile_option_arguments
@@ -72,11 +85,13 @@ __all__ = [
 ]
 
 _DIRECTIVE: Final = re.compile(
-    r"^:(?P<name>persona|profile|identities|ledger|carry|file|generated):[ \t]*(?P<value>.*?)[ \t]*$"
+    r"^:(?P<name>persona|profile|identities|ledger|household|accounts|carry|file|generated):[ \t]*(?P<value>.*?)[ \t]*$"
 )
 _BEGIN: Final = "begin"
 _END: Final = "end"
 _LEDGER_ALL: Final = "all"
+_ACCOUNTS_ALL: Final = "all"
+_DESCENDANTS: Final = "descendants"
 _M303: Final = "303"
 #: The Modelo 303 casilla holding the compensation balance pending from earlier periods.
 _M303_PENDING_FROM_EARLIER: Final = "110"
@@ -97,6 +112,10 @@ class SeedHeader:
     """Identity roles the recipe's authored frames name; their catalogue values must appear in the text."""
     ledger: bool
     """Whether the region records the persona's ledger, invoices and documents."""
+    household: tuple[str, ...]
+    """Household families whose members the region states after the profile answers."""
+    accounts: bool
+    """Whether the region registers and designates the persona's own bank accounts."""
     carry: tuple[str, ...]
     """Modelos whose opening compensation balance the region records."""
     files: tuple[str, ...]
@@ -142,6 +161,11 @@ def _require_supported_values(declared: dict[str, str], *, name: str) -> None:
     ledger = declared.get("ledger")
     if ledger is not None and ledger != _LEDGER_ALL:
         raise ValueError(f"seed:{name}: ':ledger:' takes only {_LEDGER_ALL!r}, found {ledger!r}")
+    accounts = declared.get("accounts")
+    if accounts is not None and accounts != _ACCOUNTS_ALL:
+        raise ValueError(f"seed:{name}: ':accounts:' takes only {_ACCOUNTS_ALL!r}, found {accounts!r}")
+    if any(family != _DESCENDANTS for family in declared.get("household", "").split()):
+        raise ValueError(f"seed:{name}: ':household:' states only {_DESCENDANTS!r}")
     if any(modelo != _M303 for modelo in declared.get("carry", "").split()):
         raise ValueError(f"seed:{name}: ':carry:' records only the Modelo {_M303} compensation balance")
 
@@ -164,6 +188,8 @@ def parse_seed_header(text: str, *, name: str) -> SeedHeader | None:
         questions=questions,
         identities=tuple(declared.get("identities", "").split()),
         ledger=ledger is not None,
+        household=tuple(declared.get("household", "").split()),
+        accounts="accounts" in declared,
         carry=carry,
         files=tuple(declared.get("file", "").split()),
         begin=markers[0][0],
@@ -178,7 +204,11 @@ def render_seed(text: str, *, name: str) -> str:
         return text
     with pinned_persona(header.persona) as (persona, envelope):
         options = profile_option_arguments(persona, envelope, header.questions)
-        flow = _ledger_frames(persona, envelope, name=name) if header.ledger else []
+        flow = _descendant_frames(persona, envelope, name=name) if _DESCENDANTS in header.household else []
+        if header.accounts:
+            flow.extend(_account_frames(persona, name=name))
+        if header.ledger:
+            flow.extend(_ledger_frames(persona, envelope, name=name))
         if header.carry:
             flow.extend(_carry_frames(persona, envelope, name=name))
         for modelo in header.files:
@@ -194,6 +224,69 @@ def render_seed(text: str, *, name: str) -> str:
     region = [lines[header.begin], f"@setup {frame}", *flow, lines[header.end]]
     rendered = [*lines[: header.begin], *region, *lines[header.end + 1 :]]
     return "\n".join(rendered) + "\n"
+
+
+# -- household -------------------------------------------------------------------------------------------------------
+
+
+def _descendant_row(persona: Persona, member: HouseholdMember, envelope: YearEnvelope, *, name: str) -> str:
+    """One household descendant as the ``--descendiente KEY=VALUE,...`` row the add command parses."""
+    parts: list[str] = []
+    for leaf, value in household_leaves(persona, member, envelope):
+        key = DESCENDANT_FLAG_KEYS.get(leaf)
+        if key is None:
+            raise ValueError(f"seed:{name}: {persona.id} states descendant {leaf}, which --descendiente has no key for")
+        if "," in value:
+            raise ValueError(f"seed:{name}: {persona.id} descendant {leaf} {value!r} holds the row separator ','")
+        parts.append(f"{key}={value}")
+    return _quoted(",".join(parts))
+
+
+def _descendant_frames(persona: Persona, envelope: YearEnvelope, *, name: str) -> list[str]:
+    """State the persona's descendants, or that it has none, as its household records them."""
+    if _DESCENDANTS not in persona.household_families:
+        raise ValueError(f"seed:{name}: {persona.id} does not state its descendants")
+    rows = [
+        token
+        for member in persona.descendants
+        for token in ("--descendiente", _descendant_row(persona, member, envelope, name=name))
+    ]
+    arguments = " ".join(rows) if rows else "--none"
+    return [
+        "@step State the taxpayer's descendants as the household records them.",
+        f"@setup aeat config profile descendiente add {arguments}",
+    ]
+
+
+# -- own accounts ----------------------------------------------------------------------------------------------------
+
+
+def _one_account_frames(account: OwnAccount, capture: str) -> list[str]:
+    """Register one account, its number piped through the secret channel, then designate each of its roles."""
+    lines = [
+        f"@step Register the taxpayer's own account {account.label} and designate it for the roles the persona states.",
+        (
+            f"@setup aeat --format json app ledger account add {_quoted(account.label)} "
+            f"--holding {account.holding} --secrets-stdin"
+        ),
+        f"@stdin {json.dumps({'iban': account.iban}, ensure_ascii=False, separators=(',', ':'))}",
+        f"@capture {capture} result.own_account_id",
+    ]
+    for designation in account.designations:
+        modelo = "" if designation.modelo is None else f" --modelo {designation.modelo}"
+        lines.append(f"@setup aeat app ledger account designate {{{capture}}} --role {designation.role}{modelo}")
+    return lines
+
+
+def _account_frames(persona: Persona, *, name: str) -> list[str]:
+    """Register and designate every own bank account the persona states."""
+    if not persona.own_accounts:
+        raise ValueError(f"seed:{name}: {persona.id} states no own account to register")
+    return [
+        line
+        for index, account in enumerate(persona.own_accounts, start=1)
+        for line in _one_account_frames(account, f"own_account_{index}")
+    ]
 
 
 # -- ledger, invoices and documents --------------------------------------------------------------------------------

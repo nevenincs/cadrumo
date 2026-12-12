@@ -162,5 +162,11 @@ REVIEWED_CATALAN_SPELLINGS: frozenset[str] = frozenset(
         # Decreto 1007/2023 (written VERI*FACTU in the regulation):
         # https://www.boe.es/buscar/act.php?id=BOE-A-2023-24840
         "Verifactu",
+        # The Spanish tab title the calculation workbook writes:
+        "Guía",
+        # The second person of autoliquidar, the verb for assessing one's own
+        # tax (here IVA under inversió del subjecte passiu):
+        # https://atc.gencat.cat/ca/tributs/
+        "autoliquides",
     }
 )

@@ -53,8 +53,8 @@ def _projection(work_unit_id: str | None, rows: tuple[ModeloReconciliationListEn
     return ModeloReconciliationListProjection(
         profile_id=_PROFILE,
         work_unit_id=work_unit_id,
-        reconciliation_count=len(rows),
-        reconciliations=rows,
+        items=rows,
+        total=len(rows),
     )
 
 
@@ -128,8 +128,8 @@ def test_bridge_rejects_nonsettled_receipt_and_scope_mismatch(monkeypatch: pytes
     invalid_projection = ModeloReconciliationListProjection.model_construct(
         profile_id=_PROFILE,
         work_unit_id=_WORK_A,
-        reconciliation_count=1,
-        reconciliations=(_row(_WORK_B),),
+        items=(_row(_WORK_B),),
+        total=1,
     )
     _bind(
         monkeypatch,
@@ -149,8 +149,8 @@ def test_bridge_rejects_nonsettled_receipt_and_scope_mismatch(monkeypatch: pytes
     foreign_profile_projection = ModeloReconciliationListProjection.model_construct(
         profile_id=_OTHER,
         work_unit_id=_WORK_A,
-        reconciliation_count=1,
-        reconciliations=(_row(_WORK_A),),
+        items=(_row(_WORK_A),),
+        total=1,
     )
     _bind(
         monkeypatch,
@@ -217,7 +217,7 @@ def test_history_renderer_preserves_saved_differences_and_advisory_context(monke
     emitted = {}
     monkeypatch.setattr(handler, "emit_envelope", lambda _ctx, **kwargs: emitted.update(kwargs))
     handler.reconcile_list_verb(cast(typer.Context, cast(object, None)))
-    payload = emitted["result"].reconciliations[0]
+    payload = emitted["result"].items[0]
     assert payload.diffs == (diff,)
     assert dict(payload.advisories[0].context) == {"capture": "unavailable"}
     assert any("work_unit=1T\tevidence=2T" in line for line in emitted["lines"])

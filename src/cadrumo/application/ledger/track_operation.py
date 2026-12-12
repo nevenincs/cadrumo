@@ -15,6 +15,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -127,6 +128,7 @@ def build_ledger_track_definition(
 ) -> OperationDefinition:
     """Declare one local read without COMMIT or external-provider capability."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_TRACK_OPERATION_DEFINITION_ID,
         request_type=LedgerTrackRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

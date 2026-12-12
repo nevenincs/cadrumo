@@ -634,9 +634,9 @@ def _assert_reopened_identities(
     invoice_ids: tuple[str, str],
     evidence_id: str,
 ) -> None:
-    ledger = result(run(cli, receipts, artifact, ("app", "ledger", "list"), result_keys=()))
-    invoices = result(run(cli, receipts, artifact, ("app", "ledger", "invoice", "list"), result_keys=()))
-    evidence = result(run(cli, receipts, artifact, ("app", "ledger", "evidence", "list"), result_keys=()))
+    ledger = result(run(cli, receipts, artifact, ("app", "ledger", "list", "--all"), result_keys=()))
+    invoices = result(run(cli, receipts, artifact, ("app", "ledger", "invoice", "list", "--all"), result_keys=()))
+    evidence = result(run(cli, receipts, artifact, ("app", "ledger", "evidence", "list", "--all"), result_keys=()))
     if row_ids(ledger, "transaction_id") != set(transaction_ids):
         raise IvaCliJourneyError("fresh-process ledger readback lost a transaction identity")
     if row_ids(invoices, "invoice_id") != set(invoice_ids):
@@ -647,7 +647,7 @@ def _assert_reopened_identities(
 
 def row_ids(payload: dict[str, object], key: str) -> set[str]:
     """Collect the string values of a key across the rows of a public list result."""
-    rows_raw = payload.get("rows")
+    rows_raw = payload.get("items")
     if not isinstance(rows_raw, list):
         raise IvaCliJourneyError(f"public list returned no rows for {key}")
     rows = cast(list[object], rows_raw)

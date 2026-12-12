@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..query_reports import CasillaGroundingReport, ModeloCasillaDetailReport, ModeloCasillaRow
 from ..schema_input_kind import InputKind
-from .authored_editions import filing_year_envelope, revision_covering
+from .authored_editions import filing_year_envelope, revision_serving_period
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -80,7 +80,7 @@ def _detail(
 ) -> ModeloCasillaDetailReport:
     return ModeloCasillaDetailReport(
         code="130",
-        revision=str(revision_covering("130", _FILING_YEAR).id),
+        revision=str(revision_serving_period("130", _FILING_YEAR, "1T").id),
         filing_year=_FILING_YEAR,
         period="1T",
         casilla_id=_CASILLA,

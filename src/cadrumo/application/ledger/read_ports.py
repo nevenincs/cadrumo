@@ -1,16 +1,24 @@
-"""Exact-profile repositories needed to select ledger rows and their history."""
+"""Exact-profile repositories needed to select ledger rows and their history.
+
+Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
+:class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
+
 if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
     from datetime import date
 
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.invoices.catalogue import InvoiceCatalogue
+    from ...domain.transactions.facets import TransactionFacet
     from ...domain.transactions.models import Transaction, TransactionCatalogue
-    from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
     from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
 
 
@@ -19,9 +27,43 @@ class DatedMovementPageReader(Protocol):
     """Offer a bounded date-ordered page when the bucket's routing index is complete."""
 
     def load_date_page(
-        self, start: date, end: date, *, descending: bool, offset: int, limit: int
+        self, start: date, end: date, *, descending: bool, after: tuple[date, str] | None, limit: int
     ) -> tuple[tuple[Transaction, ...], int] | None:
-        """Return the requested rows and total, or None when routing needs the catalogue fallback."""
+        """Return up to ``limit`` rows after ``after`` and the window's total, or None for the catalogue fallback."""
+        ...
+
+
+@runtime_checkable
+class FacetMovementPageReader(Protocol):
+    """Offer a bounded date-ordered page of the rows carrying named facets, read from their keyed index."""
+
+    def load_facet_page(
+        self,
+        start: date,
+        end: date,
+        *,
+        facets: Sequence[tuple[TransactionFacet, str | None]],
+        descending: bool,
+        after: tuple[date, str] | None,
+        limit: int,
+        among: frozenset[str] | None = None,
+    ) -> tuple[tuple[Transaction, ...], int] | None:
+        """Return up to ``limit`` rows after ``after`` and the selection's total, or None for the catalogue.
+
+        ``among`` keeps only the transactions it names; with it ``facets`` may be empty.
+        """
+        ...
+
+
+class LinkedInvoiceReader(InvoiceCatalogueReader, Protocol):
+    """Read the invoices a page of movements is linked to, by key."""
+
+    def load_by_ids(self, invoice_ids: Iterable[str], /) -> InvoiceCatalogue:
+        """Return the stored invoices among ``invoice_ids``, reading only those."""
+        ...
+
+    def invoice_ids_citing_transactions(self, transaction_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``transaction_ids``, the ordered ids of the stored invoices that cite it."""
         ...
 
 
@@ -37,7 +79,7 @@ class LedgerReadPorts:
     operation: PinnedAuthorityOperation
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol
-    invoice_repository: InvoiceCatalogueReader
+    invoice_repository: LinkedInvoiceReader
 
 
 class FullyValidatedTransactionCatalogueReader(Protocol):

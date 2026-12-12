@@ -14,6 +14,7 @@ from cadrumo_client.commands.registered_operation_errors import invalid_completi
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.transport.frontend_client import FrontendClient
 
+from ...application.ledger.consent_history_part import ConsentHistoryPart
 from ...application.ledger.evidence_followup_contracts import (
     LEDGER_EVIDENCE_ATTACHMENT_QUEUE_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_ATTACHMENT_VIEW_OPERATION_DEFINITION_ID,
@@ -31,6 +32,7 @@ from ...application.ledger.evidence_followup_contracts import (
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
 )
+from ...application.operations.page_contract import PAGE_LIMIT_DEFAULT
 from ...core.confirmation_gate import ConfirmationBlockReason, ReviewAdvisoryKind
 from ...core.draft_discrepancy import DraftDiscrepancyKind
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
@@ -147,12 +149,24 @@ def run_ledger_evidence_attachment_view(
     )
 
 
-def run_ledger_evidence_consent_list(ctx: typer.Context) -> EvidenceConsentListResult:
-    """Read the consent survey for the exact active profile."""
+def run_ledger_evidence_consent_list(
+    ctx: typer.Context,
+    *,
+    part: ConsentHistoryPart = ConsentHistoryPart.DISPATCHES,
+    limit: int | None = None,
+    cursor: str | None = None,
+) -> EvidenceConsentListResult:
+    """Read one page of one half of the exact active profile's consent history."""
     client = _client(ctx)
+    request = LedgerEvidenceConsentListRequest(
+        profile_id=client.profile_id,
+        part=part,
+        limit=PAGE_LIMIT_DEFAULT if limit is None else limit,
+        cursor=cursor,
+    )
     completed = _submit(
         ctx,
-        LedgerEvidenceConsentListRequest(profile_id=client.profile_id),
+        request,
         definition_id=LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID,
         result_type=LedgerEvidenceConsentListProjection,
         result_version=1,
@@ -161,17 +175,15 @@ def run_ledger_evidence_consent_list(ctx: typer.Context) -> EvidenceConsentListR
         completed,
         profile_id=client.profile_id,
     )
-    survey = projection.survey
-    if any(row.profile_bucket_id != str(client.profile_id) for row in survey.consented_dispatches):
+    if projection.part is not part or len(projection.items) > request.limit:
         raise invalid_completion_error(completed)
     return EvidenceConsentListResult.model_validate(
         {
             "bucket_id": str(client.profile_id),
-            "transmitted_bytes_are_unrecallable": survey.transmitted_bytes_are_unrecallable,
-            "consented_dispatches": [
-                row.model_dump(mode="json", exclude={"profile_bucket_id"}) for row in survey.consented_dispatches
-            ],
-            "cloud_derived_artefacts": [row.model_dump(mode="json") for row in survey.cloud_derived_artefacts],
+            "part": projection.part.value,
+            "transmitted_bytes_are_unrecallable": projection.transmitted_bytes_are_unrecallable,
+            "items": [row.model_dump(mode="json", exclude={"profile_bucket_id"}) for row in projection.items],
+            "next_cursor": projection.next_cursor,
         }
     )
 
@@ -179,15 +191,19 @@ def run_ledger_evidence_consent_list(ctx: typer.Context) -> EvidenceConsentListR
 def run_ledger_evidence_review_list(
     ctx: typer.Context,
     *,
+    limit: int | None = None,
+    cursor: str | None = None,
     reason: ConfirmationBlockReason | None = None,
     finding: DraftDiscrepancyKind | None = None,
     advisory: ReviewAdvisoryKind | None = None,
     blocking_only: bool = False,
 ) -> EvidenceReviewListResult:
-    """Read the active profile's complete queue after applying typed filters."""
+    """Read one page of the active profile's queue, newest draft first, after applying typed filters."""
     client = _client(ctx)
     request = LedgerEvidenceReviewListRequest(
         profile_id=client.profile_id,
+        limit=PAGE_LIMIT_DEFAULT if limit is None else limit,
+        cursor=cursor,
         reason=reason,
         finding=finding,
         advisory=advisory,
@@ -204,15 +220,14 @@ def run_ledger_evidence_review_list(
         completed,
         profile_id=client.profile_id,
     )
-    if tuple(row.evidence_reference for row in projection.rows) != tuple(
-        sorted({row.evidence_reference for row in projection.rows})
-    ):
+    if len(projection.items) > request.limit:
         raise invalid_completion_error(completed)
     return EvidenceReviewListResult.model_validate(
         {
             "bucket_id": str(client.profile_id),
             "filters": list(projection.filters),
-            "rows": [row.model_dump(mode="json") for row in projection.rows],
+            "items": [row.model_dump(mode="json") for row in projection.items],
+            "next_cursor": projection.next_cursor,
         }
     )
 

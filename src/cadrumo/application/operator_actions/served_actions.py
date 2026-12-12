@@ -53,6 +53,9 @@ ACTION_WORDS_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "operator.ledger.inventory.movement.claim": (
             "application.operator_actions.served.action.ledger_inventory_movement_claim"
         ),
+        "operator.ledger.invoice.update.fx_rate": (
+            "application.operator_actions.served.action.ledger_invoice_update_fx_rate"
+        ),
         "operator.ledger.invoice.update.operation_type": (
             "application.operator_actions.served.action.ledger_invoice_update_operation_type"
         ),
@@ -120,6 +123,7 @@ ACTION_WORDS_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "operator.profile.create": "application.operator_actions.served.action.profile_create",
         "operator.profile.descendiente": "application.operator_actions.served.action.profile_descendiente",
         "operator.profile.edit": "application.operator_actions.served.action.profile_edit",
+        "operator.profile.finish_create": "application.operator_actions.served.action.profile_finish_create",
         "operator.profile.inmueble.add": "application.operator_actions.served.action.profile_inmueble_add",
         "operator.profile.inmueble.edit": "application.operator_actions.served.action.profile_inmueble_edit",
         "operator.profile.list": "application.operator_actions.served.action.profile_list",

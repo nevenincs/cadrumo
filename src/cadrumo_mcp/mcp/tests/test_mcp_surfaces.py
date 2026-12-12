@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from cadrumo.application.operations.access_facts import OPERATION_ACCESS_FACTS, operation_access_facts
+from cadrumo.application.operations.person_acts import declared_persons_acts
 
 from ..surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface, McpSurfaceName, mcp_surface
 
@@ -59,17 +60,21 @@ def test_the_default_surface_narrows_nothing() -> None:
 
 
 def test_the_read_only_local_surface_declares_and_lists_exactly_the_local_reads() -> None:
+    """Every local read is listed but a person's own act, which no external client session may run."""
     surface = MCP_SURFACES[McpSurfaceName.READ_ONLY_LOCAL]
+    persons_acts = declared_persons_acts()
     local_reads = {
         facts.definition_id
         for facts in OPERATION_ACCESS_FACTS
         if not facts.changes_records and not facts.reaches_network
     }
+    # A person's act that is a local read exists, so leaving such acts off is a decision this test can see.
+    assert local_reads & persons_acts
 
     assert not surface.changes_records and not surface.reaches_network
     assert surface.narrows
     assert surface.operations is not None and surface.operations
-    assert surface.operations == local_reads
+    assert surface.operations == local_reads - persons_acts
     for definition_id in sorted(surface.operations):
         facts = operation_access_facts(definition_id)
         assert not facts.changes_records, definition_id

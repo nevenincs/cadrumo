@@ -131,16 +131,11 @@ class AssetSeedStage(SeedState):
             "amortization": {"regime": "normal", "method": asset.method, "authority_class_key": asset.class_key},
         }
         self._result(
-            (
-                "app",
-                "ledger",
-                "actividad-asset",
-                "create",
-                json.dumps(revision, separators=(",", ":")),
-                "--name",
-                "Parity element",
-            ),
+            ("app", "ledger", "actividad-asset", "create", "--asset-stdin"),
             stage=stage,
+            stdin_payload=json.dumps(
+                {"revision": revision, "descriptor": {"name": "Parity element"}}, separators=(",", ":")
+            ),
         )
         if asset.is_iva_investment_good and not carried_in:
             self._result(

@@ -364,6 +364,7 @@ def _ledger_text(programs: Programs, environment: Mapping[str, str], profile: Pr
         "app",
         "ledger",
         "list",
+        "--all",
         secret={"profile_passphrase": profile.password},
     )
     require(code == 0, f"app ledger list: {code} {envelope}")

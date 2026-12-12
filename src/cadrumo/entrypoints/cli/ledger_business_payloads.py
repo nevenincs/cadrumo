@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from pydantic import AfterValidator, NonNegativeInt, field_validator
+from pydantic import AfterValidator, Field, NonNegativeInt, field_validator
 
 from ...application.ledger.evidence_draft import UnreadConfirmField
 from ...application.ledger.evidence_followup_contracts import EvidenceReviewReasonWordsWire
@@ -428,11 +428,16 @@ class EvidenceVerifyResult(EvidenceRecordPayload):
 
 
 class EvidenceListResult(OutputSchema):
-    """JSON envelope for ``aeat app ledger evidence list``."""
+    """JSON envelope for ``aeat app ledger evidence list``: the records read, newest first.
+
+    ``total`` is how many records the profile holds; ``next_cursor`` continues
+    after the records read and is ``None`` after the last one.
+    """
 
     bucket_id: BucketId
-    count: int
-    rows: list[EvidenceRecordPayload]
+    total: int
+    items: list[EvidenceRecordPayload]
+    next_cursor: str | None
 
 
 class AttachmentReviewPayload(OutputSchema):
@@ -481,9 +486,12 @@ class EvidencePageResult(OutputSchema):
 
 
 class ConsentedDispatchPayload(OutputSchema):
-    """One recorded off-host dispatch on the consent surface."""
+    """One recorded off-host dispatch on the consent surface, and what its address names."""
 
+    kind: Literal["dispatch"] = "dispatch"
     evidence_content_address: str
+    reference_kind: Literal["evidence", "attachment"]
+    source_file_name: str | None = None
     provider: str
     model: str
     surface: str
@@ -491,27 +499,33 @@ class ConsentedDispatchPayload(OutputSchema):
 
 
 class CloudDerivedArtefactPayload(OutputSchema):
-    """One artefact a withdrawal marks as derived from an off-host read."""
+    """One stored reading derived from an off-host read, and what its reference names."""
 
+    kind: Literal["artefact"] = "artefact"
     evidence_reference: str
+    reference_kind: Literal["evidence", "attachment"]
+    source_file_name: str | None = None
     provenance_stamp: str
     transport: str | None = None
     drafted_at: str
 
 
 class EvidenceConsentListResult(OutputSchema):
-    """JSON envelope for ``aeat app ledger evidence consent list``.
+    """JSON envelope for ``aeat app ledger evidence consent list``: one page of one half of the history.
 
-    ``transmitted_bytes_are_unrecallable`` is carried in the payload rather than
-    only in the rendered text. A caveat that exists only in prose is invisible
-    to the script consuming this envelope, and this is the one caveat
-    on this surface that must never be missed.
+    ``part`` names the half, the documents sent off this computer or the
+    readings made from them. ``transmitted_bytes_are_unrecallable`` is carried
+    in the payload rather than only in the rendered text. A caveat that exists
+    only in prose is invisible to the script consuming this envelope, and this
+    is the one caveat on this surface that must never be missed.
     """
 
     bucket_id: BucketId
+    part: Literal["dispatches", "artefacts"]
     transmitted_bytes_are_unrecallable: bool
-    consented_dispatches: list[ConsentedDispatchPayload]
-    cloud_derived_artefacts: list[CloudDerivedArtefactPayload]
+    items: list[Annotated[ConsentedDispatchPayload | CloudDerivedArtefactPayload, Field(discriminator="kind")]] = []
+    # Where the next page starts; ``None`` only when this half has no more rows.
+    next_cursor: str | None = None
 
 
 class EvidenceConfirmResult(OutputSchema):
@@ -645,6 +659,10 @@ class EvidenceReviewRowPayload(OutputSchema):
     """One pending draft in the review queue."""
 
     evidence_reference: str
+    # What the reference names (an evidence record or an attachment) and the
+    # document's file name as its record keeps it, so a row names the document.
+    reference_kind: Literal["evidence", "attachment"]
+    source_file_name: str | None = None
     extractor: str
     drafted_at: str
     blocking_count: int = 0
@@ -666,14 +684,18 @@ class EvidenceReviewRowPayload(OutputSchema):
 class EvidenceReviewListResult(OutputSchema):
     """JSON envelope for ``aeat app ledger evidence review list``.
 
-    The queue, never a confirmation surface. Every row is a document a person
+    One page of the queue, newest draft first, never a confirmation surface. Every row is a document a person
     still has to look at; the filters narrow which ones, and narrowing to zero
     is an honest empty queue rather than a claim that nothing is pending.
     """
 
     bucket_id: BucketId
     filters: list[str] = []
-    rows: list[EvidenceReviewRowPayload] = []
+    items: list[EvidenceReviewRowPayload] = []
+    # Where the next page starts; ``None`` only when the queue has no more rows.
+    # A page reads a bounded number of drafts, so it can hold fewer rows than
+    # asked for while more follow.
+    next_cursor: str | None = None
 
 
 class EvidenceReviewViewResult(OutputSchema):

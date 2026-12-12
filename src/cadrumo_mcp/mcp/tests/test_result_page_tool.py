@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import NoReturn, cast, override
 from uuid import UUID, uuid4
 
@@ -26,6 +27,7 @@ from cadrumo.application.operations.frontend_projection import (
 from cadrumo.application.operations.frontend_requests import (
     OperationObservationRefusalCode,
     OperationObservationRefusalV1,
+    OperationObservationRequestV1,
     OperationObservationSuccessV1,
     OperationPublicEventPageV1,
     OperationResultProjectionRefusalCode,
@@ -44,6 +46,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.operation_access import OperationObserve, OperationObserved
 from cadrumo_client.contracts.projection_pages import (
     PROJECTION_PAGE_BYTES,
@@ -55,6 +58,8 @@ from cadrumo_client.contracts.projection_pages import (
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
+from ..operation_contract_cache import OperationContractCache, PublicOperationDescriptions
+from ..result_request import resolve_result_request
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..server import build_server
 from .session import connected_server_and_client_session
@@ -100,6 +105,10 @@ class _PageClient:
     ) -> dict[str, JsonValue]:
         assert deadline > 0
         return self.document
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        # The profile's language, read through its registered read-only view, which stores none here.
+        return SimpleNamespace(items=lambda _kind: (), record_revision=1, content_digest="0" * 64)
 
     def close(self) -> None:
         self.closed = True
@@ -427,6 +436,40 @@ async def test_result_by_operation_id_alone_reads_what_the_full_request_reads() 
         assert client.described == [AUTH_READ_OPERATION_DEFINITION_ID]
     finally:
         await adapter.close()
+
+
+def test_a_result_named_after_an_observation_just_read_is_resolved_from_it_without_observing_again() -> None:
+    """A caller that has the concluded observation in hand pays for no second one."""
+    profile_id = uuid4()
+    registry = auth_registry()
+    client = ObservedClient(profile_id, registry)
+    expected = _settled_request(registry)
+    observed = client.operation(
+        OperationObserve(
+            request_id=uuid4(),
+            profile_id=profile_id,
+            session_id=client.session_id,
+            observation=OperationObservationRequestV1(operation_id=expected.operation_id, after_cursor=0, page_limit=1),
+        ),
+        deadline=1.0,
+    )
+    lease = cast(FrontendClient, client)
+    named = {"operation_id": expected.operation_id}
+
+    contracts = OperationContractCache(PublicOperationDescriptions())
+
+    resolved = resolve_result_request(lease, contracts, named, 1.0, observed=observed)
+
+    assert resolved == expected
+    assert len(client.observations) == 1
+    # An observation of some other operation is never taken for this one's.
+    last = expected.operation_id[-1]
+    other = {"operation_id": expected.operation_id[:-1] + ("0" if last != "0" else "1")}
+    assert other != named
+    with pytest.raises(RefusalError) as mismatched:
+        resolve_result_request(lease, contracts, other, 1.0, observed=observed)
+    assert mismatched.value.reason is RefusalCode.INVALID_FRAME
+    assert len(client.observations) == 1
 
 
 @pytest.mark.anyio

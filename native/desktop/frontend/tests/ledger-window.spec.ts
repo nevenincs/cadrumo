@@ -47,8 +47,8 @@ function readAll(
     window = reduceWindow(window, {
       type: "page",
       generation: window.generation,
-      offset: request.offset!,
-      result: page(all, request.offset!, request.limit!),
+      cursor: request.cursor ?? null,
+      result: page(all, Number(request.cursor ?? 0), request.limit!),
     });
     request = nextPageRequest(window);
   }
@@ -61,14 +61,13 @@ test("a period is read in pages of 250 under one stable order", () => {
     filters: ["period=3T", `year=${fixtureYear}`],
     sort_by: "date",
     sort_order: "asc",
-    offset: 0,
     limit: 250,
   });
   const all = rows(612);
   let read = reduceWindow(window, {
     type: "page",
     generation: 1,
-    offset: 0,
+    cursor: null,
     result: page(all, 0),
   });
   expect(read.phase).toBe("reading");
@@ -76,7 +75,7 @@ test("a period is read in pages of 250 under one stable order", () => {
   expect(windowComplete(read)).toBe(false);
   // Nothing is shown to group or sum while the window is partly read.
   expect(shownRows(read)).toBeNull();
-  expect(nextPageRequest(read)).toMatchObject({ offset: 250, limit: 250 });
+  expect(nextPageRequest(read)).toMatchObject({ cursor: "250", limit: 250 });
   read = readAll(read, all);
   expect(read.phase).toBe("ready");
   expect(read.rows.map((row) => row.transaction.transaction_id)).toEqual(
@@ -114,7 +113,7 @@ test("an answer to an older read is dropped", () => {
   const stale = reduceWindow(window, {
     type: "page",
     generation: 1,
-    offset: 0,
+    cursor: null,
     result: page(all, 0),
   });
   expect(stale).toBe(window);
@@ -124,61 +123,61 @@ test("an answer to an older read is dropped", () => {
     failure: { kind: "refused", reason: "x" },
   });
   expect(staleFailure).toBe(window);
-  // A page for an offset the window is not at is not joined either.
+  // A page asked with a cursor the window is not at is not joined either.
   const misplaced = reduceWindow(window, {
     type: "page",
     generation: 2,
-    offset: 250,
+    cursor: "250",
     result: page(all, 0),
   });
   expect(misplaced).toBe(window);
 });
 
-test("a ledger that changes between pages makes the read start over, then fail", () => {
+test("pages that do not join make the read start over, then fail", () => {
   const all = rows(400);
-  let window = reduceWindow(openWindow(1, Q3), {
-    type: "page",
-    generation: 1,
-    offset: 0,
-    result: page(all, 0),
-  });
-  // A row added since the first page moves the total.
+  const firstPage = (window: LedgerWindow) =>
+    reduceWindow(window, {
+      type: "page",
+      generation: 1,
+      cursor: null,
+      result: page(all, 0),
+    });
+  // A row stored after the rows read joins the window it is read into.
   const grown = [...all, ...rows(1, 900)];
-  window = reduceWindow(window, {
+  const joined = reduceWindow(firstPage(openWindow(1, Q3)), {
     type: "page",
     generation: 1,
-    offset: 250,
+    cursor: "250",
     result: page(grown, 250),
+  });
+  expect(joined.phase).toBe("ready");
+  expect(windowComplete(joined)).toBe(true);
+  expect(joined.rows).toHaveLength(401);
+  // A row seen twice breaks the join.
+  let window = reduceWindow(firstPage(openWindow(1, Q3)), {
+    type: "page",
+    generation: 1,
+    cursor: "250",
+    result: { ...page(all, 250), items: all.slice(249, 399) },
   });
   expect(window.rows).toEqual([]);
   expect(window.restarts).toBe(1);
-  expect(nextPageRequest(window)).toMatchObject({ offset: 0 });
-  // A row seen twice also breaks the join.
-  window = reduceWindow(window, {
+  expect(nextPageRequest(window)).not.toHaveProperty("cursor");
+  // So does a window read to its end without every row of the period: one
+  // was stored behind the rows read.
+  const short = { ...page(all, 250), total: 401 };
+  window = reduceWindow(firstPage(window), {
     type: "page",
     generation: 1,
-    offset: 0,
-    result: page(all, 0),
-  });
-  const repeated = { ...page(all, 250), rows: all.slice(249, 499) };
-  window = reduceWindow(window, {
-    type: "page",
-    generation: 1,
-    offset: 250,
-    result: repeated,
+    cursor: "250",
+    result: short,
   });
   expect(window.restarts).toBe(2);
-  window = reduceWindow(window, {
+  window = reduceWindow(firstPage(window), {
     type: "page",
     generation: 1,
-    offset: 0,
-    result: page(all, 0),
-  });
-  window = reduceWindow(window, {
-    type: "page",
-    generation: 1,
-    offset: 250,
-    result: page(grown, 250),
+    cursor: "250",
+    result: short,
   });
   expect(window.phase).toBe("failed");
   expect(window.failure).toEqual({ kind: "unsettled" });
@@ -220,7 +219,6 @@ test("ordering a complete list reuses its rows while partial lists and changed f
   expect(local.rows).toBe(complete.rows);
   expect(nextPageRequest(local)).toBeNull();
   expect(nextPageRequest(reduceWindow(partial, reorder))).toMatchObject({
-    offset: 0,
     limit: LEDGER_PAGE_SIZE,
     sort_order: "desc",
     by_group: true,
@@ -245,7 +243,7 @@ test("reading the same period again holds the whole window until the new one is 
   const partly = reduceWindow(again, {
     type: "page",
     generation: 2,
-    offset: 0,
+    cursor: null,
     result: page(all, 0),
   });
   expect(shownRows(partly)?.rows).toHaveLength(300);
@@ -271,15 +269,15 @@ test("a whole-window read follows every page and reports a refusal as such", asy
   const all = rows(520);
   const { port, calls } = fakePort((call) => {
     if (call.kind !== "submit") throw new Error("unexpected");
-    const offset = call.payload.offset as number;
+    const offset = Number(call.payload.cursor ?? 0);
     return { settle: page(all, offset, call.payload.limit as number) };
   });
   const read = await readWindow(port, Q3);
   expect(read.kind).toBe("read");
   expect(read.kind === "read" && read.rows.length).toBe(520);
   expect(
-    calls.map((call) => call.kind === "submit" && call.payload.offset),
-  ).toEqual([0, 250, 500]);
+    calls.map((call) => call.kind === "submit" && call.payload.cursor),
+  ).toEqual([undefined, "250", "500"]);
 
   const refused = fakePort(() => ({ refuse: "operation_unavailable" }));
   expect(await readWindow(refused.port, Q3)).toEqual({

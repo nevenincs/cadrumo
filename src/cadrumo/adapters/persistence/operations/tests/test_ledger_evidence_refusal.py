@@ -62,8 +62,8 @@ _PRIVATE_CONTEXT = "private-taxpayer-path-and-financial-value-89a19c"
 class _ContextualMissingRepository:
     """A catalogue boundary whose canonical error also carries private content."""
 
-    def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
-        del bucket_id
+    def get(self, *, bucket_id: str, evidence_id: str) -> PurchaseInvoiceEvidence | None:
+        del bucket_id, evidence_id
         raise PurchaseInvoiceEvidenceNotFoundError(
             translated_message="errors.refused.refused_ledger_evidence_not_found",
             context={"evidence_id": _EVIDENCE_ID, "source_path": _PRIVATE_CONTEXT},

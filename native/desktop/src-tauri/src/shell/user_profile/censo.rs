@@ -702,7 +702,6 @@ fn profile_censo_unobserve(host: State<'_, Arc<ProfileHost>>, subscription: u32)
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(windows)]
     #[tokio::test]
     async fn submission_and_review_bind_the_bare_profile_and_settle() {
         use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
@@ -777,7 +776,6 @@ mod tests {
         assert_eq!(session.status().await.unwrap().state, "done");
     }
 
-    #[cfg(windows)]
     #[tokio::test]
     async fn initial_observation_failure_keeps_operation_for_recovery() {
         use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, step};
@@ -813,7 +811,6 @@ mod tests {
         assert_eq!(session.status().await.unwrap().state, "reading");
     }
 
-    #[cfg(windows)]
     #[tokio::test]
     async fn failed_no_effect_is_distinct_from_cancellation() {
         use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, step};
@@ -860,7 +857,6 @@ mod tests {
     /// The pull asks the person only for a review, which the window answers
     /// itself; an interaction of any other kind is outside its contract and
     /// is never shown as something to finish elsewhere.
-    #[cfg(windows)]
     #[tokio::test]
     async fn an_interaction_the_pull_does_not_declare_is_a_protocol_failure() {
         use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, step};
@@ -892,7 +888,6 @@ mod tests {
         assert!(session.snapshot.is_none());
     }
 
-    #[cfg(windows)]
     #[tokio::test]
     async fn a_pull_that_ended_with_the_aeat_session_says_so_whatever_it_kept() {
         use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
@@ -953,7 +948,6 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
     #[tokio::test]
     async fn a_pull_refused_for_a_missing_component_names_its_setup_action() {
         use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
@@ -1009,7 +1003,6 @@ mod tests {
         assert_eq!(other.recovery_action_id, None);
     }
 
-    #[cfg(windows)]
     #[tokio::test]
     async fn submission_keeps_refusal_reason_and_lost_admission_uncertain() {
         use super::super::super::scripted::{PROFILE, holder, step};
@@ -1076,7 +1069,6 @@ mod tests {
         assert!(review_fields(&invented, &saved, "op").is_err());
     }
 
-    #[cfg(windows)]
     mod per_value {
         use super::super::super::super::scripted::{
             OPERATION, PROFILE, holder, observed, resulted, step,

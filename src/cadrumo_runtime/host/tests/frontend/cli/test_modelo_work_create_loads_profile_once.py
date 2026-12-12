@@ -82,10 +82,12 @@ def profile_loads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         finally:
             inside_executor.reset(token)
 
-    def counting_load(self: ProfileRecordRepository, profile_id: str | UUID) -> UserProfileRecord:
+    def counting_load(
+        self: ProfileRecordRepository, profile_id: str | UUID, *, migrate_schema: bool = True
+    ) -> UserProfileRecord:
         if inside_executor.get():
             loads.append(str(profile_id))
-        return real_load(self, profile_id)
+        return real_load(self, profile_id, migrate_schema=migrate_schema)
 
     monkeypatch.setattr(ModeloWorkCreateExecutor, "execute", counted_execute)
     monkeypatch.setattr(ProfileRecordRepository, "load", counting_load)

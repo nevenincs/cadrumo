@@ -32,6 +32,7 @@ from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDAT
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_payload
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -660,6 +661,7 @@ def _definition(
     public_error_detail: bool = False,
 ) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

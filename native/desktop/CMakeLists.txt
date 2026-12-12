@@ -446,14 +446,20 @@ foreach(action IN ITEMS test clippy unit-test unit-clippy)
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" COMMENT "${step_comment}" VERBATIM)
   add_dependencies(desktop-host-${action} ${host_contracts})
 endforeach()
-# The backend-only lint needs the frontend packages but not a frontend build or staged
-# documentation. CTest drives the existing target, so its identity, fixture and environment
-# steps stay in one place; desktop.fmt and desktop.deny are registered with the other crates.
+# The backend-only lint and unit tests need the frontend packages but not a frontend build or
+# staged documentation. CTest drives the existing targets, so their identity, fixture and
+# environment steps stay in one place; desktop.fmt and desktop.deny are registered with the
+# other crates. desktop.rust is one of the native Rust unit tests that CTest names `*.rust`.
+# Both drive a build of this tree, so they never run at once.
 if(BUILD_TESTING)
   add_test(NAME desktop.clippy
     COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --config "$<CONFIG>" --target desktop-host-unit-clippy)
   set_tests_properties(desktop.clippy PROPERTIES
-    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" LABELS rust_quality TIMEOUT 1800)
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" LABELS rust_quality TIMEOUT 1800 RESOURCE_LOCK desktop_host_build)
+  add_test(NAME desktop.rust
+    COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --config "$<CONFIG>" --target desktop-host-unit-test)
+  set_tests_properties(desktop.rust PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 1800 RESOURCE_LOCK desktop_host_build)
 endif()
 
 cadrumo_build_step(step_comment desktop-run GROUP desktop

@@ -5,7 +5,8 @@ from typing import Any
 import pytest
 
 from ..operation_guidance import operation_guidance
-from ..protocol_contract import has_refusal, unknown_outcome_instruction, validate_tool_arguments
+from ..protocol_contract import has_refusal, unknown_outcome_notice, validate_tool_arguments
+from ..served_words import McpNotice, notice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -58,9 +59,9 @@ def test_inline_refusal_is_reported_and_lost_read_is_not_a_failed_write() -> Non
     assert has_refusal(response)
     response["completion"] = {"outcome": "unresolved", "code": "connection_closed"}
     assert not has_refusal(response)
-    instruction = unknown_outcome_instruction(response)
-    assert instruction is not None
-    assert "Do not repeat this call" in instruction
+    found = unknown_outcome_notice(response)
+    assert found is not None and found[0] is McpNotice.UNSETTLED_STEPS
+    assert "Do not repeat this call" in notice(found[0], "en", **found[1])
     assert operation_guidance("execute", response)["next_call"]["tool"] == "result"
 
 

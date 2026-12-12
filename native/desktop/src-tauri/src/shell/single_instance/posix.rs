@@ -493,14 +493,15 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    /// The per-user temporary directory is too deep for `sun_path` here.
+    /// The system's own temporary directory, whatever the caller set: a per-user or
+    /// build-tree temporary directory can be too deep for `sun_path`.
     #[cfg(target_os = "macos")]
     fn scratch_base() -> PathBuf {
         PathBuf::from("/private/tmp")
     }
     #[cfg(not(target_os = "macos"))]
     fn scratch_base() -> PathBuf {
-        std::env::temp_dir()
+        PathBuf::from("/tmp")
     }
 
     fn unverified() -> io::Result<()> {

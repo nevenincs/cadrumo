@@ -146,6 +146,7 @@ class ProfileConnectionSessionMixin:
             # nor an external provider. Operations assess their own needs.
             published_authority=Availability.NOT_REQUIRED,
             provider=Availability.NOT_REQUIRED,
+            eligible=host.outside_agent_operations(),
         )
         if isinstance(status, AccessDenied):
             return status
@@ -694,6 +695,11 @@ class ProfileConnectionSessionMixin:
 
     def disconnect(self: RuntimeProfileConnections, context: ConnectionContext) -> None:
         """Release only this connection's authority; keep native login provenance separate."""
+        with self._guard:
+            # The attach ends with its connection, before anything else of the connection is released.
+            self._application_attaches.pop(context.connection_id, None)
+        # Closing the attach or the door's control connection revokes the door and ends its connections.
+        self._doors.disconnected(context.connection_id)
         self._cancel_connection_login(context)
         self._cancel_service_admissions(context.connection_id)
         self._events.disconnect(context)

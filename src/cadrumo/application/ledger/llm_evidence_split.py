@@ -318,7 +318,7 @@ def apply_evidence_split(
             context={"transaction_id": suggestion.transaction_id, "child_count": len(suggestion.children)},
         )
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    parent = repository.load().get(suggestion.transaction_id)
+    parent = repository.load_by_ids((suggestion.transaction_id,)).get(suggestion.transaction_id)
     if parent is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",

@@ -12,6 +12,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from uuid import UUID, uuid4
 
+from cadrumo.application.operations.models import OperationDefinitionId
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_administration import (
     AccessAdministrationAction,
@@ -295,8 +296,13 @@ class SessionAuthorityAccess(SessionAuthorityCore):
         session_id: UUID,
         published_authority: Availability,
         provider: Availability,
+        eligible: frozenset[OperationDefinitionId] = frozenset[OperationDefinitionId](),
     ) -> ProfileAccessStatus | AccessDenied:
-        """Reevaluate the caller's own lease and use the existing safe projection."""
+        """Reevaluate the caller's own lease and use the existing safe projection.
+
+        ``eligible`` names the operations an outside agent may run, read from the
+        registry now, which a scope of all eligible operations is reported as.
+        """
         with self.owner.admission_guard():
             facts = self._facts(connection_id)
             if isinstance(facts, AccessDenied):
@@ -314,6 +320,7 @@ class SessionAuthorityAccess(SessionAuthorityCore):
                 context=facts.context,
                 published_authority=published_authority,
                 provider=provider,
+                eligible=eligible,
             )
             suspended = self._suspended.get(session_id) if session is None else None
             if suspended is None:

@@ -6,9 +6,11 @@ mod auth_browser;
 mod close_outcome;
 mod docs;
 mod environment;
+mod external_agents;
 mod launch;
 mod logs;
 mod manager;
+mod package_refusal;
 #[cfg(test)]
 mod process_creation_audit;
 mod role;
@@ -18,6 +20,7 @@ mod startup;
 mod startup_alert;
 mod startup_logging;
 mod startup_outcome;
+mod supervised;
 mod terminal;
 #[cfg(test)]
 mod window_fixtures;

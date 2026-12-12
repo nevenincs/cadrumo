@@ -20,7 +20,9 @@
             {
               "active": true,
               "bucket_id": "<bucket-id>",
-              "name": "docs-sequence-sandbox"
+              "creation_unresolved": false,
+              "name": "docs-sequence-sandbox",
+              "publication_unconfirmed": false
             }
           ]
         },

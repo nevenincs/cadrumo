@@ -187,7 +187,8 @@ def test_publication_is_receipted_literal_and_a_republish_preserves_external_not
         assert world.sheets.value_bodies[0]["valueInputOption"] == "RAW"
         assert world.sheets.cells[identifier][("Detalle", 5, 4)] == '=IMPORTXML("https://example.invalid", "x")'
         assert world.sheets.cells[identifier][("Cálculos", 5, 2)] == "29"
-        assert world.sheets.cells[identifier][("Cálculos", 5, 5)] == 99.75
+        # No saved figure fills a repeating row, so the amount follows the concept with no row column.
+        assert world.sheets.cells[identifier][("Cálculos", 5, 4)] == 99.75
         assert world.sheets.read_ranges
         assert all(":" not in address and not address.startswith("'Entradas'") for address in world.sheets.read_ranges)
         world.sheets.cells[identifier][("Entradas", 5, 2)] = "User review note"

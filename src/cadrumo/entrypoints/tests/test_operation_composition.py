@@ -260,6 +260,7 @@ def test_production_composition_imports_only_public_operation_defining_modules()
         "application.operations.persistence.journal",
         "application.operations.registry",
         "application.operations.registry_schema_validation",
+        "application.operations.secret_reply",
     }
 
 

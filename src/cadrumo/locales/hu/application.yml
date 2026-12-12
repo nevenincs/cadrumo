@@ -1156,12 +1156,6 @@ application:
           több találat: %{candidates}.'
         empty_invoice_patch: A számla javításához legalább egy módosítandó mezőt meg
           kell adni.
-        figure_correction_linked_invoice: 'A(z) %{invoice_id} számla összegei nem
-          javíthatók: %{linked_transaction_count} mozgás és %{document_count} dokumentum
-          a jelenlegi azonosítójával hivatkozik rá, az összegek javítása pedig újat
-          ad neki. Ha a számlát így állították ki, javítsd helyesbítő számlával (factura
-          rectificativa); ha rögzítési hiba volt, előbb bontsd a mozgások kapcsolatát
-          az `aeat app ledger unlink` paranccsal.'
         figure_correction_needs_one_line: 'A(z) %{invoice_id} számla összegei nem
           javíthatók: %{line_count} tétele van, vagy a mennyiség nem egy, az összegek
           pedig csak egy adóalappal és egy kulccsal rögzített számlán javíthatók.
@@ -1644,7 +1638,7 @@ application:
         módszer szerint értelmezendők (RD 1619/2012 15.5. cikk), és a cseréhez a lecserélt
         számla is kell.'
       invoice_rectificativa_period_needs_fact: A(z) %{number} számla helyesbítő számla,
-        és a módosítás időszaka az oldalától, az okától és a LIVA 89.Cinco. és 114.Dos.
+        és a módosítás időszaka az oldalától, az okától és a LIVA 89.Cinco és 114.Dos
         cikke szerinti választástól függ, amelyet a nyilvántartás még nem ad meg.
       invoice_used_goods_margin_unmodelled: A(z) %{number} kiállított számla a használt
         cikkek különleges rendszerébe (régimen especial de los bienes usados) tartozik,
@@ -2799,8 +2793,8 @@ application:
       withholding_invoice_rent_rate_unrecognised: A(z) {counterparty} által kiállított
         {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz
         egy bérleti díjra, amely sem az általános bérleti levonási kulcsnak, sem a
-        Ceutára és Melillára vonatkozó kulcsnak nem felel meg a számla napján. Ellenőrizd
-        a számla alapját és levonását.
+        Ceuta és Melilla területére vonatkozó kulcsnak nem felel meg a számla napján.
+        Ellenőrizd a számla alapját és levonását.
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: vezetéknév és keresztnév
@@ -3368,17 +3362,18 @@ application:
       external_import_filed_header_requires_fichero: A benyújtott {modelo}-es nyomtatványt
         ({period}) az AEAT-nak benyújtott fájlból rögzítjük, mert csak az a fájl adja
         meg a bevallás típusát; egy mezőtáblázat nem. Importáld a benyújtott fájlt,
-        vagy add meg a benyújtott összegeket a védett casilla_values mezőben, a --file kapcsoló nélkül.
+        vagy add meg a benyújtott összegeket a védett casilla_values mezőben, a --file
+        kapcsoló nélkül.
       external_import_justificante_mismatch: A megadott igazolás nem egyezik a Modelo
-        %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási
-        évvel és a(z) %{period} időszakkal.
-      external_import_justificante_missing: A külső benyújtás (%{evidence_kind})
-        bizonyítéka nincs igazolásként mentve. Mentsd a meglévő
-        igazolást az `aeat app live justificante import --modelo MODELO --year YEAR
-        --period PERIOD --file PATH --secrets-stdin` paranccsal, a várt kódot a JSON-objektum
-        csv nevű szövegmezőjében megadva, vagy töltsd le az igazolást az `aeat app
-        live justificante pull --modelo MODELO --year YEAR --period PERIOD` paranccsal.
-        Ezután használd a CSV-t a bizonyíték azonosítójaként.
+        %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási évvel és a(z) %{period}
+        időszakkal.
+      external_import_justificante_missing: A külső benyújtás (%{evidence_kind}) bizonyítéka
+        nincs igazolásként mentve. Mentsd a meglévő igazolást az `aeat app live justificante
+        import --modelo MODELO --year YEAR --period PERIOD --file PATH --secrets-stdin`
+        paranccsal, a várt kódot a JSON-objektum `csv` nevű szövegmezőjében megadva,
+        vagy töltsd le az igazolást az `aeat app live justificante pull --modelo MODELO
+        --year YEAR --period PERIOD` paranccsal. Ezután használd a CSV-t a bizonyíték
+        azonosítójaként.
       external_import_m303_filing_evidence_required: A Modelo 303 külső importjához
         teljes, típusos bevallási bizonyíték szükséges; ez nem következtethető ki
         a mezőértékekből.
@@ -3410,8 +3405,7 @@ application:
       external_import_target_mismatch: A bevallás bizonyítéka nem a kiválasztott profilhoz,
         bevalláshoz vagy időszakhoz tartozik.
       external_import_tax_id_missing: A külső bevallásimport bizonyítéka (%{evidence_kind})
-        megköveteli a bevalló adóazonosítóját, mielőtt igazolásrekordhoz
-        rendelhető.
+        megköveteli a bevalló adóazonosítóját, mielőtt igazolásrekordhoz rendelhető.
       external_import_unknown_casillas: 'A Cadrumón kívül benyújtott bevallás importja
         olyan rovat-azonosítókat tartalmaz, amelyeket a Modelo %{modelo} nyomtatvány
         definíciói nem deklarálnak a(z) %{filing_year} adóévre és %{period} időszakra:
@@ -3500,7 +3494,7 @@ application:
         issuer_increase_election: melyik utat választottad az általad áthárított növelésre
         issuer_minoracion_election: melyik utat választottad az általad áthárított
           csökkentésre
-        issuer_minoracion_regularisation_period: melyik időszakban önellenőrzöd
+        issuer_minoracion_regularisation_period: melyik időszakban rendezed
         recipient_increase_period: melyik időszakban vonod le a növelést
         rectification_cause: miért helyesbíti az ügyletet
         rectification_direction: csökkenti vagy növeli-e az összegeket
@@ -3554,7 +3548,7 @@ application:
         invoice_used_goods_margin_unmodelled: 'a használt cikkek különleges rendszerében
           (régimen especial de los bienes usados) végzett értékesítés árrésalapját
           (art. 137) a program nem számítja ki: add meg magad az árrés adóalapját
-          és adóját a Modelo 303 kulcsához tartozó fizetendő áfa (devengado) mezőiben'
+          és adóját a Modelo 303 kulcsához tartozó fizetendő áfa mezőiben'
         linked_movement_contradicts_invoice: az adóalapja vagy az IVA-összege eltér
           a kifizetett számláétól
         missing_business_classification: még nincs besorolva üzleti, magán vagy vegyes
@@ -3912,6 +3906,10 @@ application:
       value_presentation_data_type_undeclared: Nincs megadva, hogyan jelenjenek meg
         a(z) %{data_type} adattípus értékei, ezért az érték nem látható. A mellékelt
         adatok hiányosak, és semmi, amit megadtál, nem okozta.
+      verification_race_calculation_changed: A mentett számítás megváltozott a bevallás
+        ellenőrzése közben; semmi sem lett mentve. Ellenőrizd újra.
+      verification_race_workflow_changed: Az ellenőrzés alapjául szolgáló adatok megváltoztak
+        a bevallás ellenőrzése közben; semmi sem lett mentve. Ellenőrizd újra.
       verification_report_not_found: 'Nem található ellenőrzési jelentés ezzel az
         azonosítóval: %{verification_report_id}.'
       withholding_order_number_above_form_ceiling: A(z) %{order_number} sorszám meghaladja
@@ -5027,6 +5025,7 @@ application:
         ledger_counterparty_filing_name: Add meg a partner nevét a bevalláshoz
         ledger_evidence_review_list: Nézd át a függő dokumentumokat
         ledger_inventory_movement_claim: Rendeld a tételt a készletedhez
+        ledger_invoice_update_fx_rate: Add meg a számla átváltási árfolyamát
         ledger_invoice_update_operation_type: Add meg a számla ügylettípusát
         ledger_link: Kapcsold össze a számlát a kifizetésével
         ledger_preflight: Ellenőrizd az időszak nyilvántartását
@@ -5076,6 +5075,8 @@ application:
         profile_create: Hozz létre egy profilt
         profile_descendiente: Nézd át a leszármazottaidat
         profile_edit: Szerkeszd a profilodat
+        profile_finish_create: Fejezd be ennek a profilnak a létrehozását, és válaszd
+          ki
         profile_inmueble_add: Add hozzá az ingatlant
         profile_inmueble_edit: Javítsd az ingatlant
         profile_list: Nézd át a profiljaidat
@@ -5246,6 +5247,16 @@ application:
     verdict_matches: Az értékek egyeznek
     verdict_mismatches: Eltérések találhatók
     year: Év
+  reference:
+    refusal:
+      period_token_invalid: 'A(z) ''%{code}'' nem időszaka a Modelo %{modelo} nyomtatványnak
+        a(z) %{year} filing_year esetén. Az időszakai: %{tokens}.'
+      period_token_unknown: A(z) '%{code}' és a(z) %{year} filing_year együtt nem
+        alkot bevallási időszakot.
+      portal_filters_exclusive: A portálokat ``category`` vagy ``modelo`` szerint
+        szűrd, ne mindkettő szerint.
+      year_without_period: 'A filing_year mellé időszak is kell: a kettőt együtt,
+        egyetlen bevallási időszakként olvassuk.'
   storage:
     calc_sheets:
       engine:
@@ -5589,6 +5600,10 @@ application:
         {maximum_utf8_bytes} bájt lehet; a kapott méret {utf8_byte_count}.
       profile_proof_cancelled: A profiljelszó ellenőrzése megszakadt, mielőtt befejeződött
         volna.
+      profile_text_control_character: A(z) %{field} mező a sortöréstől és a tabulátortól
+        eltérő vezérlőkaraktert tartalmaz; töröld.
+      profile_text_lone_surrogate: A(z) %{field} mező egy magányos UTF-16 helyettesítő
+        kódegységet tartalmaz, ami nem karakter; töröld.
       profile_text_too_long: A(z) %{field} mező legfeljebb %{limit} karaktert enged
         meg; rövidítsd le.
       profile_value_format: A(z) %{field} nem lett mentve. %{format}
@@ -5875,9 +5890,10 @@ application:
       edit_missing_modelo_requirements: 'Az azonosító adatok teljesek, de ez a profil
         IVA-t vall be, és még hiányoznak a Modelo 303 kötelező mezői. Add hozzá ezeket
         a kapcsolókat ugyanahhoz a parancshoz, és futtasd újra: %{missing_flags}.'
-      imputation_year_required: 'Az elszámolási elvet és a Código de Comercio-választ
-        egy-egy adóévre kell megadni. Add hozzá ezt a kapcsolót, és futtasd újra a
-        parancsot: %{missing_flags}.'
+      imputation_year_required: Az elszámolási elvet és a Código de Comercio-választ
+        egy-egy adóévre kell megadni. Add meg őket az adóévükre a(z) %{election_operation}
+        művelettel, vagy add meg az adóévet ugyanabban a módosításban a(z) %{year_question}
+        válaszként.
       persist_patch_unknown_question_id: A varázsló javítása ismeretlen kérdésazonosítóra
         hivatkozik.
       profile_flag_required: A varázslóhoz --profile NÉV szükséges (nincs implicit

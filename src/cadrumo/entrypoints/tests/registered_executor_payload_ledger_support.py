@@ -8,6 +8,7 @@ from decimal import Decimal
 from pydantic import BaseModel
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...application.actividad_asset.activity_asset_contracts import (
     ActivityAssetAcquisitionPart,
     ActivityAssetKeptPart,
@@ -539,6 +540,7 @@ def _ledger_preflight(ctx: PayloadContext) -> PayloadResult:
 
 
 def _ledger_history(ctx: PayloadContext) -> PayloadResult:
+    adopt_event_history(str(ctx.profile_id))
     ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
     created = _seed_unprocessed_outgoing(
         ctx, ports, booked_date=date(2025, 1, 15), amount="12.00", description="conformance history seed"
@@ -554,6 +556,7 @@ def _ledger_history(ctx: PayloadContext) -> PayloadResult:
 
 
 def _ledger_view(ctx: PayloadContext) -> PayloadResult:
+    adopt_event_history(str(ctx.profile_id))
     ports = compose_ledger_action_ports(bucket_id=str(ctx.profile_id), operation=ctx.operation)
     created = _seed_unprocessed_outgoing(
         ctx, ports, booked_date=date(2025, 1, 15), amount="12.00", description="conformance view seed"
@@ -696,7 +699,6 @@ def _ledger_list(ctx: PayloadContext) -> PayloadResult:
             "filters": ("period=1T", "year=2025", "classification=not_yet_processed"),
             "group": LEDGER_LIST_PRIVATE_FILTER_SENTINEL,
             "limit": 2,
-            "offset": 1,
             "sort_by": LedgerSortField.DESCRIPTION,
         },
     )
@@ -827,6 +829,7 @@ def _ledger_invoice_add(ctx: PayloadContext) -> PayloadResult:
             "issued_at": date(2025, 5, 1),
             "taxable_base": {"decimal": "100.00"},
             "iva_rate": {"decimal": "21"},
+            "iva_category": "domestic_general",
             "currency": "EUR",
         },
     )
@@ -843,6 +846,7 @@ def _ledger_invoice_preview(ctx: PayloadContext) -> PayloadResult:
             "counterparty_country": "ES",
             "invoice_number": "CONFORMANCE-INVOICE-2025-PREVIEW",
             "issued_at": date(2025, 5, 1),
+            "iva_category": "domestic_general",
             "currency": "EUR",
             "lines": (
                 InvoiceFiguresPreviewLine(

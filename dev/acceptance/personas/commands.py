@@ -16,7 +16,12 @@ from functools import cache
 from cadrumo.core.capabilities import ServiceCapability
 from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
 from cadrumo.entrypoints.tests.persona_history_replay import preceding_quarter
-from cadrumo.entrypoints.tests.persona_replay_requests import classify_patch, household_leaves, party_name
+from cadrumo.entrypoints.tests.persona_replay_requests import (
+    DESCENDANT_FLAG_KEYS,
+    classify_patch,
+    household_leaves,
+    party_name,
+)
 from cadrumo.entrypoints.tests.persona_withholding_capture import WithholdingCapture
 from cadrumo.tests.persona_types import (
     FieldValue,
@@ -30,6 +35,8 @@ from cadrumo.tests.persona_types import (
     YearEnvelope,
 )
 from cadrumo_client.commands.parameters import OptionSpec
+
+from ..modelo_390_attestation import year_end_attestation_observed_at_text
 
 PROFILE_EDIT: tuple[str, ...] = ("config", "profile", "edit")
 DESCENDANT_ADD: tuple[str, ...] = ("config", "profile", "descendiente", "add")
@@ -46,30 +53,6 @@ CLASSIFY_OPTIONS: Mapping[str, str] = {
     "recargo_amount": "--recargo-amount",
     "deduction_fact_kind": "--deduction-kind",
     "counterparty_country": "--counterparty-country",
-}
-
-#: The ``--descendiente`` flag key each canonical descendant leaf is given by.
-DESCENDANT_FLAG_KEYS: Mapping[str, str] = {
-    "birth_date": "NACIMIENTO",
-    "relacion": "RELACION",
-    "inscripcion_registro_civil": "INSCRIPCION",
-    "acogimiento_resolucion": "ACOGIMIENTO",
-    "fallecimiento": "FALLECIMIENTO",
-    "discapacidad": "DISCAPACIDAD",
-    "convivencia": "CONVIVENCIA",
-    "dependencia_economica": "DEPENDENCIA",
-    "custodia_compartida": "CUSTODIA",
-    "rentas_anuales": "RENTAS",
-    "declaracion_propia": "DECLARACION_PROPIA",
-    "prorrata_minimo": "PRORRATA",
-    "meses_madre_trabajo": "MESES_TRABAJO",
-    "alta_posterior_nacimiento_mes": "ALTA_POSTERIOR_MES",
-    "segundo_ciclo_infantil_inicio_mes": "SEGUNDO_CICLO_INFANTIL_INICIO_MES",
-    "gastos_guarderia": "GASTOS_GUARDERIA",
-    "gastos_guarderia_mensuales": "GASTOS_GUARDERIA_MENSUAL",
-    "cotizaciones_ss_madre": "COTIZACIONES_SS_MADRE",
-    "nif": "NIF",
-    "apellidos_nombre": "APELLIDOS_NOMBRE",
 }
 
 #: Profile schema paths the profile edit takes as a dedicated on/off option rather than as a wizard answer.
@@ -478,7 +461,10 @@ def work_create_arguments(modelo: str, year: int, period: str, actor: str) -> tu
 
 
 def attestation_arguments(year: int, period: str, actor: str) -> tuple[str, ...]:
-    """The Modelo 390 exoneration attestation the last Modelo 303 period calculates with, observed at year end."""
+    """The Modelo 390 exoneration attestation the last Modelo 303 period calculates with.
+
+    It is observed at noon of the first day after the year closes, the first day the attestation admits.
+    """
     return (
         "app",
         "modelo",
@@ -489,7 +475,7 @@ def attestation_arguments(year: int, period: str, actor: str) -> tuple[str, ...]
         "--period",
         period,
         "--observed-at",
-        f"{year}-12-31T12:00:00+00:00",
+        year_end_attestation_observed_at_text(year),
         "--by",
         actor,
     )

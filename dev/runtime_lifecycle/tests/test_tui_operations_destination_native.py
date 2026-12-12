@@ -38,10 +38,10 @@ from cadrumo.application.operations.frontend_projection import OperationPublicPr
 from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.search.workbench import WorkbenchDestinationAdmissionState
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.view_operation import ProfileViewOperationRequest, ProfileViewPageKind
 from cadrumo.core.config import override_settings
-from cadrumo.core.i18n.render import tr
+from cadrumo.core.i18n.render import output_language, tr
 from cadrumo.core.operations import OperationFrontendProjection, OperationLifecycle, profile_operation_subject
 from cadrumo.entrypoints.operation_composition import build_production_operation_registry
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
@@ -69,6 +69,7 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.installation import installation
 from cadrumo_client.transport.operation_controller import OperationController
+from cadrumo_client.transport.profile_language import read_profile_language
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_mcp.mcp.admitted_operations import call_admitted_operation
 from cadrumo_mcp.mcp.operation_contract_cache import OperationContractCache
@@ -103,12 +104,14 @@ _SETTLE_SECONDS = 180
 class _LoginObservation:
     login_id = "tui-operations-destination-native-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=owner_id(),
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )
@@ -196,6 +199,11 @@ class _McpConnection:
     def _admitted(self) -> FrontendClient:
         assert self.client is not None
         return self.client
+
+    def served_language(self) -> str:
+        """The held profile's output language, or the settings default when it stores none."""
+        stored = read_profile_language(self._admitted()).language
+        return output_language() if stored is None else stored.value
 
     def held_secret(self, reference: UUID) -> bytearray:
         """Answer as a connection that holds nothing under any reference."""

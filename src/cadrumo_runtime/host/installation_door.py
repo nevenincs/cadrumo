@@ -3,10 +3,10 @@
 An installation act names no profile session, so nothing a profile login
 proves is available to admit it. The door admits it on the same evidence the
 confirmed profile deletion uses: the verified native peer and boot, and an
-active unlocked login of the peer's own account, reobserved rather than
-remembered. An act that changes records also takes the lifecycle exclusion
-that serializes custody changes with polling and shutdown. The frontend a
-request names is recorded and decides nothing.
+active login of the peer's own account, reobserved rather than remembered.
+An act that changes records also takes the lifecycle exclusion that
+serializes custody changes with polling and shutdown. The frontend a request
+names is recorded and decides nothing.
 
 The door owns framing. A handler never reads or writes the channel: it asks
 its exchange for a passphrase, hands it a recovery code to deliver, and returns
@@ -242,7 +242,7 @@ class InstallationActExchange:
         observed = self._login.observe(credential_facilities=Availability.UNAVAILABLE)
         if not self._owner._admitting():
             raise RefusalError(RefusalCode.DRAINING)
-        if not observed.active or not observed.unlocked or observed.os_owner_id != self._context.peer.os_owner_id:
+        if not observed.active or observed.os_owner_id != self._context.peer.os_owner_id:
             raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
 
     def receive_secret[SecretT: BaseModel](self, document: type[SecretT]) -> SecretT:

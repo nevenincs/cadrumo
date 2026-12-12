@@ -41,6 +41,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAP
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -212,6 +213,7 @@ class ModeloDeclarationsSearchExecutor:
 def build_modelo_declarations_search_definition(reader_factory: DeclarationListReaderFactory) -> OperationDefinition:
     """Declare one securely stored request, which carries what the filer typed, with an encrypted result."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_DECLARATIONS_SEARCH_OPERATION_DEFINITION_ID,
         request_type=ModeloDeclarationsSearchRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

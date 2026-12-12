@@ -31,6 +31,7 @@ from .operations.frontend_requests import OperationResultProjectionSuccessV1
 from .operations.models import CredentialFreeOperationRequest, OperationIdentity, OperationRequest
 from .operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from .operations.owner import OperationExecutorContext
+from .operations.person_act_declaration import OperationPersonAct
 from .operations.registry import (
     OperationPublicDefinitionContractV1,
     OperationPublicDefinitionRegistrationV1,
@@ -129,6 +130,7 @@ def build_workbench_generation_operation_definition(
 ) -> OperationDefinition:
     """Enroll one recorded, read-only generation with a real composed reader."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=WORKBENCH_GENERATION_OPERATION_DEFINITION_ID,
         request_type=WorkbenchGenerationOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

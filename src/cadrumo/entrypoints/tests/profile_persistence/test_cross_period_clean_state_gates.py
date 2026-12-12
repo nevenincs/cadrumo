@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
+from uuid import UUID
 
 import pytest
 from pydantic import AnyHttpUrl, TypeAdapter
@@ -33,7 +34,10 @@ from ....adapters.persistence.profile.modelos_work_units import WorkUnitCatalogu
 from ....adapters.persistence.profile.tests.modelo_303_filed_disposition import modelo_303_filed_disposition
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.storage.operator_scope import build_operator_scope_ports
-from ....adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
+from ....adapters.persistence.storage.tests.profile_capsule_runtime import (
+    bound_test_profile_record,
+    seed_test_profile_record,
+)
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.calculations.cross_period_clean_state import cross_period_dependency_requirements
 from ....application.calculations.cross_period_models import (
@@ -58,6 +62,7 @@ from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ....application.operator_actions.models import PreconditionVerdict
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.buckets.event import BucketEventType
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -128,6 +133,33 @@ def _store_ready_profile_record(*, activity_start_date: str | None = None) -> No
             context=profile_creation_context_for_test(),
         ),
     )
+
+
+def _store_complete_record_predating_the_alta_date_rule() -> None:
+    """Store a setup-complete activity filer that states no alta date, as completed before the rule owed it.
+
+    Completing setup now refuses an activity filer without
+    ``censo.activity_start_date``, but a record completed before that rule
+    stays complete: the repository's fact write keeps the setup state and owes
+    completeness to no one. The record is completed with its alta date, then
+    that one fact is written away through the same repository door.
+    """
+    _store_ready_profile_record()
+    identity = UUID(_BUCKET_ID)
+    with bound_test_profile_record(identity) as repository:
+        current = repository.load(identity)
+        repository.apply_fact_changes(
+            identity,
+            facts=tuple(fact for fact in current.facts if fact.path != "censo.activity_start_date"),
+            expected_revision=current.record_revision,
+            expected_content_digest=current.content_digest,
+            event_type=BucketEventType.PROFILE_VALUES_UPDATED,
+            event_payload={},
+            now=datetime.now(UTC),
+        )
+        stored = repository.load(identity)
+    assert stored.setup_state is ProfileSetupState.COMPLETE
+    assert all(fact.path != "censo.activity_start_date" for fact in stored.facts)
 
 
 def _persist_390_draft(
@@ -612,17 +644,19 @@ def test_verify_fails_closed_when_profile_records_no_activity_start_date(tmp_pat
     filing. When an evidence-missing cross-period dependency blocks, the gate
     surfaces a BLOCKING finding prompting the operator to record the date, rather
     than silently opening. The grant stays refused.
+
+    Verification reads the taxpayer from the stored record. Every activity
+    filer completing setup now owes its alta date, so the record that reaches
+    this gate is one completed before that rule and never given the date.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        _store_ready_profile_record()
+        _store_complete_record_predating_the_alta_date_rule()
         objects = profile.repository
         work_units, calculations, filings, reports, observations, events = _fixture_repositories(objects)
         revision_id = _persist_390_draft(
             work_unit_repository=work_units,
             calculation_repository=calculations,
         )
-        no_activity_profile = workflow_profile()
-        assert no_activity_profile.activity_start_date is None
 
         report = _verify_with_fixture_repositories(
             revision_id,
@@ -632,7 +666,7 @@ def test_verify_fails_closed_when_profile_records_no_activity_start_date(tmp_pat
             reports=reports,
             observations=observations,
             events=events,
-            taxpayer=no_activity_profile,
+            taxpayer=workflow_profile(),
         )
 
     assert report.granted_verificado_completo is False

@@ -37,13 +37,20 @@ from .....application.modelo.reconciliation_records import (
     ModeloReconciliationVerdict,
     list_modelo_reconciliations,
 )
-from .reconciliation_persist_support import modelo_reconcile, persist_filed_revision, persist_work_unit
+from ....inbound.justificante.parser import parse_justificante
+from .reconciliation_persist_support import (
+    modelo_reconcile,
+    persist_filed_revision,
+    persist_receipt_matching_revision,
+    persist_work_unit,
+)
 
 __all__ = ["isolated_backend"]
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
-MODELO_130_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_130_2026Q1.pdf"
+# Modelo 111 declares the casilla its receipt total reconciles against, so a matching unit can be compared.
+MODELO_111_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_111_2026Q1.pdf"
 _WORK_UNIT_TIMESTAMP = datetime(2026, 5, 28, 13, 30, 0, tzinfo=UTC)
 
 isolated_backend = active_profile_isolated_backend_fixture(profile_overrides={"identity.tax_id": "00000000T"})
@@ -61,18 +68,23 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
     # one, so the seeded unit carries the revision the registry actually selects.
     with bundled_indexed_authority().operation() as operation:
         revision_id = str(operation.revision_for_context(modelo, filing_year=filing_year, period=period).id)
-    work_unit_id = persist_work_unit(
-        bucket_id=bucket_id,
-        modelo=modelo,
-        filing_year=filing_year,
-        period=period,
-        revision_id=revision_id,
-        timestamp=_WORK_UNIT_TIMESTAMP,
-    )
-    # A reconcile compares the receipt with a saved calculation, so each unit carries one.
-    work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
-    assert work_unit is not None
-    persist_filed_revision(work_unit, casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
+        work_unit_id = persist_work_unit(
+            bucket_id=bucket_id,
+            modelo=modelo,
+            filing_year=filing_year,
+            period=period,
+            revision_id=revision_id,
+            timestamp=_WORK_UNIT_TIMESTAMP,
+        )
+        # A reconcile compares the receipt with a saved calculation, so each unit carries one: a unit of
+        # the receipt's modelo holds its printed total, a unit of another modelo mismatches on identity first.
+        work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
+        assert work_unit is not None
+        receipt = parse_justificante(MODELO_111_FIXTURE)
+        if modelo == receipt.modelo:
+            persist_receipt_matching_revision(work_unit, receipt, operation=operation, clock=_WORK_UNIT_TIMESTAMP)
+        else:
+            persist_filed_revision(work_unit, casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
     return work_unit_id
 
 
@@ -81,7 +93,7 @@ def _reconcile(work_unit_id: str, *, operation: PinnedAuthorityOperation) -> Non
         ModeloReconciliationCommand(
             work_unit_id=work_unit_id,
             source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
-            source_path=MODELO_130_FIXTURE,
+            source_path=MODELO_111_FIXTURE,
             actor="tester",
         ),
         operation=operation,
@@ -93,12 +105,12 @@ def test_history_lists_recorded_reconciliations_with_typed_fields(
 ) -> None:
     """Several reconciliations all surface in the history with their typed fields.
 
-    A modelo=130 work unit matches the modelo_130 fixture (verdict MATCHES,
+    A modelo=111 work unit matches the modelo_111 fixture (verdict MATCHES,
     zero diffs); a modelo=303 work unit mismatches it (verdict MISMATCHES, a
     modelo diff). The history projects both with the right verdict, source kind,
     diff count, and actor.
     """
-    matching_unit = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    matching_unit = _seed_work_unit(modelo="111", filing_year=2026, period="1T")
     mismatching_unit = _seed_work_unit(modelo="303", filing_year=2026, period="1T")
     _reconcile(matching_unit, operation=operation)
     _reconcile(mismatching_unit, operation=operation)
@@ -115,7 +127,7 @@ def test_history_lists_recorded_reconciliations_with_typed_fields(
     assert matched.diff_count == 0
     assert matched.source_kind is ModeloReconciliationEvidenceKind.JUSTIFICANTE
     assert matched.actor == "tester"
-    assert matched.source_path.endswith("modelo_130_2026Q1.pdf")
+    assert matched.source_path.endswith(MODELO_111_FIXTURE.name)
 
     mismatched = by_unit[mismatching_unit]
     assert mismatched.verdict is ModeloReconciliationVerdict.MISMATCHES
@@ -124,8 +136,8 @@ def test_history_lists_recorded_reconciliations_with_typed_fields(
 
 def test_history_narrows_to_one_work_unit(operation: PinnedAuthorityOperation) -> None:
     """The optional work_unit_id filter narrows the history to one work unit."""
-    unit_a = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
-    unit_b = _seed_work_unit(modelo="130", filing_year=2026, period="2T")
+    unit_a = _seed_work_unit(modelo="111", filing_year=2026, period="1T")
+    unit_b = _seed_work_unit(modelo="111", filing_year=2026, period="2T")
     _reconcile(unit_a, operation=operation)
     _reconcile(unit_b, operation=operation)
 
@@ -141,7 +153,7 @@ def test_history_narrows_to_one_work_unit(operation: PinnedAuthorityOperation) -
 
 def test_history_orders_oldest_first(operation: PinnedAuthorityOperation) -> None:
     """Repeated reconciliations of one unit list oldest-first by reconciled_at."""
-    unit = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    unit = _seed_work_unit(modelo="111", filing_year=2026, period="1T")
     _reconcile(unit, operation=operation)
     _reconcile(unit, operation=operation)
 
@@ -173,8 +185,8 @@ def test_anti_tautology_unreconciled_unit_absent_from_history(
     reconcile it, then assert the history lists only the first. If this passed
     with the unreconciled unit present, the read-back would be tautological.
     """
-    reconciled_unit = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
-    never_reconciled_unit = _seed_work_unit(modelo="130", filing_year=2026, period="3T")
+    reconciled_unit = _seed_work_unit(modelo="111", filing_year=2026, period="1T")
+    never_reconciled_unit = _seed_work_unit(modelo="111", filing_year=2026, period="3T")
     _reconcile(reconciled_unit, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:

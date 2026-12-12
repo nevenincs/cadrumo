@@ -117,13 +117,31 @@ pub(crate) fn read_frame(
     Ok((kind, payload))
 }
 
-pub(super) fn read_idle_frame(pipe: &RuntimeChannel) -> Result<(u8, Vec<u8>), Refusal> {
+/// As [`frame_header`], for a held connection, where the runtime may also
+/// write one secret frame: the one-shot secret reply that follows a result
+/// projection which announced it.
+pub(super) fn connection_frame_header(header: &[u8; 5]) -> Result<(u8, usize), Refusal> {
+    if header[0] != SECRET_FRAME {
+        return frame_header(header);
+    }
+    let size = u32::from_be_bytes([header[1], header[2], header[3], header[4]]) as usize;
+    if size == 0 || size > MAXIMUM_SECRET_BYTES {
+        return Err(Refusal::InvalidFrame);
+    }
+    Ok((SECRET_FRAME, size))
+}
+
+/// Reads one frame of a held connection once its first byte arrives. Its
+/// payload, which may be a secret, is wiped wherever it is dropped.
+pub(super) fn read_idle_frame(
+    pipe: &RuntimeChannel,
+) -> Result<(u8, zeroize::Zeroizing<Vec<u8>>), Refusal> {
     let mut header = [0u8; 5];
     pipe.read_idle_byte(&mut header[0])?;
     let deadline = Instant::now() + FRAME_BUDGET;
     pipe.read_exact(&mut header[1..], deadline)?;
-    let (kind, size) = frame_header(&header)?;
-    let mut payload = vec![0u8; size];
+    let (kind, size) = connection_frame_header(&header)?;
+    let mut payload = zeroize::Zeroizing::new(vec![0u8; size]);
     pipe.read_exact(&mut payload, deadline)?;
     Ok((kind, payload))
 }

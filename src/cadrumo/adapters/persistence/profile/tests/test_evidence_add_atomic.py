@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -68,13 +69,15 @@ def test_evidence_add_retries_and_commits_row_with_its_event(
         ),
     )
     concurrent = _record(_CONCURRENT_ID)
-    guarded_save = evidence_repository.save_if_revision_with_secure_object_writes
+    guarded_commit = evidence_repository.commit_if_revision
     raced = False
 
     def inject_race(
         *,
         bucket_id: str,
-        records,
+        inserted: Sequence[PurchaseInvoiceEvidence] = (),
+        replaced: Sequence[PurchaseInvoiceEvidence] = (),
+        removed: Sequence[str] = (),
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
     ) -> None:
@@ -83,7 +86,12 @@ def test_evidence_add_retries_and_commits_row_with_its_event(
         if not raced:
             raced = True
             if race == "evidence_catalogue":
-                evidence_repository.save(bucket_id=_BUCKET_ID, records=(concurrent,))
+                guarded_commit(
+                    bucket_id=_BUCKET_ID,
+                    inserted=(concurrent,),
+                    expected_revision_id=evidence_repository.mutation_revision(bucket_id=_BUCKET_ID),
+                    extra_writes=(),
+                )
             else:
                 emit_bucket_event(
                     repository=event_repository,
@@ -96,14 +104,16 @@ def test_evidence_add_retries_and_commits_row_with_its_event(
                     payload={"media_kind": "pdf", "source_sha256": "a" * 64},
                     payload_version=1,
                 )
-        guarded_save(
+        guarded_commit(
             bucket_id=bucket_id,
-            records=records,
+            inserted=inserted,
+            replaced=replaced,
+            removed=removed,
             expected_revision_id=expected_revision_id,
             extra_writes=extra_writes,
         )
 
-    monkeypatch.setattr(evidence_repository, "save_if_revision_with_secure_object_writes", inject_race)
+    monkeypatch.setattr(evidence_repository, "commit_if_revision", inject_race)
 
     result = service.add(bucket_id=_BUCKET_ID, source_path=pdf_file, supplier="Added SL")
 

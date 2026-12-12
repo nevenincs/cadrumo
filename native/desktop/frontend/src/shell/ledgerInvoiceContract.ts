@@ -504,20 +504,38 @@ export type InvoiceLinkedPaymentSnapshot = {
 };
 
 /**
- * Independent authorized frontend inventory schema.
+ * Independent authorized frontend schema of one page of the inventory.
  */
 export type InvoiceListProjection = {
+  items: CatalogueInvoiceSnapshot[];
+  next_cursor: PageCursor | null;
   profile_id: string;
   kind: InvoiceKind | null;
-  invoices: CatalogueInvoiceSnapshot[];
 };
 
 /**
- * Inspect the whole canonical catalogue, optionally selecting invoice kind.
+ * Inspect one page of the canonical catalogue, optionally of one kind.
+ *
+ * The list returns at most `limit` invoices, newest issue date first, and the
+ * result names the `cursor` of the page after it; only that page is read.
+ * Every invoice is read by following that cursor to its end. `issued_from` and
+ * `issued_to` keep the invoices issued on those days and between them.
+ *
+ * `invoice_ids` narrows the list to those invoices, `transaction_ids` to the
+ * invoices that cite those movements, and `invoice_numbers` to the invoices
+ * carrying exactly one of those numbers; each is read by key and served newest
+ * first in one page with no cursor.
  */
 export type InvoiceListRequest = {
   profile_id: string;
   kind?: InvoiceKind | null;
+  issued_from?: string | null;
+  issued_to?: string | null;
+  invoice_ids?: InvoiceId[] | null;
+  transaction_ids?: string[] | null;
+  invoice_numbers?: string[] | null;
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
 };
 
 /**
@@ -1255,6 +1273,16 @@ export type LinkInconsistencyDirection = "invoice-only" | "transaction-only";
  * gates remain in sync.
  */
 export type OutputLanguage = "es" | "en" | "ca" | "hu";
+
+/**
+ * Where the page starts: the next_cursor of the page before it.
+ */
+export type PageCursor = string;
+
+/**
+ * Rows to serve at most.
+ */
+export type PageLimit = number;
 
 export type PaymentCoverage = "none" | "partial" | "whole" | "exceeds";
 

@@ -16,7 +16,7 @@ from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
-from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ....domain.modelos.verification_report import (
     ModeloVerificationFinding,
     ModeloVerificationFindingKind,
@@ -88,9 +88,7 @@ def operation() -> Iterator[PinnedAuthorityOperation]:
 
 
 def _m130_revision_id() -> str:
-    with bundled_indexed_authority().operation() as leased:
-        (revision_id,) = [revision for modelo, revision in leased.revision_ids() if modelo == "130"]
-    return revision_id
+    return str(revision_serving_period("130", _YEAR, "1T").id)
 
 
 def _report(

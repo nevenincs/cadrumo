@@ -574,7 +574,7 @@ def _entry_removal(gate: Gate, _tmp_path: Path) -> _Flow:
 
     def saved(_pilot: Pilot[None], _shown: LedgerWorkspaceScreen) -> None:
         assert body.page is not None
-        assert entry_id(2) not in {row.transaction.transaction_id for row in body.page.rows}
+        assert entry_id(2) not in {row.transaction.transaction_id for row in body.page.items}
 
     return _Flow(body, submit, saved)
 
@@ -816,6 +816,7 @@ def _invoice_entry(gate: Gate, _tmp_path: Path) -> _Flow:
             ("invoice-date", "2026-03-27"),
             ("taxable-base", "1200.00"),
             ("iva-rate", "21"),
+            ("iva-category", "domestic_general"),
         ):
             body.query_one(f"#ledger-invoice-{name}", Input).value = value
         await _press(pilot, body, "ledger-invoice-review")

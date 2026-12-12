@@ -500,7 +500,10 @@ class TestPageCoherenceMode:
         discovered, discovery_problems = discover_sequences(docs_root=tmp_path)
         assert discovery_problems == ()
         page = discovered[0].page
-        timeout = 60.0
+        # The deadline bounds a hung child only. Before its first frame the child confirms the
+        # authority is current and keys the verdict cache over the engine, authority compiler
+        # and product closures, which alone runs past a minute on a loaded gate host.
+        timeout = 600.0
 
         # An empty verdict cache, so the child runs the page instead of reusing an earlier run's verdict.
         with scoped_env_var(DEV_CACHE_ROOT_ENV, str(tmp_path / "verdicts")):

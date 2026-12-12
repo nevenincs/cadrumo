@@ -1125,7 +1125,11 @@ def _prepare_edit(
     context = caller_context_of(head)
     state = _OperatorState.from_context(context)
     tax_id_format = runtime_tax_id_format(authority=operation)
+    refusal = _apply_scalar_intents(state, submission, head=head, tax_id_format=tax_id_format)
+    if refusal is not None:
+        return refusal
     filing_catalogue = ports.filing_repository.load()
+    # Read after the scalar intents: a mark the same submission sets decides which held returns are set aside.
     attestable_sources = attestable_carry_sources(
         snapshot,
         operation=operation,
@@ -1133,9 +1137,7 @@ def _prepare_edit(
         filing_catalogue=filing_catalogue,
         set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, state.decimal_casilla_inputs),
     )
-    refusal = _apply_scalar_intents(
-        state, submission, head=head, tax_id_format=tax_id_format
-    ) or _apply_binding_intents(
+    refusal = _apply_binding_intents(
         state,
         submission,
         tax_id_format=tax_id_format,

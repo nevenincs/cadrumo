@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -53,8 +52,6 @@ from .profile_cli_support import NATIVE_CLI_LANGUAGE, invoke_native_profile_reve
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _PROFILE_FACTS = native_general_iva_facts()

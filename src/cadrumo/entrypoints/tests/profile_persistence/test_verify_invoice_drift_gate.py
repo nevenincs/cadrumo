@@ -50,7 +50,9 @@ from cadrumo.application.invoices.catalogue_lifecycle import (
     remove_catalogue_invoice,
     update_catalogue_invoice,
 )
+from cadrumo.application.ledger.persistence_ports import LedgerPersistenceConflictError
 from cadrumo.application.modelo import verification_actions as verification_module
+from cadrumo.application.modelo.action_errors import ModeloVerificationRaceError
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
@@ -75,6 +77,7 @@ from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.application.modelo.work_verification_contracts import ModeloWorkVerifyRequest
 from cadrumo.application.operations.models import OperationRequest
+from cadrumo.application.operations.next_step import OperationVerifyWorkStepV1, error_next_step
 from cadrumo.application.operations.public_period import PublicPeriod
 from cadrumo.application.tests.operation_host_fakes import RecordingEvents, RecordingOperands, executor_context
 from cadrumo.application.user_profile import profile_record_repository
@@ -82,7 +85,9 @@ from cadrumo.application.user_profile.capsule_record import ProfileRecordMigrati
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.application.workflow.run_models import WorkflowResult
 from cadrumo.core.config import override_settings
+from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.errors.hierarchy import CadrumoError
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.core.period import Period
 from cadrumo.core.secure_object_write import SecureObjectWriteUnit
@@ -422,6 +427,37 @@ def test_direct_refusal_after_a_competing_seal_replays_the_grant(m347: _M347, mo
         assert list(repos.verification.load(operation=operation).reports.values()) == [winner]
         assert _stored(m347, revision.calculation_revision_id).state is CalculationRevisionState.VERIFICADO_COMPLETO
         assert _verification_events(m347) == [BucketEventType.MODELO_VERIFICATION_PASSED]
+
+
+def test_a_grant_whose_workflow_inputs_moved_refuses_as_a_replayable_race_with_the_verify_door(m347: _M347) -> None:
+    revision = _calculate(m347.work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        repos = build_verification_repository_bundle(_BUCKET, operation=operation)
+        reads = itertools.count()
+
+        def epoch_moves_after_the_workflow() -> str:
+            epoch = repos.publication_source_epoch()
+            return epoch if next(reads) == 0 else f"{epoch}-moved"
+
+        with pytest.raises(LedgerPersistenceConflictError) as raced:
+            _verify_with_bundle(
+                revision.calculation_revision_id,
+                replace(repos, publication_source_epoch=epoch_moves_after_the_workflow),
+                operation,
+            )
+        assert isinstance(raced.value, ModeloVerificationRaceError)
+        assert get_registered_error_code(type(raced.value)).code == "LOCKED_MODELO_VERIFICATION_RACE"
+        assert raced.value.translated_message == "application.modelo.errors.verification_race_workflow_changed"
+        step = error_next_step(raced.value, OutputLanguage.EN)
+        assert isinstance(step, OperationVerifyWorkStepV1)
+        assert step.work_unit_id == m347.work_unit.work_unit_id
+        assert not repos.verification.load(operation=operation).reports
+        assert _stored(m347, revision.calculation_revision_id) == revision
+        assert _verification_events(m347) == []
+
+    replayed = _verify_m347(m347, revision)
+    assert replayed.granted_verificado_completo, replayed.findings
+    assert _stored(m347, revision.calculation_revision_id).state is CalculationRevisionState.VERIFICADO_COMPLETO
 
 
 def _verification_events(m347: _M347) -> list[BucketEventType]:

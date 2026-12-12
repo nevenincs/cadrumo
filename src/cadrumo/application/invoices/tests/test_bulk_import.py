@@ -20,7 +20,7 @@ See Also:
 from __future__ import annotations
 
 import zipfile
-from collections.abc import Callable, Generator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
@@ -34,8 +34,8 @@ from pydantic import ValidationError
 from ....core.hashing import sha256_hex
 from ....domain.buckets.event import BucketEvent
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.errors import InvoiceValidationError
+from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.raw_transaction import SourceFormat
 from ....tests.xls_fixtures import XlsFormula, xls_workbook_bytes
@@ -452,23 +452,18 @@ def test_protected_workbook_continues_after_a_concurrent_duplicate(monkeypatch: 
         bytearray(data), expected_sha256=sha256_hex(data), operator_roles={}, preview=False
     )
     ports = in_memory_catalogue_creation_ports()
-    commit = ports.audit_commit.mutate_with_event
+    commit = ports.audit_commit.add_with_event
     raced = False
 
-    def interleave_commit(
-        mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue], event: BucketEvent, *, attempts: int = 4
-    ) -> InvoiceCatalogue:
+    def interleave_commit(invoice: Invoice, event: BucketEvent) -> bool:
         nonlocal raced
-        if not raced:
-            prepared = mutation(ports.invoice_repository.load())
-            candidate = prepared.invoices[event.object_id]
-            if candidate.invoice_number == "RACE-DUPLICATE":
-                raced = True
-                create_catalogue_invoice(invoice=candidate, ports=ports, actor="concurrent-import")
-                # The prepared revision is now stale. Reapply the mutation to the winning catalogue.
-        return commit(mutation, event, attempts=attempts)
+        if not raced and invoice.invoice_number == "RACE-DUPLICATE":
+            raced = True
+            # Another writer stores the same invoice between this row's check and its write.
+            create_catalogue_invoice(invoice=invoice, ports=ports, actor="concurrent-import")
+        return commit(invoice, event)
 
-    monkeypatch.setattr(ports.audit_commit, "mutate_with_event", interleave_commit)
+    monkeypatch.setattr(ports.audit_commit, "add_with_event", interleave_commit)
 
     result = import_invoices_from_rows(
         source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports, protected=True

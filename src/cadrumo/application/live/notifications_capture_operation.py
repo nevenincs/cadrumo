@@ -24,6 +24,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDA
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext, retain_failed_operation_resources
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .filed_history_operation import FiledHistoryBrowserResourcesFactory, FiledHistoryProviderPreflight
@@ -210,6 +211,7 @@ def build_notifications_capture_definition(
         return NotificationsCaptureExecutor(composition_factory, browser_resources_factory, provider_preflight)
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=NOTIFICATIONS_CAPTURE_DEFINITION_ID,
         request_type=NotificationsCaptureRequest,
         result_type=NotificationsCaptureOperationReport,

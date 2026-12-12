@@ -33,6 +33,7 @@ from ..core.atomic_write import atomic_write_hardened_text
 from ..core.directory_scan import scan_directory
 from ..core.errors.hierarchy import CadrumoError
 from ..core.external_constants import UTF_8_ENCODING
+from ..core.fsync import fsync_parent_dir
 from ..core.hex import HEX_PATTERN_64
 from ..core.link_safety import is_link_like
 from ..core.locks import exclusive_file_lock
@@ -314,6 +315,38 @@ class JournalRepositoryBase[T: JournalOperation]:
             os.chmod(path, _FILE_MODE)
         except OSError as exc:
             raise self._error_type(f"cannot restrict {self._subject} file permissions") from exc
+
+    def _append_payload(self, path: Path, data: bytes, *, durable: bool) -> None:
+        """Append ``data`` to a contained, non-link file, flushing it to the device when ``durable``."""
+        if os.path.lexists(path) and is_link_like(path):
+            raise self._error_type(f"{self._subject} file cannot be a symlink or junction")
+
+        def append() -> None:
+            created = not os.path.lexists(path)
+            descriptor = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), _FILE_MODE)
+            try:
+                written = os.write(descriptor, data)
+                if written != len(data):
+                    raise OSError(f"short append to {self._subject} file")
+                if durable:
+                    os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            if created and durable:
+                fsync_parent_dir(path)
+
+        _waiting_out_contention(append, subject=self._subject)
+
+    def _read_appended(self, path: Path) -> bytes:
+        """Return the bytes appended to ``path``, empty when it does not exist."""
+        if os.path.lexists(path) and is_link_like(path):
+            raise self._corrupt_type(f"{self._subject} path cannot be a link")
+        try:
+            return _waiting_out_contention(path.read_bytes, subject=self._subject)
+        except FileNotFoundError:
+            return b""
+        except OSError as exc:
+            raise self._corrupt_type(f"cannot read {self._subject} advances") from exc
 
     def _validate_operation_id(self, operation_id: str) -> None:
         if JOURNAL_OPERATION_ID_PATTERN.fullmatch(operation_id) is None:

@@ -93,6 +93,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -698,6 +699,7 @@ class ClassificationJobRunExecutor:
 def build_ledger_classify_job_run_definition(ports: ClassificationJobRunPorts) -> OperationDefinition:
     """Declare one recorded, cooperatively stoppable run whose refusals carry their typed detail and next step."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_CLASSIFY_JOB_RUN_DEFINITION_ID,
         request_type=LedgerClassifyJobRunRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

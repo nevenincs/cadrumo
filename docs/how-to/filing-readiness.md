@@ -57,7 +57,9 @@ List every recorded lifecycle event for one modelo (calculations, checks passed 
 :verify: Confirm the modelo history stream resolves for the filing year.
 ```
 
-Add `--period` to narrow to one period. This is the modelo-wide audit trail; for
+The newest events come first, 50 to a page; add `--all` to read every page, or
+pass the cursor a page prints to `--cursor` to continue after it. Add
+`--period` to narrow to one period. This is the modelo-wide audit trail; for
 the events of a single declaration, use `aeat app modelo work history`. See [The
 filing workflow](filing-spine.md).
 

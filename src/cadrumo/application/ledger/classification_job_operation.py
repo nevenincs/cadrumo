@@ -70,6 +70,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -266,6 +267,7 @@ class ClassificationJobEnqueueExecutor:
 def build_ledger_classify_job_enqueue_definition(ports: ClassificationJobEnqueuePorts) -> OperationDefinition:
     """Declare one recorded, exact-profile enqueue whose refusals carry their typed detail."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_CLASSIFY_JOB_ENQUEUE_DEFINITION_ID,
         request_type=LedgerClassifyJobEnqueueRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -447,6 +449,7 @@ def build_ledger_classify_job_change_definition(
     if declaration is None:
         raise ValueError("unknown ledger classification job change definition")
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=declaration.request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

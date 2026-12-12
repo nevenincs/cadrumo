@@ -126,11 +126,11 @@ _VA35_EXPECTED_ROWS = _by_exercise(
                 _VA35_ACCIONES_PARTICIPACIONES_APLICADO_EJERCICIO_ROLE,
             ),
             "1182": (
-                "Importe generado en 2022(importe de la casilla [1136] del anexo B.8 )",
+                "Importe generado en 2022 (importe trasladado del anexo B.8)",
                 _VA35_ACCIONES_PARTICIPACIONES_GENERADO_ROLE,
             ),
             "1183": (
-                f"{_VA35_PARENT_LABEL} (suma de las casillas [0808] + [1117])",
+                _VA35_PARENT_LABEL,
                 _VA35_ACCIONES_PARTICIPACIONES_ROLE,
             ),
             "1184": (
@@ -148,7 +148,7 @@ _VA35_EXPECTED_ROWS = _by_exercise(
                 _VA35_ACCIONES_PARTICIPACIONES_GENERADO_PENDIENTE_1_ROLE,
             ),
             "1182": (
-                "Importe generado en 2023 pendiente de aplicación (importe de la casilla [1136] del anexo B.8 )",
+                "Importe generado en 2023 pendiente de aplicación (importe trasladado del anexo B.8)",
                 _VA35_ACCIONES_PARTICIPACIONES_GENERADO_PENDIENTE_3_ROLE,
             ),
             "1183": (_VA35_PARENT_LABEL, _VA35_ACCIONES_PARTICIPACIONES_ROLE),
@@ -175,7 +175,7 @@ _VA35_EXPECTED_ROWS = _by_exercise(
                 _VA35_ACCIONES_PARTICIPACIONES_GENERADO_PENDIENTE_1_ROLE,
             ),
             "1182": (
-                "Importe generado en 2024 (importe de la casilla [1136] del anexo B.9 )",
+                "Importe generado en 2024 (importe trasladado del anexo B.9)",
                 _VA35_ACCIONES_PARTICIPACIONES_GENERADO_ROLE,
             ),
             "1183": (_VA35_PARENT_LABEL, _VA35_ACCIONES_PARTICIPACIONES_ROLE),
@@ -206,7 +206,7 @@ _VA35_EXPECTED_ROWS = _by_exercise(
                 _VA35_ACCIONES_PARTICIPACIONES_GENERADO_PENDIENTE_3_ROLE,
             ),
             "1182": (
-                "Importe generado en 2025 (importe de la casilla [1136] del anexo B.11 )",
+                "Importe generado en 2025 (importe trasladado del anexo B.11)",
                 _VA35_ACCIONES_PARTICIPACIONES_GENERADO_ROLE,
             ),
             "1183": (_VA35_PARENT_LABEL, _VA35_ACCIONES_PARTICIPACIONES_ROLE),
@@ -253,7 +253,7 @@ _VA39_EXPECTED_ROWS = _by_exercise(
                 _VA39_AUTOCONSUMO_GENERADO_PENDIENTE_1_ROLE,
             ),
             "1962": (
-                f"{_VA39_PARENT_LABEL} (importe de la casilla [2001] del anexo B.10)",
+                f"{_VA39_PARENT_LABEL} (importe trasladado del anexo B.10)",
                 _VA39_AUTOCONSUMO_ROLE,
             ),
             "1963": ("Importe generado en 2024", _VA39_AUTOCONSUMO_GENERADO_ROLE),
@@ -270,7 +270,7 @@ _VA39_EXPECTED_ROWS = _by_exercise(
                 _VA39_AUTOCONSUMO_GENERADO_PENDIENTE_2_ROLE,
             ),
             "1962": (
-                f"{_VA39_PARENT_LABEL} (importe de la casilla [2001] del anexo B.12)",
+                f"{_VA39_PARENT_LABEL} (importe trasladado del anexo B.12)",
                 _VA39_AUTOCONSUMO_ROLE,
             ),
             "1963": ("Importe generado en 2025", _VA39_AUTOCONSUMO_GENERADO_ROLE),
@@ -286,11 +286,11 @@ _VA42_PARENT_LABEL = (
 _VA43_PARENT_LABELS = (
     (
         "Por aportaciones a los fondos propios de entidades que desarrollen actividades económicas "
-        "(casilla [2148] del anexo B.12)"
+        "(importe trasladado del anexo B.12)"
     ),
     (
         "Por aportaciones a los fondos propios de entidades que desarrollen actividades económicas "
-        "(casilla [2148] del anexo B.14)"
+        "(importe trasladado del anexo B.14)"
     ),
 )
 _VA42_VA43_EXPECTED_ROWS = _by_exercise(

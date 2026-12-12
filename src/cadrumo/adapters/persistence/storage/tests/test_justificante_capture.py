@@ -20,8 +20,12 @@ from typing import TypedDict
 
 import pytest
 
+from cadrumo.adapters.persistence.profile.justificante_capture_snapshots import (
+    active_justificante_capture_count,
+    justificante_capture_write,
+    page_active_justificante_captures,
+)
 from cadrumo.adapters.persistence.profile.snapshots import SecureSnapshotRepository
-from cadrumo.adapters.persistence.storage.envelope.contract import Envelope
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import (
     LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE,
@@ -42,7 +46,6 @@ from cadrumo.application.live.justificante import (
     justificante_capture_snapshot_object_key,
 )
 from cadrumo.application.live.snapshot_base import SnapshotLifecycleState
-from cadrumo.core.external_constants import UTF_8_ENCODING
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
 
@@ -120,20 +123,17 @@ class _EncryptedJustificantePersistence:
     def save(self, snapshot: object) -> None:
         if not isinstance(snapshot, JustificanteCaptureSnapshot):
             raise TypeError("justificante persistence received an unexpected snapshot type")
-        envelope = Envelope[JustificanteCaptureSnapshot](
-            schema_version=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.schema_version,
-            written_at=snapshot.captured_at,
-            classification=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.sensitivity,
-            payload=snapshot,
+        self._objects.save_many((justificante_capture_write(self._bucket_id, snapshot),))
+
+    def page_active(
+        self, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, JustificanteCaptureSnapshot], ...]:
+        return page_active_justificante_captures(
+            self._objects, self._bucket_id, before_route_id=before_route_id, limit=limit
         )
-        self._objects.save(
-            namespace=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.namespace,
-            object_key=justificante_capture_snapshot_object_key(self._bucket_id, snapshot.snapshot_id),
-            classification=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.sensitivity,
-            schema_version=LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE.schema_version,
-            written_at=envelope.written_at,
-            payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
-        )
+
+    def active_count(self) -> int:
+        return active_justificante_capture_count(self._objects, self._bucket_id)
 
 
 def _repository(*, bucket_id: str) -> JustificanteCaptureSnapshotRepository:
@@ -212,7 +212,7 @@ def test_local_receipt_does_not_replace_an_identical_authenticated_capture(tmp_p
             "csv": "ABCD1234EFGH5678",
             "pdf_bytes": _PDF_BYTES,
             "pdf_sha256": _PDF_SHA256,
-            "captured_at": datetime(2026, 7, 18, 10, 5, tzinfo=UTC),
+            "captured_at": datetime(_PERIOD_2T.filing_year, 7, 18, 10, 5, tzinfo=UTC),
         }
         live = service.capture(**arguments)
         local_arguments: _CaptureKwargs = {**arguments, "expediente_id": None}

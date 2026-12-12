@@ -7,6 +7,7 @@ import signal
 import pytest
 
 from ..contracts import (
+    NATIVE_HOST_INSTALLATION_UNAVAILABLE_EXIT_CODE,
     NATIVE_HOST_LAUNCH_PROFILE_REFUSED_EXIT_CODE,
     RESERVED_HOST_EXIT_CODES,
     ExitReason,
@@ -50,7 +51,7 @@ def test_every_supervisor_reason_has_its_own_code() -> None:
         pytest.param(1, id="python-failure"),
         pytest.param(2, id="argparse-usage"),
         pytest.param(3, id="c-runtime-abort"),
-        *(pytest.param(code, id=f"native-host-{code}") for code in range(120, 126)),
+        *(pytest.param(code, id=f"native-host-{code}") for code in range(119, 126)),
         *(pytest.param(128 + number, id=f"posix-signal-{number}") for number in (1, 2, 6, 9, 15, 64)),
         pytest.param(_STATUS_CONTROL_C_EXIT, id="status-control-c-exit"),
         pytest.param(_STATUS_ACCESS_VIOLATION, id="status-access-violation"),
@@ -63,12 +64,13 @@ def test_codes_owned_elsewhere_are_reserved_and_never_a_reason(code: int) -> Non
     assert code not in {reason.value for reason in ExitReason}
 
 
-def test_the_native_host_range_ends_with_the_launch_profile_refusal() -> None:
+def test_the_native_host_range_runs_from_the_installation_refusal_to_the_launch_profile_refusal() -> None:
     native_host = [reserved for reserved in RESERVED_HOST_EXIT_CODES if reserved.owner == "native_host"]
-    assert [(reserved.first, reserved.last) for reserved in native_host] == [(120, 125)]
+    assert [(reserved.first, reserved.last) for reserved in native_host] == [(119, 125)]
+    assert NATIVE_HOST_INSTALLATION_UNAVAILABLE_EXIT_CODE == 119
     assert NATIVE_HOST_LAUNCH_PROFILE_REFUSED_EXIT_CODE == 125
-    # Neither neighbour is claimed: the range reaches no further than the refusal.
-    assert not _reserved(119)
+    # Neither neighbour is claimed: the range reaches no further than the two refusals.
+    assert not _reserved(118)
     assert not _reserved(126)
     assert not _reserved(127)
 

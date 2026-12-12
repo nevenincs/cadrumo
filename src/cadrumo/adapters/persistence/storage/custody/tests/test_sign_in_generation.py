@@ -21,7 +21,6 @@ from ......core.storage_taxonomy import StorageCategory, StorageNodeKind, Storag
 from ......core.storage_taxonomy_locations import bucket_scoped_storage_path, storage_location, storage_path
 from ...namespace_registry import STORAGE_NAMESPACE_REGISTRY
 from ..automation_crypto import canonical_record
-from ..capsule import publish_profile_custody_capsule
 from ..errors import ProfileCustodyRecordError
 from ..records import ProfileCustodyEnvelope, ProfileCustodyKdfParameters, ProfileCustodyWrappedDek
 from ..sentinel import create_profile_custody_sentinel
@@ -36,6 +35,7 @@ from ..sign_in_generation import (
     fence_profile_sign_in_for_custody_transition,
     sign_in_generation_path,
 )
+from .committed_capsule import publish_committed_profile_custody_capsule
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -80,7 +80,7 @@ def _binding(*, installation_id: UUID | None = None, custody_generation: int = 1
 def root(tmp_path: Path) -> Path:
     """A storage root holding one committed profile capsule at custody generation 1."""
     envelope = _envelope()
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,

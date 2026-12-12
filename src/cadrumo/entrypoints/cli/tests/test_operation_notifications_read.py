@@ -28,6 +28,7 @@ from ....application.live.notifications_read_operation import (
     NotificationsShowRequest,
     NotificationsSnapshotSummaryPublicV1,
 )
+from ....application.operations.page_contract import PAGE_LIMIT_DEFAULT
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .. import operation_notifications_read as bridge
 from .. import operation_profile_operation as profile_operation
@@ -44,8 +45,9 @@ _SOURCE_URL = "https://sede.example/notifications"
 def _list_projection() -> NotificationsListPublicResultV1:
     return NotificationsListPublicResultV1(
         bucket_id=str(_PROFILE),
-        count=1,
-        rows=(
+        total=1,
+        next_cursor=None,
+        items=(
             NotificationsSnapshotSummaryPublicV1(
                 snapshot_id="2" * 64,
                 captured_at=_CAPTURED_AT,
@@ -169,7 +171,7 @@ def test_list_show_latest_submit_exact_profile_and_validate_public_results(monke
         (
             NOTIFICATIONS_LIST_DEFINITION_ID,
             "list",
-            {"count": 0},
+            {"items": _list_projection().items * (PAGE_LIMIT_DEFAULT + 1)},
             None,
             OperationEffect.NONE,
             OperationTerminalCondition.SUCCEEDED,

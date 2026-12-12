@@ -15,6 +15,7 @@ returns are tested through a real one.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from typing import Any, NoReturn, cast, override
 from uuid import UUID, uuid4
 
@@ -41,15 +42,18 @@ from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
     OperationObserve,
+    OperationRan,
+    OperationRun,
     OperationSubmit,
     OperationSubmitted,
 )
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
-from ..protocol_contract import MCP_TOOL_CATALOGUE
+from ..protocol_contract import mcp_tool_catalogue
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..server import build_server
+from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -79,7 +83,7 @@ class _DecodingLease:
         self.profile_id = profile_id
         self.frontend = OperationFrontendProjection.EXTERNAL_CLIENT
         self.session_id = uuid4()
-        self.accepted: list[OperationSubmit] = []
+        self.accepted: list[OperationSubmit | OperationRun] = []
         self._refusal = refusal
 
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
@@ -96,18 +100,27 @@ class _DecodingLease:
                 connection_id=connection,
                 operation_id=request.operation_id,
             )
-        assert isinstance(request, OperationSubmit), request
+        assert isinstance(request, OperationSubmit | OperationRun), request
         try:
             self.registry.decode_request_payload(request.definition_id, request.payload_json)
         except (ValueError, TypeError):
             raise FrontendRefusedError(self._refusal) from None
         self.accepted.append(request)
+        receipt = OperationSubmissionReceiptV1(operation_id=new_operation_id(), secret_requirement=None)
+        if isinstance(request, OperationRun):
+            return OperationRan(
+                request_id=request.request_id,
+                runtime_boot_id=boot,
+                connection_id=connection,
+                receipt=receipt,
+                started=True,
+            )
         return OperationSubmitted(
-            request_id=request.request_id,
-            runtime_boot_id=boot,
-            connection_id=connection,
-            receipt=OperationSubmissionReceiptV1(operation_id=new_operation_id(), secret_requirement=None),
+            request_id=request.request_id, runtime_boot_id=boot, connection_id=connection, receipt=receipt
         )
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
 
     def close(self) -> None:
         return None
@@ -138,16 +151,16 @@ def _patch(lease: _DecodingLease, **changed: object) -> dict[str, Any]:
 async def test_a_missing_required_field_is_named_and_the_payload_that_fits_is_submitted() -> None:
     lease = _DecodingLease(uuid4())
 
-    refused_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {"kind": "status"})
-    fits_error, fits = await _execute(
-        lease, AUTH_READ_OPERATION_DEFINITION_ID, {"profile_id": str(lease.profile_id), "kind": "status"}
-    )
+    refused_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {})
+    # A key session's own profile is filled in, so the payload that fits leaves it out.
+    fits_error, fits = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {"kind": "status"})
 
     assert refused_error is True and (refused["outcome"], refused["code"]) == ("refused", "invalid")
-    assert refused["faults"] == [{"location": ["profile_id"], "type": "missing", "message": _MISSING}]
+    assert refused["faults"] == [{"location": ["kind"], "type": "missing", "message": _MISSING}]
     assert "request model" in refused["faults_cover"]
     assert fits_error is False and fits["outcome"] == "submitted" and "faults" not in fits
     assert [request.definition_id for request in lease.accepted] == [AUTH_READ_OPERATION_DEFINITION_ID]
+    assert json.loads(lease.accepted[0].payload_json) == {"kind": "status", "profile_id": str(lease.profile_id)}
 
 
 @pytest.mark.anyio
@@ -190,7 +203,7 @@ async def test_a_refusal_about_a_value_stays_as_the_runtime_gave_it() -> None:
 async def test_another_refusal_of_the_runtime_is_not_explained_as_a_fault_of_the_payload() -> None:
     lease = _DecodingLease(uuid4(), refusal="operation_denied")
 
-    is_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {"kind": "status"})
+    is_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {})
 
     assert (is_error, refused) == (True, {"outcome": "refused", "code": "operation_denied"})
 
@@ -230,7 +243,7 @@ async def test_a_refusal_of_any_tool_that_says_why_is_passed_on_with_its_faults(
 
 
 def test_the_execute_tool_says_what_faults_names() -> None:
-    (described,) = [description for name, description, _schema in MCP_TOOL_CATALOGUE if name == "execute"]
+    (described,) = [description for name, description, _schema in mcp_tool_catalogue("en") if name == "execute"]
 
     assert "faults names each reason by location, type and message" in described
     assert "The message is the validator's own, the text the command line shows for the same refusal" in described

@@ -13,7 +13,8 @@ from collections.abc import Callable
 
 from ...core.period import Period
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
-from ...domain.transactions.enums import BusinessClassification, is_classified
+from ...domain.buckets.protocols import BucketEventKeyedReaderProtocol
+from ...domain.transactions.facets import transaction_review_status
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..review.filter import LedgerReviewStatus
 from .actions_common import display_decimal, require_transaction
@@ -62,13 +63,7 @@ def project_ledger_review_query(
 
 def ledger_transaction_review_status(transaction: Transaction) -> LedgerReviewStatus:
     """Return the :class:`~cadrumo.application.review.filter.LedgerReviewStatus` of one bucket transaction."""
-    if transaction.business_classification is BusinessClassification.SKIPPED_BY_RULE:
-        return LedgerReviewStatus.SKIPPED
-    if transaction.business_classification is BusinessClassification.REVIEWED_EXCLUDED:
-        return LedgerReviewStatus.EXCLUDED
-    if is_classified(transaction.business_classification):
-        return LedgerReviewStatus.REVIEWED
-    return LedgerReviewStatus.PENDING
+    return LedgerReviewStatus(transaction_review_status(transaction))
 
 
 def filter_ledger_review_rows(
@@ -78,7 +73,10 @@ def filter_ledger_review_rows(
     catalogue: TransactionCatalogue,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
 ) -> tuple[Transaction, ...]:
-    """Select the transactions matching a review query before rendering a page."""
+    """Select the transactions matching a review query before rendering a page.
+
+    ``catalogue`` is the :class:`TransactionCatalogue` the rows come from.
+    """
     rows = _filter_review_rows_by_period(rows, query.period)
     rows = _filter_review_rows_by_status(rows, query.status)
     rows = _filter_review_rows_by_classification(rows, query.classification)
@@ -250,6 +248,16 @@ def _transaction_ids_for_review_event_filters(
     issue: str | None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
 ) -> frozenset[str]:
+    """Return the transactions an import's events concern or an import diagnostic of the asked kind flags.
+
+    A keyed history answers from the routes of that one import or kind
+    without decrypting an event; otherwise the bucket's import events are read.
+    """
+    keyed = keyed_review_event_transaction_ids(
+        import_id=import_id, issue=issue, bucket_event_repository=bucket_event_repository
+    )
+    if keyed is not None:
+        return keyed
     events = bucket_event_repository.load().for_bucket(
         bucket_id,
         event_types=(
@@ -269,7 +277,27 @@ def _transaction_ids_for_review_event_filters(
     return frozenset(matching)
 
 
+def keyed_review_event_transaction_ids(
+    *,
+    import_id: str | None,
+    issue: str | None,
+    bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
+) -> frozenset[str] | None:
+    """Return the transactions of an import or an import issue from their keyed routes, decrypting no event.
+
+    ``None`` when neither is asked for or the history offers no keyed read.
+    """
+    if not isinstance(bucket_event_repository, BucketEventKeyedReaderProtocol):
+        return None
+    if import_id is not None:
+        return bucket_event_repository.transactions_of_import(import_id, diagnostic_kind=issue)
+    if issue is not None:
+        return bucket_event_repository.transactions_flagged_by(issue)
+    return None
+
+
 __all__ = [
     "filter_ledger_review_rows",
+    "keyed_review_event_transaction_ids",
     "ledger_transaction_review_status",
 ]

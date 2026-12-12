@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from ..fixture_projections.location import selected_build
 from .freshness import StageVerdict, stage_verdict
 from .lane_errors import UnavailableError
 from .package import stage_lane_package
 
 _REPOSITORY: Final = Path(__file__).resolve().parents[2]
-BUILD: Final = _REPOSITORY / "build" / "windows-x64"
+BUILD: Final = selected_build(_REPOSITORY)
+"""The build tree of the CMake preset the environment names, else of the host's own preset."""
 STAGE: Final = BUILD / "stage"
 TESTING: Final = BUILD / "desktop" / "testing"
 _PACKAGED_ENTRY: Final = "http://tauri.localhost/index.html"

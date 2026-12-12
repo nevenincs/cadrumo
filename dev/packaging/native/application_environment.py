@@ -5,6 +5,7 @@ from __future__ import annotations
 import tomllib
 from collections.abc import Mapping
 from dataclasses import replace
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -268,6 +269,17 @@ def _with_package_values(declaration: ApplicationEnvironment, values: Mapping[st
     return replace(declaration, package_values=dict(values), launch_vectors=vectors)
 
 
+class ContractProvisioning(StrEnum):
+    """What a generated native contract binds for the declared package-fixed values."""
+
+    PUBLISHER = "publisher"
+    """The publisher's validated build provisioning: the only contract a package embeds."""
+    NONE = "none"
+    """No package-fixed value: host unit tests and lints build where no provisioning exists."""
+    SYNTHETIC = "synthetic"
+    """Obviously fake values, so launch tests exercise package-fixed values without the publisher's."""
+
+
 def load_for_build(root: Path) -> ApplicationEnvironment:
     """Bind validated publisher provisioning for native contract generation."""
     return bind_build_provisioning(load(root), root)
@@ -280,6 +292,30 @@ def load_unprovisioned(root: Path) -> ApplicationEnvironment:
     publisher provisioning exists; their launch profiles set no package-fixed name.
     """
     return replace(load(root), package_fixed=())
+
+
+def load_synthetically_provisioned(root: Path) -> ApplicationEnvironment:
+    """Bind an obviously fake value for every declared package-fixed setting.
+
+    The launch tests of a test build compile against this contract, so they prove how
+    package-fixed values reach every image without the publisher's provisioning.
+    """
+    from .synthetic_provisioning import synthetic_build_setting
+
+    declaration = load(root)
+    values = {fixed.name: synthetic_build_setting(fixed.value) for fixed in declaration.package_fixed}
+    return _with_package_values(declaration, values)
+
+
+def load_provisioned(root: Path, provisioning: ContractProvisioning) -> ApplicationEnvironment:
+    """Read the declaration with the package-fixed values ``provisioning`` selects."""
+    match provisioning:
+        case ContractProvisioning.PUBLISHER:
+            return load_for_build(root)
+        case ContractProvisioning.NONE:
+            return load_unprovisioned(root)
+        case ContractProvisioning.SYNTHETIC:
+            return load_synthetically_provisioned(root)
 
 
 def bind_build_provisioning(declaration: ApplicationEnvironment, root: Path) -> ApplicationEnvironment:

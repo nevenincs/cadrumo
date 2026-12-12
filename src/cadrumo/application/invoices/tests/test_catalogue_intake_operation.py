@@ -33,6 +33,7 @@ from ....domain.buckets.event import BucketEvent
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.errors import InvoiceValidationError
+from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....tests.inventory import FIXTURES_DIR
 from ...ledger.column_roles import ColumnRoleReaderUnavailable
@@ -114,6 +115,22 @@ class _PreparedFakeCommit:
     ) -> None:
         self.delegate, self.commit, self.fence = delegate, commit, fence
         self.conflict, self.failure = conflict, failure
+
+    def add_with_event(self, invoice: Invoice, event: BucketEvent) -> bool:
+        added: bool | None = None
+
+        def save() -> None:
+            nonlocal added
+            assert self.fence.inside
+            if self.conflict:
+                raise InvoiceIntakeCommitConflictError("synthetic atomic refusal")
+            if self.failure:
+                raise OSError("synthetic uncertain handoff")
+            added = self.delegate.add_with_event(invoice, event)
+
+        self.commit(save)
+        assert added is not None
+        return added
 
     def mutate_with_event(
         self, mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue], event: BucketEvent, *, attempts: int = 4

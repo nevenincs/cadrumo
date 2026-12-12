@@ -6,6 +6,9 @@
  * A zeroed buffer is valid to release. Never copy ownership or free with a CRT.
  * Calls require valid pointers; contexts are process-local and not thread-safe.
  * 0 success, 1 incompatible ABI, 2 invalid argument, 3 platform/policy failure.
+ * Create returns 5 when this executable is not part of an installed package (its
+ * package manifest is missing): the installation is damaged, and error holds the
+ * operator's message.
  * No unwinding crosses this boundary. Create/define error text is provider
  * owned. Path conversion/key failures clear out.
  */

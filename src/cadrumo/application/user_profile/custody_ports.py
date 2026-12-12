@@ -33,7 +33,7 @@ from ...core.storage_taxonomy_locations import storage_location
 if TYPE_CHECKING:
     from typing import BinaryIO
 
-    from ...domain.buckets.event import BucketEventHistoryCatalogue
+    from ...domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
     from ...domain.user_profile.portable_export import CarriedSecureObject
 
@@ -367,6 +367,18 @@ class ProfileCustodyBucketEventHistoryPort(Protocol):
         """Load the current bucket event catalogue."""
         ...
 
+    def event(self, event_id: str) -> BucketEvent | None:
+        """Return one recorded event by its id, read by key where the history allows."""
+        ...
+
+    def catalogue_revision(self) -> str:
+        """Return the secure-object CAS revision of the catalogue object alone."""
+        ...
+
+    def append_write(self, events: tuple[BucketEvent, ...]) -> SecureObjectWrite:
+        """Prepare the write that appends ``events`` as one object of their own."""
+        ...
+
     def save(self, catalogue: BucketEventHistoryCatalogue) -> None:
         """Persist one complete event catalogue through the active secure store."""
         ...
@@ -590,7 +602,23 @@ class ProfileCustodyPort(Protocol):
         ...
 
     def publish_staged(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> Path:
-        """Atomically publish one verified transaction-owned stage."""
+        """Atomically publish one verified transaction-owned stage.
+
+        Raises ``ProfileCustodyPublicationUnconfirmedError`` when the stage was
+        published but its durability fence failed; the capsule is then kept.
+        """
+        ...
+
+    def publication_unconfirmed(self, profile_id: UUID, *, root: Path) -> bool:
+        """Whether a committed capsule is published but no durability fence has yet succeeded for it."""
+        ...
+
+    def refence_committed(self, profile_id: UUID, *, root: Path) -> None:
+        """Repeat the durability fence of a committed capsule, keeping it whatever the outcome.
+
+        Raises ``ProfileCustodyPublicationUnconfirmedError`` while the fence
+        still fails.
+        """
         ...
 
     def write_deletion_marker(
@@ -632,6 +660,10 @@ class ProfileCustodyPort(Protocol):
 
     def remove_deletion_tombstone(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> None:
         """Remove only the transaction-owned, previously verified tombstone."""
+        ...
+
+    def remove_abandoned_stage(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> None:
+        """Remove only the transaction-addressed stage a create left unpublished."""
         ...
 
     def bucket_storage(self) -> ProfileBucketStoragePort:

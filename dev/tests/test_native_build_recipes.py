@@ -219,6 +219,35 @@ def test_native_ci_passes_the_agent_checkout_as_one_quoted_cmake_cache_value() -
     assert all("test-native-live" not in line for line in lines)
 
 
+def test_native_unit_tests_build_no_contract_that_needs_publisher_provisioning() -> None:
+    status, output = _just_for_native_host("--dry-run", "test-native")
+
+    assert status == 0, output
+    (build,) = (line for line in _commands(output) if line.startswith("cmake --build "))
+    targets = shlex.split(build)[shlex.split(build).index("--target") + 1 :]
+    # Only native_contract binds the publisher's client, and native_metadata and the
+    # package images are built from it; the unit and launch tests compile the others.
+    assert set(targets) == {"native_contract_unprovisioned", "native_contract_synthetic", "rust_platform_consumer"}
+    (run,) = (line for line in _commands(output) if line.startswith("ctest "))
+    selection = re.compile(shlex.split(run)[shlex.split(run).index("-R") + 1])
+    for name in ("application.rust", "manager.rust", "platform.resolver", "manager.supervision"):
+        assert selection.search(name), name
+    assert not selection.search("application.package")
+
+
+def test_rust_quality_gates_build_no_contract_that_needs_publisher_provisioning() -> None:
+    status, output = _just_for_native_host("--dry-run", "check-rust")
+
+    assert status == 0, output
+    (build,) = (line for line in _commands(output) if line.startswith("cmake --build "))
+    targets = shlex.split(build)[shlex.split(build).index("--target") + 1 :]
+    # The lints compile the contracts the unit and launch tests compile; native_contract and
+    # native_metadata, which is built from it, need the publisher's client.
+    assert set(targets) == {"native_contract_unprovisioned", "native_contract_synthetic"}
+    (run,) = (line for line in _commands(output) if line.startswith("ctest "))
+    assert shlex.split(run)[shlex.split(run).index("-L") + 1] == "rust_quality"
+
+
 def test_native_ci_rejects_a_blank_agent_checkout_before_configuring() -> None:
     status, output = _just_for_native_host("--dry-run", "test-native-ci", "   ")
 

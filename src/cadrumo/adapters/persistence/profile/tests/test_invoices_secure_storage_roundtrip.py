@@ -168,7 +168,7 @@ def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(tmp_path:
         )
 
         def remove_new_optional_field(envelope):
-            stored = envelope["payload"]["invoices"][invoice.invoice_id]
+            stored = envelope["payload"]
             stored.pop("business_premises_lease", None)
 
         mutate_encrypted_secure_object_json(
@@ -202,7 +202,7 @@ def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(tmp_pa
         )
 
         def set_invalid_situation(envelope) -> None:
-            stored = envelope["payload"]["invoices"][invoice.invoice_id]
+            stored = envelope["payload"]
             stored["business_premises_lease"]["situacion_inmueble"] = "5"
 
         mutate_encrypted_secure_object_json(
@@ -239,7 +239,7 @@ def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(t
         )
 
         def restore_historical_flat_shape(envelope) -> None:
-            stored = envelope["payload"]["invoices"][invoice.invoice_id]
+            stored = envelope["payload"]
             stored.pop("business_premises_lease")
             stored.update(
                 arrendamiento_local_negocio=selected,
@@ -327,8 +327,7 @@ def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(tmp_path: Pa
         )
 
         def mutate(envelope):
-            invoices = envelope["payload"]["invoices"]
-            invoice_dict = invoices[invoice.invoice_id]
+            invoice_dict = envelope["payload"]
             assert invoice_dict["invoice_number"] == "F-2025-001", (
                 "fixture must serialise the invoice_number for this proof test to be meaningful"
             )

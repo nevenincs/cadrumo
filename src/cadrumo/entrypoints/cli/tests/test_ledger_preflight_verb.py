@@ -193,7 +193,10 @@ def test_status_money_totals_are_labelled_as_business_scope() -> None:
     assert "business_net_total\t-121" in lines
     assert not any(line.startswith("expense_total\t") for line in lines)
     assert not any(line.startswith("net_total\t") for line in lines)
-    assert "900" not in result.output
+    # A readiness issue line carries a hex digest, so "900" can occur in it by chance;
+    # the personal amount must be absent as a value, not as a substring.
+    values = {field.split("=", 1)[-1] for line in lines for field in line.split("\t")[1:]}
+    assert not values & {"900", "900.00", "-900", "-900.00"}
 
 
 def test_preflight_json_parses_with_foreign_movements_and_unlinked_invoices() -> None:

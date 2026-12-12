@@ -68,12 +68,15 @@ if TYPE_CHECKING:
     from ..application.operations.execution_actor import OperationExecutionCallerReader
     from ..application.operations.operation_definition import OperationDefinition
     from ..application.operations.registry import OperationPublicDefinitionRegistrationV1
+    from ..application.operations.secret_reply import OperationSecretReplyOpener
     from ..application.overview.pipeline_read_ports import PipelineReadPortsFactory
     from ..application.overview.read_ports import OverviewReadPortsFactory
+    from ..application.user_profile.api_key_administration import ProfileDataKeyLender
     from ..application.user_profile.automation_operations import (
         AutomationAdministrationFactory,
         AutomationInventoryReader,
     )
+    from ..application.user_profile.door_switch_administration import DoorSwitchStoreFactory
     from ..application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
     from ..application.workbench_generation_operation import WorkbenchGenerationReader
     from ..application.workflow.run_read_ports import WorkflowRunReadPortsFactory
@@ -101,6 +104,7 @@ from .operation_composition_general import (
     compose_prorrata_register_registered_operations,
     compose_reference_corpus_search_operation,
     compose_review_read_registration,
+    compose_user_profile_api_key_operations,
     compose_user_profile_archive_operation,
     compose_user_profile_automation_operations,
     compose_user_profile_censal_certificate_operation,
@@ -108,6 +112,8 @@ from .operation_composition_general import (
     compose_user_profile_censal_operation,
     compose_user_profile_censal_prepare_operation,
     compose_user_profile_censal_preview_operation,
+    compose_user_profile_creation_finish_operation,
+    compose_user_profile_door_switch_operations,
     compose_user_profile_google_configuration_operation,
     compose_user_profile_history_operation,
     compose_user_profile_imputation_election_operation,
@@ -269,6 +275,7 @@ from .operation_composition_modelo import (
 from .operation_composition_prevision_social import compose_prevision_social_contribution_operations
 from .operation_composition_retencion_soportada import compose_retencion_soportada_certificado_operations
 from .operation_composition_retencion_soportada_absence import compose_retencion_soportada_absence_operations
+from .profile_store_adoption import adopt_active_profile_store
 
 type _GroupComposer = Callable[[OperationCompositionInputs], OperationGroupBuild]
 
@@ -446,13 +453,16 @@ _OPERATION_COMPOSITION_GROUPS: Mapping[str, _GroupComposer] = {
         compose_retencion_soportada_certificado_operations
     ),
     "application.review.read_registration": compose_review_read_registration,
+    "application.user_profile.api_key_administration": compose_user_profile_api_key_operations,
     "application.user_profile.archive_operation": compose_user_profile_archive_operation,
     "application.user_profile.automation_operations": compose_user_profile_automation_operations,
+    "application.user_profile.door_switch_administration": compose_user_profile_door_switch_operations,
     "application.user_profile.censal_certificate_operation": compose_user_profile_censal_certificate_operation,
     "application.user_profile.censal_file_import_operation": compose_user_profile_censal_file_import_operation,
     "application.user_profile.censal_operation": compose_user_profile_censal_operation,
     "application.user_profile.censal_prepare_operation": compose_user_profile_censal_prepare_operation,
     "application.user_profile.censal_preview_operation": compose_user_profile_censal_preview_operation,
+    "application.user_profile.creation_finish_operation": compose_user_profile_creation_finish_operation,
     "application.user_profile.google_configuration_operation": compose_user_profile_google_configuration_operation,
     "application.user_profile.history_operation": compose_user_profile_history_operation,
     "application.user_profile.imputation_election_operation": compose_user_profile_imputation_election_operation,
@@ -680,6 +690,9 @@ def compose_operation_dependencies(
     modelo_profile_resolver: ModeloWorkVerifyProfileResolver | None = None,
     execution_caller_reader: OperationExecutionCallerReader | None = None,
     sede_view_stream_opener: SedeViewStreamOpener | None = None,
+    profile_data_key_lender: ProfileDataKeyLender | None = None,
+    secret_reply_opener: OperationSecretReplyOpener | None = None,
+    door_switch_store: DoorSwitchStoreFactory | None = None,
     journal_committed: Callable[[OperationPersistedSnapshot], None] | None = None,
     capture_memory: WorkbenchCaptureMemoryOwner | None = None,
     fixed_clock_instant: datetime | None = None,
@@ -694,7 +707,11 @@ def compose_operation_dependencies(
     a stale profile repository. ``journal_committed`` is told each operation
     whose journal commit succeeded, for a host that reports progress.
     ``sede_view_stream_opener`` is the worker host's view stream; without it
-    the Sede view refuses every run. ``capture_memory`` is the owner of what
+    the Sede view refuses every run. ``profile_data_key_lender`` and
+    ``secret_reply_opener`` are the worker host's doors for the person's key
+    acts; without them every add and display is refused. ``door_switch_store``
+    is the runtime's store of the door's switch; without it every switch act
+    is refused. ``capture_memory`` is the owner of what
     this graph's reads keep for one session, for a host that reads through it
     as well; without one the graph owns a fresh owner. Either way the services
     close it whenever a session ends. ``fixed_clock_instant`` is the test-host
@@ -749,6 +766,9 @@ def compose_operation_dependencies(
         modelo_profile_resolver=modelo_profile_resolver,
         execution_caller_reader=execution_caller_reader,
         sede_view_stream_opener=sede_view_stream_opener,
+        profile_data_key_lender=profile_data_key_lender,
+        secret_reply_opener=secret_reply_opener,
+        door_switch_store=door_switch_store,
         capture_memory=capture_memory,
     )
     resolved_settings = inputs.resolved_settings
@@ -786,5 +806,6 @@ def compose_operation_dependencies(
         ),
         execution_authority=execution_authority,
         session_reads_end=capture_memory.close,
+        profile_store_adoption=adopt_active_profile_store,
         fixed_clock_instant=fixed_clock_instant,
     )

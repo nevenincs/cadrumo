@@ -413,7 +413,6 @@ fn a_classification_review_holds_its_movement_and_every_other_definition_the_pro
     }
 }
 
-#[cfg(windows)]
 mod relayed {
     use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
     use super::*;

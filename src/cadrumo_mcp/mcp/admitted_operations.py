@@ -15,6 +15,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
     OperationDetachRequestV1,
     OperationObservationRequestV1,
+    OperationObservationSuccessV1,
     OperationResponseApplyRequestV1,
     OperationResponseControlRequestV1,
     OperationResponseRejectRequestV1,
@@ -26,12 +27,18 @@ from cadrumo.application.operations.registry import (
     OperationPublicDefinitionContractV1,
     OperationPublicDefinitionDescriptionV1,
 )
+from cadrumo.application.operations.request_schema_wording import (
+    OPERATOR_INPUT_WORDING_PREFIX,
+    worded_json_schema,
+    worded_request_schema,
+)
 from cadrumo.application.operations.subject_reference import (
     OperationSubjectKind,
     OperationSubjectReferenceV1,
     expected_operation_subject,
 )
 from cadrumo.application.operator_output.connection_remedies import connection_unavailable_remedy
+from cadrumo.core.operations import OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import DisclosurePageRequest
@@ -40,12 +47,16 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
 from cadrumo_client.contracts.navigation import view_link
 from cadrumo_client.contracts.operation_access import (
+    OPERATION_RUN_SETTLE_WAIT_MAX_MS,
     OperationAcknowledged,
     OperationControl,
     OperationFinancialInput,
     OperationManage,
     OperationObserve,
+    OperationObserved,
+    OperationRan,
     OperationReview,
+    OperationRun,
     OperationSubmit,
     OperationSubmitted,
 )
@@ -53,16 +64,16 @@ from cadrumo_client.contracts.projection_pages import ProjectionPageRequest
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.operation_changes import OperationChanges
+from cadrumo_client.transport.operation_transport import operation_run
 
 from .operation_contract_cache import OperationContractCache
 from .operation_discovery import search_operations
 from .payload_vocabulary import PAYLOAD_VOCABULARY_MEMBER, payload_vocabulary
 from .protocol_contract import (
-    PERSON_ACT_REMEDY,
     parse_model,
     public_value,
     refusal_code,
-    sign_in_remedy,
+    sign_in_remedy_notice,
 )
 from .record_links import record_link
 from .result_request import (
@@ -73,6 +84,8 @@ from .result_request import (
     stopped_operation_recovery_action,
 )
 from .runtime_admission import NO_SESSION, AdmissionDenial, McpAdmission, status_on_surface
+from .served_words import McpNotice, notice
+from .service_build import service_build
 from .surfaces import McpSurface
 
 #: One tool call's budget: its exchanges may wait as long as the runtime's single-exchange maximum.
@@ -89,6 +102,8 @@ class _AdmittedConnection(Protocol):
 
     def _admitted(self) -> FrontendClient: ...
 
+    def served_language(self) -> str: ...
+
 
 @dataclass(frozen=True, slots=True)
 class _Binding:
@@ -98,6 +113,13 @@ class _Binding:
     contracts: OperationContractCache
     surface: McpSurface
     admission: McpAdmission
+    wording: Callable[[], str]
+    """Reads the language the connection serves, once per session; called only when a reply words something."""
+
+    @property
+    def language(self) -> str:
+        """The language this session's words are served in: its profile's, or the settings default."""
+        return self.wording()
 
 
 type _ToolHandler = Callable[[FrontendClient, _Binding, dict[str, Any], float], dict[str, Any]]
@@ -118,7 +140,7 @@ def call_admitted_operation(connection: _AdmittedConnection, name: str, args: di
     handler = _ADMITTED_TOOL_HANDLERS.get(name)
     if handler is None:
         raise ValueError("unsupported tool")
-    binding = _Binding(profile_id, connection._contracts, connection.surface, admission)
+    binding = _Binding(profile_id, connection._contracts, connection.surface, admission, connection.served_language)
     return handler(client, binding, args, deadline)
 
 
@@ -131,14 +153,18 @@ def _unauthenticated_status(connection: _AdmittedConnection) -> dict[str, Any]:
         "authenticated": False,
         "session": NO_SESSION,
         "surface": connection.surface.name.value,
+        "build": service_build(),
         "denial": "authentication_required" if denial is None else denial.code,
     }
     if denial is not None:
         reply.update(denial.facts())
     # Without a sign-in or a key nothing else answers, so status says what the agent is to do.
     code = AccessDenialCode.AUTHENTICATION_REQUIRED.value if denial is None else denial.code
-    if (remedy := connection_unavailable_remedy(code) or sign_in_remedy(code, reply)) is not None and remedy:
+    language = connection.served_language()
+    if (remedy := connection_unavailable_remedy(code, locale=language)) is not None and remedy:
         reply["remedy"] = remedy
+    elif (told := sign_in_remedy_notice(code, reply)) is not None:
+        reply["remedy"] = notice(told, language)
     return reply
 
 
@@ -149,7 +175,22 @@ def _admitted_status(
 
     The scope counts its disclosures by category; ``disclosures`` names one
     page of the full list, which the reply carries beside the status.
+
+    A door session carries only its request's operation frames, so its status
+    says what the door verified for this request, and the profile the key
+    reaches, and nothing of the key itself.
     """
+    if admission is McpAdmission.DOOR:
+        return {
+            "outcome": "status",
+            # The key belongs to this one profile, so the agent never has to find or guess it.
+            "profile_id": str(client.profile_id),
+            "authenticated": True,
+            "grant_required": False,
+            "session": admission.value,
+            "surface": surface.name.value,
+            "build": service_build(),
+        }
     status = status_on_surface(client.status().status, surface)
     reply: dict[str, Any] = {
         "outcome": "status",
@@ -158,6 +199,7 @@ def _admitted_status(
         "grant_required": admission is McpAdmission.KEY,
         "session": admission.value if status.denial is None else NO_SESSION,
         "surface": surface.name.value,
+        "build": service_build(),
         "status": public_value(status),
     }
     if "disclosures" in args:
@@ -168,7 +210,14 @@ def _admitted_status(
 
 def _search(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
     return search_operations(
-        client, binding.contracts, binding.profile_id, args, deadline, binding.surface, admission=binding.admission
+        client,
+        binding.contracts,
+        binding.profile_id,
+        args,
+        deadline,
+        binding.surface,
+        admission=binding.admission,
+        language=binding.language,
     )
 
 
@@ -177,15 +226,76 @@ def _describe(client: FrontendClient, binding: _Binding, args: dict[str, Any], d
     if not binding.surface.admits(definition_id):
         # The runtime refuses the operation itself; this only answers as it would.
         raise FrontendRefusedError(AccessDenialCode.FRONTEND_DENIED.value)
-    return described_reply(
-        binding.contracts.description(client, definition_id, deadline=deadline, fresh=True),
+    description = binding.contracts.description(client, definition_id, deadline=deadline, fresh=True)
+    reply = described_reply(
+        description,
+        language=binding.language,
         vocabulary_limit=args.get("vocabulary_limit", 0),
         vocabulary_cursor=args.get("vocabulary_cursor", 0),
     )
+    if _fills_key_profile(binding, description):
+        reply["description"]["request_json_schema"] = _key_profile_schema(
+            reply["description"]["request_json_schema"], binding.language
+        )
+    return reply
+
+
+_KEY_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR})
+_PROFILE_FIELD: Final = "profile_id"
+
+
+def _fills_key_profile(binding: _Binding, description: OperationPublicDefinitionDescriptionV1) -> bool:
+    """Whether a payload of this operation, on this session, takes its profile from the key.
+
+    A key belongs to exactly one profile, so its session fills the request's
+    own ``profile_id`` when the agent leaves it out. A different profile stays
+    the runtime's to refuse. Typed operator input is not the registered
+    request, so it is left as given.
+    """
+    properties = description.request_json_schema.get("properties")
+    return (
+        binding.admission in _KEY_ADMISSIONS
+        and description.contract.transient_financial_operand is None
+        and isinstance(properties, dict)
+        and _PROFILE_FIELD in properties
+    )
+
+
+def _with_key_profile(
+    binding: _Binding, description: OperationPublicDefinitionDescriptionV1, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the call with the key's profile in a payload that left ``profile_id`` out."""
+    payload = args.get("payload")
+    if not _fills_key_profile(binding, description) or not isinstance(payload, dict) or _PROFILE_FIELD in payload:
+        return args
+    return {**args, "payload": {**payload, _PROFILE_FIELD: str(binding.profile_id)}}
+
+
+def _key_profile_schema(schema: dict[str, JsonValue], language: str) -> dict[str, JsonValue]:
+    """Show a key session the request schema it may call: ``profile_id`` optional, and said to be filled."""
+    properties = cast(dict[str, JsonValue], schema["properties"])
+    field = properties[_PROFILE_FIELD]
+    noted: dict[str, JsonValue] = dict(field) if isinstance(field, dict) else {}
+    described = noted.get("description")
+    note = notice(McpNotice.KEY_PROFILE_NOTE, language)
+    noted["description"] = f"{described} {note}" if isinstance(described, str) else note
+    shown = {**schema, "properties": {**properties, _PROFILE_FIELD: noted}}
+    required = schema.get("required")
+    if isinstance(required, list):
+        kept: list[JsonValue] = [name for name in required if name != _PROFILE_FIELD]
+        if kept:
+            shown["required"] = kept
+        else:
+            del shown["required"]
+    return shown
 
 
 def described_reply(
-    description: OperationPublicDefinitionDescriptionV1, *, vocabulary_limit: int = 0, vocabulary_cursor: int = 0
+    description: OperationPublicDefinitionDescriptionV1,
+    *,
+    language: str,
+    vocabulary_limit: int = 0,
+    vocabulary_cursor: int = 0,
 ) -> dict[str, Any]:
     """Build the ``describe`` reply for one public description, wherever it was read from.
 
@@ -194,8 +304,14 @@ def described_reply(
     package, so they are the same with a session and without one.
     """
     reply: dict[str, Any] = {"outcome": "described", "description": public_value(description)}
+    # The fingerprinted schema carries no prose; its words are served in the reader's language.
+    reply["description"]["request_json_schema"] = worded_request_schema(
+        description.contract.definition_id, description.request_json_schema, language=language
+    )
     if description.contract.transient_financial_operand is not None:
-        reply["operator_input_json_schema"] = _operator_input_json_schema()
+        reply["operator_input_json_schema"] = worded_json_schema(
+            _operator_input_json_schema(), prefix=OPERATOR_INPUT_WORDING_PREFIX, language=language
+        )
     vocabulary = payload_vocabulary(
         description.contract.definition_id, limit=vocabulary_limit, cursor=vocabulary_cursor
     )
@@ -226,24 +342,51 @@ def _execute(client: FrontendClient, binding: _Binding, args: dict[str, Any], de
     return response
 
 
-def _person_act_refusal(contract: OperationPublicDefinitionContractV1) -> dict[str, Any]:
+def _person_act_refusal(contract: OperationPublicDefinitionContractV1, language: str) -> dict[str, Any]:
     """Explain the person-owned act and retain its declared recovery action."""
     refused: dict[str, Any] = {
         "outcome": "refused",
         "code": AccessDenialCode.PERSON_ACT_REQUIRED.value,
-        "remedy": PERSON_ACT_REMEDY,
+        "remedy": notice(McpNotice.PERSON_ACT_REMEDY, language),
     }
     if contract.action_reference is not None:
         refused["recovery_action_id"] = contract.action_reference.action_id
     return refused
 
 
+# The part of a call's deadline a run leaves for its own exchange after the runtime's settlement wait.
+_RUN_EXCHANGE_MARGIN_SECONDS: Final = 1.0
+
+
+def _run_of(
+    contract: OperationPublicDefinitionContractV1,
+    submission: OperationSubmit | OperationFinancialInput,
+    args: dict[str, Any],
+    deadline: float,
+) -> OperationRun | None:
+    """Join submission, start and first observation into one exchange when the call allows it.
+
+    A call that does not start, a typed input, an operation that may ask for
+    review and a submission too large for one frame keep their separate frames.
+    """
+    if not isinstance(submission, OperationSubmit) or not args.get("start", True) or contract.interaction_kinds:
+        return None
+    budget = deadline - time.monotonic() - _RUN_EXCHANGE_MARGIN_SECONDS
+    settle_wait_ms = int(max(0.0, min(float(args.get("wait_seconds", 0)), budget)) * 1000)
+    return operation_run(submission, settle_wait_ms=min(settle_wait_ms, OPERATION_RUN_SETTLE_WAIT_MAX_MS))
+
+
 def _submit_runtime(
-    client: FrontendClient, submission: OperationSubmit | OperationFinancialInput, deadline: float
-) -> OperationSubmitted:
-    """Require the runtime's submitted receipt before any start or observation."""
-    reply = client.operation(submission, deadline=deadline)
-    if not isinstance(reply, OperationSubmitted):
+    client: FrontendClient,
+    contract: OperationPublicDefinitionContractV1,
+    submission: OperationSubmit | OperationFinancialInput,
+    args: dict[str, Any],
+    deadline: float,
+) -> OperationSubmitted | OperationRan:
+    """Require the runtime's submitted receipt, or a run's, before any start or observation."""
+    run = _run_of(contract, submission, args, deadline)
+    reply = client.operation(submission if run is None else run, deadline=deadline)
+    if not isinstance(reply, OperationSubmitted if run is None else OperationRan):
         raise RefusalError(RefusalCode.INVALID_FRAME)
     return reply
 
@@ -254,14 +397,16 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
     contract = description.contract
     if operation_is_persons_act(contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
         # A credential or access act is the person's own; nothing is submitted.
-        return _person_act_refusal(contract)
+        return _person_act_refusal(contract, binding.language)
+    args = _with_key_profile(binding, description, args)
     try:
-        submission = _submission(client, contract, args)
+        submission = _submission(client, contract, args, binding.language)
     except _ContractRefusedError as refused:
         # Nothing was submitted, and the wording quotes only the public contract.
         return {"outcome": "refused", "code": "invalid_request", "message": str(refused)}
+    submitted_at = time.monotonic()
     try:
-        reply = _submit_runtime(client, submission, deadline)
+        reply = _submit_runtime(client, contract, submission, args, deadline)
     except FrontendRefusedError as refused:
         if refused.request_faults:
             # The validators' own reasons, as the runtime returned them and the command line shows them.
@@ -270,14 +415,14 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
                 "code": refusal_code(refused),
                 "faults": [public_value(fault) for fault in refused.request_faults],
             }
-        faults = _named_field_faults(refused, description, args["payload"])
+        faults = _named_field_faults(refused, description, args["payload"], binding.language)
         if not faults:
             raise
         return {
             "outcome": "refused",
             "code": refusal_code(refused),
             "faults": faults,
-            "faults_cover": _FAULTS_COVER,
+            "faults_cover": notice(McpNotice.FAULTS_COVER, binding.language),
         }
     except RefusalError as error:
         return _unresolved_submission(error, submission.request_id, definition_id)
@@ -285,23 +430,49 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
         return _unresolved_submission(RefusalCode.TIMEOUT.value, submission.request_id, definition_id)
     except OSError:
         return _unresolved_submission(RefusalCode.CONNECTION_CLOSED.value, submission.request_id, definition_id)
-    return _submitted_response(client, binding, args, reply, deadline)
+    return _submitted_response(client, binding, args, reply, deadline, submitted_at)
 
 
 def _submitted_response(
-    client: FrontendClient, binding: _Binding, args: dict[str, Any], reply: OperationSubmitted, deadline: float
+    client: FrontendClient,
+    binding: _Binding,
+    args: dict[str, Any],
+    reply: OperationSubmitted | OperationRan,
+    deadline: float,
+    submitted_at: float,
 ) -> dict[str, Any]:
-    """Retain the receipt while optionally starting and briefly observing the operation."""
+    """Retain the receipt while optionally starting and briefly observing the operation.
+
+    A run already carries the start and the first observation; they are answered
+    as the separate frames would have answered them. The call's wait counts
+    from ``submitted_at``, so a run's settlement wait is part of it.
+    """
     response: dict[str, Any] = {"outcome": "submitted", "receipt": public_value(reply.receipt)}
-    if args.get("start", True):
+    if not args.get("start", True):
+        return response
+    observed = None
+    if isinstance(reply, OperationRan) and (acknowledged := reply.acknowledged()) is not None:
+        response["start"] = public_value(acknowledged)
+        observed = reply.observed()
+    elif isinstance(reply, OperationRan) and reply.start_refusal is not None:
+        response["start"] = {"outcome": "unresolved", "code": reply.start_refusal.value}
+    else:
+        # A run whose submission waits for a secret starts it through its own frame, as a submission does.
         response["start"] = _start_submitted_operation(client, reply.receipt.operation_id, deadline)
-        if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
-            _complete_short_operation(client, binding, response, args["wait_seconds"], deadline)
+    if args.get("wait_seconds", 0) and response["start"].get("outcome") != "unresolved":
+        until = min(deadline, submitted_at + args["wait_seconds"])
+        _complete_short_operation(client, binding, response, until, deadline, first=observed)
     return response
 
 
 def _complete_short_operation(
-    client: FrontendClient, binding: _Binding, response: dict[str, Any], wait_seconds: int, deadline: float
+    client: FrontendClient,
+    binding: _Binding,
+    response: dict[str, Any],
+    until: float,
+    deadline: float,
+    *,
+    first: OperationObserved | None = None,
 ) -> None:
     """Wait on runtime cues and disclose a settled result without another model turn.
 
@@ -311,20 +482,20 @@ def _complete_short_operation(
     submission already happened and must never be mistaken for a failed write.
     """
     operation_id = response["receipt"]["operation_id"]
-    until = min(deadline, time.monotonic() + wait_seconds)
     try:
         with OperationChanges(client) as changes:
             while time.monotonic() < until:
                 if changes.armed:
                     changes.arm()
-                observed = _observe(
+                # A run's own observation stands for the first read.
+                reply = first or _observation_reply(
                     client,
-                    binding,
                     {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}},
                     deadline,
                 )
-                response["reply"] = observed["reply"]
-                observation = observed["reply"].get("observation", {})
+                first = None
+                response["reply"] = public_value(reply)
+                observation = response["reply"].get("observation", {})
                 projection = observation.get("projection", {})
                 if observation.get("outcome") != "success":
                     return
@@ -332,7 +503,11 @@ def _complete_short_operation(
                     raise RefusalError(RefusalCode.INVALID_FRAME)
                 if projection.get("lifecycle") == "terminal":
                     response["completion"] = _result(
-                        client, binding, {"result": {"operation_id": operation_id}}, deadline
+                        client,
+                        binding,
+                        {"result": {"operation_id": operation_id}},
+                        deadline,
+                        observed=reply if isinstance(reply, OperationObserved) else None,
                     )
                     return
                 if projection.get("pending_interaction", {}).get("disposition") != "none":
@@ -345,14 +520,8 @@ def _complete_short_operation(
         response["completion"] = {"outcome": "unresolved", "code": refusal_code(error)}
 
 
-_FAULTS_COVER: Final = (
-    "the payload's own fields by name, against the request schema describe returns; the request model can "
-    "refuse a payload for a rule about a value, which this list does not show"
-)
-
-
 def _named_field_faults(
-    refused: FrontendRefusedError, description: OperationPublicDefinitionDescriptionV1, payload: object
+    refused: FrontendRefusedError, description: OperationPublicDefinitionDescriptionV1, payload: object, language: str
 ) -> list[dict[str, Any]]:
     """Name the fields that explain why the runtime's request model refused a payload, where names do.
 
@@ -372,11 +541,11 @@ def _named_field_faults(
         or not isinstance(properties, dict)
     ):
         return []
-    return _payload_field_faults(schema, properties, cast(dict[object, object], payload))
+    return _payload_field_faults(schema, properties, cast(dict[object, object], payload), language)
 
 
 def _payload_field_faults(
-    schema: dict[str, JsonValue], properties: dict[str, JsonValue], payload: dict[object, object]
+    schema: dict[str, JsonValue], properties: dict[str, JsonValue], payload: dict[object, object], language: str
 ) -> list[dict[str, Any]]:
     """Name missing and extra fields using only the described request schema."""
     required = schema.get("required")
@@ -384,9 +553,12 @@ def _payload_field_faults(
     closed = schema.get("additionalProperties") is False
     unknown = sorted(str(name) for name in payload if name not in properties) if closed else []
     return [
-        *({"location": [name], "type": "missing", "message": "this field is required"} for name in missing),
         *(
-            {"location": [name], "type": "extra_forbidden", "message": "the request has no such field"}
+            {"location": [name], "type": "missing", "message": notice(McpNotice.FIELD_REQUIRED, language)}
+            for name in missing
+        ),
+        *(
+            {"location": [name], "type": "extra_forbidden", "message": notice(McpNotice.FIELD_UNKNOWN, language)}
             for name in unknown
         ),
     ]
@@ -400,21 +572,21 @@ class _SubjectRefusedError(_ContractRefusedError):
     """The call cannot be given the subject its operation's contract declares."""
 
 
-def _subject_form(reference: OperationSubjectReferenceV1) -> str:
+def _subject_form(reference: OperationSubjectReferenceV1, language: str) -> str:
     """Say in words where the declared subject comes from."""
     field = ".".join(reference.payload_path)
     if reference.kind is OperationSubjectKind.PROFILE:
-        return "the admitted profile"
+        return notice(McpNotice.SUBJECT_PROFILE, language)
     if reference.kind is OperationSubjectKind.FIXED:
-        return f"the fixed subject {reference.literal}"
+        return notice(McpNotice.SUBJECT_FIXED, language, literal=reference.literal)
     if reference.kind is OperationSubjectKind.PAYLOAD_FIELD:
-        return f"payload field {field}"
+        return notice(McpNotice.SUBJECT_PAYLOAD_FIELD, language, field=field)
     if reference.kind is OperationSubjectKind.PAYLOAD_FIELD_OR_PROFILE:
-        return f"payload field {field} when it is set, otherwise the admitted profile"
-    return f"the work unit that owns the record named by payload field {field}"
+        return notice(McpNotice.SUBJECT_PAYLOAD_FIELD_OR_PROFILE, language, field=field)
+    return notice(McpNotice.SUBJECT_STORED_WORK_UNIT, language, field=field)
 
 
-def _subject(reference: OperationSubjectReferenceV1, profile_id: UUID, args: dict[str, Any]) -> str:
+def _subject(reference: OperationSubjectReferenceV1, profile_id: UUID, args: dict[str, Any], language: str) -> str:
     """Derive the subject the contract declares, holding a supplied one to it.
 
     A stored work unit is the one subject the payload cannot yield, so there
@@ -425,24 +597,28 @@ def _subject(reference: OperationSubjectReferenceV1, profile_id: UUID, args: dic
         derived = expected_operation_subject(reference, profile_id=profile_id, payload=args["payload"])
     except ValueError:
         raise _SubjectRefusedError(
-            f"payload does not carry {'.'.join(reference.payload_path)}, which is this operation's subject"
+            notice(McpNotice.SUBJECT_PAYLOAD_MISSING, language, field=".".join(reference.payload_path))
         ) from None
     if derived is None:
         if not isinstance(supplied, str):
-            raise _SubjectRefusedError(f"subject_ref is required: it is {_subject_form(reference)}")
+            raise _SubjectRefusedError(
+                notice(McpNotice.SUBJECT_REF_REQUIRED, language, subject=_subject_form(reference, language))
+            )
         return supplied
     if supplied is not None and supplied != derived:
         raise _SubjectRefusedError(
-            f"subject_ref does not match this operation's subject, which is {_subject_form(reference)}; "
-            "leave subject_ref out and it is derived"
+            notice(McpNotice.SUBJECT_REF_MISMATCH, language, subject=_subject_form(reference, language))
         )
     return derived
 
 
 def _submission(
-    client: FrontendClient, contract: OperationPublicDefinitionContractV1, args: dict[str, Any]
+    client: FrontendClient, contract: OperationPublicDefinitionContractV1, args: dict[str, Any], language: str
 ) -> OperationSubmit | OperationFinancialInput:
-    """Build the submission the contract calls for: the registered request, or the typed operator input."""
+    """Build the submission the contract calls for: the registered request, or the typed operator input.
+
+    A call that does not fit the contract is refused in words of ``language``.
+    """
     payload_json = json.dumps(args["payload"], ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     if contract.transient_financial_operand is None:
         return OperationSubmit(
@@ -450,7 +626,7 @@ def _submission(
             profile_id=client.profile_id,
             session_id=client.session_id,
             definition_id=contract.definition_id,
-            subject_ref=_subject(contract.subject_reference, client.profile_id, args),
+            subject_ref=_subject(contract.subject_reference, client.profile_id, args, language),
             payload_json=payload_json,
             idempotency_key=args.get("idempotency_key"),
         )
@@ -458,12 +634,10 @@ def _submission(
     # subject cannot be read from it; the runtime holds the supplied one to the input.
     subject_ref = args.get("subject_ref")
     if not isinstance(subject_ref, str):
-        raise _SubjectRefusedError(
-            f"subject_ref is required with typed operator input: it is {_subject_form(contract.subject_reference)} "
-            "of the registered request"
-        )
+        subject = _subject_form(contract.subject_reference, language)
+        raise _SubjectRefusedError(notice(McpNotice.TYPED_INPUT_SUBJECT_REQUIRED, language, subject=subject))
     if "idempotency_key" in args:
-        raise _ContractRefusedError("idempotency_key is not accepted with typed operator input")
+        raise _ContractRefusedError(notice(McpNotice.TYPED_INPUT_IDEMPOTENCY_REFUSED, language))
     return OperationFinancialInput(
         request_id=uuid4(),
         profile_id=client.profile_id,
@@ -504,9 +678,9 @@ def _start_submitted_operation(client: FrontendClient, operation_id: str, deadli
         return {"outcome": "unresolved", "code": refusal_code(error)}
 
 
-def _observe(client: FrontendClient, _binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
+def _observation_reply(client: FrontendClient, args: dict[str, Any], deadline: float) -> object:
     request = parse_model(OperationObservationRequestV1, args["observation"])
-    reply = client.operation(
+    return client.operation(
         OperationObserve(
             request_id=uuid4(),
             profile_id=client.profile_id,
@@ -515,11 +689,63 @@ def _observe(client: FrontendClient, _binding: _Binding, args: dict[str, Any], d
         ),
         deadline=deadline,
     )
-    return {"outcome": "reply", "reply": public_value(reply)}
 
 
-def _result(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
-    request = resolve_result_request(client, binding.contracts, args["result"], deadline)
+def _refused_with_detail(reply: object) -> str | None:
+    """Name the operation an observation shows refused with a refusal document its contract declares.
+
+    Only a refusal code the contract lists in refusal_detail_codes has a
+    document the result read releases; any other refusal has no result to read.
+    """
+    if not isinstance(reply, OperationObserved) or not isinstance(reply.observation, OperationObservationSuccessV1):
+        return None
+    projection = reply.observation.projection
+    if (
+        projection.lifecycle is not OperationLifecycle.TERMINAL
+        or projection.terminal_condition is not OperationTerminalCondition.REFUSED
+        or projection.refusal_ref not in projection.definition_contract.refusal_detail_codes
+    ):
+        return None
+    return projection.operation_id
+
+
+def _observe_tool(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
+    """Observe an operation, carrying a declared refusal document as completion so no second call is needed.
+
+    A refused operation's observation names its refusal code only; the
+    validation messages are in the refusal document. A failed read of that
+    document leaves completion out, so the reply still points at result and
+    is never mistaken for an outcome that is not known: the observation
+    already settled the outcome.
+    """
+    reply = _observation_reply(client, args, deadline)
+    observed: dict[str, Any] = {"outcome": "reply", "reply": public_value(reply)}
+    operation_id = _refused_with_detail(reply)
+    if operation_id is None:
+        return observed
+    try:
+        completion = _result(
+            client,
+            binding,
+            {"result": {"operation_id": operation_id}},
+            deadline,
+            observed=reply if isinstance(reply, OperationObserved) else None,
+        )
+    except Exception:
+        return observed
+    return {**observed, "completion": completion}
+
+
+def _result(
+    client: FrontendClient,
+    binding: _Binding,
+    args: dict[str, Any],
+    deadline: float,
+    *,
+    observed: OperationObserved | None = None,
+) -> dict[str, Any]:
+    """Read a settled result; ``observed`` is the concluded observation a caller has just read."""
+    request = resolve_result_request(client, binding.contracts, args["result"], deadline, observed=observed)
     document = client.read_result_document(request, deadline=deadline)
     reply: dict[str, Any] = {"outcome": "reply", "document": document}
     if (record := record_link(request.result_schema.schema_id, document)) is not None:
@@ -647,7 +873,7 @@ _ADMITTED_TOOL_HANDLERS: dict[str, _ToolHandler] = {
     "search": _search,
     "describe": _describe,
     "execute": _execute,
-    "observe": _observe,
+    "observe": _observe_tool,
     "result": _result,
     "result_page": _result_page,
     "review": _review,

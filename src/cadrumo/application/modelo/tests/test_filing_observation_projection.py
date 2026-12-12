@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
-from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition, revision_covering
+from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition, revision_serving_period
 from ...calculations.observations_repository import (
     ObservationEnvelopePayload,
     ObservationLayers,
@@ -27,7 +27,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _NOW = datetime(1980, 4, 10, 9, 0, tzinfo=UTC)
 _FILING_YEAR = newest_authored_edition("130")
-_REVISION_ID = str(revision_covering("130", _FILING_YEAR).id)
+_REVISION_ID = str(revision_serving_period("130", _FILING_YEAR, "1T").id)
 
 
 def test_m130_layers_and_override_preserve_long_working_figure_identifiers() -> None:

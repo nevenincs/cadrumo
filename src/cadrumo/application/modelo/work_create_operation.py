@@ -39,6 +39,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.public_period import PublicPeriod
 from ..operations.refusal_evidence import OperationRefusalEvidence
@@ -429,6 +430,7 @@ def build_modelo_work_create_definition(
 ) -> OperationDefinition:
     """Declare secure-reference create intent and one bounded refusal detail code."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_CREATE_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkCreateRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -44,6 +44,7 @@ from cadrumo_client.contracts.access_vocabulary import (
 from cadrumo_client.contracts.contracts import ClientHello
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
+from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.startup import LaunchDoor
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import (
@@ -58,8 +59,6 @@ from .native_api_cli_support import NativeApiCliSession, native_api_cli_session
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _LABEL = "Native workflow run reader"
@@ -157,7 +156,7 @@ def _scope(client_id: UUID, *, result: bool, all_periods: bool = False) -> Acces
 
 
 def _api_client(session: NativeApiCliSession[None], root: Path) -> FrontendClient:
-    endpoint = WindowsEndpoint(storage_root=root)
+    endpoint = WindowsEndpoint(storage_root=root) if sys.platform == "win32" else PosixEndpoint(storage_root=root)
     launch = LaunchDoor(
         endpoint,
         expected=ClientHello(product_version=version("cadrumo"), storage_identity=endpoint.storage_identity),
@@ -207,7 +206,7 @@ def test_native_cli_run_details_and_inventory_use_encrypted_terminal_snapshot(
         assert detail["summary_locale_key"] == "application.workflow.results.completed"
         inventory = _invoke(fixture, "runs")
         assert inventory.exit_code == 0, inventory.output
-        assert [item["run_id"] for item in unwrap_cli_result(inventory)["runs"]] == [_RUN_ID]
+        assert [item["run_id"] for item in unwrap_cli_result(inventory)["items"]] == [_RUN_ID]
 
         close_active_bucket_session()
         authenticate_profile_for_invocation(

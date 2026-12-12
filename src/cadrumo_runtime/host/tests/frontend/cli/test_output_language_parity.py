@@ -20,7 +20,6 @@ before any state access.
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -170,8 +169,6 @@ def _assert_output_language_effective(args: Sequence[str], fixture: NativeCliPro
 _OUTPUT_LANGUAGE_EFFECTIVE_COMMANDS = (("config", "auth", "status"),)
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_output_language_is_effective_not_just_accepted(tmp_path: Path) -> None:
     """Enrolled surfaces must localise output, not merely accept ``--output-language``.
 

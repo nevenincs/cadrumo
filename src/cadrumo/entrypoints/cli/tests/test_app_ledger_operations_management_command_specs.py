@@ -10,6 +10,7 @@ import pytest
 from cadrumo_client.commands.shared_contracts import TranslationKey
 from cadrumo_client.commands.spec import CommandSpec
 
+from ....application.operations.page_contract import PAGE_LIMIT_MAX
 from ..app_ledger_command_spec_support import (
     EVIDENCE_ACTOR_OPTION,
     EVIDENCE_TRANSACTION_ID_ARGUMENT,
@@ -52,8 +53,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _STDIN_CHANNEL: Final = "stdin"
 _FD_CHANNEL: Final = "file-descriptor"
 
-_MINIMUM_ONE_CONSTRAINT: Final[tuple[object, ...]] = (1, *DEFAULT_CONSTRAINT[1:])
-_MINIMUM_ZERO_CONSTRAINT: Final[tuple[object, ...]] = (0, *DEFAULT_CONSTRAINT[1:])
 _EXISTING_PATH_CONSTRAINT: Final[tuple[object, ...]] = (*DEFAULT_CONSTRAINT[:4], True, *DEFAULT_CONSTRAINT[5:])
 _EXISTING_FILE_CONSTRAINT: Final[tuple[object, ...]] = (
     *DEFAULT_CONSTRAINT[:4],
@@ -220,6 +219,22 @@ _EXPECTED_COMMANDS: Final[tuple[ExpectedCommand, ...]] = (
                 default=FALSE_DEFAULT,
                 is_flag=True,
                 flag_value=True,
+            ),
+            expected_option(
+                "limit",
+                "--limit",
+                "cli.page.limit_help",
+                annotation="builtins:int",
+                constraint=(1, PAGE_LIMIT_MAX, *DEFAULT_CONSTRAINT[2:]),
+            ),
+            expected_option("cursor", "--cursor", "cli.page.cursor_help"),
+            expected_option(
+                "all_rows",
+                "--all",
+                "cli.page.all_help",
+                annotation="builtins:bool",
+                default=FALSE_DEFAULT,
+                is_flag=True,
             ),
         ),
     ),
@@ -408,17 +423,18 @@ _EXPECTED_COMMANDS: Final[tuple[ExpectedCommand, ...]] = (
             expected_option(
                 "limit",
                 "--limit",
-                "cli.ledger.list.limit_help",
+                "cli.page.limit_help",
                 annotation="builtins:int",
-                constraint=_MINIMUM_ONE_CONSTRAINT,
+                constraint=(1, PAGE_LIMIT_MAX, *DEFAULT_CONSTRAINT[2:]),
             ),
+            expected_option("cursor", "--cursor", "cli.page.cursor_help"),
             expected_option(
-                "offset",
-                "--offset",
-                "cli.ledger.list.offset_help",
-                annotation="builtins:int",
-                default=("LITERAL", 0, None),
-                constraint=_MINIMUM_ZERO_CONSTRAINT,
+                "all_rows",
+                "--all",
+                "cli.page.all_help",
+                annotation="builtins:bool",
+                default=FALSE_DEFAULT,
+                is_flag=True,
             ),
             expected_option("group", "--group", "cli.ledger.list.group_filter_help"),
             expected_option(

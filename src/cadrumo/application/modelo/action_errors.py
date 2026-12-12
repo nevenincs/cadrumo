@@ -39,6 +39,7 @@ from ...core.errors.not_found import CoreNotFoundError
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.modelos.errors import ModeloError
 from ...domain.modelos.filing_record import FilingDeclarationKind
+from ..ledger.persistence_ports import LedgerPersistenceConflictError
 from ..operations.next_step import OperationNextStepErrorMixin, OperationNextStepWording
 from ..operator_actions.models import PreconditionVerdict
 from ..workflow.abort import WorkflowAbortReason
@@ -200,6 +201,15 @@ class ModeloRevisionNotSealedError(OperationNextStepErrorMixin, CalculationRevis
         """Serve the step the raise site chose, not the revisions door."""
         failure = self.precondition_failure
         return None if failure is None else failure.verdict
+
+
+class ModeloVerificationRaceError(OperationNextStepErrorMixin, LedgerPersistenceConflictError):
+    """Locked: another operation changed what a verification read before it could publish its result.
+
+    Nothing was written. It stays a ledger persistence conflict, so a caller that
+    replays a lost race still catches it; the raise site offers checking the
+    declaration again, which reads the changed state afresh.
+    """
 
 
 class ModeloOperationSubjectNotWorkUnitError(OperationNextStepErrorMixin, ModeloError):
@@ -1111,6 +1121,7 @@ __all__ = [
     "ModeloRefundAccountMissingError",
     "ModeloRefundElectionNotEligibleError",
     "ModeloRequiredBindingsMissingError",
+    "ModeloVerificationRaceError",
     "ModeloWorkflowGateError",
     "StoredCalculationDriftError",
     "VerificationOutcomeIncompleteError",

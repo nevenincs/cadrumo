@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from threading import Lock
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.core.diagnostic_log import DiagnosticValue
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.login import LoginEvidence, LoginInventory
@@ -70,14 +70,14 @@ def has_eligible_login(observed: tuple[OsLoginContext, ...]) -> bool:
     return any(login.active and login.unattended is LoginEligibility.ELIGIBLE for login in observed)
 
 
-def has_unreported_login(observed: tuple[OsLoginContext, ...]) -> bool:
-    """Check for a lock state that lacks reliable session notifications."""
-    return any(login.lock_state in (OsLockState.NOT_APPLICABLE, OsLockState.UNKNOWN) for login in observed)
+def has_unreported_login(logins: tuple[LoginEvidence, ...], observed: tuple[OsLoginContext, ...]) -> bool:
+    """Check for a login whose logout no session notification reports, or whose state is unknown."""
+    return any(not login.logout_pushed for login in logins) or has_uncertain_login(observed)
 
 
-def has_unknown_login_lock(observed: tuple[OsLoginContext, ...]) -> bool:
-    """Check whether any observed native lock state remains unknown."""
-    return any(login.lock_state is OsLockState.UNKNOWN for login in observed)
+def has_uncertain_login(observed: tuple[OsLoginContext, ...]) -> bool:
+    """Check whether any observed login could be neither confirmed nor ruled out."""
+    return any(login.unattended is LoginEligibility.UNKNOWN for login in observed)
 
 
 class HeldLogin:
@@ -93,6 +93,11 @@ class HeldLogin:
     def login_id(self) -> str:
         """Return the original native login identity."""
         return self._evidence.login_id
+
+    @property
+    def logout_pushed(self) -> bool:
+        """Return whether the original witness's logout is pushed by the OS."""
+        return self._evidence.logout_pushed
 
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         """Reuse or read the observation for the requested availability."""
@@ -113,4 +118,4 @@ class LoginObservation:
     observed_at: float
     peers: frozenset[str]
     logins: tuple[LoginEvidence, ...]
-    unknown_lock: bool
+    uncertain: bool

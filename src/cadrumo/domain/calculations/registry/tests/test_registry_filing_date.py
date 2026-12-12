@@ -7,6 +7,7 @@ from collections.abc import Callable
 import pytest
 
 from ....period import calculation_filing_date
+from ..authority import PinnedAuthorityOperation
 from ..schema import RegistrySnapshot
 from .authored_editions import filing_year_envelope
 from .registry_filing_date_support import registry_filing_date
@@ -17,7 +18,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 @pytest.mark.parametrize("period", ("1T", "2T", "3T", "4T"))
 def test_registry_filing_date_matches_the_engine_default_date_context(
     period: str,
-    registry_snapshot: Callable[[str, int, str], RegistrySnapshot],
+    registry_authority: PinnedAuthorityOperation,
+    registry_snapshot: Callable[..., RegistrySnapshot],
 ) -> None:
     """The date context this module supplies must equal the engine's own default.
 
@@ -33,9 +35,13 @@ def test_registry_filing_date_matches_the_engine_default_date_context(
 
     The expected value is read from the loaded snapshot, not restated here, so
     this asserts agreement with the authority rather than a copied literal.
+    The snapshot is built at the grade the authority says the coordinate
+    reaches, so an exceptional edition held below filing grade for one quarter
+    still answers the date question it shares with the other three.
     """
     filing_year = filing_year_envelope().horizon
-    snapshot = registry_snapshot("130", filing_year, period)
+    grade = registry_authority.reachable_authority_grade("130", filing_year=filing_year, period=period)
+    snapshot = registry_snapshot("130", filing_year, period, grade=grade)
     assert snapshot.filing_period is not None, "M130 snapshot must carry a typed filing period"
 
     assert registry_filing_date(filing_year, period) == calculation_filing_date(snapshot.filing_period)

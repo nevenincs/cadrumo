@@ -38,6 +38,7 @@ from ..operations.capabilities import (
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
 from ..operations.first_write_effect import FirstWriteEffectAnnouncement
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -284,6 +285,7 @@ def build_modelo_work_discard_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_DISCARD_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkDiscardRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field("baseline", "work_unit_id"),
@@ -536,6 +538,7 @@ def build_modelo_work_verify_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkVerifyRequest,
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("calculation_revision_id"),
@@ -773,6 +776,7 @@ def build_modelo_work_file_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_FILE_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkFileRequest,
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("approval", "calculation_revision_id"),
@@ -945,6 +949,7 @@ def build_modelo_work_amend_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_AMEND_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkAmendRequest,
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("baseline", "from_filing_record_id"),
@@ -1016,6 +1021,7 @@ def build_modelo_work_rename_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_RENAME_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkRenameRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field("work_unit_id"),

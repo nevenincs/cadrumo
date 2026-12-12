@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import struct
 import sys
 import tempfile
@@ -14,10 +15,15 @@ from uuid import uuid4
 
 import pytest
 
+from cadrumo.tests.log_records import delivered_records
 from cadrumo.tests.process_support import runtime_namespace_base
 from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
-from cadrumo_client.contracts.profile_access import SessionRequest
+from cadrumo_client.contracts.profile_access import Reply, SessionRequest
+from cadrumo_client.contracts.service_access import (
+    KeyVerification,
+)
+from cadrumo_client.transport.frame_io import read_document, write_document
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.windows import WindowsEndpoint
@@ -82,6 +88,8 @@ def test_connection_identity_and_disconnect_are_independent(server) -> None:
             "sign_in",
             "request_faults",
             "holder_operation_id",
+            "holder_started_at",
+            "holder_releases_by",
             "recovery_remaining_seconds",
             "effect",
             "operation_id",
@@ -89,6 +97,8 @@ def test_connection_identity_and_disconnect_are_independent(server) -> None:
         assert again.sign_in is None
         assert again.request_faults == ()
         assert again.holder_operation_id is None
+        assert again.holder_started_at is None
+        assert again.holder_releases_by is None
         assert again.recovery_remaining_seconds is None
         assert again.effect is None
         assert again.operation_id is None
@@ -213,3 +223,46 @@ def test_accept_tick_is_absent_before_serving(tmp_path: Path) -> None:
     host = RetainedRuntimeTransportServer(endpoint, product_version="test-cohort", stop=Event())
     assert host.accept_tick_age() is None
     assert host.open_connection_count() == 0
+
+
+_PROFILE_DOOR_FRAMES = (KeyVerification(request_id=uuid4(), key_id=uuid4()),)
+
+
+@pytest.mark.parametrize("frame", _PROFILE_DOOR_FRAMES, ids=lambda frame: frame.action)
+def test_a_door_frame_on_a_runtime_without_profiles_ends_only_its_connection(
+    server, frame, caplog: pytest.LogCaptureFixture
+) -> None:
+    _host, endpoint = server
+    channel = endpoint.connect(timeout=2)
+    VerifiedConnection(
+        channel,
+        expected=ClientHello(product_version="test-cohort", storage_identity=endpoint.storage_identity),
+        deadline=exchange_deadline(),
+    )
+    with caplog.at_level(logging.INFO, logger=_CONNECTION_LOGGER):
+        try:
+            write_document(channel, frame, deadline=time.monotonic() + 2)
+            with pytest.raises(RefusalError):
+                read_document(channel, Reply, deadline=time.monotonic() + 2)
+        finally:
+            channel.close()
+        # The runtime writes no refusal frame, so its own diagnostic is where the code shows.
+        deadline = time.monotonic() + 5
+        while not (refusals := _door_frame_refusals(caplog)) and time.monotonic() < deadline:
+            time.sleep(0.05)
+    assert [(vars(record)["reason"], vars(record)["refusal_check"]) for record in refusals] == [
+        (RefusalCode.UNAVAILABLE.value, "door_runtime_without_profiles")
+    ]
+    accepted = connect(endpoint)
+    accepted.close()
+
+
+_CONNECTION_LOGGER = "cadrumo_runtime.adapters.server_connection_handling"
+
+
+def _door_frame_refusals(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [
+        record
+        for record in delivered_records(caplog, _CONNECTION_LOGGER)
+        if record.getMessage() == "runtime_connection_refused"
+    ]

@@ -2,9 +2,11 @@
 
 Box 13 reduces the payment when the net activity income of the year before was
 12.000 euros or less (RIRPF art. 110.3.c). A professional whose activity began
-before that year and who has not stated its figure leaves box 13 without a
-value: the calculation names the prior-year figure it waits on, at every
-supported year of the registry envelope, the floor included. Only when no
+before that year and who has not stated its figure gets no reduction: box 13
+takes the fallback the registry declares, the payment is never lowered without
+the fact the reduction rests on, and the calculation names box 13 and the
+prior-year figure it was left out for, at every supported year of the registry
+envelope, the floor included. Only when no
 activity was carried on in the year before does the official instruction for
 box 13 count that income as zero ("En el supuesto de que en el ejercicio
 anterior no se hubiese ejercido actividad económica alguna, se considerará que
@@ -100,14 +102,16 @@ def _first_quarter(
 
 
 @pytest.mark.parametrize("year", filing_year_envelope().years)
-def test_an_activity_carried_on_last_year_leaves_box_13_waiting_on_its_unstated_figure(
+def test_an_activity_carried_on_last_year_leaves_the_box_13_reduction_out_while_its_figure_is_unstated(
     secure_objects: SecureObjectRepository, year: int, *, operation: PinnedAuthorityOperation
 ) -> None:
     calculation = _first_quarter(secure_objects, operation, year=year, activity_start=date(year - 2, 2, 1))
 
-    assert "13" not in calculation.revision.casilla_values
-    assert (_PRIOR_NET_INCOME, "13") in {
-        (binding.binding_id, binding.casilla_id) for binding in calculation.unresolved_bindings
+    assert calculation.revision.casilla_values["13"] == Decimal("0")
+    assert _PRIOR_NET_INCOME in {binding.binding_id for binding in calculation.unresolved_bindings}
+    assert ("prior_value_not_applied", _PRIOR_NET_INCOME, "13") in {
+        (diagnostic.reason, diagnostic.binding_id, diagnostic.casilla_id)
+        for diagnostic in calculation.source_diagnostics
     }
 
 

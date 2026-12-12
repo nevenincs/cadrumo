@@ -41,6 +41,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationIdentity, OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -48,11 +49,13 @@ from ..operations.registry import (
 )
 from ..operations.secret_submission import OperationEphemeralSecretDeclaration
 from ..operations.subject_reference import OperationSubjectReferenceV1
+from ..user_profile.capsule_record import ProfileRecordConflictError
 from ..user_profile.passphrase_rotation import (
     ProfilePassphraseRotationError,
     ProfilePassphraseRotationOutcome,
     rotate_profile_passphrase,
 )
+from ..user_profile.stale_revision import profile_stale_revision_refusal
 from .certificate_secret_backend import CertificateSecretBackendFactory
 from .credential_operations import (
     AUTH_CREDENTIAL_INPUT_KIND,
@@ -267,23 +270,37 @@ class AuthConfigureOperationExecutor:
         request: OperationRequest[AuthConfigureOperationRequest],
         context: OperationExecutorContext,
     ) -> str:
-        _require_active_profile_subject(request)
+        profile_id = _require_active_profile_subject(request)
         await context.events.phase("auth.configure.preflight")
 
         async def publish() -> str:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
                 await context.events.phase("auth.configure.execute")
-                result = await asyncio.to_thread(
-                    self._configure,
-                    request.payload.provider.value,
-                    certificate_path=request.payload.certificate_path,
-                    clave_movil_route=request.payload.clave_movil_route,
-                    expected_profile_revision=request.payload.expected_profile_revision,
-                    expected_profile_digest=request.payload.expected_profile_digest,
-                    operator_scope_ports=self._ports.operator_scope_ports,
-                    operation=context.authority_operation,
-                )
+                try:
+                    result = await asyncio.to_thread(
+                        self._configure,
+                        request.payload.provider.value,
+                        certificate_path=request.payload.certificate_path,
+                        clave_movil_route=request.payload.clave_movil_route,
+                        expected_profile_revision=request.payload.expected_profile_revision,
+                        expected_profile_digest=request.payload.expected_profile_digest,
+                        operator_scope_ports=self._ports.operator_scope_ports,
+                        operation=context.authority_operation,
+                    )
+                except ProfileRecordConflictError as conflict:
+                    # A refused profile write aborts the auth state update with it: nothing was written.
+                    await context.events.effect(OperationEffect.NONE)
+                    expected_revision = request.payload.expected_profile_revision
+                    if expected_revision is None:
+                        # No revision was expected, so none can be named as moved past.
+                        raise
+                    raise await profile_stale_revision_refusal(
+                        conflict,
+                        profile_id=UUID(profile_id),
+                        expected_revision=expected_revision,
+                        profile_decode_context=context.authority_operation.profile_decode_context(),
+                    ) from conflict
                 if type(result) is not AuthConfigureResult:
                     raise ValueError("provider configuration returned an invalid result")
                 result = AuthConfigureResult.model_validate_json(result.model_dump_json(), strict=True)
@@ -473,11 +490,13 @@ def _definition(
     executor_type: type[object],
     build: Callable[[], object],
     phases: tuple[str, ...],
+    person_act: OperationPersonAct,
     secret_kind: str | None = None,
     request_storage: OperationRequestStoragePolicy = OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL,
     public_error_detail: bool = False,
 ) -> OperationDefinition:
     return OperationDefinition(
+        person_act=person_act,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -540,6 +559,7 @@ def build_auth_operation_definitions(
     return (
         _definition(
             definition_id=AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.PERSONS,
             request_type=AuthCredentialSaveRequest,
             result_type=AuthCredentialSaveResult,
             executor_type=AuthCredentialSaveExecutor,
@@ -550,6 +570,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_CONFIGURE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthConfigureOperationRequest,
             result_type=AuthConfigureResult,
             executor_type=AuthConfigureOperationExecutor,
@@ -559,6 +580,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthSessionAcquireOperationRequest,
             result_type=AuthLoginResult,
             executor_type=AuthSessionAcquireOperationExecutor,
@@ -569,6 +591,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_LOGOUT_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthTeardownOperationRequest,
             result_type=AuthLogoutResult,
             executor_type=AuthLogoutOperationExecutor,
@@ -578,6 +601,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_RESET_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthTeardownOperationRequest,
             result_type=AuthResetResult,
             executor_type=AuthResetOperationExecutor,
@@ -587,6 +611,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=PROFILE_ROTATION_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.PERSONS,
             request_type=ProfilePassphraseRotationOperationRequest,
             result_type=ProfilePassphraseRotationOutcome,
             executor_type=ProfilePassphraseRotationOperationExecutor,

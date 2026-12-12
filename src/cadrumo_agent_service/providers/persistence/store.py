@@ -283,7 +283,7 @@ def _refusal(reply: ExtensionRecordReply) -> StoreRefusal | None:
         return None
     if reply.refusal == "revision_conflict":
         return StoreRefusal(code=StoreRefusalCode.REVISION_CONFLICT)
-    if reply.refusal in {"profile_locked", "session_expired", "os_locked"}:
+    if reply.refusal in {"profile_locked", "session_expired"}:
         return StoreRefusal(code=StoreRefusalCode.PROFILE_LOCKED)
     if reply.refusal in {"signed_out", "authentication_required", "session_inactive", "lease_inactive"}:
         return StoreRefusal(code=StoreRefusalCode.NOT_SIGNED_IN)

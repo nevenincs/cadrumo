@@ -36,7 +36,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "bucket\t<profile-id>\nperiod\t2026 1T\nchecked\t2\nissues\t2\nready\tfalse\nissue\t21853f4f5ebb8a636d83ff9d60f410bb414634032df9a120a98691ca1e5c0e80\tmissing_business_classification\tbusiness classification 'NOT_YET_PROCESSED' is not ready for modelo calculation\nissue\t1703f84035f8f1b9e95d99784e08d3a3fd56d526fb555e3d71d59887f5082e3e\tmissing_business_classification\tbusiness classification 'NOT_YET_PROCESSED' is not ready for modelo calculation\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "bucket\t<profile-id>\nperiod\t2026 1T\nchecked\t2\nissues\t2\nready\tfalse\nissue\t21853f4f5ebb8a636d83ff9d60f410bb414634032df9a120a98691ca1e5c0e80\tmissing_business_classification\tThis movement does not state whether it is business, personal or mixed, so it counts in no modelo yet.\nissue\t1703f84035f8f1b9e95d99784e08d3a3fd56d526fb555e3d71d59887f5082e3e\tmissing_business_classification\tThis movement does not state whether it is business, personal or mixed, so it counts in no modelo yet.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -82,7 +82,7 @@
             {
               "business_classification": "NOT_YET_PROCESSED",
               "category_id": null,
-              "detail": "business classification 'NOT_YET_PROCESSED' is not ready for modelo calculation",
+              "detail": "This movement does not state whether it is business, personal or mixed, so it counts in no modelo yet.",
               "iva_amount": null,
               "iva_rate": null,
               "reason": "missing_business_classification",
@@ -93,7 +93,7 @@
             {
               "business_classification": "NOT_YET_PROCESSED",
               "category_id": null,
-              "detail": "business classification 'NOT_YET_PROCESSED' is not ready for modelo calculation",
+              "detail": "This movement does not state whether it is business, personal or mixed, so it counts in no modelo yet.",
               "iva_amount": null,
               "iva_rate": null,
               "reason": "missing_business_classification",

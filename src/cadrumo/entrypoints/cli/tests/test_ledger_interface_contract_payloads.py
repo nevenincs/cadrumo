@@ -276,10 +276,10 @@ def test_history_events_are_typed_not_bare_dicts() -> None:
         "payload": {"source_command": "aeat app ledger add"},
     }
     result = LedgerHistoryResult.model_validate(
-        {"bucket_id": "default", "transaction_id": "a" * 64, "event_count": 1, "events": [event]},
+        {"bucket_id": "default", "transaction_id": "a" * 64, "items": [event], "next_cursor": None},
     )
-    assert isinstance(result.events[0], LedgerHistoryEventPayload)
-    assert result.events[0].payload == {"source_command": "aeat app ledger add"}
+    assert isinstance(result.items[0], LedgerHistoryEventPayload)
+    assert result.items[0].payload == {"source_command": "aeat app ledger add"}
     assert LedgerHistoryResult.model_validate_json(result.model_dump_json()) == result
 
 
@@ -444,7 +444,7 @@ def test_invoice_inventory_evidence_and_rule_apply_lists_use_typed_rows() -> Non
     invoice_list = CatalogueInvoiceListResult.model_validate(
         {
             "bucket_id": "default",
-            "rows": [
+            "items": [
                 {
                     "invoice_id": "b" * 64,
                     "kind": InvoiceKind.RECEIVED,
@@ -472,10 +472,10 @@ def test_invoice_inventory_evidence_and_rule_apply_lists_use_typed_rows() -> Non
                     ],
                 },
             ],
-            "count": 1,
+            "next_cursor": None,
         },
     )
-    assert isinstance(invoice_list.rows[0], CatalogueInvoiceRecordPayload)
+    assert isinstance(invoice_list.items[0], CatalogueInvoiceRecordPayload)
 
     inventory = InventoryListResult.model_validate(
         {
@@ -519,8 +519,9 @@ def test_invoice_inventory_evidence_and_rule_apply_lists_use_typed_rows() -> Non
     evidence = EvidenceListResult.model_validate(
         {
             "bucket_id": "default",
-            "count": 1,
-            "rows": [
+            "total": 1,
+            "next_cursor": None,
+            "items": [
                 {
                     "evidence_id": "evidence-001",
                     "bucket_id": "default",
@@ -534,7 +535,7 @@ def test_invoice_inventory_evidence_and_rule_apply_lists_use_typed_rows() -> Non
             ],
         },
     )
-    assert isinstance(evidence.rows[0], EvidenceRecordPayload)
+    assert isinstance(evidence.items[0], EvidenceRecordPayload)
 
     rule_apply = RuleApplyResult.model_validate(
         {

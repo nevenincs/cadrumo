@@ -9,7 +9,7 @@ application layer.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
@@ -20,6 +20,7 @@ from ...domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.currency.models import EurRateLookup
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from .catalogue_reads_ports import InvoiceDocumentManifestReader
 
 
@@ -56,6 +57,22 @@ class CatalogueInvoiceRepositoryPort(Protocol):
         """
         ...
 
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored invoice ids starting with ``prefix``."""
+        ...
+
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        """Return the stored invoices among ``invoice_ids``, reading only those."""
+        ...
+
+    def remove(self, opened: Invoice) -> bool:
+        """Remove one invoice, reading and writing only its own row.
+
+        Returns ``False``, having removed nothing, when the invoice is no
+        longer stored as ``opened``.
+        """
+        ...
+
 
 class CatalogueInvoiceAuditCommitPort(Protocol):
     """Persist an invoice mutation and its durable audit entry as one commit.
@@ -65,6 +82,14 @@ class CatalogueInvoiceAuditCommitPort(Protocol):
     application caller supplies only pure catalogue mutation and event values;
     it never observes an invoice write without its audit record.
     """
+
+    def add_with_event(self, invoice: Invoice, event: BucketEvent) -> bool:
+        """Commit one new invoice and ``event`` atomically, reading no other invoice.
+
+        Returns ``False``, having written nothing, when an invoice with this id
+        is already stored.
+        """
+        ...
 
     def mutate_with_event(
         self,

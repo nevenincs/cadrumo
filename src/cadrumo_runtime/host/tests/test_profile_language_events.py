@@ -11,6 +11,7 @@ from cadrumo.adapters.persistence.storage.bucket.output_language_hint import wri
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.contracts import Peer
 from cadrumo_client.contracts.login import LoginEvidence
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.session_events import ProfileLanguageChanged
 from cadrumo_client.contracts.transport import ConnectionContext
 
@@ -44,6 +45,7 @@ def test_committed_hint_invalidates_only_its_profile_and_live_session(tmp_path: 
             profile_id=uuid4(),
             frontend=OperationFrontendProjection.TUI,
             session_id=uuid4(),
+            peer_class=PeerClass.LOCAL_CLIENT,
         )
     connection = profiles._connections[first.connection_id]
     other_profile = profiles._connections[other.connection_id].profile_id

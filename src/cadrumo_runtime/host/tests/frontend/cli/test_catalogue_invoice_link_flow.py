@@ -32,6 +32,7 @@ import pytest
 from click.testing import Result
 
 from cadrumo.adapters.outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
+from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.storage.envelope.contract import Envelope
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -274,7 +275,7 @@ def test_link_refuses_an_ambiguous_invoice_prefix_naming_the_candidates(
             by_first_digit.setdefault(invoice.invoice_id[0], []).append(invoice.invoice_id)
         prefix, candidates = next((digit, ids) for digit, ids in by_first_digit.items() if len(ids) > 1)
         with password_profile_session(session.profile_id, authority_operation):
-            _write_raw_catalogue(build_invoice_catalogue(planted))
+            InvoiceCatalogueRepository(bucket_id=str(session.profile_id)).save(build_invoice_catalogue(planted))
 
         linked = session.invoke_password(
             "app", "ledger", "link", transaction_id, "--invoice-id", prefix, output_format="text"
@@ -282,8 +283,8 @@ def test_link_refuses_an_ambiguous_invoice_prefix_naming_the_candidates(
 
         assert linked.exit_code != 0, linked.output
         assert all(candidate in linked.output for candidate in candidates), linked.output
-        with password_profile_session(session.profile_id, authority_operation):
-            reloaded = _load_raw_catalogue()
+        reloaded = catalogue_after_password_login(session.profile_id, authority_operation)
+        assert len(reloaded.invoices) == len(planted)
         assert all(row.linked_transaction_ids == () for row in reloaded.invoices.values())
 
 

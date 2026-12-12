@@ -14,7 +14,6 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from cadrumo.application.storage_management.errors import StorageReclaimUnconfirmedError
-from cadrumo.application.user_profile.access_contracts import OsLockState
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.storage_taxonomy import StorageArea
@@ -108,12 +107,12 @@ def test_a_failed_act_is_reported_as_unexpected_with_an_unknown_effect_and_witho
     assert FAULT_TEXT not in logged
 
 
-@pytest.mark.parametrize("fault", ["another-account", "locked"])
+@pytest.mark.parametrize("fault", ["another-account", "logged-out"])
 def test_an_admission_refusal_is_raised_with_its_code(tmp_path: Path, fault: str) -> None:
     login = (
         InstallationLogin(owner="another-account")
         if fault == "another-account"
-        else InstallationLogin(owner=owner_id(), lock_state=OsLockState.LOCKED)
+        else InstallationLogin(owner=owner_id(), active=False)
     )
 
     with _installed_runtime(tmp_path, login), pytest.raises(CliRefusedBoundaryError) as refused:

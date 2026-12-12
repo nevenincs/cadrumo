@@ -15,18 +15,41 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
-from cadrumo_client.contracts.access_vocabulary import (
-    AccessScope,
-    AuthorityState,
-    Availability,
-)
+from cadrumo_client.contracts.access_vocabulary import AccessScope, AuthorityState, Availability
 from cadrumo_client.contracts.enrollment_proposal import GrantLabel
+from cadrumo_client.contracts.service_access import PeerClass
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import UtcInstant
 
 ACCESS_LEASE_MAXIMUM = timedelta(minutes=5)
 KEY_ROTATION_MAXIMUM_OVERLAP = timedelta(seconds=60)
+
+
+class KeyState(StrEnum):
+    """Whether a stored key admits; an expired key is refused exactly as an absent one."""
+
+    USABLE = "usable"
+    EXPIRED = "expired"
+
+
+class ClockState(StrEnum):
+    """Whether key expiry can be judged against the wall clock of this storage root.
+
+    ``clock_untrusted`` holds while the clock reads behind the latest instant this
+    root has seen beyond the tolerance, until the signed-in person accepts the
+    present clock. It is distinct from the rollback latch of an evaluation.
+    """
+
+    TRUSTED = "trusted"
+    CLOCK_UNTRUSTED = "clock_untrusted"
+
+
+class KeyStoreState(StrEnum):
+    """Whether the OS store that holds the keys' wrap keys can be read; unavailable is never "no keys"."""
+
+    AVAILABLE = "available"
+    KEY_STORE_UNAVAILABLE = "key_store_unavailable"
 
 
 class ProfileAccessBinding(BaseModel):
@@ -112,11 +135,19 @@ def _validate_session_origin(session: AccessSession) -> None:
         raise ValueError("originating OS login identity must be nonempty")
 
 
+def is_key_admitted(session: AccessSession) -> bool:
+    """Whether ``session`` was admitted by a key presented through the door: a root key session with no grant.
+
+    Its key, the door connection and the runtime boot bound it, not a grant or a lease.
+    """
+    return session.kind is SessionKind.API_KEY and session.grant_id is None and session.parent_session_id is None
+
+
 def _validate_session_lifetime(session: AccessSession) -> None:
     lifetime = session.expires_at - session.issued_at
     if lifetime <= timedelta():
         raise ValueError("session validity must be a positive interval")
-    if session.kind is not SessionKind.HUMAN and lifetime > ACCESS_LEASE_MAXIMUM:
+    if session.kind is not SessionKind.HUMAN and not is_key_admitted(session) and lifetime > ACCESS_LEASE_MAXIMUM:
         raise ValueError("delegated access exceeds the maximum lease")
 
 
@@ -131,8 +162,9 @@ def _validate_session_kind_lineage(session: AccessSession) -> None:
     if session.kind is SessionKind.HUMAN:
         if session.parent_session_id is not None or session.grant_id is not None or session.key_id is not None:
             raise ValueError("human authority cannot descend from automation")
-    elif session.grant_id is None and session.kind is not SessionKind.ATTENDED:
-        # An attended child of a person's own session is bounded by that session, not by a grant.
+    elif session.grant_id is None and session.kind is not SessionKind.ATTENDED and not is_key_admitted(session):
+        # An attended child of a person's own session is bounded by that session, and a door key
+        # session by its key, not by a grant.
         raise ValueError("delegated sessions require an explicit grant")
 
 
@@ -214,26 +246,13 @@ class LoginEligibility(StrEnum):
     UNKNOWN = "unknown"
 
 
-class OsLockState(StrEnum):
-    """Native screen-lock observation of one login.
-
-    ``LOCKED`` is positive evidence that the login was locked. ``UNKNOWN``
-    covers observer errors and incomplete transitions. ``NOT_APPLICABLE``
-    identifies a verified native non-desktop logon with no screen-lock surface.
-    """
-
-    LOCKED = "locked"
-    UNLOCKED = "unlocked"
-    NOT_APPLICABLE = "not_applicable"
-    UNKNOWN = "unknown"
-
-
 class OsLoginContext(BaseModel):
     """Fresh native observations supplied only by the trusted lifecycle owner.
 
     Login IDs identify non-reused login incarnations. The owner permanently
-    invalidates dependent sessions on logout/attended lock; a later observation
-    cannot reactivate them. Manager presence is deliberately absent.
+    invalidates dependent sessions on logout; a later observation cannot
+    reactivate them. A screen lock is not observed. Manager presence is
+    deliberately absent.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -241,14 +260,8 @@ class OsLoginContext(BaseModel):
     login_id: Annotated[str, Field(min_length=1, max_length=256)]
     os_owner_id: Annotated[str, Field(min_length=1, max_length=256)]
     active: bool
-    lock_state: OsLockState
     unattended: LoginEligibility
     credential_facilities: Availability
-
-    @property
-    def unlocked(self) -> bool:
-        """Admit an unlocked desktop or a verified native logon without a lock surface."""
-        return self.lock_state in (OsLockState.UNLOCKED, OsLockState.NOT_APPLICABLE)
 
 
 class AccessEvaluationContext(BaseModel):
@@ -257,6 +270,8 @@ class AccessEvaluationContext(BaseModel):
     ``clock_rollback_detected`` remains latched by the lifecycle owner until fresh
     admission. ``private_work_available`` is the suspend/shutdown admission fence.
     Login observations never derive from automation-supplied claims or manager state.
+    ``peer_class`` is the class the runtime proved for the connection when it
+    admitted it; no frontend a client names and no request field sets it.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -269,6 +284,7 @@ class AccessEvaluationContext(BaseModel):
     authenticated_client_id: UUID
     login_contexts: tuple[OsLoginContext, ...]
     private_work_available: bool
+    peer_class: PeerClass
 
     @model_validator(mode="after")
     def _unique_logins(self) -> AccessEvaluationContext:

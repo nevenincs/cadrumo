@@ -101,6 +101,7 @@ REVIEWED_UNACCENTED_WORDS: Final[dict[str, frozenset[str]]] = {
     # Proper names (Sorolla, Illes Balears, Tokio) and correct inflections:
     # "sorok" (rows), "sorod" (your queue), "egyenleget" (accusative), "nekik" (to them),
     # and "alkulcs" (sub-key, the Modelo 345 subclave) in its cases; "álkulcs" would mean a false key.
+    # "javat" is the accusative of "jószág" (asset), as in "beruházási javat"; "javát" means "its good".
     "hu": frozenset(
         {
             "Alkulcs",
@@ -116,6 +117,7 @@ REVIEWED_UNACCENTED_WORDS: Final[dict[str, frozenset[str]]] = {
             "alkulcsot",
             "egyenleget",
             "forfait",
+            "javat",
             "konyvelom",
             "neked",
             "nekik",
@@ -236,8 +238,10 @@ REVIEWED_SPANISH_TERMS: Final[dict[str, frozenset[str]]] = {
     ),
 }
 _QUOTED: Final = re.compile(r"«[^»]*»|\"[^\"]*\"|“[^”]*”|„[^”]*”|\([^)]*\)")
-#: Code spans and interpolation the interface domains carry; the casilla surface has none.
-_CODE_SPAN: Final = re.compile(r"`[^`]*`|%\{[^}]*\}|\{[^}]*\}")
+#: Code spans (a double-backtick literal before a single-backtick one, so the
+#: identifier inside ``name`` is not read as two empty spans around prose) and
+#: interpolation the interface domains carry; the casilla surface has none.
+_CODE_SPAN: Final = re.compile(r"``[^`]+``|`[^`]*`|%\{[^}]*\}|\{[^}]*\}")
 #: What a parenthesis holds when it is not prose: a legal citation, a form or an acronym.
 _CITED: Final = re.compile(r"art|ley|lis|liva|rd|da|dt|mod|cap|tit|apartado|decreto", re.IGNORECASE)
 #: Two words of four letters or more make a parenthesis prose rather than a reference.

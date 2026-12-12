@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, NonNegativeInt, StringConstraints, TypeAdapter, model_validator
+from pydantic import BaseModel, Field, NonNegativeInt, StringConstraints, TypeAdapter
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -37,8 +37,11 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult, page_position
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.row_id_pages import row_id_page
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .justificante import JustificanteCaptureSnapshot, JustificanteCaptureSnapshotService
 from .live_operation_execution import publish_live_read_report, require_exact_profile_worker
@@ -61,8 +64,8 @@ _EXPEDIENTE_ID: TypeAdapter[str] = TypeAdapter(AeatExpedienteId)
 _CONTENT_DIGEST: TypeAdapter[str] = TypeAdapter(ContentDigest)
 
 
-class JustificanteListRequest(CredentialFreeOperationRequest):
-    """List active receipt snapshots from one immutable profile worker."""
+class JustificanteListRequest(CredentialFreeOperationRequest, PageRequest):
+    """List one page of the active receipt snapshots from one immutable profile worker."""
 
     profile_id: UUID
 
@@ -87,12 +90,12 @@ class JustificanteSnapshotSummaryPublicV1(BaseModel):
     captured_at: datetime
 
 
-class JustificanteListOperationReport(BaseModel):
-    """Private encrypted list operand scoped to the operation's profile."""
+class JustificanteListOperationReport(PageResult[JustificanteSnapshotSummaryPublicV1]):
+    """Private encrypted page of the list, scoped to the operation's profile, with the maintained total."""
 
     model_config = STRICT_FROZEN_CONFIG
     bucket_id: str = Field(min_length=1, max_length=128)
-    rows: tuple[JustificanteSnapshotSummaryPublicV1, ...]
+    total: NonNegativeInt
 
 
 class JustificanteShowOperationReport(BaseModel):
@@ -102,19 +105,16 @@ class JustificanteShowOperationReport(BaseModel):
     snapshot: JustificanteCaptureSnapshot
 
 
-class JustificanteListPublicResultV1(BaseModel):
-    """Closed active-capture inventory for an authorized whole-profile read."""
+class JustificanteListPublicResultV1(PageResult[JustificanteSnapshotSummaryPublicV1]):
+    """One page of the active captures of the exact profile, newest first.
+
+    ``total`` counts every active capture, from the count the store keeps as
+    captures are written.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
     bucket_id: str = Field(min_length=1, max_length=128)
-    count: NonNegativeInt
-    rows: tuple[JustificanteSnapshotSummaryPublicV1, ...]
-
-    @model_validator(mode="after")
-    def _count_matches_rows(self) -> JustificanteListPublicResultV1:
-        if self.count != len(self.rows):
-            raise ValueError("justificante count disagrees with its snapshot rows")
-        return self
+    total: NonNegativeInt
 
 
 class JustificanteShowPublicResultV1(BaseModel):
@@ -187,14 +187,22 @@ class JustificanteListExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_profile_operation_identity(request, context, request.payload.profile_id)
         await context.events.phase(_LIST_PHASES[0])
+        payload = request.payload
+        position = page_position(payload, operation=JUSTIFICANTE_LIST_DEFINITION_ID, profile_id=payload.profile_id)
 
         def read() -> JustificanteListOperationReport:
-            snapshots = self._service_factory(bucket_id).list_snapshots()
+            service = self._service_factory(bucket_id)
+            snapshots, next_cursor = row_id_page(
+                lambda before, limit: service.page_active_snapshots(before_route_id=before, limit=limit),
+                position=position,
+            )
             for snapshot in snapshots:
                 _require_bucket(snapshot, bucket_id)
             return JustificanteListOperationReport(
                 bucket_id=bucket_id,
-                rows=tuple(_summary(snapshot) for snapshot in snapshots),
+                items=tuple(_summary(snapshot) for snapshot in snapshots),
+                next_cursor=next_cursor,
+                total=service.active_snapshot_count(),
             )
 
         report = await asyncio.to_thread(read)
@@ -244,6 +252,7 @@ def build_justificante_list_definition(
 ) -> OperationDefinition:
     """Declare an encrypted, profile-bound local receipt inventory."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=JUSTIFICANTE_LIST_DEFINITION_ID,
         request_type=JustificanteListRequest,
         result_type=JustificanteListOperationReport,
@@ -259,6 +268,7 @@ def build_justificante_show_definition(
 ) -> OperationDefinition:
     """Declare a local exact-profile detail read with a closed result projection."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=JUSTIFICANTE_SHOW_DEFINITION_ID,
         request_type=JustificanteShowRequest,
         result_type=JustificanteShowOperationReport,
@@ -282,7 +292,9 @@ def _project_list(result: BaseModel, receipt: OperationTerminalReceipt, /) -> Ba
         bucket_id=report.bucket_id,
         message=_RECEIPT_CONTRADICTION,
     )
-    return JustificanteListPublicResultV1(bucket_id=report.bucket_id, count=len(report.rows), rows=report.rows)
+    return JustificanteListPublicResultV1(
+        bucket_id=report.bucket_id, items=report.items, next_cursor=report.next_cursor, total=report.total
+    )
 
 
 def _project_show(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:

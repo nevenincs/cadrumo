@@ -7,6 +7,7 @@ import type { LedgerEvidenceUpdateWindowRequest } from "../../../shell/ledgerDoc
 import type { InvoiceKind } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerPort } from "../../../shell/ledger";
 import { readAnswer } from "../../../shell/ledgerWindow";
+import { readLedgerKeyed } from "../useLedgerPages";
 import type { LandingCheck } from "../WritePause";
 import { holdsUpdate } from "./documentsModel";
 
@@ -20,13 +21,14 @@ export async function pendingDraftedAt(
 ): Promise<string | null | undefined> {
   try {
     const answer = readAnswer(
-      await port.submit("ledger.evidence.review.list", {}),
+      await port.submit("ledger.evidence.review.list", {
+        evidence_reference: reference,
+      }),
     );
     if (answer.kind !== "answer") return undefined;
     return (
-      (answer.result.rows ?? []).find(
-        (row) => row.evidence_reference === reference,
-      )?.drafted_at ?? null
+      answer.result.items.find((row) => row.evidence_reference === reference)
+        ?.drafted_at ?? null
     );
   } catch {
     return undefined;
@@ -61,20 +63,17 @@ export function confirmationLanding(
     const drafted = await pendingDraftedAt(port, reference);
     if (drafted === undefined) return null;
     if (drafted !== null) return "not_saved";
-    try {
-      const answer = readAnswer(
-        await port.submit("ledger.invoice.list", { kind: sent.kind }),
-      );
-      if (answer.kind !== "answer") return null;
-      return sent.number !== null &&
-        answer.result.invoices.some(
-          (invoice) => invoice.invoice_number === sent.number,
-        )
-        ? "saved"
-        : "untold";
-    } catch {
-      return null;
-    }
+    if (sent.number === null) return "untold";
+    // The invoice is read by its number, whatever the catalogue holds.
+    const answer = await readLedgerKeyed(
+      port,
+      "ledger.invoice.list",
+      { kind: sent.kind },
+      "invoice_numbers",
+      [sent.number],
+    );
+    if (answer.kind !== "answer") return null;
+    return answer.result.length > 0 ? "saved" : "untold";
   };
 }
 

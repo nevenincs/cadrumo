@@ -18,12 +18,17 @@ from ...application.auth.apoderado_contracts import (
     ApoderadoOperationProjection,
     ApoderadoStatusRequest,
     ApoderadoStatusSnapshot,
+    represented_nif_display,
 )
 from ...application.auth.apoderado_repository import ApoderadoConfigurationRepository
+from ...application.auth.apoderado_scopes import apoderado_scope_catalogue
 from ...application.auth.apoderado_service import ApoderadoConfiguration
+from ...application.operations.error_detail import operation_catalogue_refusal_words, served_words_language
 from ...core.config import load_settings
+from ...core.errors.error_codes import get_registered_error_code_by_code
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.time.clock import now
+from ...domain.auth.apoderamientos.catalogue import load_default_catalogue
 from ...domain.calculations.registry.runtime_catalogues import ApoderamientoScopeRecord
 from .conformance_family_contract import (
     ConformanceFamily,
@@ -86,14 +91,19 @@ def _prepare_status(context: ConformanceFamilyContext) -> ConformancePreparation
             operation_id=APODERADO_STATUS_OPERATION_DEFINITION_ID,
             outcome="completed",
             effect=OperationEffect.NONE,
-            # Status shows the stored delegation but not its free-text notes.
+            # Status shows the stored delegation but not its free-text notes,
+            # with every grantable scope worded in the served language.
             status=ApoderadoStatusSnapshot(
                 bucket_id=context.profile_id,
                 configured=True,
                 represented_nif=seeded.represented_nif,
+                represented_nif_display=represented_nif_display(seeded.represented_nif),
                 granted_scopes=seeded.granted_scopes,
                 catalogue_version=seeded.catalogue_version,
                 configured_at=seeded.configured_at,
+                scope_catalogue=apoderado_scope_catalogue(
+                    load_default_catalogue(operation=context.operation), served_words_language()
+                ),
             ),
         ),
         verify=lambda _outcome: _require_stored(context, seeded),
@@ -124,6 +134,7 @@ def _prepare_configure(context: ConformanceFamilyContext) -> ConformancePreparat
             configuration=ApoderadoConfigurationSnapshot(
                 bucket_id=context.profile_id,
                 represented_nif=_REPRESENTED_NIF,
+                represented_nif_display=represented_nif_display(_REPRESENTED_NIF),
                 granted_scopes=expected_scopes,
                 catalogue_version=version,
                 configured_at=configured_at,
@@ -171,6 +182,10 @@ def _prepare_clear(context: ConformanceFamilyContext) -> ConformancePreparation:
 
 def _prepare_check(context: ConformanceFamilyContext) -> ConformancePreparation:
     seeded = _seeded_configuration(context)
+    # The refusal is said in the code's own catalogue sentence, in the served language.
+    words, language = operation_catalogue_refusal_words(
+        _LIVE_CHECK_UNAVAILABLE, get_registered_error_code_by_code(_LIVE_CHECK_UNAVAILABLE).message_key
+    )
     return ConformancePreparation(
         subject_ref=_subject(context),
         request=ApoderadoCheckRequest(profile_id=context.profile_id),
@@ -180,6 +195,8 @@ def _prepare_check(context: ConformanceFamilyContext) -> ConformancePreparation:
             outcome="prewrite_refusal",
             effect=OperationEffect.NONE,
             refusal_code=_LIVE_CHECK_UNAVAILABLE,
+            refusal_words=words,
+            refusal_words_language=language,
         ),
         # The refused live check never touches the stored delegation.
         verify=lambda _outcome: _require_stored(context, seeded),
@@ -258,7 +275,8 @@ def _prepare_all_scopes(context: ConformanceFamilyContext) -> ConformancePrepara
         assert result.profile_id == context.profile_id
         assert result.effect is OperationEffect.UPDATED
         assert result.configuration is not None
-        assert result.configuration.model_dump(mode="json") == stored.model_dump(mode="json")
+        # The projection is the stored delegation plus the redacted identity a frontend shows.
+        assert result.configuration == ApoderadoConfigurationSnapshot.from_configuration(stored)
 
     return ConformancePreparation(
         subject_ref=_subject(context),

@@ -22,6 +22,7 @@ Secure-object payloads use row-identity AAD.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, override
 
 from sqlalchemy import LargeBinary
@@ -239,6 +240,16 @@ class HashedLookup(TypeDecorator[bytes]):
         if sub_key is None:
             sub_key = get_active_hmac_subkey(_HKDF_CONTEXT_COLUMN_LOOKUP)
         return keyed_digest_bytes(key=sub_key, message=plaintext.encode("utf-8"))
+
+    @classmethod
+    def compute_many(cls, plaintexts: Iterable[str]) -> dict[str, bytes]:
+        """Return the digest of each distinct plaintext, resolving the sub-key once.
+
+        A batch of index rows repeats the same lookup texts many times; each is
+        digested once here and the rows bind the 32-byte digests.
+        """
+        sub_key = get_active_hmac_subkey(_HKDF_CONTEXT_COLUMN_LOOKUP)
+        return {plaintext: cls.compute(plaintext, sub_key=sub_key) for plaintext in dict.fromkeys(plaintexts)}
 
     @override
     def process_bind_param(self, value: str | bytes | None, dialect: Dialect) -> bytes | None:

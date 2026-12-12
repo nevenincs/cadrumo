@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, cast, override
 from uuid import uuid4
 
 import pytest
 
 from cadrumo.application.user_profile.view_operation import ProfileViewFactItem, ProfileViewPageKind
+from cadrumo.core.config import override_settings
 from cadrumo.core.i18n.render import lookup_translation
 from cadrumo.domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH
 from cadrumo_client.contracts import navigation
@@ -43,6 +44,7 @@ class _SpeakingLease(AdmittedLease):
         self.language = language
         self.views_read = 0
 
+    @override
     def read_profile_view(self, page_kinds: tuple[ProfileViewPageKind, ...]) -> SimpleNamespace:
         assert page_kinds == (ProfileViewPageKind.PREFERENCES,)
         self.views_read += 1
@@ -117,7 +119,8 @@ async def test_an_exact_id_answers_every_fact_of_the_view_with_its_label_in_the_
 
 @pytest.mark.anyio
 async def test_a_profile_with_no_language_is_answered_in_the_default_language() -> None:
-    found = await _call({"id": "profile/aeat-access"}, language=None)
+    with override_settings(cadrumo_output_language="es"):
+        found = await _call({"id": "profile/aeat-access"}, language=None)
     assert found["language"] == "es"
     assert found["views"][0]["label"] == lookup_translation("navigation.view.profile.aeat_access.label", locale="es")
     assert found["views"][0]["surfaces"] == ["gui"]

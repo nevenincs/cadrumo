@@ -43,11 +43,12 @@ class ImportRowVerdict(StrEnum):
     """Not seen in the catalogue nor earlier in this batch. Imports."""
 
     DUPLICATE_OF_STORED = "duplicate-of-stored"
-    """Its fingerprint is already in the catalogue -- the same movement seen before.
+    """Its fingerprint or its transaction id is already in the catalogue -- the same movement seen before.
 
     A re-imported statement, or the same movement re-exported in another file
     format. Skipped: the fingerprint survives later edits, so this recognises the
-    row even after the stored copy was amended.
+    row even after the stored copy was amended, and a stored row of the same id
+    is never overwritten by an import.
     """
 
     REPEATED_IN_BATCH = "repeated-in-batch"
@@ -80,6 +81,7 @@ def classify_import_row(
     fingerprint: str,
     transaction_id: str,
     stored_fingerprints: AbstractSet[str],
+    stored_transaction_ids: AbstractSet[str],
     batch_fingerprints: AbstractSet[str],
     batch_transaction_ids: AbstractSet[str],
 ) -> ImportRowVerdict:
@@ -92,7 +94,8 @@ def classify_import_row(
         fingerprint: The row's stable import fingerprint, derived by the caller
             with the direction the provider read at the parse boundary.
         transaction_id: The row's derived catalogue key.
-        stored_fingerprints: Every fingerprint already in the catalogue.
+        stored_fingerprints: The fingerprints already in the catalogue, at least those of the batch.
+        stored_transaction_ids: The transaction ids already in the catalogue, at least those of the batch.
         batch_fingerprints: Fingerprints of the rows classified so far in this
             batch, in document order.
         batch_transaction_ids: Transaction ids of the rows ACCEPTED so far in
@@ -103,7 +106,7 @@ def classify_import_row(
         whatever else the batch contains, and an id collision outranks a
         fingerprint repeat because it is the one that cannot persist.
     """
-    if fingerprint in stored_fingerprints:
+    if fingerprint in stored_fingerprints or transaction_id in stored_transaction_ids:
         return ImportRowVerdict.DUPLICATE_OF_STORED
     if transaction_id in batch_transaction_ids:
         return ImportRowVerdict.COLLIDING_TRANSACTION_ID

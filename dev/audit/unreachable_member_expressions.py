@@ -39,12 +39,14 @@ class MemberExpressionResolver:
     def _string_expression(self, value: str, bindings: dict[str, str], containers: dict[str, str] | None) -> str:
         # Any string constant is probed here, regex patterns included; an
         # invalid escape such as ``\d`` is prose, not a type expression,
-        # and must not print a SyntaxWarning into the gate's output.
+        # and must not print a SyntaxWarning into the gate's output. Text
+        # that cannot be encoded as source at all, such as a lone surrogate,
+        # is not a type expression either.
         with warnings.catch_warnings():
             warnings.simplefilter("error", SyntaxWarning)
             try:
                 parsed = ast.parse(value, mode="eval").body
-            except (SyntaxError, SyntaxWarning):
+            except (SyntaxError, SyntaxWarning, UnicodeEncodeError):
                 return ""
         return self._expression(parsed, bindings, containers)
 

@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import override
 
 from ....core.secure_object_write import SecureObjectWrite
+from ....domain.transactions.import_fingerprints import StoredImportKeys
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...tests.ledger_partition_support import CatalogueTransactionRepository
-from ..protocols import TransactionCatalogueCoCommitWriterProtocol
+from ...tests.parsed_ledger_row_support import stored_import_keys_holding
+from ..persistence_ports import LedgerPersistenceConflictError
+from ..protocols import TransactionCatalogueCoCommitWriterProtocol, TransactionInsertWriterProtocol
 
 
-class InMemoryTransactionRepository(CatalogueTransactionRepository, TransactionCatalogueCoCommitWriterProtocol):
+class InMemoryTransactionRepository(
+    CatalogueTransactionRepository, TransactionCatalogueCoCommitWriterProtocol, TransactionInsertWriterProtocol
+):
     """Hold one catalogue and honour guarded replacement against its current rows.
 
     Read-only callers keep ``permit_secure_object_writes`` off, so any attempt to
@@ -55,3 +61,46 @@ class InMemoryTransactionRepository(CatalogueTransactionRepository, TransactionC
         updated.pop(current.transaction_id)
         updated[replacement.transaction_id] = replacement
         self._catalogue = TransactionCatalogue.from_transactions(updated.values())
+
+    @override
+    def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
+        return next(
+            (row for row in self._catalogue if row.raw.provider_transaction_id == provider_transaction_id),
+            None,
+        )
+
+    @override
+    def stored_import_keys(
+        self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
+    ) -> StoredImportKeys:
+        held = stored_import_keys_holding(self._catalogue)
+        return StoredImportKeys(
+            transaction_ids=held.transaction_ids & frozenset(transaction_ids),
+            fingerprints=held.fingerprints & frozenset(fingerprints),
+            day_keys=held.day_keys & frozenset(day_keys),
+        )
+
+    @override
+    def insert_with_secure_object_writes(
+        self,
+        transactions: tuple[Transaction, ...],
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        absent_provider_transaction_ids: tuple[str, ...] = (),
+        absent_import_fingerprints: tuple[str, ...] = (),
+    ) -> None:
+        """Add the rows, refusing the whole batch as the encrypted store does when one is already held."""
+        self._refuse_unpermitted_writes(extra_writes)
+        transaction_ids = [row.transaction_id for row in transactions]
+        if len(set(transaction_ids)) != len(transaction_ids):
+            raise LedgerPersistenceConflictError("a ledger insert names one transaction twice")
+        if (
+            any(self._catalogue.get(transaction_id) is not None for transaction_id in transaction_ids)
+            or any(
+                self.find_by_provider_transaction_id(provider_id) is not None
+                for provider_id in absent_provider_transaction_ids
+            )
+            or stored_import_keys_holding(self._catalogue).fingerprints & frozenset(absent_import_fingerprints)
+        ):
+            raise LedgerPersistenceConflictError("a transaction of this ledger insert is already stored")
+        self._catalogue = TransactionCatalogue.from_transactions((*self._catalogue, *transactions))

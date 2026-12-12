@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from datetime import date
@@ -21,6 +20,7 @@ from openpyxl import Workbook
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result, unwrap_envelope_notices
+from cadrumo.tests.handed_pipe import handed_pipe_descriptor
 
 from ...native_commands.runtime_profile_cli_fixture import NativeCliProfileFixture, native_cli_profile_scope
 from ...native_profile_facts import native_general_iva_facts
@@ -30,8 +30,6 @@ from .profile_cli_support import invoke_native_profile
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
     pytest.mark.usefixtures("authority_operation"),
 ]
 
@@ -161,7 +159,7 @@ def _assert_wizard_creates_once(profile: NativeCliProfileFixture, profile_id: ob
 def _assert_refused_wizard_is_a_noop(profile: NativeCliProfileFixture) -> None:
     before_refusal = _list_received(profile)
     assert before_refusal.exit_code == 0, before_refusal.output
-    before_refusal_rows = unwrap_cli_result(before_refusal)["rows"]
+    before_refusal_rows = unwrap_cli_result(before_refusal)["items"]
 
     refused_wizard = invoke_native_profile(
         profile,
@@ -205,7 +203,7 @@ def _assert_refused_wizard_is_a_noop(profile: NativeCliProfileFixture) -> None:
 
     after_refusal = _list_received(profile)
     assert after_refusal.exit_code == 0, after_refusal.output
-    assert unwrap_cli_result(after_refusal)["rows"] == before_refusal_rows
+    assert unwrap_cli_result(after_refusal)["items"] == before_refusal_rows
 
 
 def _assert_listed_invoices(profile: NativeCliProfileFixture, partial_book: Path, profile_id: object) -> None:
@@ -213,7 +211,7 @@ def _assert_listed_invoices(profile: NativeCliProfileFixture, partial_book: Path
     assert listed.exit_code == 0, listed.output
     list_payload = unwrap_cli_result(listed)
     assert list_payload["bucket_id"] == profile_id
-    rows = cast(list[dict[str, object]], list_payload["rows"])
+    rows = cast(list[dict[str, object]], list_payload["items"])
     imported = next(row for row in rows if row["invoice_number"] == "IMPORT-VALID-001")
     assert imported["source_filename"] == partial_book.name
     assert imported["source_sha256"] == hashlib.sha256(partial_book.read_bytes()).hexdigest()
@@ -269,17 +267,15 @@ def _synthetic_stream_book(issued_on: date) -> bytes:
 def _pipe_workbook(profile: NativeCliProfileFixture, raw: bytes, *options: str) -> Result:
     assert profile.label is not None
     close_active_bucket_session()
-    credentials, credential_writer = os.pipe()
     reader, writer = os.pipe()
 
     def write_workbook() -> None:
-        with os.fdopen(writer, "wb") as destination, suppress(BrokenPipeError):
+        with suppress(BrokenPipeError), os.fdopen(writer, "wb") as destination:
             destination.write(raw)
             destination.flush()
 
-    try:
-        with os.fdopen(credential_writer, "wb") as destination:
-            destination.write(json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8"))
+    credential = json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8")
+    with handed_pipe_descriptor(credential) as credentials:
         with ThreadPoolExecutor(max_workers=1) as pool:
             with os.fdopen(reader, "rb") as source:
                 written = pool.submit(write_workbook)
@@ -305,9 +301,6 @@ def _pipe_workbook(profile: NativeCliProfileFixture, raw: bytes, *options: str) 
                 )
             written.result(timeout=5)
         return result
-    finally:
-        with suppress(OSError):
-            os.close(credentials)
 
 
 def test_native_protected_invoice_workbook_previews_then_applies_exact_bytes(
@@ -328,12 +321,12 @@ def test_native_protected_invoice_workbook_previews_then_applies_exact_bytes(
         assert preview_payload["preview"] is True and preview_payload["row_count"] == 1
         assert preview_payload["source_sha256"] == digest and preview_payload["created"] == 0
         assert "SYNTHETIC-PRIVATE" not in preview.output
-        assert unwrap_cli_result(_list_received(profile))["rows"] == unwrap_cli_result(before)["rows"]
+        assert unwrap_cli_result(_list_received(profile))["items"] == unwrap_cli_result(before)["items"]
 
         changed = _pipe_workbook(profile, raw + b"changed", "--apply", "--source-sha256", digest)
         assert changed.exit_code != 0, changed.output
         assert "SYNTHETIC-PRIVATE" not in changed.output
-        assert unwrap_cli_result(_list_received(profile))["rows"] == unwrap_cli_result(before)["rows"]
+        assert unwrap_cli_result(_list_received(profile))["items"] == unwrap_cli_result(before)["items"]
 
         apply = _pipe_workbook(profile, raw, "--apply", "--source-sha256", digest)
         assert apply.exit_code == 0, apply.output

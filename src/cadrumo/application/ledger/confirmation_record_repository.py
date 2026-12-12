@@ -10,8 +10,10 @@ from typing import TYPE_CHECKING, Protocol
 from ...core.errors.hierarchy import InternalInvariantError
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+
     from ...core.config import Settings
-    from .confirmation_record import ConfirmationRecordDocument
+    from .confirmation_record import InvoiceConfirmationRecord
 
 __all__ = [
     "ConfirmationRecordRepositoryFactory",
@@ -22,14 +24,22 @@ __all__ = [
 
 
 class ConfirmationRecordRepositoryProtocol(Protocol):
-    """Persistence operations required by confirmation-record policy."""
+    """One profile's confirmation records, one stored row per confirmation."""
 
-    def load(self, identifier: str) -> ConfirmationRecordDocument | None:
-        """Load the document stored under ``identifier``, when present."""
+    def get(self, confirmation_id: str) -> InvoiceConfirmationRecord | None:
+        """Return the record with ``confirmation_id``, read by its key, or ``None``."""
         ...
 
-    def save(self, payload: ConfirmationRecordDocument) -> None:
-        """Persist one complete confirmation-record document."""
+    def insert(self, record: InvoiceConfirmationRecord) -> InvoiceConfirmationRecord:
+        """Store ``record`` unless one is stored under its id, and return the stored one."""
+        ...
+
+    def confirmed_references(self, evidence_references: Collection[str]) -> frozenset[str]:
+        """Return the references among ``evidence_references`` a record confirms, one keyed read per batch."""
+        ...
+
+    def for_invoice(self, invoice_id: str) -> tuple[InvoiceConfirmationRecord, ...]:
+        """Return the records that confirmed a document into ``invoice_id``, found by its keyed lookup."""
         ...
 
 

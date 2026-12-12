@@ -10,10 +10,13 @@ reach the check through the live ``aeat app ledger add`` parser:
   a self-assessed cuota still accrues with the operation, so the declaration is
   complete without the deduction: the check warns, naming each row, and refuses
   nothing on that account;
-* an import, a REAGP compensation and a rectification, whose documents (the
-  import's liquidation, art. 97.Uno.3.º; the REAGP receipt, 97.Uno.5.º; the
-  rectifying document, 97.Dos) no ledger write can record, so each is refused
-  terminally under its own entry and is never told to attach an invoice.
+* an import and a rectification, whose documents (the import's liquidation,
+  art. 97.Uno.3.º; the rectifying document, 97.Dos) no ledger write can record,
+  so each is refused terminally under its own entry and is never told to attach
+  an invoice;
+* a REAGP compensation without the farmer's receipt (art. 97.Uno.5.º). The
+  receipt is recorded through the purchase-evidence link, so the check refuses
+  the row with a finding a person can act on, not a terminal one.
 
 Attaching the supplier's invoice to the intra-EU acquisition lets the quarter
 calculate its self-assessed cuota and deduct it in the same return
@@ -284,7 +287,6 @@ def test_both_rows_without_their_invoice_are_named_by_one_warning(request: pytes
     ("category", "kind", "rate", "quota", "gross", "country", "authority"),
     [
         ("import_third_country", "import_current", "0.21", "42.00", "200.00", "US", "customs_declaration"),
-        ("reagp_compensation", "reagp_compensation", "0", "24.00", "224.00", "ES", "reagp_receipt"),
         ("domestic_general", "rectification", "0.21", "42.00", "242.00", "ES", "rectification_evidence"),
     ],
 )
@@ -352,3 +354,39 @@ def test_each_unrecordable_supporting_document_has_its_own_terminal_finding(
         assert facts["transaction_currency"] == "EUR"
         assert facts["required_evidence_authority"] == authority
     _assert_export_refuses(work_unit_id, tmp_path)
+
+
+def test_a_reagp_compensation_without_its_receipt_is_refused_recoverably(request: pytest.FixtureRequest) -> None:
+    """The farmer's receipt can be attached to the row, so its absence is not a terminal refusal."""
+    _seed_quarter(request)
+    compensation = added_transaction_id(
+        _invoke(
+            [
+                "app", "ledger", "add",
+                "--date", _OPERATION_DATE,
+                "--amount", "224.00",
+                "--direction", "OUTGOING",
+                "--description", "Compra a explotación agraria",
+                "--classification", "BUSINESS",
+                "--category-id", "material_oficina",
+                "--taxable-base", "200.00",
+                "--iva-rate", "0.12",
+                "--iva-amount", "24.00",
+                "--iva-category", "reagp_compensation",
+                "--deduction-kind", "reagp_compensation",
+                "--counterparty-country", "ES",
+            ]
+        )
+    )  # fmt: skip
+    _work_unit_id, revision_id = _calculate_1t()
+
+    output, findings = _verify_refused(revision_id)
+
+    # Never told to attach an invoice, and refused under the general evidence finding that names the row,
+    # not the unrecordable-document finding with no way forward.
+    assert _withheld_warning_subjects(output) == [], output
+    assert set(findings) == {f"transaction:{compensation}"}, findings
+    (facts,) = findings.values()
+    assert facts["source_ref_ids"] == f"transaction:{compensation}"
+    assert facts["recovery_outcome"] != "terminal"
+    assert "required_evidence_authority" not in facts

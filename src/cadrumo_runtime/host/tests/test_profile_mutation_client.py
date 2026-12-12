@@ -101,9 +101,14 @@ def test_tui_mutation_runner_projects_success_and_preserves_stale_conflict(tmp_p
                         timeout=60,
                     )
                 assert failure.value.operation_id
-                assert failure.value.reason == "FAIL_PROFILE_RECORD_CONFLICT"
-                assert failure.value.terminal_condition is OperationTerminalCondition.FAILED
-                assert failure.value.effect is not OperationEffect.UPDATED
+                assert failure.value.reason == "REFUSED_PROFILE_STALE_REVISION"
+                assert failure.value.terminal_condition is OperationTerminalCondition.REFUSED
+                assert failure.value.effect is OperationEffect.NONE
+                # The refusal names the revision a re-read finds, so the caller retries against it.
+                assert failure.value.detail is not None
+                stale_context = {entry.key: entry.value for entry in failure.value.detail.context}
+                assert stale_context["current_revision"] == str(first.projection.record_revision)
+                assert stale_context["expected_revision"] == str(revision)
                 viewed = client.read_profile_view((ProfileViewPageKind.FACTS,), timeout=60)
                 facts = viewed.items(ProfileViewPageKind.FACTS)
                 assert viewed.record_revision == first.projection.record_revision

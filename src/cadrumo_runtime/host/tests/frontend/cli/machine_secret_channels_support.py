@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Generator, Iterator, Sequence
 from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
@@ -573,11 +574,39 @@ def _assert_no_secrets(combined: str, extra_secrets: Sequence[str]) -> None:
         assert secret not in combined
 
 
+#: How long a file the scan reads may stay locked: a log writer holds its lock for one append.
+_LOCKED_READ_SECONDS = 5.0
+
+
+def _persisted_text(path: Path) -> str | None:
+    """The file's text, or ``None`` when it was removed after the scan listed it.
+
+    The hosted runtime keeps writing while the scan walks the root. Each log
+    append holds a byte lock on the log's ``.lock`` sidecar, and Windows
+    refuses a read across a locked byte, so a refused read is retried until
+    the lock is released; a read still refused at the deadline fails the test.
+    A worker removes its own stall-dump file when it stops, so a file listed
+    and then gone was not persisted.
+    """
+    deadline = time.monotonic() + _LOCKED_READ_SECONDS
+    while True:
+        try:
+            return path.read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            return None
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.01)
+
+
 def _assert_secret_free_logs(root: Path, secrets: Sequence[str]) -> None:
     """Ensure diagnostic logs do not persist any machine-secret payload."""
     for path in root.rglob("*") if root.exists() else ():
         if path.is_file() and ("log" in path.name.lower() or _is_diagnostic(root, path)):
-            contents = path.read_text(encoding="utf-8", errors="replace")
+            contents = _persisted_text(path)
+            if contents is None:
+                continue
             for secret in secrets:
                 assert secret not in contents
 

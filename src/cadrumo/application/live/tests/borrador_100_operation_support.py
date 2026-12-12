@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import DisclosurePermission
+from cadrumo_client.contracts.service_access import PeerClass
 
 from ....core.operations import OperationEffect
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -205,6 +206,7 @@ def policy_decision(
     all_periods: bool = True,
     operations: frozenset[str] | None = None,
     human: bool = False,
+    peer_class: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> AccessAllowed | AccessDenied:
     """Use the canonical evaluator with coherent explicit API-key/session facts."""
     return scoped_policy_decision(
@@ -216,4 +218,5 @@ def policy_decision(
         all_periods=all_periods,
         operations=operations,
         human=human,
+        peer_class=peer_class,
     )

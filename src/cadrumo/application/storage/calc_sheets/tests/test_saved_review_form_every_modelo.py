@@ -56,7 +56,7 @@ def _snapshot_with_form(operation: PinnedAuthorityOperation, modelo_id: str, yea
             )
         except (RegistrySnapshotError, RegistryValidationError):
             continue
-        layout = operation.form_layout(modelo_id, snapshot.revision.id)
+        layout = operation.snapshot_form_layout(snapshot)
         if layout is None:
             return None
         return snapshot.model_copy(

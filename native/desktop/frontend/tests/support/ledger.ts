@@ -251,11 +251,11 @@ export function listPage(
 ): JsonObject {
   return {
     profile_id: PROFILE,
-    rows: rows as unknown as JsonObject[],
+    items: rows as unknown as JsonObject[],
+    // The cursor a test page serves names the offset its next page starts
+    // at; the product's is opaque.
+    next_cursor: offset + limit < total ? String(offset + limit) : null,
     total,
-    truncated: offset > 0 || offset + limit < total,
-    offset,
-    limit,
     by_group: false,
   };
 }

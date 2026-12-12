@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, cast
 
+from ..modelo_390_attestation import year_end_attestation_observed_at_text
 from .m303_evidence_contracts import ORACLE_RESULTADO, IvaInstalledM303Error, ReopenReadback, TuiOutcome
 
 if TYPE_CHECKING:
@@ -27,8 +28,11 @@ def text(value: object, *, label: str) -> str:
 
 
 def year_end_observed_at(year: int) -> str:
-    """The attestation observation instant: noon UTC on the last day of the filing year."""
-    return f"{year}-12-31T12:00:00+00:00"
+    """The attestation observation instant: noon UTC on the first day after the filing year closes.
+
+    The attestation is admitted only from the day after the period it answers for ends.
+    """
+    return year_end_attestation_observed_at_text(year)
 
 
 def resultado_matches_oracle(raw: object) -> bool:

@@ -23,6 +23,7 @@ set(contract_inputs "${CADRUMO_SOURCE_ROOT}/native/package-layout.json"
   "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/environment_path.py"
   "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/environment_reference.py"
   "${CADRUMO_SOURCE_ROOT}/dev/packaging/google_oauth.py"
+  "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/synthetic_provisioning.py"
   "${CADRUMO_SOURCE_ROOT}/src/cadrumo/core/config_google.py"
   "${CADRUMO_SOURCE_ROOT}/src/cadrumo/core/config_google_client.py"
   "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/layout.py"
@@ -92,7 +93,7 @@ add_custom_target(native_contract
   WORKING_DIRECTORY "${CADRUMO_SOURCE_ROOT}" COMMENT "${contract_comment}" VERBATIM)
 add_dependencies(native_contract native_manager_strings)
 # The contract no package embeds: the same projection with no package-fixed value bound, so the
-# desktop host's unit tests and lints build where no publisher provisioning exists. Its directory
+# native unit tests and lints build where no publisher provisioning exists. Its directory
 # also holds the outputs that carry no build identity, which the host's build scripts read beside
 # the contract, so those targets need neither the package contract nor the interpreter metadata.
 set(CADRUMO_UNPROVISIONED_CONTRACT_DIR "${CONTRACT_DIR}/unprovisioned" CACHE INTERNAL
@@ -153,15 +154,54 @@ cadrumo_cached_command(unprovisioned_contract_command native_contract_unprovisio
     "${CADRUMO_BUILD_HELPER}"
   OUTPUTS ${unprovisioned_contract_outputs})
 cadrumo_build_step(unprovisioned_contract_comment native_contract_unprovisioned GROUP contract
-  SUMMARY "generate the unprovisioned native contract the desktop host's unit tests and lints compile"
+  SUMMARY "generate the unprovisioned native contract the native unit tests and lints compile"
   OUTPUTS "${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.json" "${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.rs")
 add_custom_target(native_contract_unprovisioned
   COMMAND ${unprovisioned_contract_command} ${CADRUMO_HELPER} run --build "${PROJECT_BINARY_DIR}" -- "${CADRUMO_DEV_PYTHON}" -B
-    -m dev.packaging.native.generate "${CADRUMO_UNPROVISIONED_CONTRACT_DIR}" --unprovisioned
+    -m dev.packaging.native.generate "${CADRUMO_UNPROVISIONED_CONTRACT_DIR}" --provisioning none
     --channel "${CADRUMO_ID_CHANNEL}" --target "${CADRUMO_TARGET}" --manager-strings "${CONTRACT_DIR}/manager-chrome.json"
   BYPRODUCTS ${unprovisioned_contract_outputs}
   WORKING_DIRECTORY "${CADRUMO_SOURCE_ROOT}" COMMENT "${unprovisioned_contract_comment}" VERBATIM)
 add_dependencies(native_contract_unprovisioned native_manager_strings native_unstamped_metadata)
+# The contract the launch tests compile: the same projection with every package-fixed value
+# bound to an obviously fake client (dev/packaging/native/synthetic_provisioning.py), so those
+# tests prove how package-fixed values reach every image without the publisher's provisioning.
+# Only native_contract binds the publisher's; no package stages or embeds this one.
+set(CADRUMO_SYNTHETIC_CONTRACT_DIR "${CONTRACT_DIR}/synthetic-provisioning" CACHE INTERNAL
+  "Generated native contract with fake package-fixed values, for the launch tests")
+set(synthetic_contract_outputs "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.rs"
+  "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.h" "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.json"
+  "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract_vectors.rs"
+  "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/operational-settings.ts")
+cadrumo_cached_command(synthetic_contract_command native_contract_synthetic SHARED DISCOVER
+  INPUTS ${contract_inputs} "${CONTRACT_DIR}/manager-chrome.json"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/generate.py"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/stable_output.py"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/storage_vectors.py"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/transport_contract.py"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/operational_settings.py"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/identity.py"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/native/runtime_exit_reasons.py"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/runtime_wheelhouse_contract.py"
+    "${CADRUMO_SOURCE_ROOT}/src/cadrumo/core/external_constants.py"
+    "${CADRUMO_SOURCE_ROOT}/src/cadrumo/core/connection_transport.py"
+    "${CADRUMO_SOURCE_ROOT}/src/cadrumo/core/product_identity.py"
+    "${CADRUMO_SOURCE_ROOT}/src/cadrumo_client/contracts/contracts.py"
+    "${CONTRACT_DIR}/identity.json" "${CADRUMO_SOURCE_ROOT}/pyproject.toml"
+    "${CADRUMO_SOURCE_ROOT}/uv.lock" "${CADRUMO_DEV_PYTHON}"
+    "${CADRUMO_SOURCE_ROOT}/dev/packaging/release-python-version" "${CADRUMO_SOURCE_ROOT}/.python-version"
+    "${CADRUMO_BUILD_HELPER}"
+  OUTPUTS ${synthetic_contract_outputs})
+cadrumo_build_step(synthetic_contract_comment native_contract_synthetic GROUP contract
+  SUMMARY "generate the native contract with a fake package-fixed client that the launch tests compile"
+  OUTPUTS "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.json" "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.rs")
+add_custom_target(native_contract_synthetic
+  COMMAND ${synthetic_contract_command} ${CADRUMO_HELPER} run --build "${PROJECT_BINARY_DIR}" -- "${CADRUMO_DEV_PYTHON}" -B
+    -m dev.packaging.native.generate "${CADRUMO_SYNTHETIC_CONTRACT_DIR}" --provisioning synthetic
+    --channel "${CADRUMO_ID_CHANNEL}" --target "${CADRUMO_TARGET}" --manager-strings "${CONTRACT_DIR}/manager-chrome.json"
+  BYPRODUCTS ${synthetic_contract_outputs}
+  WORKING_DIRECTORY "${CADRUMO_SOURCE_ROOT}" COMMENT "${synthetic_contract_comment}" VERBATIM)
+add_dependencies(native_contract_synthetic native_manager_strings)
 # Each native component resolves its own build identity just before it compiles
 # (dev/packaging/native/build_stamp.py): a content fingerprint of its inputs keys the
 # identity, so an unchanged component keeps its number and its generated identity file,

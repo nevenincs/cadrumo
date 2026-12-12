@@ -213,5 +213,8 @@ def build_overview_status_report(
         state=state,
         read_ports=read_ports,
         operation=operation,
+        # Status consumes the workspace counters and profile label. Its filing
+        # coverage comes from the calendar's own evidence-backed schedule.
+        include_pending_obligations=False,
     )
     return overview_status_report_from_projection(projection, raw_values=raw_values)

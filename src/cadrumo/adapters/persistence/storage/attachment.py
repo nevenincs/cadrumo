@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import hmac
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -63,6 +63,8 @@ _ATTACHMENT_MANIFEST_VERSION = ATTACHMENT_MANIFEST_STORAGE_NAMESPACE.schema_vers
 _ATTACHMENT_MANIFEST_SENSITIVITY = ATTACHMENT_MANIFEST_STORAGE_NAMESPACE.sensitivity
 _ATTACHMENT_BLOB_NAMESPACE = ATTACHMENT_BLOB_STORAGE_NAMESPACE.namespace
 _ATTACHMENT_MANIFEST_NAMESPACE = ATTACHMENT_MANIFEST_STORAGE_NAMESPACE.namespace
+#: Manifests per keyed read, under SQLite's bound-variable ceiling.
+_MANIFEST_READ_CHUNK = 500
 _ATTACHMENT_ERROR_CONTEXT = {"surface": "attachment_store"}
 
 
@@ -510,6 +512,37 @@ class AttachmentStore(BaseModel):
         self._assert_manifest_matches_blob(attachment)
         self._assert_manifest_bucket(attachment, boundary="load")
         return attachment, record.revision_id
+
+    def manifests_many(self, attachment_ids: Collection[str]) -> Mapping[str, Attachment]:
+        """Return the stored manifests among ``attachment_ids``, one keyed read per batch; absent ids are left out.
+
+        Each manifest is bound to the row it was stored under and to this
+        store's profile, as :meth:`load_manifest` binds it, without reproducing
+        the blob: this is the lookup a listing page makes for its rows, and
+        re-reading their bytes would decrypt the documents to render a list.
+        """
+        wanted = tuple(dict.fromkeys(_require_digest(attachment_id) for attachment_id in attachment_ids))
+
+        def refuse_legacy(_keys: tuple[str, ...]) -> None:
+            raise _attachment_validation_error(
+                "attachment manifest is stored under an older schema", violation="manifest_schema"
+            )
+
+        found: dict[str, Attachment] = {}
+        for start in range(0, len(wanted), _MANIFEST_READ_CHUNK):
+            for record in self._objects_repo().load_many_current(
+                _ATTACHMENT_MANIFEST_NAMESPACE,
+                wanted[start : start + _MANIFEST_READ_CHUNK],
+                # rationale: manifest sensitivity is FINANCIAL regardless of modelo; see module docstring.
+                expected_class=_ATTACHMENT_MANIFEST_SENSITIVITY,
+                current_version=_ATTACHMENT_MANIFEST_VERSION,
+                refuse_legacy=refuse_legacy,
+            ):
+                envelope = _decode_manifest_envelope(record.payload)
+                _assert_manifest_bound_to_row(envelope.payload, row_object_key=record.object_key)
+                self._assert_manifest_bucket(envelope.payload, boundary="load")
+                found[envelope.payload.attachment_id] = envelope.payload
+        return found
 
     def iter_manifests(self) -> Iterator[Attachment]:
         """Iterate over every :class:`Attachment` manifest in sorted attachment-id order.

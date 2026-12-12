@@ -44,15 +44,16 @@ def test_evidence_add_sends_a_negative_amount_to_the_rectificativa_record(
     message = refused.value.message
     assert flag in message
     assert "-32.76" in message
-    assert "RECTIFICATIVA" in message
-    assert "--rectifies-invoice-number" in message
+    assert "factura rectificativa" in message
+    # Commands are named by the graph-owned help, so the notice names the record, not a command line.
+    assert "--invoice-class" not in message
 
 
 def test_evidence_update_sends_a_negative_base_to_the_rectificativa_record() -> None:
     with pytest.raises(typer.BadParameter) as refused:
         evidence_update(_context(), "e1", taxable_base="-32.76")
 
-    assert "RECTIFICATIVA" in refused.value.message
+    assert "factura rectificativa" in refused.value.message
 
 
 def test_a_positive_amount_is_still_admitted_by_the_requests() -> None:

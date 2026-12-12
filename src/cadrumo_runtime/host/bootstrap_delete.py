@@ -30,6 +30,7 @@ from cadrumo_client.contracts.bootstrap_delete import (
 )
 from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, RefusalError, ShutdownIncompleteError
 from cadrumo_client.contracts.profile_access import AccessRefusal
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.frame_io import write_document
 
@@ -82,7 +83,7 @@ def require_delete_login(
     observed = connection.login.observe(credential_facilities=Availability.UNAVAILABLE)
     if not admitting():
         raise RefusalError(RefusalCode.DRAINING)
-    if not observed.active or not observed.unlocked or observed.os_owner_id != context.peer.os_owner_id:
+    if not observed.active or observed.os_owner_id != context.peer.os_owner_id:
         raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
 
 
@@ -192,6 +193,8 @@ class RuntimeBootstrapDeleteMixin:
                 request.profile_id,
                 request.frontend,
                 method="bootstrap-delete",
+                # A service or service-tree peer was refused as taking a person's act.
+                peer_class=PeerClass.LOCAL_CLIENT,
             )
 
             def require_login() -> None:

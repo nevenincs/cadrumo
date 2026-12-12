@@ -4289,7 +4289,7 @@ modelo:
             '0154':
               label: 'Reduced net real estate capital income: the greater of the net
                 income less the housing-lease reduction and the reduction for irregular
-                income, and the minimum computable income in case of kinship'
+                income, and the minimum countable income in case of kinship'
             '0155':
               label: Total imputed real estate income
             '0156':
@@ -4339,7 +4339,7 @@ modelo:
               label: Total deductible expenses (sum of expenses plus tax-deductible
                 provisions)
             '0221':
-              label: Difference between total computable income and the sum of expenses
+              label: Difference between total countable income and the sum of expenses
             '0222':
               label: Combined deductible provisions and hard-to-justify expenses (*)
             '0223':

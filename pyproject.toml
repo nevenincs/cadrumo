@@ -32,6 +32,10 @@ dependencies = [
   "cadrumo-data-official==0.6.0", # x-release-please-version
   "cadrumo-data-normatives==0.6.0", # x-release-please-version
   "mcp>=2,<3",
+  # The MCP HTTP door builds its Starlette application and serves it with
+  # uvicorn directly; mcp also requires both, but a direct import is declared.
+  "starlette>=1.10,<2",
+  "uvicorn>=0.54,<1",
   # Rust-backed TOML parser behind the canonical `cadrumo.core.toml` boundary,
   # the only place TOML is parsed; several times faster than the stdlib parser.
   "rtoml>=0.14.0,<1",
@@ -147,6 +151,7 @@ dependencies = [
 [project.scripts]
 aeat = "cadrumo_runtime.host.frontend.cli.bootstrap:console_main"
 cadrumo-mcp = "cadrumo_mcp.mcp.main:main"
+cadrumo-mcp-door = "cadrumo_mcp.mcp.main:main"
 cadrumo-runtime = "cadrumo_runtime.host.bootstrap:main"
 cadrumo-agent-service = "cadrumo_agent_service.bootstrap:main"
 

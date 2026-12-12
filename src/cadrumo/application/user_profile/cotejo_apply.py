@@ -33,7 +33,7 @@ from ...core.json_contract import Notice, NoticeSeverity
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEventType
 from ...domain.user_profile.values import ProfileSetupState, UserProfileFact
-from .capsule_record import ProfileRecordConflictError
+from .capsule_record import ProfileRecordConflictError, ProfileRecordIntegrityError
 from .profile_record_repository import ProfileRecordRepository
 from .validation import reject_invalid_profile_facts
 
@@ -42,6 +42,25 @@ if TYPE_CHECKING:
     from ...domain.user_profile.values import UserProfileRecord
     from .censal_operation import CensalReviewedOperand
     from .projections import EffectiveFact
+
+
+class CotejoRevisionNotAdvancedError(ProfileRecordIntegrityError):
+    """A committed cotejo apply published a revision other than the one after the one it read.
+
+    The write has already landed, so what the profile now holds is unknown:
+    a caller reads the profile before any retry, never repeats the change on
+    the assumption nothing was saved. Only revision numbers are carried:
+    never values, field contents or content digests.
+    """
+
+    def __init__(self, *, expected_revision: int, published_revision: int) -> None:
+        """Name the revision the commit should have published and the one it did."""
+        super().__init__(
+            "cotejo apply did not advance the profile record by exactly one revision",
+            context={"expected_revision": expected_revision, "published_revision": published_revision},
+            translated_message="errors.integrity.integrity_profile_cotejo_revision_not_advanced",
+        )
+
 
 #: Schema field family the deferred divergence rows persist under, indexed
 #: as ``censo.divergencia.{n}.{axis,artefact_value,source}``. This is the
@@ -271,9 +290,13 @@ def apply_cotejo[StateT](
         # nothing to act on. The invariant is worth keeping -- a commit that
         # did not advance the revision by exactly one means the record this
         # cotejo published is not the one it read -- so it is enforced as a
-        # typed refusal on a filing-adjacent write path instead.
-        raise ProfileRecordConflictError(
-            "cotejo apply did not advance the profile record by exactly one revision",
+        # typed failure on a filing-adjacent write path instead. It is an
+        # integrity failure, never the moved-revision conflict: the write has
+        # already landed, so a caller must not read it as nothing saved and
+        # apply the same change again.
+        raise CotejoRevisionNotAdvancedError(
+            expected_revision=record.record_revision + 1,
+            published_revision=replacement.record_revision,
         )
     return state
 
@@ -339,6 +362,7 @@ __all__ = [
     "CENSO_DIVERGENCE_NOTICE_CODE",
     "CENSO_DIVERGENCE_PREFIX",
     "CensoDivergence",
+    "CotejoRevisionNotAdvancedError",
     "apply_cotejo",
     "censo_divergence_notice",
     "divergence_facts",

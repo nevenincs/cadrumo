@@ -117,8 +117,11 @@ def test_emits_single_advisory_warning_finding_when_pequena_dimension_ignored() 
     assert findings[0].severity is ModeloVerificationFindingSeverity.WARNING
     assert findings[0].casilla_id == _CASILLA_PEQUENA_DIMENSION_FLAG
     assert "orden-hac-1347-2024:anexo-ii-instruccion-2-3-incompatibilidades" in findings[0].legal_refs
-    assert findings[0].message_locale_key == "application.modelo.findings.registry_advisory_predicate_fired"
-    assert dict(findings[0].message_facts) == {"predicate_id": _PEQUENA_DIMENSION_PREDICATE_ID}
+    assert findings[0].message_locale_key == "application.modelo.findings.advisory_box_positive_review"
+    assert dict(findings[0].message_facts) == {
+        "predicate_id": _PEQUENA_DIMENSION_PREDICATE_ID,
+        "box": _CASILLA_PEQUENA_DIMENSION_FLAG,
+    }
 
 
 def test_emits_single_advisory_warning_finding_when_temporada_inicio_conflict() -> None:
@@ -132,8 +135,11 @@ def test_emits_single_advisory_warning_finding_when_temporada_inicio_conflict() 
     assert findings[0].severity is ModeloVerificationFindingSeverity.WARNING
     assert findings[0].casilla_id == _CASILLA_TEMPORADA_INICIO_FLAG
     assert "orden-hac-1347-2024:anexo-ii-instruccion-2-3-incompatibilidades" in findings[0].legal_refs
-    assert findings[0].message_locale_key == "application.modelo.findings.registry_advisory_predicate_fired"
-    assert dict(findings[0].message_facts) == {"predicate_id": _TEMPORADA_INICIO_PREDICATE_ID}
+    assert findings[0].message_locale_key == "application.modelo.findings.advisory_box_positive_review"
+    assert dict(findings[0].message_facts) == {
+        "predicate_id": _TEMPORADA_INICIO_PREDICATE_ID,
+        "box": _CASILLA_TEMPORADA_INICIO_FLAG,
+    }
 
 
 def test_no_findings_when_neither_flag_fires() -> None:

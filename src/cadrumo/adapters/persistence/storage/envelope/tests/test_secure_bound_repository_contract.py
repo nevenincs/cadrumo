@@ -70,7 +70,7 @@ def test_contract_repository_satisfies_secure_contract(
 ) -> None:
     """The contract ``SecureBoundRepository`` honours every contract check."""
 
-    first = _ContractPayload(id="alpha-001", value=4242, label="firstwitness")
+    first = _ContractPayload(id="alpha-001", value=7_301_946_258_413, label="firstwitness")
     second = _ContractPayload(id="beta-002", value=9999, label="secondwitness")
 
     case = SecureRepositoryContractCase[_ContractPayload](
@@ -79,8 +79,11 @@ def test_contract_repository_satisfies_secure_contract(
         second_payload=second,
         # All three string witnesses appear plainly in the original
         # payload; if any leaked into the raw SQLite file, the
-        # column-level encryption substrate is bypassed.
-        plaintext_witnesses=(b"alpha-001", b"firstwitness", b"4242"),
+        # column-level encryption substrate is bypassed. The row stores
+        # hex digests and microsecond timestamps in plaintext by design,
+        # so a numeric witness must be long enough that those digits
+        # cannot plausibly occur there by chance.
+        plaintext_witnesses=(b"alpha-001", b"firstwitness", b"7301946258413"),
         mutation_field="value",
     )
 

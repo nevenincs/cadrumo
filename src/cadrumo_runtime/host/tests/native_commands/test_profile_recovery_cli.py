@@ -38,6 +38,7 @@ from cadrumo.application.user_profile.custody_ports import (
 from cadrumo.application.user_profile.recovery_custody import profile_recovery_status
 from cadrumo.core.bucket_pointer import require_active_bucket_id
 from cadrumo.core.i18n.render import tr
+from cadrumo.tests.handed_pipe import handed_descriptor, handed_pipe_descriptor
 from cadrumo_client.commands.parameters import ArgumentSpec, OptionSpec
 from cadrumo_runtime.commands.command_specs import RUNTIME_COMMAND_GRAPH
 from cadrumo_runtime.commands.tests.config.runtime_cli import invoke_runtime_cli
@@ -202,11 +203,11 @@ def _capturing_descriptors(
     worker = threading.Thread(target=relay, daemon=True)
     worker.start()
     try:
-        yield handoff_writer, verification_reader, codes
+        # The command closes both of its ends on every exit past its preflight; only an end it
+        # never took is still ours, and closing a number it released could close a runtime object.
+        with handed_descriptor(handoff_writer), handed_descriptor(verification_reader):
+            yield handoff_writer, verification_reader, codes
     finally:
-        for descriptor in (handoff_writer, verification_reader):
-            with suppress(OSError):
-                os.close(descriptor)
         worker.join(timeout=5)
         with suppress(OSError):
             os.close(handoff_reader)
@@ -354,36 +355,30 @@ def test_descriptor_preflight_refuses_before_any_secret_is_read(
 
 
 def test_the_passphrase_descriptor_may_not_double_as_a_recovery_descriptor(tmp_path: Path, run_cadrumo_cli) -> None:
-    reader, writer = os.pipe()
-    os.write(writer, json.dumps({"passphrase": _CREDENTIAL_INPUT}).encode())
-    os.close(writer)
-    try:
-        with _runtime_profile_storage(tmp_path=tmp_path):
-            _create_profile(run_cadrumo_cli)
-            refused = invoke_runtime_cli(
-                (
-                    "--format",
-                    "json",
-                    "config",
-                    "profile",
-                    "recovery",
-                    "enable",
-                    "--secrets-fd",
-                    str(reader),
-                    "--recovery-handoff-fd",
-                    str(reader),
-                    "--recovery-verification-fd",
-                    "9",
-                ),
-            )
-            assert refused.exit_code != 0
-            assert json.loads(refused.stderr)["error"]["message"] == tr(
-                "cli.config.profile.recovery.descriptor_collision"
-            )
-            assert _status()["enrolled"] is False
-    finally:
-        with suppress(OSError):
-            os.close(reader)
+    with (
+        handed_pipe_descriptor(json.dumps({"passphrase": _CREDENTIAL_INPUT}).encode()) as reader,
+        _runtime_profile_storage(tmp_path=tmp_path),
+    ):
+        _create_profile(run_cadrumo_cli)
+        refused = invoke_runtime_cli(
+            (
+                "--format",
+                "json",
+                "config",
+                "profile",
+                "recovery",
+                "enable",
+                "--secrets-fd",
+                str(reader),
+                "--recovery-handoff-fd",
+                str(reader),
+                "--recovery-verification-fd",
+                "9",
+            ),
+        )
+        assert refused.exit_code != 0
+        assert json.loads(refused.stderr)["error"]["message"] == tr("cli.config.profile.recovery.descriptor_collision")
+        assert _status()["enrolled"] is False
 
 
 def test_unwritable_handoff_closes_both_descriptors_without_enrolling(tmp_path: Path, run_cadrumo_cli) -> None:

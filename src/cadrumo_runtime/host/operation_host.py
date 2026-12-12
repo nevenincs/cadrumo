@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator
-from contextlib import AbstractContextManager, ExitStack, asynccontextmanager
+from collections import OrderedDict
+from collections.abc import AsyncGenerator, Callable, Generator
+from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from datetime import datetime, timedelta
 from importlib import import_module
 from threading import RLock
@@ -44,6 +45,7 @@ from cadrumo.application.operations.models import (
     new_operation_id,
 )
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot
+from cadrumo.application.operations.secret_reply import OperationSecretReplies
 from cadrumo.application.operations.secret_submission import OperationSecretRequirement, zeroize_secret_buffer
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.async_cleanup import await_cancellation_complete
@@ -82,6 +84,7 @@ if TYPE_CHECKING:
         OperationPublicDefinitionDescriptionV1,
         OperationRegistry,
     )
+    from cadrumo.application.user_profile.api_key_administration import ProfileDataKeyLoan
     from cadrumo.application.user_profile.automation_enrollment import AutomationInventory
     from cadrumo.application.user_profile.passphrase_rotation import ProfilePassphraseRotationOutcome
     from cadrumo.application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
@@ -101,6 +104,8 @@ if TYPE_CHECKING:
 
 _log = get_logger(__name__)
 _PRIVATE_RESULT_RELEASE_ACTIONS = frozenset({AccessAction.RESULT, AccessAction.REVIEW})
+_HELD_INVOCATIONS = 64
+"""Operations whose invocation is held at once; a release of any other reads its record again."""
 
 
 # What the first composition imports: its own entry points, the persistence and
@@ -142,6 +147,8 @@ class ProfileWorkerOperationHost:
         self._warm_heap = warm_heap
         self._fixed_clock_instant = fixed_clock_instant
         self._view_streams = view_streams
+        # A key added or displayed waits here for the person's own result request, and nowhere else.
+        self._secret_replies = OperationSecretReplies()
         self._lifetime = ExitStack()
         self._authority: PinnedAuthorityOperation | None = None
         self.services: OperationComposedServices | None = None
@@ -157,6 +164,8 @@ class ProfileWorkerOperationHost:
         self._drain_result: OperationDrainResult | None = None
         self._output_tasks: dict[asyncio.Task[object], OperationId] = {}
         self._paged_delivery: PagedDelivery | None = None
+        # What each recently released operation was asked to do, as its record pins it.
+        self._invocations: OrderedDict[OperationId, OperationStoredInvocation] = OrderedDict()
         self.submissions: dict[OperationId, tuple[UUID, OperationSubmission]] = {}
         self.inventory_lock = asyncio.Lock()
         self.inventory_verified = False
@@ -173,6 +182,7 @@ class ProfileWorkerOperationHost:
         self._imports_lock = RLock()
         # The background profile grounding walk a person's admission starts.
         self._grounding_warmup: asyncio.Task[None] | None = None
+        self._profile_store_adoption: asyncio.Task[None] | None = None
 
     def _report_progress(self, operation_ids: tuple[OperationId, ...], settled: tuple[OperationId, ...]) -> None:
         with self._record_effects_guard:
@@ -242,6 +252,8 @@ class ProfileWorkerOperationHost:
         from cadrumo.application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
         from cadrumo.entrypoints.operation_composition import compose_operation_dependencies
 
+        from ..application.door_switch import DoorSwitchStore
+
         # A form refresh after an export defers to the requests this worker serves, as the grounding warm-up does.
         capture_memory = WorkbenchCaptureMemoryOwner(deferred=grounding_deferred)
         self._capture_memory = capture_memory
@@ -257,6 +269,9 @@ class ProfileWorkerOperationHost:
                 modelo_profile_resolver=self._modelo_profile,
                 execution_caller_reader=self._execution_caller,
                 sede_view_stream_opener=None if self._view_streams is None else self._open_sede_view,
+                profile_data_key_lender=self._lend_profile_data_key,
+                secret_reply_opener=self._open_secret_reply,
+                door_switch_store=DoorSwitchStore,
                 journal_committed=self._journal_committed,
                 capture_memory=capture_memory,
                 fixed_clock_instant=self._fixed_clock_instant,
@@ -278,13 +293,15 @@ class ProfileWorkerOperationHost:
                     import_module(module)
 
     def start_profile_grounding_warmup(self) -> None:
-        """Start walking this generation's profile grounding index off the loop, once.
+        """Compose the operation registry, then walk this generation's profile grounding index, off the loop, once.
 
-        The first calendar or readiness read after a sign-in otherwise walks
-        every published revision itself. Starting the walk as soon as a person
-        is admitted lets that read usually find the index cached. A read never
-        waits for a walk that has not begun: it joins one already under way or
-        walks itself, and a failed walk leaves it to walk on demand.
+        A person's first act otherwise composes the registry itself, which takes
+        seconds, and the first calendar or readiness read walks every published
+        revision. Starting both as soon as a person is admitted lets those
+        usually find them ready. An act that arrives meanwhile joins the
+        composition under way instead of composing again; a read never waits
+        for a walk that has not begun: it joins one already under way or walks
+        itself, and a failed composition or walk leaves it to happen on demand.
         """
         running = self._grounding_warmup
         # A later admission walks again only to freeze its warm heap; the cached index returns at once.
@@ -305,6 +322,7 @@ class ProfileWorkerOperationHost:
         """
         if self.closed:
             return
+        self._compose_for_person()
         from cadrumo.domain.calculations.registry.profile_grounding import warm_profile_grounding_index
 
         started = monotonic()
@@ -332,6 +350,42 @@ class ProfileWorkerOperationHost:
             level=logging.INFO,
         )
 
+    async def _adopt_profile_store(self, services: OperationComposedServices) -> None:
+        """Run the profile store's upgrade once, with the key held, before the first operation is admitted."""
+        adoption = self._profile_store_adoption
+        if adoption is None:
+            adoption = self._profile_store_adoption = asyncio.create_task(
+                self._run_profile_store_adoption(services), name="profile-store-adoption"
+            )
+        # A cancelled submitter must not cut the upgrade short for the operations behind it.
+        await asyncio.shield(adoption)
+
+    async def _run_profile_store_adoption(self, services: OperationComposedServices) -> None:
+        """Upgrade the store off the loop; a failure is recorded and the worker keeps serving.
+
+        The reads of a store left without its upgrade refuse it by themselves,
+        and the next opening of the profile runs the upgrade again.
+        """
+        try:
+            await asyncio.to_thread(services.adopt_profile_store)
+        except Exception as error:
+            diagnostic_event(
+                _log,
+                "profile_store_adoption_failed",
+                fields={**diagnostic_error_fields(error), "outcome": "failed"},
+                level=logging.ERROR,
+                primary_error=error,
+            )
+
+    def _compose_for_person(self) -> None:
+        """Compose the registry ahead of the person's first act; a failure is left for that act to meet."""
+        if self.services is not None:
+            return
+        try:
+            self.composed()
+        except Exception as error:
+            diagnostic_event(_log, "worker_operation_compose_ahead_failed", fields=diagnostic_error_fields(error))
+
     async def _join_profile_grounding_warmup(self) -> None:
         """Wait for a walk under way, which stops at its next revision once the host is closed."""
         warmup = self._grounding_warmup
@@ -347,8 +401,9 @@ class ProfileWorkerOperationHost:
         """Finish cold registry composition before the caller continues.
 
         Key-based admission keeps this one-time cost inside its own preparation
-        budget. A person's sign-in never composes: the first operation a
-        session asks for does, off the service loop.
+        budget. A person's sign-in never waits for it: composition starts once
+        the sign-in is answered, off the service loop, and the first operation
+        joins it.
         """
         with startup_phase(_log, "worker_operation_prepare"):
             self.composed()
@@ -366,6 +421,36 @@ class ProfileWorkerOperationHost:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
         session_id = self.execution.sede_view_session(identity)
         return streams.open_view(operation_id=identity.operation_id, session_id=session_id)
+
+    @contextmanager
+    def _lend_profile_data_key(self, identity: OperationIdentity, profile_id: UUID) -> Generator[ProfileDataKeyLoan]:
+        """Lend this worker's binding and data key to a key act of the person's desktop session."""
+        from cadrumo.adapters.persistence.storage.master_key.active_session import get_active_master_key
+        from cadrumo.application.user_profile.api_key_administration import ProfileDataKeyLoan
+
+        if self.execution is None or self.closed:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+        self.execution.desktop_person_session(identity)
+        binding = self.custody.identity.binding
+        if binding.profile_id != profile_id:
+            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+        yield ProfileDataKeyLoan(binding=binding, dek=get_active_master_key())
+
+    def _open_secret_reply(self, identity: OperationIdentity) -> Callable[[bytearray], None]:
+        """Bind a secret reply to the person's desktop session that admitted this exact act."""
+        if self.execution is None or self.closed:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+        session_id = self.execution.desktop_person_session(identity)
+        replies = self._secret_replies
+
+        def deliver(payload: bytearray) -> None:
+            replies.deposit(identity.operation_id, session_id, payload)
+
+        return deliver
+
+    def take_secret_reply(self, operation_id: OperationId, session_id: UUID) -> bytearray | None:
+        """Hand over the secret reply an operation left for this session, once."""
+        return self._secret_replies.take(operation_id, session_id)
 
     def _modelo_profile(self, operation: PinnedAuthorityOperation) -> TaxpayerProfile:
         """Read filing facts only from this worker's immutable profile custody."""
@@ -498,6 +583,7 @@ class ProfileWorkerOperationHost:
         delivery = self._paged_delivery
         if delivery is not None and delivery.operation_id == operation_id:
             self._paged_delivery = None
+        self._invocations.pop(operation_id, None)
         services = self.services
         if services is not None:
             services.release_ephemeral_result(operation_id)
@@ -508,6 +594,7 @@ class ProfileWorkerOperationHost:
     def forget_settled_ephemeral(self) -> None:
         """Forget pending private projections: the worker outlives its last session, its reads do not."""
         self._paged_delivery = None
+        self._invocations.clear()
         services = self.services
         if services is not None:
             services.forget_settled_ephemeral()
@@ -528,8 +615,16 @@ class ProfileWorkerOperationHost:
 
     def contract(self, session_id: UUID, definition_id: str) -> OperationPublicDefinitionContractV1:
         """Resolve an allowed definition from the real production service inventory."""
+        # The access policy reads the operation registry, which a ready worker has not imported yet.
+        from cadrumo.application.operations.person_acts import eligible_for_outside_agent, operation_policy_table
+        from cadrumo.application.user_profile.access_policy import scope_admits_operation
+
         lease = self.custody.require(session_id)
-        if definition_id not in lease.scope.operations:
+        registry = self.composed().observation.registry
+        # The declared act answers the row without composing the operation, as a description needs no handler.
+        row = operation_policy_table(registry).get(definition_id)
+        eligible = row is not None and eligible_for_outside_agent(row)
+        if not scope_admits_operation(lease.scope, definition_id, eligible=eligible):
             raise AutomationCustodyError(AutomationCustodyCode.CREDENTIAL_REJECTED)
         for definition in self.composed().public_contracts.definitions:
             if definition.definition_id == definition_id:
@@ -551,6 +646,7 @@ class ProfileWorkerOperationHost:
         await self.custody.require_off_loop(session_id)
         await self.require_current_inventory()
         services = self.composed()
+        await self._adopt_profile_store(services)
         execution = self.execution
         if execution is None:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
@@ -611,6 +707,11 @@ class ProfileWorkerOperationHost:
         try:
             with self.governed():
                 return await self.composed().submission.start(operation_id)
+        except AutomationCustodyError as unheard:
+            # A runtime that cannot be heard admits no START. The admission would otherwise stay
+            # unstarted, holding its subject's lease against every later submission.
+            await self._settle_undelivered_admission(operation_id, session_id, unheard)
+            raise
         except (RepositoryError, ValueError):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE) from None
 
@@ -684,7 +785,9 @@ class ProfileWorkerOperationHost:
         self, session_id: UUID, request: OperationObservationRequestV1, *, frontend: OperationFrontendProjection
     ) -> AsyncGenerator[tuple[OperationObservationResultV1, WorkerAuthorityRequest]]:
         """Lend a canonical projection only while its native disclosure guard is held."""
-        async with self.release(session_id, request.operation_id, frontend, AccessAction.OBSERVE) as authorization:
+        async with self.release(
+            session_id, request.operation_id, frontend, AccessAction.OBSERVE, authorized_on_output=True
+        ) as authorization:
             observed = await await_cancellation_complete(
                 self.composed().observation.observe(request), task_name="profile-operation-observation"
             )
@@ -692,10 +795,23 @@ class ProfileWorkerOperationHost:
 
     @asynccontextmanager
     async def release(
-        self, session_id: UUID, operation_id: OperationId, frontend: OperationFrontendProjection, action: AccessAction
+        self,
+        session_id: UUID,
+        operation_id: OperationId,
+        frontend: OperationFrontendProjection,
+        action: AccessAction,
+        *,
+        authorized_on_output: bool = False,
     ) -> AsyncGenerator[WorkerAuthorityRequest]:
-        """Bind each internal projection to policy the runtime must recheck on final output."""
-        async with self._release_invocation(session_id, operation_id, frontend, action) as (authorization, _invocation):
+        """Bind each internal projection to policy the runtime must recheck on final output.
+
+        ``authorized_on_output`` names a body that changes nothing and whose
+        reply only the runtime sends on: that recheck is then the one
+        authorization, taken as the reply is written.
+        """
+        async with self._release_invocation(
+            session_id, operation_id, frontend, action, authorized_on_output=authorized_on_output
+        ) as (authorization, _invocation):
             yield authorization
 
     @asynccontextmanager
@@ -707,6 +823,7 @@ class ProfileWorkerOperationHost:
         action: AccessAction,
         *,
         retained: OperationStoredInvocation | None = None,
+        authorized_on_output: bool = False,
     ) -> AsyncGenerator[tuple[WorkerAuthorityRequest, OperationStoredInvocation]]:
         """Hold the release guard over ``retained``, or over the invocation read afresh."""
         await self.custody.require_off_loop(session_id)
@@ -724,16 +841,22 @@ class ProfileWorkerOperationHost:
         from .worker_operation_binding import WorkerOperationBinding
 
         try:
-            invocation = retained if retained is not None else await self.stored_invocation(operation_id)
+            invocation = retained if retained is not None else await self._pinned_invocation(operation_id)
             binding = WorkerOperationBinding(session_id, frontend, invocation.request, invocation.provenance)
-            async with execution.guard_binding(invocation.identity, action, binding) as authorization:
-                # The full-owner workbench projection is released only to the
-                # session that generated it; observing its lifecycle discloses
-                # operation metadata alone and stays caller-independent.
-                if (
-                    action in _PRIVATE_RESULT_RELEASE_ACTIONS
-                    and invocation.identity.definition_id == WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
-                ):
+            # The full-owner workbench projection is released only to the
+            # session that generated it; observing its lifecycle discloses
+            # operation metadata alone and stays caller-independent.
+            owner_only = (
+                action in _PRIVATE_RESULT_RELEASE_ACTIONS
+                and invocation.identity.definition_id == WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
+            )
+            # An owner-only release is authorized here and not where its reply
+            # is sent: a caller with no authority to read is refused as that,
+            # before the ownership check can say it is not the owner.
+            async with execution.guard_binding(
+                invocation.identity, action, binding, authorized_on_output=authorized_on_output and not owner_only
+            ) as authorization:
+                if owner_only:
                     await execution.require_owner(operation_id, session_id)
                 yield authorization, invocation
         finally:
@@ -752,7 +875,9 @@ class ProfileWorkerOperationHost:
         """
         released = False
         try:
-            async with self.release(session_id, operation_id, frontend, AccessAction.SUBMIT) as authorization:
+            async with self.release(
+                session_id, operation_id, frontend, AccessAction.SUBMIT, authorized_on_output=True
+            ) as authorization:
                 released = True
                 yield authorization
         except (ProfileAccessRefusedError, AutomationCustodyError) as refusal:
@@ -799,8 +924,28 @@ class ProfileWorkerOperationHost:
         if original[1].response_capability is not None:
             original[1].response_capability.close()
         self.submissions.pop(operation_id, None)
+        self._invocations.pop(operation_id, None)
         if self.execution is not None:
             self.execution.discard(operation_id)
+
+    async def _pinned_invocation(self, operation_id: OperationId) -> OperationStoredInvocation:
+        """Return what ``operation_id`` was asked to do, read from its record once for its releases.
+
+        An operation's record pins its identity, request and admission provenance
+        by digest when it is admitted, and no advance changes them, so every
+        release of one operation resolves the same three. Each release still
+        takes its own authority guard over them; only the repeated read of the
+        record and its two encrypted operands is spared.
+        """
+        held = self._invocations.get(operation_id)
+        if held is not None:
+            self._invocations.move_to_end(operation_id)
+            return held
+        invocation = await self.stored_invocation(operation_id)
+        self._invocations[operation_id] = invocation
+        while len(self._invocations) > _HELD_INVOCATIONS:
+            self._invocations.popitem(last=False)
+        return invocation
 
     async def stored_invocation(
         self, operation_id: OperationId, *, require_idle: bool = False
@@ -824,7 +969,7 @@ class ProfileWorkerOperationHost:
     ) -> AsyncGenerator[tuple[dict[str, JsonValue], WorkerAuthorityRequest]]:
         """Serialize only the canonical registered public projection under consent."""
         operation_id, action = projection_target(request)
-        async with self.release(session_id, operation_id, frontend, action) as authorization:
+        async with self.release(session_id, operation_id, frontend, action, authorized_on_output=True) as authorization:
             result = await self._resolve_projection(request, session_id, frontend, page=None)
             yield projection_document(result, paged=False), authorization
 
@@ -859,6 +1004,7 @@ class ProfileWorkerOperationHost:
             frontend,
             action,
             retained=None if continued is None else continued.invocation,
+            authorized_on_output=True,
         ) as (authorization, invocation):
             result = await self._resolve_projection(request, session_id, frontend, page=page)
             if continued is not None and continued.result is result:
@@ -956,6 +1102,7 @@ class ProfileWorkerOperationHost:
         if self._drain_result is not None:
             return self._drain_result
         self.closed = True
+        self._invocations.clear()
         # A composition an operation already started finishes, off the loop, and
         # is drained like any other; none can start once the host is closed.
         await await_cancellation_complete(
@@ -980,6 +1127,7 @@ class ProfileWorkerOperationHost:
                 recovery_required=result.recovery_required,
             )
         self._drain_result = result
+        self._secret_replies.close()
         # The drain's settlements are reported before the host lets go.
         await await_cancellation_complete(
             asyncio.to_thread(self._progress.close), task_name="profile-operation-progress-close"

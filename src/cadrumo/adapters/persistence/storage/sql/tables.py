@@ -39,62 +39,64 @@ def _nullable_fixed_length_check(column_name: str, expected_length: int) -> Chec
 metadata = MetaData()
 """Every table the storage engine materialises on first access."""
 
-transaction_date_index_table = Table(
-    "transaction_date_index",
+ledger_transaction_index_table = Table(
+    "ledger_transaction_index",
     metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("bucket_id", String(64), nullable=False),
     Column("transaction_id", String(64), nullable=False),
     Column("filing_date", Date(), nullable=False),
-    Column("filing_year", Integer, nullable=False),
     Column("eligible_from", Date(), nullable=False),
     Column("eligible_to", Date(), nullable=False),
+    Column("provider_key", HashedLookup(), nullable=False),
     UniqueConstraint(
         "bucket_id",
         "transaction_id",
-        name="uq_transaction_date_index_identity",
+        name="uq_ledger_transaction_index_identity",
     ),
     Index(
-        "ix_transaction_date_index_bucket_date",
+        "ix_ledger_transaction_index_bucket_date",
         "bucket_id",
         "filing_date",
+        "transaction_id",
     ),
     Index(
-        "ix_transaction_date_index_bucket_eligible_span",
+        "ix_ledger_transaction_index_bucket_eligible_span",
         "bucket_id",
         "eligible_from",
         "eligible_to",
     ),
+    Index(
+        "ix_ledger_transaction_index_bucket_provider",
+        "bucket_id",
+        "provider_key",
+    ),
 )
-"""Plaintext routing rows: one ledger transaction's filing date and year.
+"""One row per ledger transaction a bucket holds: its membership, routing dates and provider-id digest.
 
-This table is a derived, rebuildable read-side cache co-written atomically
-with ``secure_objects`` ledger writes (see
+The encrypted transaction rows in ``secure_objects`` cannot be searched, so
+every ledger write also writes this row in the same SQL transaction (see
 :class:`~adapters.persistence.profile.transactions.TransactionCatalogueRepository`).
-It exists purely to let a period-scoped ledger read select the candidate
-transaction ids for a date range with a plaintext SQL predicate, so only
-those rows need to be decrypted -- never the whole per-bucket catalogue.
+The table is the bucket's membership: a transaction belongs to the ledger
+exactly when it has a row here. Membership, date windows, pages and the
+provider-id probe are index reads, so only the rows a caller asks for are
+decrypted, whatever the size of the ledger.
 
-A row carries ONLY non-sensitive routing keys: the bucket id, the
-transaction id, its filing date (``value_date`` or ``booked_date`` -- the
-same field every ledger aggregator already filters on), the filing year the
-date falls in, and the inclusive span of every date the row can file an
-observation under. No amount, counterparty, description, NIF, or other
-financial content may ever be added to this table; it is plaintext by design
-(:class:`~core.classification.policies.SensitivityClass` ``CACHE``) and
-correctness never depends on it being present or fresh -- a missing or
-incomplete index falls back to the full encrypted scan.
+A row carries ONLY routing keys: the bucket id, the transaction id, its
+filing date (``value_date`` or ``booked_date`` -- the same field every ledger
+aggregator already filters on), the inclusive span of every date the row can
+file an observation under, and a keyed digest of its provider id. No amount,
+counterparty, description, NIF, or other financial content may ever be added
+to this table.
 
 Columns:
 
 - ``id``: Surrogate integer primary key.
 - ``bucket_id``: Owning profile bucket, so a shared database never mixes two
-  buckets' routing rows.
+  buckets' rows.
 - ``transaction_id``: The ledger transaction's stable content-derived id.
 - ``filing_date``: ``value_date`` or ``booked_date`` (whichever the ledger
   aggregation layer would use) as a plain SQL ``Date``.
-- ``filing_year``: ``filing_date.year``, indexed separately so a year-scoped
-  candidate-id query does not need a date-range predicate at all.
 - ``eligible_from``: Earliest date this row can file an observation under, per
   :func:`~domain.transactions.dates.transaction_eligible_date_span`.
   Equal to ``filing_date`` unless an IVA criterio-de-caja timing
@@ -103,6 +105,219 @@ Columns:
   selects on span OVERLAP rather than on ``filing_date``, so a row
   booked in one quarter that carries a prior-quarter cash-accounting
   devengo is never dropped from the candidate set.
+- ``provider_key``: HMAC-SHA256 of the bucket-qualified provider id under a
+  sub-key of the profile data key. The provider id (which can carry an
+  operator's idempotency key or a bank's reference) is never stored in the
+  clear, and the digest cannot be reversed or recomputed without the key.
+  Equal provider ids give equal digests, which is all the column reveals;
+  it lets an add ask "is this provider id stored" as one index probe.
+"""
+
+SECURE_OBJECT_ROUTE_LOOKUP_INDEX = "ix_secure_object_route_lookup"
+"""The index a lookup's routes are found and paged by.
+
+SQLite ends every index with the row id, which is the route's ``id``, so this
+index holds one lookup's routes in id order: a page of the objects one lookup
+finds, newest route first, is one search of it with no sort. An object keeps a
+route it is written with again, so a page cursor naming a route id stays valid
+while others write.
+"""
+
+secure_object_route_table = Table(
+    "secure_object_route",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("namespace", String(255), nullable=False),
+    Column("object_key", HashedLookup(), nullable=False),
+    Column("lookup_key", HashedLookup(), nullable=False),
+    Column("value", String(128), nullable=False),
+    Index(SECURE_OBJECT_ROUTE_LOOKUP_INDEX, "namespace", "lookup_key"),
+    Index("ix_secure_object_route_object", "namespace", "object_key"),
+)
+"""The keyed lookups stored objects are found by.
+
+An encrypted object cannot be searched for what it holds. A writer that needs
+an object found by something it holds states that as a route on the write, and
+the store keeps it here in the transaction that writes the object:
+
+- ``object_key``: the object's own key digest, as in ``secure_objects``.
+- ``lookup_key``: HMAC-SHA256 of the lookup text under the store's lookup key,
+  so the table does not reveal what an object is found by.
+- ``value``: the identifier handed back to a lookup, stored as given.
+"""
+
+invoice_index_table = Table(
+    "invoice_index",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("invoice_id", String(64), nullable=False),
+    Column("issued_at", Date(), nullable=False),
+    UniqueConstraint("invoice_id", name="uq_invoice_index_identity"),
+    Index("ix_invoice_index_issued", "issued_at", "invoice_id"),
+)
+"""Which invoices a profile's store holds, in the order they were added, with their issue dates.
+
+Each invoice is one encrypted row that cannot be searched; this table is the
+membership, the id lookup and the date order of those rows, written in the
+transaction that adds or removes an invoice and rebuildable from the rows.
+"""
+
+ledger_transaction_lineage_table = Table(
+    "ledger_transaction_lineage",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("superseded_transaction_id", String(64), nullable=False),
+    Column("transaction_id", String(64), nullable=False),
+    UniqueConstraint(
+        "bucket_id",
+        "superseded_transaction_id",
+        "transaction_id",
+        name="uq_ledger_transaction_lineage_identity",
+    ),
+    Index("ix_ledger_transaction_lineage_bucket_heir", "bucket_id", "transaction_id"),
+)
+"""Which stored ledger transaction now carries a superseded transaction id.
+
+An edit that changes an id-affecting fact gives the row a new id and records
+the old one in the row's own edit lineage, inside the encrypted row. This
+table repeats that fact in the clear so an id written down before the edit
+resolves to the row that replaced it by one index probe instead of a read of
+every row. It is maintained with ``ledger_transaction_index`` in the same
+transaction and can be rebuilt from the rows.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``superseded_transaction_id``: An id a stored transaction carried before an
+  edit. The one row with the empty string here, and an empty
+  ``transaction_id``, records that the bucket's rows written before this
+  table existed have been read into it.
+- ``transaction_id``: The stored transaction that now carries that content.
+"""
+
+ledger_transaction_facet_table = Table(
+    "ledger_transaction_facet",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("transaction_id", String(64), nullable=False),
+    Column("facet_key", HashedLookup(), nullable=False),
+    Column("filing_date", Date(), nullable=False),
+    UniqueConstraint(
+        "bucket_id",
+        "transaction_id",
+        "facet_key",
+        name="uq_ledger_transaction_facet_identity",
+    ),
+    Index(
+        "ix_ledger_transaction_facet_bucket_key_date",
+        "bucket_id",
+        "facet_key",
+        "filing_date",
+        "transaction_id",
+    ),
+)
+"""Which stored ledger transactions carry a fact a listing keeps rows by, in filing-date order.
+
+A listing of one review status, classification, direction, own account or
+group cannot search the encrypted rows. Each transaction has one row here per
+such fact, holding a keyed digest of the fact's name and value, so the
+listing is one range read of this table and decrypts only its page. The
+digest is keyed: the table says neither which fact a row records nor its
+value. It is maintained with ``ledger_transaction_index`` in the same
+transaction and can be rebuilt from the rows.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``transaction_id``: The stored transaction. The one row with the empty
+  string here records that the bucket's rows written before this table
+  existed have been read into it.
+- ``facet_key``: Keyed digest of the bucket, the fact's name and its value.
+- ``filing_date``: The transaction's ledger filing date, as the index holds it.
+"""
+
+ledger_transaction_day_count_table = Table(
+    "ledger_transaction_day_count",
+    metadata,
+    Column("bucket_id", String(64), primary_key=True),
+    Column("filing_date", Date(), primary_key=True),
+    Column("row_count", Integer, nullable=False),
+)
+"""How many ledger transactions a bucket holds on each filing date.
+
+Maintained with ``ledger_transaction_index`` in the same transaction. A
+listing reads the total of a date window, and the day a page offset falls
+on, from at most one row per calendar day instead of counting or skipping
+index rows, so a total and a deep page cost the same at any ledger size.
+
+Columns:
+
+- ``bucket_id``: Owning profile bucket.
+- ``filing_date``: The filing date counted.
+- ``row_count``: Transactions of the bucket with that filing date.
+"""
+
+secure_namespace_generation_table = Table(
+    "secure_namespace_generation",
+    metadata,
+    Column("namespace", String(128), primary_key=True),
+    Column("generation", Integer, nullable=False),
+)
+"""One write counter per secure-object namespace.
+
+The storage write funnel advances a namespace's counter in every transaction
+that inserts, updates or deletes one of its rows. A reader that needs to know
+whether anything in a row-per-entry namespace changed compares one integer
+instead of digesting every row's revision, and a writer asserts it inside its
+own transaction. The counter carries no content.
+
+Columns:
+
+- ``namespace``: The secure-object namespace.
+- ``generation``: Number of committed transactions that changed the namespace.
+"""
+
+secure_namespace_row_count_table = Table(
+    "secure_namespace_row_count",
+    metadata,
+    Column("namespace", String(128), primary_key=True),
+    Column("row_count", Integer, nullable=False),
+)
+"""How many rows each secure-object namespace stores.
+
+Triggers on ``secure_objects`` keep it, in the transaction of every insert,
+delete and change of namespace, whatever path writes the row, so a total is
+one keyed read. The triggers and the counts they start from are installed
+together when a profile's store is adopted; until then a namespace has no
+maintained count. The counter carries no content.
+"""
+
+secure_route_row_count_table = Table(
+    "secure_route_row_count",
+    metadata,
+    Column("namespace", String(255), primary_key=True),
+    Column("lookup_key", HashedLookup(), primary_key=True),
+    Column("row_count", Integer, nullable=False),
+)
+"""How many objects of a namespace each keyed lookup finds.
+
+Triggers on ``secure_object_route`` keep it in the transaction of every route
+insert and delete, so the number of objects a lookup finds is one keyed read.
+``lookup_key`` is the same keyed digest the route holds. The triggers and the
+counts they start from are installed together when a profile's store is
+adopted; until then no lookup has a maintained count.
+"""
+
+SECURE_OBJECTS_NAMESPACE_ROW_INDEX = "ix_secure_objects_namespace_id"
+"""The index a namespace's rows are paged by, in row order.
+
+A row keeps its id when it is rewritten, so the order is the order the rows
+were first stored in, and a page cursor naming a row id stays valid while
+others write.
 """
 
 secure_objects_table = Table(
@@ -130,6 +345,7 @@ secure_objects_table = Table(
         "object_key",
         name="uq_secure_objects_identity",
     ),
+    Index(SECURE_OBJECTS_NAMESPACE_ROW_INDEX, "namespace", "id"),
     CheckConstraint(
         "schema_version >= 1",
         name="ck_secure_objects_schema_version_positive",

@@ -28,6 +28,7 @@ from .app_live_command_spec_support import (
     OPTIONAL_YEAR_TO_OPTION,
     PROFILE_BOUND_NETWORK_CAPTURE_POLICY,
 )
+from .page_options import PAGE_OPTIONS
 
 LIVE_EXPEDIENTES_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
@@ -75,7 +76,7 @@ LIVE_EXPEDIENTES_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         help_key=translation_key("cli.app.live.expedientes.list_help"),
         short_help_key=None,
         invocation=LEAF_INVOCATION,
-        parameters=(),
+        parameters=PAGE_OPTIONS,
         policy=ENCRYPTED_LOCAL_READ_POLICY,
         handler=LazyBinding.available(
             DeferredTarget(".app_live_expedientes_commands", "expedientes_list", __package__)

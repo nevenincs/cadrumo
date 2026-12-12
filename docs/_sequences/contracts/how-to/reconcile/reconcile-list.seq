@@ -1,4 +1,5 @@
 @step List the reconciliations recorded for the active profile.
 @result aeat --format json app modelo reconcile list
-@expect result.reconciliation_count == 0
+@expect result.total == 0
+@expect result.next_cursor == null
 @expect exit_code == 0

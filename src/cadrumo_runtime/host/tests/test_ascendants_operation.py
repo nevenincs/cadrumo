@@ -178,7 +178,7 @@ def test_native_ascendants_replace_clear_refuse_and_settle_without_effect(
                         ),
                         timeout=90,
                     )
-                assert stale.value.reason == "FAIL_PROFILE_RECORD_CONFLICT"
+                assert stale.value.reason == "REFUSED_PROFILE_STALE_REVISION"
                 assert stale.value.effect is not OperationEffect.UPDATED
                 assert profile_view_facts(client)[:2] == (revision, digest)
                 _refuse_what_the_declaration_cannot_hold(client, profile_id, revision, digest)

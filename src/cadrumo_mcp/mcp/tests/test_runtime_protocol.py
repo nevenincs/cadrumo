@@ -16,10 +16,12 @@ from cadrumo_mcp.mcp.access_scope import surface_scope
 from cadrumo_mcp.mcp.surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 
 from .. import runtime_adapter as mcp_runtime
-from ..protocol_contract import SIGN_IN_REMEDY
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice
 from ..server import build_server
+from ..service_build import service_build
 from .admitted_lease import admitted_access_status
+from .notices import default_notice, profile_view_storing_no_language
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -65,8 +67,9 @@ async def test_fresh_adapter_orients_without_claiming_profile_access() -> None:
             "authenticated": False,
             "session": "none",
             "surface": "full",
+            "build": service_build(),
             "denial": "authentication_required",
-            "remedy": SIGN_IN_REMEDY,
+            "remedy": default_notice(McpNotice.SIGN_IN_REMEDY),
         }
 
         private = await client.call_tool("observe", {"observation": {}})
@@ -74,7 +77,7 @@ async def test_fresh_adapter_orients_without_claiming_profile_access() -> None:
         assert private.structured_content == {
             "outcome": "refused",
             "code": "authentication_required",
-            "remedy": SIGN_IN_REMEDY,
+            "remedy": default_notice(McpNotice.SIGN_IN_REMEDY),
         }
 
         invalid = await client.call_tool("control", {"action": "erase", "operation_id": "unsafe"})
@@ -105,6 +108,9 @@ class _RuntimeClientStub:
 
     def subscribe_lifecycle_notices(self, receive: object) -> None:
         """The runtime sends this double no lifecycle notice."""
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
 
     def close(self) -> None:
         self.close_count += 1
@@ -145,6 +151,7 @@ async def test_the_configured_key_admits_exact_profile_for_mcp_and_close_release
                 "authenticated": True,
                 "grant_required": True,
                 "surface": "full",
+                "build": service_build(),
                 "status": admitted.status().status.model_dump(mode="json"),
             }
             assert adapter.client is admitted

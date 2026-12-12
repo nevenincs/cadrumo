@@ -29,6 +29,7 @@ from cadrumo.application.operations.registry import OperationPublicDefinitionDes
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
+from cadrumo_client.contracts.operation_access import OperationContractsReply
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_mcp.mcp.access_scope import surface_scope
 
@@ -39,6 +40,7 @@ from ..server import build_server
 from ..surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface, McpSurfaceName
 from .admitted_lease import admitted_access_status
 from .entry_point_support import run_entry_point
+from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -89,11 +91,26 @@ class _AdmittedClient:
         self.described.append(definition_id)
         return self.registry.describe_public_definition(definition_id)
 
+    def describe_each(
+        self, definition_ids: tuple[str, ...], *, deadline: float, held: tuple[object, ...] = ()
+    ) -> OperationContractsReply:
+        """Describe each named definition in one exchange, as a runtime that confirms no held description does."""
+        return OperationContractsReply(
+            request_id=uuid4(),
+            runtime_boot_id=uuid4(),
+            connection_id=uuid4(),
+            descriptions=tuple(self.describe(definition_id, deadline=deadline) for definition_id in definition_ids),
+            withheld=(),
+        )
+
     def subscribe_session_retirement(self, receive: object) -> None:
         """The runtime retires no lease of this double."""
 
     def subscribe_lifecycle_notices(self, receive: object) -> None:
         """The runtime sends this double no lifecycle notice."""
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
 
     def close(self) -> None:
         return None
@@ -245,7 +262,7 @@ def test_the_entry_point_refuses_an_unknown_surface_before_serving(
 
     assert stopped.value.code == 2
     message = capsys.readouterr().err
-    assert f"unknown surface {unknown!r}" in message
+    assert repr(unknown) in message
     for name in McpSurfaceName:
         assert name.value in message
 

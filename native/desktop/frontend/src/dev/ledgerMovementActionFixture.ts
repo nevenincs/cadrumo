@@ -265,9 +265,24 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
   }
 
   function historyTyped(request: JsonObject): JsonObject {
-    only(request, ["transaction_prefix", "include_split_siblings"]);
+    only(request, [
+      "transaction_prefix",
+      "include_split_siblings",
+      "limit",
+      "cursor",
+    ]);
     const siblings = request.include_split_siblings ?? false;
     if (typeof siblings !== "boolean") return invalid();
+    // A page of the newest events; the cursor is the position after it.
+    const limit = request.limit ?? 50;
+    const cursor = request.cursor ?? null;
+    if (typeof limit !== "number" || limit < 1 || limit > 500) return invalid();
+    if (
+      cursor !== null &&
+      (typeof cursor !== "string" || !/^[0-9]+$/.test(cursor))
+    )
+      return invalid();
+    const start = cursor === null ? 0 : Number(cursor);
     const movement = find(request.transaction_prefix);
     const t = movement.transaction;
     const id = t.transaction_id;
@@ -318,15 +333,16 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
     const all = [
       ...base,
       ...objectIds.flatMap((anchor) => history.get(anchor) ?? []),
-    ].sort((left, right) => left.occurred_at.localeCompare(right.occurred_at));
+    ].sort((left, right) => right.occurred_at.localeCompare(left.occurred_at));
+    const page = all.slice(start, start + limit);
     return {
       profile_id: profileId,
       transaction_prefix: request.transaction_prefix as string,
       include_split_siblings: siblings,
       transaction_id: id,
       object_ids: objectIds,
-      events: all.map((event, at) => ({
-        event_id: hex64(`event:${id}:${at}:${event.event_type}`),
+      items: page.map((event, at) => ({
+        event_id: hex64(`event:${id}:${start + at}:${event.event_type}`),
         event_type: event.event_type,
         occurred_at: event.occurred_at,
         actor: "operator",
@@ -337,7 +353,7 @@ export function movementActionOperations(ledger: FixtureLedger, tools: Tools) {
         output_path_withheld: false,
         undeclared_detail_count: 0,
       })),
-      event_count: all.length,
+      next_cursor: start + limit < all.length ? String(start + limit) : null,
     };
   }
 

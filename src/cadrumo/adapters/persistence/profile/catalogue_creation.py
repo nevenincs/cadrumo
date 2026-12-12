@@ -4,12 +4,14 @@ The application bundle exposes only domain catalogue values and application
 errors.  These wrappers bind the existing encrypted repositories and ECB
 provider to that contract, translating storage/upstream failures before they
 reach an application caller;
-:class:`CalculationRevision`, the saved calculation revision.
+:class:`CalculationRevision`, the saved calculation revision. The wrappers
+read through a :class:`SecureObjectRepository` and the
+:class:`TransactionCatalogueRepository`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol, override
@@ -42,12 +44,14 @@ from ....domain.buckets.event_repository import (
     append_bucket_event,
     bucket_event_history_write,
 )
+from ....domain.buckets.protocols import BucketEventAppendRepositoryProtocol
 from ....domain.calculations.registry.tax_id_format import SubjectTaxId
 from ....domain.currency.errors import ExchangeRateProviderError
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.service import ExchangeRateProvider
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.errors import InvoicePersistenceError, InvoiceValidationError
+from ....domain.invoices.models import Invoice
 from ....domain.modelos.calculation_revision import SEALED_REVISION_STATES, CalculationRevision
 from ....domain.modelos.work_unit import WorkUnit
 from ..storage.attachment import AttachmentStore
@@ -64,12 +68,28 @@ from .percepciones_observations import PercepcionObservationRepositoryAdapter
 from .retencion_observations import RetencionObservationRepositoryAdapter
 from .transactions import TransactionCatalogueRepository
 
+_COMMIT_RETRY_ATTEMPTS = 4
+"""How often a revision-guarded invoice commit is tried before its conflict is reported."""
+
+
+_ADD_ATTEMPTS = 4
+
 
 class _InvoiceAuditRepository(Protocol):
     """Concrete co-commit operations the audit adapter needs from invoices."""
 
     def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
-        """Return the invoice singleton and its observed revision."""
+        """Return the invoice catalogue and its observed revision."""
+        ...
+
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        """Return the stored invoices among ``invoice_ids``, reading only those."""
+        ...
+
+    def insert_with_secure_object_writes(
+        self, invoices: Sequence[Invoice], extra_writes: tuple[SecureObjectWrite, ...]
+    ) -> None:
+        """Commit new invoices, each written only while absent, with related secure objects."""
         ...
 
     def save_with_secure_object_writes(
@@ -132,6 +152,33 @@ class CatalogueCreationInvoiceRepositoryAdapter(CatalogueInvoiceRepositoryPort):
             raise
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise CatalogueInvoicePersistenceError("invoice_catalogue_mutate") from exc
+
+    @override
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return the stored ids starting with ``prefix``, by index."""
+        try:
+            return self._repository.invoice_ids_with_prefix(prefix)
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise CatalogueInvoicePersistenceError("invoice_catalogue_load") from exc
+
+    @override
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        """Load the named invoices only, hiding storage-specific failure types."""
+        try:
+            return self._repository.load_by_ids(invoice_ids)
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise CatalogueInvoicePersistenceError("invoice_catalogue_load") from exc
+
+    @override
+    def remove(self, opened: Invoice) -> bool:
+        """Remove the invoice's own row, guarded on the row as it was opened."""
+        try:
+            self._repository.remove_with_secure_object_writes(opened, ())
+        except SecureObjectRevisionConflictError:
+            return False
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise CatalogueInvoicePersistenceError("invoice_catalogue_mutate") from exc
+        return True
 
 
 class CatalogueCreationEventRepositoryAdapter(CatalogueInvoiceEventRepositoryPort):
@@ -222,6 +269,55 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
         self._commit = commit
 
     @override
+    def add_with_event(self, invoice: Invoice, event: BucketEvent) -> bool:
+        """Write one new invoice row and its audit entry in one batch, reading only that row."""
+        stored = (invoice.invoice_id,)
+        try:
+            # The event history is shared: a concurrent append refuses the batch,
+            # which is then composed again from a fresh history read.
+            for _ in range(_ADD_ATTEMPTS):
+                if invoice.invoice_id in self._invoice_repository.load_by_ids(stored):
+                    return False
+                event_write = self._event_write(event)
+                try:
+                    self._insert(invoice, event_write)
+                except SecureObjectRevisionConflictError:
+                    continue
+                except InvoiceIntakeCommitConflictError as exc:
+                    if not isinstance(exc.__cause__, SecureObjectRevisionConflictError):
+                        raise
+                    continue
+                return True
+        except InvoiceValidationError:
+            raise
+        except (InvoicePersistenceError, BucketEventHistoryPersistenceError, StorageError, OSError) as exc:
+            raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit") from exc
+        raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit_conflict")
+
+    def _event_write(self, event: BucketEvent) -> SecureObjectWrite:
+        """Compose the uncommitted write recording ``event``."""
+        repository = self._event_repository
+        if isinstance(repository, BucketEventAppendRepositoryProtocol):
+            # An append stored as an object of its own is composed without reading the history.
+            return repository.append_write((event,))
+        events, revision_id = repository.load_revisioned()
+        return repository.to_secure_object_write(append_bucket_event(events, event), expected_revision_id=revision_id)
+
+    def _insert(self, invoice: Invoice, event_write: SecureObjectWrite) -> None:
+        """Commit the row, written only while absent, with its event write."""
+        if self._commit is None:
+            self._invoice_repository.insert_with_secure_object_writes((invoice,), (event_write,))
+            return
+
+        def save() -> None:
+            try:
+                self._invoice_repository.insert_with_secure_object_writes((invoice,), (event_write,))
+            except SecureObjectRevisionConflictError as exc:
+                raise InvoiceIntakeCommitConflictError("prepared invoice batch lost its CAS revision") from exc
+
+        self._commit(save)
+
+    @override
     def mutate_with_event(
         self,
         mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue],
@@ -239,11 +335,7 @@ class CatalogueCreationAuditCommitAdapter(CatalogueInvoiceAuditCommitPort):
             try:
                 current, invoice_revision_id = self._invoice_repository.load_revisioned()
                 updated = mutation(current)
-                events, event_revision_id = self._event_repository.load_revisioned()
-                event_write = self._event_repository.to_secure_object_write(
-                    append_bucket_event(events, event),
-                    expected_revision_id=event_revision_id,
-                )
+                event_write = self._event_write(event)
 
                 self._commit_prepared_invoice_batch(updated, invoice_revision_id, event_write)
             except SecureObjectRevisionConflictError as exc:
@@ -325,11 +417,11 @@ class CatalogueCorrectionCommitAdapter:
 
     def __call__(self, plan: InvoiceCorrectionPlan, /) -> InvoiceCorrection:
         """Retry a rejected batch against fresh sources and the same operator baseline."""
-        for attempt in range(4):
+        for attempt in range(_COMMIT_RETRY_ATTEMPTS):
             try:
                 return self._commit(plan)
             except LedgerPersistenceConflictError as exc:
-                if attempt == 3:
+                if attempt == _COMMIT_RETRY_ATTEMPTS - 1:
                     raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit_conflict") from exc
             except (InvoicePersistenceError, BucketEventHistoryPersistenceError, StorageError, OSError) as exc:
                 raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit") from exc
@@ -343,16 +435,22 @@ class CatalogueCorrectionCommitAdapter:
         transactions, transaction_revision = self.transactions.load_revisioned()
         manifests = tuple(self.documents.iter_manifests())
         correction = plan(catalogue, transactions, manifests)
+        invoice_rows = self.invoices.row_batch(correction.catalogue, expected_revision_id=revision)
         writes = (
-            self.invoices.to_secure_object_write(correction.catalogue, expected_revision_id=revision),
+            *invoice_rows.writes,
             *self._source_writes(correction, manifests),
             bucket_event_history_write(self.events, correction.events),
         )
         self.objects.apply_batch(
             writes,
-            assertions=self.transactions.revision_assertions(expected_revision_id=transaction_revision),
+            invoice_rows.deletions,
+            assertions=(
+                *invoice_rows.assertions,
+                *self.transactions.revision_assertions(expected_revision_id=transaction_revision),
+            ),
             expected_content_epoch=epoch,
             content_epoch_excluding=excluding,
+            update_routing=invoice_rows.update_routing,
         )
         return correction
 
@@ -375,10 +473,9 @@ class CatalogueCorrectionCommitAdapter:
                 context={"invoice_id": old_id, "cause": "withholding_observation_reference"},
             )
         document_ids = {manifest.attachment_id for manifest in manifests if old_id in manifest.linked_invoice_ids}
-        confirmation = self.confirmations.load(self.transactions.bucket_id)
-        if confirmation is not None and any(
-            record.invoice_id == old_id and (record.evidence_sha256 or record.evidence_reference) not in document_ids
-            for record in confirmation.records
+        if any(
+            (record.evidence_sha256 or record.evidence_reference) not in document_ids
+            for record in self.confirmations.for_invoice(old_id)
         ):
             raise InvoiceValidationError(
                 "invoice confirmation evidence has no preserved document anchor",
@@ -412,7 +509,7 @@ class CatalogueDocumentAssociationAdapter:
 
     def __call__(self, attachment_id: ContentDigest, invoice_id: str, /) -> bool:
         """Return whether the exact association already existed when committed."""
-        for attempt in range(4):
+        for attempt in range(_COMMIT_RETRY_ATTEMPTS):
             catalogue, revision = self.invoices.load_revisioned()
             invoice = catalogue.get(invoice_id)
             if invoice is None or invoice.bucket_id not in (None, self.invoices.bucket_id):
@@ -432,7 +529,7 @@ class CatalogueDocumentAssociationAdapter:
                 else:
                     self.objects.apply_batch((write,), assertions=assertions)
             except SecureObjectRevisionConflictError:
-                if attempt == 3:
+                if attempt == _COMMIT_RETRY_ATTEMPTS - 1:
                     raise
             else:
                 return already

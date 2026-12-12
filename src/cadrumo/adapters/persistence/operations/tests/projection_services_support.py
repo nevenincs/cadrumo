@@ -68,6 +68,8 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
+
 NOW = datetime(2026, 8, 24, 12, tzinfo=UTC)
 
 
@@ -218,6 +220,7 @@ def projection_services_registry(
         close_policy=close_policy,
     )
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=DEFINITION_ID,
         request_type=ProjectionRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

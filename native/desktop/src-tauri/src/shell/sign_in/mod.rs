@@ -207,6 +207,8 @@ pub struct SignIn {
     runtime: Result<ChildConfiguration>,
     /// What the window's own runtime connections are made from.
     native: Result<watch::Native>,
+    // Only Windows launches the agent service yet.
+    #[cfg(windows)]
     service: Result<ChildConfiguration>,
     pub children: Arc<Children>,
     observation: observation::Observer,
@@ -275,6 +277,7 @@ impl SignIn {
             watch: watch::Watch::new(native.clone()),
             native,
             runtime,
+            #[cfg(windows)]
             service: resolve_image(launch, "cadrumo-agent-service"),
             children: Arc::new(Children::new(launch.diagnostics.clone())),
             observation: observation::Observer::default(),
@@ -562,9 +565,7 @@ impl SignIn {
         }
     }
 
-    pub(crate) fn runtime(&self) -> Result<ChildConfiguration> {
-        self.runtime.clone()
-    }
+    #[cfg(windows)]
     pub(crate) fn service(&self) -> Result<ChildConfiguration> {
         self.service.clone()
     }

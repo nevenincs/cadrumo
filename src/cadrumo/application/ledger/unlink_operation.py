@@ -31,7 +31,7 @@ from ...domain.buckets.event import BucketActorLabel
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
-from ..invoices.catalogue_selection import InvoiceLookupRefusedError, select_catalogue_invoice_id
+from ..invoices.catalogue_selection import InvoiceLookupRefusedError, select_stored_invoice_id
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
     OperationBaselinePolicy,
@@ -50,6 +50,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -61,7 +62,7 @@ from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_e
 from .actions_common import build_manual_ledger_result, resolve_invoice_repository
 from .attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
 from .export_link_operation_ports import resolve_export_link_access
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .invoice_unlink import (
     InvoiceUnlinkCause,
     InvoiceUnlinkNextStep,
@@ -230,8 +231,9 @@ class LedgerUnlinkExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
-            catalogue = await asyncio.to_thread(ports.transaction_repository.load)
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id = await asyncio.to_thread(
+                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository
+            )
             invoice_id = await asyncio.to_thread(_resolved_invoice_id, payload.invoice_id, ports, bucket_id)
         except (TransactionIdPrefixError, TransactionNotFoundError, InvoiceLookupRefusedError):
             await context.events.effect(OperationEffect.NONE)
@@ -280,8 +282,8 @@ def _supplied_actor(actor: str | None) -> str:
 
 def _resolved_invoice_id(selector: str, ports: LedgerActionPorts, bucket_id: str) -> str:
     """Resolve an exact invoice id or unambiguous prefix through the catalogue selection rule."""
-    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository).load()
-    return select_catalogue_invoice_id(invoices.invoices.keys(), selector)
+    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
+    return select_stored_invoice_id(invoices, selector)
 
 
 def _unlinked_result(
@@ -392,6 +394,7 @@ def build_ledger_unlink_definition(
 ) -> OperationDefinition:
     """Declare the receipt-backed removal of one movement's invoice link, with the link's capabilities."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_UNLINK_OPERATION_DEFINITION_ID,
         request_type=LedgerUnlinkRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

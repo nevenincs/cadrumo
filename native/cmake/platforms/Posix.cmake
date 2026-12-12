@@ -62,7 +62,7 @@ if(APPLE)
 endif()
 cadrumo_cargo_command(platform_cargo --env "CADRUMO_CONTRACT_RS=${CONTRACT_DIR}/contract.rs"
   --env "CADRUMO_CONTRACT_VECTORS_RS=${CONTRACT_DIR}/contract_vectors.rs")
-set(platform_dir "${CADRUMO_PATH_CARGO}/${CADRUMO_PIN_rust_target}/${rust_profile}")
+set(platform_dir "${CADRUMO_CARGO_COMPONENTS_DIR}/${CADRUMO_PIN_rust_target}/${rust_profile}")
 set(platform_static "${platform_dir}/libcadrumo_platform.a")
 # Separate crate types let one native library be rebuilt without linking its sibling.
 cadrumo_build_step(step_comment rust_platform_static GROUP native
@@ -87,16 +87,29 @@ add_dependencies(rust_platform_shared native_contract)
 cadrumo_build_step(step_comment rust_platform GROUP native
   SUMMARY "both Rust platform library forms")
 add_custom_target(rust_platform DEPENDS rust_platform_static rust_platform_shared COMMENT "${step_comment}")
-set(platform_consumer "${platform_dir}/platform-consumer${CMAKE_EXECUTABLE_SUFFIX}")
+# The consumer and the crate's own tests launch no package, so they never compile the package
+# contract. The consumer takes the contract that binds no package-fixed value; the crate's tests
+# take the one that binds an obviously fake client, so they prove how package-fixed values reach
+# every launch without the publisher's provisioning. Each builds in a target directory of its
+# own, so neither replaces the libraries the hosts link.
+cadrumo_cargo_command(platform_consumer_cargo
+  --env "CADRUMO_CONTRACT_RS=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.rs"
+  --env "CADRUMO_CONTRACT_VECTORS_RS=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract_vectors.rs")
+cadrumo_cargo_command(platform_test_cargo
+  --env "CADRUMO_CONTRACT_RS=${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.rs"
+  --env "CADRUMO_CONTRACT_VECTORS_RS=${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract_vectors.rs")
+set(platform_consumer_dir "${CADRUMO_PATH_CARGO}/platform-consumer")
+set(platform_consumer
+  "${platform_consumer_dir}/${CADRUMO_PIN_rust_target}/${rust_profile}/platform-consumer${CMAKE_EXECUTABLE_SUFFIX}")
 cadrumo_build_step(step_comment rust_platform_consumer GROUP verification
   SUMMARY "compile the Rust consumer that exercises the platform library" OUTPUTS "${platform_consumer}")
 add_custom_target(rust_platform_consumer
-  COMMAND ${platform_cargo} build --locked --bin platform-consumer
-    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml"
+  COMMAND ${platform_consumer_cargo} build --locked --bin platform-consumer
+    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml" --target-dir "${platform_consumer_dir}"
     --target "${CADRUMO_PIN_rust_target}" --profile "$<IF:$<CONFIG:Debug>,dev,release>"
   BYPRODUCTS "${platform_consumer}"
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" COMMENT "${step_comment}" VERBATIM)
-add_dependencies(rust_platform_consumer native_contract)
+add_dependencies(rust_platform_consumer native_contract_unprovisioned)
 if(BUILD_TESTING)
   # Preserve the default test build while keeping either producer individually addressable.
   cadrumo_build_step(step_comment platform_test_binaries GROUP verification
@@ -120,6 +133,8 @@ foreach(entrypoint IN LISTS CADRUMO_ENTRYPOINTS)
   target_compile_definitions(${target} PRIVATE "CADRUMO_ENTRYPOINT=\"${entrypoint}\"")
   if(entrypoint STREQUAL "cadrumo-agent-service")
     target_compile_definitions(${target} PRIVATE "CADRUMO_FIXED_MODULE=\"cadrumo_agent_service.bootstrap\"")
+  elseif(entrypoint STREQUAL "cadrumo-mcp-door")
+    target_compile_definitions(${target} PRIVATE "CADRUMO_FIXED_MODULE=\"cadrumo_mcp.mcp.main\"")
   endif()
   list(APPEND CADRUMO_ENTRYPOINT_TARGETS ${target})
 endforeach()
@@ -196,7 +211,8 @@ if(BUILD_TESTING)
   target_link_libraries(platform_invocation_test PRIVATE "${platform_static}" ${CMAKE_DL_LIBS} pthread m)
   add_dependencies(platform_invocation_test rust_platform_static native_contract)
   add_test(NAME platform.invocation COMMAND platform_invocation_test)
-  add_test(NAME platform.resolver COMMAND ${platform_cargo} test --locked --lib
+  add_test(NAME platform.resolver COMMAND ${platform_test_cargo} test --locked --lib
+    --target-dir "${CADRUMO_PATH_CARGO}/platform-tests"
     --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml"
     --target "${CADRUMO_PIN_rust_target}" --profile "$<IF:$<CONFIG:Debug>,dev,release>")
   set_tests_properties(platform.resolver PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 0)

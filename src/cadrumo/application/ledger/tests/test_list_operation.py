@@ -18,7 +18,9 @@ from ....core.operations import OperationEffect, OperationFrontendProjection, pr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
+from ...operations.capabilities import EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
 from ...operations.models import OperationRequest
+from ...operations.page_contract import PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX
 from ...operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_ports import LedgerActionPorts
@@ -97,7 +99,8 @@ def test_list_registration_binds_exact_strict_models_without_composing_ports() -
         LedgerListRequest,
         LedgerListProjection,
     }
-    assert definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
+    assert definition.capabilities == EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
+    assert definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE})
 
 
 @pytest.mark.parametrize("raw_filter", ["private-filter-sentinel", "unknown=private-filter-sentinel"])
@@ -110,24 +113,22 @@ def test_list_request_refuses_malformed_filters_without_echoing_private_input(ra
     assert "private-filter-sentinel" not in str(error.value)
 
 
-@pytest.mark.parametrize("limit", [0, -1])
-def test_list_request_rejects_nonpositive_limits(limit: int) -> None:
+@pytest.mark.parametrize("limit", [0, -1, PAGE_LIMIT_MAX + 1])
+def test_list_request_rejects_a_limit_outside_the_page_bounds(limit: int) -> None:
     with pytest.raises(ValidationError):
         LedgerListRequest(profile_id=_PROFILE, limit=limit)
 
 
-@pytest.mark.parametrize("limit", [0, -1])
-def test_list_projection_rejects_nonpositive_limits(limit: int) -> None:
+def test_list_request_reads_the_default_page_from_the_start_when_it_names_neither() -> None:
+    request = LedgerListRequest(profile_id=_PROFILE)
+
+    assert request.limit == PAGE_LIMIT_DEFAULT
+    assert request.cursor is None
+
+
+def test_list_projection_rejects_a_next_page_its_selection_cannot_hold() -> None:
     with pytest.raises(ValidationError):
-        LedgerListProjection(
-            profile_id=_PROFILE,
-            rows=(),
-            total=0,
-            truncated=False,
-            offset=0,
-            limit=limit,
-            by_group=False,
-        )
+        LedgerListProjection(profile_id=_PROFILE, items=(), next_cursor="cursor", total=0, by_group=False)
 
 
 @pytest.mark.parametrize(

@@ -300,7 +300,7 @@ async def test_entry_rows_show_the_operator_their_own_facts_and_tables_are_each_
             outgoing = tr("desktop.ledger.direction.outgoing", locale="es")
     # The figure reads in Spanish marks beside its direction; the day reads as every screen writes a date.
     day = date_words(date.fromisoformat(entry.date), OutputLanguage.ES)
-    for field in (day, "1.250,00 €", outgoing, entry.counterparty, entry.description):
+    for field in (day, "1.250,00\u00a0€", outgoing, entry.counterparty, entry.description):
         assert field in copy, f"the entry's own {field!r} is not shown to the operator"
     for raw in (entry.date, entry.amount, entry.direction):
         assert raw not in copy, f"the stored token {raw!r} is painted instead of its words"

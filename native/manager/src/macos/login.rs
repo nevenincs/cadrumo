@@ -1,4 +1,4 @@
-//! Kernel peer-session provenance; graphical access does not prove an unlocked desktop.
+//! Kernel peer-session provenance; graphical access does not prove unattended eligibility.
 
 use std::io;
 
@@ -38,7 +38,7 @@ fn valid_session(id: u32) -> bool {
     (1..0xffff_fffe).contains(&id)
 }
 
-/// Fresh session facts only. Neither variant supplies lock or unattended eligibility.
+/// Fresh session facts only. Neither variant supplies unattended eligibility.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Observation {
     Absent,
@@ -58,7 +58,7 @@ fn observation(
         return Ok(Observation::Absent);
     }
     // SessionGetInfo forwards audit flags, including console/authenticated bits.
-    // These known bits do not grant unlocked or unattended eligibility.
+    // These known bits do not grant unattended eligibility.
     if status != 0 || observed != requested || attributes & !0x7031 != 0 {
         return Err(io::ErrorKind::InvalidData.into());
     }
@@ -296,7 +296,7 @@ mod native {
         }
 
         /// Fresh kernel identity only, for revalidating already-admitted ownership.
-        /// This does not grant graphical, unlocked or unattended authority, and
+        /// This does not grant graphical, active-login or unattended authority, and
         /// remains usable while the admitted login session is being torn down.
         pub(crate) fn process_identity(process: &Process) -> io::Result<Session> {
             let port = TaskName::open(process)?;

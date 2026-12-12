@@ -1,0 +1,854 @@
+{
+  "$defs": {
+    "AgentAccessOutcome_for_AgentKeyAdded": {
+      "description": "How one change ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AgentKeyAdded"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without changing anything: the runtime's or the product's\ncode, and the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AgentAccessOutcome_for_AgentKeyDisplayed": {
+      "description": "How one change ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AgentKeyDisplayed"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without changing anything: the runtime's or the product's\ncode, and the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AgentAccessOutcome_for_AgentKeyRemoved": {
+      "description": "How one change ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AgentKeyRemoved"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without changing anything: the runtime's or the product's\ncode, and the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AgentAccessOutcome_for_DoorSwitch": {
+      "description": "How one change ended, as its terminal receipt says.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "completed",
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/DoorSwitch"
+            }
+          },
+          "required": [
+            "kind",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Settled without changing anything: the runtime's or the product's\ncode, and the sentence the product served for it, where it served one.",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The host could not tell whether it took effect. Nothing is retried.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AgentClientConfigurations": {
+      "additionalProperties": false,
+      "description": "The ready-made configuration file of each supported client for the key.\nEach contains the key, except Codex's, which names an environment value.",
+      "properties": {
+        "claude_code": {
+          "type": "string"
+        },
+        "codex": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "claude_code",
+        "codex",
+        "cursor"
+      ],
+      "type": "object"
+    },
+    "AgentKey": {
+      "description": "One key as the person sees it: never its string.",
+      "properties": {
+        "all_eligible": {
+          "description": "The key covers every operation an outside agent may run, now and after\nan upgrade adds operations.",
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "expires_at": {
+          "description": "When the key stops working; null for a key that never expires.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "operations": {
+          "description": "The operations the key is narrowed to; empty for a key of every one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key_id",
+        "label",
+        "created_at",
+        "expires_at",
+        "all_eligible",
+        "operations"
+      ],
+      "type": "object"
+    },
+    "AgentKeyAdded": {
+      "description": "A key just added, with its string for the window to show once.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/AgentKey"
+        },
+        "secret": {
+          "$ref": "#/$defs/AgentKeySecret"
+        }
+      },
+      "required": [
+        "key",
+        "secret"
+      ],
+      "type": "object"
+    },
+    "AgentKeyDisplayed": {
+      "description": "A display recorded, with the key's string for the window to show once.",
+      "properties": {
+        "displayed_at": {
+          "type": "string"
+        },
+        "secret": {
+          "$ref": "#/$defs/AgentKeySecret"
+        }
+      },
+      "required": [
+        "displayed_at",
+        "secret"
+      ],
+      "type": "object"
+    },
+    "AgentKeyExpiry": {
+      "description": "When a new key stops working: a whole number of days after it is added,\na chosen instant, or never.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "days": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "days",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "days"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expires_at": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "date",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "expires_at"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AgentKeyList": {
+      "description": "Every key of the profile.",
+      "properties": {
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/AgentKey"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "keys"
+      ],
+      "type": "object"
+    },
+    "AgentKeyRemoved": {
+      "description": "A removal settled: whether a stored key was removed.",
+      "properties": {
+        "key_id": {
+          "type": "string"
+        },
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key_id",
+        "removed"
+      ],
+      "type": "object"
+    },
+    "AgentKeyRequest": {
+      "additionalProperties": false,
+      "description": "A key to add. `operations` null covers every operation an outside agent\nmay run; a list narrows it to those. `address` is the door address the\nclient configurations name.",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "expiry": {
+          "$ref": "#/$defs/AgentKeyExpiry"
+        },
+        "label": {
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "expiry",
+        "operations",
+        "address"
+      ],
+      "type": "object"
+    },
+    "AgentKeySecret": {
+      "additionalProperties": false,
+      "description": "A key and its client configurations, for the window to show or copy once.\nThe host holds it only for the reply and overwrites it when dropped; the\nwindow's copy of the text cannot be wiped.",
+      "properties": {
+        "configurations": {
+          "$ref": "#/$defs/AgentClientConfigurations"
+        },
+        "key": {
+          "type": "string"
+        },
+        "key_id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AgentKeySecretKind"
+        }
+      },
+      "required": [
+        "configurations",
+        "key",
+        "key_id",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "AgentKeySecretKind": {
+      "description": "The kind of the one secret reply this module reads.",
+      "enum": [
+        "api_key"
+      ],
+      "type": "string"
+    },
+    "DoorBind": {
+      "description": "Where the door listens beyond loopback, which it always listens on while\nthe switch is on.",
+      "enum": [
+        "all_interfaces",
+        "one_address",
+        "this_computer_only"
+      ],
+      "type": "string"
+    },
+    "DoorSwitch": {
+      "description": "The door's switch: whether it listens, where, on which port, and the\nrevision a change must name.",
+      "properties": {
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bind": {
+          "$ref": "#/$defs/DoorBind"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "revision": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "on",
+        "bind",
+        "address",
+        "port",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "DoorSwitchChange": {
+      "additionalProperties": false,
+      "description": "A change of the switch, against the revision the window read.",
+      "properties": {
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bind": {
+          "$ref": "#/$defs/DoorBind"
+        },
+        "expected_revision": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "port": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "on",
+        "bind",
+        "address",
+        "port",
+        "expected_revision"
+      ],
+      "type": "object"
+    }
+  },
+  "roots": [],
+  "x-cadrumo-commands": {
+    "commands": [
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "agent_keys_list",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AgentKeyList"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request",
+            "schema": {
+              "$ref": "#/$defs/AgentKeyRequest"
+            }
+          }
+        ],
+        "command": "agent_key_add",
+        "description": "The answer carries the key and its client configurations; the host keeps neither.",
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_AgentKeyAdded"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "agent_key_display",
+        "description": "The answer carries the key and its client configurations; the host keeps neither.",
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_AgentKeyDisplayed"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "command": "agent_key_remove",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_AgentKeyRemoved"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "command": "door_switch_read",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/DoorSwitch"
+        }
+      },
+      {
+        "args": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "change",
+            "schema": {
+              "$ref": "#/$defs/DoorSwitchChange"
+            }
+          }
+        ],
+        "command": "door_switch_set",
+        "description": "",
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
+        }
+      },
+      {
+        "args": null,
+        "command": "door_switch_off_attached",
+        "description": "Off is the one change the attach may make; it needs no sign-in.",
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
+        }
+      }
+    ],
+    "description": "The host's commands for the external-applications section, part of `HostCommands`. A read rejects with `{ code }` (`not_signed_in`, `refused`, `invalid` or `unavailable`). A change resolves with how it ended, which is never retried. A removal is refused as `invalid` unless `confirmed`.",
+    "name": "AgentAccessCommands"
+  },
+  "x-cadrumo-generics": [
+    {
+      "instances": {
+        "AgentAccessOutcome_for_AgentKeyAdded": "AgentKeyAdded",
+        "AgentAccessOutcome_for_AgentKeyDisplayed": "AgentKeyDisplayed",
+        "AgentAccessOutcome_for_AgentKeyRemoved": "AgentKeyRemoved",
+        "AgentAccessOutcome_for_DoorSwitch": "DoorSwitch"
+      },
+      "name": "AgentAccessOutcome",
+      "parameter": "Result"
+    }
+  ],
+  "x-cadrumo-port": {
+    "description": "The host's commands for the external-applications section. Each names the exact signed-in profile, submits one registered act of the person's and answers how it settled; nothing is retried. A read rejects with `{ code }`. A key's string and client configurations arrive only in the answer to an add or a display, once.",
+    "methods": [
+      {
+        "description": "Every key of the profile.",
+        "method": "keys",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AgentKeyList"
+        }
+      },
+      {
+        "description": "Adds a key and answers it with its string, once.",
+        "method": "addKey",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request",
+            "schema": {
+              "$ref": "#/$defs/AgentKeyRequest"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_AgentKeyAdded"
+        }
+      },
+      {
+        "description": "Shows one key again, recorded, with its string, once.",
+        "method": "displayKey",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_AgentKeyDisplayed"
+        }
+      },
+      {
+        "description": "Removes one key; its sessions end with it.",
+        "method": "removeKey",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirmed",
+            "schema": {
+              "const": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_AgentKeyRemoved"
+        }
+      },
+      {
+        "description": "The door's switch, bind and port.",
+        "method": "doorSwitch",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/DoorSwitch"
+        }
+      },
+      {
+        "description": "Changes the switch, bind or port against the revision read.",
+        "method": "setDoorSwitch",
+        "parameters": [
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "change",
+            "schema": {
+              "$ref": "#/$defs/DoorSwitchChange"
+            }
+          }
+        ],
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
+        }
+      },
+      {
+        "description": "Turns the door off on the application's attach, whoever is signed in.",
+        "method": "switchDoorOffAttached",
+        "parameters": [],
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
+        }
+      }
+    ],
+    "name": "AgentAccessPort"
+  }
+}

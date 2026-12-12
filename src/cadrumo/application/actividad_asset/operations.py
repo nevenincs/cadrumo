@@ -23,11 +23,15 @@ from ...domain.calculations.registry.actividad_asset_bindings import (
 )
 from ...domain.calculations.registry.actividad_asset_form_options import activity_asset_form_options
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.errors import RegistryError
+from ...domain.calculations.registry.errors import RegistryError, RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_references import LegalReference, TemporalProjectionDirection
-from ...domain.calculations.registry.temporal import revision_temporal_resolution
+from ...domain.calculations.registry.temporal import (
+    ModeloRevisionDirectory,
+    revision_temporal_resolution,
+    select_revision_metadata,
+)
 from ...domain.contribuyente.tax_residence import ResidenceTerritory
 from ...domain.renta.actividad_asset.claims import (
     AmortizationClaim,
@@ -150,15 +154,43 @@ def pinned_edition(operation: PinnedAuthorityOperation) -> Callable[[int], tuple
     return read
 
 
+def served_periods(directory: ModeloRevisionDirectory, tax_year: int) -> tuple[str, ...]:
+    """Return the periods the registry's own selection serves in ``tax_year``, in calendar order.
+
+    One year's periods may be served by more than one edition, so each period any edition
+    declares for the year is kept only where the registry's selection serves it. Editions
+    are not ordered by the periods they serve, so the result is put in calendar order.
+    """
+    declared = dict.fromkeys(
+        str(token) for revision in directory.revisions for token in revision.period_selector.periods_for_year(tax_year)
+    )
+    served: list[str] = []
+    for token in declared:
+        try:
+            select_revision_metadata(directory, filing_year=tax_year, period=token)
+        except RegistryError:
+            continue
+        served.append(token)
+    return tuple(sorted(served, key=lambda token: _calendar_order(tax_year, token)))
+
+
+def _calendar_order(tax_year: int, token: str) -> tuple[date, date]:
+    period = Period.from_year_and_code(tax_year, token)
+    if not period.has_date_span():
+        raise RegistryValidationError(f"period {token!r} served in {tax_year} has no calendar span to order by")
+    return (period.start_date, period.end_date)
+
+
 def pinned_m130_periods(operation: PinnedAuthorityOperation) -> Callable[[int], tuple[str, ...]]:
     """Read the Modelo 130 periods the registry serves for a filing year; none when it serves no edition."""
 
     def read(tax_year: int) -> tuple[str, ...]:
+        modelo = form_for_role("renta.direct_instalment", authority=operation)
         try:
-            revision = operation.revision_for_context("130", filing_year=tax_year, period="4T")
+            directory = operation.modelo_directory(modelo)
         except RegistryError:
             return ()
-        return tuple(str(period) for period in revision.period_selector.periods_for_year(tax_year))
+        return served_periods(directory, tax_year)
 
     return read
 

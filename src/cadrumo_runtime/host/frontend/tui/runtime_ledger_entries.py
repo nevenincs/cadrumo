@@ -184,10 +184,8 @@ def _list_matches(
     return (
         _settled(condition, terminal, OperationEffect.NONE)
         and result.profile_id == request.profile_id
-        and result.offset == request.offset
-        and result.limit == request.limit
         and result.by_group == request.by_group
-        and (request.limit is None or len(result.rows) <= request.limit)
+        and len(result.items) <= request.limit
     )
 
 
@@ -202,6 +200,7 @@ def _history_matches(
         and result.profile_id == request.profile_id
         and result.transaction_prefix == request.transaction_prefix
         and result.include_split_siblings == request.include_split_siblings
+        and len(result.items) <= request.limit
     )
 
 

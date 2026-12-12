@@ -1,16 +1,13 @@
-// The invoice catalogue as the Invoices section reads it: whole, once it is
-// shown, and again after a write. The ledger lists invoices by kind only, so
-// the section filters, sorts and windows the whole catalogue itself. What it
+// The invoice catalogue as the Invoices section reads it: every page, once
+// it is shown, and again after a write. The ledger lists invoices by kind
+// only, so the section filters, sorts and windows the catalogue itself. What it
 // reads lives in this hook's memory and goes with the profile.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerPort } from "../../../shell/ledger";
-import {
-  readAnswer,
-  readFailure,
-  type LedgerReadFailure,
-} from "../../../shell/ledgerWindow";
+import type { LedgerReadFailure } from "../../../shell/ledgerWindow";
+import { readLedgerAllPages } from "../useLedgerPages";
 import { useWritePause } from "../WritePause";
 
 export type CatalogueRead =
@@ -45,25 +42,14 @@ export function useInvoiceCatalogue(
       phase: "reading",
       invoices: held.phase === "failed" ? null : held.invoices,
     }));
-    void port
-      .submit("ledger.invoice.list", {})
-      .then((outcome) => {
-        if (mine !== generation.current) return;
-        const answer = readAnswer(outcome);
-        setRead(
-          answer.kind === "answer"
-            ? { phase: "ready", invoices: answer.result.invoices }
-            : { phase: "failed", failure: answer.failure, invoices: null },
-        );
-      })
-      .catch((error: unknown) => {
-        if (mine !== generation.current) return;
-        setRead({
-          phase: "failed",
-          failure: readFailure(error),
-          invoices: null,
-        });
-      });
+    void readLedgerAllPages(port, "ledger.invoice.list", {}).then((answer) => {
+      if (mine !== generation.current) return;
+      setRead(
+        answer.kind === "answer"
+          ? { phase: "ready", invoices: answer.result }
+          : { phase: "failed", failure: answer.failure, invoices: null },
+      );
+    });
   }, [port, reader, shown, wanted, round]);
 
   /** Reads the catalogue again; what was read stays shown meanwhile. */

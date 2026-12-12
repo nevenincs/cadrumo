@@ -17,9 +17,11 @@ from .....application.ledger.actions_import import (
     prepare_ledger_source_import,
 )
 from .....application.ledger.models import LedgerSourceImportCommand
+from .....application.tests.parsed_ledger_row_support import stored_import_keys_holding
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.transactions.errors import TransactionValidationError
-from .....domain.transactions.models import TransactionCatalogue, derive_transaction_id
+from .....domain.transactions.import_fingerprints import StoredImportKeys
+from .....domain.transactions.models import derive_transaction_id
 from .....domain.transactions.own_accounts import OwnAccountHolding, OwnAccountRegister, OwnBankAccountDetails
 from ..ledger_import import build_ledger_import_ports
 
@@ -145,22 +147,22 @@ def test_identical_movements_on_two_own_accounts_both_import(tmp_path: Path) -> 
     register = _register(_IBAN_ONE, _IBAN_TWO)
     ports = build_ledger_import_ports()
 
-    def plan(path: Path, catalogue: TransactionCatalogue):
+    def plan(path: Path, stored: StoredImportKeys):
         prepared = prepare_ledger_source_import(
             LedgerSourceImportCommand(path=path, provider=LedgerProviderID.OFX.value),
             ports=ports,
             own_accounts=register,
         )
-        return evaluate_import_rows(bucket_id="preview", catalogue=catalogue, parsed_rows=prepared.source.parsed_rows)
+        return evaluate_import_rows(bucket_id="preview", stored=stored, parsed_rows=prepared.source.parsed_rows)
 
-    first = plan(_statement(tmp_path, "one.ofx", _IBAN_ONE), TransactionCatalogue())
+    first = plan(_statement(tmp_path, "one.ofx", _IBAN_ONE), stored_import_keys_holding(()))
     second = plan(
         _statement(tmp_path, "two.ofx", _IBAN_TWO),
-        TransactionCatalogue.model_validate({"transactions": {tx.transaction_id: tx for tx in first.imported}}),
+        stored_import_keys_holding(first.imported),
     )
     unbound_again = plan(
         _statement(tmp_path, "one-again.ofx", _IBAN_ONE),
-        TransactionCatalogue.model_validate({"transactions": {tx.transaction_id: tx for tx in first.imported}}),
+        stored_import_keys_holding(first.imported),
     )
 
     assert [tx.own_account_id for tx in first.imported] == ["acc-01", "acc-01"]

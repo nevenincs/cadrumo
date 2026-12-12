@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Event, Thread
 from typing import cast
@@ -32,6 +32,7 @@ from cadrumo_client.contracts.contracts import ByteChannel, Peer, RefusalCode, R
 from cadrumo_client.contracts.login import LoginEvidence
 from cadrumo_client.contracts.operation_access import OperationContract
 from cadrumo_client.contracts.profile_access import AccessRefusal, Request
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.view_stream import (
     KeyAction,
@@ -1061,6 +1062,7 @@ def test_operation_and_view_doors_preserve_admission_refusal_order(tmp_path: Pat
         profile_id=profile_id,
         frontend=OperationFrontendProjection.TUI,
         session_id=session_id,
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
     profiles._connections[context.connection_id] = connection
 
@@ -1105,7 +1107,12 @@ def test_operation_and_view_doors_preserve_admission_refusal_order(tmp_path: Pat
         # A non-desktop view refuses before missing-host lookup; ordinary operations do not require desktop.
         assert refusal(context, profile=profile_id, session=session_id, view=True) is AccessDenialCode.FRONTEND_DENIED
         assert refusal(context, profile=profile_id, session=session_id, view=False) is AutomationCustodyCode.UNAVAILABLE
+        # Naming the desktop raises nothing: only the class proved at admission opens the view.
         connection.frontend = OperationFrontendProjection.DESKTOP
+        assert refusal(context, profile=profile_id, session=session_id, view=True) is AccessDenialCode.FRONTEND_DENIED
+        with pytest.raises(AttributeError, match="set once"):
+            connection.peer_class = PeerClass.DESKTOP_APPLICATION
+        profiles._connections[context.connection_id] = replace(connection, peer_class=PeerClass.DESKTOP_APPLICATION)
         assert refusal(context, profile=profile_id, session=session_id, view=True) is AutomationCustodyCode.UNAVAILABLE
         stop.set()
         for view in (False, True):

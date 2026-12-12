@@ -327,3 +327,20 @@ def read(pattern: '"^\\d+$"', record: "Record"):
         )
     assert [str(warning.message) for warning in emitted if issubclass(warning.category, SyntaxWarning)] == []
     assert {pair for pair in uses if pair[1].startswith("Record.")} == {(records.name, "Record.used")}
+
+
+def test_a_lone_surrogate_constant_is_prose_and_does_not_stop_the_scan() -> None:
+    records = ShippedModule("pkg.records", Path("records.py"), False, ast.parse("class Record: pass"))
+    caller = ShippedModule(
+        "dev.consumer",
+        Path("consumer.py"),
+        False,
+        ast.parse(r"""
+from pkg.records import Record
+def read(marker: "\ud800", record: "Record"):
+    marker.prose_unknown()
+    record.used()
+"""),
+    )
+    uses = resolved_member_uses(caller, frozenset({records.name}), receivers=receiver_types({records.name: records}))
+    assert {pair for pair in uses if pair[1].startswith("Record.")} == {(records.name, "Record.used")}

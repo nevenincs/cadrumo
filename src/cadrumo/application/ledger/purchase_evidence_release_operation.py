@@ -31,6 +31,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -40,7 +41,7 @@ from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .models import ManualLedgerTransactionResult
 from .persistence_ports import LedgerPersistenceConflictError
@@ -214,8 +215,9 @@ class LedgerPurchaseEvidenceReleaseExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
-            catalogue = await asyncio.to_thread(ports.transaction_repository.load)
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id = await asyncio.to_thread(
+                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository
+            )
         except (TransactionIdPrefixError, TransactionNotFoundError):
             await context.events.effect(OperationEffect.NONE)
             return await _publish_refusal(
@@ -352,6 +354,7 @@ def build_ledger_purchase_evidence_release_definition(
 ) -> OperationDefinition:
     """Declare the receipt-backed release of one movement's linked purchase evidence."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_PURCHASE_EVIDENCE_RELEASE_OPERATION_DEFINITION_ID,
         request_type=LedgerPurchaseEvidenceReleaseRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

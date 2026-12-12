@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ from cadrumo.application.user_profile.profile_pointer import active_profile_poin
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection, profile_operation_subject
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
@@ -33,9 +35,10 @@ from cadrumo_client.contracts.access_vocabulary import AuthorityState
 from cadrumo_client.contracts.sign_in import SignInPresence
 from cadrumo_client.transport import credentials
 from cadrumo_client.transport.frontend_client import FrontendClient
-from cadrumo_mcp.mcp.protocol_contract import MCP_TOOL_CATALOGUE, sign_in_remedy
+from cadrumo_mcp.mcp.protocol_contract import MCP_TOOL_CATALOGUE, sign_in_remedy_notice
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.runtime_admission import McpAdmission
+from cadrumo_mcp.mcp.served_words import notice
 from cadrumo_mcp.mcp.server import build_server
 from cadrumo_mcp.mcp.tests.session import connected_server_and_client_session
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import StoredSignInRuntime, stored_sign_in_runtime
@@ -49,6 +52,13 @@ pytestmark = [
     pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows worker and protected pipes"),
     pytest.mark.usefixtures("authority_operation"),
 ]
+
+
+def _sign_in_remedy(code: str, facts: Mapping[str, Any] | None = None) -> str | None:
+    """The remedy a connection nothing admits words for ``code``, in the settings default a fresh session serves."""
+    which = sign_in_remedy_notice(code, facts)
+    return None if which is None else notice(which, output_language())
+
 
 _CLI = OperationFrontendProjection.CLI
 _MCP = OperationFrontendProjection.EXTERNAL_CLIENT
@@ -91,7 +101,7 @@ def _no_session(runtime: StoredSignInRuntime, denial: str, **facts: object) -> d
         "surface": "full",
         "denial": denial,
         **facts,
-        "remedy": sign_in_remedy(denial),
+        "remedy": _sign_in_remedy(denial),
     }
 
 
@@ -124,7 +134,7 @@ async def test_with_nobody_signed_in_the_adapter_serves_its_tools_and_refuses_th
             "outcome": "refused",
             "code": "authentication_required",
             **_ABSENT,
-            "remedy": sign_in_remedy("authentication_required"),
+            "remedy": _sign_in_remedy("authentication_required"),
         }
         # No sign-in is stored, so there was no proof to present and the runtime admitted nobody.
         assert _logins(runtime) == []
@@ -186,7 +196,7 @@ async def test_the_adapter_renews_its_reviewed_child_and_loses_it_when_the_perso
             assert await adapter.call(*_PROFILE_CALL) == {
                 "outcome": "refused",
                 "code": "authentication_required",
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             assert adapter.client is None and adapter.admission is None
             assert _logins(runtime) == _PERSON_RESUME
@@ -251,7 +261,7 @@ async def test_after_the_person_signs_out_the_adapter_is_refused_until_a_new_sig
                 "outcome": "refused",
                 "code": "authentication_required",
                 **_ABSENT,
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             assert await adapter.call(*_PROFILE_CALL) == absent
             assert await adapter.call("execute", _read_status_submission(runtime)) == absent
@@ -294,14 +304,14 @@ async def test_when_the_runtime_passes_the_idle_deadline_it_ends_the_adapter_ses
             assert await adapter.call(*_PROFILE_CALL) == {
                 "outcome": "refused",
                 "code": "authentication_required",
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             assert adapter.client is None and adapter.admission is None and runtime.leases() == ()
             # Each later call asks once more and is refused again: nothing the person left behind revives the session.
             assert await adapter.call("execute", _read_status_submission(runtime)) == {
                 "outcome": "refused",
                 "code": "authentication_required",
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             assert _mcp_logins(runtime) == 0
         finally:
@@ -328,7 +338,7 @@ async def test_an_expired_receipt_cannot_admit_an_external_client_without_a_new_
             assert await adapter.call(*_PROFILE_CALL) == {
                 "outcome": "refused",
                 "code": "authentication_required",
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             # External attendance never reads or retires the human receipt.
             assert runtime.stored_sign_in() == stored
@@ -336,7 +346,7 @@ async def test_an_expired_receipt_cannot_admit_an_external_client_without_a_new_
                 "outcome": "refused",
                 "code": "authentication_required",
                 **_ABSENT,
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             assert _mcp_logins(runtime) == 0
             assert runtime.leases() == ()
@@ -411,13 +421,13 @@ async def test_a_fenced_receipt_is_not_presented_by_the_external_client_and_noth
             assert await adapter.call("execute", _read_status_submission(runtime)) == {
                 "outcome": "refused",
                 "code": "authentication_required",
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             absent = {
                 "outcome": "refused",
                 "code": "authentication_required",
                 **_ABSENT,
-                "remedy": sign_in_remedy("authentication_required"),
+                "remedy": _sign_in_remedy("authentication_required"),
             }
             assert await adapter.call(*_PROFILE_CALL) == absent
             assert await adapter.call("status", {}) == _no_session(runtime, "authentication_required", **_ABSENT)
@@ -456,7 +466,7 @@ async def test_with_no_profile_selected_only_the_tool_list_and_status_answer_and
         assert support.structured_content == {
             "outcome": "refused",
             "code": "authentication_required",
-            "remedy": sign_in_remedy("authentication_required"),
+            "remedy": _sign_in_remedy("authentication_required"),
         }
         assert status.is_error is False
         assert status.structured_content == {
@@ -466,12 +476,12 @@ async def test_with_no_profile_selected_only_the_tool_list_and_status_answer_and
             "session": "none",
             "surface": "full",
             "denial": "authentication_required",
-            "remedy": sign_in_remedy("authentication_required"),
+            "remedy": _sign_in_remedy("authentication_required"),
         }
         assert private.structured_content == {
             "outcome": "refused",
             "code": "authentication_required",
-            "remedy": sign_in_remedy("authentication_required"),
+            "remedy": _sign_in_remedy("authentication_required"),
         }
         # A receipt is stored, but external attendance cannot use it or select a profile.
         assert runtime.stored_sign_in() is not None

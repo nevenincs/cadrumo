@@ -17,11 +17,12 @@ from ......application.user_profile.access_contracts import ProfileAccessBinding
 from ......application.user_profile.login_session import authenticate_profile_candidate
 from ......core.config import Settings
 from ......core.profile_publication import ProfilePublicationKind
-from ..capsule import load_committed_profile_password_material, publish_profile_custody_capsule
+from ..capsule import load_committed_profile_password_material
 from ..errors import ProfileCustodyRecordError
 from ..records import ProfileCustodyEnvelope, ProfileCustodyKdfParameters, ProfileCustodyWrappedDek
 from ..sentinel import create_profile_custody_sentinel
 from ..sign_in_generation import SignInGenerationCustody
+from .committed_capsule import publish_committed_profile_custody_capsule
 
 if TYPE_CHECKING:
     from ......domain.calculations.registry.authority_artifact import ProfileDecodeContext
@@ -125,7 +126,7 @@ def publish_sign_in_custody(root: Path, profile_id: UUID, *, custody_generation:
             tag_b64=base64.b64encode(seed[:16]).decode("ascii"),
         ),
     )
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=profile_id,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cadrumo.application.user_profile.access_contracts import AccessSession, LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import AccessSession, LoginEligibility
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.session_policy import session_requires_grant
 
@@ -12,16 +12,12 @@ from .session_authority_contracts import SessionAuthorityFacts
 def observable_login_ids(facts: SessionAuthorityFacts, os_owner_id: str) -> set[str]:
     """Keep live and uncertain owner logins distinct from positively absent ones."""
     live_logins = {
-        login.login_id
-        for login in facts.context.login_contexts
-        if login.active and login.unlocked and login.os_owner_id == os_owner_id
+        login.login_id for login in facts.context.login_contexts if login.active and login.os_owner_id == os_owner_id
     }
     uncertain_logins = {
         login.login_id
         for login in facts.context.login_contexts
-        if login.os_owner_id == os_owner_id
-        and login.lock_state is OsLockState.UNKNOWN
-        and login.unattended is LoginEligibility.UNKNOWN
+        if login.os_owner_id == os_owner_id and login.unattended is LoginEligibility.UNKNOWN
     }
     return live_logins | uncertain_logins
 
@@ -47,8 +43,6 @@ def _originating_login_reason(session: AccessSession, facts: SessionAuthorityFac
     active = next((login for login in matching if login.active), None)
     if active is None:
         return "originating_login_inactive"
-    if active.lock_state is OsLockState.UNKNOWN:
-        return "originating_lock_unknown"
     return "ancestor_or_other_observation_unavailable"
 
 
@@ -57,7 +51,7 @@ def uncertain_login_denial(session: AccessSession, facts: SessionAuthorityFacts,
     return decision.code is AccessDenialCode.OS_SESSION_UNAVAILABLE and any(
         login.login_id == session.originating_login_id
         and login.os_owner_id == session.binding.os_owner_id
-        and login.lock_state is OsLockState.UNKNOWN
+        and not login.active
         and login.unattended is LoginEligibility.UNKNOWN
         for login in facts.context.login_contexts
     )

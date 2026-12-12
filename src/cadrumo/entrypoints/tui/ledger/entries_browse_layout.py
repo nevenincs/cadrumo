@@ -267,26 +267,35 @@ def order_options() -> list[tuple[str, str]]:
 
 
 def show_browse_window(
-    window: Static, previous: Button, following: Button, page: LedgerListProjection | None, busy: bool
+    window: Static,
+    previous: Button,
+    following: Button,
+    page: LedgerListProjection | None,
+    busy: bool,
+    *,
+    rows_before: int,
 ) -> None:
-    """Show the loaded page range and whether adjacent pages can be read."""
+    """Show the loaded page range and whether adjacent pages can be read.
+
+    ``rows_before`` is how many rows the pages before this one held.
+    """
     if page is None:
         window.update("")
         previous.disabled = following.disabled = True
         return
-    if not page.rows:
+    if not page.items:
         window.update(tr("tui.ledger.entry_tools.browse.window_empty", total=page.total))
     else:
         window.update(
             tr(
                 "tui.ledger.entry_tools.browse.window",
-                first=page.offset + 1,
-                last=page.offset + len(page.rows),
+                first=rows_before + 1,
+                last=rows_before + len(page.items),
                 total=page.total,
             )
         )
-    previous.disabled = busy or page.offset == 0
-    following.disabled = busy or page.offset + len(page.rows) >= page.total
+    previous.disabled = busy or rows_before == 0
+    following.disabled = busy or page.next_cursor is None
 
 
 _ACTION_BUTTONS: Final[tuple[str, ...]] = (
@@ -302,12 +311,18 @@ _ACTION_BUTTONS: Final[tuple[str, ...]] = (
 
 
 def set_browse_controls(
-    button: Callable[[str], Button], *, busy: bool, chosen: bool, marked_count: int, page: LedgerListProjection | None
+    button: Callable[[str], Button],
+    *,
+    busy: bool,
+    chosen: bool,
+    marked_count: int,
+    page: LedgerListProjection | None,
+    rows_before: int,
 ) -> None:
     """Hold navigation and action controls while the selected page is busy."""
     for button_id in _ACTION_BUTTONS:
         button(f"#{button_id}").disabled = busy or not chosen
     button("#entries-browse-merge").disabled = busy or marked_count < 2
     button("#entries-browse-apply").disabled = busy
-    button("#entries-browse-previous").disabled = busy or page is None or page.offset == 0
-    button("#entries-browse-next").disabled = busy or page is None or page.offset + len(page.rows) >= page.total
+    button("#entries-browse-previous").disabled = busy or page is None or rows_before == 0
+    button("#entries-browse-next").disabled = busy or page is None or page.next_cursor is None

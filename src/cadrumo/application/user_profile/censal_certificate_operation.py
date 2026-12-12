@@ -46,6 +46,7 @@ from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDAT
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1, OperationReconciliationPolicy
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -308,6 +309,7 @@ def project_censal_certificate_result(
 def build_censal_certificate_operation_definition(parse_certificate: CensalCertificateParser) -> OperationDefinition:
     """Declare the secure-input, exact-profile certificate preview and enrollment."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=CENSAL_CERTIFICATE_OPERATION_DEFINITION_ID,
         request_type=CensalCertificateOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

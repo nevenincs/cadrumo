@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from ...adapters.persistence.profile.buckets import build_bucket_event_history_repository
+from ...adapters.persistence.profile.tests.event_history_adoption import adopt_event_history
 from ...application.bucket_event_projection import BucketEventDetail, BucketEventProjection
 from ...application.user_profile.history_contracts import (
     ProfileHistoryProjection,
@@ -108,6 +109,8 @@ def _prepare_history(context: ConformanceFamilyContext) -> ConformancePreparatio
             catalogue = append_bucket_event(catalogue, event)
         return catalogue
 
+    # The profile is opened as a worker opens it, so the seed is one recorded write.
+    adopt_event_history(str(profile_id))
     build_bucket_event_history_repository(bucket_id=str(profile_id)).append_guarded(seed)
     request = ProfileHistoryRequest(
         profile_id=profile_id, event_types=_TYPES, since=_SINCE, until=_UNTIL, object_id=_OBJECT
@@ -121,9 +124,8 @@ def _prepare_history(context: ConformanceFamilyContext) -> ConformancePreparatio
             since=_SINCE,
             until=_UNTIL,
             object_id=_OBJECT,
-            event_count=2,
-            # Chronological order (domain/buckets/event.py bucket_event_order_key).
-            events=(_expected_event(cleared), _expected_event(updated)),
+            # Newest recorded first: one write records its events in occurrence order.
+            items=(_expected_event(updated), _expected_event(cleared)),
         ),
     )
 
@@ -161,6 +163,8 @@ def _prepare_timeline(context: ConformanceFamilyContext) -> ConformancePreparati
             catalogue = append_bucket_event(catalogue, event)
         return catalogue
 
+    # The profile is opened as a worker opens it, so the seed is one recorded write.
+    adopt_event_history(str(profile_id))
     build_bucket_event_history_repository(bucket_id=str(profile_id)).append_guarded(seed)
 
     def verify(outcome: ConformanceOutcome) -> None:
@@ -179,8 +183,7 @@ def _prepare_timeline(context: ConformanceFamilyContext) -> ConformancePreparati
             since=_SINCE,
             until=_UNTIL,
             object_id=_OBJECT,
-            event_count=2,
-            events=(_expected_timeline_event(first), _expected_timeline_event(second)),
+            items=(_expected_timeline_event(second), _expected_timeline_event(first)),
         ),
         verify=verify,
     )

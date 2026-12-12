@@ -88,15 +88,6 @@ orphan the file member nested inside it.
 
 _ROOT_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
     _location(
-        StorageCategory.GNOME_EXTENSIONS,
-        "integrations/gnome/extensions",
-        consumer_module="cadrumo_runtime/adapters/linux_gnome_lock.py",
-        materialised=True,
-        lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
-        grouping=StorageGrouping.STATE,
-        fingerprint_participation=FingerprintParticipation.EXCLUDED,
-    ),
-    _location(
         StorageCategory.TEMPORARY_FILES,
         TEMPORARY_FILES_SUBPATH,
         consumer_module="adapters/persistence/storage/custody/kdf_worker_supervision.py",
@@ -544,14 +535,14 @@ _ROOT_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
     _location(
         StorageCategory.PROFILE_CUSTODY_TRANSACTION_JOURNAL,
         "profile-custody-transactions",
-        consumer_module="application/user_profile/custody_repository.py",
+        consumer_module="application/user_profile/custody_transaction_paths.py",
         lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
         grouping=StorageGrouping.STATE,
     ),
     _location(
         StorageCategory.PROFILE_CUSTODY_RECEIPT,
         "profile-custody-receipts",
-        consumer_module="application/user_profile/custody_repository.py",
+        consumer_module="application/user_profile/custody_transaction_paths.py",
         lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
         grouping=StorageGrouping.STATE,
     ),
@@ -606,6 +597,18 @@ _ROOT_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
             (StorageCategory.RUNTIME_INSTALLATION_RECORD, ".runtime/installation.json", StorageNodeKind.FILE),
             (StorageCategory.RUNTIME_INSTALLATION_LOCK, ".runtime/installation.lock", StorageNodeKind.FILE),
         )
+    ),
+    # The record's lock is the generic sidecar its writer's exclusive_file_lock
+    # derives beside it, inside the declared coordination directory.
+    _location(
+        StorageCategory.RUNTIME_DOOR_SWITCH,
+        ".runtime/door-switch.json",
+        consumer_module="cadrumo_runtime/application/door_switch.py",
+        node_kind=StorageNodeKind.FILE,
+        runtime_owned=True,
+        lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
+        grouping=StorageGrouping.STATE,
+        fingerprint_participation=FingerprintParticipation.EXCLUDED,
     ),
     _location(
         StorageCategory.RUNTIME_FIXED_CLOCK_MARKER,
@@ -736,6 +739,14 @@ _BUCKET_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
         "profile.commit.v1.json",
         consumer_module="adapters/persistence/storage/custody/paths.py",
         node_kind=StorageNodeKind.FILE,
+        scope=StorageScope.BUCKET_RELATIVE,
+        lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
+        grouping=StorageGrouping.STATE,
+    ),
+    _location(
+        StorageCategory.PROFILE_API_KEYS,
+        "api-keys.v2",
+        consumer_module="adapters/persistence/storage/custody/paths.py",
         scope=StorageScope.BUCKET_RELATIVE,
         lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
         grouping=StorageGrouping.STATE,

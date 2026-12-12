@@ -18,6 +18,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 
 from ...core.operations import OperationFrontendProjection
 from ..operations.access_resolution import ResolvedOperationAccess
@@ -28,7 +29,6 @@ from ..user_profile.access_contracts import (
     ApiKeyRecord,
     AutomationGrant,
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
     ProfileAccessState,
@@ -96,11 +96,13 @@ def build_access_authority(
     allow_os_lock: bool = False,
     login_id: str = "synthetic-login",
     client_id: UUID | None = None,
+    peer_class: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> AccessAuthority:
     """Build an active authority; scopes default to ``grant_scope``.
 
     ``human`` makes the session a human login session instead of an API-key session;
     the grant and key are still built so a caller can evaluate the other kind.
+    ``peer_class`` stands for the class the runtime would have proved for the connection.
     """
     client = client_id if client_id is not None else uuid4()
     grant = AutomationGrant(
@@ -170,12 +172,12 @@ def build_access_authority(
                     login_id=login_id,
                     os_owner_id=binding.os_owner_id,
                     active=True,
-                    lock_state=OsLockState.UNLOCKED,
                     unattended=LoginEligibility.ELIGIBLE,
                     credential_facilities=Availability.AVAILABLE,
                 ),
             ),
             private_work_available=True,
+            peer_class=peer_class,
         ),
         human=human,
     )
@@ -191,6 +193,7 @@ def scoped_policy_decision(
     all_periods: bool = True,
     operations: frozenset[str] | None = None,
     human: bool = False,
+    peer_class: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> AccessDecision:
     """Evaluate ``resolved`` for a session whose scope is exactly the request's operation and action."""
     scope = AccessScope(
@@ -206,6 +209,7 @@ def scoped_policy_decision(
         now=now,
         grant_scope=scope,
         human=human,
+        peer_class=peer_class,
     )
     return authority.evaluate(registry=registry, request=resolved.request, policy=resolved.policy)
 

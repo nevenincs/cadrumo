@@ -42,6 +42,7 @@ from ..operations.capabilities import (
 )
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
 )
@@ -157,6 +158,9 @@ def build_apoderado_operation_definitions(factory: ApoderadoOperationPortsFactor
         }
         definitions.append(
             build_single_phase_definition(
+                person_act=OperationPersonAct.PERSONS
+                if operation_id == APODERADO_CONFIGURE_OPERATION_DEFINITION_ID
+                else OperationPersonAct.NONE,
                 definition_id=operation_id,
                 request_type=request_type,
                 subject_reference=OperationSubjectReferenceV1.profile(),

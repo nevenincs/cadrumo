@@ -24,6 +24,8 @@ import pytest
 from PIL import Image
 from pydantic import BaseModel
 
+from cadrumo.application.ledger.evidence_ports import RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol
+
 from ...adapters.inbound.einvoice.application_translation import translate_parsed_einvoice
 from ...adapters.inbound.einvoice.parsers import parse_einvoice_document
 from ...adapters.inbound.pdf.page_image import PageImageRenderer
@@ -270,8 +272,13 @@ def test_a_record_whose_digest_its_stored_bytes_do_not_match_is_refused(
 ) -> None:
     record = _evidence(tmp_path, "factura.pdf", multi_page_text_pdf_bytes(("Factura",)))
     ports = build_ledger_evidence_ports(bucket_id=str(_PROFILE))
-    ports.evidence_repository.save(
-        bucket_id=str(_PROFILE), records=(record.model_copy(update={"source_sha256": "0" * 64}),)
+    evidence = ports.evidence_repository
+    assert isinstance(evidence, RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol)
+    evidence.commit_if_revision(
+        bucket_id=str(_PROFILE),
+        replaced=(record.model_copy(update={"source_sha256": "0" * 64}),),
+        expected_revision_id=evidence.mutation_revision(bucket_id=str(_PROFILE)),
+        extra_writes=(),
     )
 
     settled = _settle(

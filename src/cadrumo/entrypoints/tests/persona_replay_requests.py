@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Final
 
@@ -33,6 +33,30 @@ from .persona_operations import run_operation
 from .persona_world import PERSONA_ACTOR, PersonaMaterialisationError, PersonaWorld
 
 _STATEMENT_HEADER = "Fecha operación;Fecha valor;Concepto;Importe;Saldo;Moneda;Referencia"
+
+#: The ``--descendiente`` flag key each canonical descendant leaf is given by.
+DESCENDANT_FLAG_KEYS: Final[Mapping[str, str]] = {
+    "birth_date": "NACIMIENTO",
+    "relacion": "RELACION",
+    "inscripcion_registro_civil": "INSCRIPCION",
+    "acogimiento_resolucion": "ACOGIMIENTO",
+    "fallecimiento": "FALLECIMIENTO",
+    "discapacidad": "DISCAPACIDAD",
+    "convivencia": "CONVIVENCIA",
+    "dependencia_economica": "DEPENDENCIA",
+    "custodia_compartida": "CUSTODIA",
+    "rentas_anuales": "RENTAS",
+    "declaracion_propia": "DECLARACION_PROPIA",
+    "prorrata_minimo": "PRORRATA",
+    "meses_madre_trabajo": "MESES_TRABAJO",
+    "alta_posterior_nacimiento_mes": "ALTA_POSTERIOR_MES",
+    "segundo_ciclo_infantil_inicio_mes": "SEGUNDO_CICLO_INFANTIL_INICIO_MES",
+    "gastos_guarderia": "GASTOS_GUARDERIA",
+    "gastos_guarderia_mensuales": "GASTOS_GUARDERIA_MENSUAL",
+    "cotizaciones_ss_madre": "COTIZACIONES_SS_MADRE",
+    "nif": "NIF",
+    "apellidos_nombre": "APELLIDOS_NOMBRE",
+}
 
 
 def load_profile_record(world: PersonaWorld) -> UserProfileRecord:

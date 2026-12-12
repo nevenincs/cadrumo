@@ -135,13 +135,13 @@ def test_reconciliation_history_row_enforces_the_canonical_entry_contract() -> N
         pytest.fail(f"{label} was accepted by the transport row")
 
 
-def test_reconciliation_history_result_refuses_a_negative_count() -> None:
-    """``reconciliation_count`` is a cardinality, so a negative value is not representable."""
+def test_reconciliation_history_result_refuses_a_negative_total() -> None:
+    """``total`` is a cardinality, so a negative value is not representable."""
     with pytest.raises(ValidationError):
         ModeloReconciliationHistoryResult.model_validate(
             {
                 "bucket_id": "b" * 64,
-                "reconciliation_count": -1,
-                "reconciliations": [],
+                "total": -1,
+                "items": [],
             },
         )

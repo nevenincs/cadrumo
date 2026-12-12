@@ -63,6 +63,7 @@ from .validate_helpers import missing_refs
 from .validate_household_row_owners import validate_household_row_owners
 from .validate_inherited_family_pairing import inherited_family_pairing_failures
 from .validate_layout_authority_content import validate_layout_authority_content
+from .validate_negative_receipt_results import validate_negative_receipt_results
 from .validate_official_source_guidance_content import validate_suppression_notice_content
 from .validate_producer_inventory import validate_producer_inventory
 from .validate_record_design_epochs import (
@@ -460,6 +461,7 @@ class RegistryValidator:
             failures.extend(validate_registry_scope(modelo_tuple))
             failures.extend(validate_form_geometry(modelo_tuple))
             failures.extend(validate_household_row_owners(modelo_tuple))
+            failures.extend(validate_negative_receipt_results())
         finally:
             # Source-text extraction is the validation's dominant cold cost;
             # persisting it here is what lets the next process skip it.

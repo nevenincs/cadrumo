@@ -208,7 +208,8 @@ _EXPECTED_Q1_SALDO = Decimal("100.00")
 
 _READY_PROFILE_FACTS: tuple[UserProfileFact, ...] = persona_facts_beneath(
     (
-        UserProfileFact(path="identity.tax_id", value="00000000T"),
+        # The identity the official evidence below is authenticated as; verification reads it from this record.
+        UserProfileFact(path="identity.tax_id", value="X0001500M"),
         UserProfileFact(path="identity.name", value="Sofia"),
         UserProfileFact(path="identity.surnames", value="Operator"),
         UserProfileFact(path="activities.description", value="professional services"),

@@ -32,7 +32,6 @@ from cadrumo.application.user_profile.access_contracts import (
     ApiKeyRecord,
     AutomationGrant,
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
     ProfileAccessState,
@@ -58,6 +57,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     DisclosureCategory,
     DisclosurePermission,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 
 from ...tests.operator_probe_fakes import fake_operator_probe_ports
 from ...tests.operator_scope_fakes import build_inward_operator_scope_ports
@@ -286,12 +286,12 @@ def test_live_api_key_still_cannot_use_rotation_human_scope() -> None:
                 login_id="login-a",
                 os_owner_id=binding.os_owner_id,
                 active=True,
-                lock_state=OsLockState.UNLOCKED,
                 unattended=LoginEligibility.ELIGIBLE,
                 credential_facilities=Availability.AVAILABLE,
             ),
         ),
         private_work_available=True,
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
     assert evaluate_operation_access(
         request=resolved.request,

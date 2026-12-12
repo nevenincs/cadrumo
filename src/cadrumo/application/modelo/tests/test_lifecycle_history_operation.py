@@ -77,10 +77,8 @@ def test_selected_filing_period_and_full_history_scope(authority_operation: Pinn
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
-def test_public_history_roundtrips_and_rejects_missing_count() -> None:
-    projection = ModeloHistoryOperationProjection(
-        profile_id=_PROFILE, modelo="303", year=_YEAR, period="1T", count=0, events=()
-    )
+def test_public_history_roundtrips_and_rejects_a_page_without_its_items() -> None:
+    projection = ModeloHistoryOperationProjection(profile_id=_PROFILE, modelo="303", year=_YEAR, period="1T", items=())
     assert ModeloHistoryOperationProjection.model_validate_json(projection.model_dump_json()) == projection
     with pytest.raises(ValidationError):
-        ModeloHistoryOperationProjection(profile_id=_PROFILE, modelo="303", count=1, events=())
+        ModeloHistoryOperationProjection.model_validate({"profile_id": str(_PROFILE), "modelo": "303"})

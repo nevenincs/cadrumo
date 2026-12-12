@@ -23,6 +23,8 @@ def read_modelo_reconciliation_list(
     ctx: typer.Context,
     *,
     work_unit_id: str | None,
+    limit: int | None = None,
+    cursor: str | None = None,
 ) -> ModeloReconciliationListProjection:
     """Return one settled worker snapshot for the invocation's bound profile."""
     client = bound_profile_client(ctx)
@@ -33,6 +35,8 @@ def read_modelo_reconciliation_list(
     request = ModeloReconciliationListRequest(
         profile_id=client.profile_id,
         work_unit_id=scoped_work_unit_id,
+        cursor=cursor,
+        **({} if limit is None else {"limit": limit}),
     )
     subject_ref = profile_operation_subject(str(client.profile_id))
     completed = run_registered_operation(
@@ -48,7 +52,7 @@ def read_modelo_reconciliation_list(
     projection = completed.projection
     if _reconciliation_list_receipt_invalid(
         completed, projection, client.profile_id, scoped_work_unit_id
-    ) or _reconciliation_list_rows_invalid(projection, profile_id, scoped_work_unit_id):
+    ) or _reconciliation_list_rows_invalid(projection, profile_id, scoped_work_unit_id, request.limit):
         raise invalid_completion_error(completed)
     return projection
 
@@ -62,22 +66,24 @@ def _reconciliation_list_receipt_invalid(
     profile_uuid: UUID,
     scoped_work_unit_id: str | None,
 ) -> bool:
-    """Correlate the successful list receipt, exact selector, and complete result count."""
+    """Correlate the successful list receipt and exact selector."""
     return (
         completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.refusal_code is not None
         or completed.effect is not OperationEffect.NONE
         or (projection.profile_id != profile_uuid)
         or (projection.work_unit_id != scoped_work_unit_id)
-        or (projection.reconciliation_count != len(projection.reconciliations))
     )
 
 
 def _reconciliation_list_rows_invalid(
-    projection: ModeloReconciliationListProjection, profile_id: str, scoped_work_unit_id: str | None
+    projection: ModeloReconciliationListProjection, profile_id: str, scoped_work_unit_id: str | None, limit: int
 ) -> bool:
-    """Require every reconciliation row to belong to the requested profile and work unit."""
-    return any(row.bucket_id != profile_id for row in projection.reconciliations) or (
-        scoped_work_unit_id is not None
-        and any(row.work_unit_id != scoped_work_unit_id for row in projection.reconciliations)
+    """Require a page within its limit whose every row belongs to the requested profile and work unit."""
+    return (
+        len(projection.items) > limit
+        or any(row.bucket_id != profile_id for row in projection.items)
+        or (
+            scoped_work_unit_id is not None and any(row.work_unit_id != scoped_work_unit_id for row in projection.items)
+        )
     )

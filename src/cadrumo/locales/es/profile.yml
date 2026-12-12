@@ -1204,5 +1204,7 @@ profile:
       del modelo
     numeric_field_invalid: El campo numérico no es válido
     required_field_missing: Falta un campo obligatorio del perfil.
+    text_control_character: El texto contiene un carácter de control
+    text_lone_surrogate: El texto contiene un sustituto UTF-16 aislado
     text_too_long: Texto demasiado largo
     unknown_field: Campo desconocido

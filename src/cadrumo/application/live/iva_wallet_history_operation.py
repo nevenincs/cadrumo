@@ -26,6 +26,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -229,6 +230,7 @@ def build_iva_wallet_history_definition(
 ) -> OperationDefinition:
     """Declare a recorded local read with no provider or commit authority."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=IVA_WALLET_HISTORY_OPERATION_DEFINITION_ID,
         request_type=IvaWalletHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

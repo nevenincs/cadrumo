@@ -1073,6 +1073,16 @@ export type OutputLanguage = "es" | "en" | "ca" | "hu";
 export type OwnAccountRole = "charge" | "refund";
 
 /**
+ * Where the page starts: the next_cursor of the page before it.
+ */
+export type PageCursor = string;
+
+/**
+ * Rows to serve at most.
+ */
+export type PageLimit = number;
+
+/**
  * The semantic settlement choice for a positive result.
  *
  * `CUENTA_CORRIENTE` remains typed but capability-refused until its filing

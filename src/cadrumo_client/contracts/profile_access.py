@@ -53,6 +53,18 @@ from .model_runs import ModelRunCompleted, ModelRunCompleteRequest, ModelRunFetc
 from .operation_access import OperationReply, OperationRequest
 from .profile_selection import ActiveProfileReply, ActiveProfileRequest, LoginTargetReply, LoginTargetRequest
 from .service_access import (
+    ApplicationAttach,
+    ApplicationAttached,
+    DoorConnect,
+    DoorConnected,
+    DoorRegistered,
+    DoorRegistration,
+    DoorSwitchOff,
+    DoorSwitchState,
+    DoorTicketIssued,
+    DoorTicketRequest,
+    KeyVerification,
+    KeyVerified,
     ServiceAdmission,
     ServiceAdmissionPending,
     ServiceAdmissionStatusQuery,
@@ -184,7 +196,13 @@ class Request(
             | ModelRunFetchRequest
             | ModelRunCompleteRequest
             | ViewAttachRequest
-            | ViewConnect,
+            | ViewConnect
+            | ApplicationAttach
+            | DoorRegistration
+            | DoorConnect
+            | DoorTicketRequest
+            | DoorSwitchOff
+            | KeyVerification,
             Field(discriminator="action"),
         ]
     ]
@@ -383,6 +401,12 @@ class Reply(
             | ExtensionRecordReply
             | ModelRunFetched
             | ModelRunCompleted
+            | ApplicationAttached
+            | DoorRegistered
+            | DoorConnected
+            | DoorTicketIssued
+            | DoorSwitchState
+            | KeyVerified
             | AccessRefusal,
             Field(discriminator="kind"),
         ]

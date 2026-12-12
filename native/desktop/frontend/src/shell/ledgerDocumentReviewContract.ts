@@ -2,6 +2,7 @@
 // registered Python models; do not edit. Regenerate with
 // `node scripts/ledger-operation-contract.mjs`; `--check` fails when it is stale.
 import type {
+  EvidenceReferenceKind,
   LabelReadingFallbackProjectionV1,
   OperationEffect,
   OperationNextStepV1,
@@ -11,6 +12,8 @@ import type {
   IntracomOperationType,
   InvoiceKind,
   OutputLanguage,
+  PageCursor,
+  PageLimit,
   PublicDecimal,
 } from "./ledgerInvoiceContract";
 
@@ -344,9 +347,16 @@ export type EvidenceReviewNifIvaPrefixCountryProjection = {
 
 /**
  * One pending draft with its complete blocker/advisory summary.
+ *
+ * `reference_kind` says what `evidence_reference` names, and
+ * `source_file_name` is the file name of the document as its evidence record
+ * keeps it, or `None` when no record keeps one, so a list can name the
+ * document without reading the evidence records.
  */
 export type EvidenceReviewQueueRowProjection = {
   evidence_reference: string;
+  reference_kind: EvidenceReferenceKind;
+  source_file_name: string | null;
   extractor: string;
   drafted_at: string;
   blocking_count: number;
@@ -674,23 +684,37 @@ export type LedgerEvidenceExtractRequest = {
 };
 
 /**
- * Complete bounded queue result and the request's displayed filters.
+ * One page of the pending-review queue, newest draft first, and the request's
+ * displayed filters.
  *
- * `confirm_precondition` names the profile fact that stops every confirm, or
- * is `None` when the profile states what a confirm reads from it.
+ * A page reads a bounded number of drafts, so when most of them are already
+ * settled or filtered out it can hold fewer rows than asked for, even none,
+ * while `next_cursor` names where reading continues; the queue has no more
+ * rows only when `next_cursor` is `None`. `confirm_precondition` names the
+ * profile fact that stops every confirm, or is `None` when the profile states
+ * what a confirm reads from it.
  */
 export type LedgerEvidenceReviewListProjection = {
+  items: EvidenceReviewQueueRowProjection[];
+  next_cursor: PageCursor | null;
   profile_id: string;
   filters: string[];
-  rows: EvidenceReviewQueueRowProjection[];
   confirm_precondition: EvidenceConfirmPreconditionProjection | null;
 };
 
 /**
- * Private request for a typed, optionally narrowed pending-review queue.
+ * Private request for one page of a profile's pending-review queue, newest
+ * draft first, optionally narrowed.
+ *
+ * `evidence_reference` narrows the queue to the one document's draft, read by
+ * its key: the page then holds that draft while it still waits for review and
+ * matches the other narrowings, or nothing.
  */
 export type LedgerEvidenceReviewListRequest = {
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
   profile_id: string;
+  evidence_reference?: string | null;
   reason?: ConfirmationBlockReason | null;
   finding?: DraftDiscrepancyKind | null;
   advisory?: ReviewAdvisoryKind | null;

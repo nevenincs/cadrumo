@@ -320,9 +320,9 @@ def _import(profile: RegisteredCliProfile, book: Path, *, kind: str, country: st
 
 
 def _listed_rows(profile: RegisteredCliProfile, *, kind: str) -> tuple[Mapping[str, object], ...]:
-    listed = _invoke(profile, "app", "ledger", "invoice", "list", "--kind", kind)
+    listed = _invoke(profile, "app", "ledger", "invoice", "list", "--kind", kind, "--all")
     assert listed.exit_code == 0, listed.output
-    rows = cast(Sequence[Mapping[str, object]], unwrap_cli_result(listed)["rows"])
+    rows = cast(Sequence[Mapping[str, object]], unwrap_cli_result(listed)["items"])
     return tuple(rows)
 
 

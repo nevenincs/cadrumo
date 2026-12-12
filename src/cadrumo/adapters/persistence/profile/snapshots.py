@@ -242,25 +242,72 @@ class SecureSnapshotRepository[TPayload: BaseModel]:
                 raise SecureObjectUnreadableError(self._namespace_definition.namespace, item.row_id)
         return self._checked_snapshots(records), outdated
 
+    def page_snapshots(self, *, before_row_id: int | None, limit: int) -> tuple[tuple[int, TPayload], ...]:
+        """Return at most ``limit`` snapshots stored before ``before_row_id``, newest first, each with its row id.
+
+        Only the rows of the page are read and decrypted, so the cost does not
+        grow with the snapshots stored. Each row is checked as
+        :meth:`list_snapshots` checks it.
+        """
+        return tuple(
+            (row_id, self._checked_snapshot(record))
+            for row_id, record in self._objects.page_records(
+                self._namespace_definition.namespace,
+                before_row_id=before_row_id,
+                limit=limit,
+                expected_class=self._namespace_definition.sensitivity,
+                max_supported_version=self._namespace_definition.schema_version,
+            )
+        )
+
+    def page_routed_snapshots(
+        self, lookup_key: str, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, TPayload], ...]:
+        """Return at most ``limit`` snapshots ``lookup_key`` finds, newest route first, each with its route id.
+
+        Only the page's rows are read, so snapshots the lookup does not find
+        cost nothing. Each row is checked as :meth:`list_snapshots` checks it.
+        """
+        return tuple(
+            (route_id, self._checked_snapshot(record))
+            for route_id, record in self._objects.page_routed_records(
+                self._namespace_definition.namespace,
+                lookup_key,
+                before_route_id=before_route_id,
+                limit=limit,
+                expected_class=self._namespace_definition.sensitivity,
+                max_supported_version=self._namespace_definition.schema_version,
+            )
+        )
+
+    def routed_snapshot_count(self, lookup_key: str) -> int | None:
+        """Return how many snapshots ``lookup_key`` finds, from a maintained count, or ``None`` while none is kept."""
+        return self._objects.routed_row_count(self._namespace_definition.namespace, lookup_key)
+
+    def snapshot_count(self) -> int | None:
+        """Return how many snapshots are stored, from the store's maintained count, or ``None`` while it keeps none."""
+        return self._objects.namespace_row_count(self._namespace_definition.namespace)
+
     def _checked_snapshots(self, records: Iterable[SecureObjectRecord]) -> tuple[TPayload, ...]:
-        snapshots: list[TPayload] = []
-        for record in records:
-            snapshot = self._snapshot_from_record(record)
-            snapshot_bucket = self._bucket_id_of(snapshot)
-            if snapshot_bucket != self._bucket_id:
-                raise self._input_error_cls(
-                    f"{self._domain_label} snapshot bucket_id={snapshot_bucket!r} "
-                    f"does not match repository bucket {self._bucket_id!r}",
-                    translated_message="application.live.snapshot_base.errors.snapshot_bucket_mismatch",
-                    context={
-                        "domain_label": self._domain_label,
-                        "snapshot_bucket": snapshot_bucket,
-                        "repository_bucket": self._bucket_id,
-                    },
-                )
-            self._assert_addressed_by_its_own_key(record, snapshot)
-            snapshots.append(snapshot)
+        snapshots = [self._checked_snapshot(record) for record in records]
         return tuple(sorted(snapshots, key=lambda item: self._snapshot_id_of(item)))
+
+    def _checked_snapshot(self, record: SecureObjectRecord) -> TPayload:
+        snapshot = self._snapshot_from_record(record)
+        snapshot_bucket = self._bucket_id_of(snapshot)
+        if snapshot_bucket != self._bucket_id:
+            raise self._input_error_cls(
+                f"{self._domain_label} snapshot bucket_id={snapshot_bucket!r} "
+                f"does not match repository bucket {self._bucket_id!r}",
+                translated_message="application.live.snapshot_base.errors.snapshot_bucket_mismatch",
+                context={
+                    "domain_label": self._domain_label,
+                    "snapshot_bucket": snapshot_bucket,
+                    "repository_bucket": self._bucket_id,
+                },
+            )
+        self._assert_addressed_by_its_own_key(record, snapshot)
+        return snapshot
 
     def _assert_addressed_by_its_own_key(self, record: SecureObjectRecord, snapshot: TPayload) -> None:
         """Refuse a snapshot stored under a different snapshot's key.

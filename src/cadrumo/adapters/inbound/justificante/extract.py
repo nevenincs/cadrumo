@@ -37,6 +37,7 @@ from ....core.period import Period, PeriodError
 from ....core.text_fold import fold_diacritics
 from ....core.time.clock import now
 from ....core.url_validation import ANY_HTTP_URL_ADAPTER
+from ....domain.calculations.registry.result_casillas import negative_receipt_result_casilla_id
 from ....domain.justificante.errors import (
     JustificanteCsvNotFoundError,
     JustificanteParseError,
@@ -194,10 +195,6 @@ _TOTAL_INGRESAR_RE = re.compile(
 )
 _TOTAL_DEVOLVER_RE = re.compile(
     r"Total\s+a\s+devolver\s*[:\-]?\s*([0-9][0-9\.,]*)",
-    re.IGNORECASE,
-)
-_M130_RESULT_RE = re.compile(
-    r"Resultado\s+de\s+la\s+autoliquidacion[^\n]{0,100}?(?:\[19\]|\b19\b)[ \t]+(-?[0-9][0-9\.,]*)",
     re.IGNORECASE,
 )
 # Modelo 100 annual receipts label the paid amount as
@@ -556,20 +553,38 @@ def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, De
     total_ingresar: Decimal | None = parse_decimal(ingresar_match.group(1)) if ingresar_match else None
     devolver_match = _TOTAL_DEVOLVER_RE.search(normalised)
     total_devolver: Decimal | None = parse_decimal(devolver_match.group(1)) if devolver_match else None
-    # A negative M130 receipt may print no payment block. Its second page
-    # still states box 19: require the actual printed zero as well as the
-    # negative disposition rather than treating a missing amount as zero.
+    # A negative receipt may print no payment block. Where the registry ties the
+    # modelo's negative return to a zero in one result box, the result section
+    # states that box: require the actual printed zero as well as the negative
+    # disposition rather than treating a missing amount as zero.
     if (
-        modelo == "130"
-        and total_ingresar is None
+        total_ingresar is None
         and total_devolver is None
         and re.search(r"\bNEGATIVA\b", normalised, re.IGNORECASE)
-        and (result := _M130_RESULT_RE.search(normalised)) is not None
+        and (result_re := _printed_result_re(modelo)) is not None
+        and (result := result_re.search(normalised)) is not None
     ):
         printed_result = parse_decimal(result.group(1), field="total_a_ingresar")
         if printed_result == 0:
             total_ingresar = printed_result
     return total_ingresar, total_devolver
+
+
+def _printed_result_re(modelo: str) -> re.Pattern[str] | None:
+    """Match the printed "Resultado de la autoliquidación" line of the modelo's negative-return box.
+
+    The registry declares the one result box a negative return of the modelo
+    states as zero; a modelo it declares none for has no printed result this
+    reading can trust.
+    """
+    box = negative_receipt_result_casilla_id(modelo)
+    if box is None:
+        return None
+    return re.compile(
+        rf"Resultado\s+de\s+la\s+autoliquidacion[^\n]{{0,100}}?(?:\[{re.escape(box)}\]|\b{re.escape(box)}\b)"
+        rf"[ \t]+(-?[0-9][0-9\.,]*)",
+        re.IGNORECASE,
+    )
 
 
 def _extract_verification_url(text: str) -> AnyHttpUrl:

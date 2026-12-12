@@ -1,4 +1,4 @@
-"""Windows session changes pushed to the runtime: logon, logoff, lock, unlock, connect and disconnect."""
+"""Windows session changes pushed to the runtime: logon, logoff, connect and disconnect, never a screen lock."""
 
 from __future__ import annotations
 
@@ -13,6 +13,9 @@ from cadrumo.core.logging import get_logger
 _LOGGER = get_logger(__name__)
 
 _WM_WTSSESSION_CHANGE = 0x02B1
+# A screen lock has no bearing on access, so its two reasons wake nothing.
+_WTS_SESSION_LOCK = 0x7
+_WTS_SESSION_UNLOCK = 0x8
 _REGISTRATION_SECONDS = 5.0
 
 
@@ -97,7 +100,8 @@ class WindowsSessionNotifications:
         import win32gui
 
         if message == _WM_WTSSESSION_CHANGE:
-            self._changed()
+            if change not in (_WTS_SESSION_LOCK, _WTS_SESSION_UNLOCK):
+                self._changed()
             return 0
         return int(win32gui.CallWindowProc(self._previous, window, message, change, session))
 

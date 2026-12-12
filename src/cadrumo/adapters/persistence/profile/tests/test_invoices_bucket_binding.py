@@ -73,15 +73,19 @@ def test_saving_a_foreign_bucket_invoice_is_refused() -> None:
 
 
 def test_the_co_commit_write_path_is_refused_too() -> None:
-    """``to_secure_object_write`` is a write, so it carries the same guard.
+    """The row writes composed for another batch are writes, so they carry the same guard.
 
     Checking only ``save`` would leave the transaction/event co-commit route as
     the remaining way a foreign row enters the store.
     """
     repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_A)
+    opened = _invoice("INV-FOREIGN", bucket_id=_BUCKET_A)
+    foreign = opened.model_copy(update={"bucket_id": _BUCKET_B})
 
     with pytest.raises(InvoicePersistenceError):
-        repo.to_secure_object_write(_catalogue(_invoice("INV-FOREIGN", bucket_id=_BUCKET_B)))
+        repo.guarded_row_writes((opened,), (foreign,))
+    with pytest.raises(InvoicePersistenceError):
+        repo.insert_with_secure_object_writes((foreign,), ())
 
 
 def test_loading_a_foreign_bucket_invoice_is_refused() -> None:
@@ -118,7 +122,7 @@ def test_loading_a_foreign_bucket_invoice_is_refused() -> None:
     )
 
     with pytest.raises(InvoicePersistenceError):
-        InvoiceCatalogueRepository(bucket_id=_BUCKET_A).load()
+        InvoiceCatalogueRepository(bucket_id=_BUCKET_A).adopt_stored_layout()
 
 
 def test_an_unattributed_invoice_still_round_trips() -> None:

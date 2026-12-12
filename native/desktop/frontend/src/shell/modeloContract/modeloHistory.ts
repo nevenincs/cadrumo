@@ -13,25 +13,34 @@ import type {
   BucketEventProjection,
   BucketEventType,
   ContentDigest,
+  PageCursor,
+  PageLimit,
 } from "./modelo";
 
 /**
- * Carry every canonical event field, including ordered payload details.
+ * One page of the modelo's events, newest recorded first, with every canonical
+ * field and payload detail.
  */
 export type ModeloHistoryOperationProjection = {
+  items: BucketEventProjection[];
+  next_cursor: PageCursor | null;
   result_version: 1;
   profile_id: string;
   modelo: string;
   year: number | null;
   period: string | null;
-  count: number;
-  events: BucketEventProjection[];
 };
 
 /**
- * Address one modelo in a bound profile, optionally refining its history.
+ * Address one modelo in a bound profile, optionally refining its history, and
+ * the page asked for.
+ *
+ * `cursor` is the `next_cursor` of the page before; it continues only a read
+ * of the same modelo, year and period.
  */
 export type ModeloHistoryOperationRequest = {
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
   profile_id: string;
   modelo: string;
   year?: number | null;
@@ -39,23 +48,30 @@ export type ModeloHistoryOperationRequest = {
 };
 
 /**
- * Closed automation result preserving full event count and canonical order.
+ * One page of the Modelo timeline, newest recorded first, as a closed
+ * automation result.
  */
 export type ModeloHistoryTimelineProjection = {
+  items: ModeloTimelineEvent[];
+  next_cursor: PageCursor | null;
   result_version: 1;
   authority_generation: ContentDigest;
   profile_id: string;
   modelo: string;
   year: number | null;
   period: string | null;
-  count: number;
-  events: ModeloTimelineEvent[];
 };
 
 /**
- * Select one profile's Modelo timeline with optional canonical filters.
+ * Select one profile's Modelo timeline with optional canonical filters, and
+ * the page asked for.
+ *
+ * `cursor` is the `next_cursor` of the page before; it continues only a read
+ * of the same modelo, year and period.
  */
 export type ModeloHistoryTimelineRequest = {
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
   profile_id: string;
   modelo: string;
   year?: number | null;

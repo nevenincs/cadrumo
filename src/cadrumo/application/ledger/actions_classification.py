@@ -37,22 +37,21 @@ from ...core.pattern_search import PatternSearchOverrunError, PatternSearchUnrea
 from ...domain.buckets.event import BucketEvent
 from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.enums import BusinessClassification, is_classified
-from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.errors import TransactionIdPrefixError, TransactionValidationError
 from ...domain.transactions.models import Transaction
 from .action_ports import LedgerActionPorts
 from .actions_common import (
     blockers_by_source_transaction_id,
     normalise_timestamp,
     replace_transaction,
+    replace_transactions_and_events,
     require_transaction,
     resolve_bucket_event_repository,
-    resolve_revision_guarded_transaction_repository,
     resolve_transaction_repository,
-    save_transaction_catalogue_and_events,
     transaction_modelo_source_ids,
 )
 from .classify_patch import build_bulk_row_classification_patch
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id, resolve_transaction_id
 from .manual_update import command_from_patch, prepare_manual_transaction_update, update_manual_transaction_fields
 from .models import (
     BULK_CLASSIFY_ALLOWED_COLUMNS,
@@ -247,15 +246,29 @@ def _apply_one_bulk_classify_row(
     now: datetime,
     blockers_by_txid: dict[str, tuple[LedgerRemovalBlocker, ...]],
     ports: LedgerActionPorts,
+    stored_id: str | TransactionIdPrefixError,
 ) -> _BulkRowOutcome:
     """Validate and apply one parsed row against the working catalogue.
+
+    ``stored_id`` is the stored transaction the row's handle names, or why it
+    names none. A handle naming no stored row may still name a row an earlier
+    row of this batch produced, which only the working catalogue holds.
 
     Returns the row outcome without mutating shared batch state; the caller
     folds the outcome into the accumulated counters, events, and catalogue.
     """
     idx, row, provided_patch_columns = parsed_row
     try:
-        resolved_transaction_id = resolve_transaction_id(row.transaction_id, working.transactions.keys())
+        if isinstance(stored_id, str):
+            resolved_transaction_id = stored_id
+        elif stored_id.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
+            # A handle that names several stored rows stays ambiguous however few the batch has read.
+            raise stored_id
+        else:
+            try:
+                resolved_transaction_id = resolve_transaction_id(row.transaction_id, working.transactions.keys())
+            except TransactionIdPrefixError:
+                raise stored_id from None
         current = require_transaction(working, resolved_transaction_id)
         if not takes_changes(current.lifecycle_state):
             raise TransactionValidationError(
@@ -315,52 +328,68 @@ def _apply_bulk_classify_rows(
     applied = 0
     skipped = 0
 
-    # Load-once/save-once: the per-row path re-encrypted the whole
-    # catalogue on every update, so a 270-row batch cost ~400s of O(n)
-    # re-encryption. Load the catalogue and the finalized-modelo blocker map
-    # once, mutate an in-memory working catalogue, accumulate events, and
-    # persist a single atomic write at the end.
+    # Read once, write once: the rows the table names are read by key, changed
+    # in memory, and written as one unit guarded on those rows alone, so the
+    # batch costs what its own rows cost whatever else the ledger holds.
     now = normalise_timestamp(None)
-    repository = resolve_revision_guarded_transaction_repository(
-        bucket_id=bucket_id, repository=ports.transaction_repository
-    )
+    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     event_repo = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
-    working, catalogue_revision = repository.load_revisioned()
-    all_events: list[BucketEvent] = []
     blockers_by_txid = blockers_by_source_transaction_id(
         bucket_id=bucket_id,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
     )
-
-    for parsed_row in parsed_rows:
-        outcome = _apply_one_bulk_classify_row(
-            working=working,
-            parsed_row=parsed_row,
-            bucket_id=bucket_id,
-            actor=actor,
-            source_command=source_command,
-            now=now,
-            blockers_by_txid=blockers_by_txid,
-            ports=ports,
-        )
-        working = outcome.working
-        if outcome.failure is not None:
-            apply_failures.append(outcome.failure)
-        elif outcome.skipped:
-            skipped += 1
-        else:
-            all_events.extend(outcome.events)
-            all_event_ids.extend(event.event_id for event in outcome.events)
-            applied += 1
+    stored_ids: list[str | TransactionIdPrefixError] = []
+    for _idx, row, _columns in parsed_rows:
+        try:
+            stored_ids.append(resolve_stored_transaction_id(row.transaction_id, repository))
+        except TransactionIdPrefixError as unresolved:
+            stored_ids.append(unresolved)
+    named = {stored_id for stored_id in stored_ids if isinstance(stored_id, str)}
+    while True:
+        opened = repository.load_by_ids(named)
+        working = opened
+        apply_failures = []
+        all_event_ids = []
+        applied = 0
+        skipped = 0
+        all_events: list[BucketEvent] = []
+        for parsed_row, stored_id in zip(parsed_rows, stored_ids, strict=True):
+            outcome = _apply_one_bulk_classify_row(
+                working=working,
+                parsed_row=parsed_row,
+                bucket_id=bucket_id,
+                actor=actor,
+                source_command=source_command,
+                now=now,
+                blockers_by_txid=blockers_by_txid,
+                ports=ports,
+                stored_id=stored_id,
+            )
+            working = outcome.working
+            if outcome.failure is not None:
+                apply_failures.append(outcome.failure)
+            elif outcome.skipped:
+                skipped += 1
+            else:
+                all_events.extend(outcome.events)
+                all_event_ids.extend(event.event_id for event in outcome.events)
+                applied += 1
+        # An edit that gives a row a new identity is judged against whatever is
+        # stored under it, so such a row joins the rows the batch is decided against.
+        renamed = set(working.transactions) - set(opened.transactions)
+        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set[str]()
+        if not taken:
+            break
+        named |= taken
 
     if all_events:
-        save_transaction_catalogue_and_events(
+        replace_transactions_and_events(
             transaction_repository=repository,
             event_repository=event_repo,
-            catalogue=working,
+            opened=tuple(opened.transactions.values()),
+            written=tuple(working.transactions.values()),
             events=tuple(all_events),
-            expected_catalogue_revision=catalogue_revision,
         )
 
     return applied, skipped, apply_failures, all_event_ids

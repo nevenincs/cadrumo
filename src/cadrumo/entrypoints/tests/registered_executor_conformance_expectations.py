@@ -347,6 +347,13 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             expected_refusal_ref="REFUSED_AUTH_LOGIN_PRECONDITION",
         ),
         RegisteredExecutorConformanceCase(
+            "live.justificante.import",
+            OperationTerminalCondition.REFUSED,
+            OperationEffect.NONE,
+            ("justificante-capture.preflight",),
+            expected_refusal_ref="REFUSED_RECONCILIATION_EVIDENCE_INVALID",
+        ),
+        RegisteredExecutorConformanceCase(
             "live.notifications.capture",
             OperationTerminalCondition.REFUSED,
             OperationEffect.NONE,

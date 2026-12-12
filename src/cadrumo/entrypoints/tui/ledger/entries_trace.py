@@ -15,12 +15,15 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, Checkbox, Static
 
+from cadrumo_client.commands.page_batches import awaited_page_items
+
 from ....application.ledger.history_operation import (
     LedgerHistoryProjection,
     LedgerHistoryRequest,
     LedgerHistoryTypedProjection,
 )
 from ....application.ledger.track_operation import LedgerTrackProjection, LedgerTrackRequest
+from ....application.operations.page_contract import PAGE_LIMIT_MAX
 from ....application.operations.public_period import PublicPeriod
 from ....core.errors.hierarchy import CadrumoError
 from ....core.external_constants import OutputLanguage
@@ -82,6 +85,24 @@ def track_lines(track: LedgerTrackProjection, words: ServedPeriodWords) -> tuple
             for item in track.participated_in
         )
     return tuple(lines)
+
+
+async def _whole_history[ProjectionT: (LedgerHistoryProjection, LedgerHistoryTypedProjection)](
+    read_page: Callable[[LedgerHistoryRequest], Awaitable[ProjectionT]], request: LedgerHistoryRequest
+) -> ProjectionT:
+    """Read every page of one entry's history, newest recorded first, as one projection.
+
+    The screen shows one entry's whole story; it costs that entry's events, never the ledger's.
+    """
+    served: list[ProjectionT] = []
+
+    async def fetch(cursor: str | None) -> ProjectionT:
+        page = await read_page(request.model_copy(update={"limit": PAGE_LIMIT_MAX, "cursor": cursor}))
+        served.append(page)
+        return page
+
+    items = await awaited_page_items(fetch)
+    return served[-1].model_copy(update={"items": items, "next_cursor": None})
 
 
 class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
@@ -201,7 +222,7 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
         history_request = self._history_request()
         try:
             track = await self.doors.track(track_request)
-            typed = await self.doors.history_typed(history_request)
+            typed = await _whole_history(self.doors.history_typed, history_request)
             await self._words.fetch(self._participation_periods(track))
         except AccountSessionExpiredError as error:
             self._clear_private_view()
@@ -217,7 +238,7 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
     async def _read_full(self) -> None:
         request = self._history_request()
         try:
-            full = await self.doors.history(request)
+            full = await _whole_history(self.doors.history, request)
         except AccountSessionExpiredError as error:
             self._clear_private_view()
             self._settle(error)
@@ -253,9 +274,9 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
         heading = self.query_one("#entries-trace-heading", Static)
         withheld = self.query_one("#entries-trace-withheld", Static)
         if self.full is not None:
-            heading.update(tr("tui.ledger.entry_tools.trace.full_heading", count=self.full.event_count))
+            heading.update(tr("tui.ledger.entry_tools.trace.full_heading", count=len(self.full.items)))
             withheld.update("")
-            for event in self.full.events:
+            for event in self.full.items:
                 table.add_row(
                     event.occurred_at.isoformat(timespec="minutes"),
                     event.event_type.value,
@@ -273,10 +294,10 @@ class LedgerEntryTraceScreen(LedgerWorkspaceScreen):
     def _paint_typed_history(
         self, table: ContentDataTable[str], heading: Static, withheld: Static, typed: LedgerHistoryTypedProjection
     ) -> None:
-        heading.update(tr("tui.ledger.entry_tools.trace.typed_heading", count=typed.event_count))
-        held = sum(1 for event in typed.events if event.model_reason_withheld or event.output_path_withheld)
+        heading.update(tr("tui.ledger.entry_tools.trace.typed_heading", count=len(typed.items)))
+        held = sum(1 for event in typed.items if event.model_reason_withheld or event.output_path_withheld)
         withheld.update(tr("tui.ledger.entry_tools.trace.withheld", count=held) if held else "")
-        for typed_event in typed.events:
+        for typed_event in typed.items:
             details = typed_event.details.model_dump(exclude_none=True)
             table.add_row(
                 typed_event.occurred_at.isoformat(timespec="minutes"),

@@ -21,6 +21,10 @@ from ...contracts.worker_enrollment import WorkerApprovalPublication, WorkerAppr
 class UnavailableApprovalAuthority:
     """Refuse automation inventory and the approval phases as unavailable."""
 
+    def retirement_sequence(self) -> int:
+        """No session of this owner is ever ended."""
+        return 0
+
     def automation_inventory(
         self, request: WorkerAutomationInventoryRequest
     ) -> AbstractContextManager[WorkerAutomationInventoryAllowed]:

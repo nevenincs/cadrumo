@@ -55,6 +55,7 @@ from cadrumo.application.aggregation.tests.renta_income_aggregation_support impo
 from cadrumo.core.period import Period, PeriodKind
 from cadrumo.domain.bienes_inversion.register import BienesInversionIvaRegister
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from cadrumo.domain.currency.models import CurrencyNormalizationStatus, MonetaryAmount
 from cadrumo.domain.currency.service import CurrencyNormalizationService
 from cadrumo.domain.iva.flow import IvaFlowDirection
@@ -313,12 +314,26 @@ def test_iva_observations_match_oracle_category_and_flow(built: _CorpusRows) -> 
         assert seen > 0
 
 
+#: The reasons a received row's deduction is withheld for: the missing kind, or
+#: the document LIVA art. 97 requires of it when nothing on the row justifies it.
+_WITHHELD_DEDUCTION_REASONS = frozenset(
+    {
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
+    }
+)
+
+
 def test_iva_pipeline_refuses_input_categories_without_authoritative_deduction_evidence(built: _CorpusRows) -> None:
-    """Legacy corpus input categories remain blocked until their evidence oracle is extended."""
+    """Corpus input rows hold no deduction evidence, so every deduction they would claim is withheld and named."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         catalogue = _catalogue(built)
         categories: set[IvaCategory] = set()
-        refusal_count = 0
+        reverse_charge_acquisitions: list[IvaLedgerObservation] = []
+        withheld_ids: set[str] = set()
         for period in _QUARTERLY_TEST_PERIODS:
             result = aggregate_iva_ledger_observations(
                 catalogue,
@@ -329,9 +344,13 @@ def test_iva_pipeline_refuses_input_categories_without_authoritative_deduction_e
                 operation=_authority_operation_for_test,
             )
             categories.update(o.category for o in result.observations)
-            refusal_count += sum(
-                issue.reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION
-                for issue in result.issues
+            reverse_charge_acquisitions.extend(
+                o
+                for o in result.observations
+                if o.category == IvaCategory("intra_community_acquisition_reverse_charge")
+            )
+            withheld_ids.update(
+                issue.transaction_id for issue in result.issues if issue.reason in _WITHHELD_DEDUCTION_REASONS
             )
         for required in (
             IvaCategory("domestic_general"),
@@ -339,9 +358,16 @@ def test_iva_pipeline_refuses_input_categories_without_authoritative_deduction_e
             IvaCategory("export_third_country_zero_rated"),
         ):
             assert required in categories, f"{required} never reached M303"
-        assert IvaCategory("intra_community_acquisition_reverse_charge") not in categories
+        # A self-assessed acquisition declares its devengo with the operation
+        # (LIVA arts. 75 and 84.Uno.2), while its deduction waits for the evidence
+        # (art. 97.Uno): it reaches M303 carrying no deduction authority, and the
+        # withheld deduction is named on the row.
+        assert reverse_charge_acquisitions, "the corpus acquisitions never reached M303 for their devengo"
+        assert all(
+            o.deduction_fact_kind is None and o.deduction_provenance is None for o in reverse_charge_acquisitions
+        )
+        assert {o.ledger_id for o in reverse_charge_acquisitions} <= withheld_ids
         assert IvaCategory("import_third_country") not in categories
-        assert refusal_count > 0
 
 
 def test_renta_income_excludes_salary_rent_and_interest_from_m130(built: _CorpusRows) -> None:

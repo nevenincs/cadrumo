@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from cadrumo.entrypoints.tests.persona_replay_requests import patch_answers
+from cadrumo.entrypoints.tests.persona_replay_requests import DESCENDANT_FLAG_KEYS, patch_answers
 from cadrumo.tests.persona_types import FieldValue
 
 from .. import commands
@@ -84,7 +84,7 @@ def test_a_descendant_row_names_only_flag_keys_the_add_command_takes() -> None:
     flags = [rendered[0][index + 1] for index, argument in enumerate(rendered[0]) if argument == "--descendiente"]
     assert len(flags) == len(asalariada.descendants)
     keys = {part.split("=", 1)[0] for flag in flags for part in flag.split(",")}
-    assert keys <= set(commands.DESCENDANT_FLAG_KEYS.values())
+    assert keys <= set(DESCENDANT_FLAG_KEYS.values())
 
 
 def test_classification_uses_only_declared_classify_options() -> None:

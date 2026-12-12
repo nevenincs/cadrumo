@@ -17,7 +17,6 @@ worker, and the real encrypted catalogue, and pin the refusals:
 from __future__ import annotations
 
 import asyncio
-import sys
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -108,8 +107,6 @@ def _invoke_open_profile(session: NativeApiCliSession[None], *command: str) -> R
     return session.invoke_password(*command, output_format="text")
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_figures_stdin_omits_recorded_failure_detail(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli
 ) -> None:
@@ -180,8 +177,6 @@ def test_catalogue_figures_stdin_omits_recorded_failure_detail(
                     assert detail.projection.error_code == error["code"]
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_figures_stdin_commits_and_preserves_audit(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli
 ) -> None:
@@ -212,8 +207,6 @@ def test_catalogue_figures_stdin_commits_and_preserves_audit(
             assert event.payload["corrected_invoice_id"] == corrected_id
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_records_a_retention_amount(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -247,8 +240,6 @@ def test_catalogue_create_records_a_retention_amount(
         assert stored.retention_amount == Decimal("150.00")
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_refuses_a_retention_rate_without_an_amount(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -281,8 +272,6 @@ def test_catalogue_create_refuses_a_retention_rate_without_an_amount(
         assert after == before
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_view_resolves_full_id_and_prefix(tmp_path: Path, run_cadrumo_cli) -> None:
     """``view`` shows one catalogue invoice by full id and by unambiguous prefix."""
     with native_invoice_runtime_session(
@@ -299,8 +288,6 @@ def test_catalogue_view_resolves_full_id_and_prefix(tmp_path: Path, run_cadrumo_
         assert line_value(by_prefix.output, "invoice_id") == invoice_id
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_view_refuses_unknown_id(tmp_path: Path, run_cadrumo_cli) -> None:
     """An id matching no invoice is refused, naming the id — never a silent miss."""
     with native_invoice_runtime_session(
@@ -312,8 +299,6 @@ def test_catalogue_view_refuses_unknown_id(tmp_path: Path, run_cadrumo_cli) -> N
         assert "deadbeefdeadbeef" in result.output, result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_remove_requires_confirmation(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -332,8 +317,6 @@ def test_catalogue_remove_requires_confirmation(
         )
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_remove_deletes_unlinked_invoice(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -352,8 +335,6 @@ def test_catalogue_remove_deletes_unlinked_invoice(
         assert catalogue_after_password_login(session.profile_id, authority_operation).invoices.get(invoice_id) is None
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_remove_refuses_linked_invoice(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -382,11 +363,14 @@ def test_catalogue_remove_refuses_linked_invoice(
         linked = _invoke_open_profile(session, "app", "ledger", "link", transaction_id, "--invoice-id", invoice_id)
         assert linked.exit_code == 0, linked.output
 
-        removed = session.invoke_password(
-            "app", "ledger", "invoice", "remove", invoice_id, "--yes", output_format="text"
-        )
+        removed = session.invoke_password("app", "ledger", "invoice", "remove", invoice_id, "--yes")
         assert removed.exit_code != 0, removed.output
-        assert "ERROR_INVOICE_VALIDATION" in removed.output, removed.output
+        error = require_error_document(removed.output)["error"]
+        assert error["code"] == "ERROR_INVOICE_VALIDATION", error
+        # The refusal serves its public detail: the invoice, the movements still citing it, and the unlink door.
+        assert error["context"]["invoice_id"] == invoice_id, error
+        assert transaction_id in error["context"]["linked_transaction_ids"], error
+        assert "app ledger unlink" in error["message"], error
         assert "Traceback" not in removed.output
 
         # The linked invoice was not deleted and still cites the transaction.
@@ -395,8 +379,6 @@ def test_catalogue_remove_refuses_linked_invoice(
         assert stored.linked_transaction_ids == (transaction_id,), stored.linked_transaction_ids
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_refuses_an_omitted_country_code(tmp_path: Path, run_cadrumo_cli) -> None:
     """``--country-code`` is mandatory, because it routes both informativas.
 
@@ -434,8 +416,6 @@ def test_catalogue_create_refuses_an_omitted_country_code(tmp_path: Path, run_ca
     assert "--country-code" in result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_still_accepts_an_explicit_domestic_country_code(tmp_path: Path, run_cadrumo_cli) -> None:
     """Positive control for the refusal above.
 
@@ -462,8 +442,6 @@ def test_catalogue_create_still_accepts_an_explicit_domestic_country_code(tmp_pa
         assert len(line_value(result.output, "invoice_id")) == 64
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_accepts_every_regime_option_and_holds_the_totals_identity(
     tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -509,8 +487,6 @@ def test_catalogue_create_accepts_every_regime_option_and_holds_the_totals_ident
         assert line_value(result.output, "grand_total") == "1262.00"
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_refuses_an_unknown_invoice_class_naming_the_accepted_set(
     tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -540,8 +516,6 @@ def test_catalogue_create_refuses_an_unknown_invoice_class_naming_the_accepted_s
     assert "RECTIFICATIVA" in result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_records_a_business_premises_lease(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -573,8 +547,6 @@ def test_catalogue_create_records_a_business_premises_lease(
         assert lease.referencia_catastral == "9872023VH5797S0001WX"
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_refuses_a_situacion_outside_the_record_design(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -600,8 +572,6 @@ def test_catalogue_create_refuses_a_situacion_outside_the_record_design(
         assert len(after.invoices) == len(before.invoices)
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_records_the_recipient_period_election_from_its_year_and_token(
     authority_operation: PinnedAuthorityOperation, tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -645,8 +615,6 @@ def test_catalogue_create_records_the_recipient_period_election_from_its_year_an
         assert stored.art_80_tres_obligations_attested is None
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_catalogue_create_refuses_an_elected_year_with_no_period_token(tmp_path: Path, run_cadrumo_cli) -> None:
     """A year names no declaración-liquidación on its own, so the half-stated pair refuses."""
     with native_invoice_runtime_session(

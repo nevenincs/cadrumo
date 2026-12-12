@@ -24,6 +24,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_succeeded_terminal_receipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -183,6 +184,7 @@ def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> 
 def build_ledger_rule_trial_definition() -> OperationDefinition:
     """Declare the exact-profile read that tries a pattern."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_RULE_TRIAL_OPERATION_DEFINITION_ID,
         request_type=LedgerRuleTrialRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -7,7 +7,7 @@ against an operation-pinned schema definition and returns structured
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Final
 
 from ...core.errors.severity import BaseSeverity
@@ -17,9 +17,14 @@ from ...domain.user_profile.schema import (
     ProfileFieldDefinition,
     ProfileSchemaDefinition,
     ProfileSectionDefinition,
+    ProfileValueRefusal,
     ProfileValueRefusalKind,
     derived_selector_for_path,
+    profile_text_limit,
     profile_value_refusal,
+    text_control_character_refusal,
+    text_length_refusal,
+    text_lone_surrogate_refusal,
     value_format_refusal,
 )
 from ...domain.user_profile.values import (
@@ -97,7 +102,22 @@ checked, so ``banana`` stored and stayed.
 """
 
 TEXT_LENGTH_ISSUE_CODE: Final[str] = "text_too_long"
-"""Issue code for a text past what the record carrying its field holds."""
+"""Issue code for a text past what the record carrying its field holds, or past the entry bound."""
+
+TEXT_CONTROL_CHARACTER_ISSUE_CODE: Final[str] = "text_control_character"
+"""Issue code for a text holding a control character other than a line break or a tab.
+
+A bad answer rather than a missing one, so it refuses at every write that
+touches the field. A value stored before the rule is held intact: like an
+overlong text, it refuses only a write to its own field.
+"""
+
+TEXT_LONE_SURROGATE_ISSUE_CODE: Final[str] = "text_lone_surrogate"
+"""Issue code for a text holding a lone surrogate, half of a UTF-16 pair and never a character.
+
+No UTF-8 text carries one, so the stored record could not hold it and no page
+could serve it: it refuses at every write that touches the field.
+"""
 
 FORMAT_VALUE_ISSUE_CODE: Final[str] = "invalid_format_value"
 """Issue code for a text field not taking the printed-document format it declares.
@@ -165,6 +185,8 @@ PROFILE_VALIDATION_ISSUE_CODES: Final[tuple[str, ...]] = (
     DATE_VALUE_ISSUE_CODE,
     EMAIL_VALUE_ISSUE_CODE,
     TEXT_LENGTH_ISSUE_CODE,
+    TEXT_CONTROL_CHARACTER_ISSUE_CODE,
+    TEXT_LONE_SURROGATE_ISSUE_CODE,
     FORMAT_VALUE_ISSUE_CODE,
     IDENTITY_DOCUMENT_FIELD_CODE,
     DERIVED_FIELD_ISSUE_CODE,
@@ -189,6 +211,8 @@ ISSUE_CODE_BY_REFUSAL_KIND: Final[dict[ProfileValueRefusalKind, str]] = {
     ProfileValueRefusalKind.BOOLEAN: BOOLEAN_VALUE_ISSUE_CODE,
     ProfileValueRefusalKind.EMAIL: EMAIL_VALUE_ISSUE_CODE,
     ProfileValueRefusalKind.TEXT_LENGTH: TEXT_LENGTH_ISSUE_CODE,
+    ProfileValueRefusalKind.TEXT_CONTROL_CHARACTER: TEXT_CONTROL_CHARACTER_ISSUE_CODE,
+    ProfileValueRefusalKind.TEXT_LONE_SURROGATE: TEXT_LONE_SURROGATE_ISSUE_CODE,
     ProfileValueRefusalKind.FORMAT: FORMAT_VALUE_ISSUE_CODE,
 }
 """How a refusal kind is reported as an issue.
@@ -718,6 +742,7 @@ def reject_invalid_profile_facts(
         return
     detail = _blocking_profile_detail(blocking)
     _refuse_first_text_length_issue(blocking, schema=schema)
+    _refuse_first_unwritable_character_issue(blocking, schema=schema)
     _refuse_first_field_issue(blocking, schema=schema)
     raise ProfileSchemaValidationError(
         f"{_PROFILE_SCHEMA_VALIDATION_MESSAGE}: {detail}",
@@ -747,15 +772,107 @@ def _refuse_first_text_length_issue(
     *,
     schema: ProfileSchemaDefinition,
 ) -> None:
-    limits = {
-        f"{section.key}.{field.key}": field.max_length
-        for section in schema.sections
-        for field in section.fields
-        if field.max_length is not None
-    }
     for issue in issues:
         if issue.code == TEXT_LENGTH_ISSUE_CODE and issue.path is not None:
-            raise profile_text_too_long_error(issue.path, limit=limits[issue.path], schema=schema)
+            limit = profile_text_limit(schema.field(section_field_key(issue.path)))
+            raise profile_text_too_long_error(issue.path, limit=limit, schema=schema)
+
+
+def _refuse_first_unwritable_character_issue(
+    issues: tuple[ProfileValidationIssue, ...],
+    *,
+    schema: ProfileSchemaDefinition,
+) -> None:
+    """Refuse a text holding a character it refuses, naming its field and path and never the value."""
+    from .preflight import build_profile_preflight_requirement
+
+    for issue in issues:
+        if issue.path is None or issue.code not in {TEXT_CONTROL_CHARACTER_ISSUE_CODE, TEXT_LONE_SURROGATE_ISSUE_CODE}:
+            continue
+        context = {"field": build_profile_preflight_requirement(issue.path, schema=schema).label, "path": issue.path}
+        if issue.code == TEXT_CONTROL_CHARACTER_ISSUE_CODE:
+            raise ProfileSchemaValidationError(
+                f"profile field {issue.path} holds a control character other than a line break or a tab",
+                context=context,
+                translated_message="application.user_profile.errors.profile_text_control_character",
+            )
+        if issue.code == TEXT_LONE_SURROGATE_ISSUE_CODE:
+            raise ProfileSchemaValidationError(
+                f"profile field {issue.path} holds a lone surrogate, which is not a character",
+                context=context,
+                translated_message="application.user_profile.errors.profile_text_lone_surrogate",
+            )
+
+
+def refuse_unwritable_profile_values(values: Mapping[str, str], *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse a value its own field refuses at every write, in the write door's words and never the value.
+
+    For a surface holding path-keyed values before they enter a request: a
+    lone surrogate or an overlong text would otherwise fail that request's
+    own model with words no locale names. Only the per-value verdicts of
+    :func:`~cadrumo.domain.user_profile.schema.profile_value_refusal` that the
+    write door refuses in its keyed words are raised here; what is judged
+    across facts stays with the write door.
+
+    Raises:
+        ProfileSchemaValidationError: A value is past its field's bound, holds
+            a character the field refuses, or does not take its printed format.
+    """
+    _refuse_value_refusals(values, schema=schema, judge=profile_value_refusal)
+
+
+def refuse_unwritable_profile_text(values: Mapping[str, str], *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse a text no profile value holds, in the write door's words and never the value.
+
+    For a text a surface writes beside a field rather than at it, such as the
+    ejercicio a dated answer is stated for, which is written as the answer's
+    date window: ``values`` keys each text by the field it is written beside,
+    and only the text rules every value meets are applied there, its length,
+    a control character and a lone surrogate. The field's own value rules
+    would judge a text that is not its value.
+
+    Raises:
+        ProfileSchemaValidationError: A text is past its field's bound or holds
+            a character the field refuses.
+    """
+    _refuse_value_refusals(values, schema=schema, judge=_profile_text_refusal)
+
+
+def _profile_text_refusal(field: ProfileFieldDefinition, value: object) -> ProfileValueRefusal | None:
+    for kind, refusal in (
+        (ProfileValueRefusalKind.TEXT_LENGTH, text_length_refusal(field, value)),
+        (ProfileValueRefusalKind.TEXT_CONTROL_CHARACTER, text_control_character_refusal(field, value)),
+        (ProfileValueRefusalKind.TEXT_LONE_SURROGATE, text_lone_surrogate_refusal(field, value)),
+    ):
+        if refusal is not None:
+            return ProfileValueRefusal(kind=kind, message=refusal)
+    return None
+
+
+def _refuse_value_refusals(
+    values: Mapping[str, str],
+    *,
+    schema: ProfileSchemaDefinition,
+    judge: Callable[[ProfileFieldDefinition, object], ProfileValueRefusal | None],
+) -> None:
+    fields = {f"{section.key}.{field.key}": field for section in schema.sections for field in section.fields}
+    issues: list[ProfileValidationIssue] = []
+    for path, value in values.items():
+        field = fields.get(section_field_key(path))
+        refusal = None if field is None else judge(field, value)
+        if refusal is not None:
+            issues.append(
+                ProfileValidationIssue(
+                    severity=BaseSeverity.ERROR,
+                    code=ISSUE_CODE_BY_REFUSAL_KIND[refusal.kind],
+                    path=path,
+                    message=refusal.message,
+                )
+            )
+    refused = tuple(issues)
+    _refuse_first_text_length_issue(refused, schema=schema)
+    _refuse_first_unwritable_character_issue(refused, schema=schema)
+    _refuse_first_field_issue(refused, schema=schema)
 
 
 def _rewrites_identity_document_field(issue: ProfileValidationIssue, changed_paths: frozenset[str] | None) -> bool:
@@ -828,19 +945,34 @@ def _refuse_first_field_issue(
 
 
 def refuse_overlong_profile_text(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> None:
-    """Refuse a stored :class:`UserProfileRecord` holding a text past its field's bound, naming that field.
+    """Refuse a stored :class:`UserProfileRecord` holding a text past the record carrying its field, naming that field.
 
-    Such a value is present rather than missing, so it must not read as an incomplete profile.
+    Such a value is present rather than missing, so it must not read as an
+    incomplete profile. Only a filing record's capacity refuses here: the entry
+    bound every door shares judges a write, not a value stored before it.
     """
     report = ProfileValidationService(schema=schema).validate_record(record)
-    _refuse_first_text_length_issue(report.issues, schema=schema)
+    _refuse_first_text_length_issue(
+        tuple(
+            issue
+            for issue in report.issues
+            if issue.code == TEXT_LENGTH_ISSUE_CODE
+            and issue.path is not None
+            and schema.field(section_field_key(issue.path)).max_length is not None
+        ),
+        schema=schema,
+    )
+
+
+_STORED_TEXT_ISSUE_CODES: Final[frozenset[str]] = frozenset({TEXT_LENGTH_ISSUE_CODE, TEXT_CONTROL_CHARACTER_ISSUE_CODE})
+"""The text issues a stored value keeps without locking edits to other fields."""
 
 
 def _editable_issues(
     issues: tuple[ProfileValidationIssue, ...],
     changed_paths: frozenset[str] | None,
 ) -> tuple[ProfileValidationIssue, ...]:
-    """Drop a stored text's length from what refuses a write that does not touch it.
+    """Drop a stored text's length or control character from what refuses a write that does not touch it.
 
     Such a value stays valid to hold: its own refusal comes when a filing needs it, naming the field, so editing
     a phone number is not refused for a name no one changed.
@@ -849,7 +981,7 @@ def _editable_issues(
         return issues
     name_parts = {_IDENTITY_NAME_PATH, _IDENTITY_SURNAMES_PATH}
     touched = changed_paths | name_parts if changed_paths & name_parts else changed_paths
-    return tuple(issue for issue in issues if issue.code != TEXT_LENGTH_ISSUE_CODE or issue.path in touched)
+    return tuple(issue for issue in issues if issue.code not in _STORED_TEXT_ISSUE_CODES or issue.path in touched)
 
 
 def _blocking_profile_issues(
@@ -889,12 +1021,16 @@ __all__ = [
     "NUMERIC_VALUE_ISSUE_CODE",
     "PROFILE_VALIDATION_ISSUE_CODES",
     "REQUIRED_FIELD_MISSING_CODE",
+    "TEXT_CONTROL_CHARACTER_ISSUE_CODE",
     "TEXT_LENGTH_ISSUE_CODE",
+    "TEXT_LONE_SURROGATE_ISSUE_CODE",
     "UNKNOWN_FIELD_ISSUE_CODE",
     "ProfileValidationService",
     "profile_text_too_long_error",
     "profile_value_format_error",
     "refuse_overlong_profile_text",
+    "refuse_unwritable_profile_text",
+    "refuse_unwritable_profile_values",
     "refuse_value_outside_format",
     "reject_invalid_profile_facts",
 ]

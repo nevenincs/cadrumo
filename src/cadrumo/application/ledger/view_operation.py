@@ -17,6 +17,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -24,7 +25,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory
-from .history_query import LedgerHistoryQuery, read_ledger_history
+from .history_query import LedgerHistoryQuery, read_whole_ledger_history
 from .id_resolution import resolve_lineage_transaction
 from .list_query import LLM_DECISION_EVENT_TYPES
 from .manual_read import get_manual_transaction, ledger_transaction_result_payload
@@ -92,7 +93,7 @@ class LedgerViewExecutor:
             canonical = ledger_transaction_result_payload(result)
             if canonical.bucket_id != bucket_id or canonical.transaction_id != selected:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            history = read_ledger_history(
+            history = read_whole_ledger_history(
                 LedgerHistoryQuery(transaction_id=selected),
                 bucket_id=bucket_id,
                 transaction_repository=ports.transaction_repository,
@@ -122,6 +123,7 @@ class LedgerViewExecutor:
 def build_ledger_view_definition(ports: LedgerActionPortsFactory) -> OperationDefinition:
     """Declare one local read without COMMIT or external-provider capability."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_VIEW_OPERATION_DEFINITION_ID,
         request_type=LedgerViewRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

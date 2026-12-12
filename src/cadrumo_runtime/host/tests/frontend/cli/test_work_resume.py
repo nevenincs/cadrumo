@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 from datetime import UTC, date, datetime
@@ -54,8 +53,6 @@ from .cli_runner import invoke_cached_cli
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _NATIVE_FIXTURE: ContextVar[NativeCliProfileFixture] = ContextVar("resume_native_fixture")
@@ -299,7 +296,7 @@ def test_runs_lists_persisted_run_ids() -> None:
 
     result = _invoke_work(["runs"])
     assert result.exit_code == 0, result.output
-    assert "run_count\t2" in result.output
+    assert "total\t2" in result.output
     assert "a" * 16 in result.output
     assert "b" * 16 in result.output
     assert "130\t2026 1T" in result.output
@@ -337,7 +334,7 @@ def _assert_json_runs_projection(run: WorkflowResult) -> None:
     json_result = _invoke_work(["runs"], format="json")
     assert json_result.exit_code == 0, json_result.output
     payload = json.loads(json_result.output)["result"]
-    rendered = next(row for row in payload["runs"] if row["run_id"] == run.run_id)
+    rendered = next(row for row in payload["items"] if row["run_id"] == run.run_id)
     assert rendered["final_stage"] == WorkflowStage.ABORTED.value
     assert rendered["aborted_reason"] == WorkflowAbortReason.DRAFT_HAS_ERRORS.value
     assert rendered["summary"]

@@ -75,8 +75,8 @@ def fsync_directory(path: Path) -> None:
     """Flush a directory's metadata to disk where the platform supports it."""
     if os.name == "nt":
         # Windows does not expose a directory FlushFileBuffers contract. Every
-        # staged file is already fsynced; publication uses MoveFileEx
-        # WRITE_THROUGH below as the mandatory metadata durability fence.
+        # staged file is already fsynced; publication flushes the published
+        # commit record as its durability fence (fence_published_capsule).
         return
     descriptor: int
     try:
@@ -172,34 +172,22 @@ def rename_windows_directory_by_handle(staging_handle: int, destination: Path, *
     raise ProfileCustodyRecordError("handle-relative profile capsule publication is not available on this platform")
 
 
-def write_through_windows_publication_fence(destination: Path, *, root_handle: int | None) -> None:
-    """Commit the prior handle-relative rename through Windows' supported fence.
+def fence_published_capsule(destination: Path) -> None:
+    """Confirm on disk that the rename which published ``destination`` is durable.
 
-    The ``sys.platform == "win32"`` block, rather than a guard at the call
-    site or an early return, is what establishes the platform for the Windows
-    API below: it is the only guard shape every checker this project runs
-    narrows on, so those references resolve when the tree is analysed for a
-    platform that does not ship them.
+    POSIX fsyncs the capsules root, the directory whose entry the rename
+    changed.  Windows has no directory flush, so it flushes the published
+    commit record, the fence staged publication and deletion rely on.  Running
+    it again on a capsule that is already durable changes nothing.
     """
-    if root_handle is None:
-        raise ProfileCustodyRecordError("profile capsule root is not identity-anchored for durability")
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        move_file = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
-        move_file.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, wintypes.DWORD]
-        move_file.restype = wintypes.BOOL
-        if not move_file(str(destination), str(destination), 0x00000008):
-            error = ctypes.get_last_error()
-            if error == 109:  # ERROR_BROKEN_PIPE from a mapped/server volume.
-                fsync_windows_published_commit(destination)
-                return
-            raise ProfileCustodyRecordError("profile capsule root durability fence failed") from OSError(
-                error, "MoveFileExW(MOVEFILE_WRITE_THROUGH)"
-            )
+    if os.name != "nt":
+        with posix_directory_fd(destination.parent) as parent_fd:
+            try:
+                os.fsync(parent_fd)
+            except OSError as exc:
+                raise ProfileCustodyRecordError("published profile capsule root could not be fsynced") from exc
         return
-    raise ProfileCustodyRecordError("the Windows publication durability fence is not available on this platform")
+    fsync_windows_published_commit(destination)
 
 
 def fsync_windows_published_commit(destination: Path) -> None:

@@ -28,7 +28,6 @@ from ...domain.buckets.event import (
     BucketEvent,
     BucketEventObjectType,
     BucketEventType,
-    bucket_event_order_key,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..bucket_event_projection import BucketEventProjection
@@ -37,6 +36,17 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import (
+    PAGE_LIMIT_DEFAULT,
+    PageCursor,
+    PageCursorRefusedError,
+    PageLimit,
+    PageRequest,
+    PageSortKey,
+    encode_page_cursor,
+    page_position,
+)
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -53,15 +63,22 @@ _DetailValue = Annotated[str, Field(max_length=BUCKET_EVENT_PAYLOAD_VALUE_MAX_LE
 
 
 class LedgerHistoryRequest(CredentialFreeOperationRequest):
-    """One profile-bound hexadecimal lineage handle and explicit sibling choice."""
+    """One profile-bound hexadecimal lineage handle, explicit sibling choice, and the page asked for.
+
+    A page holds at most ``limit`` events, newest recorded first; ``cursor``
+    is the ``next_cursor`` of the page before it, and names the transaction
+    and sibling choice it was served for.
+    """
 
     profile_id: UUID
     transaction_prefix: str = Field(min_length=1, max_length=64, pattern=r"^[0-9a-f]+$")
     include_split_siblings: bool = False
+    limit: PageLimit = PAGE_LIMIT_DEFAULT
+    cursor: PageCursor | None = None
 
 
 class LedgerHistoryProjection(BaseModel):
-    """Profile-bound chronological history and its canonical lineage anchors."""
+    """One profile-bound page of a transaction's history, newest recorded first, and its lineage anchors."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
@@ -69,27 +86,26 @@ class LedgerHistoryProjection(BaseModel):
     include_split_siblings: bool
     transaction_id: Hex64Str
     object_ids: tuple[Hex64Str, ...]
-    events: tuple[BucketEventProjection, ...]
-    event_count: int = Field(ge=0)
+    items: tuple[BucketEventProjection, ...]
+    next_cursor: PageCursor | None = None
 
     @model_validator(mode="after")
     def _bound_events(self) -> Self:
-        if self.event_count != len(self.events) or any(event.bucket_id != self.profile_id for event in self.events):
-            raise ValueError("ledger history events do not match their profile or count")
+        if any(event.bucket_id != self.profile_id for event in self.items):
+            raise ValueError("ledger history events do not match their profile")
+        if len({event.event_id for event in self.items}) != len(self.items):
+            raise ValueError("ledger history repeats an event")
         if self.transaction_id not in self.object_ids or len(set(self.object_ids)) != len(self.object_ids):
             raise ValueError("ledger history has invalid lineage anchors")
-        if tuple(sorted(self.events, key=lambda event: bucket_event_order_key(event.to_event()))) != self.events:
-            raise ValueError("ledger history is not in canonical event order")
         return self
 
     def to_history(self) -> LedgerHistoryV1:
-        """Restore the canonical query result for existing CLI rendering."""
+        """Restore the page's query result for CLI rendering."""
         return LedgerHistoryV1(
             bucket_id=str(self.profile_id),
             transaction_id=self.transaction_id,
             object_ids=self.object_ids,
-            events=tuple(event.to_event() for event in self.events),
-            event_count=self.event_count,
+            events=tuple(event.to_event() for event in self.items),
         )
 
 
@@ -209,7 +225,7 @@ class LedgerHistoryTypedEvent(BaseModel):
 
 
 class LedgerHistoryTypedProjection(BaseModel):
-    """Profile-bound chronological history in typed form, with its lineage anchors."""
+    """One profile-bound page of a transaction's history in typed form, newest recorded first, with its anchors."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     profile_id: UUID
@@ -217,36 +233,66 @@ class LedgerHistoryTypedProjection(BaseModel):
     include_split_siblings: bool
     transaction_id: Hex64Str
     object_ids: tuple[Hex64Str, ...]
-    events: tuple[LedgerHistoryTypedEvent, ...]
-    event_count: int = Field(ge=0)
+    items: tuple[LedgerHistoryTypedEvent, ...]
+    next_cursor: PageCursor | None = None
 
     @model_validator(mode="after")
     def _bound_events(self) -> Self:
-        if self.event_count != len(self.events) or len({event.event_id for event in self.events}) != len(self.events):
-            raise ValueError("typed ledger history events do not match their count or repeat an identity")
+        if len({event.event_id for event in self.items}) != len(self.items):
+            raise ValueError("typed ledger history repeats an event")
         if self.transaction_id not in self.object_ids or len(set(self.object_ids)) != len(self.object_ids):
             raise ValueError("typed ledger history has invalid lineage anchors")
-        if tuple(sorted(self.events, key=lambda event: (event.occurred_at, event.event_id))) != self.events:
-            raise ValueError("typed ledger history is not in canonical event order")
         return self
 
 
 def _selected_history(
-    ports_factory: LedgerReadPortsFactory, payload: LedgerHistoryRequest, operation: PinnedAuthorityOperation
-) -> LedgerHistoryV1:
-    """Resolve the lineage handle and read its event chain under the pinned authority."""
+    ports_factory: LedgerReadPortsFactory,
+    payload: LedgerHistoryRequest,
+    operation: PinnedAuthorityOperation,
+    definition_id: str,
+) -> tuple[LedgerHistoryV1, str | None]:
+    """Resolve the lineage handle and read the asked page of its event chain under the pinned authority.
+
+    The cursor names the transaction and sibling choice it was served for,
+    so it continues only the chain it came from.
+
+    Raises:
+        PageCursorRefusedError: The cursor is malformed or altered, another
+            operation or profile served it, or it continues another chain.
+    """
     bucket_id = str(payload.profile_id)
     ports = ports_factory(bucket_id=bucket_id, operation=operation)
     if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    position = page_position(
+        PageRequest(limit=payload.limit, cursor=payload.cursor), operation=definition_id, profile_id=payload.profile_id
+    )
     selected, catalogue = resolve_lineage_transaction(payload.transaction_prefix, ports.transaction_repository)
-    return read_ledger_history(
-        LedgerHistoryQuery(transaction_id=selected, include_split_siblings=payload.include_split_siblings),
+    chain: PageSortKey = (selected, int(payload.include_split_siblings))
+    before: int | None = None
+    if position.after is not None:
+        *named, last = position.after
+        if tuple(named) != chain or not isinstance(last, int):
+            raise PageCursorRefusedError
+        before = last
+    history = read_ledger_history(
+        LedgerHistoryQuery(
+            transaction_id=selected,
+            include_split_siblings=payload.include_split_siblings,
+            before=before,
+            limit=position.limit,
+        ),
         bucket_id=bucket_id,
         transaction_repository=ports.transaction_repository,
         bucket_event_repository=ports.bucket_event_repository,
         transaction_catalogue=catalogue,
     )
+    next_cursor = (
+        None
+        if history.next_before is None
+        else encode_page_cursor((*chain, history.next_before), operation=definition_id, profile_id=payload.profile_id)
+    )
+    return history, next_cursor
 
 
 class LedgerHistoryExecutor:
@@ -265,15 +311,17 @@ class LedgerHistoryExecutor:
         await context.events.phase(LEDGER_HISTORY_OPERATION_DEFINITION_ID)
 
         def read() -> LedgerHistoryProjection:
-            history = _selected_history(self._ports, payload, context.authority_operation)
+            history, next_cursor = _selected_history(
+                self._ports, payload, context.authority_operation, LEDGER_HISTORY_OPERATION_DEFINITION_ID
+            )
             return LedgerHistoryProjection(
                 profile_id=payload.profile_id,
                 transaction_prefix=payload.transaction_prefix,
                 include_split_siblings=payload.include_split_siblings,
                 transaction_id=history.transaction_id,
                 object_ids=history.object_ids,
-                events=tuple(BucketEventProjection.from_event(event) for event in history.events),
-                event_count=history.event_count,
+                items=tuple(BucketEventProjection.from_event(event) for event in history.events),
+                next_cursor=next_cursor,
             )
 
         return await capture_read_result(context, read, task_name="ledger-history")
@@ -297,15 +345,17 @@ class LedgerHistoryTypedExecutor:
         def read() -> LedgerHistoryTypedProjection:
             # The complete events are read once and stay in worker memory;
             # only their declared entries enter the result operand.
-            history = _selected_history(self._ports, payload, context.authority_operation)
+            history, next_cursor = _selected_history(
+                self._ports, payload, context.authority_operation, LEDGER_HISTORY_TYPED_OPERATION_DEFINITION_ID
+            )
             return LedgerHistoryTypedProjection(
                 profile_id=payload.profile_id,
                 transaction_prefix=payload.transaction_prefix,
                 include_split_siblings=payload.include_split_siblings,
                 transaction_id=history.transaction_id,
                 object_ids=history.object_ids,
-                events=tuple(LedgerHistoryTypedEvent.from_event(event) for event in history.events),
-                event_count=history.event_count,
+                items=tuple(LedgerHistoryTypedEvent.from_event(event) for event in history.events),
+                next_cursor=next_cursor,
             )
 
         return await capture_read_result(context, read, task_name="ledger-history-typed")
@@ -314,6 +364,7 @@ class LedgerHistoryTypedExecutor:
 def build_ledger_history_definition(ports: LedgerReadPortsFactory) -> OperationDefinition:
     """Declare a recorded local read without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_HISTORY_OPERATION_DEFINITION_ID,
         request_type=LedgerHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -327,6 +378,7 @@ def build_ledger_history_definition(ports: LedgerReadPortsFactory) -> OperationD
 def build_ledger_history_typed_definition(ports: LedgerReadPortsFactory) -> OperationDefinition:
     """Declare the typed read of the same lineage, without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_HISTORY_TYPED_OPERATION_DEFINITION_ID,
         request_type=LedgerHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

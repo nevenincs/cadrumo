@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Final
 from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
@@ -25,16 +28,18 @@ from ...domain.iva.identification import nif_iva_issuing_country
 from ...domain.iva.regime_legend import resolve_regime_legends
 from ...domain.iva.schema import InvoiceKind
 from ..operations.error_detail import served_words_language
+from ..operations.host_path_name import host_path_file_name
 from ..operations.models import OperationRequest
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import page_position
 from ..operations.result_size import refuse_oversized_result
+from ..operations.row_id_pages import filtered_row_id_page
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .attachment_review import get_attachment_review_item, list_attachment_review_queue
 from .confirmation_block_words import served_block_reason_words
 from .confirmation_gate import ConfirmationBlocker, confirmation_blockers
-from .confirmation_record import load_confirmation_records
-from .confirmation_record_repository import bind_confirmation_record_repository_factory
-from .consent_withdrawal import survey_cloud_consent
+from .consent_history_part import ConsentHistoryPart
+from .consent_withdrawal import CloudDerivedArtefact, ConsentedDispatch, artefact_is_cloud_derived, off_host_transport
 from .country_vocabulary_advisory import CountryVocabularyAdvisory, country_vocabulary_advisory
 from .evidence_draft import unread_confirm_fields, withheld_confirm_fields
 from .evidence_followup_contracts import (
@@ -45,7 +50,11 @@ from .evidence_followup_contracts import (
     LEDGER_EVIDENCE_REVIEW_SUMMARY_OPERATION_DEFINITION_ID,
     LEDGER_EVIDENCE_REVIEW_VIEW_OPERATION_DEFINITION_ID,
     MAX_EVIDENCE_FOLLOWUP_READ_ROWS,
+    CloudDerivedArtefactProjection,
+    ConsentedDispatchProjection,
+    ConsentHistoryRowProjection,
     EvidenceConfirmPreconditionProjection,
+    EvidenceReferenceKind,
     EvidenceReviewDirectionProjection,
     EvidenceReviewNifIvaPrefixCountryProjection,
     EvidenceReviewQueueRowProjection,
@@ -67,7 +76,6 @@ from .evidence_followup_contracts import (
     LedgerEvidenceReviewViewExecutionResult,
     LedgerEvidenceReviewViewProjection,
     LedgerEvidenceReviewViewRequest,
-    project_consent_withdrawal_survey,
 )
 from .evidence_review_advisories import (
     CountryVocabularyAdvisoryProjection,
@@ -77,8 +85,8 @@ from .evidence_review_advisories import (
 )
 from .evidence_review_known_parties import known_party_names
 from .evidence_review_summaries import LedgerEvidenceReviewSummaryProjection
-from .extraction_draft_repository import bind_extraction_draft_repository_factory
-from .extraction_draft_store import ExtractionDraftDocument, StoredExtractionDraft, load_extraction_drafts
+from .extraction_draft_repository import ExtractionDraftRepositoryProtocol
+from .extraction_draft_store import StoredExtractionDraft
 from .filer_establishment import FILER_POSTCODE_MISSING_LOCALE_KEY, filer_postcode_declared, filer_postcode_step
 from .invoice_draft_records import InvoiceDraft
 from .invoice_evidence_operation_dtos import (
@@ -90,6 +98,8 @@ from .invoice_extraction_authority import default_invoice_extraction_period
 from .party_attribution import PartyAttributionAdvisory, party_attribution_advisory
 from .preconditions import LedgerPreconditionCondition
 from .review_advisories import review_advisory_kinds
+
+_DIGEST: Final = re.compile(r"[0-9a-f]{64}")
 
 
 def _require_worker_identity[PayloadT: BaseModel](
@@ -224,85 +234,123 @@ class LedgerEvidenceAttachmentViewExecutor:
         )
 
 
-def _draft_document(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> ExtractionDraftDocument:
-    """Read the active profile's encrypted draft document through its injected port."""
+def _drafts(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> ExtractionDraftRepositoryProtocol:
+    """Compose the active profile's encrypted draft store through its injected port."""
     if require_active_bucket_id() != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    with bind_extraction_draft_repository_factory(ports.extraction_draft_repository_factory):
-        document = load_extraction_drafts(bucket_id, ports.settings)
-    if document.bucket_id != bucket_id:
-        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    return document
+    return ports.extraction_draft_repository_factory(bucket_id=bucket_id, settings=ports.settings)
 
 
-def _confirmed_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
-    """The evidence references this profile has already confirmed into an invoice.
+def _is_digest(reference: str) -> bool:
+    return _DIGEST.fullmatch(reference) is not None
 
-    A draft stays stored after its confirmation (the consent survey still lists
-    what an off-host read derived), so the queue of drafts awaiting review
-    leaves out the ones a confirmation record names. The record is written by
-    the confirm after the invoice, so a confirm that stopped between the two
-    leaves its draft in the queue, which is the safe side to err on.
+
+@dataclass(frozen=True, slots=True)
+class _DocumentFacts:
+    """What a page row needs to know about the document its draft was read from."""
+
+    kind: EvidenceReferenceKind
+    file_name: str | None
+    settled: bool
+
+
+def _page_document_facts(
+    ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str, references: Sequence[str]
+) -> Mapping[str, _DocumentFacts]:
+    """Learn, for one page's evidence references, what each names and whether it still waits for review.
+
+    A draft stays stored after its confirmation (the consent survey still
+    lists what an off-host read derived), so a reference a confirmation record
+    names no longer waits; the record is written by the confirm after the
+    invoice, so a confirm that stopped between the two leaves its draft
+    waiting, which is the safe side to err on. Attaching a document to a
+    ledger movement is the person's own decision about it, and a document an
+    invoice keeps is that invoice's source: neither waits for a review that
+    would make an invoice of it.
+
+    Every answer comes from keyed reads of the page's references, a fixed
+    number per page whatever the stores hold.
     """
-    if require_active_bucket_id() != bucket_id:
-        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    with bind_confirmation_record_repository_factory(ports.confirmation_record_repository_factory):
-        document = load_confirmation_records(bucket_id, ports.settings)
-    if document.bucket_id != bucket_id:
-        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    return frozenset(record.evidence_reference for record in document.records)
-
-
-def _invoice_held_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
-    """The evidence and attachment ids whose document a catalogue invoice already keeps as its own.
-
-    A document attached to an invoice is that invoice's source: its reading no
-    longer waits for a review that would make a second invoice of it.
-    """
-    if require_active_bucket_id() != bucket_id:
-        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    kept = frozenset(
-        manifest.attachment_id
-        for manifest in ports.attachment_store_factory(bucket_id).iter_manifests()
-        if manifest.linked_invoice_ids
+    wanted = tuple(dict.fromkeys(references))
+    names = _page_document_names(ports, bucket_id, wanted)
+    if not wanted:
+        return dict[str, _DocumentFacts]()
+    documents = {reference: names[reference].document for reference in wanted}
+    manifests = ports.attachment_store_factory(bucket_id).manifests_many(
+        {digest for digest in documents.values() if _is_digest(digest)}
     )
-    if not kept:
-        return kept
-    records = ports.evidence_records_factory(bucket_id)
-    if any(record.bucket_id != bucket_id for record in records):
-        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    return kept | frozenset(record.evidence_id for record in records if record.attachment_id in kept)
+    settled = (
+        ports.confirmation_record_repository_factory(bucket_id=bucket_id, settings=ports.settings).confirmed_references(
+            wanted
+        )
+        | ports.ledger_held_references(bucket_id, wanted)
+        | {
+            reference
+            for reference, digest in documents.items()
+            if (manifest := manifests.get(digest)) is not None and manifest.linked_invoice_ids
+        }
+    )
+    return {
+        reference: _DocumentFacts(
+            kind=names[reference].kind, file_name=names[reference].file_name, settled=reference in settled
+        )
+        for reference in wanted
+    }
 
 
-def _ledger_held_references(ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str) -> frozenset[str]:
-    """The evidence and attachment ids a ledger movement of this profile holds.
+@dataclass(frozen=True, slots=True)
+class _DocumentName:
+    """What a reference names: its kind, the document digest it stands for, and the file name a record keeps."""
 
-    Attaching a document to a movement is the person's own decision about it:
-    it is the evidence of a movement already in the ledger, so its reading no
-    longer waits for a review that would make an invoice of it.
+    kind: EvidenceReferenceKind
+    document: str
+    file_name: str | None
+
+
+def _page_document_names(
+    ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str, references: Sequence[str]
+) -> Mapping[str, _DocumentName]:
+    """Learn, for one page's references, what each names, by keyed reads of those references alone.
+
+    A reference is an evidence id, or a document digest that is also the id of
+    the attachment holding it; a digest takes the file name of the oldest
+    evidence record keeping that document.
     """
     if require_active_bucket_id() != bucket_id:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    repository = ports.ledger_transactions_factory(bucket_id)
-    if repository.bucket_id != bucket_id:
+    wanted = tuple(dict.fromkeys(references))
+    if not wanted:
+        return dict[str, _DocumentName]()
+    records = ports.evidence_records_reader.by_ids(bucket_id, wanted)
+    if any(record.bucket_id != bucket_id for record in records.values()):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    transactions = repository.load().values() if repository.exists() else ()
-    return frozenset(
-        reference
-        for transaction in transactions
-        for reference in (transaction.purchase_invoice_evidence_id, *transaction.attachment_ids)
-        if reference is not None
+    keepers = ports.evidence_records_reader.by_documents(
+        bucket_id, tuple(reference for reference in wanted if reference not in records and _is_digest(reference))
     )
+    if any(record.bucket_id != bucket_id for record in keepers.values()):
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    names: dict[str, _DocumentName] = {}
+    for reference in wanted:
+        record = records.get(reference)
+        keeper = record if record is not None else keepers.get(reference)
+        names[reference] = _DocumentName(
+            kind=EvidenceReferenceKind.EVIDENCE if record is not None else EvidenceReferenceKind.ATTACHMENT,
+            document=record.attachment_id if record is not None else reference,
+            file_name=None if keeper is None else host_path_file_name(keeper.source_path),
+        )
+    return names
 
 
-def _require_bounded_draft_metadata(document: ExtractionDraftDocument) -> None:
+def _require_bounded_draft_metadata(drafts: Sequence[StoredExtractionDraft]) -> None:
     """Refuse old drafts whose reference/extractor metadata exceeds this projection."""
-    if any(len(stored.evidence_reference) > 64 or len(stored.extractor) > 2_048 for stored in document.drafts):
+    if any(len(stored.evidence_reference) > 64 or len(stored.extractor) > 2_048 for stored in drafts):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
 
 def _filters(payload: LedgerEvidenceReviewListRequest) -> tuple[str, ...]:
     filters: list[str] = []
+    if payload.evidence_reference is not None:
+        filters.append(f"evidence_reference={payload.evidence_reference}")
     if payload.reason is not None:
         filters.append(f"reason={payload.reason.value}")
     if payload.finding is not None:
@@ -339,6 +387,7 @@ def _review_row(
     *,
     request: LedgerEvidenceReviewListRequest,
     operation: OperationExecutorContext,
+    document: _DocumentFacts,
 ) -> EvidenceReviewQueueRowProjection | None:
     blockers = confirmation_blockers(stored.draft)
     reasons = tuple(sorted({blocker.reason for blocker in blockers}, key=lambda item: item.value))
@@ -357,6 +406,8 @@ def _review_row(
     served = tuple(served_block_reason_words(reason) for reason in reasons)
     return EvidenceReviewQueueRowProjection(
         evidence_reference=stored.evidence_reference,
+        reference_kind=document.kind,
+        source_file_name=document.file_name,
         extractor=stored.extractor,
         drafted_at=stored.drafted_at,
         blocking_count=len(blockers),
@@ -390,8 +441,7 @@ def _stored_review_view_draft(
     bucket_id: str,
     evidence_reference: str,
 ) -> StoredExtractionDraft:
-    document = _draft_document(ports, bucket_id)
-    stored = next((row for row in document.drafts if row.evidence_reference == evidence_reference), None)
+    stored = _drafts(ports, bucket_id).get(evidence_reference)
     if stored is None:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
     if len(stored.evidence_reference) > 64 or len(stored.extractor) > 2_048:
@@ -556,8 +606,50 @@ def _read_review_view(
     return result if known is None else result.model_copy(update={"known_party_names": known})
 
 
+def _dispatch_rows(
+    ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str, rows: Sequence[ConsentedDispatch | None]
+) -> list[ConsentedDispatchProjection | None]:
+    """Keep this profile's dispatches of one run, each with what its address names."""
+    kept = [row if row is not None and row.profile_bucket_id == bucket_id else None for row in rows]
+    names = _page_document_names(ports, bucket_id, [row.evidence_content_address for row in kept if row is not None])
+    return [
+        None
+        if row is None
+        else ConsentedDispatchProjection.from_dispatch(
+            row,
+            reference_kind=names[row.evidence_content_address].kind,
+            source_file_name=names[row.evidence_content_address].file_name,
+        )
+        for row in kept
+    ]
+
+
+def _artefact_rows(
+    ports: LedgerEvidenceFollowupOperationPorts, bucket_id: str, rows: Sequence[StoredExtractionDraft]
+) -> list[CloudDerivedArtefactProjection | None]:
+    """Keep the drafts of one run an off-host read made, or whose reader is unknown, with what each names."""
+    _require_bounded_draft_metadata(rows)
+    kept = [row if artefact_is_cloud_derived(row.read_transports) else None for row in rows]
+    names = _page_document_names(ports, bucket_id, [row.evidence_reference for row in kept if row is not None])
+    return [
+        None
+        if row is None
+        else CloudDerivedArtefactProjection.from_artefact(
+            CloudDerivedArtefact(
+                evidence_reference=row.evidence_reference,
+                provenance_stamp=row.extractor,
+                transport=off_host_transport(row.read_transports),
+                drafted_at=row.drafted_at,
+            ),
+            reference_kind=names[row.evidence_reference].kind,
+            source_file_name=names[row.evidence_reference].file_name,
+        )
+        for row in kept
+    ]
+
+
 class LedgerEvidenceConsentListExecutor:
-    """Enumerate consent entries and derived drafts within one profile."""
+    """Page one profile's off-host dispatches or the drafts derived from off-host reads."""
 
     def __init__(self, ports: LedgerEvidenceFollowupOperationPorts) -> None:
         """Bind encrypted draft and consent-history read capabilities."""
@@ -568,7 +660,7 @@ class LedgerEvidenceConsentListExecutor:
         request: OperationRequest[LedgerEvidenceConsentListRequest],
         context: OperationExecutorContext,
     ) -> str:
-        """Read the complete consent survey for the active profile."""
+        """Read one page of one half of the active profile's consent history."""
         payload = request.payload
         bucket_id = _require_worker_identity(
             request,
@@ -582,22 +674,31 @@ class LedgerEvidenceConsentListExecutor:
         def read() -> LedgerEvidenceConsentListProjection:
             if require_active_bucket_id() != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            entries = self._ports.consent_entries_factory(bucket_id=bucket_id)
-            if len(entries) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:
-                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            with bind_extraction_draft_repository_factory(self._ports.extraction_draft_repository_factory):
-                survey = survey_cloud_consent(
-                    bucket_id=bucket_id,
-                    settings=self._ports.settings,
-                    consent_entries=entries,
+            # The cursor is bound to the half it pages, so it cannot continue the other.
+            position = page_position(
+                payload,
+                operation=f"{LEDGER_EVIDENCE_CONSENT_LIST_OPERATION_DEFINITION_ID}#{payload.part.value}",
+                profile_id=payload.profile_id,
+            )
+            items: Sequence[ConsentHistoryRowProjection]
+            if payload.part is ConsentHistoryPart.DISPATCHES:
+                items, next_cursor = filtered_row_id_page(
+                    lambda before, limit: self._ports.consent_dispatch_pages(
+                        bucket_id, before_row_id=before, limit=limit
+                    ),
+                    lambda rows: _dispatch_rows(self._ports, bucket_id, rows),
+                    position=position,
                 )
-            projected_survey = project_consent_withdrawal_survey(survey)
-            if (
-                len(projected_survey.consented_dispatches) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS
-                or len(projected_survey.cloud_derived_artefacts) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS
-            ):
-                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            return LedgerEvidenceConsentListProjection(profile_id=payload.profile_id, survey=projected_survey)
+            else:
+                drafts = _drafts(self._ports, bucket_id)
+                items, next_cursor = filtered_row_id_page(
+                    lambda before, limit: drafts.page(before_row_id=before, limit=limit),
+                    lambda rows: _artefact_rows(self._ports, bucket_id, rows),
+                    position=position,
+                )
+            return LedgerEvidenceConsentListProjection(
+                profile_id=payload.profile_id, part=payload.part, items=tuple(items), next_cursor=next_cursor
+            )
 
         return await _capture_result(
             context,
@@ -629,7 +730,7 @@ def _confirm_precondition() -> EvidenceConfirmPreconditionProjection | None:
 
 
 class LedgerEvidenceReviewListExecutor:
-    """Build the complete typed blocker/advisory queue for one profile."""
+    """Serve one page of the typed blocker/advisory queue for one profile."""
 
     def __init__(self, ports: LedgerEvidenceFollowupOperationPorts) -> None:
         """Bind the encrypted extraction-draft read capability."""
@@ -640,7 +741,7 @@ class LedgerEvidenceReviewListExecutor:
         request: OperationRequest[LedgerEvidenceReviewListRequest],
         context: OperationExecutorContext,
     ) -> str:
-        """Read and filter every pending draft with retained authority."""
+        """Read one page of pending drafts, newest first, and judge them with retained authority."""
         payload = request.payload
         bucket_id = _require_worker_identity(
             request,
@@ -652,28 +753,37 @@ class LedgerEvidenceReviewListExecutor:
         await context.events.effect(OperationEffect.NONE)
 
         def read() -> LedgerEvidenceReviewListProjection:
-            document = _draft_document(self._ports, bucket_id)
-            if len(document.drafts) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:
-                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            _require_bounded_draft_metadata(document)
-            pending = {draft.evidence_reference for draft in document.drafts}
-            for held_references in (_confirmed_references, _ledger_held_references, _invoice_held_references):
-                if not pending:
-                    break
-                pending.difference_update(held_references(self._ports, bucket_id))
-            with validating_governed_facts(context.authority_operation):
-                rows = tuple(
-                    row
-                    for stored in sorted(document.drafts, key=lambda item: item.evidence_reference)
-                    if stored.evidence_reference in pending
-                    and (row := _review_row(stored, request=payload, operation=context)) is not None
+            position = page_position(
+                payload, operation=LEDGER_EVIDENCE_REVIEW_LIST_OPERATION_DEFINITION_ID, profile_id=payload.profile_id
+            )
+            drafts = _drafts(self._ports, bucket_id)
+
+            def select(batch: Sequence[StoredExtractionDraft]) -> tuple[EvidenceReviewQueueRowProjection | None, ...]:
+                _require_bounded_draft_metadata(batch)
+                facts = _page_document_facts(self._ports, bucket_id, [stored.evidence_reference for stored in batch])
+                with validating_governed_facts(context.authority_operation):
+                    return tuple(
+                        None
+                        if facts[stored.evidence_reference].settled
+                        else _review_row(
+                            stored, request=payload, operation=context, document=facts[stored.evidence_reference]
+                        )
+                        for stored in batch
+                    )
+
+            if payload.evidence_reference is None:
+                rows, next_cursor = filtered_row_id_page(
+                    lambda before, limit: drafts.page(before_row_id=before, limit=limit), select, position=position
                 )
-            if len(rows) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:
-                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+            else:
+                stored = drafts.get(payload.evidence_reference)
+                rows = () if stored is None else tuple(row for row in select((stored,)) if row is not None)
+                next_cursor = None
             return LedgerEvidenceReviewListProjection(
                 profile_id=payload.profile_id,
                 filters=_filters(payload),
-                rows=rows,
+                items=rows,
+                next_cursor=next_cursor,
                 confirm_precondition=_confirm_precondition() if rows else None,
             )
 

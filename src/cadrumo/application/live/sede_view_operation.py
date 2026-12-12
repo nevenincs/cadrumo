@@ -97,6 +97,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .filed_history_operation import FiledHistoryBrowserResourcesFactory
@@ -552,6 +553,7 @@ def build_sede_view_definition(
         )
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.DESKTOP_PERSONS,
         definition_id=SEDE_VIEW_DEFINITION_ID,
         request_type=SedeViewRequest,
         result_type=SedeViewReport,

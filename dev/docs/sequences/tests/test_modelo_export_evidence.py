@@ -220,3 +220,19 @@ def test_wallet_provenance_cannot_be_removed_or_changed(
         result["iva_wallet_decision_provenance"] = value
         changed = _mutated(second, result)
         assert _normalised(changed) == changed.result_frame.envelope
+
+
+def test_the_account_a_receipt_projects_is_bound_into_its_event(
+    modelo_export_runs: tuple[SequenceTranscript, SequenceTranscript],
+) -> None:
+    """A receipt naming the account its file carries is normalised only when its event records that same account."""
+    _, second = modelo_export_runs
+    result = deepcopy(_result(second))
+    result["selected_account"] = {"role": "refund", "own_account_id": "acc-1"}
+    result["bucket_event_id"] = changed_modelo_export_event(second, account=("refund", "acc-1"))
+    bound = _mutated(second, result)
+    assert _normalised(bound) != bound.result_frame.envelope
+
+    result["selected_account"] = {"role": "refund", "own_account_id": "acc-2"}
+    other = _mutated(second, result)
+    assert _normalised(other) == other.result_frame.envelope

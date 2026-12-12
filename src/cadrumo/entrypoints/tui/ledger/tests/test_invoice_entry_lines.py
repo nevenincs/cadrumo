@@ -150,7 +150,7 @@ async def test_mixed_rate_lines_and_invoice_facts_reach_the_add_door_as_typed() 
             assert "Printer paper" in summary
             assert "Reference book" in summary
             assert f"Modelo 349 key A · operation date {date(_YEAR, 3, 14).isoformat()}" in summary
-            assert "Equivalence surcharge 0.77 €" in summary
+            assert "Equivalence surcharge 0.77\u00a0€" in summary
             assert "Corrects invoice LINES-000" in summary
             assert screen.query_one("#ledger-invoice-line-add", Button).disabled
             assert not door.entries

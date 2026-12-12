@@ -1,4 +1,7 @@
-"""CLI adapter for editing one bounded effective profile fact."""
+"""CLI adapter for editing one bounded effective profile fact.
+
+Its result is an :class:`OutputSchema` envelope.
+"""
 
 from __future__ import annotations
 

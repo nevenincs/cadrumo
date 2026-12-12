@@ -1172,12 +1172,6 @@ application:
           es ambiguo; coincide con: %{candidates}.'
         empty_invoice_patch: Una corrección de factura debe indicar al menos un campo
           a modificar.
-        figure_correction_linked_invoice: 'No se pueden corregir las cifras de la
-          factura %{invoice_id}: la nombran %{linked_transaction_count} movimientos
-          y %{document_count} documentos por su identificador actual, y corregir sus
-          cifras le da uno nuevo. Si la factura se emitió así, corrígela con una factura
-          rectificativa; si fue un error al anotarla, desvincula antes sus movimientos
-          con `aeat app ledger unlink`.'
         figure_correction_needs_one_line: 'No se pueden corregir las cifras de la
           factura %{invoice_id}: tiene %{line_count} líneas o una cantidad distinta
           de uno, y las cifras solo se corrigen en una factura anotada con una base
@@ -3415,12 +3409,12 @@ application:
       external_import_justificante_mismatch: El justificante proporcionado no coincide
         con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
       external_import_justificante_missing: La evidencia (%{evidence_kind}) de la
-        presentación externa no está guardada como justificante.
-        Guarda un justificante que ya tienes con `aeat app live justificante import
-        --modelo MODELO --year YEAR --period PERIOD --file PATH --secrets-stdin`,
-        con el código esperado en el campo de texto csv del objeto JSON, u obtén el
-        justificante con `aeat app live justificante pull --modelo MODELO --year YEAR
-        --period PERIOD`. Después usa su CSV como identificador de la evidencia.
+        presentación externa no está guardada como justificante. Guarda un justificante
+        que ya tienes con `aeat app live justificante import --modelo MODELO --year
+        YEAR --period PERIOD --file PATH --secrets-stdin`, con el código esperado
+        en el campo de texto `csv` del objeto JSON, u obtén el justificante con `aeat
+        app live justificante pull --modelo MODELO --year YEAR --period PERIOD`. Después
+        usa su CSV como identificador de la evidencia.
       external_import_m303_filing_evidence_required: La importación externa del Modelo
         303 requiere pruebas tipadas completas de la instancia de declaración; no
         puede deducirlas de los valores de las casillas.
@@ -3454,8 +3448,7 @@ application:
       external_import_target_mismatch: La evidencia presentada no corresponde al perfil,
         declaración o período seleccionado.
       external_import_tax_id_missing: La evidencia de importación externa (%{evidence_kind})
-        requiere el NIF del contribuyente antes de asociarse a
-        un registro de justificante.
+        requiere el NIF del contribuyente antes de asociarse a un registro de justificante.
       external_import_unknown_casillas: 'La importación de una declaración presentada
         fuera de Cadrumo contiene ids de casilla que las definiciones del modelo %{modelo}
         no declaran para el ejercicio %{filing_year}, periodo %{period}: %{casillas}.'
@@ -3962,6 +3955,11 @@ application:
       value_presentation_data_type_undeclared: No se ha declarado cómo mostrar los
         valores del tipo de dato %{data_type}, así que la cifra no se muestra. Los
         datos incluidos están incompletos y nada de lo que has introducido lo causa.
+      verification_race_calculation_changed: El cálculo guardado cambió mientras se
+        comprobaba esta declaración; no se ha guardado nada. Vuelve a comprobarla.
+      verification_race_workflow_changed: Los datos en los que se basa la comprobación
+        cambiaron mientras se comprobaba esta declaración; no se ha guardado nada.
+        Vuelve a comprobarla.
       verification_report_not_found: No existe ningún informe de comprobación con
         id=%{verification_report_id}.
       withholding_order_number_above_form_ceiling: El número de orden %{order_number}
@@ -5082,6 +5080,7 @@ application:
           declaración
         ledger_evidence_review_list: Revisa los documentos pendientes
         ledger_inventory_movement_claim: Asigna el movimiento a tus existencias
+        ledger_invoice_update_fx_rate: Indica el tipo de cambio de la factura
         ledger_invoice_update_operation_type: Indica el tipo de operación de la factura
         ledger_link: Vincula la factura con su pago
         ledger_preflight: Comprueba los libros de este periodo
@@ -5132,6 +5131,7 @@ application:
         profile_create: Crea un perfil
         profile_descendiente: Revisa tus descendientes
         profile_edit: Edita tu perfil
+        profile_finish_create: Termina de crear este perfil y selecciónalo
         profile_inmueble_add: Añade el inmueble
         profile_inmueble_edit: Corrige el inmueble
         profile_list: Revisa tus perfiles
@@ -5304,6 +5304,16 @@ application:
     verdict_matches: Los valores coinciden
     verdict_mismatches: Hay diferencias
     year: Ejercicio
+  reference:
+    refusal:
+      period_token_invalid: '''%{code}'' no es un periodo del Modelo %{modelo} para
+        filing_year %{year}. Sus periodos son: %{tokens}.'
+      period_token_unknown: '''%{code}'' y filing_year %{year} no forman un periodo
+        de presentación.'
+      portal_filters_exclusive: Filtra los portales por ``category`` o por ``modelo``,
+        no por ambos.
+      year_without_period: 'filing_year necesita también un periodo: los dos se leen
+        juntos como un único periodo de presentación.'
   storage:
     calc_sheets:
       engine:
@@ -5651,6 +5661,10 @@ application:
         máximo {maximum_utf8_bytes} bytes UTF-8; se recibieron {utf8_byte_count}.
       profile_proof_cancelled: Se canceló la comprobación de la contraseña del perfil
         antes de terminar.
+      profile_text_control_character: El campo %{field} contiene un carácter de control
+        distinto de un salto de línea o una tabulación; quítalo.
+      profile_text_lone_surrogate: El campo %{field} contiene un sustituto UTF-16
+        aislado, que no es un carácter; quítalo.
       profile_text_too_long: El campo %{field} admite como máximo %{limit} caracteres;
         acórtalo.
       profile_value_format: No se ha guardado %{field}. %{format}
@@ -5943,9 +5957,10 @@ application:
       edit_missing_modelo_requirements: 'Los datos de identidad están completos, pero
         este perfil declara IVA y aún le faltan campos obligatorios del Modelo 303.
         Añade estos flags al mismo comando y vuelve a ejecutarlo: %{missing_flags}.'
-      imputation_year_required: 'El criterio de imputación y la respuesta sobre el
-        Código de Comercio se indican cada uno para un ejercicio. Añade este indicador
-        y vuelve a ejecutar el comando: %{missing_flags}.'
+      imputation_year_required: El criterio de imputación y la respuesta sobre el
+        Código de Comercio se indican cada uno para un ejercicio. Indícalos para su
+        ejercicio con %{election_operation}, o da el ejercicio en el mismo cambio
+        como la respuesta %{year_question}.
       persist_patch_unknown_question_id: El parche del asistente referencia un id
         de pregunta desconocido.
       profile_flag_required: El asistente requiere --profile NAME (sin alternativa

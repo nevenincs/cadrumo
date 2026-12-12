@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
 from types import SimpleNamespace
-from typing import cast
+from typing import cast, override
 from uuid import UUID
 
 import pytest
@@ -40,8 +39,8 @@ from ....application.operations.owner import OperationExecutorContext
 from ....application.operations.registry import OperationRegistry
 from ....application.user_profile.access_contracts import SessionKind
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
-from ....core.secure_object_write import SecureObjectWrite
 from .evidence_mutation_support import EVIDENCE_MUTATION_PROFILE, evidence_mutation_record
+from .evidence_repository_double import EvidenceRowReads
 from .unused_repository_ports import (
     UnusedBucketEventRepository,
     UnusedEvidenceAttachmentIngestor,
@@ -153,31 +152,22 @@ def test_update_is_open_to_every_frontend_under_one_policy(
     assert AccessAction.COMMIT in resolved.policy.actions
 
 
-class _StoredEvidence:
+class _StoredEvidence(EvidenceRowReads):
     """One stored record behind the revision-guarded repository surface the executor requires."""
 
     def __init__(self, record: PurchaseInvoiceEvidence, backend: object) -> None:
         self.secure_object_repository = backend
         self.evidence_mutation_record = record
 
+    @override
     def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
         assert bucket_id == str(EVIDENCE_MUTATION_PROFILE)
         return (self.evidence_mutation_record,)
 
-    def load_revisioned(self, *, bucket_id: str) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
-        return self.load(bucket_id=bucket_id), "0" * 64
+    def mutation_revision(self, *, bucket_id: str) -> str:
+        return "0" * 64
 
-    def save(self, *, bucket_id: str, records: Sequence[PurchaseInvoiceEvidence]) -> None:
-        raise AssertionError("an update that changes nothing wrote the catalogue")
-
-    def save_if_revision_with_secure_object_writes(
-        self,
-        *,
-        bucket_id: str,
-        records: Sequence[PurchaseInvoiceEvidence],
-        expected_revision_id: str,
-        extra_writes: tuple[SecureObjectWrite, ...],
-    ) -> None:
+    def commit_if_revision(self, **_kwargs: object) -> None:
         raise AssertionError("an update that changes nothing wrote the catalogue")
 
 
@@ -265,27 +255,18 @@ async def test_update_effect_is_unknown_before_guarded_mutation_and_updated_afte
     current = evidence_mutation_record()
     backend = object()
 
-    class EvidenceRepository:
+    class EvidenceRepository(EvidenceRowReads):
         secure_object_repository = backend
 
+        @override
         def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
             assert bucket_id == str(EVIDENCE_MUTATION_PROFILE)
             return (current,)
 
-        def load_revisioned(self, *, bucket_id: str) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
-            return self.load(bucket_id=bucket_id), "0" * 64
+        def mutation_revision(self, *, bucket_id: str) -> str:
+            return "0" * 64
 
-        def save(self, *, bucket_id: str, records: Sequence[PurchaseInvoiceEvidence]) -> None:
-            raise AssertionError("the fake service update owns its test result")
-
-        def save_if_revision_with_secure_object_writes(
-            self,
-            *,
-            bucket_id: str,
-            records: Sequence[PurchaseInvoiceEvidence],
-            expected_revision_id: str,
-            extra_writes: tuple[SecureObjectWrite, ...],
-        ) -> None:
+        def commit_if_revision(self, **_kwargs: object) -> None:
             raise AssertionError("the fake service update owns its test result")
 
     ports = LedgerEvidencePorts(

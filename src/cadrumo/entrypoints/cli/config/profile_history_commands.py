@@ -52,8 +52,11 @@ def _resolve_bucket_history_filters(
     )
 
 
-def _bucket_history_lines(*, profile_label: str, events: tuple[BucketEvent, ...]) -> list[str]:
-    """Render history rows in the catalogue's existing deterministic order."""
+def _bucket_history_lines(*, profile_label: str, events: tuple[BucketEvent, ...], next_cursor: str | None) -> list[str]:
+    """Render the served rows newest recorded first, and how to read the rows after them."""
+    from ..page_options import page_more_line
+
+    more = page_more_line(next_cursor)
     return [
         "operation\tconfig.profile.history",
         f"profile\t{profile_label}",
@@ -63,6 +66,7 @@ def _bucket_history_lines(*, profile_label: str, events: tuple[BucketEvent, ...]
             f"\t{event.object_id}\t{event.actor}"
             for event in events
         ),
+        *(() if more is None else (more,)),
     ]
 
 
@@ -74,9 +78,12 @@ def profile_history(
     until: str | None = None,
     object_id: str | None = None,
     actor: str | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
     output_language: OutputLanguage | None = None,
 ) -> None:
-    """Browse the authenticated profile's append-only event history."""
+    """Browse the authenticated profile's append-only event history a page at a time; ``--all`` reads it all."""
     activate_subcommand_output_language(ctx, output_language)
 
     profile_label, profile_id = _resolve_profile_history_target(profile, ctx=ctx)
@@ -87,22 +94,35 @@ def profile_history(
         object_id=object_id,
         actor=actor,
     )
-    from ....application.user_profile.history_contracts import ProfileHistoryRequest
+    from ....application.user_profile.history_contracts import ProfileHistoryProjection, ProfileHistoryRequest
+    from ..page_options import read_cli_page
 
-    projection = read_profile_history_for_cli(
-        ctx,
-        request=ProfileHistoryRequest(
-            profile_id=profile_id,
-            event_types=selected,
-            since=since_dt,
-            until=until_dt,
-            object_id=object_id_token,
-            actor=actor_token,
-        ),
-    )
+    reads: list[ProfileHistoryProjection] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> ProfileHistoryProjection:
+        read = read_profile_history_for_cli(
+            ctx,
+            request=ProfileHistoryRequest.model_validate(
+                {
+                    "profile_id": profile_id,
+                    "event_types": selected,
+                    "since": since_dt,
+                    "until": until_dt,
+                    "object_id": object_id_token,
+                    "actor": actor_token,
+                    "cursor": page_cursor,
+                    **({} if page_limit is None else {"limit": page_limit}),
+                }
+            ),
+        )
+        reads.append(read)
+        return read
+
+    items, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    projection = reads[-1]
     from ..profile_history_results import BucketHistoryResult
 
-    events = tuple(event.to_event() for event in projection.events)
+    events = tuple(event.to_event() for event in items)
     bucket_result = BucketHistoryResult(
         operation="config.bucket.history",
         bucket_id=str(projection.profile_id),
@@ -112,8 +132,9 @@ def profile_history(
         object_id=projection.object_id,
         actor=projection.actor,
         events=[bucket_history_event_payload(event) for event in events],
+        next_cursor=next_cursor,
     )
-    lines = _bucket_history_lines(profile_label=profile_label, events=events)
+    lines = _bucket_history_lines(profile_label=profile_label, events=events, next_cursor=next_cursor)
     emit_envelope(ctx, command="config.bucket.history", result=bucket_result, lines=lines)
 
 

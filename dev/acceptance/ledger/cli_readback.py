@@ -48,9 +48,9 @@ def stage_invoice_readback(
         stage="imported invoice reciprocal link",
     )
 
-    invoice_list = result(run(("app", "ledger", "invoice", "list")), stage="invoice list")
+    invoice_list = result(run(("app", "ledger", "invoice", "list", "--all")), stage="invoice list")
     expect(
-        {str(row["invoice_id"]) for row in invoice_list["rows"]} == set(invoice_ids.values()),
+        {str(row["invoice_id"]) for row in invoice_list["items"]} == set(invoice_ids.values()),
         stage="fresh-process invoice list",
     )
 
@@ -64,8 +64,8 @@ def stage_transaction_readback(
 ) -> list[dict[str, Any]]:
     """Observe the installed ledger transaction readback stage."""
     evidence = scenario.purchase_evidence
-    ledger_list = result(run(("app", "ledger", "list")), stage="ledger list")
-    rows = ledger_list["rows"]
+    ledger_list = result(run(("app", "ledger", "list", "--all")), stage="ledger list")
+    rows = ledger_list["items"]
     expect({str(row["transaction_id"]) for row in rows} == set(transaction_ids.values()), stage="ledger identities")
     for fixture in scenario.transactions:
         row = next(row for row in rows if row["transaction_id"] == transaction_ids[fixture.fixture_id])

@@ -180,7 +180,10 @@ def test_a_correction_declaring_the_rate_repairs_an_unconverted_invoice_for_the_
         ports=_lifecycle_ports(ports),
     ).invoice
 
+    assert stored.euro_value_pending, "the stored invoice starts outside every euro total"
     assert corrected.invoice_id == stored.invoice_id, "a rate is not part of the invoice identity"
+    assert not corrected.euro_value_pending
+    assert corrected.grand_total_eur == _EURO_BASE
     assert (corrected.fx_rate, corrected.fx_rate_source) == (_DECLARED_RATE, OPERATOR_DECLARED_RATE_SOURCE)
     assert corrected.fx_rate_date == stored.issued_at
     assert line_eur_amounts_or_refuse(corrected, 0, corrected.lines[0]) == (_EURO_BASE, Decimal("0.00"))
@@ -251,6 +254,24 @@ def test_a_correction_declaring_a_rate_on_a_euro_invoice_is_refused_and_writes_n
         )
 
     assert refused.value.translated_message == _EURO_REFUSAL
+    assert ports.invoice_repository.load().get(stored.invoice_id) == stored
+    assert len(ports.event_repository.load().events) == events
+
+
+@pytest.mark.parametrize("declared", [Decimal("0"), Decimal("-0.9250")])
+def test_a_correction_declaring_a_rate_not_above_zero_is_refused_and_writes_nothing(declared: Decimal) -> None:
+    ports, stored = _stored_unconverted()
+    events = len(ports.event_repository.load().events)
+
+    with pytest.raises(InvoiceValidationError) as refused:
+        update_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            invoice_id=stored.invoice_id,
+            patch=CatalogueInvoicePatch(declared_fx_rate=declared),
+            ports=_lifecycle_ports(ports),
+        )
+
+    assert refused.value.translated_message == _NOT_POSITIVE_REFUSAL
     assert ports.invoice_repository.load().get(stored.invoice_id) == stored
     assert len(ports.event_repository.load().events) == events
 

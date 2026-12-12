@@ -21,6 +21,7 @@ from ..contracts.installation_requests import (
     InstallationRefused,
     InstallationReplyTransfer,
 )
+from ..contracts.operation_access import OperationContractsTransfer
 from ..contracts.profile_access import AccessRefusal, ProfileStatusTransfer, Reply
 from ..contracts.submission_payload import (
     SUBMISSION_PAYLOAD_CHUNK_BYTES,
@@ -97,7 +98,10 @@ def read_installation_reply(channel: ByteChannel, header: InstallationReplyTrans
         )
         reply = Reply.model_validate_json(canonical_json_bytes(document))
         carried = reply.root
-        if isinstance(carried, InstallationReplyTransfer | ProfileStatusTransfer | SessionInventoryTransfer):
+        if isinstance(
+            carried,
+            InstallationReplyTransfer | ProfileStatusTransfer | SessionInventoryTransfer | OperationContractsTransfer,
+        ):
             raise ValueError("a reply transfer cannot carry another transfer")
         if (carried.request_id, carried.runtime_boot_id, carried.connection_id) != (
             header.request_id,

@@ -153,7 +153,7 @@ def test_tui_only_cli_oracle_reads_canonical_totals_unlinked_import_and_edit_lin
             {
                 "status": "ok",
                 "result": {
-                    "rows": [
+                    "items": [
                         {
                             "bucket_id": "bucket-1",
                             "invoice_id": "invoice-1",
@@ -180,7 +180,7 @@ def test_tui_only_cli_oracle_reads_canonical_totals_unlinked_import_and_edit_lin
             {
                 "status": "ok",
                 "result": {
-                    "rows": [
+                    "items": [
                         {
                             "transaction_id": "replacement-1",
                             "description": "ledger-tui-import-2025-updated",

@@ -383,15 +383,15 @@ def test_production_confirmation_and_correction_preserve_only_authorized_anchors
     assert corrected != old_id
     assert store.read_bytes(evidence.attachment_id) == _PDF
     manifest = store.load_manifest(evidence.attachment_id)
-    confirmations = ConfirmationRecordRepository(bucket_id=_BUCKET, settings=ports.settings).load(_BUCKET)
+    confirmations = ConfirmationRecordRepository(bucket_id=_BUCKET, settings=ports.settings)
     if confirmation_wins:
         assert manifest.linked_invoice_ids == (old_id, corrected)
-        assert confirmations is not None
-        (record,) = confirmations.records
+        (record,) = confirmations.for_invoice(old_id)
         assert (record.invoice_id, record.evidence_sha256) == (old_id, evidence.attachment_id)
     else:
         assert manifest.linked_invoice_ids == ()
-        assert confirmations is None
+        assert confirmations.for_invoice(old_id) == ()
+        assert confirmations.confirmed_references((evidence.evidence_id,)) == frozenset()
 
 
 def test_a_document_kept_as_evidence_is_attached_to_its_invoice_without_reading_a_file_again(

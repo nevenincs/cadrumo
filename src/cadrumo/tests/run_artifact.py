@@ -42,6 +42,7 @@ from typing import Final
 from cadrumo.core.hashing import content_hash_hex, hash_file
 from cadrumo.core.locks import exclusive_file_lock
 from cadrumo.core.locks_errors import LockAcquisitionError
+from cadrumo.core.windows_contention import is_windows_contention
 
 __all__ = [
     "RUN_ARTIFACT_ROOT_ENV",
@@ -62,6 +63,16 @@ _RETIRED_PREFIX: Final = ".retired-"
 _IN_USE_SECONDS: Final = 12 * 60 * 60.0
 """How long after its last use an entry is still taken to be read; longer than any test run."""
 _DIGESTS_DIRECTORY: Final = ".digests"
+_RENAME_RELEASE_SECONDS: Final = 30.0
+"""How long a directory rename waits for another process to close a file inside it.
+
+Windows refuses to rename a directory while any entry inside it is open, as
+on-access scanning and indexing do to every freshly written file, and reports
+it as access denied. The scan clears on its own; a denying ACL never does, so
+the budget is what tells them apart. A large freshly published entry queues
+many scans, hence a budget well beyond one file's.
+"""
+_RENAME_RELEASE_POLL_SECONDS: Final = 0.05
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,9 +221,23 @@ def _publish_entry(
         publish(staging)
         if not verify(staging):
             raise RuntimeError(f"the {kind} publication for {entry.name} failed its own verification")
-        staging.rename(entry)
+        _rename_when_released(staging, entry)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def _rename_when_released(source: Path, target: Path, *, release_seconds: float = _RENAME_RELEASE_SECONDS) -> None:
+    """Rename a directory, waiting up to ``release_seconds`` for another process to close a file inside it."""
+    deadline = time.monotonic() + release_seconds
+    while True:
+        try:
+            source.rename(target)
+        except OSError as exc:
+            if not is_windows_contention(exc) or time.monotonic() >= deadline:
+                raise
+            time.sleep(_RENAME_RELEASE_POLL_SECONDS)
+        else:
+            return
 
 
 def _claimed(entry: Path, *, wait_seconds: float) -> bool:
@@ -225,10 +250,16 @@ def _claimed(entry: Path, *, wait_seconds: float) -> bool:
     return True
 
 
-def _discard(entry: Path) -> None:
-    """Move ``entry`` off its name at once and remove it; a file still open elsewhere is left for later."""
+def _discard(entry: Path, *, release_seconds: float = _RENAME_RELEASE_SECONDS) -> None:
+    """Move ``entry`` off its name and remove what is no longer open elsewhere.
+
+    The move waits up to ``release_seconds`` for another process to close a
+    file inside the entry and raises the refusal after that. Once the entry is
+    off its name, a file still open elsewhere is left under the retired name
+    for a later retirement to remove.
+    """
     retired = entry.with_name(f"{_RETIRED_PREFIX}{entry.name}-{os.getpid()}")
-    entry.rename(retired)
+    _rename_when_released(entry, retired, release_seconds=release_seconds)
     shutil.rmtree(retired, ignore_errors=True)
 
 
@@ -261,11 +292,17 @@ def _retire(kind_root: Path, *, current: Path, retain: int) -> None:
 
 
 def _retire_unused(entry: Path, *, unused_since: float) -> None:
-    """Retire ``entry`` unless it was used after ``unused_since`` or another process holds it now."""
+    """Retire ``entry`` unless it was used after ``unused_since`` or another process holds it now.
+
+    Another process holds it when its lock is taken or a file inside it is
+    open. The entry is then left for a later retirement rather than waited on:
+    this runs under the lock of the entry just published, so waiting would
+    stall that publication on a stale entry nobody needs.
+    """
     try:
         with exclusive_file_lock(entry, timeout=0, retry_backoff=_POLL_SECONDS, log_events=False):
             if entry.stat().st_mtime >= unused_since:
                 return
-            _discard(entry)
+            _discard(entry, release_seconds=0)
     except (LockAcquisitionError, OSError):
         return

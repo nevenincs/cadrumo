@@ -77,11 +77,7 @@ def test_native_filed_history_refuses_finite_period_before_provider_access(tmp_p
     assert refused.exit_code == 2
     error = require_error_document(refused.output)["error"]
     assert error["code"] == "REFUSED_RUNTIME_FRONTEND", error
-    assert cast(dict[str, object], error["context"]) == {
-        "reason": "period_denied",
-        "request_faults": "",
-        "sign_in": "null",
-    }
+    assert cast(dict[str, object], error["context"]) == {"reason": "period_denied"}
 
 
 def test_native_filed_history_requires_configured_provider_before_browser(tmp_path: Path, run_cadrumo_cli) -> None:

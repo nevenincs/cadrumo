@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import cast
 from uuid import UUID, uuid4
@@ -38,8 +37,6 @@ from .native_profile_cli_invoke import invoke_native_profile_cli
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _LABEL = "Native modelo inventory operator"
@@ -165,7 +162,7 @@ def test_native_work_list_and_select_preserve_default_and_discarded_order(
         assert foreign.exit_code == 2, foreign.output
         error = require_error_document(foreign.output)["error"]
         assert error["code"] == "REFUSED_RUNTIME_FRONTEND", error
-        assert error["context"] == {"reason": "profile_mismatch", "request_faults": "", "sign_in": "null"}, error
+        assert error["context"] == {"reason": "profile_mismatch"}, error
 
 
 def test_native_api_work_list_requires_unbounded_period_scope(tmp_path: Path, run_cadrumo_cli) -> None:

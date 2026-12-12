@@ -27,12 +27,17 @@ from ...core.operations import OperationEffect, OperationTerminalCondition, prof
 from .ledger_business_payloads import EvidenceListResult, EvidenceViewResult
 
 
-def run_ledger_evidence_list(ctx: typer.Context) -> EvidenceListResult:
-    """Read and correlate the complete evidence list for the bound profile."""
+def run_ledger_evidence_list(ctx: typer.Context, *, limit: int | None, cursor: str | None) -> EvidenceListResult:
+    """Read and correlate one page of the bound profile's evidence, newest first."""
     client = bound_profile_client(ctx)
+    request = (
+        LedgerEvidenceListRequest(profile_id=client.profile_id, cursor=cursor)
+        if limit is None
+        else LedgerEvidenceListRequest(profile_id=client.profile_id, limit=limit, cursor=cursor)
+    )
     completed = run_registered_operation(
         client,
-        LedgerEvidenceListRequest(profile_id=client.profile_id),
+        request,
         definition_id=LEDGER_EVIDENCE_LIST_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(client.profile_id)),
         result_type=LedgerEvidenceListProjection,
@@ -48,8 +53,9 @@ def run_ledger_evidence_list(ctx: typer.Context) -> EvidenceListResult:
     return EvidenceListResult.model_validate(
         {
             "bucket_id": profile_id,
-            "count": projection.count,
-            "rows": [row.model_dump(mode="json") for row in projection.rows],
+            "total": projection.total,
+            "items": [row.model_dump(mode="json") for row in projection.items],
+            "next_cursor": projection.next_cursor,
         }
     )
 
@@ -119,13 +125,13 @@ def _evidence_list_receipt_invalid(
     profile_uuid: UUID,
     profile_id: str,
 ) -> bool:
-    """Require complete unique evidence rows owned by the exact read profile."""
+    """Require a page of unique evidence rows owned by the exact read profile."""
     return (
         completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.refusal_code is not None
         or completed.effect is not OperationEffect.NONE
         or (projection.profile_id != profile_uuid)
-        or (projection.count != len(projection.rows))
-        or any(row.bucket_id != profile_id for row in projection.rows)
-        or (len({row.evidence_id for row in projection.rows}) != projection.count)
+        or (projection.total < len(projection.items))
+        or any(row.bucket_id != profile_id for row in projection.items)
+        or (len({row.evidence_id for row in projection.items}) != len(projection.items))
     )

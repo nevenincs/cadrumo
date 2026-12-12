@@ -15,10 +15,6 @@ from .journey import (
     found_text,
 )
 
-LIST_LIMIT = "1000"
-"""The page size the ledger listing is read with."""
-
-
 # -- profile ---------------------------------------------------------------------------------------------------------
 
 
@@ -83,12 +79,10 @@ def import_ledger(journey: Journey) -> None:
     imported = journey.run("ledger.import", ("app", "ledger", "import", "--file", str(statement), "--provider", "csv"))
     if not imported.ok:
         return
-    listed = journey.run("ledger.list", ("app", "ledger", "list", "--limit", LIST_LIMIT))
-    rows = listed.result.get("rows")
+    listed = journey.run("ledger.list", ("app", "ledger", "list", "--all"))
+    rows = listed.result.get("items")
     if not listed.ok or not isinstance(rows, list):
         return
-    if listed.result.get("truncated"):
-        journey.note(f"ledger.list: the listing was truncated at {LIST_LIMIT} rows")
     mapped, unmatched = commands.correlate_rows(persona.ledger, rows, journey.envelope)
     journey.transactions.update(mapped)
     journey.note(

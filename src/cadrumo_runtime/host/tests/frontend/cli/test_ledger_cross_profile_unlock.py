@@ -17,7 +17,7 @@ from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture impo
 from ...native_profile_facts import native_general_iva_facts
 from .profile_password_cli import invoke_with_profile_password
 
-pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.windows_only]
+pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _FIX = FIXTURES_DIR / "financial"
 _AUTONOMA_CSV = _FIX / "ledger-corpus" / "n26-savings.csv"
@@ -48,7 +48,7 @@ def _import(csv_path: Path, *, label: str) -> None:
 def _list_ids(*, label: str) -> set[str]:
     listed = invoke_with_profile_password(["--format", "json", "app", "ledger", "list"], label=label)
     assert listed.exit_code == 0, listed.output
-    rows = json.loads(listed.output)["result"]["rows"]
+    rows = json.loads(listed.output)["result"]["items"]
     return {row.get("full_id") or row["transaction_id"] for row in rows}
 
 

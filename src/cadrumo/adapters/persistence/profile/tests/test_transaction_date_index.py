@@ -1,22 +1,17 @@
-"""Coverage for the plaintext transaction date/period participation index.
+"""Coverage for the ledger index: membership, routing dates and day counts of a bucket's transactions.
 
 :meth:`~adapters.persistence.profile.transactions.TransactionCatalogueRepository.load_for_date_range`
-selects candidate transaction ids from the plaintext, non-sensitive
-:data:`~adapters.persistence.storage.sql.tables.transaction_date_index_table` routing
-table before decrypting only that subset -- never a full-namespace scan (issue
-``#408``). The index is derived and rebuildable
-(``aeat-ledger-contract``): correctness never
-depends on its presence or freshness, so every correctness assertion here is
-mirrored by an anti-tautology proof that the fallback still reproduces the
-unfiltered result when the index is missing, incomplete, or stale.
+selects candidate transaction ids from the
+:data:`~adapters.persistence.storage.sql.tables.ledger_transaction_index_table` rows
+before decrypting only that subset -- never a full-namespace scan. The index
+rows are written in the transaction that writes the encrypted rows, so the
+two cannot disagree; a store that arrives with rows and no index has it
+rebuilt from the rows on first use.
 
 See Also:
     :meth:`~adapters.persistence.profile.transactions.TransactionCatalogueRepository.partition_by_date_range`:
-        Completeness-gated split that returns in-window transactions and
-        plaintext out-of-window projections.
-    :class:`~domain.transactions.LedgerDatePartition`:
-        Partition result contract that records whether the date index was
-        complete.
+        Split that returns in-window transactions and plaintext out-of-window
+        projections.
 """
 
 from __future__ import annotations
@@ -26,21 +21,26 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import delete, event, select
+from sqlalchemy import event, func, select
 from sqlalchemy import inspect as sa_inspect
 
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from ...storage.sql.session import session_scope
-from ...storage.sql.tables import metadata, transaction_date_index_table
+from ...storage.sql.tables import ledger_transaction_index_table, metadata, secure_objects_table
 from ...storage.tests.secure_sql import isolated_runtime_profile
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
+from .date_index_inventory import all_date_index_rows, day_counted_rows, lose_ledger_index
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("authority_operation")]
 
 _BUCKET_ID = "44444444-4444-4444-8444-444444444444"
+_PAGE_YEAR = filing_year_envelope().horizon
 
 _NON_SENSITIVE_COLUMNS = frozenset(
     {
@@ -48,13 +48,15 @@ _NON_SENSITIVE_COLUMNS = frozenset(
         "bucket_id",
         "transaction_id",
         "filing_date",
-        "filing_year",
         # Routing dates only, same non-sensitive class as ``filing_date``: the
         # inclusive span of every date the row can file an observation under,
         # so a period partition selects on overlap rather than on the filing
         # date alone. Carries no amount, counterparty, or other financial fact.
         "eligible_from",
         "eligible_to",
+        # A keyed digest of the provider id, never the id: see the test below
+        # that reads the stored bytes.
+        "provider_key",
     },
 )
 
@@ -136,7 +138,7 @@ def test_date_page_decodes_only_its_window(tmp_path: Path, monkeypatch: pytest.M
     rows = [
         dated_transaction(
             provider_id=f"page-{i}",
-            filing_date=date(2024, 1, 1 + i // 4),
+            filing_date=date(_PAGE_YEAR, 1, 1 + i // 4),
             amount=Decimal(i + 1),
             description=f"expense {i}",
         )
@@ -154,12 +156,15 @@ def test_date_page_decodes_only_its_window(tmp_path: Path, monkeypatch: pytest.M
             return envelope
 
         monkeypatch.setattr(repo, "_decode_targeted_row", observe)
-        start, end = date(2024, 1, 2), date(2024, 1, 5)
+        start, end = date(_PAGE_YEAR, 1, 2), date(_PAGE_YEAR, 1, 5)
         expected = sorted(
             (row for row in rows if start <= row.raw.booked_date <= end),
             key=lambda row: ((-1 if descending else 1) * row.raw.booked_date.toordinal(), row.transaction_id),
         )
-        result = repo.load_date_page(start, end, descending=descending, offset=3, limit=5)
+        held = expected[2]
+        result = repo.load_date_page(
+            start, end, descending=descending, after=(held.raw.booked_date, held.transaction_id), limit=5
+        )
         assert result is not None
         page, total = result
         assert total == len(expected)
@@ -182,8 +187,8 @@ def test_date_index_table_carries_only_non_sensitive_routing_columns(
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         engine = profile.repository.engine
-        metadata.create_all(engine, tables=[transaction_date_index_table])
-        columns = {column["name"] for column in sa_inspect(engine).get_columns("transaction_date_index")}
+        metadata.create_all(engine, tables=[ledger_transaction_index_table])
+        columns = {column["name"] for column in sa_inspect(engine).get_columns("ledger_transaction_index")}
 
     assert columns == _NON_SENSITIVE_COLUMNS
 
@@ -196,22 +201,28 @@ def test_load_for_date_range_returns_exactly_the_in_window_transactions(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         inside_q1 = dated_transaction(
-            provider_id="row-q1", filing_date=date(2024, 2, 10), amount=Decimal("10.00"), description="Q1 expense"
+            provider_id="row-q1",
+            filing_date=date(_PAGE_YEAR - 2, 2, 10),
+            amount=Decimal("10.00"),
+            description="Q1 expense",
         )
         inside_q1_edge = dated_transaction(
             provider_id="row-q1-edge",
-            filing_date=date(2024, 3, 31),
+            filing_date=date(_PAGE_YEAR - 2, 3, 31),
             amount=Decimal("20.00"),
             description="Q1 last day",
         )
         outside_q2 = dated_transaction(
-            provider_id="row-q2", filing_date=date(2024, 4, 1), amount=Decimal("30.00"), description="Q2 expense"
+            provider_id="row-q2",
+            filing_date=date(_PAGE_YEAR - 2, 4, 1),
+            amount=Decimal("30.00"),
+            description="Q2 expense",
         )
         catalogue = TransactionCatalogue.from_transactions([inside_q1, inside_q1_edge, outside_q2])
         repo.save(catalogue)
 
         filtered = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_for_date_range(
-            date(2024, 1, 1), date(2024, 3, 31)
+            date(_PAGE_YEAR - 2, 1, 1), date(_PAGE_YEAR - 2, 3, 31)
         )
 
     assert set(filtered.transactions) == {inside_q1.transaction_id, inside_q1_edge.transaction_id}
@@ -246,7 +257,7 @@ def test_load_for_date_range_matches_full_load_filtered_in_memory(
         ]
         repo.save(TransactionCatalogue.from_transactions(rows))
 
-        start, end = date(2023, 1, 1), date(2024, 12, 31)
+        start, end = date(2023, 1, 1), date(_PAGE_YEAR - 2, 12, 31)
         via_index = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_for_date_range(start, end)
         full = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
 
@@ -268,7 +279,7 @@ def test_load_by_ids_matches_exact_full_catalogue_subset_and_omits_missing(
         rows = [
             dated_transaction(
                 provider_id=f"targeted-{index}",
-                filing_date=date(2024, index + 1, 15),
+                filing_date=date(_PAGE_YEAR - 2, index + 1, 15),
                 amount=Decimal(index + 1),
                 description=f"targeted row {index}",
             )
@@ -295,69 +306,79 @@ def test_date_index_is_co_written_atomically_with_save(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         txn = dated_transaction(
-            provider_id="row-atomic", filing_date=date(2024, 5, 20), amount=Decimal("15.00"), description="expense"
+            provider_id="row-atomic",
+            filing_date=date(_PAGE_YEAR - 2, 5, 20),
+            amount=Decimal("15.00"),
+            description="expense",
         )
         repo.save(TransactionCatalogue.from_transactions([txn]))
 
         engine = profile.repository.engine
         with session_scope(engine) as session:
             rows = session.execute(
-                select(transaction_date_index_table).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
+                select(ledger_transaction_index_table).where(
+                    ledger_transaction_index_table.c.bucket_id == profile.bucket_id,
                 ),
             ).all()
+            stored_provider_key = bytes(
+                session.exec_driver_sql("select provider_key from ledger_transaction_index").scalar_one()
+            )
+        counted = day_counted_rows(profile.repository, profile.bucket_id)
 
     assert len(rows) == 1
     (row,) = rows
     assert row.transaction_id == txn.transaction_id
-    assert row.filing_date == date(2024, 5, 20)
-    assert row.filing_year == 2024
+    assert row.filing_date == date(_PAGE_YEAR - 2, 5, 20)
+    assert counted == 1
+    assert b"row-atomic" not in stored_provider_key, "the provider id is stored only as a keyed digest"
+    assert len(stored_provider_key) == 32
 
 
-def test_load_for_date_range_falls_back_to_full_scan_when_index_is_missing(
+def test_a_store_holding_rows_without_their_index_has_it_rebuilt_on_first_read(
     tmp_path: Path,
 ) -> None:
-    """Anti-tautology proof: dropping the index does not change the answer.
+    """Anti-tautology proof: rows that arrive without an index are still the ledger.
 
-    If the index rows for this bucket are gone (or drifted relative to the
-    encrypted membership index), :meth:`load_for_date_range` must fall back to
-    a full decrypt scan filtered in memory and reproduce the identical result
-    -- correctness never depends on the index being present, per
-    ``aeat-ledger-contract``. This is the proof
-    that the perf path is a pure optimisation, not a second source of truth.
+    A store copied as encrypted objects only (a mirror, a restored archive)
+    holds every transaction row and no index. The first read rebuilds the
+    index from the decrypted rows and answers exactly as before; nothing is
+    reported missing and nothing is read as an empty ledger.
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         inside = dated_transaction(
-            provider_id="row-fallback-in", filing_date=date(2024, 2, 1), amount=Decimal("9.00"), description="in"
+            provider_id="row-fallback-in",
+            filing_date=date(_PAGE_YEAR - 2, 2, 1),
+            amount=Decimal("9.00"),
+            description="in",
         )
         outside = dated_transaction(
-            provider_id="row-fallback-out", filing_date=date(2024, 6, 1), amount=Decimal("11.00"), description="out"
+            provider_id="row-fallback-out",
+            filing_date=date(_PAGE_YEAR - 2, 6, 1),
+            amount=Decimal("11.00"),
+            description="out",
         )
         repo.save(TransactionCatalogue.from_transactions([inside, outside]))
+        indexed_before = all_date_index_rows(repo)
 
-        engine = profile.repository.engine
-        with session_scope(engine) as session:
-            session.execute(
-                delete(transaction_date_index_table).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
-                ),
-            )
-        with session_scope(engine) as session:
-            remaining = session.execute(
-                select(transaction_date_index_table.c.id).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
-                ),
-            ).all()
-        assert remaining == [], "fixture must actually drop the index for this proof to be meaningful"
+        lose_ledger_index(profile.repository, profile.bucket_id)
+        assert all_date_index_rows(repo) == {}, "fixture must actually drop the index for this proof to be meaningful"
 
-        via_fallback = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load_for_date_range(
-            date(2024, 1, 1), date(2024, 3, 31)
-        )
+        reopened = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        with pytest.raises(ProfileStoreNeedsUpgradeError):
+            reopened.load_for_date_range(date(_PAGE_YEAR - 2, 1, 1), date(_PAGE_YEAR - 2, 3, 31))
+        reopened.adopt_stored_layout()
+        via_rebuilt = reopened.load_for_date_range(date(_PAGE_YEAR - 2, 1, 1), date(_PAGE_YEAR - 2, 3, 31))
+        indexed_after = all_date_index_rows(reopened)
+        counted = day_counted_rows(profile.repository, profile.bucket_id)
+        found_by_provider_id = reopened.find_by_provider_transaction_id("row-fallback-out")
 
-    assert set(via_fallback.transactions) == {inside.transaction_id}
-    assert via_fallback.transactions[inside.transaction_id] == inside
+    assert set(via_rebuilt.transactions) == {inside.transaction_id}
+    assert via_rebuilt.transactions[inside.transaction_id] == inside
+    assert indexed_after == indexed_before
+    assert counted == 2
+    assert found_by_provider_id == outside
 
 
 def test_date_index_unchanged_transaction_row_is_not_rewritten(
@@ -373,7 +394,10 @@ def test_date_index_unchanged_transaction_row_is_not_rewritten(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         txn = dated_transaction(
-            provider_id="row-stable", filing_date=date(2024, 3, 3), amount=Decimal("42.00"), description="stable"
+            provider_id="row-stable",
+            filing_date=date(_PAGE_YEAR - 2, 3, 3),
+            amount=Decimal("42.00"),
+            description="stable",
         )
         catalogue = TransactionCatalogue.from_transactions([txn])
         repo.save(catalogue)
@@ -381,8 +405,8 @@ def test_date_index_unchanged_transaction_row_is_not_rewritten(
         engine = profile.repository.engine
         with session_scope(engine) as session:
             (first_id,) = session.execute(
-                select(transaction_date_index_table.c.id).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
+                select(ledger_transaction_index_table.c.id).where(
+                    ledger_transaction_index_table.c.bucket_id == profile.bucket_id,
                 ),
             ).one()
 
@@ -391,8 +415,8 @@ def test_date_index_unchanged_transaction_row_is_not_rewritten(
 
         with session_scope(engine) as session:
             (second_id,) = session.execute(
-                select(transaction_date_index_table.c.id).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
+                select(ledger_transaction_index_table.c.id).where(
+                    ledger_transaction_index_table.c.bucket_id == profile.bucket_id,
                 ),
             ).one()
 
@@ -407,12 +431,15 @@ def test_date_index_updates_when_filing_date_changes(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         original_txn = dated_transaction(
-            provider_id="row-moved", filing_date=date(2024, 1, 5), amount=Decimal("60.00"), description="moved"
+            provider_id="row-moved",
+            filing_date=date(_PAGE_YEAR - 2, 1, 5),
+            amount=Decimal("60.00"),
+            description="moved",
         )
         repo.save(TransactionCatalogue.from_transactions([original_txn]))
 
         moved_raw = original_txn.raw.model_copy(
-            update={"booked_date": date(2024, 8, 20), "value_date": date(2024, 8, 20)}
+            update={"booked_date": date(_PAGE_YEAR - 2, 8, 20), "value_date": date(_PAGE_YEAR - 2, 8, 20)}
         )
         moved_payload = original_txn.model_dump(mode="python")
         moved_payload["raw"] = moved_raw
@@ -423,15 +450,17 @@ def test_date_index_updates_when_filing_date_changes(
         engine = profile.repository.engine
         with session_scope(engine) as session:
             index_rows = session.execute(
-                select(transaction_date_index_table.c.transaction_id, transaction_date_index_table.c.filing_date).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
+                select(
+                    ledger_transaction_index_table.c.transaction_id, ledger_transaction_index_table.c.filing_date
+                ).where(
+                    ledger_transaction_index_table.c.bucket_id == profile.bucket_id,
                 ),
             ).all()
 
     assert len(index_rows) == 1
     (transaction_id, filing_date) = index_rows[0]
     assert transaction_id == moved_txn.transaction_id
-    assert filing_date == date(2024, 8, 20)
+    assert filing_date == date(_PAGE_YEAR - 2, 8, 20)
 
 
 def test_partition_by_date_range_splits_in_window_and_out_of_window(
@@ -447,15 +476,21 @@ def test_partition_by_date_range_splits_in_window_and_out_of_window(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         inside_q1 = dated_transaction(
-            provider_id="row-q1", filing_date=date(2024, 2, 10), amount=Decimal("10.00"), description="Q1 expense"
+            provider_id="row-q1",
+            filing_date=date(_PAGE_YEAR - 2, 2, 10),
+            amount=Decimal("10.00"),
+            description="Q1 expense",
         )
         outside_q2 = dated_transaction(
-            provider_id="row-q2", filing_date=date(2024, 4, 1), amount=Decimal("30.00"), description="Q2 expense"
+            provider_id="row-q2",
+            filing_date=date(_PAGE_YEAR - 2, 4, 1),
+            amount=Decimal("30.00"),
+            description="Q2 expense",
         )
         repo.save(TransactionCatalogue.from_transactions([inside_q1, outside_q2]))
 
         partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
-            date(2024, 1, 1), date(2024, 3, 31)
+            date(_PAGE_YEAR - 2, 1, 1), date(_PAGE_YEAR - 2, 3, 31)
         )
 
     assert partition.index_complete is True
@@ -464,11 +499,11 @@ def test_partition_by_date_range_splits_in_window_and_out_of_window(
     assert len(partition.out_of_window) == 1
     out_of_window_projection = partition.out_of_window[0]
     assert out_of_window_projection.transaction_id == outside_q2.transaction_id
-    assert out_of_window_projection.filing_date == date(2024, 4, 1)
+    assert out_of_window_projection.filing_date == date(_PAGE_YEAR - 2, 4, 1)
     assert partition.out_of_window_summary is not None
     assert partition.out_of_window_summary.count == 1
-    assert partition.out_of_window_summary.min_filing_date == date(2024, 4, 1)
-    assert partition.out_of_window_summary.max_filing_date == date(2024, 4, 1)
+    assert partition.out_of_window_summary.min_filing_date == date(_PAGE_YEAR - 2, 4, 1)
+    assert partition.out_of_window_summary.max_filing_date == date(_PAGE_YEAR - 2, 4, 1)
 
 
 def test_partition_by_date_range_uses_one_targeted_secure_object_batch(
@@ -480,25 +515,25 @@ def test_partition_by_date_range_uses_one_targeted_secure_object_batch(
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         inside_jan = dated_transaction(
             provider_id="row-batch-jan",
-            filing_date=date(2024, 1, 10),
+            filing_date=date(_PAGE_YEAR - 2, 1, 10),
             amount=Decimal("10.00"),
             description="batch jan",
         )
         inside_mar = dated_transaction(
             provider_id="row-batch-mar",
-            filing_date=date(2024, 3, 31),
+            filing_date=date(_PAGE_YEAR - 2, 3, 31),
             amount=Decimal("20.00"),
             description="batch mar",
         )
         outside_apr = dated_transaction(
             provider_id="row-batch-apr",
-            filing_date=date(2024, 4, 1),
+            filing_date=date(_PAGE_YEAR - 2, 4, 1),
             amount=Decimal("30.00"),
             description="batch apr",
         )
         outside_dec = dated_transaction(
             provider_id="row-batch-dec",
-            filing_date=date(2024, 12, 20),
+            filing_date=date(_PAGE_YEAR - 2, 12, 20),
             amount=Decimal("40.00"),
             description="batch dec",
         )
@@ -513,7 +548,7 @@ def test_partition_by_date_range_uses_one_targeted_secure_object_batch(
         event.listen(engine, "before_cursor_execute", collect_statement)
         try:
             partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
-                date(2024, 1, 1), date(2024, 3, 31)
+                date(_PAGE_YEAR - 2, 1, 1), date(_PAGE_YEAR - 2, 3, 31)
             )
         finally:
             event.remove(engine, "before_cursor_execute", collect_statement)
@@ -525,11 +560,14 @@ def test_partition_by_date_range_uses_one_targeted_secure_object_batch(
     assert partition.in_window.transactions[inside_jan.transaction_id] == inside_jan
     assert partition.in_window.transactions[inside_mar.transaction_id] == inside_mar
     assert {row.transaction_id for row in partition.out_of_window} == expected_out_of_window
-    assert {row.filing_date for row in partition.out_of_window} == {date(2024, 4, 1), date(2024, 12, 20)}
+    assert {row.filing_date for row in partition.out_of_window} == {
+        date(_PAGE_YEAR - 2, 4, 1),
+        date(_PAGE_YEAR - 2, 12, 20),
+    }
     assert partition.out_of_window_summary is not None
     assert partition.out_of_window_summary.count == 2
-    assert partition.out_of_window_summary.min_filing_date == date(2024, 4, 1)
-    assert partition.out_of_window_summary.max_filing_date == date(2024, 12, 20)
+    assert partition.out_of_window_summary.min_filing_date == date(_PAGE_YEAR - 2, 4, 1)
+    assert partition.out_of_window_summary.max_filing_date == date(_PAGE_YEAR - 2, 12, 20)
 
     secure_object_selects = [
         statement for statement in statements if "from secure_objects" in statement and statement.startswith("select")
@@ -538,7 +576,7 @@ def test_partition_by_date_range_uses_one_targeted_secure_object_batch(
     point_key_selects = [statement for statement in secure_object_selects if "object_key =" in statement]
 
     assert len(batch_selects) == 1, "schema cutover and payload integrity must share one addressed snapshot"
-    assert len(point_key_selects) == 1, "only the membership-index lookup should use a point secure-object read"
+    assert point_key_selects == [], "membership is the index: no membership object is read"
     assert not any(
         "from secure_objects" in statement and "object_key in" not in statement and "object_key =" not in statement
         for statement in secure_object_selects
@@ -563,7 +601,7 @@ def test_partition_by_date_range_matches_full_load_filtered_in_memory(
         ]
         repo.save(TransactionCatalogue.from_transactions(rows))
 
-        start, end = date(2023, 1, 1), date(2024, 12, 31)
+        start, end = date(2023, 1, 1), date(_PAGE_YEAR - 2, 12, 31)
         partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(start, end)
         full = TransactionCatalogueRepository(bucket_id=profile.bucket_id).load()
 
@@ -588,71 +626,60 @@ def test_partition_by_date_range_matches_full_load_filtered_in_memory(
         assert out_of_window_projection.filing_date == real_filing_date
 
 
-def test_partition_by_date_range_falls_back_to_full_scan_on_stale_index(
+def test_a_failed_index_write_stores_no_transaction_row(
     tmp_path: Path,
 ) -> None:
-    """Anti-staleness proof (mandatory): a mismatched index forces a full-scan fallback, never a silent drop.
+    """Anti-staleness proof (mandatory): a row and its index entry are stored together or not at all.
 
-    Deletes one index row (simulating a crash between the encrypted commit and
-    the separate index-sync transaction, or a partially-rebuilt index) and
-    asserts the completeness gate detects the count/id mismatch and falls back
-    to a full decrypt scan -- reproducing the identical partition a complete
-    index would have produced, with ``index_complete=False`` recording which
-    path served the read. This is the guard against reopening the
-    stale-index silent-drop class: a stale index must cost latency, never
-    correctness.
+    The index is the ledger's membership, so a row committed without its index
+    entry would be a transaction no read ever returns. The index write is
+    failed at the cursor, inside the transaction that has already written the
+    encrypted rows, and the store must then hold neither.
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-        inside = dated_transaction(
-            provider_id="row-stale-in", filing_date=date(2024, 2, 1), amount=Decimal("9.00"), description="in"
+        kept = dated_transaction(
+            provider_id="row-kept", filing_date=date(_PAGE_YEAR - 2, 2, 1), amount=Decimal("9.00"), description="kept"
         )
-        outside = dated_transaction(
-            provider_id="row-stale-out", filing_date=date(2024, 6, 1), amount=Decimal("11.00"), description="out"
+        refused = dated_transaction(
+            provider_id="row-refused",
+            filing_date=date(_PAGE_YEAR - 2, 6, 1),
+            amount=Decimal("11.00"),
+            description="refused",
         )
-        repo.save(TransactionCatalogue.from_transactions([inside, outside]))
-
+        repo.save(TransactionCatalogue.from_transactions([kept]))
         engine = profile.repository.engine
-        # Delete only the OUT-of-window row's index entry: the membership
-        # index still lists both transaction ids, but the date index is now
-        # incomplete for this bucket -- a genuine staleness signal, not an
-        # empty-index case already covered by the full-fallback test above.
-        with session_scope(engine) as session:
-            session.execute(
-                delete(transaction_date_index_table).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
-                    transaction_date_index_table.c.transaction_id == outside.transaction_id,
-                ),
-            )
-        with session_scope(engine) as session:
-            remaining = (
-                session.execute(
-                    select(transaction_date_index_table.c.transaction_id).where(
-                        transaction_date_index_table.c.bucket_id == profile.bucket_id,
-                    ),
-                )
-                .scalars()
-                .all()
-            )
-        assert remaining == [inside.transaction_id], (
-            "fixture must leave the index with exactly one stale (missing) row for this proof to be meaningful"
-        )
+        row_writes: list[str] = []
 
-        partition = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(
-            date(2024, 1, 1), date(2024, 3, 31)
-        )
+        def fail_index_write(_conn: object, _cursor: object, statement: str, *_args: object) -> None:
+            if statement.startswith("INSERT INTO secure_objects"):
+                row_writes.append(statement)
+            if statement.startswith("INSERT INTO ledger_transaction_index"):
+                raise RuntimeError("injected index write failure")
 
-    assert partition.index_complete is False
-    assert set(partition.in_window.transactions) == {inside.transaction_id}
-    assert partition.in_window.transactions[inside.transaction_id] == inside
-    assert len(partition.out_of_window) == 1
-    assert partition.out_of_window[0].transaction_id == outside.transaction_id
-    assert partition.out_of_window[0].filing_date == date(2024, 6, 1)
-    assert partition.out_of_window_summary is not None
-    assert partition.out_of_window_summary.count == 1
-    assert partition.out_of_window_summary.min_filing_date == date(2024, 6, 1)
-    assert partition.out_of_window_summary.max_filing_date == date(2024, 6, 1)
+        event.listen(engine, "before_cursor_execute", fail_index_write)
+        try:
+            with pytest.raises(RuntimeError, match="injected index write failure"):
+                repo.insert_with_secure_object_writes((refused,), ())
+        finally:
+            event.remove(engine, "before_cursor_execute", fail_index_write)
+
+        reopened = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        stored = reopened.load()
+        with session_scope(engine) as session:
+            stored_rows = session.execute(
+                select(func.count())
+                .select_from(secure_objects_table)
+                .where(secure_objects_table.c.namespace == TRANSACTION_CATALOGUE_NAMESPACE.namespace)
+            ).scalar_one()
+        partition = reopened.partition_by_date_range(date(_PAGE_YEAR - 2, 1, 1), date(_PAGE_YEAR - 2, 3, 31))
+
+    assert row_writes, "the encrypted row was written before the index write failed, or this proves nothing"
+    assert set(stored.transactions) == {kept.transaction_id}
+    assert stored_rows == 1
+    assert set(partition.in_window.transactions) == {kept.transaction_id}
+    assert partition.out_of_window == ()
 
 
 def test_date_index_removes_row_for_deleted_transaction(
@@ -663,10 +690,10 @@ def test_date_index_removes_row_for_deleted_transaction(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         keep = dated_transaction(
-            provider_id="row-keep", filing_date=date(2024, 3, 1), amount=Decimal("1.00"), description="keep"
+            provider_id="row-keep", filing_date=date(_PAGE_YEAR - 2, 3, 1), amount=Decimal("1.00"), description="keep"
         )
         drop = dated_transaction(
-            provider_id="row-drop", filing_date=date(2024, 3, 2), amount=Decimal("2.00"), description="drop"
+            provider_id="row-drop", filing_date=date(_PAGE_YEAR - 2, 3, 2), amount=Decimal("2.00"), description="drop"
         )
         repo.save(TransactionCatalogue.from_transactions([keep, drop]))
         repo.save(TransactionCatalogue.from_transactions([keep]))
@@ -675,8 +702,8 @@ def test_date_index_removes_row_for_deleted_transaction(
         with session_scope(engine) as session:
             remaining_ids = (
                 session.execute(
-                    select(transaction_date_index_table.c.transaction_id).where(
-                        transaction_date_index_table.c.bucket_id == profile.bucket_id,
+                    select(ledger_transaction_index_table.c.transaction_id).where(
+                        ledger_transaction_index_table.c.bucket_id == profile.bucket_id,
                     ),
                 )
                 .scalars()
@@ -710,10 +737,10 @@ def test_eligible_span_equals_filing_date_for_a_row_without_a_timing_override(
         with session_scope(engine) as session:
             row = session.execute(
                 select(
-                    transaction_date_index_table.c.filing_date,
-                    transaction_date_index_table.c.eligible_from,
-                    transaction_date_index_table.c.eligible_to,
-                ).where(transaction_date_index_table.c.bucket_id == profile.bucket_id),
+                    ledger_transaction_index_table.c.filing_date,
+                    ledger_transaction_index_table.c.eligible_from,
+                    ledger_transaction_index_table.c.eligible_to,
+                ).where(ledger_transaction_index_table.c.bucket_id == profile.bucket_id),
             ).one()
 
     filing_date, eligible_from, eligible_to = row
@@ -731,8 +758,8 @@ def test_partition_keeps_a_cash_accounting_row_whose_devengo_precedes_its_filing
     the ledger filing date, so partitioning on the filing date alone reports
     the row out-of-window undecrypted and silently drops its Q1 cuota
     devengada. The partition must select on the eligible-date span instead.
-    Asserts BOTH partition paths -- the plaintext-index fast path and the
-    full-scan fallback -- because the fallback carried the identical defect.
+    Asserts BOTH an index written with the row and one rebuilt from the
+    stored rows, because the rebuild derives the span a second time.
     """
 
     q1_start, q1_end = date(2026, 1, 1), date(2026, 3, 31)
@@ -749,22 +776,17 @@ def test_partition_keeps_a_cash_accounting_row_whose_devengo_precedes_its_filing
 
         indexed = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(q1_start, q1_end)
 
-        engine = profile.repository.engine
-        with session_scope(engine) as session:
-            session.execute(
-                delete(transaction_date_index_table).where(
-                    transaction_date_index_table.c.bucket_id == profile.bucket_id,
-                ),
-            )
-        fallback = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(q1_start, q1_end)
+        lose_ledger_index(profile.repository, profile.bucket_id)
+        reopened = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        reopened.adopt_stored_layout()
+        rebuilt = reopened.partition_by_date_range(q1_start, q1_end)
 
     assert indexed.index_complete is True
     assert set(indexed.in_window.transactions) == {cash_sale.transaction_id}
     assert indexed.out_of_window == ()
 
-    assert fallback.index_complete is False
-    assert set(fallback.in_window.transactions) == {cash_sale.transaction_id}
-    assert fallback.out_of_window == ()
+    assert set(rebuilt.in_window.transactions) == {cash_sale.transaction_id}
+    assert rebuilt.out_of_window == ()
 
 
 def test_partition_excludes_a_cash_accounting_row_with_no_date_in_the_window(

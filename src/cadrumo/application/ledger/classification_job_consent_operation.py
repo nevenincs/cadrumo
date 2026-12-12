@@ -44,6 +44,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPAB
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -250,6 +251,7 @@ class ClassificationJobRevokeConsentExecutor(_ConsentChange):
 def build_ledger_classify_job_authorise_definition(ports: ClassificationJobConsentPorts) -> OperationDefinition:
     """Declare one recorded, revision-guarded grant whose refusals carry their typed detail."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_CLASSIFY_JOB_AUTHORISE_DEFINITION_ID,
         request_type=LedgerClassifyJobAuthoriseRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -266,6 +268,7 @@ def build_ledger_classify_job_authorise_definition(ports: ClassificationJobConse
 def build_ledger_classify_job_revoke_consent_definition(ports: ClassificationJobConsentPorts) -> OperationDefinition:
     """Declare one recorded, revision-guarded withdrawal whose refusals carry their typed detail."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_CLASSIFY_JOB_REVOKE_CONSENT_DEFINITION_ID,
         request_type=LedgerClassifyJobRevokeConsentRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

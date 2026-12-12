@@ -84,6 +84,34 @@ class _VerifyPersistence:
         assert bucket_id == self.bucket_id
         return tuple(self.rows.values())
 
+    def page_observations(
+        self,
+        *,
+        bucket_id: str,
+        surface: VerifySurface | None,
+        nif: str | None,
+        before_route_id: int | None,
+        limit: int,
+    ) -> tuple[tuple[int, VerifyObservation], ...]:
+        assert bucket_id == self.bucket_id
+        matching = [
+            (position, row)
+            for position, row in enumerate(self.rows.values(), start=1)
+            if (surface is None or row.surface is surface) and (nif is None or row.nif == nif)
+        ]
+        return tuple(
+            (position, row)
+            for position, row in reversed(matching)
+            if before_route_id is None or position < before_route_id
+        )[:limit]
+
+    def observation_count(self, *, bucket_id: str, surface: VerifySurface | None, nif: str | None) -> int:
+        return len(
+            self.page_observations(
+                bucket_id=bucket_id, surface=surface, nif=nif, before_route_id=None, limit=len(self.rows) + 1
+            )
+        )
+
     def save(self, observation: VerifyObservation) -> None:
         assert self.authority.guard_depth == 1
         assert observation.bucket_id == self.bucket_id

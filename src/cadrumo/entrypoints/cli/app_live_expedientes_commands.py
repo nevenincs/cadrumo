@@ -12,6 +12,8 @@ from uuid import UUID
 
 import typer
 
+from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
+
 from ...application.live.capture_mode import LiveCaptureMode
 from .app_live_auth_preflight import emit_live_auth_preflight, metric_line
 from .common import active_bucket_id_or_refuse, emit_envelope, resolve_pull_year_range
@@ -24,6 +26,7 @@ from .operation_expedientes_read import (
     read_expedientes_list_for_cli,
     read_expedientes_show_for_cli,
 )
+from .page_options import page_more_line, read_cli_page
 
 
 def expedientes_pull(
@@ -115,32 +118,47 @@ def expedientes_pull(
     emit_envelope(ctx, command="app.live.expedientes.pull", result=result, lines=lines)
 
 
-def expedientes_list(ctx: typer.Context) -> None:
-    """List persisted expedientes snapshots for the active bucket.
+def expedientes_list(
+    ctx: typer.Context, limit: int | None = None, cursor: str | None = None, all_rows: bool = False
+) -> None:
+    """List persisted expedientes snapshots for the active bucket, newest first.
 
-    The registered exact-profile read emits :class:`ExpedientesListResult`
-    summary rows; per-declaration fields remain on :class:`ExpedientesViewResult`.
+    The registered exact-profile read serves one page; ``--all`` follows its
+    cursors. It emits :class:`ExpedientesListResult` summary rows;
+    per-declaration fields remain on :class:`ExpedientesViewResult`.
     """
+    from ...application.live.expedientes_read_operation import ExpedientesListPublicResultV1
     from .app_live_expedientes_results import ExpedientesListResult, ExpedienteSnapshotSummaryPayload
 
-    projection = read_expedientes_list_for_cli(ctx).projection
-    bucket_id = projection.bucket_id
+    bucket_id = active_bucket_id_or_refuse()
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> ExpedientesListPublicResultV1:
+        read = read_expedientes_list_for_cli(ctx, limit=page_limit, cursor=page_cursor)
+        if read.projection.bucket_id != bucket_id:
+            raise invalid_completion_error(read.completion)
+        return read.projection
+
+    rows, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
     result = ExpedientesListResult(
         bucket_id=bucket_id,
-        count=projection.count,
-        rows=[
+        items=[
             ExpedienteSnapshotSummaryPayload(
                 snapshot_id=row.snapshot_id,
                 captured_at=row.captured_at.isoformat(),
                 source_url=row.source_url,
                 declaration_count=row.declaration_count,
             )
-            for row in projection.rows
+            for row in rows
         ],
+        next_cursor=next_cursor,
     )
-    lines = [f"bucket\t{bucket_id}", f"count\t{projection.count}"]
-    for row in projection.rows:
-        lines.append(f"{row.snapshot_id}\t{row.captured_at.isoformat()}\tdeclarations={row.declaration_count}")
+    lines = [f"bucket\t{bucket_id}"]
+    lines.extend(
+        f"{row.snapshot_id}\t{row.captured_at.isoformat()}\tdeclarations={row.declaration_count}" for row in rows
+    )
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     emit_envelope(ctx, command="app.live.expedientes.list", result=result, lines=lines)
 
 

@@ -7,11 +7,11 @@ supersessions, amendments, and discards.
 Two subjects are assembled here, and they are genuinely different queries
 rather than one query with a parameter. :func:`assemble_work_unit_history`
 narrows to a single :class:`~WorkUnit` and walks the object-scoped streams that
-belong to it. :func:`assemble_modelo_lifecycle_history` spans every work unit that filed
+belong to it. :func:`read_modelo_lifecycle_history_page` spans every work unit that filed
 one modelo, selecting on the ``modelo`` subject key events carry in their own
-payload. They share this module because they share a substrate, a projection
-row and an ordering; they are not layered on one another, because neither
-narrows to the other.
+payload, a page at a time newest recorded first. They share this module because
+they share a substrate and a projection row; they are not layered on one
+another, because neither narrows to the other.
 
 The catalogue substrate is the bucket-scoped append-only event log exposed by
 :class:`~cadrumo.domain.buckets.protocols.BucketEventHistoryRepositoryProtocol`. Events scoped to a work unit land under
@@ -45,6 +45,7 @@ See Also:
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -58,13 +59,16 @@ from ...domain.buckets.event import (
     BucketEventType,
     bucket_event_order_key,
 )
+from ...domain.buckets.protocols import BucketEventSelection
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.codes import ModeloCode
 from ...domain.modelos.filing_record import ModeloRecord
 from ...domain.modelos.verification_report import VerificationReport
 from ...domain.modelos.work_unit import WorkUnitCatalogue
+from ..bucket_event_pages import bucket_event_filter_digest, bucket_event_page, keyed_bucket_event_reader
 from ..calculations.verification_report_gate import require_verification_report_coordinates_current
+from ..operations.page_contract import PageRequest
 from .action_errors import WorkUnitNotFoundError
 from .history_ports import ModeloHistoryPorts
 from .work_selection import (
@@ -278,7 +282,7 @@ def admitted_modelo_history_event_types() -> frozenset[BucketEventType]:
     reports absence exactly as it reports emptiness.
 
     Admission by type is deliberately broad: it is
-    :func:`assemble_modelo_lifecycle_history`'s SUBJECT filter that selects, and an event
+    :func:`read_modelo_lifecycle_history_page`'s SUBJECT filter that selects, and an event
     carrying no ``modelo`` payload key self-excludes there. That division is
     what makes a newly declared event type impossible to drop by omission.
     """
@@ -304,12 +308,13 @@ def _event_filing_year(payload: Mapping[str, str]) -> str:
 
 
 class ModeloLifecycleHistory(BaseModel):
-    """Chronologically ordered event timeline for one modelo across every work unit.
+    """One page of the event timeline for one modelo across every work unit, newest recorded first.
 
     The sibling of :class:`WorkUnitHistory` at the other subject grain: that
     one narrows to a single :class:`~WorkUnit` lifecycle, this one spans every
     work unit that filed the same modelo, optionally narrowed to one filing
-    year and period.
+    year and period. ``next_cursor`` continues after ``events`` and is
+    ``None`` after the last page.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -318,63 +323,74 @@ class ModeloLifecycleHistory(BaseModel):
     filing_year: int | None = None
     period: str | None = None
     events: tuple[BucketEvent, ...] = Field(default_factory=tuple)
+    next_cursor: str | None = None
 
 
-def assemble_modelo_lifecycle_history(
+def read_modelo_lifecycle_history_page(
     modelo: str,
     *,
     filing_year: int | None = None,
     period: str | None = None,
     ports: ModeloHistoryPorts,
+    page: PageRequest,
+    operation: str,
+    profile_id: UUID,
 ) -> ModeloLifecycleHistory:
-    """Return a :class:`ModeloLifecycleHistory` covering every bucket event recorded against ``modelo``.
+    """Return one page of the bucket events recorded against ``modelo``, newest recorded first.
 
     Serves ``aeat app modelo history``. Admission is the taxonomy-derived set
     from :func:`admitted_modelo_history_event_types`; selection is the event
     payload's own ``modelo`` subject key, optionally narrowed by
-    ``filing_year`` and ``period``.
+    ``filing_year`` and ``period``. The store keeps a keyed route per event
+    naming a modelo, so a page reads only the events of ``modelo`` whatever
+    else the history records.
 
     ``modelo`` is validated into :class:`ModeloCode` before anything is loaded,
     so a malformed identifier is refused rather than answered with an empty
     timeline. An empty result then means the modelo has no history, which is a
     different fact from the identifier never having been able to have one.
 
-    Rows are ordered by :func:`bucket_event_order_key`, the shared total order
-    every other bucket-event view uses. ``occurred_at`` alone does not order
-    these events: emissions inside one operation share an instant by design, so
-    ties would fall through to catalogue mapping order and two readers could
-    render the operator different timelines with nothing invalid anywhere.
+    The page's cursor names ``operation``, ``profile_id`` and these filters, so
+    it continues only the read it was served for.
 
     The function never writes to repositories and never contacts AEAT.
+
+    Raises:
+        PageCursorRefusedError: The cursor is malformed or altered, or it
+            continues another operation, profile or filter.
 
     See Also:
         :func:`assemble_work_unit_history`:
             The same projection at the single-work-unit subject grain.
     """
     subject = ModeloCode(modelo)
-    repository = ports.bucket_event_repository
     admitted = admitted_modelo_history_event_types()
     wanted_year = None if filing_year is None else str(filing_year)
 
-    collected: list[BucketEvent] = []
-    for event in repository.load().events.values():
-        if event.event_type not in admitted:
-            continue
-        payload = dict(event.payload)
-        if payload.get("modelo", "") != subject:
-            continue
-        if wanted_year is not None and _event_filing_year(payload) != wanted_year:
-            continue
-        if period is not None and payload.get("period", "") != period:
-            continue
-        collected.append(event)
+    def keep(event: BucketEvent) -> bool:
+        payload = event.payload
+        return (
+            event.event_type in admitted
+            and payload.get("modelo", "") == subject
+            and (wanted_year is None or _event_filing_year(payload) == wanted_year)
+            and (period is None or payload.get("period", "") == period)
+        )
 
-    collected.sort(key=bucket_event_order_key)
+    events, next_cursor = bucket_event_page(
+        keyed_bucket_event_reader(ports.bucket_event_repository),
+        selection=BucketEventSelection(modelos=frozenset({str(subject)})),
+        keep=keep,
+        request=page,
+        operation=operation,
+        profile_id=profile_id,
+        filter_digest=bucket_event_filter_digest({"modelo": str(subject), "year": wanted_year, "period": period}),
+    )
     return ModeloLifecycleHistory(
         modelo=subject,
         filing_year=filing_year,
         period=period,
-        events=tuple(collected),
+        events=events,
+        next_cursor=next_cursor,
     )
 
 
@@ -382,6 +398,6 @@ __all__ = [
     "ModeloLifecycleHistory",
     "WorkUnitHistory",
     "admitted_modelo_history_event_types",
-    "assemble_modelo_lifecycle_history",
     "assemble_work_unit_history",
+    "read_modelo_lifecycle_history_page",
 ]

@@ -237,8 +237,9 @@ def test_native_cli_lists_and_resolves_exact_and_unique_invoice_prefixes(
                     pytrace=False,
                 )
             inventory = unwrap_cli_result(listed)
-            assert inventory["count"] == 3
-            rows = cast(list[dict[str, object]], inventory["rows"])
+            assert inventory["next_cursor"] is None
+            rows = cast(list[dict[str, object]], inventory["items"])
+            assert len(rows) == 3
             assert {cast(str, row["invoice_id"]) for row in rows} == set(fixture.catalogue.invoices)
 
             exact = session.invoke_password("app", "ledger", "invoice", "view", fixture.unique_invoice_id)
@@ -260,7 +261,8 @@ def test_native_cli_lists_and_resolves_exact_and_unique_invoice_prefixes(
             assert context["terminal_condition"] == "refused"
             assert context["effect"] == "none"
             assert context["invoice_id"] == fixture.ambiguous_prefix
-            assert tuple(cast(str, context["candidates"]).split(", ")) == fixture.ambiguous_invoice_ids
+            # The candidates are named in id order, the order the id index holds them in.
+            assert tuple(cast(str, context["candidates"]).split(", ")) == tuple(sorted(fixture.ambiguous_invoice_ids))
 
         assert _catalogue_after_password_login(session.profile_id, authority_operation) == fixture.catalogue
 
@@ -284,7 +286,7 @@ def test_native_invoice_reads_refuse_finite_period_grants_before_submission(
             error = require_error_document(refused.output)["error"]
             assert error["code"] == "REFUSED_RUNTIME_FRONTEND", error
             context = cast(dict[str, object], error["context"])
-            assert context == {"reason": "period_denied", "request_faults": "", "sign_in": "null"}, context
+            assert context == {"reason": "period_denied"}, context
 
         assert _catalogue_after_password_login(session.profile_id, authority_operation) == fixture.catalogue
 

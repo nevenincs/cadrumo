@@ -14,6 +14,7 @@ from ..operations.capabilities import (
 )
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .contracts import (
@@ -76,6 +77,7 @@ def _definition(definition_id: str, ports_factory: RetencionSoportadaAbsencePort
     request_type = _REQUEST_TYPES[definition_id]
     is_list = request_type is RetencionSoportadaAbsenceListRequest
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

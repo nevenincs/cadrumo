@@ -21,7 +21,7 @@ pub mod navigation;
 mod picked_files;
 pub mod provider_settings;
 pub(crate) mod relay;
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod scripted;
 pub mod sede_view;
 mod settle;
@@ -33,7 +33,6 @@ pub mod token;
 #[cfg(target_os = "macos")]
 pub mod traffic_lights;
 pub mod user_profile;
-#[cfg(windows)]
 pub mod webview;
 #[cfg(windows)]
 pub mod webview_environment;
@@ -244,8 +243,16 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
     let builder = {
         let ready = launch.diagnostics.clone();
         builder.on_webview_ready(move |webview| {
-            webview::restrict(&webview, ready.clone());
-            webview::observe(&webview, ready.clone());
+            webview::webview2::restrict(&webview, ready.clone());
+            webview::webview2::observe(&webview, ready.clone());
+        })
+    };
+    #[cfg(target_os = "linux")]
+    let builder = {
+        let ready = launch.diagnostics.clone();
+        builder.on_webview_ready(move |webview| {
+            webview::gtk::restrict(&webview, ready.clone());
+            webview::gtk::observe(&webview, ready.clone());
         })
     };
     builder.build()

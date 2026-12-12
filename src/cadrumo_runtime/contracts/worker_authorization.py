@@ -134,17 +134,68 @@ class WorkerAuthorityCheck(BaseModel):
     The runtime evaluates admission and answers at once. It holds no fence and
     issues no permit, so a COMMIT, whose fence is what it asks for, is never
     checked this way.
+
+    ``ahead`` is the same operation's START, which the runtime evaluates in
+    the same look when the SUBMIT is admitted, so the worker need not ask
+    again while that evaluation is fresh.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     kind: Literal["check"] = "check"
     authority: WorkerAuthorityRequest
+    ahead: WorkerAuthorizationRequest | None = None
 
     @model_validator(mode="after")
     def _refuse_commit(self) -> WorkerAuthorityCheck:
         if self.authority.request.action is AccessAction.COMMIT:
             raise ValueError("a COMMIT holds its fence and is never only checked")
         return self
+
+    @model_validator(mode="after")
+    def _ahead_is_this_submissions_start(self) -> WorkerAuthorityCheck:
+        ahead = self.ahead
+        if ahead is not None and (
+            self.authority.request.action is not AccessAction.SUBMIT
+            or ahead.request.action is not AccessAction.START
+            or ahead.connection_id != self.authority.connection_id
+            or ahead.session_id != self.authority.session_id
+            or ahead.operation_id != self.authority.operation_id
+            or ahead.request.definition_id != self.authority.request.definition_id
+        ):
+            raise ValueError("only a SUBMIT is checked with the START of the same operation and session ahead")
+        return self
+
+
+WORKER_RETIREMENT_BEAT_SECONDS = 0.05
+"""How often the runtime states its retirement sequence to a watching worker."""
+
+WORKER_RETIREMENT_STALL_SECONDS = 0.25
+"""The silence after which a worker holds its retirement watch stalled, and so every session retired."""
+
+WORKER_START_EVALUATION_SECONDS = 0.25
+"""How long a runtime evaluation of one START lets the worker begin that START without asking again."""
+
+
+class WorkerRetirementWatch(BaseModel):
+    """Ask the runtime to state its retirement sequence on this connection until it closes.
+
+    The connection then carries nothing else. It grants nothing: it only lets
+    the worker learn, in order, that the runtime ended a session.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    kind: Literal["retirement_watch"] = "retirement_watch"
+    request_id: UUID
+
+
+class WorkerRetirementBeat(BaseModel):
+    """The runtime's retirement sequence now; it rises by one each time the runtime ends sessions."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    kind: Literal["retirement_beat"] = "retirement_beat"
+    request_id: UUID
+    runtime_boot_id: UUID
+    retirement_sequence: NonNegativeInt
 
 
 type WorkerAuthorityEnvelopeRequest = Annotated[
@@ -153,7 +204,8 @@ type WorkerAuthorityEnvelopeRequest = Annotated[
     | WorkerAutomationInventoryRequest
     | WorkerApprovalRequest
     | WorkerOperationsAdvanced
-    | WorkerAuthorityCheck,
+    | WorkerAuthorityCheck
+    | WorkerRetirementWatch,
     Field(discriminator="kind"),
 ]
 
@@ -192,6 +244,10 @@ class WorkerAuthorityChecked(BaseModel):
     request_id: UUID
     runtime_boot_id: UUID
     expires_at: UtcInstant
+    # The runtime's retirement sequence when it evaluated; a later retirement carries a higher one.
+    retirement_sequence: NonNegativeInt
+    # Whether the START sent ahead was admitted in the same look.
+    ahead_admitted: bool = False
 
 
 class WorkerAutomationInventoryPermit(BaseModel):
@@ -337,6 +393,10 @@ class WorkerAuthorizationOwner(Protocol):
         self, request: WorkerAutomationInventoryRequest
     ) -> AbstractContextManager[WorkerAutomationInventoryAllowed]:
         """Read inventory for the original human session while its fence is held."""
+        ...
+
+    def retirement_sequence(self) -> int:
+        """Return how many times this profile's sessions have been ended; never blocks."""
         ...
 
     def operations_advanced(

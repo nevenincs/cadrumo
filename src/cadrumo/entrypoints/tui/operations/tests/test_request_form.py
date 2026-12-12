@@ -52,7 +52,7 @@ def _entry(definition_id: str) -> OperationCatalogueEntryV1:
 
 
 def _fields(definition_id: str) -> tuple[RequestFieldV1, ...]:
-    return request_fields(_entry(definition_id).input_json_schema, profile_id=_PROFILE_ID)
+    return request_fields(_entry(definition_id).worded_input_json_schema, profile_id=_PROFILE_ID)
 
 
 def _with_subject_field(reference: OperationSubjectReferenceV1, document: dict[str, object]) -> dict[str, object]:
@@ -164,7 +164,8 @@ def test_scalar_fields_are_typed_and_a_nested_field_is_edited_as_json() -> None:
     by_name = {field.name: field for field in _fields(_VIEW)}
 
     assert by_name["page_kind"].kind is RequestFieldKind.ENUM
-    assert by_name["page_kind"].required
+    assert not by_name["page_kind"].required
+    assert by_name["page_kind"].initial == "status"
     assert "facts" in by_name["page_kind"].choice_labels
     assert by_name["cursor"].kind is RequestFieldKind.INTEGER
     assert by_name["cursor"].initial == "0"
@@ -226,7 +227,7 @@ def test_the_request_model_s_refusals_are_reported_against_their_fields_without_
 
     assert problems == {}
     assert validation.payload is None
-    assert set(validation.field_errors) == {"page_kind", "limit", "expected_content_digest"}
+    assert set(validation.field_errors) == {"limit", "expected_content_digest"}
     assert validation.general_errors == ()
     rendered = json.dumps(validation.field_errors)
     assert rejected_digest not in rendered

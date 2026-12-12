@@ -41,6 +41,8 @@ const record: LedgerEvidenceRecordProjection = {
 };
 const row: EvidenceReviewQueueRowProjection = {
   evidence_reference: "e1",
+  reference_kind: "evidence",
+  source_file_name: "factura-trazo.pdf",
   extractor: "text_layer",
   drafted_at: fixtureInstant(10, 15, "10:00:00Z"),
   blocking_count: 0,

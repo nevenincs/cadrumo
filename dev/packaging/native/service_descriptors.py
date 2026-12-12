@@ -26,6 +26,10 @@ if TYPE_CHECKING:
 
 # The leading arguments that start the runtime console script as a role of the desktop image.
 _RUNTIME_ROLE = ("--role", "runtime")
+# The network MCP door's own image, its fixed module, and the leading argument that makes it serve HTTP.
+DOOR_SERVICE_ID = "cadrumo-mcp-door"
+_DOOR_MODULE = "cadrumo_mcp.mcp.main"
+_DOOR_ARGUMENTS = ("--http",)
 
 
 def _public_operations(build_registry: Callable[[], ManifestOperationRegistry]) -> list[str]:
@@ -137,8 +141,26 @@ def stage_service_descriptors(root: Path, layout: dict[str, Any], images: tuple[
     }
     if holder_arguments:
         holder["launch_arguments"] = holder_arguments
+    staged = [service, holder]
+    if parents:
+        # The door is started by the desktop application and only verifies keys: the runtime
+        # grants its class on the desktop's registration, never by this descriptor's scope.
+        door_image = entrypoints[DOOR_SERVICE_ID]
+        staged.append(
+            {
+                "service_id": DOOR_SERVICE_ID,
+                "launch_image": door_image,
+                "launch_module": _DOOR_MODULE,
+                "image_digest": digest(root / door_image),
+                "record_capabilities": [],
+                "operation_scope": dict(ceiling, operations=[], actions=[]),
+                "allow_descendants": False,
+                "allowed_parent_images": parents,
+                "launch_arguments": list(_DOOR_ARGUMENTS),
+            }
+        )
     descriptors: list[Mapping[str, Any]] = []
-    for descriptor in (service, holder):
+    for descriptor in staged:
         descriptor["descriptor_digest"] = sha256_hex(canonical_json_bytes(descriptor))
         descriptors.append(descriptor)
     relative = layout["files"]["service_descriptors"]

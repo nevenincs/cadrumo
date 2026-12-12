@@ -109,6 +109,9 @@ _DISPONIBLE: CasillaId = validated_casilla_id("iva.compensacion-disponible-fin-p
 # prorrata, so its 4T filed a [44] of zero.
 _DEVENGADA: CasillaId = validated_casilla_id("iva.cuota-devengada-total")
 _DEDUCIBLE: CasillaId = validated_casilla_id("iva.cuota-deducible-total")
+# The printed boxes a filed 303 copies those totals into, [27] and [45], which the 390 reads.
+_DEVENGADA_IMPRESA: CasillaId = validated_casilla_id("27")
+_DEDUCIBLE_IMPRESA: CasillaId = validated_casilla_id("45")
 _RESULTADO_GENERAL: CasillaId = validated_casilla_id("iva.resultado-regimen-general")
 _PRORRATA_REGULARIZACION: CasillaId = validated_casilla_id("44")
 
@@ -123,6 +126,8 @@ _M303_COMPENSACION_BY_PERIOD: dict[str, dict[CasillaId, Decimal]] = {
     "1T": {
         _DEVENGADA: Decimal("0.00"),
         _DEDUCIBLE: Decimal("100.00"),
+        _DEVENGADA_IMPRESA: Decimal("0.00"),
+        _DEDUCIBLE_IMPRESA: Decimal("100.00"),
         _RESULTADO_GENERAL: Decimal("-100.00"),
         M303_COMPENSATION_RESULTADO_CASILLA: Decimal("-100.00"),
         _GENERADA: Decimal("100.00"),
@@ -133,6 +138,8 @@ _M303_COMPENSACION_BY_PERIOD: dict[str, dict[CasillaId, Decimal]] = {
     "2T": {
         _DEVENGADA: Decimal("60.00"),
         _DEDUCIBLE: Decimal("0.00"),
+        _DEVENGADA_IMPRESA: Decimal("60.00"),
+        _DEDUCIBLE_IMPRESA: Decimal("0.00"),
         _RESULTADO_GENERAL: Decimal("60.00"),
         M303_COMPENSATION_RESULTADO_CASILLA: Decimal("60.00"),
         _GENERADA: Decimal("0.00"),
@@ -143,6 +150,8 @@ _M303_COMPENSACION_BY_PERIOD: dict[str, dict[CasillaId, Decimal]] = {
     "3T": {
         _DEVENGADA: Decimal("0.00"),
         _DEDUCIBLE: Decimal("30.00"),
+        _DEVENGADA_IMPRESA: Decimal("0.00"),
+        _DEDUCIBLE_IMPRESA: Decimal("30.00"),
         _RESULTADO_GENERAL: Decimal("-30.00"),
         M303_COMPENSATION_RESULTADO_CASILLA: Decimal("-30.00"),
         _GENERADA: Decimal("30.00"),
@@ -153,6 +162,8 @@ _M303_COMPENSACION_BY_PERIOD: dict[str, dict[CasillaId, Decimal]] = {
     "4T": {
         _DEVENGADA: Decimal("0.00"),
         _DEDUCIBLE: Decimal("50.00"),
+        _DEVENGADA_IMPRESA: Decimal("0.00"),
+        _DEDUCIBLE_IMPRESA: Decimal("50.00"),
         _RESULTADO_GENERAL: Decimal("-50.00"),
         _PRORRATA_REGULARIZACION: Decimal("0.00"),
         M303_COMPENSATION_RESULTADO_CASILLA: Decimal("-50.00"),

@@ -185,7 +185,9 @@ def _invoice_resolve_evidence_input(
         reference = classify_evidence_reference(
             evidence_id,
             bucket_id=bucket_id,
-            evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).list_all(bucket_id=bucket_id),
+            evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).find(
+                bucket_id=bucket_id, evidence_id=evidence_id
+            ),
             invoices=InvoiceCatalogueRepository(bucket_id=bucket_id).load(),
         )
         if reference.outcome is EvidenceReferenceOutcome.UNRESOLVED:

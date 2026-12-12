@@ -21,7 +21,7 @@ from cadrumo.application.workflow.run_read_operation import (
     build_workflow_run_read_definition,
     build_workflow_run_read_registration,
 )
-from cadrumo_client.contracts.operation_access import OperationSubmit
+from cadrumo_client.contracts.operation_access import OperationRun, OperationSubmit
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ..runtime_adapter import RuntimeMcpAdapter
@@ -71,11 +71,11 @@ class RecordingClient(AdmittedClient):
 
     def __init__(self, profile_id: UUID) -> None:
         super().__init__(profile_id, _registry())
-        self.submitted: list[OperationSubmit] = []
+        self.submitted: list[OperationSubmit | OperationRun] = []
 
     @override
     def operation(self, request: object, *, deadline: float) -> NoReturn:
-        if isinstance(request, OperationSubmit):
+        if isinstance(request, OperationSubmit | OperationRun):
             self.submitted.append(request)
         super().operation(request, deadline=deadline)
 

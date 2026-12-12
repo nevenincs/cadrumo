@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, suppress
 from datetime import datetime
 from pathlib import Path
-from threading import BoundedSemaphore, Event, Thread
+from threading import BoundedSemaphore, Event, Lock, Thread
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import SecretBytes
@@ -17,7 +17,7 @@ from pydantic import SecretBytes
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.automation_enrollment import AutomationInventory
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
-from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
+from cadrumo.core.hashing import sha256_hex
 from cadrumo.core.logging import get_logger
 from cadrumo.core.time.clock import wall_now
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, OperationResponseScopeAllowed
@@ -32,7 +32,13 @@ from cadrumo_client.contracts.contracts import (
 )
 from cadrumo_client.contracts.profile_access import AccessRefusal
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_client.transport.frame_io import read_document, read_secret, write_document, write_document_transfer
+from cadrumo_client.transport.frame_io import (
+    encode_canonical_document,
+    read_document,
+    read_secret,
+    write_document,
+    write_document_transfer,
+)
 from cadrumo_client.transport.native_wake import NativeWake
 from cadrumo_client.transport.product_version import installed_product_version
 from cadrumo_client.transport.protected_frames import read_secret_chunks, write_secret_chunks
@@ -41,6 +47,7 @@ from cadrumo_runtime.application.operation_cue_timing import log_operation_cue_t
 from cadrumo_runtime.contracts.worker_authorization import (
     WORKER_AUTOMATION_INVENTORY_MAX_BYTES,
     WORKER_AUTOMATION_INVENTORY_PERMIT_MAX_BYTES,
+    WORKER_RETIREMENT_BEAT_SECONDS,
     WorkerAuthorityCheck,
     WorkerAuthorityChecked,
     WorkerAuthorityEnvelope,
@@ -61,6 +68,8 @@ from cadrumo_runtime.contracts.worker_authorization import (
     WorkerOperationsAdvanced,
     WorkerResponseScopePermit,
     WorkerResponseScopeRequest,
+    WorkerRetirementBeat,
+    WorkerRetirementWatch,
 )
 from cadrumo_runtime.contracts.worker_enrollment import (
     WorkerApprovalPhaseResult,
@@ -81,7 +90,7 @@ def worker_authorization_namespace(worker_id: UUID) -> UUID:
 
 def require_inventory_ipc_budget(inventory: AutomationInventory) -> None:
     """Refuse a whole inventory that cannot fit a protected native response."""
-    size = len(canonical_json_bytes(inventory.model_dump(mode="json")))
+    size = len(encode_canonical_document(inventory))
     if size > WORKER_AUTOMATION_INVENTORY_MAX_BYTES:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
 
@@ -90,6 +99,9 @@ _LOGGER = get_logger(__name__)
 
 _FRAME_SECONDS = 5.0
 """How long one frame of the authority handshake may take to arrive once its first byte is ready."""
+
+_RETIREMENT_LOOK_SECONDS = 0.005
+"""How often a served retirement watch looks for a retirement to state."""
 
 _SETTLE_JOIN_SECONDS = 35.0
 """How long shutdown joins the callback thread; its worker is contained first, so the thread ends promptly."""
@@ -129,7 +141,9 @@ class WorkerAuthorizationServer:
         self._wall_clock = wall_clock
         # A stage's wait for the worker's next frame blocks on this stop too.
         self._stop, self._failed = NativeWake(), Event()
-        self._slots = BoundedSemaphore(WORKER_AUTHORIZATION_CONNECTIONS)
+        # One connection beyond the exchanges' own carries the retirement watch.
+        self._slots = BoundedSemaphore(WORKER_AUTHORIZATION_CONNECTIONS + 1)
+        self._watched = Lock()
         self._endpoint = worker_endpoint(
             storage_root=root, worker_namespace=worker_authorization_namespace(identity.worker_id)
         )
@@ -144,7 +158,7 @@ class WorkerAuthorizationServer:
     def _serve(self) -> None:
         try:
             with ThreadPoolExecutor(
-                max_workers=WORKER_AUTHORIZATION_CONNECTIONS, thread_name_prefix="profile-effect"
+                max_workers=WORKER_AUTHORIZATION_CONNECTIONS + 1, thread_name_prefix="profile-effect"
             ) as pool:
                 while not self._stop.is_set():
                     try:
@@ -155,7 +169,9 @@ class WorkerAuthorizationServer:
                         raise
                     # A connection the worker just closed may not have handed back its slot yet.
                     # Every slot holder wakes on stop, so this wait also ends promptly then.
+                    accepted = time.monotonic()
                     if not self._slots.acquire(timeout=_FRAME_SECONDS):
+                        _log_unanswered_close("slot_wait", _FRAME_SECONDS, accepted, RefusalCode.TIMEOUT)
                         channel.close()
                         continue
                     if self._stop.is_set():
@@ -203,12 +219,27 @@ class WorkerAuthorizationServer:
         try:
             if not channel.wait_readable(self._stop) or self._stop.is_set():
                 return False
-            self._require_worker_incarnation(channel)
-            envelope = read_document(channel, WorkerAuthorityEnvelope, deadline=time.monotonic() + 5).root
         except RefusalError:
+            # The worker closed an idle connection; nothing was asked of the runtime.
+            return False
+        readable = time.monotonic()
+        try:
+            self._require_worker_incarnation(channel)
+        except RefusalError as error:
+            _log_unanswered_close("incarnation_check", None, readable, error.reason)
+            return False
+        try:
+            envelope = read_document(channel, WorkerAuthorityEnvelope, deadline=time.monotonic() + _FRAME_SECONDS).root
+        except RefusalError as error:
+            # An end of stream at a frame boundary is the worker closing between exchanges.
+            if error.reason is not RefusalCode.CONNECTION_CLOSED:
+                _log_unanswered_close("envelope_read", _FRAME_SECONDS, readable, error.reason)
             return False
         if isinstance(envelope, WorkerOperationsAdvanced):
             return self._operations_advanced(channel, envelope)
+        if isinstance(envelope, WorkerRetirementWatch):
+            self._retirement_watch(channel, envelope)
+            return False
         request = envelope.authority if isinstance(envelope, WorkerAuthorityCheck) else envelope
         # Set before the first reply is attempted. A refusal after that may follow a partial
         # frame, a secret or a protected body, so the channel then closes instead of serving on.
@@ -216,7 +247,7 @@ class WorkerAuthorizationServer:
         try:
             owner = self._request_owner(request)
             if isinstance(envelope, WorkerAuthorityCheck):
-                self._check(channel, owner, envelope.authority, replied)
+                self._check(channel, owner, envelope, replied)
             elif isinstance(request, WorkerApprovalRequest):
                 try:
                     self._approval_phase(channel, request, replied)
@@ -317,25 +348,77 @@ class WorkerAuthorizationServer:
         self,
         channel: WorkerChannel,
         owner: WorkerAuthorizationOwner,
-        request: WorkerAuthorityRequest,
+        check: WorkerAuthorityCheck,
         replied: list[bool],
     ) -> None:
         """Answer whether one stage is admitted now, leaving the guard before the answer is sent.
 
         No permit is issued and no fence outlives the evaluation, so nothing is
-        outstanding if the channel is lost while the answer is in flight.
+        outstanding if the channel is lost while the answer is in flight. A
+        START sent ahead is evaluated in the same look; its refusal refuses
+        nothing here, and the worker then asks for that START itself.
         """
+        request, ahead = check.authority, check.ahead
+        ahead_admitted = False
         with owner.authorize(request) as allowed:
+            # Read before either evaluation: a retirement either of them causes carries a higher sequence.
+            sequence = owner.retirement_sequence()
             _require_allowed_request_family(request, allowed)
             expires = self._admitted_until(allowed)
+            if ahead is not None:
+                try:
+                    with self._request_owner(ahead).authorize(ahead) as ahead_allowed:
+                        _require_allowed_request_family(ahead, ahead_allowed)
+                        expires = min(expires, self._admitted_until(ahead_allowed))
+                        ahead_admitted = True
+                except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
+                    ahead_admitted = False
         replied[0] = True
         write_document(
             channel,
             WorkerAuthorityChecked(
-                request_id=request.request_id, runtime_boot_id=self.identity.runtime_boot_id, expires_at=expires
+                request_id=request.request_id,
+                runtime_boot_id=self.identity.runtime_boot_id,
+                expires_at=expires,
+                retirement_sequence=sequence,
+                ahead_admitted=ahead_admitted,
             ),
             deadline=time.monotonic() + 5,
         )
+
+    def _retirement_watch(self, channel: WorkerChannel, watch: WorkerRetirementWatch) -> None:
+        """State the retirement sequence on this channel until it is lost or the runtime stops.
+
+        The worker treats silence as every session retired, so a beat that
+        cannot be written simply ends the watch. One watch is served at a
+        time; a second is closed unanswered.
+        """
+        owner = self._owner
+        if owner is None or not self._watched.acquire(blocking=False):
+            return
+        try:
+            stated: int | None = None
+            stated_at = 0.0
+            while not self._stop.is_set():
+                sequence = owner.retirement_sequence()
+                # A retirement is stated as soon as it is seen; otherwise the sequence is repeated each beat.
+                if sequence != stated or time.monotonic() - stated_at >= WORKER_RETIREMENT_BEAT_SECONDS:
+                    self._require_worker_incarnation(channel)
+                    write_document(
+                        channel,
+                        WorkerRetirementBeat(
+                            request_id=watch.request_id,
+                            runtime_boot_id=self.identity.runtime_boot_id,
+                            retirement_sequence=sequence,
+                        ),
+                        deadline=time.monotonic() + 1,
+                    )
+                    stated, stated_at = sequence, time.monotonic()
+                time.sleep(_RETIREMENT_LOOK_SECONDS)
+        except RefusalError:
+            return
+        finally:
+            self._watched.release()
 
     def _operations_advanced(self, channel: WorkerChannel, report: WorkerOperationsAdvanced) -> bool:
         """Cue observers of the reported operations; a report holds no authority, so nothing here contains.
@@ -505,16 +588,22 @@ class WorkerAuthorizationServer:
             or channel.peer.os_owner_id != self.identity.binding.os_owner_id
             or not self._owns_process(self._pid)
         ):
+            _log_unanswered_close("handshake", None, time.monotonic(), RefusalCode.PEER_UNTRUSTED)
             raise RefusalError(RefusalCode.PEER_UNTRUSTED)
-        accept_connection_handshake(
-            channel,
-            identity=ServerHello(
-                product_version=installed_product_version(),
-                storage_identity=self._endpoint.storage_identity,
-                boot_id=self.identity.runtime_boot_id,
-            ),
-            deadline=time.monotonic() + 5,
-        )
+        started = time.monotonic()
+        try:
+            accept_connection_handshake(
+                channel,
+                identity=ServerHello(
+                    product_version=installed_product_version(),
+                    storage_identity=self._endpoint.storage_identity,
+                    boot_id=self.identity.runtime_boot_id,
+                ),
+                deadline=started + _FRAME_SECONDS,
+            )
+        except RefusalError as error:
+            _log_unanswered_close("handshake", _FRAME_SECONDS, started, error.reason)
+            raise
 
     def _held_permit(
         self,
@@ -536,7 +625,7 @@ class WorkerAuthorizationServer:
                 expires_at=expires,
                 inventory=allowed.inventory,
             )
-            if len(canonical_json_bytes(permit.model_dump(mode="json"))) > WORKER_AUTOMATION_INVENTORY_PERMIT_MAX_BYTES:
+            if len(encode_canonical_document(permit)) > WORKER_AUTOMATION_INVENTORY_PERMIT_MAX_BYTES:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
         elif isinstance(request, WorkerResponseScopeRequest):
             permit = WorkerResponseScopePermit(
@@ -599,6 +688,25 @@ class WorkerAuthorizationServer:
         return reply
 
 
+def _log_unanswered_close(stage: str, bound_seconds: float | None, started: float, reason: RefusalCode) -> None:
+    """Record that the runtime closed a worker connection before any reply, naming where and after how long.
+
+    Nothing was admitted on the connection, so the worker sees only a closed
+    channel; this event is the runtime's only account of why.
+    """
+    diagnostic_event(
+        _LOGGER,
+        "profile_worker_authority_connection_closed",
+        fields={
+            "stage": stage,
+            "budget_seconds": bound_seconds,
+            "elapsed_seconds": round(time.monotonic() - started, 3),
+            "reason": reason.value,
+        },
+        level=logging.WARNING,
+    )
+
+
 def write_permit(
     channel: ByteChannel,
     permit: WorkerAuthorizationPermit | WorkerResponseScopePermit | WorkerAutomationInventoryPermit,
@@ -609,7 +717,7 @@ def write_permit(
     if not isinstance(permit, WorkerAutomationInventoryPermit):
         write_document(channel, permit, deadline=deadline)
         return
-    payload = canonical_json_bytes(permit.model_dump(mode="json"))
+    payload = encode_canonical_document(permit)
     write_document(
         channel,
         WorkerAutomationInventoryTransfer(

@@ -18,13 +18,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from pydantic import BaseModel, NonNegativeInt
+from pydantic import BaseModel, PositiveInt
 
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType, bucket_event_order_key
+from ...domain.buckets.protocols import BucketEventKeyedReaderProtocol, BucketEventPage, BucketEventSelection
 from .actions_common import resolve_bucket_event_repository, resolve_transaction_repository
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ...domain.transactions.models import TransactionCatalogue
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 
@@ -60,22 +63,32 @@ LEDGER_EVIDENCE_HISTORY_EVENT_TYPES: Final[tuple[BucketEventType, ...]] = (
     BucketEventType.ATTACHMENT_REMOVED,
 )
 
+#: Events read per page when a reader follows a whole chain.
+_WHOLE_READ_PAGE: Final = 500
+
 
 class LedgerHistoryQuery(BaseModel):
-    """One request for a transaction's chronological event chain."""
+    """One request for a page of a transaction's event chain, newest recorded first.
+
+    ``before`` is the position a previous page handed back, or ``None`` for
+    the newest events; ``limit`` bounds the events served.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
     transaction_id: str
     include_split_siblings: bool = False
+    before: int | None = None
+    limit: PositiveInt = _WHOLE_READ_PAGE
 
 
 class LedgerHistoryV1(BaseModel):
-    """The assembled chain plus the identities it was assembled from.
+    """One page of the chain plus the identities it was assembled from.
 
     ``object_ids`` is returned rather than hidden because it is the answer to
     "why is this event here": an operator looking at events under an id they
     did not ask for is seeing the edit lineage work, not a leak.
+    ``next_before`` continues after ``events`` and is ``None`` after the last.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -84,7 +97,7 @@ class LedgerHistoryV1(BaseModel):
     transaction_id: str
     object_ids: tuple[str, ...]
     events: tuple[BucketEvent, ...]
-    event_count: NonNegativeInt
+    next_before: int | None = None
 
 
 def ledger_history_object_ids(
@@ -135,10 +148,13 @@ def read_ledger_history(
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
     transaction_catalogue: TransactionCatalogue | None = None,
 ) -> LedgerHistoryV1:
-    """Assemble one transaction's chronological event chain.
+    """Read one page of a transaction's event chain, newest recorded first.
+
+    The events are found by the ids that anchor or name them, so a page
+    reads only its own events whatever else the history records.
 
     Args:
-        query: The transaction and whether split siblings are included.
+        query: The transaction, whether split siblings are included, and the page asked for.
         bucket_id: The owning profile bucket.
         transaction_repository: Explicit bucket-scoped catalogue port.
         bucket_event_repository: Explicit bucket-scoped event-history port.
@@ -146,7 +162,7 @@ def read_ledger_history(
             any. It must hold the query's transaction: that row alone, or the whole catalogue.
 
     Returns:
-        The chain, ordered by occurrence, with the anchor ids it came from.
+        The page, with the anchor ids it came from and the position of the next page.
     """
     tx_repo = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repo = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
@@ -156,33 +172,77 @@ def read_ledger_history(
         include_split_siblings=query.include_split_siblings,
         catalogue=transaction_catalogue,
     )
-    catalogue = event_repo.load()
-    anchored = set(object_ids)
+    anchored = frozenset(object_ids)
 
-    events: list[BucketEvent] = []
-    for object_id in object_ids:
-        events.extend(
-            event
-            for event in catalogue.for_object(
-                object_type=BucketEventObjectType.LEDGER_TRANSACTION,
-                object_id=object_id,
-            )
-            if event.event_type in LEDGER_HISTORY_EVENT_TYPES
+    def keep(event: BucketEvent) -> bool:
+        return (
+            event.object_type is BucketEventObjectType.LEDGER_TRANSACTION
+            and event.object_id in anchored
+            and event.event_type in LEDGER_HISTORY_EVENT_TYPES
+        ) or (
+            event.event_type in LEDGER_EVIDENCE_HISTORY_EVENT_TYPES and event.payload.get("transaction_id") in anchored
         )
-    events.extend(
-        event
-        for event in catalogue.values()
-        if event.event_type in LEDGER_EVIDENCE_HISTORY_EVENT_TYPES and event.payload.get("transaction_id") in anchored
-    )
-    events.sort(key=bucket_event_order_key)
 
+    if isinstance(event_repo, BucketEventKeyedReaderProtocol):
+        page = event_repo.page_events(
+            selection=BucketEventSelection(object_ids=frozenset(anchored), named_transaction_ids=frozenset(anchored)),
+            keep=keep,
+            before=query.before,
+            limit=query.limit,
+        )
+    else:
+        page = _page_of_whole_history(tuple(event_repo.load().values()), keep, query.before, query.limit)
     return LedgerHistoryV1(
         bucket_id=bucket_id,
         transaction_id=query.transaction_id,
         object_ids=object_ids,
-        events=tuple(events),
-        event_count=len(events),
+        events=page.events,
+        next_before=page.next_before,
     )
+
+
+def read_whole_ledger_history(
+    query: LedgerHistoryQuery,
+    *,
+    bucket_id: str,
+    transaction_repository: TransactionCatalogueCoCommitWriterProtocol,
+    bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
+    transaction_catalogue: TransactionCatalogue | None = None,
+) -> LedgerHistoryV1:
+    """Read every event of one transaction's chain, page after page, in order of occurrence.
+
+    For a reader that needs the whole story of one row, such as the latest
+    decision on it; its cost is that row's events, never the history's.
+
+    Core type: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
+    """
+    events: list[BucketEvent] = []
+    page = query.model_copy(update={"before": None, "limit": _WHOLE_READ_PAGE})
+    while True:
+        read = read_ledger_history(
+            page,
+            bucket_id=bucket_id,
+            transaction_repository=transaction_repository,
+            bucket_event_repository=bucket_event_repository,
+            transaction_catalogue=transaction_catalogue,
+        )
+        events.extend(read.events)
+        if read.next_before is None:
+            break
+        page = page.model_copy(update={"before": read.next_before})
+    events.sort(key=bucket_event_order_key)
+    return read.model_copy(update={"events": tuple(events), "next_before": None})
+
+
+def _page_of_whole_history(
+    events: tuple[BucketEvent, ...], keep: Callable[[BucketEvent], bool], before: int | None, limit: int
+) -> BucketEventPage:
+    """Page a history read whole, newest first: position ``-i`` is the ``i``-th kept event."""
+    kept = sorted((event for event in events if keep(event)), key=bucket_event_order_key, reverse=True)
+    start = 0 if before is None or before > 0 else 1 - before
+    served = kept[start : start + limit]
+    more = start + limit < len(kept)
+    return BucketEventPage(events=tuple(served), next_before=-(start + limit - 1) if more else None)
 
 
 __all__ = [
@@ -192,4 +252,5 @@ __all__ = [
     "LedgerHistoryV1",
     "ledger_history_object_ids",
     "read_ledger_history",
+    "read_whole_ledger_history",
 ]

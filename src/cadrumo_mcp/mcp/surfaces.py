@@ -38,6 +38,7 @@ from types import MappingProxyType
 from typing import Final
 
 from cadrumo.application.operations.access_facts import OPERATION_ACCESS_FACTS, operation_access_facts
+from cadrumo.application.operations.person_acts import declared_persons_acts
 
 
 class McpSurfaceName(StrEnum):
@@ -124,11 +125,16 @@ _REVIEW_TOOLS: Final = frozenset({"review", "respond"})
 
 
 def _local_reads() -> frozenset[str]:
-    """Name every operation that changes no record and contacts no other host."""
+    """Name every operation that changes no record and contacts no other host.
+
+    A person's own act is left off: no external client session may run it, so
+    listing it would advertise a read that every submission refuses.
+    """
+    persons_acts = declared_persons_acts()
     return frozenset(
         facts.definition_id
         for facts in OPERATION_ACCESS_FACTS
-        if not facts.changes_records and not facts.reaches_network
+        if not facts.changes_records and not facts.reaches_network and facts.definition_id not in persons_acts
     )
 
 

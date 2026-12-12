@@ -1,4 +1,4 @@
-"""Registered, exact-profile read of one modelo's complete event history."""
+"""Registered, exact-profile read of one modelo's event history, a page at a time, newest recorded first."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from ...core.filing_year import FourDigitYear
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period, PeriodError
-from ...domain.buckets.event import bucket_event_order_key
 from ..bucket_event_projection import BucketEventProjection
 from ..operations.access_resolution import (
     ADMISSION_REPLAY_ACTIONS,
@@ -27,19 +26,25 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .history import assemble_modelo_lifecycle_history
+from .history import read_modelo_lifecycle_history_page
 from .history_ports import ModeloHistoryPortsFactory
 
 MODELO_HISTORY_OPERATION_DEFINITION_ID = "modelo.history"
 
 
-class ModeloHistoryOperationRequest(CredentialFreeOperationRequest):
-    """Address one modelo in a bound profile, optionally refining its history."""
+class ModeloHistoryOperationRequest(CredentialFreeOperationRequest, PageRequest):
+    """Address one modelo in a bound profile, optionally refining its history, and the page asked for.
+
+    ``cursor`` is the ``next_cursor`` of the page before; it continues only a
+    read of the same modelo, year and period.
+    """
 
     profile_id: UUID
     modelo: str = Field(min_length=1, max_length=16)
@@ -47,8 +52,8 @@ class ModeloHistoryOperationRequest(CredentialFreeOperationRequest):
     period: str | None = Field(default=None, min_length=1, max_length=32)
 
 
-class ModeloHistoryOperationProjection(BaseModel):
-    """Carry every canonical event field, including ordered payload details."""
+class ModeloHistoryOperationProjection(PageResult[BucketEventProjection]):
+    """One page of the modelo's events, newest recorded first, with every canonical field and payload detail."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -57,17 +62,13 @@ class ModeloHistoryOperationProjection(BaseModel):
     modelo: str = Field(min_length=1, max_length=16)
     year: FourDigitYear | None = None
     period: str | None = Field(default=None, min_length=1, max_length=32)
-    count: int = Field(ge=0)
-    events: tuple[BucketEventProjection, ...]
 
     @model_validator(mode="after")
-    def _bound_ordered_history(self) -> Self:
-        if self.count != len(self.events) or any(event.bucket_id != self.profile_id for event in self.events):
-            raise ValueError("modelo history count or profile mismatch")
-        if len({event.event_id for event in self.events}) != len(self.events):
+    def _bound_history_page(self) -> Self:
+        if any(event.bucket_id != self.profile_id for event in self.items):
+            raise ValueError("modelo history profile mismatch")
+        if len({event.event_id for event in self.items}) != len(self.items):
             raise ValueError("modelo history repeats an event")
-        if tuple(sorted(self.events, key=lambda event: bucket_event_order_key(event.to_event()))) != self.events:
-            raise ValueError("modelo history is not canonically ordered")
         return self
 
 
@@ -81,7 +82,7 @@ class ModeloHistoryExecutor:
     async def execute(
         self, request: OperationRequest[ModeloHistoryOperationRequest], context: OperationExecutorContext
     ) -> str:
-        """Capture the complete filtered event history without a repository write."""
+        """Capture one page of the filtered event history without a repository write."""
         payload = request.payload
         if request.definition_id != MODELO_HISTORY_OPERATION_DEFINITION_ID:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
@@ -98,16 +99,22 @@ class ModeloHistoryExecutor:
             ):
                 if repository.bucket_id != str(payload.profile_id):
                     raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            history = assemble_modelo_lifecycle_history(
-                payload.modelo, filing_year=payload.year, period=payload.period, ports=ports
+            history = read_modelo_lifecycle_history_page(
+                payload.modelo,
+                filing_year=payload.year,
+                period=payload.period,
+                ports=ports,
+                page=PageRequest(limit=payload.limit, cursor=payload.cursor),
+                operation=MODELO_HISTORY_OPERATION_DEFINITION_ID,
+                profile_id=payload.profile_id,
             )
             return ModeloHistoryOperationProjection(
                 profile_id=payload.profile_id,
                 modelo=str(history.modelo),
                 year=history.filing_year,
                 period=history.period,
-                count=len(history.events),
-                events=tuple(BucketEventProjection.from_event(event) for event in history.events),
+                items=tuple(BucketEventProjection.from_event(event) for event in history.events),
+                next_cursor=history.next_cursor,
             )
 
         return await capture_read_result(context, read, task_name="modelo-lifecycle-history")
@@ -116,6 +123,7 @@ class ModeloHistoryExecutor:
 def build_modelo_history_definition(factory: ModeloHistoryPortsFactory) -> OperationDefinition:
     """Declare a recorded, encrypted, nonmutating modelo history read."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_HISTORY_OPERATION_DEFINITION_ID,
         request_type=ModeloHistoryOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -18,6 +18,7 @@ from .....domain.buckets.event import BucketEventHistoryCatalogue, BucketEventTy
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from .....domain.invoices.catalogue import InvoiceCatalogue
+from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import InvoiceKind
 from ....outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from ...storage.errors import SecureObjectRevisionConflictError
@@ -42,6 +43,7 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
         validating_governed_facts(authority_operation),
     ):
         invoices = InvoiceCatalogueRepository(bucket_id=_PROFILE, objects=profile.repository)
+        stored_invoices = invoices
         events = BucketEventHistoryRepository(objects=profile.repository)
         baseline_invoices = invoices.load()
         baseline_events = events.load()
@@ -55,9 +57,12 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
 
         class InvoiceRepository:
             def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
+                raise AssertionError("adding one invoice reads only its own row")
+
+            def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
                 assert not inside
                 trace.append("invoice_cas")
-                return invoices.load_revisioned()
+                return invoices.load_by_ids(invoice_ids)
 
             def save_with_secure_object_writes(
                 self,
@@ -66,15 +71,18 @@ def test_admission_starts_after_both_cas_reads_and_event_preparation_and_ends_af
                 expected_revision_id: str,
                 extra_writes: tuple[SecureObjectWrite, ...],
             ) -> None:
+                raise AssertionError("adding one invoice writes only its own row")
+
+            def insert_with_secure_object_writes(
+                self, invoices: Sequence[Invoice], extra_writes: tuple[SecureObjectWrite, ...]
+            ) -> None:
                 nonlocal conflicts
                 assert inside and trace[-1] == "admitted" and len(extra_writes) == 1
                 trace.append("actual_save")
                 if conflict_once and conflicts == 0:
                     conflicts += 1
                     raise SecureObjectRevisionConflictError("synthetic CAS race before atomic dispatch")
-                invoices.save_with_secure_object_writes(
-                    catalogue, expected_revision_id=expected_revision_id, extra_writes=extra_writes
-                )
+                stored_invoices.insert_with_secure_object_writes(invoices, extra_writes)
 
         class EventRepository:
             def load_revisioned(self) -> tuple[BucketEventHistoryCatalogue, str]:

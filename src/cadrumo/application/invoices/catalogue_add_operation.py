@@ -47,6 +47,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -501,6 +502,7 @@ def build_invoice_add_definition(
     label.
     """
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=INVOICE_ADD_OPERATION_DEFINITION_ID,
         request_type=InvoiceAddRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

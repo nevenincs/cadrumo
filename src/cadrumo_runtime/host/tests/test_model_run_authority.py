@@ -41,6 +41,7 @@ from cadrumo.application.operations.models import (
 )
 from cadrumo.application.operations.operation_definition import build_single_phase_definition
 from cadrumo.application.operations.owner import OperationExecutorContext
+from cadrumo.application.operations.person_act_declaration import OperationPersonAct
 from cadrumo.application.operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from cadrumo.application.operations.subject_reference import OperationSubjectReferenceV1
 from cadrumo.application.user_profile.access_contracts import (
@@ -66,7 +67,7 @@ from cadrumo_client.contracts.model_runs import (
     decode_model_run_body,
 )
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 
 from ...adapters.worker_authorization_client import WorkerAuthorizationClient
 from ...adapters.worker_authorization_connections import WorkerAuthorizationConnections
@@ -152,7 +153,7 @@ class _ClientWitness(WorkerAuthorizationClient):
         self.outcome: tuple[ModelRunOutcome, bytes] = (ModelRunOutcome(lane=_LANE), b"")
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass
@@ -226,6 +227,7 @@ def _harness(definition_id: str, authority_operation: PinnedAuthorityOperation, 
         issued_monotonic=0.0,
     )
     definition = build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=_Request,
         subject_reference=OperationSubjectReferenceV1.profile(),

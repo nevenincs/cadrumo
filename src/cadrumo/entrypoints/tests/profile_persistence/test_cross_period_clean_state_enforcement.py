@@ -597,19 +597,14 @@ def test_verify_salaried_taxpayer_m100_has_no_cross_period_withholding_block(
             period="0A",
             operation=operation,
         )
-        salaried = general_iva_workflow_profile().model_copy(
-            update={
-                "entity_type": EntityType.from_registry("natural_person"),
-                "irpf_income_categories": frozenset({IrpfIncomeCategory.from_registry("trabajo")}),
-            },
-        )
+        # Verification reads the taxpayer from the stored record: the filer declares work income only.
+        _seed_m100_profile_facts(profile.bucket_id, profile.repository)
         with bundled_indexed_authority().operation() as operation:
             report = verify_modelo_revision_with_preconditions(
                 revision_id,
                 certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
                 verification_repositories=build_test_verification_repository_bundle(),
                 actor="operator-test",
-                workflow_profile=salaried,
                 settings=ready_clave_settings("X0001500M"),
                 clock=_CLOCK,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,

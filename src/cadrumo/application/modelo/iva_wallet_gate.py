@@ -400,6 +400,8 @@ def require_persisted_iva_compensation_decision_for_work_unit(
     :class:`~cadrumo.domain.iva_compensation.reconciliation.IvaCompensationReconciliationDecision`
     from feeding calculation values unless the repository contains the same
     authority record.
+
+    ``snapshot`` is that selected :class:`RegistrySnapshot`.
     """
     if work_unit.modelo != form_for_role("iva.periodic"):
         return supplied_decision

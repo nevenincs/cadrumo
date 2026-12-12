@@ -42,6 +42,8 @@ from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from .....domain.calculations.registry.bindings import RegistryModeloObservation
 from .....domain.calculations.registry.ids import BindingId
+from .....domain.calculations.registry.runtime_graph import expression_binding_refs
+from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.registry_observations import (
     registry_grounded_observations,
     revision_id_for_observation,
@@ -91,6 +93,16 @@ def _declared_previous_filing_binding_ids() -> frozenset[BindingId]:
         assert isinstance(binding_id, str)
         binding_ids.add(binding_id)
     return frozenset(binding_ids)
+
+
+def _left_out_while_unknown(snapshot: RegistrySnapshot, casilla_id: CasillaId | None, binding_id: str | None) -> bool:
+    """Whether the registry formula of ``casilla_id`` drops its amount while ``binding_id`` is unresolved."""
+    formula = next((item for item in snapshot.revision.formulas if item.target_casilla_id == casilla_id), None)
+    return (
+        formula is not None
+        and formula.expression.op == "unless_unresolved"
+        and binding_id in expression_binding_refs(formula.expression.args[0])
+    )
 
 
 def _resolve(
@@ -228,8 +240,15 @@ def test_every_unsatisfiable_previous_filing_binding_is_named(
         "an unsatisfiable carry must also surface as an unresolved binding id so the merge propagates it; "
         f"missing {declared - set(resolution.unresolved_binding_ids)}"
     )
+    snapshot = _m130_snapshot()
     for diagnostic in carry_diagnostics:
-        assert diagnostic.reason == "unresolved_binding"
+        # A carry whose amount the registry leaves out while unknown (``unless_unresolved``,
+        # such as the box 13 reduction) is disclosed as not applied; every other carry is open.
+        assert diagnostic.reason == (
+            "prior_value_not_applied"
+            if _left_out_while_unknown(snapshot, diagnostic.casilla_id, diagnostic.binding_id)
+            else "unresolved_binding"
+        )
         assert diagnostic.resolver_id == "previous_filing"
         # The message must locate the missing filing, not merely announce a gap.
         assert str(_YEAR - 1) in diagnostic.message or str(_YEAR) in diagnostic.message

@@ -11,6 +11,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
 
 from ...core.bucket_pointer import require_active_bucket_id
+from ...core.hashing import canonical_json_bytes, sha256_hex
 from ...core.operations import OperationEffect
 from ..ledger.read_access import resolve_ledger_exact_request_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -18,9 +19,12 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import page_position
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
+from ..operations.row_id_pages import row_id_page
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .live_operation_execution import publish_live_read_report, require_exact_profile_worker
 from .live_operation_registration import build_live_operation_definition, require_live_read_receipt
@@ -45,7 +49,6 @@ VERIFY_LATEST_DEFINITION_ID = "live.verify.latest"
 _LIST_PHASES = ("verify-list.read", "verify-list.result")
 _VIEW_PHASES = ("verify-view.read", "verify-view.result")
 _LATEST_PHASES = ("verify-latest.read", "verify-latest.result")
-MAX_VERIFY_LIST_ROWS = 16_384
 VerifyObservationPersistenceFactory = Callable[[str], VerifyObservationPersistencePort]
 
 
@@ -67,6 +70,12 @@ def _summary(observation: VerifyObservation) -> VerifyObservationSummaryPublicV1
     )
 
 
+def _list_page_operation(request: VerifyListRequest) -> str:
+    """The name a list cursor is bound to: the operation and its filters, so a cursor serves only its own listing."""
+    filters = canonical_json_bytes([None if request.surface is None else request.surface.value, request.nif])
+    return f"{VERIFY_LIST_DEFINITION_ID}:{sha256_hex(filters)}"
+
+
 def _require_bounded_result(result: BaseModel) -> None:
     refuse_oversized_result(result, PROJECTION_RESULT_MAX_BYTES)
 
@@ -86,26 +95,33 @@ class VerifyListExecutor:
         require_profile_operation_identity(request, context, request.payload.profile_id)
         await context.events.phase(_LIST_PHASES[0])
 
+        payload = request.payload
+        position = page_position(payload, operation=_list_page_operation(payload), profile_id=payload.profile_id)
+
         def read() -> VerifyListOperationReport:
-            observations = VerifyService(persistence=self._persistence_factory(bucket_id)).list_observations(
-                bucket_id=bucket_id,
-                surface=request.payload.surface,
-                nif=request.payload.nif,
+            service = VerifyService(persistence=self._persistence_factory(bucket_id))
+            observations, next_cursor = row_id_page(
+                lambda before, limit: service.page_observations(
+                    bucket_id=bucket_id, surface=payload.surface, nif=payload.nif, before_route_id=before, limit=limit
+                ),
+                position=position,
             )
             if any(observation.bucket_id != bucket_id for observation in observations):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             if any(
-                (request.payload.surface is not None and observation.surface is not request.payload.surface)
-                or (request.payload.nif is not None and observation.nif != request.payload.nif)
+                (payload.surface is not None and observation.surface is not payload.surface)
+                or (payload.nif is not None and observation.nif != payload.nif)
                 for observation in observations
             ):
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-            if len(observations) > MAX_VERIFY_LIST_ROWS:
-                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            rows = tuple(_summary(observation) for observation in observations)
-            projection = VerifyListPublicResultV1(bucket_id=bucket_id, count=len(rows), rows=rows)
-            _require_bounded_result(projection)
-            return VerifyListOperationReport(bucket_id=bucket_id, rows=rows)
+            report = VerifyListOperationReport(
+                bucket_id=bucket_id,
+                items=tuple(_summary(observation) for observation in observations),
+                next_cursor=next_cursor,
+                total=service.observation_count(bucket_id=bucket_id, surface=payload.surface, nif=payload.nif),
+            )
+            _require_bounded_result(report)
+            return report
 
         report = await asyncio.to_thread(read)
         return await publish_live_read_report(
@@ -196,6 +212,7 @@ class VerifyLatestExecutor:
 def build_verify_list_definition(persistence_factory: VerifyObservationPersistenceFactory) -> OperationDefinition:
     """Declare encrypted exact-profile verify history with bounded output."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=VERIFY_LIST_DEFINITION_ID,
         request_type=VerifyListRequest,
         result_type=VerifyListOperationReport,
@@ -209,6 +226,7 @@ def build_verify_list_definition(persistence_factory: VerifyObservationPersisten
 def build_verify_view_definition(persistence_factory: VerifyObservationPersistenceFactory) -> OperationDefinition:
     """Declare exact-profile detail lookup without releasing raw evidence locator."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=VERIFY_VIEW_DEFINITION_ID,
         request_type=VerifyViewRequest,
         result_type=VerifyViewOperationReport,
@@ -222,6 +240,7 @@ def build_verify_view_definition(persistence_factory: VerifyObservationPersisten
 def build_verify_latest_definition(persistence_factory: VerifyObservationPersistenceFactory) -> OperationDefinition:
     """Declare exact-profile latest verify observation with a stable empty state."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=VERIFY_LATEST_DEFINITION_ID,
         request_type=VerifyLatestRequest,
         result_type=VerifyLatestOperationReport,
@@ -245,9 +264,9 @@ def _project_list(result: BaseModel, receipt: OperationTerminalReceipt, /) -> Ba
         bucket_id=report.bucket_id,
         message=_RECEIPT_CONTRADICTION,
     )
-    projection = VerifyListPublicResultV1(bucket_id=report.bucket_id, count=len(report.rows), rows=report.rows)
-    if len(report.rows) > MAX_VERIFY_LIST_ROWS:
-        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+    projection = VerifyListPublicResultV1(
+        bucket_id=report.bucket_id, items=report.items, next_cursor=report.next_cursor, total=report.total
+    )
     _require_bounded_result(projection)
     return projection
 

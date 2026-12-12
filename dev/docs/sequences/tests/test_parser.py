@@ -730,3 +730,54 @@ def test_executed_frame_after_result_is_refused() -> None:
         "@result aeat app modelo verify wu\n@expect exit_code == 0\naeat app modelo create 303 --year 2026 --period 1T",
     )
     assert any("must be the last EXECUTED frame" in problem for problem in problems)
+
+
+_ACCOUNT_ADD = '@setup aeat app ledger account add "Synthetic account" --holding titular --secrets-stdin\n'
+_TERMINAL = '@result aeat app modelo verify\n@expect result.status == "verified_complete"\n'
+
+
+def test_a_stdin_payload_attaches_to_its_setup_frame_in_canonical_form() -> None:
+    sequence = _parse(_ACCOUNT_ADD + '@stdin { "iban" : "ES5500000000000000000001" }\n' + _TERMINAL)
+
+    setup, result = sequence.frames
+    assert setup.kind is FrameKind.SETUP
+    assert setup.stdin == '{"iban":"ES5500000000000000000001"}'
+    assert "ES5500000000000000000001" not in setup.argv
+    assert result.stdin is None
+
+
+@pytest.mark.parametrize(
+    ("body", "refusal"),
+    [
+        pytest.param(
+            "aeat app ledger account add Synthetic --holding titular --secrets-stdin\n"
+            '@stdin {"iban":"ES5500000000000000000001"}\n' + _TERMINAL,
+            "@stdin cannot annotate a command frame",
+            id="visible_frame",
+        ),
+        pytest.param(
+            '@result aeat app ledger account add Synthetic --holding titular --secrets-stdin\n@stdin {"iban":"x"}\n'
+            "@expect result.changed == true\n",
+            "@stdin cannot annotate a result frame",
+            id="result_frame",
+        ),
+        pytest.param(
+            '@setup aeat app ledger account list\n@stdin {"iban":"x"}\n' + _TERMINAL,
+            "would leave the payload unread",
+            id="frame_without_the_secret_channel",
+        ),
+        pytest.param(_ACCOUNT_ADD + '@stdin ["ES"]\n' + _TERMINAL, "must carry a JSON object", id="not_an_object"),
+        pytest.param(_ACCOUNT_ADD + "@stdin {iban: x}\n" + _TERMINAL, "one strict JSON object", id="invalid_json"),
+        pytest.param(
+            _ACCOUNT_ADD + '@stdin {"iban":"a","iban":"b"}\n' + _TERMINAL, "duplicate key 'iban'", id="duplicate_key"
+        ),
+        pytest.param(
+            _ACCOUNT_ADD + '@stdin {"iban":"a"}\n@stdin {"iban":"b"}\n' + _TERMINAL,
+            "takes one @stdin payload",
+            id="two_payloads",
+        ),
+        pytest.param('@stdin {"iban":"a"}\n' + _TERMINAL, "@stdin must follow a @setup frame", id="no_frame"),
+    ],
+)
+def test_a_misplaced_or_malformed_stdin_payload_is_refused(body: str, refusal: str) -> None:
+    assert any(refusal in problem for problem in _problems(body))

@@ -26,6 +26,7 @@ from .ports import InventoryServicePortsFactory
 if TYPE_CHECKING:
     pass
 
+from ..operations.person_act_declaration import OperationPersonAct
 from .registered_execution_result import (
     InventoryOperationExecutionResult,
 )
@@ -108,6 +109,7 @@ def _definition(
     if shape.request_type is not request_type:
         raise ValueError("inventory operation builder request type does not match its registration")
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

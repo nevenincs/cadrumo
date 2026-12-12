@@ -425,5 +425,12 @@ REVIEWED_HUNGARIAN_SPELLINGS: frozenset[str] = frozenset(
         "kockázatitőke",
         "Kockázatitőke",
         "újrabefektetés",
+        # The AI code editor offered as an external application, by its
+        # product name: https://cursor.com/
+        "Cursor",
+        # Cadrumo's runtime component and the server side of a calculation,
+        # as the Spanish, Catalan and English catalogues name them.
+        "runtime",
+        "backend",
     }
 )

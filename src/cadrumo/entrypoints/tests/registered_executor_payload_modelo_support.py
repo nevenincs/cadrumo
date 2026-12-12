@@ -17,6 +17,7 @@ from ...adapters.persistence.profile.modelos_filing import ModeloRecordCatalogue
 from ...adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from ...adapters.persistence.profile.tests.cross_period_seeding import SEEDED_SOURCE_TAX_ID
 from ...adapters.persistence.profile.tests.justificante_metadata import persist_justificante_metadata
+from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...application.calculations.iva_compensation_history import seed_iva_compensation_period
 from ...application.filing.producer_snapshot_m360 import (
     M360AmbitoEstablecimiento,
@@ -138,6 +139,8 @@ def _modelo_reconcile_pull(ctx: PayloadContext) -> PayloadResult:
 
 
 def _modelo_reconcile_list(ctx: PayloadContext) -> PayloadResult:
+    # The store is adopted as a profile worker adopts it when it opens the profile.
+    secure_object_repository_for_bucket(str(ctx.profile_id)).adopt_row_layout()
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "work_unit_id": None})
 
 
@@ -440,6 +443,8 @@ def _overview_pipeline(ctx: PayloadContext) -> PayloadResult:
 
 
 def _workflow_run_list(ctx: PayloadContext) -> PayloadResult:
+    # The store is adopted as a profile worker adopts it when it opens the profile.
+    secure_object_repository_for_bucket(str(ctx.profile_id)).adopt_row_layout()
     first_period = Period.from_year_and_code(2025, "1T")
     second_period = Period.from_year_and_code(2025, "2T")
     WorkflowRunRepository().save(

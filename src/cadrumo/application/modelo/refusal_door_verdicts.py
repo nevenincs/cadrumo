@@ -45,11 +45,14 @@ def action_door_verdict(
     facts: Mapping[str, FactValue],
     arguments: Mapping[str, FactValue | None] | None = None,
     provenance: ActionEvidenceProvenance = ActionEvidenceProvenance.APPLICATION_STATE,
+    evidence_id: str | None = None,
 ) -> PreconditionVerdict:
     """Open ``action_id`` for the failed ``condition``, binding the arguments the refusal site knows.
 
     Any argument the catalogue declares that the site did not bind, or bound to
-    ``None``, is left to the operator.
+    ``None``, is left to the operator. The observation is named ``evidence_id``
+    when the catalogue reads a bound argument from that evidence, and after the
+    condition otherwise.
     """
     known: dict[str, FactValue] = {name: value for name, value in (arguments or {}).items() if value is not None}
     declared = tuple(item.argument_name for item in lookup_action(action_id).argument_specifications)
@@ -59,7 +62,7 @@ def action_door_verdict(
         evidence=(
             ConditionEvidence(
                 condition_id=condition,
-                evidence_id=f"{condition}.observation",
+                evidence_id=evidence_id or f"{condition}.observation",
                 provenance=provenance,
                 values=facts,
             ),

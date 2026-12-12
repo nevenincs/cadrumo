@@ -154,9 +154,9 @@ impl ScriptedHold {
 
     /// The child's own registered error document, for a reply stream that
     /// ended without a refusal line to carry it. The child closes standard
-    /// error only by exiting; the deadline bounds one that hangs instead.
+    /// error only by exiting; the reply deadline bounds one that hangs instead.
     fn with_child_report(&self, error: ApplicationError) -> ApplicationError {
-        let _ = self.stderr_closed.recv_timeout(Duration::from_secs(2));
+        let _ = self.stderr_closed.recv_timeout(self.reply_limit);
         let kept = self.stderr.lock().unwrap_or_else(|e| e.into_inner());
         match ChildRefusal::reported(&kept) {
             Some(report) if error.causes.is_empty() => error.caused_by(report),
@@ -199,6 +199,7 @@ impl Bridge for ScriptedHold {
         Err(failed("person_sign_out_unsupported"))
     }
 
+    #[cfg(windows)]
     fn scripted(&self) -> Option<&ScriptedHold> {
         Some(self)
     }
@@ -219,6 +220,132 @@ impl Drop for ScriptedHold {
         }
         let _ = self.child.wait();
     }
+}
+
+/// What the person tests' stand-in hold does, step by step: the
+/// `person_hold_stand_in` test target, which `cargo test` builds beside this binary.
+#[derive(Default)]
+pub(crate) struct Script(Vec<Value>);
+
+impl Script {
+    fn then(mut self, step: Value) -> Self {
+        self.0.push(step);
+        self
+    }
+
+    /// Writes `line`.
+    pub(crate) fn write(self, line: Value) -> Self {
+        self.then(serde_json::json!({ "write": line }))
+    }
+
+    /// Reads a request and answers it with `answer`, carrying its request id.
+    pub(crate) fn reply(self, answer: Value) -> Self {
+        self.then(serde_json::json!({ "reply": { "answer": answer } }))
+    }
+
+    /// As [`Self::reply`], but exits unsuccessfully unless the request is `action`.
+    pub(crate) fn reply_to(self, action: &str, answer: Value) -> Self {
+        self.then(serde_json::json!({ "reply": { "answer": answer, "action": action } }))
+    }
+
+    /// Answers a request for `action` carrying each `[dotted.field, value]` pair
+    /// of `expect` with `answer`, after writing `pushes`; exits unsuccessfully
+    /// on any other request.
+    pub(crate) fn reply_checked(
+        self,
+        action: &str,
+        expect: Value,
+        pushes: Vec<Value>,
+        answer: Value,
+    ) -> Self {
+        self.then(serde_json::json!({ "reply": {
+            "answer": answer, "action": action, "expect": expect, "pushes": pushes,
+        } }))
+    }
+
+    /// As [`Self::reply`], with `push` written between the request and its answer.
+    pub(crate) fn reply_after_push(self, push: Value, answer: Value) -> Self {
+        self.then(serde_json::json!({ "reply": { "answer": answer, "pushes": [push] } }))
+    }
+
+    /// As [`Self::reply`], with the answer written `delay` after the request is read.
+    pub(crate) fn reply_after(self, delay: Duration, answer: Value) -> Self {
+        let delay_ms = u64::try_from(delay.as_millis()).expect("a test delay");
+        self.then(serde_json::json!({ "reply": { "answer": answer, "delay_ms": delay_ms } }))
+    }
+
+    /// Reads one line, or the end of input.
+    pub(crate) fn read(self) -> Self {
+        self.then(serde_json::json!("read"))
+    }
+
+    /// Reads the end of input, and exits unsuccessfully if a line arrives instead.
+    pub(crate) fn expect_end(self) -> Self {
+        self.then(serde_json::json!("expect_end"))
+    }
+
+    /// Waits until `path` exists.
+    pub(crate) fn await_file(self, path: &std::path::Path) -> Self {
+        self.then(serde_json::json!({ "await_file": path }))
+    }
+
+    pub(crate) fn exit(self, code: u8) -> Self {
+        self.then(serde_json::json!({ "exit": code }))
+    }
+
+    /// The stand-in hold, started by a person with this script.
+    pub(crate) fn command(&self) -> Command {
+        let mut command = Command::new(stand_in());
+        command.env(
+            "CADRUMO_PERSON_HOLD_SCRIPT",
+            serde_json::to_string(&self.0).expect("a script encodes"),
+        );
+        command
+    }
+}
+
+/// The `person_hold_stand_in` test target cargo built beside this test binary:
+/// in its folder, or, where each target is built in a folder of its own
+/// (`<target>/out`), in a sibling of that folder. Several builds of it can be
+/// there; the newest is the one this run built.
+fn stand_in() -> std::path::PathBuf {
+    use std::path::{Path, PathBuf};
+    let current = std::env::current_exe().expect("the test binary's path");
+    let folder = current.parent().expect("the test binary's folder");
+    let folders: Vec<PathBuf> = match folder.file_name() {
+        Some(name) if name == "out" => folder
+            .parent()
+            .and_then(Path::parent)
+            .and_then(|units| std::fs::read_dir(units).ok())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|unit| unit.path().join("out"))
+            .collect(),
+        _ => vec![folder.to_owned()],
+    };
+    folders
+        .iter()
+        .filter_map(|folder| std::fs::read_dir(folder).ok())
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("person_hold_stand_in-"))
+                && path.extension().map_or("", |e| e.to_str().unwrap_or("?"))
+                    == std::env::consts::EXE_EXTENSION
+        })
+        .filter_map(|path| Some((path.metadata().ok()?.modified().ok()?, path)))
+        .max()
+        .map(|(_, path)| path)
+        .unwrap_or_else(|| {
+            panic!(
+                "no person_hold_stand_in build is beside {}: cargo test builds it",
+                current.display()
+            )
+        })
 }
 
 #[cfg(test)]

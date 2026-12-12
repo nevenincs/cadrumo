@@ -6,6 +6,7 @@ import csv
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -35,7 +36,9 @@ from ...application.ledger.models import ManualLedgerTransactionCommand
 from ...application.ledger.operator_iva_contracts import LedgerOperatorIvaRequest, LedgerOperatorIvaResult
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...core.config_support import LLMProvider
+from ...core.external_constants import OutputLanguage
 from ...core.hashing import sha256_hex
+from ...core.i18n.render import tr
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.invoices.catalogue import InvoiceCatalogue
@@ -53,6 +56,27 @@ from .conformance_family_contract import (
 )
 
 SEED_ACTOR = "registered-executor-conformance"
+
+
+def ledger_export_language() -> OutputLanguage:
+    """The language the conformance ledger exports are written in.
+
+    The ledger export is written for a person: headings are the grid's column
+    words, figures are in the file's language, and no internal id is written.
+    """
+    return OutputLanguage.ES
+
+
+def ledger_export_heading(key: str) -> str:
+    """The export heading the grid's catalogue ``key`` gives in :func:`ledger_export_language`."""
+    return tr(key, locale=ledger_export_language().value)
+
+
+def read_ledger_export_csv(payload: bytes) -> tuple[tuple[str, ...], list[dict[str, str]]]:
+    """The readable CSV export's headings and rows: BOM-led UTF-8, semicolon separated."""
+    reader = csv.reader(StringIO(payload.decode("utf-8-sig"), newline=""), delimiter=";")
+    fieldnames, *cells = list(reader)
+    return tuple(fieldnames), [dict(zip(fieldnames, row, strict=True)) for row in cells]
 
 
 def ledger_action_ports(context: ConformanceFamilyContext) -> LedgerActionPorts:
@@ -154,7 +178,10 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
             )
         elif definition_id == "ledger.export":
             request = LedgerExportRequest(
-                profile_id=context.profile_id, output_path=str(context.input_root / "ledger.csv"), actor="conformance"
+                profile_id=context.profile_id,
+                output_path=str(context.input_root / "ledger.csv"),
+                actor="conformance",
+                output_language=ledger_export_language(),
             )
         else:
             invoice = Invoice.model_validate(
@@ -229,11 +256,13 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                     and result.byte_size == len(payload)
                     and (result.sha256 == sha256_hex(payload))
                 )
-                with output.open(encoding="utf-8", newline="") as handle:
-                    rows = tuple(csv.DictReader(handle))
-                assert len(rows) == 1 and rows[0]["transaction_id"] == transaction_id
-                assert rows[0]["description"] == "conformance ledger expense"
-                assert Decimal(rows[0]["amount"]) == Decimal("121.00")
+                fieldnames, rows = read_ledger_export_csv(payload)
+                assert fieldnames == result.fieldnames
+                assert len(rows) == 1 and transaction_id.encode("utf-8") not in payload
+                assert rows[0][ledger_export_heading("desktop.ledger.column.description")] == (
+                    "conformance ledger expense"
+                )
+                assert rows[0][ledger_export_heading("desktop.ledger.column.amount")] == "121,00"
                 assert transactions.load() == before
 
         subject = (

@@ -28,8 +28,8 @@ from ...core.errors.severity import BaseSeverity
 from ...core.i18n.translatable import Translatable as tr
 from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...domain.transactions.import_fingerprints import existing_transaction_import_fingerprints
-from ...domain.transactions.models import TransactionCatalogue, derive_transaction_id
+from ...domain.transactions.import_fingerprints import StoredImportKeys
+from ...domain.transactions.models import derive_transaction_id
 from ...domain.transactions.raw_transaction import RawTransaction
 from .diagnostics import LedgerImportDiagnostic, LedgerImportDiagnosticKind, build_ledger_import_diagnostic
 from .import_classification import ImportRowVerdict, classify_import_row
@@ -60,7 +60,7 @@ class LedgerImportResult(BaseModel):
 def import_ledger_with_diagnostics(
     source_path: Path,
     raw_transactions: Iterable[RawTransaction],
-    existing_catalogue: TransactionCatalogue,
+    stored: StoredImportKeys,
     import_fingerprints: Iterable[str],
     original_source_path: Path | None = None,
     own_account_ids: Iterable[str | None] | None = None,
@@ -70,8 +70,8 @@ def import_ledger_with_diagnostics(
     Args:
         source_path: Path of the file being imported.
         raw_transactions: Unmerged raw transactions emitted by the provider.
-        existing_catalogue: The current :class:`TransactionCatalogue` used for
-            import-fingerprint duplicate detection.
+        stored: What the stored ledger holds of the rows' transaction ids and
+            fingerprints, used for duplicate detection.
         import_fingerprints: One import fingerprint per raw row, derived by the
             caller with the flow direction the provider read at the parse
             boundary. Required rather than defaulted: a fingerprint derived
@@ -105,7 +105,6 @@ def import_ledger_with_diagnostics(
     # same identity the persisting import path deduplicates on — so a
     # verify run's preview agrees with what a real import would do,
     # including across file formats and after a transaction is edited.
-    existing_fingerprints = _existing_import_fingerprints(existing_catalogue)
 
     if not rows:
         diagnostics.append(
@@ -123,7 +122,7 @@ def import_ledger_with_diagnostics(
         row_fingerprints,
         row_accounts,
         source_path=source_path,
-        existing_fingerprints=existing_fingerprints,
+        stored=stored,
     )
     diagnostics.extend(row_diagnostics)
 
@@ -148,21 +147,13 @@ def import_ledger_with_diagnostics(
     return result
 
 
-def _existing_import_fingerprints(existing_catalogue: TransactionCatalogue) -> set[str]:
-    return {
-        fingerprint
-        for transaction in existing_catalogue.values()
-        for fingerprint in existing_transaction_import_fingerprints(transaction)
-    }
-
-
 def _process_import_rows(
     rows: tuple[RawTransaction, ...],
     row_fingerprints: tuple[str, ...],
     row_accounts: tuple[str | None, ...],
     *,
     source_path: Path,
-    existing_fingerprints: set[str],
+    stored: StoredImportKeys,
 ) -> tuple[int, int, list[LedgerImportDiagnostic], list[_datetime.date]]:
     diagnostics: list[LedgerImportDiagnostic] = []
     imported_count = 0
@@ -175,7 +166,8 @@ def _process_import_rows(
         verdict = classify_import_row(
             fingerprint=fingerprint,
             transaction_id=tx_id,
-            stored_fingerprints=existing_fingerprints,
+            stored_fingerprints=stored.fingerprints,
+            stored_transaction_ids=stored.transaction_ids,
             batch_fingerprints=seen_fingerprints,
             batch_transaction_ids=seen_transaction_ids,
         )

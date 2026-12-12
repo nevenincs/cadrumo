@@ -14,7 +14,6 @@ import { formatViewLink, isCadrumoLink } from "../shell/navigation/links";
 import { NAVIGATION } from "../shell/navigation/projection";
 import { Icon } from "@/components/ui/icon";
 import { failureCode } from "../errors";
-import { useAgentAccess, type AgentAccess } from "../shell/agentAccess";
 import {
   modelDisplayName,
   providerModelsToDownload,
@@ -149,8 +148,6 @@ export function AgentColumn({
   agent,
   session,
   providerSettings,
-  agentAccess,
-  writeClipboard,
   reader,
   shown,
   locale,
@@ -172,11 +169,6 @@ export function AgentColumn({
   /** The profile's model providers and their keys, where the host offers
    * them. */
   providerSettings: ProviderSettings | undefined;
-  /** The keys the profile issued to agents outside Cadrumo, where the host
-   * offers them. */
-  agentAccess?: AgentAccess;
-  /** Puts text on the clipboard, where the host offers it. */
-  writeClipboard?: (text: string) => Promise<void>;
   /** Whose the conversations are: the signed-in profile, or null while the
    * account withholds them. */
   reader: string | null;
@@ -210,8 +202,7 @@ export function AgentColumn({
     settingsNavigation?.subscribe ?? noSettingsSubscription,
     settingsNavigation?.getSnapshot ?? closedSettingsSnapshot,
   );
-  const settingsEligible =
-    reader !== null && Boolean(providerSettings || agentAccess);
+  const settingsEligible = reader !== null && Boolean(providerSettings);
   const settingsOpen =
     settingsEligible &&
     destination.isOpen &&
@@ -635,7 +626,6 @@ export function AgentColumn({
     settings.read.kind === "ready"
       ? settings.read.value.providers.find((lane) => lane.authKind === "none")
       : undefined;
-  const access = useAgentAccess(agentAccess, reader, settingsOpen, opened);
   const refreshProviderAfterSignIn = async (
     providerId: string,
     identity: string | null,
@@ -998,7 +988,6 @@ export function AgentColumn({
           key={reader}
           navigation={settingsNavigation}
           active={settingsOpen}
-          requested={opened > 0}
           modelsOffered={Boolean(
             session?.localModels &&
             session.addLocalModel &&
@@ -1026,11 +1015,8 @@ export function AgentColumn({
           }
           providerSettings={providerSettings}
           settings={settings}
-          agentAccess={agentAccess}
-          access={access}
           reader={reader}
           locale={locale}
-          writeClipboard={writeClipboard}
           onSignInTerminal={refreshProviderAfterSignIn}
           localModelHost={localModelHost}
           localProviderId={localProvider?.id}

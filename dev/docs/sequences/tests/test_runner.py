@@ -326,13 +326,13 @@ def test_delete_preserves_the_authenticated_replacement_selection(
     invoke = sequence_runner.invoke_frame
     observations: list[bool] = []
 
-    def observe_first_logout(args: tuple[str, ...], *, program: CommandProgram) -> Result:
+    def observe_first_logout(args: tuple[str, ...], *, program: CommandProgram, stdin: str | None = None) -> Result:
         if program is CommandProgram.AEAT and args[-2:] == ("config", "logout"):
             root = Path(load_settings().cadrumo_storage_root)
             assert read_pointer_selection(root).bucket_id == SANDBOX_PROFILE_ID
             assert profile_session_path(storage_root=root, profile_id=UUID(SANDBOX_PROFILE_ID)).is_file()
             observations.append(True)
-        return invoke(args, program=program)
+        return invoke(args, program=program, stdin=stdin)
 
     monkeypatch.setattr(sequence_runner, "invoke_frame", observe_first_logout)
     sequence = _result_sequence(
@@ -394,15 +394,15 @@ def test_sandbox_template_respects_temporary_root_lifetime(
 
 @pytest.mark.parametrize("attempt_other_login", [False, True])
 @pytest.mark.usefixtures("profile_selection_storage")
-def test_logout_and_failed_login_preserve_deletion_preflight_and_require_unlocked_os_login(
+def test_logout_and_failed_login_preserve_deletion_preflight_and_require_active_os_login(
     tmp_path: Path, attempt_other_login: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Sessionless deletion still requires confirmation and an unlocked OS login.
+    """Sessionless deletion still requires confirmation and an active OS login.
 
     The deletion transaction clears selection itself, so a replacement profile
     login is not a deletion prerequisite.
     """
-    from cadrumo.application.user_profile.access_contracts import OsLockState, OsLoginContext
+    from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
     from cadrumo_client.contracts.access_vocabulary import Availability
 
     from .. import runner as sequence_runner
@@ -410,22 +410,23 @@ def test_logout_and_failed_login_preserve_deletion_preflight_and_require_unlocke
 
     invoke = sequence_runner.invoke_frame
     observe = SequenceLoginObservation.observe
-    locked = False
+    logged_out = False
 
     def observe_login(self: SequenceLoginObservation, *, credential_facilities: Availability) -> OsLoginContext:
         observation = observe(self, credential_facilities=credential_facilities)
-        return observation.model_copy(update={"lock_state": OsLockState.LOCKED}) if locked else observation
+        ended = {"active": False, "unattended": LoginEligibility.INELIGIBLE}
+        return observation.model_copy(update=ended) if logged_out else observation
 
-    def lock_after_preflight(args: tuple[str, ...], *, program: CommandProgram) -> Result:
-        nonlocal locked
-        result = invoke(args, program=program)
+    def log_out_after_preflight(args: tuple[str, ...], *, program: CommandProgram, stdin: str | None = None) -> Result:
+        nonlocal logged_out
+        result = invoke(args, program=program, stdin=stdin)
         if args[-4:] == ("config", "profile", "delete", "docs-sequence-sandbox"):
             assert result.exit_code == 0, result.output
-            locked = True
+            logged_out = True
         return result
 
     monkeypatch.setattr(SequenceLoginObservation, "observe", observe_login)
-    monkeypatch.setattr(sequence_runner, "invoke_frame", lock_after_preflight)
+    monkeypatch.setattr(sequence_runner, "invoke_frame", log_out_after_preflight)
     login = "aeat --format json config login missing-profile\n@expect exit_code == 2\n" if attempt_other_login else ""
     sequence = _result_sequence(
         "aeat --format json config logout\n"
@@ -444,7 +445,7 @@ def test_logout_and_failed_login_preserve_deletion_preflight_and_require_unlocke
     assert transcript.result_frame.envelope is not None
     error = transcript.result_frame.envelope["error"]
     assert isinstance(error, dict)
-    assert locked
+    assert logged_out
     assert error["code"] == "REFUSED_CLI_BOUNDARY"
     assert error["context"] == {"reason": "needs_user"}
     assert read_pointer_selection(Path(transcript.storage_root)).bucket_id == SANDBOX_PROFILE_ID

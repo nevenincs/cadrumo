@@ -433,6 +433,32 @@ class SecureBoundRepository[T: BaseModel]:
                 raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
             yield identifier, payload
 
+    def page_routed(self, lookup_key: str, *, before_route_id: int | None, limit: int) -> tuple[tuple[int, T], ...]:
+        """Return at most ``limit`` payloads found by ``lookup_key``, newest route first, each beside its route id.
+
+        Only the page's rows are read. Each passes the same envelope and
+        row-identity checks as :meth:`iter_records`.
+
+        Raises:
+            SecureObjectRowIdentityError: A row's payload rebuilds a different
+                natural id than the key it is filed under.
+        """
+        page: list[tuple[int, T]] = []
+        for route_id, record in self._objects.page_routed_records(
+            self.namespace,
+            lookup_key,
+            before_route_id=before_route_id,
+            limit=limit,
+            expected_class=self.sensitivity,
+            max_supported_version=self.schema_version,
+        ):
+            payload = self._validate_envelope(record.payload, subject=f"{self.namespace} routed row").payload
+            identifier = self.extract_identifier(payload)
+            if secure_object_key_digest(identifier) != record.object_key:
+                raise SecureObjectRowIdentityError(self.namespace, expected_identifier=identifier)
+            page.append((route_id, payload))
+        return tuple(page)
+
     def iter_ids(self) -> Iterator[str]:
         """Yield every persisted identifier in storage order.
 

@@ -21,6 +21,7 @@ own answer.
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -36,6 +37,7 @@ from ....domain.iva.vehicle_use import IvaVehicleUse
 from ....domain.modelos.errors import ModeloValidationError
 from ....domain.modelos.ledger_filing_snapshot import LedgerEvidenceRow, LedgerFilingEvidence, LedgerFilingSnapshot
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.gross_validation import GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ....domain.transactions.tests.savings_link_rows import savings_row
@@ -526,7 +528,7 @@ def test_a_surcharge_cannot_drift_alone_so_v1_blindness_to_it_was_unreachable() 
     assert row_fingerprint(before, field_set_version=2) != row_fingerprint(carved, field_set_version=2)
     assert row_fingerprint(before, field_set_version=1) != row_fingerprint(carved, field_set_version=1)
 
-    with pytest.raises(ValueError, match="must equal the gross"):
+    with pytest.raises(ValueError, match=re.escape(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY)):
         _catalogue(before.model_copy(update={"recargo_amount": Decimal("10.40")}))
 
 

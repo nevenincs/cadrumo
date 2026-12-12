@@ -21,7 +21,7 @@ from cadrumo_client.contracts.session_policy import evaluate_session_authority
 from ...core.operations import OperationInteractionKind
 from ..operations.access_facts import operation_access_facts
 from ..operations.frontend_requests import OPERATION_OBSERVATION_PROJECTION_ID
-from ..operations.person_acts import is_persons_frontend, operation_is_persons_act
+from ..operations.person_acts import eligible_for_outside_agent, operation_policy_admits, operation_policy_row
 from ..operations.registry import OperationPublicDefinitionContractV1, OperationRegistry
 from .access_contracts import (
     AccessEvaluationContext,
@@ -147,10 +147,10 @@ def _evaluate_operation_scope(
     # The admitting result proves a non-null session without publishing one.
     if session is None:
         return AccessDenied(code=AccessDenialCode.AUTHENTICATION_REQUIRED)
-    contract = _registered_contract_or_refusal(request, policy, registry, session)
+    contract = _registered_contract_or_refusal(request, policy, registry, session, context)
     if isinstance(contract, AccessDenied):
         return contract
-    scope = _effective_operation_scope(request, policy, session, ancestors, grant, profile)
+    scope = _effective_operation_scope(request, policy, registry, session, ancestors, grant, profile)
     refusal = _scope_effect_refusal(request, policy, scope)
     if refusal is not None:
         return refusal
@@ -169,6 +169,7 @@ def _evaluate_operation_scope(
 def _effective_operation_scope(
     request: OperationAccessRequest,
     policy: OperationAccessPolicy,
+    registry: OperationRegistry,
     session: AccessSession,
     ancestors: tuple[AccessSession, ...],
     grant: AutomationGrant | None,
@@ -178,13 +179,21 @@ def _effective_operation_scope(
 
     The refusals read no other operation or disclosure from the scope, so they
     decide as they would on the whole intersection, at a cost that does not
-    grow with how many operations and disclosures the session lists.
+    grow with how many operations and disclosures the session lists. A scope of
+    all eligible operations covers this one exactly when the policy table, read
+    from the registered definition now, opens it to an outside agent.
     """
     scopes = (profile.scope, session.scope, *(item.scope for item in ancestors))
     if grant is not None and session.kind is not SessionKind.HUMAN:
         scopes += (grant.scope,)
+    named = frozenset({request.definition_id})
     return intersect_scopes_within(
-        scopes, operations=frozenset({request.definition_id}), disclosures=policy.disclosures
+        scopes,
+        operations=named,
+        disclosures=policy.disclosures,
+        eligible=named
+        if eligible_for_outside_agent(operation_policy_row(registry.lookup(request.definition_id)))
+        else frozenset(),
     )
 
 
@@ -202,6 +211,7 @@ def _registered_contract_or_refusal(
     policy: OperationAccessPolicy,
     registry: OperationRegistry,
     session: AccessSession,
+    context: AccessEvaluationContext,
 ) -> OperationPublicDefinitionContractV1 | AccessDenied:
     """Resolve the registered public contract before checking disclosures."""
     try:
@@ -215,23 +225,11 @@ def _registered_contract_or_refusal(
         return AccessDenied(code=AccessDenialCode.OPERATION_UNAVAILABLE)
     if policy.requires_human and session.kind is not SessionKind.HUMAN:
         return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
-    persons = _persons_act_refusal(request, contract)
-    if persons is not None:
-        return persons
+    row = operation_policy_row(registry.lookup(contract.definition_id))
+    if not operation_policy_admits(row, kind=session.kind, peer=context.peer_class):
+        # Decided on the session's kind and the connection's verified class, never on the frontend it names.
+        return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
     return contract
-
-
-def _persons_act_refusal(
-    request: OperationAccessRequest, contract: OperationPublicDefinitionContractV1
-) -> AccessDenied | None:
-    """Refuse automation access to a person's own act: one needing a secret or administering keys."""
-    if not operation_is_persons_act(
-        contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required
-    ):
-        return None
-    if is_persons_frontend(request.frontend):
-        return None
-    return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
 
 
 def _scope_effect_refusal(

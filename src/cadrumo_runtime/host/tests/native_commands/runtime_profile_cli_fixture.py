@@ -30,13 +30,14 @@ from cadrumo_client.contracts.contracts import (
 from cadrumo_client.contracts.operation_access import OperationRequest
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.installation import installation
+from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.windows import WindowsEndpoint
-from cadrumo_client.transport.windows_channel import WindowsChannel
 from cadrumo_runtime.adapters.login_policy import compose_runtime_login_policy
 from cadrumo_runtime.adapters.profile_worker import ProfileWorkerProcess
 from cadrumo_runtime.adapters.tests.profile_worker_support import NativeRuntimeFixtureOwner, owner_id
 from cadrumo_runtime.adapters.tests.retained_server import RetainedRuntimeTransportServer
 from cadrumo_runtime.adapters.worker_authorization import WorkerAuthorizationServer
+from cadrumo_runtime.adapters.worker_transport import WorkerChannel
 from cadrumo_runtime.contracts.profile_worker import ProfileWorkerRequest
 from cadrumo_runtime.contracts.worker_authorization import (
     WorkerAuthorityRequest,
@@ -178,6 +179,7 @@ def observe_native_runtime_failures(
         *,
         operation: bool = False,
         deadline: float | None = None,
+        received: bytearray | None = None,
     ) -> Result:
         try:
             return original_exchange(
@@ -187,6 +189,7 @@ def observe_native_runtime_failures(
                 secret,
                 operation=operation,
                 deadline=deadline,
+                received=received,
             )
         except BaseException as error:
             definition_id = getattr(request.root, "definition_id", None)
@@ -257,7 +260,7 @@ def observe_native_runtime_failures(
 
     def observe_held_body(
         self: WorkerAuthorizationServer,
-        channel: WindowsChannel,
+        channel: WorkerChannel,
         request: WorkerAuthorityRequest | WorkerAutomationInventoryRequest,
         *,
         permit_id: UUID,
@@ -326,10 +329,12 @@ def native_cli_profile_server(
     model runs reach a service; without it no service is admitted and every run
     is refused ``service_unavailable``.
     """
-    if sys.platform != "win32":
-        pytest.skip("requires native Windows profile workers")
     storage_root.mkdir(parents=True, exist_ok=True)
-    endpoint = WindowsEndpoint(storage_root=storage_root)
+    endpoint = (
+        WindowsEndpoint(storage_root=storage_root)
+        if sys.platform == "win32"
+        else PosixEndpoint(storage_root=storage_root)
+    )
     stop, boot, native, verifier = Event(), uuid4(), MemoryNativePort(), ControlledServiceVerifier()
     owner = NativeRuntimeFixtureOwner(endpoint, stop, timeout=15)
     primary: BaseException | None = None

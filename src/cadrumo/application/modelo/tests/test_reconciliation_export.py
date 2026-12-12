@@ -11,14 +11,17 @@ from ....core.external_constants import OutputLanguage
 from ...storage.calc_sheets.records import TabName
 from ..reconciliation_export import build_modelo_reconciliation_export_plan
 from ..reconciliation_export_labels import ReconciliationWorkbookLabels
-from ..reconciliation_list_operation import ModeloReconciliationListEntryProjection, ModeloReconciliationListProjection
+from ..reconciliation_list_operation import (
+    ModeloReconciliationHistoryProjection,
+    ModeloReconciliationListEntryProjection,
+)
 from ..reconciliation_records import ModeloReconciliationAdvisory, ModeloReconciliationDiffKind
 from .reconciliation_fixture import RECONCILIATION_PROFILE_FIXTURE, reconciliation_history_entry_fixture
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
-def reconciliation_projection_fixture() -> ModeloReconciliationListProjection:
+def reconciliation_projection_fixture() -> ModeloReconciliationHistoryProjection:
     entry = reconciliation_history_entry_fixture(event_id="a" * 64)
     difference = entry.diffs[0].model_copy(
         update={
@@ -42,14 +45,14 @@ def reconciliation_projection_fixture() -> ModeloReconciliationListProjection:
             ),
         }
     )
-    return ModeloReconciliationListProjection(
+    return ModeloReconciliationHistoryProjection(
         profile_id=RECONCILIATION_PROFILE_FIXTURE,
         reconciliation_count=1,
         reconciliations=(ModeloReconciliationListEntryProjection.from_history_entry(entry),),
     )
 
 
-def reconciliation_plan_fixture(projection: ModeloReconciliationListProjection):
+def reconciliation_plan_fixture(projection: ModeloReconciliationHistoryProjection):
     return build_modelo_reconciliation_export_plan(
         projection,
         publication_id=UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),
@@ -74,7 +77,7 @@ def test_export_refuses_missing_detail_and_profile_substitution() -> None:
 
 def test_empty_history_is_an_exportable_empty_review() -> None:
     plan = reconciliation_plan_fixture(
-        ModeloReconciliationListProjection(
+        ModeloReconciliationHistoryProjection(
             profile_id=RECONCILIATION_PROFILE_FIXTURE, reconciliation_count=0, reconciliations=()
         )
     )

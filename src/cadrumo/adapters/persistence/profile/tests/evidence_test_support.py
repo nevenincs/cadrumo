@@ -21,7 +21,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimePro
 from cadrumo.adapters.persistence.tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
 from cadrumo.application.ledger.counterparty_establishment import ConfirmedCounterpartyFacts
 from cadrumo.application.ledger.counterparty_establishment_ports import CounterpartyEstablishmentRepositoryProtocol
-from cadrumo.application.ledger.evidence import PurchaseInvoiceEvidenceService
+from cadrumo.application.ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
 from cadrumo.application.ledger.evidence_ports import LedgerEvidencePorts
 from cadrumo.application.ledger.filer_establishment import FILER_POSTCODE_FACT_PATH
 from cadrumo.core.config import Settings
@@ -125,3 +125,15 @@ def pdf_file(tmp_path: Path) -> Path:
     path = tmp_path / "receipt.pdf"
     path.write_bytes(text_pdf_bytes(("synthetic purchase receipt",)))
     return path
+
+
+def store_evidence(
+    repository: LedgerEvidenceRepositoryAdapter, bucket_id: str, *records: PurchaseInvoiceEvidence
+) -> None:
+    """Store records as an add does, guarded on the catalogue as it stands, with no event."""
+    repository.commit_if_revision(
+        bucket_id=bucket_id,
+        inserted=records,
+        expected_revision_id=repository.mutation_revision(bucket_id=bucket_id),
+        extra_writes=(),
+    )

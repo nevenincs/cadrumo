@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, JsonValue, ValidationError
 from cadrumo.application.export.tabular import ExportSerializationFormat
 from cadrumo.application.ledger.actions_export import derive_ledger_export_id
 from cadrumo.application.modelo.export_cited_values import EXPORT_CITED_VALUES_DIGEST_KEY
+from cadrumo.application.modelo.export_contracts import ModeloExportAccountReference
 from cadrumo.application.modelo.export_projection import (
     ModeloIvaWalletDecisionPublicProvenance,
     ModeloPriorDomiciliationPublicProvenance,
@@ -27,7 +28,7 @@ from cadrumo.core.hex import Hex64Str
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.core.payment_election import PaymentElection
 from cadrumo.core.refund_election import RefundElection
-from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.core.result_disposition import ResultDisposition, result_disposition_offers_refund_election
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType, derive_bucket_event_id
 from cadrumo.domain.calculations.registry.ids import RevisionId
 from cadrumo.domain.modelos.work_unit import derive_work_unit_id
@@ -58,8 +59,10 @@ class _ExportEvidence(BaseModel):
 class ModeloExportEvidence(BaseModel):
     """Public BOE and XML receipt coordinates that reconstruct their audit payload.
 
-    Account and other unprojected payload branches cannot pass the exact event
-    derivation below; their event IDs remain visible in comparison.
+    The account a fichero carries is projected as its role and own-account
+    identity, never its material, exactly as the event records it. Other
+    unprojected payload branches cannot pass the exact event derivation below;
+    their event IDs remain visible in comparison.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -79,6 +82,7 @@ class ModeloExportEvidence(BaseModel):
     payment_election: PaymentElection | None
     refund_election: RefundElection | None
     prior_domiciliation_election: ModeloPriorDomiciliationPublicProvenance
+    selected_account: ModeloExportAccountReference | None = None
     iva_wallet_decision_provenance: ModeloIvaWalletDecisionPublicProvenance | None = None
 
 
@@ -409,10 +413,15 @@ def _modelo_event_payload(evidence: ModeloExportEvidence, cited_values_digest: s
         ResultDisposition.DEVOLUCION,
         ResultDisposition.CUENTA_CORRIENTE_DEVOLUCION,
         ResultDisposition.DEVOLUCION_TRANSFERENCIA_EXTRANJERO,
-    }:
+    } and result_disposition_offers_refund_election(evidence.modelo):
         if evidence.refund_election is None:
             return None
         payload["refund_election"] = evidence.refund_election.value
+    account = evidence.selected_account
+    if account is not None:
+        payload["selected_account_role"] = account.role.value
+        if account.own_account_id is not None:
+            payload["selected_own_account_id"] = account.own_account_id
     _add_modelo_provenance(payload, evidence)
     if cited_values_digest is not None:
         payload[EXPORT_CITED_VALUES_DIGEST_KEY] = cited_values_digest

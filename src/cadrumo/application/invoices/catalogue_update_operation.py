@@ -30,6 +30,7 @@ from ..operations.first_write_effect import FirstWriteEffectAnnouncement
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.public_scalar import PublicDecimal
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -269,6 +270,7 @@ def build_invoice_update_definition(
     label.
     """
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=INVOICE_UPDATE_OPERATION_DEFINITION_ID,
         request_type=InvoiceUpdateRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

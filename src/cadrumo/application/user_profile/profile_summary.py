@@ -16,6 +16,7 @@ projection.  Those all remain with the commands that own them.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -33,6 +34,7 @@ from ...core.time.utc import parse_iso_datetime
 from .custody_crypto_contracts import ProfileCustodyConcurrentChangeError, ProfileCustodyRecordIntegrityError
 from .custody_ports import profile_custody_port
 from .custody_record_ports import ProfileCustodyCapsuleSummaryWitnessPort
+from .custody_transaction_paths import custody_application_receipt_path, custody_transaction_journal_path
 
 _SUMMARY_MODEL_CONFIG = ConfigDict(strict=True, frozen=True, extra="forbid", hide_input_in_errors=True)
 
@@ -54,6 +56,19 @@ class ProfileSummary(BaseModel):
     label_revision: int
     published_at: datetime
     publication_kind: ProfilePublicationKindValue
+    publication_unconfirmed: bool = False
+    """The capsule is published, but the disk has not yet confirmed its publication is durable.
+
+    Read from the capsule adapter's own marker, not from custody: opening the
+    profile fences it again and clears this.
+    """
+    creation_unresolved: bool = False
+    """The create that published the capsule has a journal but no receipt.
+
+    A crash between publication and the receipt leaves this.  Signing in to the
+    profile finishes the create; one it cannot finish without guessing, such as
+    a selection that has changed since, stays unresolved and is shown here.
+    """
 
 
 class ProfileSummaryInventory(BaseModel):
@@ -110,8 +125,8 @@ def summary_inventory(*, root: Path | None = None) -> ProfileSummaryInventory:
     """Project every committed capsule from recognized witnesses alone.
 
     The adapter's single anchored scan is the entire read: an empty store costs
-    one directory enumeration, and a populated one costs two bounded reads per
-    profile.  Both failure endings are typed rather than raised, because a
+    one directory enumeration, and a populated one costs two bounded reads and
+    three presence checks per profile.  Both failure endings are typed rather than raised, because a
     listing that cannot be trusted must still render -- saying so -- instead of
     aborting the command an operator ran to find out what they have.
 
@@ -139,6 +154,8 @@ class ProfileListingRow(BaseModel):
     name: ProfileLabel
     bucket_id: ProfileId
     active: bool
+    publication_unconfirmed: bool = False
+    creation_unresolved: bool = False
 
 
 class ProfileListingResult(BaseModel):
@@ -168,7 +185,11 @@ class ProfileListing(BaseModel):
         """
         rows = tuple(
             ProfileListingRow(
-                name=summary.label, bucket_id=summary.profile_id, active=summary.profile_id == self.active_profile_id
+                name=summary.label,
+                bucket_id=summary.profile_id,
+                active=summary.profile_id == self.active_profile_id,
+                publication_unconfirmed=summary.publication_unconfirmed,
+                creation_unresolved=summary.creation_unresolved,
             )
             for summary in sorted(self.inventory.summaries, key=lambda item: (item.label.casefold(), item.profile_id))
         )
@@ -205,7 +226,7 @@ def observe_summary_inventory(root: Path) -> ProfileSummaryInventory:
         return ProfileSummaryInventory(outcome=ProfileSummaryOutcome.CONCURRENT_CHANGE, detail=str(exc))
     except ProfileCustodyRecordIntegrityError as exc:
         return ProfileSummaryInventory(outcome=ProfileSummaryOutcome.DEGRADED, detail=str(exc))
-    return ProfileSummaryInventory(summaries=tuple(_summary_of(witness) for witness in witnesses))
+    return ProfileSummaryInventory(summaries=tuple(_summary_of(witness, root) for witness in witnesses))
 
 
 def require_summaries(*, root: Path | None = None) -> tuple[ProfileSummary, ...]:
@@ -224,14 +245,18 @@ def require_summaries(*, root: Path | None = None) -> tuple[ProfileSummary, ...]
     return inventory.summaries
 
 
-def _summary_of(witness: ProfileCustodyCapsuleSummaryWitnessPort) -> ProfileSummary:
-    """Project one already-coherent witness with no further storage access."""
+def _summary_of(witness: ProfileCustodyCapsuleSummaryWitnessPort, root: Path) -> ProfileSummary:
+    """Project one already-coherent witness, plus two presence checks on its create's records."""
+    transaction_id = witness.commit.transaction_id
     return ProfileSummary(
         profile_id=str(witness.profile_id),
         label=witness.label.label,
         label_revision=witness.label.label_revision,
         published_at=parse_iso_datetime(witness.commit.published_at).astimezone(UTC),
         publication_kind=witness.commit.publication_kind,
+        publication_unconfirmed=witness.publication_unconfirmed,
+        creation_unresolved=os.path.lexists(custody_transaction_journal_path(root, transaction_id))
+        and not os.path.lexists(custody_application_receipt_path(root, transaction_id)),
     )
 
 

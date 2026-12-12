@@ -397,6 +397,19 @@ class JustificanteCaptureSnapshotRepository:
         """Execute this public contract operation."""
         return _captured_snapshot(self._persistence.resolve(snapshot_id))
 
+    def page_active(
+        self, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, JustificanteCaptureSnapshot], ...]:
+        """Return at most ``limit`` active captures stored before ``before_route_id``, newest first, with their ids."""
+        return tuple(
+            (route_id, _captured_snapshot(record))
+            for route_id, record in self._persistence.page_active(before_route_id=before_route_id, limit=limit)
+        )
+
+    def active_count(self) -> int:
+        """Return how many active captures are stored, from a maintained count."""
+        return self._persistence.active_count()
+
     def save(self, snapshot: JustificanteCaptureSnapshot) -> None:
         """Execute this public contract operation."""
         if snapshot.bucket_id != self._bucket_id:
@@ -437,6 +450,7 @@ class JustificanteCaptureSnapshotService(
     ) -> None:
         """Initialize this public contract."""
         super().__init__(bucket_id=bucket_id, repository=repository)
+        self._captures = repository
 
     # ---- public API ------------------------------------------------------
 
@@ -508,6 +522,20 @@ class JustificanteCaptureSnapshotService(
         stamped = snapshot.model_copy(update={"authenticity": authenticity})
         self._repository.save(stamped)
         return stamped
+
+    def page_active_snapshots(
+        self, *, before_route_id: int | None, limit: int
+    ) -> tuple[tuple[int, JustificanteCaptureSnapshot], ...]:
+        """Return at most ``limit`` active captures, newest first, each with the id a later page starts before.
+
+        Only the page's captures are read; a superseded or discarded capture
+        costs nothing however many there are.
+        """
+        return self._captures.page_active(before_route_id=before_route_id, limit=limit)
+
+    def active_snapshot_count(self) -> int:
+        """Return how many active captures are stored, from the store's maintained count."""
+        return self._captures.active_count()
 
     def show(self, snapshot_id: str) -> JustificanteCaptureSnapshot:
         """Execute this public contract operation."""

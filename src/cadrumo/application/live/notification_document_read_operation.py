@@ -28,6 +28,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .live_operation_execution import (
@@ -294,6 +295,7 @@ def build_notification_document_view_definition(
 ) -> OperationDefinition:
     """Declare an exact-profile local notification-document view."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=NOTIFICATION_DOCUMENT_VIEW_DEFINITION_ID,
         request_type=NotificationDocumentViewRequest,
         result_type=NotificationDocumentViewOperationReport,
@@ -309,6 +311,7 @@ def build_notification_document_history_definition(
 ) -> OperationDefinition:
     """Declare an exact-profile local notification-document history."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=NOTIFICATION_DOCUMENT_HISTORY_DEFINITION_ID,
         request_type=NotificationDocumentHistoryRequest,
         result_type=NotificationDocumentHistoryOperationReport,

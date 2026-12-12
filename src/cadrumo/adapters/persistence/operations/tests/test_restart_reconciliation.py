@@ -75,6 +75,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .supervision_support import run_to_settlement
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
@@ -195,6 +196,7 @@ def build_restart_registry(
     """Build the one registry both the crashed and recovering owners share."""
     bound = executor or CheckpointingExecutor()
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=RestartRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

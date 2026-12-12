@@ -24,6 +24,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -47,7 +48,7 @@ from .classify_validation import (
     classify_validation_kind,
     classify_validation_messages,
 )
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .manual_update import update_manual_transaction_fields
 from .models import (
     ManualLedgerTransactionPatch,
@@ -89,8 +90,7 @@ class LedgerClassifyExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            catalogue = ports.transaction_repository.load()
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
             current = catalogue.transactions[transaction_id]
             patch = build_manual_classification_patch(
                 payload,
@@ -177,6 +177,7 @@ def build_ledger_classify_definition(
 ) -> OperationDefinition:
     """Declare a durable exact-profile classification with bounded secure result."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_CLASSIFY_OPERATION_DEFINITION_ID,
         request_type=LedgerClassifyRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

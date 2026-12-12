@@ -32,6 +32,7 @@ from ..config import (
     load_settings,
     override_settings,
     reset_settings_cache,
+    settings_for_profile_at_root,
     settings_override,
     settings_override_fields,
 )
@@ -239,3 +240,37 @@ def _assert_secretstr_override_round_trip() -> None:
         assert overridden.cadrumo_secret_passphrase.get_secret_value() == "test-pass"
 
     assert Settings().cadrumo_secret_passphrase is None
+
+
+def test_an_override_that_restates_held_values_changes_only_what_is_explicit() -> None:
+    """Restating a value validates nothing anew, and still marks the field explicit.
+
+    Reads of a profile override its own id around every load; the restated
+    block must answer exactly as a validated one would.
+    """
+    baseline = load_settings()
+    held = baseline.cadrumo_file_lock_timeout_s
+    assert "cadrumo_file_lock_timeout_s" not in baseline.model_fields_set
+
+    with override_settings(cadrumo_file_lock_timeout_s=held) as restated:
+        assert restated is load_settings() and restated is not baseline
+        assert restated.model_dump() == baseline.model_dump()
+        assert restated.model_fields_set == baseline.model_fields_set | {"cadrumo_file_lock_timeout_s"}
+        assert "cadrumo_file_lock_timeout_s" in settings_override_fields.get()
+    assert load_settings().model_fields_set == baseline.model_fields_set
+
+    # A value of another type is not a restatement: it goes through validation, which coerces it.
+    with override_settings(cadrumo_file_lock_timeout_s=str(held)) as coerced:
+        assert coerced.cadrumo_file_lock_timeout_s == held
+    with pytest.raises(ValidationError), override_settings(cadrumo_file_lock_timeout_s="not a number"):
+        pytest.fail("a malformed override must be refused at entry")
+
+
+def test_settings_for_a_named_root_and_profile_are_held_until_the_cache_is_reset(tmp_path: Path) -> None:
+    bucket_id = "11111111-1111-4111-8111-111111111111"
+    held = settings_for_profile_at_root(tmp_path, bucket_id)
+    assert held == Settings(cadrumo_storage_root=tmp_path, cadrumo_active_profile=bucket_id)
+    assert settings_for_profile_at_root(tmp_path, bucket_id) is held
+    assert settings_for_profile_at_root(tmp_path / "other", bucket_id) is not held
+    reset_settings_cache()
+    assert settings_for_profile_at_root(tmp_path, bucket_id) is not held

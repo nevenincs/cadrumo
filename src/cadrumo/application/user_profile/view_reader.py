@@ -36,6 +36,7 @@ from .family_question import family_question_items
 from .family_rows import family_draft_item, family_row_items
 from .overview import ProfileFieldChoice, ProfileOverview, build_profile_overview
 from .password_kdf_notice import profile_kdf_floor_notice
+from .profile_operation_contracts import PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID
 from .profile_record_repository import ProfileRecordRepository
 from .profile_repository import CommittedProfileRepository
 from .projections import record_to_path_values
@@ -43,6 +44,8 @@ from .question_view import profile_question_items
 from .validation import COMPLETENESS_ISSUE_CODES, ProfileValidationService
 from .view_operation import (
     PROFILE_VIEW_MAX_RESULT_BYTES,
+    PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT,
+    PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT,
     ProfileViewFactItem,
     ProfileViewFieldItem,
     ProfileViewHeadingItem,
@@ -59,7 +62,9 @@ from .view_operation import (
     ProfileViewPreconditionVerdict,
     ProfileViewRefusalCode,
     ProfileViewSectionItem,
+    ProfileViewStatusFactPointer,
     ProfileViewStatusItem,
+    status_fact_fits,
 )
 
 _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iva.regime", "tax_residence.ccaa"})
@@ -68,10 +73,12 @@ _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iv
 #: the person to declare it complete.
 SETUP_READY_TO_DECLARE_NOTICE_CODE = "profile.setup.ready_to_declare"
 _SETUP_READY_TO_DECLARE_LOCALE_KEY = "application.user_profile.notices.setup_ready_to_declare"
-#: The door that declares it: the profile's own completion act.
+#: The door that declares it: the profile's own completion act, and the
+#: registered operation an agent submits for it.
 PROFILE_COMPLETE_SETUP_ACTION = ProfileViewNoticeAction(
     action_id="operator.profile.complete_setup",
     target_command_key="config.profile.complete_setup",
+    operation_id=PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID,
 )
 
 
@@ -178,10 +185,13 @@ def _public_status_health(
         )
     except (ValueError, ValidationError):
         return None
+    missing = health.missing_required
     return ProfileViewHealth(
         active_profile=str(request.profile_id),
         status=status,
-        missing_required=health.missing_required,
+        missing_required=missing[:PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT],
+        missing_required_count=len(missing),
+        missing_required_listed_on=ProfileViewPageKind.ISSUES if missing else None,
         precondition_verdict=public_verdict,
     )
 
@@ -204,8 +214,10 @@ def _status_projection_is_valid(
 def _build_status_source(
     request: ProfileViewOperationRequest,
     record: UserProfileRecord,
+    report: ProfileValidationReport,
     authority_operation: PinnedAuthorityOperation,
     common: ProfileViewCommon,
+    schema: ProfileSchemaDefinition,
 ) -> tuple[ProfileViewItem, ...] | ProfileViewOperationResult:
     committed = read_profile_bucket_by_id(str(request.profile_id))
     if committed is None or committed.bucket_id != str(request.profile_id):
@@ -216,14 +228,35 @@ def _build_status_source(
         return _refused_page(common, ProfileViewRefusalCode.PROJECTION_UNAVAILABLE)
     baseline_ready = not modelo_work_profile_baseline_missing_paths(record)
     projection_valid = _status_projection_is_valid(authority_operation, values, health, baseline_ready)
+    # Only an undeclared setup has anything to say, so only it builds the overview.
+    overview = (
+        _profile_overview(record, committed.label, schema, authority_operation)
+        if record.setup_state is ProfileSetupState.INCOMPLETE
+        else None
+    )
+    blocking = () if overview is None else _completion_blocking_findings(record, report, overview)
+    scoped_facts = tuple(
+        ProfileViewFactItem(path=path, value=values[path]) for path in sorted(_STATUS_FACT_PATHS) if path in values
+    )
     status_item = ProfileViewStatusItem(
         display_name=committed.label,
         health=health,
         baseline_ready=baseline_ready,
         projection_valid=projection_valid,
-        facts=tuple(
-            ProfileViewFactItem(path=path, value=values[path]) for path in sorted(_STATUS_FACT_PATHS) if path in values
+        facts=tuple(fact for fact in scoped_facts if status_fact_fits(fact)),
+        # A value wider than its share is never cut: the facts page serves it whole.
+        facts_listed_on=tuple(
+            ProfileViewStatusFactPointer(path=fact.path) for fact in scoped_facts if not status_fact_fits(fact)
         ),
+        # The status item is one indivisible page item, so it names only the
+        # first blocking findings and points at the page that serves them all.
+        notices=(
+            ()
+            if overview is None
+            else _completion_notice_items(record, report, overview, limit=PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT)
+        ),
+        blocking_count=len(blocking),
+        blocking_listed_on=ProfileViewPageKind.ISSUES if blocking else None,
     )
     return (status_item,)
 
@@ -269,10 +302,27 @@ def _overview_section_items(overview: ProfileOverview) -> tuple[ProfileViewItem,
     )
 
 
+def _completion_blocking_findings(
+    record: UserProfileRecord,
+    report: ProfileValidationReport,
+    overview: ProfileOverview,
+) -> tuple[ProfileValidationIssue, ...]:
+    """Every finding the completion would be refused for, once no missing row already says so.
+
+    Every error refuses the completion, a missing fact no row shows among
+    them, so each is named rather than the act offered to be refused.
+    """
+    if record.setup_state is not ProfileSetupState.INCOMPLETE or overview.missing_required:
+        return ()
+    return tuple(issue for issue in report.issues if issue.severity.value == "error")
+
+
 def _completion_notice_items(
     record: UserProfileRecord,
     report: ProfileValidationReport,
     overview: ProfileOverview,
+    *,
+    limit: int | None = None,
 ) -> tuple[ProfileViewNoticeItem, ...]:
     """Say what still stands between an undeclared setup and its completion.
 
@@ -282,17 +332,17 @@ def _completion_notice_items(
     offered. The readiness is the one the completion judges by, every error
     of a ``require_complete`` validation and the modelo-work baseline the
     overview already folds into its missing rows, so a page offering the act
-    is never refused for a reason it did not show.
+    is never refused for a reason it did not show. ``limit`` names only the
+    first blocking findings, for a reader that points at the page serving
+    the rest.
     """
     if record.setup_state is not ProfileSetupState.INCOMPLETE or overview.missing_required:
         return ()
-    # Every error refuses the completion, a missing fact no row shows among
-    # them, so each is named rather than the act offered to be refused.
-    blocking = tuple(issue for issue in report.issues if issue.severity.value == "error")
+    blocking = _completion_blocking_findings(record, report, overview)
     if blocking:
         return tuple(
             ProfileViewNoticeItem(severity=NoticeSeverity.WARNING, code=issue.code, message=issue.message)
-            for issue in blocking
+            for issue in blocking[:limit]
         )
     return (
         ProfileViewNoticeItem(
@@ -304,16 +354,16 @@ def _completion_notice_items(
     )
 
 
-def _build_overview_source(
+def _profile_overview(
     record: UserProfileRecord,
-    report: ProfileValidationReport,
-    common: ProfileViewCommon,
+    label: str,
     schema: ProfileSchemaDefinition,
     authority_operation: PinnedAuthorityOperation,
-) -> tuple[ProfileViewItem, ...] | ProfileViewOperationResult:
-    overview = build_profile_overview(
+) -> ProfileOverview:
+    """The canonical overview of the record, under the pinned authority's flow and code lists."""
+    return build_profile_overview(
         record,
-        label=CommittedProfileRepository().load(record.profile_id).label,
+        label=label,
         schema=schema,
         flow=build_setup_flow(authority_operation),
         code_lists={
@@ -326,6 +376,18 @@ def _build_overview_source(
                 for identifier, name in cnae_classification_names(authority=authority_operation).items()
             ),
         },
+    )
+
+
+def _build_overview_source(
+    record: UserProfileRecord,
+    report: ProfileValidationReport,
+    common: ProfileViewCommon,
+    schema: ProfileSchemaDefinition,
+    authority_operation: PinnedAuthorityOperation,
+) -> tuple[ProfileViewItem, ...] | ProfileViewOperationResult:
+    overview = _profile_overview(
+        record, CommittedProfileRepository().load(record.profile_id).label, schema, authority_operation
     )
     notices = overview.notices
     custody_notice = profile_kdf_floor_notice(UUID(str(record.profile_id)))
@@ -386,13 +448,15 @@ def _build_page_source(
         value = record_to_path_values(record).get(PROFILE_OUTPUT_LANGUAGE_PATH)
         return () if value is None else (ProfileViewFactItem(path=PROFILE_OUTPUT_LANGUAGE_PATH, value=value),)
     if request.page_kind is ProfileViewPageKind.QUESTIONS:
-        return profile_question_items(build_setup_flow(authority_operation), record_to_path_values(record))
+        return profile_question_items(
+            build_setup_flow(authority_operation), record_to_path_values(record), record.facts
+        )
     if request.page_kind is ProfileViewPageKind.FAMILY_ROWS:
         return _build_family_source(request, record, authority_operation, common, schema)
     if request.page_kind in {ProfileViewPageKind.ISSUES, ProfileViewPageKind.READINESS_ISSUES}:
         return _build_issue_source(request, record, report)
     if request.page_kind is ProfileViewPageKind.STATUS:
-        return _build_status_source(request, record, authority_operation, common)
+        return _build_status_source(request, record, report, authority_operation, common, schema)
     return _build_overview_source(record, report, common, schema, authority_operation)
 
 
@@ -449,7 +513,7 @@ def read_profile_view_page(
     record = ProfileRecordRepository.for_current_session(
         str(request.profile_id), profile_decode_context=profile_decode_context
     ).load(str(request.profile_id))
-    with override_settings(cadrumo_output_language=request.output_language.value):
+    with override_settings(cadrumo_output_language=request.output_language):
         report = ProfileValidationService(schema=profile_decode_context.schema).validate_record(record)
         valid = _is_profile_view_valid(record, report)
         common: ProfileViewCommon = {

@@ -34,6 +34,7 @@ from ..operations.capabilities import EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIE
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -110,6 +111,7 @@ class ReferenceCorpusSearchExecutor:
 def build_reference_corpus_search_definition() -> OperationDefinition:
     """Declare the no-effect, no-network, exact-profile corpus search."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=REFERENCE_CORPUS_SEARCH_DEFINITION_ID,
         request_type=ReferenceCorpusSearchRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

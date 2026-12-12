@@ -19,7 +19,7 @@ from cadrumo.application.storage_management.models import StorageCheckIssueKind
 from cadrumo.application.storage_management.service import RECLAIMABLE_LIFECYCLES, collect_storage_area_inventory
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.operations import OperationFrontendProjection
-from cadrumo.core.storage_taxonomy import StorageArea, StorageScope
+from cadrumo.core.storage_taxonomy import StorageArea, StorageCategory, StorageScope
 from cadrumo.core.storage_taxonomy_locations import STORAGE_TAXONOMY, storage_path
 from cadrumo.tests.env_scope import derived_storage_settings
 from cadrumo_client.contracts.contracts import ClientHello as RuntimeClientHello
@@ -278,6 +278,29 @@ def test_a_reclaim_of_an_area_holding_durable_state_is_refused_even_when_confirm
     assert refused.detail.error_code == get_registered_error_code(StorageReclaimRefusedError).code
     assert refused.detail.context_mapping()["area"] == area.value
     assert marker.read_bytes() == b"must survive"
+
+
+def test_the_acts_read_profile_custody_journals_and_leave_one_that_is_not_an_abandoned_creation(
+    tmp_path: Path,
+) -> None:
+    with _installed(tmp_path) as (endpoint, _root), _client(endpoint) as client:
+        journal = storage_path(StorageCategory.PROFILE_CUSTODY_TRANSACTION_JOURNAL) / f"{uuid4()}.json"
+        journal.parent.mkdir(parents=True)
+        journal.write_bytes(b"not a custody transaction journal")
+
+        inventory = client.perform(
+            RuntimeStorageInventoryRequest(request_id=uuid4(), frontend=_CLI), RuntimeStorageInventoryReply
+        )
+        refused = client.perform(
+            RuntimeStorageReclaimRequest(request_id=uuid4(), frontend=_CLI, area=StorageArea.STATE, confirmed=True),
+            RuntimeStorageReclaimReply,
+        )
+
+    assert isinstance(inventory, RuntimeStorageInventoryReply)
+    assert inventory.abandoned_profile_creations == []
+    assert isinstance(refused, RuntimeInstallationRefused)
+    assert refused.detail.error_code == get_registered_error_code(StorageReclaimRefusedError).code
+    assert journal.read_bytes() == b"not a custody transaction journal"
 
 
 def test_a_reclaim_target_that_was_redirected_elsewhere_is_refused_and_the_destination_is_left_alone(

@@ -21,7 +21,7 @@ from ...domain.buckets.event import BucketEventType, bucket_event_order_key
 from ..aggregation.ledger_filing_snapshot import FiledInvoiceReader, FiledRegisterReader, stale_filed_revisions
 from .action_ports import LedgerActionPorts
 from .attachment_review import list_attachment_review_queue
-from .confirmation_record import load_confirmation_records
+from .confirmation_record_repository import confirmation_record_repository
 from .manual_read import ledger_transaction_payload, summarize_manual_transactions
 from .models import LedgerReviewQuery
 from .review_projection import project_ledger_review_query
@@ -116,10 +116,13 @@ def _evidence_pending_review(
     if not records:
         return queued
     try:
-        confirmations = load_confirmation_records(bucket_id)
+        settled = set(
+            confirmation_record_repository(bucket_id, None).confirmed_references(
+                tuple(record.evidence_id for record in records)
+            )
+        )
     except InternalInvariantError:
         return None
-    settled = {record.evidence_reference for record in confirmations.records}
     settled.update(
         event.object_id
         for event in events.events.values()

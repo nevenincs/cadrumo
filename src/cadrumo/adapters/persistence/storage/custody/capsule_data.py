@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import os
-import sqlite3
 import stat
 from collections.abc import Mapping
 from contextlib import ExitStack, closing, suppress
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Final
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from .....core.hashing import prefixed_digest
@@ -33,16 +32,8 @@ from .records import ProfileCustodyEnvelope
 from .sentinel import PROFILE_CUSTODY_SENTINEL_FILENAME, PROFILE_CUSTODY_SENTINEL_MAX_BYTES
 from .sentinel_contract import ProfileCustodySentinelRecord, parse_profile_custody_sentinel_record
 
-_SQLITE_ARCHIVE_FAILURES: Final = {
-    sqlite3.SQLITE_BUSY: ProfileArchiveCustodyFailure.SQLITE_BUSY,
-    sqlite3.SQLITE_LOCKED: ProfileArchiveCustodyFailure.SQLITE_BUSY,
-    sqlite3.SQLITE_CANTOPEN: ProfileArchiveCustodyFailure.SQLITE_CANNOT_OPEN,
-    sqlite3.SQLITE_CORRUPT: ProfileArchiveCustodyFailure.SQLITE_CORRUPT,
-    sqlite3.SQLITE_IOERR: ProfileArchiveCustodyFailure.SQLITE_IO,
-    sqlite3.SQLITE_NOMEM: ProfileArchiveCustodyFailure.SQLITE_NO_MEMORY,
-    sqlite3.SQLITE_NOTADB: ProfileArchiveCustodyFailure.SQLITE_NOT_DATABASE,
-    sqlite3.SQLITE_READONLY: ProfileArchiveCustodyFailure.SQLITE_READONLY,
-}
+if TYPE_CHECKING:
+    import sqlite3
 
 
 def snapshot_archive_database(path: Path, *, target: Path, maximum_bytes: int, parent_fd: int | None = None) -> int:
@@ -51,6 +42,10 @@ def snapshot_archive_database(path: Path, *, target: Path, maximum_bytes: int, p
     SQLite holds the snapshot through the backup. The private destination
     carries encrypted rows in SQLite's page representation.
     """
+    # Only an archive export takes this snapshot; a profile worker loads this
+    # module at readiness and must not pay for the SQLite stack before then.
+    import sqlite3
+
     try:
         with ExitStack() as anchors:
             if parent_fd is None:
@@ -97,9 +92,21 @@ def snapshot_archive_database(path: Path, *, target: Path, maximum_bytes: int, p
 def _archive_snapshot_error_context(error: OSError | sqlite3.Error) -> dict[str, object]:
     if isinstance(error, OSError):
         return ProfileArchiveCustodyFailure.DATABASE_PATH.context()
+    import sqlite3
+
+    failures = {
+        sqlite3.SQLITE_BUSY: ProfileArchiveCustodyFailure.SQLITE_BUSY,
+        sqlite3.SQLITE_LOCKED: ProfileArchiveCustodyFailure.SQLITE_BUSY,
+        sqlite3.SQLITE_CANTOPEN: ProfileArchiveCustodyFailure.SQLITE_CANNOT_OPEN,
+        sqlite3.SQLITE_CORRUPT: ProfileArchiveCustodyFailure.SQLITE_CORRUPT,
+        sqlite3.SQLITE_IOERR: ProfileArchiveCustodyFailure.SQLITE_IO,
+        sqlite3.SQLITE_NOMEM: ProfileArchiveCustodyFailure.SQLITE_NO_MEMORY,
+        sqlite3.SQLITE_NOTADB: ProfileArchiveCustodyFailure.SQLITE_NOT_DATABASE,
+        sqlite3.SQLITE_READONLY: ProfileArchiveCustodyFailure.SQLITE_READONLY,
+    }
     # The low byte is SQLite's primary result code, including for extended WAL/VFS errors.
     code = getattr(error, "sqlite_errorcode", 0) & 0xFF
-    return _SQLITE_ARCHIVE_FAILURES.get(code, ProfileArchiveCustodyFailure.SQLITE_OTHER).context()
+    return failures.get(code, ProfileArchiveCustodyFailure.SQLITE_OTHER).context()
 
 
 def _archive_database_entry(path: Path, *, parent_fd: int | None) -> os.stat_result:
@@ -128,6 +135,8 @@ def _archive_snapshot_geometry(source: sqlite3.Connection) -> tuple[int, int]:
 
 
 def _require_archive_backup_progress(status: int, _remaining: int, _total: int) -> None:
+    import sqlite3
+
     # sqlite3.Connection.backup retries busy/locked steps indefinitely by default.
     if status in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
         raise ProfileCustodyRecordError(

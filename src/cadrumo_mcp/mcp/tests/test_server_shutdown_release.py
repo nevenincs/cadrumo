@@ -24,7 +24,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
 def _answer_one_registry_query() -> None:
-    assert authority_query.authority_query({"query": "modelos"})["outcome"] == "published"
+    assert authority_query.authority_query({"query": "modelos"}, "en")["outcome"] == "published"
 
 
 def test_an_orderly_shutdown_releases_the_shared_registry_authority(tmp_path: Path) -> None:

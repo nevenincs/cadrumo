@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from functools import cache
 
 from cadrumo.application.modelo.m303_attestation_operation import (
@@ -48,6 +47,7 @@ from cadrumo.entrypoints.tests.persona_world import (
 )
 from cadrumo.tests.persona_types import ExpectedValue, Persona, YearEnvelope
 
+from ..modelo_390_attestation import year_end_attestation_observed_at
 from .cli_column.world_report import StatementKind
 from .counterparties import is_compared
 from .rows import PlannedRow, Stage, TableRow, in_force, is_unsupported, owed_rows, replayed, select
@@ -314,7 +314,7 @@ def _m303_evidence(
         profile_id=world.profile_id,
         work_unit_id=work_unit_id,
         # Observed on the first day after the year closes, the first day the attestation admits.
-        observed_at=datetime(year + 1, 1, 1, 12, tzinfo=UTC),
+        observed_at=year_end_attestation_observed_at(year),
         actor=PERSONA_ACTOR,
     )
     attested = run_operation(

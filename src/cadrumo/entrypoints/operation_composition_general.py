@@ -12,6 +12,7 @@ Core types: :class:`~cadrumo.adapters.persistence.profile.transactions.Transacti
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..application.operations.contract_manifest import (
@@ -503,6 +504,15 @@ def compose_user_profile_archive_operation(inputs: OperationCompositionInputs) -
     return built(definitions, build_profile_archive_operation_registrations(definitions))
 
 
+def compose_user_profile_creation_finish_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the operator's act of finishing an unresolved profile creation."""
+    from ..application.user_profile.creation_finish_operation import creation_finish_operation
+
+    del inputs
+    definition, registration = creation_finish_operation()
+    return built((definition,), (registration,))
+
+
 def compose_user_profile_recovery_status_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose user profile recovery status operation."""
     from ..application.user_profile.recovery_status_operation import (
@@ -522,6 +532,42 @@ def compose_user_profile_recovery_revoke_operation(inputs: OperationCompositionI
     del inputs
     definition, registration = recovery_revoke_operation()
     return built((definition,), (registration,))
+
+
+def compose_user_profile_api_key_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the person's outside-agent key acts over the installed key store."""
+    from ..adapters.persistence.storage.custody.api_key_store import ApiKeyCustodyStore
+    from ..adapters.persistence.storage.custody.automation_store_composition import installed_automation_secret_store
+    from ..application.user_profile.api_key_administration import api_key_operations
+    from ..core.paths import effective_storage_root
+
+    switch_store = inputs.door_switch_store
+    settings = inputs.settings
+
+    # The storage root is read when an act runs, from the supplied settings or the current ones,
+    # so a composition reused across storage roots never acts on one it was built for.
+    def root() -> Path:
+        return effective_storage_root(settings=settings)
+
+    definitions, registrations = api_key_operations(
+        store=lambda: ApiKeyCustodyStore(root=root(), wrap_store=installed_automation_secret_store),
+        data_key=inputs.profile_data_key_lender,
+        secret_reply=inputs.secret_reply_opener,
+        door_port=None if switch_store is None else lambda: switch_store(root()).read().port,
+    )
+    return built(definitions, registrations)
+
+
+def compose_user_profile_door_switch_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the person's acts on the network door's switch over the runtime's store."""
+    from ..application.user_profile.door_switch_administration import door_switch_operations
+    from ..core.paths import effective_storage_root
+
+    settings = inputs.settings
+    definitions, registrations = door_switch_operations(
+        root=lambda: effective_storage_root(settings=settings), store=inputs.door_switch_store
+    )
+    return built(definitions, registrations)
 
 
 def compose_user_profile_automation_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:

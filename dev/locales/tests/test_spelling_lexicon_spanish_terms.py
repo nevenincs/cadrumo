@@ -29,6 +29,7 @@ def test_reviewed_spanish_imperatives_keep_stress_and_check_the_whole_stem() -> 
         "elimínalas",
         "exclúyela",
         "vacíalo",
+        "pégalos",
     )
     for form in forms:
         assert is_project_spelling("es", form)
@@ -50,6 +51,8 @@ def test_reviewed_spanish_imperatives_keep_stress_and_check_the_whole_stem() -> 
         "autentícatez",
         "autentícalo",
         "inventálo",
+        "pegalos",
+        "pégallos",
     ):
         assert not is_project_spelling("es", typo)
 
@@ -269,11 +272,40 @@ def test_catalan_runtime_tokens_are_exact_and_language_scoped() -> None:
 
     independently_attested = {
         "en": {"aeat", "config", "backend"},
-        "es": {"aeat", "config", "flags", "hash", "backend"},
-        "hu": {"aeat", "config", "hash", "payload"},
+        "es": {"aeat", "config", "flags", "hash", "backend", "payload", "runtime"},
+        "hu": {"aeat", "config", "hash", "payload", "runtime", "backend"},
     }
     for locale, shared_forms in independently_attested.items():
         assert all(not is_project_spelling(locale, form) for form in forms if form not in shared_forms)
+
+
+@pytest.mark.parametrize(
+    ("locale", "forms", "near_misses"),
+    [
+        ("es", ("autoliquidas", "llamante", "paginación"), ("autoliquida", "llamantes", "paginacion")),
+        ("ca", ("autoliquides",), ("autoliquida",)),
+        ("hu", ("Cursor",), ("cursor", "Kursor")),
+        ("en", ("autónomo",), ("autonomo", "autónoma")),
+    ],
+)
+def test_service_names_and_tax_verbs_are_exact_and_language_scoped(
+    locale: str, forms: tuple[str, ...], near_misses: tuple[str, ...]
+) -> None:
+    dictionaries = load_dictionaries(REPO_ROOT)
+    for form in forms:
+        assert not dictionaries[locale].lookup(form)
+        assert is_project_spelling(locale, form)
+    for near_miss in near_misses:
+        assert not is_project_spelling(locale, near_miss)
+    for other_locale in {"en", "es", "ca", "hu"} - {locale}:
+        assert all(not is_project_spelling(other_locale, form) for form in forms)
+
+
+def test_mcp_transport_name_is_shared_and_exact() -> None:
+    for locale in ("en", "es", "ca", "hu"):
+        assert is_project_spelling(locale, "stdio")
+        for near_miss in ("Stdio", "stdin_", "stdios", "stdoi"):
+            assert not is_project_spelling(locale, near_miss)
 
 
 def test_attested_catalan_forms_are_enrolled_exactly() -> None:
@@ -556,8 +588,9 @@ def test_audit_attested_hungarian_aeat_and_runtime_terms_are_exact_and_language_
             "autoliquidación",
         },
         # The Spanish runtime uses hash as the term for content/storage
-        # digests, independently of Hungarian's inflected storage vocabulary.
-        "es": {"alta", "modificacion", "bucket", "ledger", "hash"},
+        # digests, independently of Hungarian's inflected storage vocabulary,
+        # and the MCP service names its payload argument in Spanish prose.
+        "es": {"alta", "modificacion", "bucket", "ledger", "hash", "payload"},
         "ca": {"alta", "modificacion", "bucket", "ledger", "hash", "payload"},
     }
     for locale, shared_forms in shared_runtime_forms.items():
@@ -1102,3 +1135,53 @@ def test_hungarian_attested_native_technical_forms_keep_typo_checks() -> None:
             assert not is_project_spelling(locale, form)
     for typo in ("ellenalairas", "imputaciohoz", "bajtokbol", "forovat", "szkriptelhetó"):
         assert not is_project_spelling("hu", typo)
+
+
+def test_retained_aeat_names_pass_only_in_the_phrase_they_are_quoted_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    dictionaries = load_dictionaries(REPO_ROOT)
+    monkeypatch.setattr("dev.locales.signal_spelling.load_dictionaries", lambda repository: dictionaries)
+    quoted: dict[str, dict[str, object]] = {
+        "en": {
+            "kind": "Assessment (liquidación)",
+            "penalty": "Penalty (sanción)",
+            "title": "Apoderado",
+            "share": "but no afectación proportion to deduct them by",
+            "issued": "Which route you take for an issued aumento founded on a LIVA art. 80 ground",
+            "received": "Filing year you declare a received aumento in",
+            "tab": "The Guía tab summarises this review.",
+        },
+        "hu": {
+            "kind": "Adómegállapítás (liquidación)",
+            "penalty": "Bírság (sanción)",
+            "title": "Meghatalmazott (apoderado)",
+            "share": "nincs olyan használati arány (afectación), amellyel",
+            "tab": "A Guía lap összefoglalja ezt az áttekintést.",
+        },
+    }
+    stray: dict[str, dict[str, object]] = {
+        "en": {
+            "kind": "The liquidación arrived",
+            "penalty": "Open the sanción notice",
+            "title": "Apoderado settings",
+            "share": "the afectación share",
+            "issued": "the aumento of the deduction",
+            "received": "an aumento",
+            "tab": "a Guía for you",
+        },
+        "hu": {
+            "kind": "A liquidación megérkezett.",
+            "penalty": "A sanción összege.",
+            "title": "Az apoderado beállításai.",
+            "share": "Az afectación aránya.",
+            "tab": "Egy Guía neked.",
+        },
+    }
+    keys = {key for cells in quoted.values() for key in cells}
+    passed, _inventory, _findings = spellcheck_catalogues(keys, quoted, REPO_ROOT)
+    flagged, _inventory, _findings = spellcheck_catalogues(keys, stray, REPO_ROOT)
+
+    assert {cell: words for cell, words in passed.items() if words} == {}
+    retained = {"liquidación", "sanción", "Apoderado", "apoderado", "afectación", "aumento", "Guía"}
+    for locale, cells in stray.items():
+        for key in cells:
+            assert set(flagged[(locale, key)]) & retained, (locale, key, flagged.get((locale, key)))

@@ -120,6 +120,16 @@ _SHARED_SPELLINGS = (
             "WebP",
             "ITPyAJD",
             "LISyD",
+            # IEC 80000-13 binary unit and the PKCS #12 certificate file
+            # extension, shown as written in size limits and certificate help.
+            # https://physics.nist.gov/cuu/Units/binary.html
+            # https://learn.microsoft.com/en-us/windows/win32/seccrypto/personal-information-exchange---pfx--files
+            "MiB",
+            "pfx",
+            # The standard input/output transport of the Model Context
+            # Protocol, named in the MCP service's command help in every locale.
+            # https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+            "stdio",
         }
     )
     | _SOFTWARE_PROPER_NAMES

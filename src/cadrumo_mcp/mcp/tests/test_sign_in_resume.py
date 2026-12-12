@@ -22,6 +22,7 @@ from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEF
 from cadrumo.application.ledger.attachment_mutation_operation import LEDGER_ATTACH_OPERATION_DEFINITION_ID
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
 from cadrumo.core.config import Settings, load_settings, override_settings
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, ProfileAccessStatus
@@ -39,16 +40,27 @@ from .. import runtime_admission as mcp_admission
 from .. import server as mcp_server
 from ..access_scope import surface_scope
 from ..operation_discovery import operation_summary
-from ..protocol_contract import MCP_TOOL_CATALOGUE, PROFILE_CHANGED_REMEDY, SIGN_IN_REMEDY, sign_in_remedy
+from ..protocol_contract import MCP_TOOL_CATALOGUE
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..runtime_admission import McpAdmission, require_exact_admitted_status, selected_profile_id, status_on_surface
+from ..served_words import McpNotice
 from ..server import build_server
+from ..service_build import service_build
 from ..surfaces import MCP_SURFACES, McpSurface, McpSurfaceName
 from .admitted_lease import public_descriptions
 from .entry_point_support import run_entry_point
+from .notices import default_notice, default_sign_in_remedy, profile_view_storing_no_language
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
+
+
+def _found() -> dict[str, object]:
+    """The search page an admitted session reads, worded in its output language."""
+    return {
+        "outcome": "found",
+        "operations": [operation_summary(public_descriptions()[_READ], language=output_language())],
+    }
 
 
 def _installation_selection() -> ActiveProfileReply:
@@ -74,7 +86,6 @@ _FULL = MCP_SURFACES[McpSurfaceName.FULL]
 _READ_ONLY_LOCAL = MCP_SURFACES[McpSurfaceName.READ_ONLY_LOCAL]
 _READ = AUTH_READ_OPERATION_DEFINITION_ID
 _WRITE = LEDGER_ATTACH_OPERATION_DEFINITION_ID
-_FOUND = {"outcome": "found", "operations": [operation_summary(public_descriptions()[_READ])]}
 _MCP = OperationFrontendProjection.EXTERNAL_CLIENT
 _PROFILE_CALL: tuple[str, dict[str, object]] = ("observe", {"observation": {}})
 """A tool that reads the profile's own operations, so it is answered only under a session."""
@@ -182,6 +193,9 @@ class _AttendedConnection:
     def subscribe_lifecycle_notices(self, receive: object) -> None:
         """The runtime sends this double no lifecycle notice."""
 
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
+
     def close(self) -> None:
         self.close_count += 1
 
@@ -234,7 +248,7 @@ def _selection(root: Path, profile_id: UUID | None) -> AbstractContextManager[Se
 
 def _told(code: str) -> dict[str, object]:
     """The remedy a reply carries when nothing admits the server: ask the person to sign in, for an admission refusal."""
-    remedy = sign_in_remedy(code)
+    remedy = default_sign_in_remedy(code)
     return {} if remedy is None else {"remedy": remedy}
 
 
@@ -245,6 +259,7 @@ def _no_session(profile_id: UUID | None, denial: str, **facts: object) -> dict[s
         "authenticated": False,
         "session": "none",
         "surface": "full",
+        "build": service_build(),
         "denial": denial,
         **facts,
         **_told(denial),
@@ -292,7 +307,7 @@ async def test_with_no_profile_and_nobody_signed_in_only_the_tool_list_and_statu
     assert names == [name for name, _description, _schema in MCP_TOOL_CATALOGUE]
     assert status.is_error is False
     assert status.structured_content == _no_session(None, "authentication_required")
-    assert status.structured_content["remedy"] == SIGN_IN_REMEDY
+    assert status.structured_content["remedy"] == default_notice(McpNotice.SIGN_IN_REMEDY)
     # Nothing else answers without a sign-in: reference data, discovery and the profile's operations alike.
     for refused in (published, private, found, described):
         assert refused.is_error is True
@@ -347,9 +362,9 @@ async def test_a_connection_is_attended_once_and_then_held(tmp_path: Path, runti
     adapter = _adapter()
     try:
         with _selection(tmp_path, profile_id):
-            assert await adapter.call("search", {}) == _FOUND
+            assert await adapter.call("search", {}) == _found()
             status = await adapter.call("status", {})
-            assert await adapter.call("search", {}) == _FOUND
+            assert await adapter.call("search", {}) == _found()
             described = await adapter.call("describe", {"definition_id": _READ})
         held = runtime.opened[0]
         assert adapter.client is held and adapter.admission is McpAdmission.ATTENDED
@@ -360,6 +375,7 @@ async def test_a_connection_is_attended_once_and_then_held(tmp_path: Path, runti
             "grant_required": False,
             "session": "attended",
             "surface": "full",
+            "build": service_build(),
             "status": held.status().status.model_dump(mode="json"),
         }
         assert described["outcome"] == "described"
@@ -406,7 +422,7 @@ async def test_retired_parent_approval_is_refused_before_a_fresh_connection_requ
     adapter = _adapter()
     try:
         with _selection(tmp_path, profile_id):
-            assert await adapter.call("search", {}) == _FOUND
+            assert await adapter.call("search", {}) == _found()
             first = runtime.attended[0]
             assert first.described == [_READ]
             first.retire()
@@ -422,7 +438,7 @@ async def test_retired_parent_approval_is_refused_before_a_fresh_connection_requ
             assert runtime.attempts == (2, 3)
             second = runtime.attended[1]
             if admitted_again:
-                assert after == _FOUND
+                assert after == _found()
                 assert adapter.client is second and adapter.admission is McpAdmission.ATTENDED
                 # The descriptions remembered for the retired session were not served to the new one.
                 assert second.described == [_READ]
@@ -433,7 +449,7 @@ async def test_retired_parent_approval_is_refused_before_a_fresh_connection_requ
                 assert runtime.attempts == (3, 4)
                 # A held person available later can approve the first call that needs the profile.
                 runtime.refusal = None
-                assert await adapter.call("search", {}) == _FOUND
+                assert await adapter.call("search", {}) == _found()
                 assert runtime.attempts == (4, 5)
     finally:
         await adapter.close()
@@ -454,7 +470,7 @@ async def test_a_named_profile_is_served_by_the_sign_in_only_while_it_is_the_sel
         # Neither the other profile's sign-in nor the named one's was asked for.
         assert runtime.attempts == (0, 0)
         with _selection(tmp_path, named):
-            assert await adapter.call("search", {}) == _FOUND
+            assert await adapter.call("search", {}) == _found()
         held = runtime.opened[0]
         assert held.profile_id == named and adapter.client is held
         with _selection(tmp_path, other):
@@ -476,18 +492,18 @@ async def test_an_unnamed_connection_is_bound_to_the_first_profile_that_attends_
         with _selection(tmp_path, None):
             assert await adapter.call("status", {}) == _no_session(None, "authentication_required")
         with _selection(tmp_path, first):
-            assert await adapter.call("search", {}) == _FOUND
+            assert await adapter.call("search", {}) == _found()
             assert adapter.profile_id == first
         with _selection(tmp_path, second):
             # The person is on another profile now: the agent session never follows, and is refused every call.
             assert await adapter.call("search", {}) == _refused("profile_mismatch")
-            assert _refused("profile_mismatch")["remedy"] == PROFILE_CHANGED_REMEDY
+            assert _refused("profile_mismatch")["remedy"] == default_notice(McpNotice.PROFILE_CHANGED_REMEDY)
             assert await adapter.call("status", {}) == _no_session(first, "profile_mismatch")
         assert [connection.profile_id for connection in runtime.opened] == [first]
         assert runtime.opened[0].close_count == 1 and adapter.client is None
         with _selection(tmp_path, first):
             # Back on its own profile it requests attendance again, and nothing of the other was opened.
-            assert await adapter.call("search", {}) == _FOUND
+            assert await adapter.call("search", {}) == _found()
         assert [connection.profile_id for connection in runtime.opened] == [first, first]
         assert runtime.attendance_asks == 2
     finally:

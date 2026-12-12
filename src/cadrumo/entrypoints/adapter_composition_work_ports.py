@@ -672,7 +672,10 @@ def build_ledger_membership_ports(
 def build_verification_publication(
     objects: SecureObjectRepository,
 ) -> tuple[Callable[[], str], Callable[[SecureObjectWriteUnit, str, str], None]]:
-    """Bind the verification source witness and guarded batch to the same bucket store."""
+    """Bind the verification source witness and guarded batch to the same bucket store.
+
+    ``objects`` is that bucket's :class:`SecureObjectRepository`.
+    """
     from ..adapters.persistence.storage.secure_object_namespaces import (
         FILING_DRAFTS_NAMESPACE,
         MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,

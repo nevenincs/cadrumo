@@ -16,7 +16,6 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.adapters.persistence.storage.custody.capsule import publish_profile_custody_capsule
 from cadrumo.adapters.persistence.storage.custody.capsule_records import ProfileCustodyCapsuleLabel
 from cadrumo.adapters.persistence.storage.custody.records import (
     ProfileCustodyEnvelope,
@@ -24,6 +23,9 @@ from cadrumo.adapters.persistence.storage.custody.records import (
     ProfileCustodyWrappedDek,
 )
 from cadrumo.adapters.persistence.storage.custody.sentinel import create_profile_custody_sentinel
+from cadrumo.adapters.persistence.storage.custody.tests.committed_capsule import (
+    publish_committed_profile_custody_capsule,
+)
 from cadrumo.adapters.persistence.storage.profile_custody import build_profile_custody_port
 from cadrumo.application.user_profile.custody_ports import bind_profile_custody_port
 from cadrumo.application.user_profile.profile_summary import ProfileSummaryInventory, summary_inventory
@@ -74,7 +76,7 @@ def _publish(
             tag_b64=base64.b64encode(b"t" * 16).decode("ascii"),
         ),
     )
-    return publish_profile_custody_capsule(
+    return publish_committed_profile_custody_capsule(
         profile_id=profile_id,
         transaction_id=uuid4(),
         publication_kind=publication_kind,

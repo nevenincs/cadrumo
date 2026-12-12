@@ -21,7 +21,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { chordAria, chordText } from "@/shared/chords";
 import { INSPECTOR_CHORD } from "../ledgerChords";
 import { facts, listed, noted } from "../../../shell/compose";
-import type { LedgerPort, LedgerResult } from "../../../shell/ledger";
+import type { LedgerPort } from "../../../shell/ledger";
 import { isTransactionPrefix } from "../../../shell/ledgerGrammar";
 import type { ClassifySelection } from "../../../shell/ledgerCommands";
 import { takesChanges } from "../../../shell/ledgerContract";
@@ -44,6 +44,11 @@ import {
   statusWord,
 } from "../movements/movementWords";
 import type { ActionRequest } from "./ActionDialog";
+import {
+  useLedgerPages,
+  type AllPagesRead,
+  type PageItem,
+} from "../useLedgerPages";
 import { ClassifySection } from "./ClassifySection";
 import { DetailsSection } from "./DetailsSection";
 import { DocumentsSection } from "./DocumentsSection";
@@ -63,7 +68,7 @@ import {
   sectionNames,
 } from "./inspectorWords";
 import { JumpIndex } from "./JumpIndex";
-import { useLedgerRead, type InspectorRead } from "./useInspectorReads";
+import { useLedgerRead } from "./useInspectorReads";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
 import { formatAmount } from "../../../shared/numbers";
 import { formatDay } from "../../../shared/dateFormats";
@@ -95,7 +100,6 @@ export function MovementInspector({
   port,
   row,
   rows,
-  evidence,
   invoices,
   generation,
   stage,
@@ -120,8 +124,7 @@ export function MovementInspector({
   port: LedgerPort;
   row: LedgerTransactionReviewProjection;
   /** The profile's documents and invoices, as the panel read them. */
-  evidence: InspectorRead<LedgerResult<"ledger.evidence.list">> | null;
-  invoices: InspectorRead<LedgerResult<"ledger.invoice.list">> | null;
+  invoices: AllPagesRead<PageItem<"ledger.invoice.list">> | null;
   /** The window's movements. */
   rows: readonly LedgerTransactionReviewProjection[];
   /** Which read of the window `row` comes from. */
@@ -175,12 +178,13 @@ export function MovementInspector({
   const prefix = isTransactionPrefix(id) ? { transaction_prefix: id } : null;
   const track = useLedgerRead(port, "ledger.track", prefix, key, true);
   const view = useLedgerRead(port, "ledger.view", prefix, key, true);
-  const history = useLedgerRead(
+  // The newest events first, a page at a time; older ones on request.
+  const history = useLedgerPages(
     port,
     "ledger.history.typed",
     prefix ? { ...prefix, include_split_siblings: true } : null,
     key,
-    true,
+    prefix !== null,
   );
   const tracked = track?.kind === "ready" ? track.result : null;
   const sealing = (tracked?.participated_in ?? []).filter(seals);
@@ -306,8 +310,8 @@ export function MovementInspector({
     </DropdownMenuItem>
   ));
   const cohort = useMemo(() => {
-    if (history?.kind !== "ready") return [];
-    return history.result.object_ids.filter((other) => {
+    if (history.page === null) return [];
+    return history.page.object_ids.filter((other) => {
       const state = byId.get(other)?.transaction.lifecycle_state;
       return state !== undefined && takesChanges(state);
     });
@@ -528,7 +532,7 @@ export function MovementInspector({
               view?.kind === "ready" &&
               view.result.latest_llm_rejection !== null
             }
-            history={history?.kind === "ready" ? history.result : null}
+            history={history.items}
             onFocusField={focusField}
             say={say}
           />,
@@ -539,7 +543,7 @@ export function MovementInspector({
             port={port}
             row={row}
             answer={answer}
-            evidence={evidence}
+            generation={generation}
             actions={actions}
             onStage={onStage}
             locale={locale}

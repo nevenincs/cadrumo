@@ -125,7 +125,7 @@ def test_a_real_import_refuses_the_file_while_any_row_is_invalid_and_lists_the_r
     )
     listed = invoke(["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    assert json.loads(listed.output)["result"]["rows"] == []
+    assert json.loads(listed.output)["result"]["items"] == []
 
 
 def test_blank_value_dates_and_counterparties_import(tmp_path: Path) -> None:
@@ -137,7 +137,7 @@ def test_blank_value_dates_and_counterparties_import(tmp_path: Path) -> None:
     assert exit_code == 0, envelope
     assert envelope["result"]["imported"] == 3
     listed = invoke(["--format", "json", "app", "ledger", "list"])
-    rows = json.loads(listed.output)["result"]["rows"]
+    rows = json.loads(listed.output)["result"]["items"]
     assert len(rows) == 3
 
 
@@ -317,7 +317,7 @@ def test_a_pdf_statement_real_import_refuses_naming_each_line_and_the_way_in(tmp
     )
     listed = invoke(["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    assert json.loads(listed.output)["result"]["rows"] == []
+    assert json.loads(listed.output)["result"]["items"] == []
 
 
 def test_the_same_pdf_statement_read_whole_imports_every_movement(tmp_path: Path) -> None:

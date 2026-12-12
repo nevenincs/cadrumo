@@ -171,5 +171,11 @@ def test_emits_single_advisory_warning_finding_when_violated() -> None:
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
     assert findings[0].severity is ModeloVerificationFindingSeverity.WARNING
     assert "orden-hac-1347-2024:anexo-ii-instruccion-2-3-incompatibilidades" in findings[0].legal_refs
-    assert findings[0].message_locale_key == "application.modelo.findings.registry_advisory_predicate_fired"
-    assert dict(findings[0].message_facts) == {"predicate_id": _AUTOTAXI_PREDICATE_ID}
+    assert findings[0].casilla_id == _CASILLA_MINORADO
+    assert findings[0].message_locale_key == "application.modelo.findings.advisory_boxes_disagree"
+    assert dict(findings[0].message_facts) == {
+        "predicate_id": _AUTOTAXI_PREDICATE_ID,
+        "box": _CASILLA_MINORADO,
+        "casilla_value": values[_CASILLA_MINORADO],
+        "computed_value": values[_CASILLA_MODULOS],
+    }

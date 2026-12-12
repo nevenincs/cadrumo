@@ -9,7 +9,7 @@
 import type { Channel } from "@tauri-apps/api/core";
 import type { AeatAccessCommands } from "../shell/aeatAccessContract";
 import type { InstallationCommands } from "../shell/installationHostContract";
-import type { AgentAccessAnswer } from "../shell/agentAccess";
+import type { AgentAccessCommands } from "../shell/agentAccessContract";
 import type { ServedCatalogAnswer } from "../shell/agentCatalogContract";
 import type {
   AttachmentCardAnswer,
@@ -185,6 +185,7 @@ export type HostErrorCode =
   | "installation_cancelled"
   | "installation_failed"
   | "installation_unsettled"
+  | "installation_damaged"
   | "panic";
 
 /** `Operation` in `native/application/src/error/application.rs`. */
@@ -330,7 +331,8 @@ export type StartupProgress = {
  * `HostFailure`. Commands that return nothing resolve with `null`.
  * `terminal_write` takes a raw body instead: see `TerminalWriteBody`.
  */
-export interface HostCommands extends AeatAccessCommands, InstallationCommands {
+export interface HostCommands
+  extends AeatAccessCommands, AgentAccessCommands, InstallationCommands {
   profile_archive_export: {
     args: { filterLabel: string };
     result: string | null;
@@ -1390,20 +1392,6 @@ export interface HostCommands extends AeatAccessCommands, InstallationCommands {
   provider_sign_in_submit_code: {
     args: Authorized;
     result: ProviderSignInSnapshot;
-  };
-  // The keys issued to agents outside Cadrumo. None carries a password or a
-  // key; issuing is refused with `issue_unavailable` for now.
-  agent_access_list: {
-    args: Authorized;
-    result: AgentAccessAnswer;
-  };
-  agent_access_issue: {
-    args: Authorized<{ taxValues: boolean }>;
-    result: { credential_reference: string };
-  };
-  agent_access_revoke: {
-    args: Authorized<{ grantId: string }>;
-    result: { cleanup_pending: boolean };
   };
   // The Sede view: one view at a time, relayed on the channel `sede_view_open`
   // is given. The window never names an address; `sede_view_open_external`

@@ -447,8 +447,12 @@ export function ImportDialog({
     landingSettle(t, what, async () => {
       const read =
         register === "invoices"
-          ? await port.submit("ledger.invoice.list", {}).catch(() => null)
-          : await port.submit("ledger.evidence.list", {}).catch(() => null);
+          ? await port
+              .submit("ledger.invoice.list", { limit: 1 })
+              .catch(() => null)
+          : await port
+              .submit("ledger.evidence.list", { limit: 1 })
+              .catch(() => null);
       return read?.kind === "settled" ? "repeatable" : null;
     });
   const apply = async () => {

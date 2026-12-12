@@ -39,6 +39,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -322,6 +323,7 @@ def build_modelo_filing_record_import_definition(
 ) -> OperationDefinition:
     """Declare an interrupt-on-restart import with confidential request custody."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_FILING_RECORD_IMPORT_OPERATION_DEFINITION_ID,
         request_type=ModeloFilingRecordImportRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -24,13 +24,13 @@ import pytest
 
 from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.transactions.enums import TransactionDirection
-from ...domain.transactions.import_fingerprints import derive_import_fingerprint
-from ...domain.transactions.models import TransactionCatalogue, derive_transaction_id
+from ...domain.transactions.import_fingerprints import StoredImportKeys, derive_import_fingerprint
+from ...domain.transactions.models import derive_transaction_id
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..ledger.actions_import import evaluate_import_rows
 from ..ledger.protocols import ParsedLedgerRowProtocol
 from ..transactions.import_diagnostics import import_ledger_with_diagnostics
-from .parsed_ledger_row_support import ParsedLedgerRowFake
+from .parsed_ledger_row_support import ParsedLedgerRowFake, stored_import_keys_holding
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -66,40 +66,40 @@ def _parsed(raw: RawTransaction) -> ParsedLedgerRowProtocol:
     return ParsedLedgerRowFake(raw=raw, direction=_DIRECTION)
 
 
-def _preview(rows: tuple[RawTransaction, ...], catalogue: TransactionCatalogue) -> tuple[int, int]:
+def _preview(rows: tuple[RawTransaction, ...], stored: StoredImportKeys) -> tuple[int, int]:
     """Run the ``--verify`` diagnostics path; return ``(imported, skipped)``."""
     result = import_ledger_with_diagnostics(
         source_path=_SOURCE,
         raw_transactions=rows,
-        existing_catalogue=catalogue,
+        stored=stored,
         import_fingerprints=tuple(derive_import_fingerprint(raw, direction=_DIRECTION) for raw in rows),
     )
     return result.imported_count, result.skipped_count
 
 
-def _persist(rows: tuple[RawTransaction, ...], catalogue: TransactionCatalogue) -> tuple[int, int]:
+def _persist(rows: tuple[RawTransaction, ...], stored: StoredImportKeys) -> tuple[int, int]:
     """Run the persisting path; return ``(imported, skipped)``."""
     with bundled_indexed_authority().operation():
         plan = evaluate_import_rows(
             bucket_id=_BUCKET,
-            catalogue=catalogue,
+            stored=stored,
             parsed_rows=tuple(_parsed(raw) for raw in rows),
         )
     return len(plan.imported), len(plan.skipped_refs)
 
 
-def _stored(rows: tuple[RawTransaction, ...]) -> TransactionCatalogue:
-    """Persist ``rows`` through the real import path, returning the catalogue."""
+def _stored(rows: tuple[RawTransaction, ...]) -> StoredImportKeys:
+    """Persist ``rows`` through the real import path, returning the keys the stored rows answer for."""
     with bundled_indexed_authority().operation():
         plan = evaluate_import_rows(
             bucket_id=_BUCKET,
-            catalogue=TransactionCatalogue(),
+            stored=stored_import_keys_holding(()),
             parsed_rows=tuple(_parsed(raw) for raw in rows),
         )
-        return TransactionCatalogue.model_validate({tx.transaction_id: tx for tx in plan.imported})
+        return stored_import_keys_holding(plan.imported)
 
 
-def _input_classes() -> list[tuple[str, tuple[RawTransaction, ...], TransactionCatalogue]]:
+def _input_classes() -> list[tuple[str, tuple[RawTransaction, ...], StoredImportKeys]]:
     """One case per verdict the classifier can return, plus a mixed batch."""
     single = _raw("tx-1")
     # Same movement identity, distinct provider ids: the fingerprint ignores the
@@ -110,27 +110,27 @@ def _input_classes() -> list[tuple[str, tuple[RawTransaction, ...], TransactionC
     )
     identical_rows = (_raw("tx-1"), _raw("tx-1"))
     return [
-        ("all new", (_raw("tx-1"), _raw("tx-2")), TransactionCatalogue()),
-        ("empty batch", (), TransactionCatalogue()),
+        ("all new", (_raw("tx-1"), _raw("tx-2")), stored_import_keys_holding(())),
+        ("empty batch", (), stored_import_keys_holding(())),
         ("duplicate of stored", (single,), _stored((single,))),
-        ("intra-batch id collision", identical_rows, TransactionCatalogue()),
-        ("intra-batch fingerprint repeat", repeated_fingerprint, TransactionCatalogue()),
+        ("intra-batch id collision", identical_rows, stored_import_keys_holding(())),
+        ("intra-batch fingerprint repeat", repeated_fingerprint, stored_import_keys_holding(())),
         ("stored plus new", (single, _raw("tx-9")), _stored((single,))),
         ("mixed", (single, _raw("tx-1"), _raw("tx-9")), _stored((single,))),
     ]
 
 
 @pytest.mark.parametrize(
-    ("label", "rows", "catalogue"),
-    [pytest.param(label, rows, catalogue, id=label) for label, rows, catalogue in _input_classes()],
+    ("label", "rows", "stored"),
+    [pytest.param(label, rows, stored, id=label) for label, rows, stored in _input_classes()],
 )
 def test_the_preview_and_the_import_agree_on_every_input_class(
     label: str,
     rows: tuple[RawTransaction, ...],
-    catalogue: TransactionCatalogue,
+    stored: StoredImportKeys,
 ) -> None:
     """The two real paths must reach the same import/skip split."""
-    assert _preview(rows, catalogue) == _persist(rows, catalogue), label
+    assert _preview(rows, stored) == _persist(rows, stored), label
 
 
 def test_an_intra_batch_repeat_is_counted_as_imported_by_both_paths() -> None:
@@ -146,12 +146,12 @@ def test_an_intra_batch_repeat_is_counted_as_imported_by_both_paths() -> None:
     assert len(fingerprints) == 1, "fixture no longer produces an intra-batch fingerprint repeat"
     assert len({derive_transaction_id(raw) for raw in rows}) == 2, "fixture rows must carry distinct ids"
 
-    assert _preview(rows, TransactionCatalogue()) == (2, 0)
-    assert _persist(rows, TransactionCatalogue()) == (2, 0)
+    assert _preview(rows, stored_import_keys_holding(())) == (2, 0)
+    assert _persist(rows, stored_import_keys_holding(())) == (2, 0)
 
 
 def test_an_id_collision_is_counted_as_skipped_by_both_paths() -> None:
     """Two rows resolving to one catalogue key: exactly one can persist."""
     rows = (_raw("tx-1"), _raw("tx-1"))
-    assert _preview(rows, TransactionCatalogue()) == (1, 1)
-    assert _persist(rows, TransactionCatalogue()) == (1, 1)
+    assert _preview(rows, stored_import_keys_holding(())) == (1, 1)
+    assert _persist(rows, stored_import_keys_holding(())) == (1, 1)

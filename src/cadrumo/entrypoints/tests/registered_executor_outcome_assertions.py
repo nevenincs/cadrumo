@@ -634,8 +634,10 @@ def assert_workflow_run_list_outcome(ctx: ExecutorOutcome) -> None:
     result = ctx.resolve(WorkflowRunListProjection)
     assert isinstance(result, WorkflowRunListProjection)
     assert result.profile_id == ctx.profile_id
-    assert tuple(run.run_id for run in result.runs) == ("b" * 16, "a" * 16)
-    assert all(run.obligation is not None for run in result.runs)
+    assert tuple(run.run_id for run in result.items) == ("b" * 16, "a" * 16)
+    assert all(run.obligation is not None for run in result.items)
+    assert result.total == 2
+    assert result.next_cursor is None
 
 
 def assert_overview_pipeline_outcome(ctx: ExecutorOutcome) -> None:

@@ -37,7 +37,12 @@ _LOCALES_ROOT = Path(__file__).resolve().parents[3] / "locales"
 
 
 def _called_keys() -> frozenset[str]:
-    """Every literal key of the two namespaces a terminal-interface or shared installation module passes to ``tr``."""
+    """Every whole literal key of the two namespaces a terminal-interface or shared installation module names.
+
+    A module reaches ``tr`` through a direct call, a conditional, or a key table
+    such as a ``_LOCALE_KEYS`` mapping, so every string literal in the namespaces
+    counts. Pieces of an f-string are fragments of a composed key, not keys.
+    """
     keys: set[str] = set()
     paths = (
         path
@@ -47,17 +52,16 @@ def _called_keys() -> frozenset[str]:
     for path in paths:
         if "tests" in path.parts:
             continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        fragments = {id(part) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for part in node.values}
+        for node in ast.walk(tree):
             if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "tr"
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-                and node.args[0].value.startswith(_NAMESPACES)
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.startswith(_NAMESPACES)
+                and id(node) not in fragments
             ):
-                keys.add(node.args[0].value)
+                keys.add(node.value)
     return frozenset(keys)
 
 

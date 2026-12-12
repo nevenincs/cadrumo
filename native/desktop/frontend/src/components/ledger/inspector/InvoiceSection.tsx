@@ -6,7 +6,6 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Icon } from "@/components/ui/icon";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio";
 import { facts } from "@/shell/compose";
-import type { InvoiceListProjection } from "../../../shell/ledgerInvoiceContract";
 import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerPort } from "../../../shell/ledger";
 import type { LedgerStagedRowAnswer } from "../../../shell/ledgerMovementCheckContract";
@@ -26,7 +25,7 @@ import {
 } from "../matching/matchingModel";
 import { chipText, invoiceLine, settlesText } from "../matching/matchingWords";
 import { stageUnlink } from "../matching/unlinkWords";
-import type { InspectorRead } from "./useInspectorReads";
+import type { AllPagesRead } from "../useLedgerPages";
 import { formatAmount } from "../../../shared/numbers";
 import { formatDay } from "../../../shared/dateFormats";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
@@ -59,7 +58,7 @@ export function InvoiceSection({
   answer: LedgerStagedRowAnswer | undefined;
   /** The window's movements, for suggestions one to one. */
   rows: readonly LedgerTransactionReviewProjection[];
-  invoices: InspectorRead<InvoiceListProjection> | null;
+  invoices: AllPagesRead<CatalogueInvoiceSnapshot> | null;
   /** What is staged on this movement. */
   actions: readonly StagedAction[];
   /** What is staged on every movement. */
@@ -74,7 +73,7 @@ export function InvoiceSection({
   const tx = row.transaction;
   const id = tx.transaction_id;
   const catalogue = useMemo(
-    () => (invoices?.kind === "ready" ? invoices.result.invoices : null),
+    () => (invoices?.kind === "ready" ? invoices.items : null),
     [invoices],
   );
   // A movement already linked is asked nothing; the ledger answers the rest.

@@ -139,9 +139,9 @@ async function missingReader(shape: "reader_missing" | "documents") {
     signedIn: () => true,
     shape,
   });
-  const listed = await port.submit("ledger.evidence.list", {});
+  const listed = await port.submit("ledger.evidence.list", { limit: 500 });
   if (listed.kind !== "settled") throw new Error("the list did not settle");
-  const scan = listed.result.rows.find(
+  const scan = listed.result.items.find(
     (record) => record.media_kind === "image",
   );
   if (!scan) throw new Error("the ledger has no scan");

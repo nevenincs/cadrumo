@@ -428,6 +428,30 @@ errors:
     ledger_gross_does_not_reconstitute: La base, la cuota de IVA y el recargo de equivalencia,
       si lo hay, suman {reconstituted}, pero el importe es {expected}. Corrige la
       base y la cuota, o el importe, para que coincidan y guarda otra vez.
+    ledger_gross_net_paid_pairs: 'Si este pago se liquidó neto de una retención de
+      IRPF, la diferencia solo se acepta para estos pares de {category_id_field} y
+      {irpf_category_field}: {net_paid_pairs}.'
+    ledger_gross_recargo_not_recorded: 'El dinero que se movió supera la base imponible
+      y el IVA declarados. Si se trata de una entrega a un minorista, o de un minorista,
+      sujeta al recargo de equivalencia (LIVA art. 161), el recargo forma parte de
+      lo cobrado: regístralo en {recargo_amount_field} para que los importes coincidan.'
+    ledger_gross_self_assessed_base_mismatch: 'En un movimiento cuyo IVA autoliquidas
+      (inversión del sujeto pasivo), la base imponible debe ser igual al importe que
+      se movió: la base es {taxable_base}, pero el importe es {expected}. Corrige
+      la base o el importe y guarda otra vez.'
+    ledger_gross_withholding_above_supported_rate: La diferencia entre la base imponible
+      más el IVA y el dinero que se movió, {inferred_withholding}, supera la mayor
+      retención de IRPF que permite el tipo de una actividad, {maximum_withholding}.
+      Es posible que el importe sea la base imponible de la factura sin IVA; revisa
+      el importe, la base y la cuota de IVA.
+    ledger_gross_withholding_category_accepted: Declara esa retención en {irpf_category_field};
+      los valores que se aceptan para este movimiento son {accepted_irpf_categories}.
+    ledger_withholding_route: 'Una retención en un movimiento del libro no llega por
+      sí sola a ninguna declaración: para el Modelo {issued_invoice_modelos} se declara
+      en la factura emitida vinculada al movimiento de entrada, y para el Modelo {received_invoice_modelos}
+      en la factura recibida vinculada al pago. Registra la factura con {invoice_add_operation}
+      ({kind_field} {issued_kind} o {received_kind}, con {retention_field}) y vincúlala
+      al movimiento con {link_operation}.'
     m145_communication_record_not_found: Ningún registro local de comunicación del
       Modelo 145 coincide con el id solicitado.
     m145_communication_service: Falló una operación del servicio local de comunicación
@@ -576,6 +600,9 @@ errors:
       no disponible. Espera unos minutos y vuelve a intentarlo.
     fail_pattern_search_unavailable: La búsqueda de patrones no pudo iniciarse o entenderse,
       así que no se buscó nada.
+    fail_profile_custody_publication_unconfirmed: Tu perfil se ha guardado, pero el
+      disco no ha confirmado que el guardado sea duradero. El perfil se conserva y,
+      al abrirlo, se vuelve a confirmar el guardado.
     fail_review_source_load: El archivo de origen existe pero no se pudo interpretar.
     fail_sancion_arithmetic: Los importes impresos en el documento de sanción no cuadran
       entre sí.
@@ -1179,6 +1206,10 @@ errors:
       inesperado.
     integrity_profile_bucket_mismatch: El perfil %{profile_id} no pertenece al bucket
       %{bucket_id}; un bucket de perfil contiene exactamente una identidad de perfil.
+    integrity_profile_cotejo_revision_not_advanced: 'El cotejo censal escribió en
+      el perfil, pero la revisión del perfil guardado no avanzó como se esperaba:
+      está en la revisión %{published_revision}, no en la %{expected_revision}. No
+      se sabe qué se guardó. Lee el perfil antes de volver a intentarlo.'
     integrity_profile_record_schema_migration_required: El registro del perfil se
       guardó con un esquema de perfil anterior y debe migrarse antes de poder leerse.
     integrity_profile_snapshot_hash_mismatch: El hash del snapshot del perfil no coincide
@@ -1347,6 +1378,8 @@ errors:
     locked_journal_busy: Otro programa mantuvo en uso un archivo de registro, así
       que no se pudo leer ni escribir. No se ha perdido nada; vuelve a intentarlo
       en un momento.
+    locked_modelo_verification_race: Otra operación modificó esta declaración mientras
+      se comprobaba; no se ha guardado nada. Vuelve a comprobarla.
     locked_storage_bucket_busy: El bucket de almacenamiento está en uso por otro proceso.
       Espera a que ese proceso termine y vuelve a intentarlo.
     locked_storage_bucket_session: Esta operación requiere un bucket de almacenamiento
@@ -1648,6 +1681,9 @@ errors:
     profile_access_clock_invalid: El reloj del equipo no es lo bastante fiable para
       comprobar este acceso, así que se ha rechazado. Corrige la hora del sistema
       y vuelve a intentarlo.
+    profile_access_clock_untrusted: El reloj del equipo marca una hora anterior a
+      la que Cadrumo espera, así que se ha rechazado este acceso. Confirma el reloj
+      en Cadrumo y vuelve a intentarlo.
     profile_access_connection_mismatch: Esta solicitud llegó por una conexión distinta
       de la admitida, así que se ha rechazado.
     profile_access_custody_changed: La custodia protegida del perfil ha cambiado desde
@@ -1659,6 +1695,10 @@ errors:
       ahora mismo. Inténtalo de nuevo en unos instantes.
     profile_access_disclosure_denied: Tu acceso actual no permite mostrar estos datos,
       así que se ha rechazado la solicitud.
+    profile_access_door_switched_off: Cadrumo no acepta ahora conexiones de aplicaciones
+      externas, así que se ha rechazado esta solicitud.
+    profile_access_door_unavailable: Las conexiones de aplicaciones externas no están
+      disponibles ahora. Abre Cadrumo en este equipo y vuelve a intentarlo.
     profile_access_fresh_password_required: Esta operación necesita tu contraseña
       de nuevo. Inicia sesión otra vez con tu contraseña.
     profile_access_frontend_denied: Esta operación no está permitida desde esta interfaz,
@@ -1673,12 +1713,12 @@ errors:
       Emite una clave nueva en persona y vuelve a intentarlo.
     profile_access_key_inactive: La clave de acceso de esta solicitud no está activa.
       Emite una clave nueva en persona y vuelve a intentarlo.
+    profile_access_key_store_unavailable: Ahora no se puede leer el almacén de credenciales
+      del sistema, así que se ha rechazado este acceso. Desbloquéalo y vuelve a intentarlo.
     profile_access_operation_denied: Esta operación no está permitida con tu acceso
       actual, así que se ha rechazado.
     profile_access_operation_unavailable: Esta operación no está disponible ahora
       mismo. Inténtalo de nuevo más tarde.
-    profile_access_os_locked: El equipo está bloqueado. Desbloquea el equipo y vuelve
-      a intentarlo.
     profile_access_os_session_unavailable: La sesión de usuario del equipo no está
       disponible, así que no se puede comprobar el acceso. Entra en tu cuenta del
       equipo y vuelve a intentarlo.
@@ -1729,6 +1769,9 @@ errors:
     profile_passphrase_rotation: No se ha podido cambiar la contraseña del perfil.
     profile_recovery: No se pudo completar la solicitud de recuperación.
     profile_registration: No se ha podido registrar el perfil.
+    profile_store_needs_upgrade: Los registros guardados de este perfil todavía no
+      se han llevado al formato actual, así que no se pueden leer. Cierra el perfil
+      y ábrelo de nuevo para ejecutar la actualización. No se ha cambiado nada.
     prorrata_preflight: El cambio de prorrata no superó la validación previa. Corrige
       los valores indicados antes de continuar.
     purchase_invoice_evidence_snapshot_changed: La evidencia de la factura de compra
@@ -1832,6 +1875,9 @@ errors:
     refused_corpus_search_input: No se pudo satisfacer la solicitud de búsqueda en
       el corpus.
     refused_diagnostic_model_invariant: Invariante del modelo de diagnóstico incumplida.
+    refused_door_switch: 'No se ha cambiado el ajuste de acceso por red: ha cambiado
+      desde que lo leíste, o el puerto es uno que usa Cadrumo. Vuelve a leerlo y elige
+      otro puerto si hace falta.'
     refused_einvoice_xml_parse: No se ha podido leer el XML de la factura electrónica
       y se ha rechazado en lugar de interpretarlo parcialmente.
     refused_export_field: Se ha violado un invariante de validación de campo durante
@@ -2189,6 +2235,9 @@ errors:
     refused_outbound_storage_validation: Los parámetros de la operación de almacenamiento
       no superaron la validación.
     refused_output_format: El formato de salida solicitado no es compatible.
+    refused_page_cursor: 'Esta posición de la lista no se puede usar aquí: está mal
+      formada, o la sirvió otra lista u otro perfil. Vuelve a leer la lista desde
+      su primera página.'
     refused_pattern_search_overrun: La búsqueda con tu patrón no terminó dentro de
       su límite, así que se detuvo.
     refused_pattern_search_unreadable: No se pudo leer el patrón.
@@ -2204,6 +2253,11 @@ errors:
       IVA por bienes de inversión no superó la validación.
     refused_profile_binding_resolution: Un dato del perfil necesario para el cálculo
       no se pudo resolver en el canal de vínculo correcto.
+    refused_profile_creation_not_unresolved: Este perfil no tiene ninguna creación
+      sin terminar. No se ha cambiado nada.
+    refused_profile_creation_selection_changed: La selección de perfil cambió mientras
+      se terminaba la creación, así que no se ha cambiado nada. Vuelve a ejecutar
+      el comando.
     refused_profile_custody_kdf_resource_busy: La derivación de clave no terminó a
       tiempo porque el equipo está ocupado. Esto no dice nada de tu contraseña; vuelve
       a intentarlo en un momento.
@@ -2249,6 +2303,10 @@ errors:
       pudo autenticar este perfil.
     refused_profile_schema_validation: Los datos del perfil infringen el contrato
       del esquema. Corrige los valores indicados.
+    refused_profile_stale_revision: 'Otro cambio llegó antes a este perfil, así que
+      no se guardó nada: el perfil está ahora en la revisión %{current_revision},
+      no en la %{expected_revision}. Lee el perfil de nuevo y repite el cambio sobre
+      la revisión %{current_revision}.'
     refused_renta_date_required: Esta exención depende de lo vigente en el ejercicio
       de la renta, así que el cálculo no usa la fecha de hoy. Indica el ejercicio
       de presentación.

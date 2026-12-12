@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator
 from typing import Any
 
@@ -29,8 +28,6 @@ from .cli_runner import invoke_cached_cli
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _CORPUS = FIXTURES_DIR / "financial" / "ledger-corpus"
@@ -103,7 +100,7 @@ def _list_payload(profile: NativeCliProfileFixture, *args: str) -> dict[str, Any
 
 
 def _list_rows(profile: NativeCliProfileFixture) -> list[dict[str, Any]]:
-    return _list_payload(profile)["rows"]
+    return _list_payload(profile, "--all")["items"]
 
 
 def _find(rows: list[dict[str, Any]], needle: str) -> dict[str, Any]:
@@ -156,45 +153,44 @@ def test_preflight_and_check_surface_missing_facts(_corpus_profile: NativeCliPro
     assert check.exit_code == 0, check.output
 
 
-def test_list_paging_is_honest_and_never_silently_caps(_corpus_profile: NativeCliProfileFixture) -> None:
-    full = _list_payload(_corpus_profile)
+def test_list_pages_join_into_the_whole_listing(_corpus_profile: NativeCliProfileFixture) -> None:
+    full = _list_payload(_corpus_profile, "--all")
     total = full["total"]
-    assert total > 20, "fixture should carry enough rows to page"
-    assert full["truncated"] is False
-    assert full["shown"] == total
-    assert len(full["rows"]) == total
+    assert total > 25, "the fixture should carry enough rows to page"
+    assert full["next_cursor"] is None
+    assert len(full["items"]) == total
+
+    default = _list_payload(_corpus_profile)
+    assert default["total"] == total
+    assert default["items"] == full["items"][:50]
+    assert (default["next_cursor"] is None) == (total <= 50)
 
     page = _list_payload(_corpus_profile, "--limit", "10")
     assert page["total"] == total
-    assert page["shown"] == 10
-    assert len(page["rows"]) == 10
-    assert page["truncated"] is True
-    assert page["rows"] == full["rows"][:10]
+    assert page["items"] == full["items"][:10]
 
-    nxt = _list_payload(_corpus_profile, "--limit", "10", "--offset", "10")
-    assert nxt["offset"] == 10
-    assert nxt["rows"] == full["rows"][10:20]
-    assert nxt["truncated"] is True
+    nxt = _list_payload(_corpus_profile, "--limit", "10", "--cursor", page["next_cursor"])
+    assert nxt["items"] == full["items"][10:20]
 
     seen: list[dict[str, Any]] = []
-    off = 0
-    while off < total:
-        win = _list_payload(_corpus_profile, "--limit", "25", "--offset", str(off))
-        seen.extend(win["rows"])
-        off += 25
-    assert seen == full["rows"]
+    cursor: str | None = None
+    while True:
+        win = _list_payload(_corpus_profile, "--limit", "25", *(() if cursor is None else ("--cursor", cursor)))
+        seen.extend(win["items"])
+        following = win["next_cursor"]
+        if following is None:
+            break
+        assert isinstance(following, str)
+        cursor = following
+        assert len(win["items"]) == 25
+    assert seen == full["items"]
 
-    last_off = (total // 25) * 25
-    tail = _list_payload(_corpus_profile, "--limit", "25", "--offset", str(last_off))
-    assert tail["shown"] == total - last_off
 
-
-def test_list_truncation_footer_states_the_full_total(_corpus_profile: NativeCliProfileFixture) -> None:
-    total = _list_payload(_corpus_profile)["total"]
+def test_a_page_with_rows_after_it_names_its_cursor(_corpus_profile: NativeCliProfileFixture) -> None:
+    cursor = _list_payload(_corpus_profile, "--limit", "5")["next_cursor"]
     listed = _invoke(_corpus_profile, ["app", "ledger", "list", "--limit", "5"])
     assert listed.exit_code == 0, listed.output
-    assert str(total) in listed.output
-    assert "1-5" in listed.output
+    assert f"--cursor {cursor}" in listed.output
 
 
 def test_group_label_assign_filter_and_grouped_display(_corpus_profile: NativeCliProfileFixture) -> None:
@@ -205,12 +201,11 @@ def test_group_label_assign_filter_and_grouped_display(_corpus_profile: NativeCl
     _set_group(_corpus_profile, b["transaction_id"], "Proyecto Acme")
 
     filtered = _list_payload(_corpus_profile, "--group", "Proyecto Acme")
-    ids = {row["transaction_id"] for row in filtered["rows"]}
+    ids = {row["transaction_id"] for row in filtered["items"]}
     assert ids == {a["transaction_id"], b["transaction_id"]}
-    assert all(row["group_label"] == "Proyecto Acme" for row in filtered["rows"])
+    assert all(row["group_label"] == "Proyecto Acme" for row in filtered["items"])
 
-    full = _list_payload(_corpus_profile)
-    labels = {row["group_label"] for row in full["rows"]}
+    labels = {row["group_label"] for row in _list_rows(_corpus_profile)}
     assert "Proyecto Acme" in labels and None in labels
 
     grouped = _invoke(_corpus_profile, ["app", "ledger", "list", "--by-group"])

@@ -93,7 +93,8 @@ async def test_invoice_catalogue_opens_canonical_detail_and_saves_reviewed_notes
             assert isinstance(detail, LedgerInvoiceDetailScreen)
             rendered = _text(detail, "#ledger-record-detail")
             assert (
-                tr("tui.ledger.records.totals", base="100.00 €", iva="21.00 €", total="121.00 €") in rendered
+                tr("tui.ledger.records.totals", base="100.00\u00a0€", iva="21.00\u00a0€", total="121.00\u00a0€")
+                in rendered
             )
             row_template = lookup_translation("tui.ledger.invoice.line.row", locale="en")
             assert row_template is not None
@@ -193,7 +194,7 @@ async def test_removing_an_invoice_asks_first_and_returns_to_the_catalogue() -> 
                 "tui.ledger.records.remove_message",
                 number=removed.invoice_number,
                 counterparty=removed.counterparty_name,
-                total="121.00 €",
+                total="121.00\u00a0€",
             )
             pilot.app.screen.query_one("#btn-confirm-accept", Button).press()
             await settle(pilot)

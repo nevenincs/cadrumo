@@ -52,11 +52,16 @@ from ....core.storage_taxonomy_locations import storage_location
 from ..storage.errors import RepositoryError
 from ..storage.master_key.login_handover_journal import handover_journal_path
 from .financial_journal_purge import FinancialEditJournalPurgeRefusedError, purge_legacy_financial_edit_journal
+from .journal_advance_log import FoldedJournalRecord, advance_line, advance_log_path, fold_advances
 from .journal_claim_index import OperationClaimIndex
 from .journal_validation import OperationJournalRecord, validate_advance, validate_lease
 from .lease import OperationLeaseStorage
 
 _log = get_logger(__name__)
+
+
+_PROGRESS_MEMBERS: Final = ("revision", "updated_at", "phase_code", "event_cursor", "events")
+"""The snapshot members an advance may change while leaving recovery's reading unchanged."""
 
 
 def _unreadable_reason(error: RepositoryError) -> str:
@@ -69,6 +74,21 @@ def _unreadable_reason(error: RepositoryError) -> str:
         )
         return ";".join(failures)[:512]
     return type(cause if cause is not None else error).__name__
+
+
+def _is_progress_alone(current: OperationPersistedSnapshot, successor: OperationPersistedSnapshot) -> bool:
+    """Whether an advance only reports progress of an operation already recorded as running.
+
+    Recovery reads a running operation the same whatever phase or progress it
+    last reported, so such an advance is appended without waiting for the
+    device. Anything else an advance changes (the lifecycle, whether the
+    executor was entered, the effect, a cancellation, an interaction) is what
+    recovery decides by, and is flushed before its writer continues.
+    """
+    return (
+        current.lifecycle is OperationLifecycle.RUNNING
+        and current.model_copy(update={member: getattr(successor, member) for member in _PROGRESS_MEMBERS}) == successor
+    )
 
 
 def _parse_journal_record(raw: str) -> OperationJournalRecord:
@@ -217,6 +237,31 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         # exclude writers, and corruption cannot be reclassified by a later deletion.
         return self._decode_payload(operation_id, raw)
 
+    @override
+    def _read_payload(self, operation_id: str) -> str:
+        """Read the record as it stands: its file with every appended advance applied."""
+        return self._read_folded(operation_id).payload
+
+    def _read_folded(self, operation_id: str) -> FoldedJournalRecord:
+        # The log is read first: a record rewritten whole between the two reads
+        # has absorbed every advance this read holds, and passes over them.
+        log = self._read_appended(advance_log_path(self.path_for(operation_id)))
+        record = super()._read_payload(operation_id)
+        try:
+            return fold_advances(record, log)
+        except ValueError as exc:
+            raise RepositoryError(f"invalid operation journal {operation_id}") from exc
+
+    def _write_whole_unlocked(self, operation_id: str, payload: str) -> None:
+        """Publish ``payload`` as the whole record, then drop the advances it has absorbed.
+
+        A process that dies between the two leaves a log whose every advance
+        is at or below the record's revision, which reads as no log at all.
+        """
+        path = self.path_for(operation_id)
+        self._write_payload(path, payload)
+        advance_log_path(path).unlink(missing_ok=True)
+
     def _load_unlocked(self, operation_id: str) -> OperationJournalRecord:
         return self._decode_payload(operation_id, self._read_purged_payload_unlocked(operation_id))
 
@@ -235,7 +280,7 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
     def _write_purged_payload_unlocked(self, operation_id: str, replacement: str) -> None:
         """Publish operand disposal only under journal exclusion, with a bounded refusal."""
         try:
-            self._write_payload(self.path_for(operation_id), replacement)
+            self._write_whole_unlocked(operation_id, replacement)
         except (OSError, RepositoryError, JournalBusyError):
             raise FinancialEditJournalPurgeRefusedError from None
 
@@ -570,10 +615,25 @@ class SnapshotJournalRepository(JournalRepositoryBase[OperationJournalRecord]):
         path = self.path_for(snapshot.operation_id)
         if not os.path.lexists(path):
             raise RepositoryError("operation journal commit requires an existing snapshot created via create")
-        current = self._load_unlocked(snapshot.operation_id)
+        folded = self._read_folded(snapshot.operation_id)
+        if folded.unfinished_tail:
+            # An append its writer never finished would sit before this one and read as damage.
+            self._write_whole_unlocked(snapshot.operation_id, folded.payload)
+        current = self._decode_payload(
+            snapshot.operation_id, self._purged_payload_unlocked(snapshot.operation_id, folded.payload)
+        )
         self._validate_advance(current.snapshot, snapshot, expected_revision)
         record = OperationJournalRecord(snapshot=snapshot, history=(*current.history, *snapshot.events))
-        self._write(path, record)
+        if snapshot.lifecycle is OperationLifecycle.TERMINAL:
+            # A settled record is kept for as long as its profile is: one file, read with one open.
+            self._write(path, record)
+            advance_log_path(path).unlink(missing_ok=True)
+            return
+        self._append_payload(
+            advance_log_path(path),
+            advance_line(snapshot.model_dump_json()),
+            durable=not _is_progress_alone(current.snapshot, snapshot),
+        )
 
     @staticmethod
     def _validate_create(snapshot: OperationPersistedSnapshot, expected_revision: OperationRevision) -> None:

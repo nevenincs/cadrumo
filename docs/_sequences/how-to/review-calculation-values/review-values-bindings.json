@@ -352,7 +352,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tregistry.modelo.bindings.list\nauthority_generation\tb949ea7daf1c9deea56764b8aa0904d3976175807b672b0381f0b6a1a49eea6c\nmodelo_filter\t130\nyear_filter\t2026\nperiod_filter\t1T\nmissing_filter\tFalse\nbinding_count\t9\nmodelo\trevision\tperiod\tbinding_id\tsource\treadiness\ttyped_enum\tinput_channel\tborrador_capable\n130\t2019-y-siguientes\t1T\tmodelo-130-resultados-negativos-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-pagos-fraccionados-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tirpf.previous_year_economic_activity_net_income\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-ingresos-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-retenciones-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-gastos-cumulative\tledger_renta_gastos_pago_fraccionado_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-volumen-ingresos-agrario\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-retenciones-agrarias\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-estimacion-directa-modalidad\tprofile\tprofile fact\t-\tenum\tFalse\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tregistry.modelo.bindings.list\nauthority_generation\tbba51898a77457896915c30e42e6ecfa4bf530dca9e6f8082ee6af5ba086b0c1\nmodelo_filter\t130\nyear_filter\t2026\nperiod_filter\t1T\nmissing_filter\tFalse\nbinding_count\t9\nmodelo\trevision\tperiod\tbinding_id\tsource\treadiness\ttyped_enum\tinput_channel\tborrador_capable\n130\t2019-y-siguientes\t1T\tmodelo-130-resultados-negativos-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-pagos-fraccionados-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tirpf.previous_year_economic_activity_net_income\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-ingresos-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-retenciones-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-gastos-cumulative\tledger_renta_gastos_pago_fraccionado_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-volumen-ingresos-agrario\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-retenciones-agrarias\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-estimacion-directa-modalidad\tprofile\tprofile fact\t-\tenum\tFalse\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -375,7 +375,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tregistry.modelo.bindings.list\nauthority_generation\tb949ea7daf1c9deea56764b8aa0904d3976175807b672b0381f0b6a1a49eea6c\nmodelo_filter\t130\nyear_filter\t2026\nperiod_filter\t1T\nmissing_filter\tTrue\nbinding_count\t8\nmodelo\trevision\tperiod\tbinding_id\tsource\treadiness\ttyped_enum\tinput_channel\tborrador_capable\n130\t2019-y-siguientes\t1T\tmodelo-130-resultados-negativos-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-pagos-fraccionados-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tirpf.previous_year_economic_activity_net_income\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-ingresos-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-retenciones-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-gastos-cumulative\tledger_renta_gastos_pago_fraccionado_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-volumen-ingresos-agrario\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-retenciones-agrarias\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tregistry.modelo.bindings.list\nauthority_generation\tbba51898a77457896915c30e42e6ecfa4bf530dca9e6f8082ee6af5ba086b0c1\nmodelo_filter\t130\nyear_filter\t2026\nperiod_filter\t1T\nmissing_filter\tTrue\nbinding_count\t8\nmodelo\trevision\tperiod\tbinding_id\tsource\treadiness\ttyped_enum\tinput_channel\tborrador_capable\n130\t2019-y-siguientes\t1T\tmodelo-130-resultados-negativos-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-pagos-fraccionados-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tirpf.previous_year_economic_activity_net_income\tprevious_filing\tearlier declaration recorded as filed\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-ingresos-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-retenciones-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-actividad-economica-gastos-cumulative\tledger_renta_gastos_pago_fraccionado_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-volumen-ingresos-agrario\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\n130\t2019-y-siguientes\t1T\tmodelo-130-retenciones-agrarias\tledger_renta_income_aggregation\tdata from your records\t-\tdecimal\tFalse\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -399,7 +399,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tregistry.modelo.bindings.resolve\nauthority_generation\tb949ea7daf1c9deea56764b8aa0904d3976175807b672b0381f0b6a1a49eea6c\nmodelo\t130\nrevision\t2019-y-siguientes\nfiling_year\t2026\nperiod\t1T\noverride_count\t1\nbinding_count\t9\nbinding_id\tsource\treadiness\toverride\nmodelo-130-resultados-negativos-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\nmodelo-130-pagos-fraccionados-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\nirpf.previous_year_economic_activity_net_income\tprevious_filing\tearlier declaration recorded as filed\t0\nmodelo-130-actividad-economica-ingresos-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-actividad-economica-retenciones-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-actividad-economica-gastos-cumulative\tledger_renta_gastos_pago_fraccionado_aggregation\tdata from your records\t-\nmodelo-130-volumen-ingresos-agrario\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-retenciones-agrarias\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-estimacion-directa-modalidad\tprofile\tprofile fact\t-\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tregistry.modelo.bindings.resolve\nauthority_generation\tbba51898a77457896915c30e42e6ecfa4bf530dca9e6f8082ee6af5ba086b0c1\nmodelo\t130\nrevision\t2019-y-siguientes\nfiling_year\t2026\nperiod\t1T\noverride_count\t1\nbinding_count\t9\nbinding_id\tsource\treadiness\toverride\nmodelo-130-resultados-negativos-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\nmodelo-130-pagos-fraccionados-anteriores\tprevious_filing\tearlier declaration recorded as filed\t-\nirpf.previous_year_economic_activity_net_income\tprevious_filing\tearlier declaration recorded as filed\t0\nmodelo-130-actividad-economica-ingresos-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-actividad-economica-retenciones-cumulative\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-actividad-economica-gastos-cumulative\tledger_renta_gastos_pago_fraccionado_aggregation\tdata from your records\t-\nmodelo-130-volumen-ingresos-agrario\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-retenciones-agrarias\tledger_renta_income_aggregation\tdata from your records\t-\nmodelo-130-estimacion-directa-modalidad\tprofile\tprofile fact\t-\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -449,7 +449,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "883d206b8522d04e43d4eca9ef0c88014f0afbb67098a5ac78a9d7899ed117e9",
+          "calculation_revision_id": "56188277e1bd97a11ce77695a52f057e2909d32f4365a179b424338ecce070e2",
           "casilla_values": {
             "01": "1000.00",
             "02": "525.00",
@@ -510,7 +510,7 @@
             {"absent_by_design":false,"casilla_id":"10","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"11","formula_id":"modelo-130-resultado-apartado-ii","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["09","10"],"operand_refs":["09","10"],"operand_values":["0.00","0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-130-suma-parciales","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"max","operand_casilla_refs":["07","11"],"operand_refs":["07","11"],"operand_values":["95.00","0.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"95.00"},
-            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"if_then_else","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
+            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"unless_unresolved","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
             {"absent_by_design":false,"casilla_id":"14","formula_id":"modelo-130-neto-tras-minoracion","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["12","13"],"operand_refs":["12","13"],"operand_values":["95.00","100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"-5.00"},
             {"absent_by_design":false,"casilla_id":"15","formula_id":"modelo-130-resultados-negativos-anteriores-cap","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"min","operand_casilla_refs":["14"],"operand_refs":["modelo-130-resultados-negativos-anteriores","14"],"operand_values":["0","-5.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"16","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
@@ -531,6 +531,12 @@
           },
           "relation_overrides": {},
           "result_summary": [
+            {
+              "casilla_id": "19",
+              "label": "Final result",
+              "role": "result_ingresar",
+              "value": "-5.00"
+            },
             {
               "casilla_id": "02",
               "label": "Expenses",
@@ -590,16 +596,10 @@
               "label": "Difference",
               "role": "key_figure",
               "value": "-5.00"
-            },
-            {
-              "casilla_id": "19",
-              "label": "Final result",
-              "role": "key_figure",
-              "value": "-5.00"
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 883d206b8522d04e43d4eca9ef0c88014f0afbb67098a5ac78a9d7899ed117e9 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 56188277e1bd97a11ce77695a52f057e2909d32f4365a179b424338ecce070e2 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",

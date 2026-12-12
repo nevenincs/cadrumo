@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -32,8 +31,6 @@ from .profile_cli_support import invoke_native_profile
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
     pytest.mark.usefixtures("authority_operation"),
 ]
 
@@ -86,12 +83,15 @@ def _assert_consent_survey(
     survey = unwrap_cli_result(consent)
     assert survey["bucket_id"] == queued["bucket_id"]
     assert survey["transmitted_bytes_are_unrecallable"] is True
-    assert len(survey["consented_dispatches"]) == 1
-    dispatch = survey["consented_dispatches"][0]
+    assert survey["part"] == "dispatches"
+    assert len(survey["items"]) == 1
+    dispatch = survey["items"][0]
     assert dispatch["provider"] == "openai"
     assert dispatch["surface"] == "app.ledger.evidence.extract"
     assert "profile_bucket_id" not in dispatch
-    derived = survey["cloud_derived_artefacts"]
+    artefacts = invoke_native_profile(profile, "app", "ledger", "evidence", "consent", "list", "--part", "artefacts")
+    assert artefacts.exit_code == 0, (artefacts.output, failures)
+    derived = unwrap_cli_result(artefacts)["items"]
     assert len(derived) == 1
     assert derived[0]["provenance_stamp"]
     return derived
@@ -108,8 +108,8 @@ def _assert_review_queue_and_view(
     review = unwrap_cli_result(review_queue)
     assert review["bucket_id"] == queued["bucket_id"]
     assert review["filters"] == []
-    assert len(review["rows"]) == 1
-    evidence_id = review["rows"][0]["evidence_reference"]
+    assert len(review["items"]) == 1
+    evidence_id = review["items"][0]["evidence_reference"]
     assert derived[0]["evidence_reference"] == evidence_id
 
     review_view = invoke_native_profile(profile, "app", "ledger", "evidence", "review", "view", evidence_id)

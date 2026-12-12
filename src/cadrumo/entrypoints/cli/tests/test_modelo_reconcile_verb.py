@@ -34,6 +34,7 @@ from ....application.modelo.reconciliation_records import (
     ModeloReconciliationDiffKind,
     ModeloReconciliationVerdict,
 )
+from ....core.i18n.render import tr
 from ....core.json_contract import Notice, NoticeSeverity
 from ....core.operations import OperationEffect, profile_operation_subject
 from .. import modelo_reconcile_commands as handler
@@ -184,6 +185,8 @@ def test_import_handler_renders_registered_declaration_report(
     assert result.diffs[0].evidence_value == "1851.84"
     assert result.diffs[0].legal_refs == diff.legal_refs
     assert result.diffs[0].source_refs == diff.source_refs
+    operator_advisory = tr("cli.app.modelo.reconcile.advisory.identity_anchor_unverified", modelo=modelo)
+    assert operator_advisory != advisory.message
     assert rendered["lines"] == (
         f"work_unit_id\t{_WORK_UNIT_ID}",
         f"bucket\t{_PROFILE}",
@@ -193,13 +196,13 @@ def test_import_handler_renders_registered_declaration_report(
         "verdict\tmismatches",
         "diffs\t1",
         f"diff\t{casilla_id}\twork_unit=1500.00\tevidence=1851.84",
-        "advisory\tidentity_anchor_unverified\tThe filing identity anchor could not be verified.",
+        f"advisory\tidentity_anchor_unverified\t{operator_advisory}",
     )
     notices = rendered["notices"]
     assert isinstance(notices, tuple)
     assert len(notices) == 1
     assert notices[0].code == advisory.code
-    assert notices[0].message == advisory.message
+    assert notices[0].message == operator_advisory
     assert notices[0].severity is NoticeSeverity.WARNING
     assert notices[0].context is not None
     assert dict(notices[0].context) == {"anchor": "tax_id", "modelo": modelo}

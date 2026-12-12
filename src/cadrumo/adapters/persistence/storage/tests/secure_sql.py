@@ -320,6 +320,15 @@ def reset_secure_object_store(repository: SecureObjectRepository) -> None:
     engine = repository._engine
     with engine.begin() as connection:
         connection.execute(sa_text("DELETE FROM secure_objects"))
+        for derived_table in (
+            "ledger_transaction_index",
+            "ledger_transaction_day_count",
+            "ledger_transaction_lineage",
+            "invoice_index",
+            "secure_object_route",
+        ):
+            if sa_inspect(engine).has_table(derived_table):
+                connection.execute(sa_text(f"DELETE FROM {derived_table}"))  # noqa: S608
         if sa_inspect(engine).has_table("secure_objects_quarantine"):
             connection.execute(sa_text("DELETE FROM secure_objects_quarantine"))
 

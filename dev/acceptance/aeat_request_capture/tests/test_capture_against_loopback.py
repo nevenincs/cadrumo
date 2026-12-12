@@ -11,6 +11,7 @@ import threading
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Final, override
@@ -275,7 +276,8 @@ def test_the_whole_live_path_rehearsed_offline_uses_the_dedicated_profile_and_wr
     profile_base = tmp_path / "live"
     with override_settings(
         cadrumo_clave_movil_dni_nie=SecretStr(_PLANTED_NIF),
-        cadrumo_clave_movil_nie_soporte=SecretStr("E00010256"),
+        # The planted identifier is a DNI, so Cl@ve reads its validity date, never a NIE support number.
+        cadrumo_clave_movil_dni_fecha=(datetime.now(UTC).date() + timedelta(days=5 * 365)).isoformat(),
     ):
         recorder = run_live_capture(
             (_flow(LOGIN, needs_session=False),),

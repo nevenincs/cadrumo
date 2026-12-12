@@ -1106,12 +1106,6 @@ application:
           it matches: %{candidates}.'
         empty_invoice_patch: An invoice correction must state at least one field to
           change.
-        figure_correction_linked_invoice: 'The figures of invoice %{invoice_id} cannot
-          be corrected: %{linked_transaction_count} movements and %{document_count}
-          documents name it by its current id, and correcting its figures gives it
-          a new one. If the invoice was issued this way, correct it with a factura
-          rectificativa; if it was entered wrongly, first unlink its movements with
-          `aeat app ledger unlink`.'
         figure_correction_needs_one_line: 'The figures of invoice %{invoice_id} cannot
           be corrected: it has %{line_count} lines or a quantity other than one, and
           its figures are corrected only on an invoice entered as one base at one
@@ -3262,14 +3256,14 @@ application:
         is recorded from the file presented to the AEAT, because only that file states
         the declaration type; a box spreadsheet does not. Import the filed file, or
         supply the filed figures in the protected casilla_values string without --file.
-      external_import_justificante_mismatch: The supplied receipt does not match
-        modelo %{modelo}, filing year %{filing_year}, period %{period}.
-      external_import_justificante_missing: External-filing import evidence
-        (%{evidence_kind}) is not saved as a justificante record. Store a held receipt
-        with `aeat app live justificante import --modelo MODELO --year YEAR --period
-        PERIOD --file PATH --secrets-stdin`, with the expected code in the JSON string
-        field csv, or fetch it with `aeat app live justificante pull --modelo MODELO
-        --year YEAR --period PERIOD`. Then use its CSV as the evidence identifier.
+      external_import_justificante_mismatch: The supplied receipt does not match modelo
+        %{modelo}, filing year %{filing_year}, period %{period}.
+      external_import_justificante_missing: External-filing import evidence (%{evidence_kind})
+        is not saved as a justificante record. Store a held receipt with `aeat app
+        live justificante import --modelo MODELO --year YEAR --period PERIOD --file
+        PATH --secrets-stdin`, with the expected code in the JSON string field `csv`,
+        or fetch it with `aeat app live justificante pull --modelo MODELO --year YEAR
+        --period PERIOD`. Then use its CSV as the evidence identifier.
       external_import_m303_filing_evidence_required: Modelo 303 external import requires
         complete typed filing-instance evidence and cannot infer it from casilla values.
       external_import_registry_root_missing: The published authority generation %{missing_path}
@@ -3299,8 +3293,8 @@ application:
       external_import_target_mismatch: The filing evidence does not belong to the
         selected profile, declaration or period.
       external_import_tax_id_missing: External-filing import evidence (%{evidence_kind})
-        requires the filing taxpayer tax id before it can be tied
-        to a justificante record.
+        requires the filing taxpayer tax id before it can be tied to a justificante
+        record.
       external_import_unknown_casillas: 'The import of a return submitted outside
         Cadrumo carries box ids that the modelo definitions do not declare for modelo
         %{modelo}, filing year %{filing_year}, period %{period}: %{casillas}.'
@@ -3434,8 +3428,8 @@ application:
           the choice the law leaves you
         invoice_used_goods_margin_unmodelled: 'the margin base of a sale under the
           régimen especial de los bienes usados (art. 137) is not computed: enter
-          the margin base and its cuota in the Modelo 303 devengado casillas for its
-          rate yourself'
+          the margin base and its cuota in the Modelo 303 output IVA casillas for
+          its rate yourself'
         linked_movement_contradicts_invoice: its base or IVA amount differs from the
           invoice it pays
         missing_business_classification: it is not yet classified as business, personal
@@ -3774,6 +3768,10 @@ application:
       value_presentation_data_type_undeclared: No way to show values of the data type
         %{data_type} is declared, so the figure is not shown. The bundled data is
         incomplete, and nothing you entered caused it.
+      verification_race_calculation_changed: The saved calculation changed while this
+        declaration was being checked; nothing was saved. Check it again.
+      verification_race_workflow_changed: The facts the check relies on changed while
+        this declaration was being checked; nothing was saved. Check it again.
       verification_report_not_found: No check report found with id=%{verification_report_id}.
       withholding_order_number_above_form_ceiling: The order number %{order_number}
         is above the highest order number the form allows. Use a lower number.
@@ -4037,7 +4035,7 @@ application:
         EUR above which you must declare it again.'
       household_unstated: Your profile neither records your descendants nor states
         that you have none, so the minimum for descendants and every box worked out
-        from it stay uncalculated, and the return has no result. The export would
+        from it cannot be calculated, and the return has no result. The export would
         refuse it until you state them.
       inventory_register_drift: The inventory behind this %{modelo} calculation changed
         since it was calculated (%{rows_recorded} rows recorded, %{rows_current} now,
@@ -4839,6 +4837,7 @@ application:
         ledger_counterparty_filing_name: State the counterparty's name for the declaration
         ledger_evidence_review_list: Review the pending documents
         ledger_inventory_movement_claim: Assign the movement to your existencias
+        ledger_invoice_update_fx_rate: State the invoice's exchange rate
         ledger_invoice_update_operation_type: Set the invoice's operation type
         ledger_link: Link the invoice to its payment
         ledger_preflight: Check the ledger for this period
@@ -4888,6 +4887,7 @@ application:
         profile_create: Create a profile
         profile_descendiente: Review your descendientes
         profile_edit: Edit your profile
+        profile_finish_create: Finish creating this profile and select it
         profile_inmueble_add: Add the property
         profile_inmueble_edit: Correct the property
         profile_list: Review your profiles
@@ -5053,6 +5053,15 @@ application:
     verdict_matches: Values match
     verdict_mismatches: Differences found
     year: Year
+  reference:
+    refusal:
+      period_token_invalid: '''%{code}'' is not a period of modelo %{modelo} for filing_year
+        %{year}. Its periods are: %{tokens}.'
+      period_token_unknown: '''%{code}'' and filing_year %{year} do not make a filing
+        period.'
+      portal_filters_exclusive: Filter portals by category or by modelo, not by both.
+      year_without_period: 'filing_year needs a period as well: the two are read together
+        as one filing period.'
   storage:
     calc_sheets:
       engine:
@@ -5391,6 +5400,10 @@ application:
         {maximum_utf8_bytes} UTF-8 bytes; received {utf8_byte_count}.
       profile_proof_cancelled: The profile password check was cancelled before it
         finished.
+      profile_text_control_character: The field %{field} holds a control character
+        other than a line break or a tab; remove it.
+      profile_text_lone_surrogate: The field %{field} holds a lone surrogate, which
+        is not a character; remove it.
       profile_text_too_long: The field %{field} holds at most %{limit} characters;
         shorten it.
       profile_value_format: '%{field} was not saved. %{format}'
@@ -5670,9 +5683,10 @@ application:
       edit_missing_modelo_requirements: 'The identity details are complete, but this
         profile declares IVA and still lacks required Modelo 303 fields. Add these
         flags to the same command and run it again: %{missing_flags}.'
-      imputation_year_required: 'The imputation criterion and the Código de Comercio
-        answer are each stated for one tax year. Add this flag and run the command
-        again: %{missing_flags}.'
+      imputation_year_required: The imputation criterion and the Código de Comercio
+        answer are each stated for one tax year. Set them for their tax year with
+        %{election_operation}, or give the tax year in the same change as the answer
+        %{year_question}.
       persist_patch_unknown_question_id: Wizard patch references an unknown question
         id.
       profile_flag_required: Wizard requires --profile NAME (no implicit 'default'

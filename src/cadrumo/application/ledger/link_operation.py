@@ -33,7 +33,7 @@ from ...domain.invoices.errors import InvoiceLinkError
 from ..invoices.catalogue_selection import (
     InvoiceLookupRefusalReason,
     InvoiceLookupRefusedError,
-    select_catalogue_invoice_id,
+    select_stored_invoice_id,
 )
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
@@ -48,6 +48,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_payload, require_operation_profile
 from ..operations.refusal_evidence import OperationExecutorResult, OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -63,14 +64,14 @@ from .actions_common import (
 from .actions_manual import link_manual_transaction_invoice
 from .commit_fence import (
     LedgerCommitAttemptTracker,
-    RevisionGuardedTrackedLedgerTransactionRepository,
     run_with_ledger_commit_fence,
+    tracked_revision_guarded_repository,
 )
 from .export_link_operation_ports import (
     resolve_export_link_access,
     settle_export_link_failure,
 )
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .transaction_projection import LedgerTransactionProjection
 
@@ -271,9 +272,9 @@ class LedgerLinkExecutor:
             bucket_id=profile_id,
             repository=ports.transaction_repository,
         )
-        repository = RevisionGuardedTrackedLedgerTransactionRepository(original, tracker)
+        repository = tracked_revision_guarded_repository(original, tracker)
         with validating_governed_facts(context.authority_operation):
-            transaction_id = resolve_transaction_id(payload.transaction_id, repository.load().transactions)
+            transaction_id = resolve_stored_transaction_id(payload.transaction_id, original)
             result = link_manual_transaction_invoice(
                 bucket_id=profile_id,
                 transaction_id=transaction_id,
@@ -309,9 +310,9 @@ def _resolved_invoice_selector(selector: str, ports: LedgerActionPorts, bucket_i
     missing-invoice refusal against what the operator supplied; an ambiguous prefix
     raises the lookup refusal carrying its candidates.
     """
-    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository).load()
+    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
     try:
-        return select_catalogue_invoice_id(invoices.invoices.keys(), selector)
+        return select_stored_invoice_id(invoices, selector)
     except InvoiceLookupRefusedError as refusal:
         if refusal.reason is InvoiceLookupRefusalReason.AMBIGUOUS:
             raise
@@ -432,6 +433,7 @@ def build_ledger_link_definition(
 ) -> OperationDefinition:
     """Expose the existing value-safe link through the shared worker on all fronts."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_LINK_OPERATION_DEFINITION_ID,
         request_type=LedgerLinkRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

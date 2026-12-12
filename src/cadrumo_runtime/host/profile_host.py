@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
@@ -28,14 +28,19 @@ from cadrumo.adapters.persistence.storage.errors import StorageError
 from cadrumo.adapters.persistence.storage.master_key.timed_lock import TimedRLock
 from cadrumo.adapters.persistence.storage.profile_custody import build_profile_custody_port
 from cadrumo.application.auth.operation_definitions import PROFILE_ROTATION_OPERATION_DEFINITION_ID
-from cadrumo.application.operations.models import OperationId, OperationIdentity
+from cadrumo.application.operations.models import OperationDefinitionId, OperationId, OperationIdentity
+from cadrumo.application.operations.person_acts import (
+    OperationPolicyRow,
+    eligible_for_outside_agent,
+    operation_policy_table,
+)
 from cadrumo.application.operations.registry import (
+    OperationPublicDefinitionDescriptionV1,
     OperationRegistry,
 )
 from cadrumo.application.user_profile.access_contracts import (
     AccessEvaluationContext,
     AccessSession,
-    OsLockState,
     ProfileAccessBinding,
     ProfileAccessState,
     SessionKind,
@@ -93,9 +98,10 @@ from ..application.session_authority import ProfileSessionAuthority
 from ..application.session_authority_contracts import SessionAuthorityFacts
 from ..application.session_authority_core import CustodyRecoveryPolicy
 from .automation_owner import RuntimeAutomationAdministrationOwner, RuntimeAutomationInventoryOwner
-from .profile_connection import ProfileConnection
-from .profile_lock_observation import locked_login_ids
-from .profile_scope import delegated_profile_scope, person_profile_scope
+from .key_sessions import HeldKeySessions, KeyGate
+from .profile_connection import DOOR_KEY_METHOD, ProfileConnection
+from .profile_logout_observation import logged_out_login_ids
+from .profile_scope import delegated_profile_scope, key_profile_scope, person_profile_scope
 from .session_owner import ProfileWorkerSessionOwner
 
 GUARD_SLOW_SECONDS: Final = 1.0
@@ -125,6 +131,7 @@ class RuntimeProfileHost:
         recovery: CustodyRecoveryPolicy | None = None,
         worker_lost: Callable[[], None] | None = None,
         fixed_clock: FixedClock | None = None,
+        key_gate: KeyGate | None = None,
     ) -> None:
         """Compose existing authorities without opening keys or selecting a profile.
 
@@ -132,8 +139,12 @@ class RuntimeProfileHost:
         worker owner; ``suspended`` and ``rebound`` hear which leases wait and
         which returned after a fresh proof. ``worker_lost`` hears a loss
         established outside any request, which a lifecycle pass then sweeps.
+        ``key_gate`` reads the door, switch and stored key a key-admitted
+        session is evaluated on.
         """
         self.store, self._registry = store, registry
+        self._outside_agent_operations: frozenset[OperationDefinitionId] | None = None
+        self._policy_rows: Mapping[str, OperationPolicyRow] | None = None
         self._contracts = registry.public_contract_set
         self._connected, self._logins, self._admitting = connected, logins, admitting
         self._recipient = recipient
@@ -148,7 +159,7 @@ class RuntimeProfileHost:
         )
         self._lock_fence: ProfileGlobalLockState | None = None
         self._password_rotation: OperationIdentity | None = None
-        self._locked_logins: set[str] = set()
+        self._logged_out_logins: set[str] = set()
         self._retired_event = retired
         self._operations_advanced = operations_advanced
         self._model_runs = model_runs
@@ -160,6 +171,7 @@ class RuntimeProfileHost:
         # Owners of lost workers, kept until their containment and callbacks settle.
         self._lost_owners: list[ProfileWorkerSessionOwner] = []
         self._owner = self._new_owner()
+        self.key_sessions = HeldKeySessions(key_gate)
         self.authority = ProfileSessionAuthority(
             binding=store.binding,
             runtime_boot_id=runtime_boot_id,
@@ -171,6 +183,7 @@ class RuntimeProfileHost:
             suspended=suspended,
             rebound=rebound,
             recovery=recovery,
+            key_session=self.key_sessions.check,
         )
         self.approvals = RuntimeApprovalSessions(worker=self._owner.identity, service=self._approval_service)
 
@@ -274,6 +287,7 @@ class RuntimeProfileHost:
 
     def _session_retired(self, retirement: SessionRetirement) -> None:
         """Publish committed retirement metadata; the queue never performs transport I/O."""
+        self.key_sessions.release(retirement.session_id)
         if self._retired_event is None:
             return
         generation = self._sign_in_generation
@@ -325,6 +339,10 @@ class RuntimeProfileHost:
         """Hand the worker's report of committed operations to whoever cues their observers."""
         if self._operations_advanced is not None:
             self._operations_advanced(operation_ids, records_changed, settled)
+
+    def retirement_sequence(self) -> int:
+        """Return how many times this profile's sessions have been ended."""
+        return self.authority.retirement_sequence
 
     def approval_preflight(self, request: WorkerApprovalRequest) -> None:
         """Validate the exact worker and current human before any password frame."""
@@ -486,6 +504,21 @@ class RuntimeProfileHost:
 
     def scope(self, connection: ProfileConnection) -> AccessScope:
         """Derive the owner ceiling from the current canonical operation contracts."""
+        if connection.method == DOOR_KEY_METHOD:
+            # The key's own scope is the ceiling of what its session may do, its categories resolved
+            # against the registered projections now; the session holds the key's scope as stored.
+            stored = connection.requested_scope
+            if stored is None:
+                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+            resolved = connection.key_ceiling
+            if resolved is not None and resolved[0] is self._contracts and resolved[1] is stored:
+                # The ceiling is a pure function of these two, and resolving it builds one permission per
+                # category and registered projection. The key itself and the door's gate are still read
+                # at every boundary; only this derivation is kept.
+                return resolved[2]
+            ceiling = key_profile_scope(self._contracts, stored)
+            connection.key_ceiling = (self._contracts, stored, ceiling)
+            return ceiling
         cached = connection.owner_scope
         if (
             connection.method != "api_key"
@@ -511,6 +544,35 @@ class RuntimeProfileHost:
             return self._registry.lookup_public_contract(definition_id).may_change_records()
         except KeyError:
             return False
+
+    def outside_agent_operations(self) -> frozenset[OperationDefinitionId]:
+        """Return the registered operations a scope of all eligible operations covers, as this registry holds them."""
+        eligible = self._outside_agent_operations
+        if eligible is None:
+            eligible = self._outside_agent_operations = frozenset(
+                definition_id
+                for definition_id, row in self._operation_policy_rows().items()
+                if eligible_for_outside_agent(row)
+            )
+        return eligible
+
+    def operation_policy_row(self, definition_id: str) -> OperationPolicyRow:
+        """Return the policy row the registered definition declares; an unregistered one raises ``KeyError``.
+
+        The rows come from each definition's declared act, which the registry
+        answers without composing the operation.
+        """
+        return self._operation_policy_rows()[definition_id]
+
+    def describe_public_definition(self, definition_id: str) -> OperationPublicDefinitionDescriptionV1:
+        """Return a registered operation's public description; an unregistered one raises ``KeyError``."""
+        return self._registry.describe_public_definition(definition_id)
+
+    def _operation_policy_rows(self) -> Mapping[str, OperationPolicyRow]:
+        rows = self._policy_rows
+        if rows is None:
+            rows = self._policy_rows = operation_policy_table(self._registry)
+        return rows
 
     def facts(self, connection_id: UUID) -> SessionAuthorityFacts:
         """Observe committed profile fencing and native dependencies as their OS-invalidated observations stand."""
@@ -555,6 +617,7 @@ class RuntimeProfileHost:
                 authenticated_client_id=connection.client_id,
                 login_contexts=tuple(login.observe(credential_facilities=available) for login in logins),
                 private_work_available=self._admitting(),
+                peer_class=connection.peer_class,
             ),
         )
 
@@ -605,8 +668,8 @@ class RuntimeProfileHost:
             finally:
                 self._sign_in_generation = None
 
-    def observe_human_lock_down(self) -> tuple[UUID, ...]:
-        """Revoke on newly positive lock/logout evidence; unknown preserves the receipt."""
+    def observe_human_logout(self) -> tuple[UUID, ...]:
+        """Revoke on newly positive logout evidence; an unknown state preserves the receipt."""
         with self.guard:
             observed = tuple(login.observe(credential_facilities=Availability.UNAVAILABLE) for login in self._logins())
             relevant = self.authority.human_login_ids()
@@ -616,18 +679,13 @@ class RuntimeProfileHost:
                 )
             except (OSError, ValueError, StorageError, ProfileCustodyRecordError):
                 receipt = None
-            positive = locked_login_ids(observed, relevant, self.store.binding.os_owner_id, receipt)
-            unlocked = {login.login_id for login in observed if login.active and login.unlocked}
-            self._locked_logins.difference_update(unlocked)
-            if positive <= self._locked_logins:
+            positive = logged_out_login_ids(observed, relevant, self.store.binding.os_owner_id, receipt)
+            if positive <= self._logged_out_logins:
                 return ()
-            reason = (
-                AccessDenialCode.OS_LOCKED
-                if any(login.login_id in positive and login.lock_state is OsLockState.LOCKED for login in observed)
-                else AccessDenialCode.OS_SESSION_UNAVAILABLE
+            _, retired = self.revoke_human_sign_in(
+                reason=AccessDenialCode.OS_SESSION_UNAVAILABLE, kind=SessionRetirementKind.REVOKED
             )
-            _, retired = self.revoke_human_sign_in(reason=reason, kind=SessionRetirementKind.REVOKED)
-            self._locked_logins.update(positive)
+            self._logged_out_logins.update(positive)
             return retired
 
     @contextmanager

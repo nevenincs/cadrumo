@@ -1,6 +1,8 @@
 """Application-owned capabilities for the invoice catalogue lifecycle.
 
 This module uses :class:`CalculationRevision`, the saved calculation revision.
+A correction plan reads the :class:`InvoiceCatalogue` and the
+:class:`TransactionCatalogue` it links to.
 """
 
 from __future__ import annotations

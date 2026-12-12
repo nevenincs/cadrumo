@@ -15,7 +15,6 @@ no field to name and must survive verbatim.
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Sequence
 
 import pytest
@@ -120,8 +119,6 @@ def test_a_mixed_stream_enriches_only_the_profile_fields_and_preserves_order() -
     assert rendered[1] != _GATING_SELECTOR
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_an_unanswered_fact_renders_as_a_warning_naming_its_profile_edit(
     native_overview_profile: NativeCliProfileFixture,
 ) -> None:
@@ -145,8 +142,6 @@ def test_an_unanswered_fact_renders_as_a_warning_naming_its_profile_edit(
     ), result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_an_unanswered_fact_renders_as_a_text_warning_beside_the_rows(
     native_overview_profile: NativeCliProfileFixture,
 ) -> None:

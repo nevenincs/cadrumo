@@ -37,6 +37,16 @@ contracts, the classifications from their enum. Ten rules:
     request literal (``{ subtotal: a * b }``, a template that computes, a
     computed local) or by assignment to a member (``o.grand_total = a * b``). A
     value taken from the preview's answer or the text the person typed passes.
+    A figure name is read as a count only where the object literal it sits in is
+    typed by a count contract: every key of the literal is a field of one
+    contract that types that name as a whole number, and the literal names at
+    least one other of its fields. The count contracts are those the window
+    reads (``LedgerListProjection``, whose ``total`` is a ledger page's rows)
+    and the file's own type literals that type the name ``number`` (a progress
+    ``{ done: number; total: number }``). Even there, a value carrying a decimal
+    (a fractional or bigint number, decimal text or a multiplying method) fires.
+    A bare ``{ total: base * rate }``, a shorthand ``{ total }`` and a member
+    assignment ``o.total = ...`` say nothing of their contract and stay figures.
 ``classification``
     A stored classification the person decides compared (``===``, ``!==``,
     ``==``, ``!=``), switched on, looked up (``includes``, ``has``, a ``Set``, a
@@ -119,6 +129,7 @@ from cadrumo.application.invoices.figures_preview_contracts import (
     InvoiceFiguresPreviewRequest,
 )
 from cadrumo.application.ledger.entry_options_operation import ledger_entry_options
+from cadrumo.application.ledger.list_operation import LedgerListProjection
 from cadrumo.application.ledger.readiness_routes import READINESS_REASON_FIELDS
 from cadrumo.application.ledger.staged_identity import TRANSACTION_IDENTITY_FIELDS
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
@@ -183,6 +194,9 @@ _INVOICE_CONTRACTS: Final[tuple[type[BaseModel], ...]] = (
     CatalogueInvoiceSnapshot,
     InvoiceLineSnapshot,
 )
+#: Contracts the window reads whose integer fields are counts (``total`` rows of a ledger page). An object
+#: literal typed by one of them, told by its other keys, holds a count under a figure's name.
+_WINDOW_COUNT_CONTRACTS: Final[tuple[type[BaseModel], ...]] = (LedgerListProjection,)
 _CLASSIFICATIONS: Final = frozenset(state.value for state in CLASSIFIED_STATES)
 
 #: Copies awaiting removal, keyed by file (relative to ``src``) and rule.
@@ -195,12 +209,21 @@ _PENDING: Final[dict[tuple[str, str], str]] = {}
 
 
 @dataclass(frozen=True)
+class CountContract:
+    """The fields of a contract an object literal may be typed by, and those of them it types as counts."""
+
+    fields: frozenset[str]
+    counts: frozenset[str]
+
+
+@dataclass(frozen=True)
 class Facts:
     """What the registry and the invoice contracts serve, which the window must not hold."""
 
     vocabularies: dict[str, frozenset[str]]
     rates: frozenset[Decimal]
     figure_keys: frozenset[str]
+    count_contracts: tuple[CountContract, ...]
     modelos: frozenset[str]
     years: frozenset[int]
     rate_words: frozenset[str]
@@ -220,6 +243,17 @@ def _identity_tokens() -> frozenset[str]:
     """The identity fields, and the words a column of one is commonly named by (``date``, ``account``)."""
     return frozenset(TRANSACTION_IDENTITY_FIELDS) | frozenset(
         word for field in TRANSACTION_IDENTITY_FIELDS for word in _words(field) - {"own", "value", "booked"}
+    )
+
+
+def window_count_contracts() -> tuple[CountContract, ...]:
+    """The contracts the window reads with their integer (count) fields, read from the models themselves."""
+    return tuple(
+        CountContract(
+            frozenset(model.model_fields),
+            frozenset(name for name, info in model.model_fields.items() if info.annotation is int),
+        )
+        for model in _WINDOW_COUNT_CONTRACTS
     )
 
 
@@ -258,6 +292,7 @@ def read_facts() -> Facts:
         {name: frozenset(tokens) for name, tokens in vocabularies.items()},
         frozenset(rates),
         invoice_figure_keys(),
+        window_count_contracts(),
         modelos,
         frozenset(years),
         frozenset(
@@ -876,9 +911,203 @@ def _member_assignment(tokens: list[Token], index: int) -> int | None:
     return None
 
 
+_DECIMAL_TEXT: Final = re.compile(r"-?\d+\.\d+")
+
+
+def _carries_decimal(span: list[Token]) -> bool:
+    """Whether the tokens carry a decimal amount: a fractional or exact (bigint) number, or decimal text.
+
+    A count is a whole number, so even a literal typed by a count contract fires when its value is one of these.
+    """
+    for token in span:
+        if token.kind == "num" and ("." in token.text or token.text.endswith("n")):
+            return True
+        if token.kind == "str" and _DECIMAL_TEXT.fullmatch(token.text):
+            return True
+        if token.kind == "tmpl" and any(
+            _carries_decimal(lex(expression)) for expression in _template_expressions(token.text)
+        ):
+            return True
+        if token.kind == "id" and (token.text in _METHOD or _HELPER.match(token.text)):
+            return True
+    return False
+
+
+def _object_members(tokens: list[Token]) -> dict[int, dict[str, int]]:
+    """The direct keys of every ``{`` (object or type literal), each with the index of its name token.
+
+    A key is a name or string after ``{``, ``,`` or ``;`` and before ``:``, ``?:`` or, as a shorthand,
+    before ``,`` or ``}``. A spread adds none.
+    """
+    members: dict[int, dict[str, int]] = {}
+    for index, token in enumerate(tokens):
+        parent = token.parent
+        if parent < 0 or tokens[parent].text != "{" or token.kind not in {"id", "str"} or index + 1 >= len(tokens):
+            continue
+        if tokens[index - 1].text not in {"{", ",", ";"}:
+            continue
+        after = tokens[index + 1].text
+        if after in {":", ",", "}"} or (after == "?" and index + 2 < len(tokens) and tokens[index + 2].text == ":"):
+            members.setdefault(parent, {})[token.text] = index
+    return members
+
+
+def _typed_number(tokens: list[Token], at: int) -> bool:
+    """Whether the member named at ``at`` is typed as a plain ``number``."""
+    colon = at + 1 if tokens[at + 1].text == ":" else at + 2
+    typed = tokens[colon + 1] if colon + 1 < len(tokens) else None
+    closing = tokens[colon + 2] if colon + 2 < len(tokens) else None
+    return (
+        tokens[colon].text == ":"
+        and typed is not None
+        and typed.kind == "id"
+        and typed.text == "number"
+        and closing is not None
+        and closing.text in {";", ",", "}"}
+    )
+
+
+def declared_count_contracts(
+    tokens: list[Token], members: dict[int, dict[str, int]], facts: Facts
+) -> dict[int, CountContract]:
+    """The file's own type literals that type one of the window's count fields as a plain ``number``.
+
+    Keyed by the type literal's opening brace. Only a field the window reads as a count (an integer field of
+    a count contract it reads, such as a ledger page's ``total``) can be a count, and only in a type that
+    declares no other tax figure: a ``number`` beside a ``subtotal`` is money typed by hand, not a count.
+    """
+    names = frozenset().union(*(contract.counts for contract in facts.count_contracts))
+    contracts: dict[int, CountContract] = {}
+    for opener, keys in members.items():
+        if keys.keys() & (facts.figure_keys - names):
+            continue
+        counts = frozenset(name for name, at in keys.items() if name in names and _typed_number(tokens, at))
+        if counts:
+            contracts[opener] = CountContract(frozenset(keys), counts)
+    return contracts
+
+
+def _named_types(tokens: list[Token]) -> dict[str, int]:
+    """The opening brace of every ``type Name = {`` and ``interface Name {`` body, by name."""
+    named: dict[str, int] = {}
+    for index, token in enumerate(tokens):
+        if token.text != "{" or token.kind != "op" or index < 2:
+            continue
+        name, before = tokens[index - 1], tokens[index - 2]
+        if name.kind == "id" and before.text == "interface":
+            named[name.text] = index
+        elif before.kind == "id" and tokens[index - 1].text == "=" and index >= 3 and tokens[index - 3].text == "type":
+            named[before.text] = index
+    return named
+
+
+def _state_setters(tokens: list[Token]) -> dict[str, str]:
+    """Each ``const [value, setValue] = useState<Name>(...)`` setter, with the type name its state is declared by."""
+    setters: dict[str, str] = {}
+    for index in range(5, len(tokens) - 3):
+        if not (
+            tokens[index].text == "useState"
+            and tokens[index + 1].text == "<"
+            and tokens[index + 2].kind == "id"
+            and tokens[index + 3].text == ">"
+            and tokens[index - 1].text == "="
+            and tokens[index - 2].text == "]"
+            and tokens[index - 3].kind == "id"
+            and tokens[index - 4].text == ","
+        ):
+            continue
+        setters[tokens[index - 3].text] = tokens[index + 2].text
+    return setters
+
+
+def _declared_return(tokens: list[Token], body: int, named: Mapping[str, int]) -> int | None:
+    """The type literal a function body at ``body`` declares its return value by: ``): Name {`` or ``): {...} {``."""
+    at = body - 1 if tokens[body - 1].text != "=>" else body - 2
+    if at < 2:
+        return None
+    typed = tokens[at]
+    if typed.kind == "id" and tokens[at - 1].text == ":" and tokens[at - 2].text == ")":
+        return named.get(typed.text)
+    if typed.text == "}" and typed.kind == "op":
+        opener = next(
+            (j for j in range(at - 1, -1, -1) if tokens[j].text == "{" and _closer(tokens, j) == at),
+            None,
+        )
+        if opener is not None and opener >= 2 and tokens[opener - 1].text == ":" and tokens[opener - 2].text == ")":
+            return opener
+    return None
+
+
+def _function_boundary(tokens: list[Token], body: int) -> bool:
+    """Whether the ``{`` at ``body`` opens a function's body (rather than a block of a statement)."""
+    before = tokens[body - 1] if body > 0 else None
+    if before is None:
+        return False
+    if before.text == "=>":
+        return True
+    if before.text != ")":
+        return False
+    paren = next(
+        (j for j in range(body - 2, -1, -1) if tokens[j].text == "(" and tokens[j].parent == before.parent),
+        None,
+    )
+    return paren is None or paren == 0 or tokens[paren - 1].text not in {"if", "for", "while", "switch", "catch"}
+
+
+def _receiving_type(
+    tokens: list[Token], opener: int, named: Mapping[str, int], setters: Mapping[str, str]
+) -> int | None:
+    """The declared type literal that receives the object literal at ``opener``, where its declaration says so.
+
+    The literal initialises a local annotated with a named type (``const v: Name = {``), is handed to the setter
+    of a state declared by one (``useState<Name>``), or is returned by a function whose return type is declared.
+    """
+    if opener < 1:
+        return None
+    before = tokens[opener - 1]
+    if before.text == "=" and opener >= 3 and tokens[opener - 3].text == ":" and tokens[opener - 2].kind == "id":
+        return named.get(tokens[opener - 2].text)
+    if before.text == "(" and opener >= 2 and tokens[opener - 2].text in setters:
+        return named.get(setters[tokens[opener - 2].text])
+    if before.text != "return":
+        return None
+    parent = before.parent
+    while parent >= 0:
+        if tokens[parent].text == "{":
+            declared = _declared_return(tokens, parent, named)
+            if declared is not None:
+                return declared
+            if _function_boundary(tokens, parent):
+                return None
+        parent = tokens[parent].parent
+    return None
+
+
+def _typed_as_count(name: str, keys: Mapping[str, int] | None, contracts: tuple[CountContract, ...]) -> bool:
+    """Whether an object literal with ``keys`` is typed by a contract the window reads that types ``name`` as a count.
+
+    The literal must name another field of that contract beside ``name`` and no key outside it.
+    """
+    if keys is None or len(keys) < 2:
+        return False
+    return any(name in contract.counts and keys.keys() <= contract.fields for contract in contracts)
+
+
+def _declared_as_count(name: str, keys: Mapping[str, int] | None, contract: CountContract | None) -> bool:
+    """Whether the type literal that receives an object literal with ``keys`` types ``name`` as a count."""
+    return contract is not None and keys is not None and name in contract.counts and keys.keys() <= contract.fields
+
+
 def figure_hits(tokens: list[Token], facts: Facts) -> list[Hit]:
     """A request literal, or an assignment to a wire member, that sets a figure from a computation."""
     computed = computed_names(tokens)
+    members = _object_members(tokens)
+    declared_counts = declared_count_contracts(tokens, members, facts)
+    named = _named_types(tokens)
+    setters = _state_setters(tokens)
+    declared: dict[str, list[list[Token]]] = {}
+    for name, span in _declared_spans(tokens):
+        declared.setdefault(name, []).append(span)
     hits: list[Hit] = []
     for index, token in enumerate(tokens):
         if token.text not in facts.figure_keys or token.kind not in {"id", "str"}:
@@ -891,6 +1120,11 @@ def figure_hits(tokens: list[Token], facts: Facts) -> list[Hit]:
             continue
         if token.parent < 0 or tokens[token.parent].text != "{":
             continue
+        keys = members.get(token.parent)
+        receiving = _receiving_type(tokens, token.parent, named, setters)
+        counted = _typed_as_count(token.text, keys, facts.count_contracts) or _declared_as_count(
+            token.text, keys, declared_counts.get(receiving) if receiving is not None else None
+        )
         after = tokens[index + 1] if index + 1 < len(tokens) else None
         before = tokens[index - 1]
         if after is not None and after.text == ":":
@@ -912,7 +1146,11 @@ def figure_hits(tokens: list[Token], facts: Facts) -> list[Hit]:
                 continue  # a member of a type, not a request literal
             if any(t.text in {"=>", "function"} for t in value):
                 continue  # a renderer or accessor, not a figure
-            if value and (_computes(value, computed) or (len(value) == 1 and value[0].kind == "num")):
+            if (
+                value
+                and (_computes(value, computed) or (len(value) == 1 and value[0].kind == "num"))
+                and (not counted or _carries_decimal(value))
+            ):
                 hits.append(Hit("figures", token.line, f"{token.text} is computed"))
         elif (
             token.kind == "id"
@@ -920,6 +1158,7 @@ def figure_hits(tokens: list[Token], facts: Facts) -> list[Hit]:
             and after is not None
             and after.text in {",", "}"}
             and token.text in computed
+            and (not counted or any(_carries_decimal(span) for span in declared.get(token.text, ())))
         ):
             hits.append(Hit("figures", token.line, f"{token.text} is computed"))
     return hits
@@ -1336,6 +1575,101 @@ def test_the_figure_keys_come_from_the_invoice_contracts(facts: Facts) -> None:
         facts.figure_keys
     )
     assert not {"description", "invoice_number", "counterparty_name"} & facts.figure_keys
+
+
+def test_the_count_contracts_are_read_from_the_models_the_window_reads(facts: Facts) -> None:
+    (page,) = window_count_contracts()
+    assert page.fields == frozenset(LedgerListProjection.model_fields)
+    assert "total" in page.counts
+    assert "total" in facts.figure_keys
+    assert facts.count_contracts == window_count_contracts()
+
+
+#: The window's three counts named ``total``, as the ledger window, the import dialog and the classify jobs write them.
+_REAL_COUNT_SITES: Final = (
+    "export type HeldWindow = {\n  rows: LedgerTransactionReviewProjection[];\n  total: number;\n};\n"
+    "export const EMPTY_HELD_WINDOW: HeldWindow = { rows: [], total: 0 };\n",
+    "type Progress = {\n  kind: 'reading' | 'applying';\n  done: number;\n  total: number;\n} | null;\n"
+    "function ImportDialog() {\n"
+    "  const [progress, setProgress] = useState<Progress>(null);\n"
+    "  setProgress({ kind: 'applying', done: 0, total: 1 });\n"
+    "}\n",
+    "export function jobProgress(job: Job): {\n  done: number;\n  total: number;\n} {\n"
+    "  const counts = job.counts;\n"
+    "  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);\n"
+    "  return {\n    done: total - counts.pending - counts.running,\n    total,\n  };\n}\n",
+)
+
+
+@pytest.mark.parametrize("source", _REAL_COUNT_SITES)
+def test_a_count_typed_by_a_count_contract_passes(source: str, facts: Facts) -> None:
+    assert "figures" not in _fired(source, facts)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "const r = { total: base * rate };\n",
+        "const r = { total: base + cuota };\n",
+        "await updateInvoice({ total: base * rate });\n",
+        "const total = lines.reduce((s, l) => s + l.amount, 0);\nsend({ total });\n",
+        "function f(o: P) {\n  o.total = a + b;\n  return o;\n}\n",
+        "const r = { subtotal: line.subtotal, total: base + cuota };\n",
+        "setProgress({ kind: 'applying', done: 0, total: base + cuota });\n",
+        "type Wire = { note: string; total: PublicDecimal };\nsend({ note: '', total: base * rate });\n",
+        "type Progress = { done: number; total: number };\nset({ done: 0, total: base * 1.21 });\n",
+        "interface Draft { invoice_id: string; total: number }\n"
+        "updateInvoice({ invoice_id: id, total: base + cuota });\n",
+        "type Progress = { done: number; total: number };\nsend({ done: x, total: base * rate });\n",
+        "type Draft = { subtotal: number; total: number };\n"
+        "const d: Draft = { subtotal: base, total: base + cuota };\n",
+        "type Progress = { done: number; total: number };\n"
+        "function f(): Progress {\n  const g = (): { note: string } => {\n    return { done: 0, total: a + b };\n  };\n"
+        "  return g();\n}\n",
+    ],
+)
+def test_a_computed_total_no_count_contract_types_fails(source: str, facts: Facts) -> None:
+    assert "figures" in _fired(source, facts)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "type Draft = { iva_amount: number; subtotal: number };\n"
+        "send({ iva_amount: base * rate, subtotal: base * qty });\n",
+        "type Line = { quantity: number; taxable_base: number };\n"
+        "const l: Line = { quantity: q, taxable_base: q * unit };\n",
+        "type Line = { done: number; subtotal: number };\nconst l: Line = { done: 0, subtotal: q * unit };\n",
+        "interface Line { done: number; iva_amount: number }\n"
+        "function f(): Line {\n  return { done: 0, iva_amount: base * rate };\n}\n",
+        "type Draft = { note: string; total: number };\nconst d: Draft = { note: '', taxable_base: base * rate };\n",
+        "type Draft = { note: string; total: number };\nconst [d, setD] = useState<Draft>(null);\n"
+        "setD({ note: '', total: base + cuota, iva_amount: base * rate });\n",
+    ],
+)
+def test_a_figure_a_local_number_type_declares_is_still_a_figure(source: str, facts: Facts) -> None:
+    """Only the window's count fields can be counts: a local ``number`` never exempts a tax figure."""
+    assert "figures" in _fired(source, facts)
+
+
+@pytest.mark.parametrize("key", ["subtotal", "iva_amount", "taxable_base", "total"])
+def test_each_tax_figure_computed_outside_a_count_contract_fails(key: str, facts: Facts) -> None:
+    sources = (
+        f"type Draft = {{ note: string; {key}: number }};\nsend({{ note: '', {key}: base * rate }});\n",
+        f"type Draft = {{ note: string; {key}: number }};\nsend({{ note: '', {key}: base + cuota }});\n",
+        f"interface Draft {{ note: string; {key}: number }}\nupdateInvoice({{ note: '', {key}: base + cuota }});\n",
+    )
+    assert key in facts.figure_keys
+    assert [source for source in sources if "figures" not in _fired(source, facts)] == []
+
+
+def test_a_money_field_named_like_a_count_fails_when_it_carries_a_decimal(facts: Facts) -> None:
+    assert "figures" in _fired("const r = { total: a * 1.21 };\n", facts)
+    assert "figures" in _fired("const r = { total: base * rate / 100n };\n", facts)
+    assert "figures" in _fired("const r = { total: `${a + 0.5}` };\n", facts)
+    assert "figures" in _fired("const r = { total: a.times(b) };\n", facts)
+    assert "figures" in _fired("const total = a * 0.21;\nconst r = { total, note: '' };\n", facts)
+    assert "figures" in _fired("function f(o: Wire) {\n  o.total = a * 1.21;\n  return o;\n}\n", facts)
 
 
 # -- rates -------------------------------------------------------------------

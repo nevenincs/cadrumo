@@ -3,7 +3,7 @@
     {"argv":["aeat","config","profile","edit","docs-sequence-sandbox","--quiet","--accept-defaults","--activity-start-date","2026-01-01","--irpf-estimation-regime","directa_simplificada","--irpf-activity-income-imputation-criterion","cobros_y_pagos","--irpf-activity-income-imputation-year","2026","--no-irpf-codigo-comercio-accounting"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","app","ledger","add","--date","2026-02-10","--amount","1210","--direction","INCOMING","--description","venta","--classification","BUSINESS","--taxable-base","1000","--iva-rate","0.21","--iva-amount","210","--idempotency-key","irpf-q1-venta"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","ledger","evidence","add","fixtures/factura-material-oficina.pdf","--supplier","Papeleria Central SL","--invoice-number","C-2026-0087","--invoice-date","2026-02-11","--taxable-base","500","--iva-rate","21","--iva-amount","105","--idempotency-key","irpf-q1-factura"],"captures":[{"json_path":"result.evidence_id","name":"first_quarter_evidence_id","value":"30466dcba3b4298e"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","app","ledger","add","--date","2026-02-11","--amount","605","--direction","OUTGOING","--description","compra","--classification","BUSINESS","--category-id","material_oficina","--taxable-base","500","--iva-rate","0.21","--iva-amount","105","--purchase-invoice-evidence-id","30466dcba3b4298e","--idempotency-key","irpf-q1-compra"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","app","ledger","add","--date","2026-02-11","--amount","605","--direction","OUTGOING","--description","compra","--classification","BUSINESS","--category-id","material_oficina","--taxable-base","500","--iva-rate","0.21","--iva-amount","105","--deduction-kind","domestic_current","--purchase-invoice-evidence-id","30466dcba3b4298e","--idempotency-key","irpf-q1-compra"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","app","modelo","work","create","--modelo","130","--year","2026","--period","1T"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","app","modelo","work","calculate","--modelo","130","--year","2026","--period","1T","--binding","modelo-130-resultados-negativos-anteriores=0","--binding","modelo-130-pagos-fraccionados-anteriores=0","--binding","irpf.previous_year_economic_activity_net_income=0"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","app","modelo","work","verify","--modelo","130","--year","2026","--period","1T"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
@@ -85,7 +85,7 @@
     },
     {"argv":["aeat","app","ledger","add","--date","2026-04-15","--amount","2420","--direction","INCOMING","--description","proyecto abril","--classification","BUSINESS","--taxable-base","2000","--iva-rate","0.21","--iva-amount","420"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\t41922f71722d942a709837a264846035827bf65e470ef805e4978f5bfdd71beb\nDate\t2026-04-15\nAmount\t2420\nDescription\tproyecto abril\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
     {"argv":["aeat","app","ledger","add","--date","2026-05-20","--amount","1210","--direction","INCOMING","--description","proyecto mayo","--classification","BUSINESS","--taxable-base","1000","--iva-rate","0.21","--iva-amount","210"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\t4432506b527db6047d42beb91b7d07a64752d99f54605ca04a3755cef582bb68\nDate\t2026-05-20\nAmount\t1210\nDescription\tproyecto mayo\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
-    {"argv":["aeat","app","ledger","add","--date","2026-06-05","--amount","302.50","--direction","OUTGOING","--description","material","--classification","BUSINESS","--category-id","material_oficina","--taxable-base","250","--iva-rate","0.21","--iva-amount","52.50","--purchase-invoice-evidence-id","7e909961e9271168"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\tcd07fbbf0aaafdeaf1823498c3ff3f732decf694c57b05ca9f5d78a30547868e\nDate\t2026-06-05\nAmount\t302.5\nDescription\tmaterial\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
+    {"argv":["aeat","app","ledger","add","--date","2026-06-05","--amount","302.50","--direction","OUTGOING","--description","material","--classification","BUSINESS","--category-id","material_oficina","--taxable-base","250","--iva-rate","0.21","--iva-amount","52.50","--deduction-kind","domestic_current","--purchase-invoice-evidence-id","7e909961e9271168"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"command","stderr_text":null,"text":"ID\t6dc76954e9c8508b492dd65a4f8c58201885c7efe9f362c8da6edc5bd1d3db71\nDate\t2026-06-05\nAmount\t302.5\nDescription\tmaterial\nReview status\treviewed\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"},
     {
       "argv": [
         "aeat",
@@ -150,7 +150,7 @@
             "modelo-130-retenciones-agrarias": "0",
             "modelo-130-volumen-ingresos-agrario": "0"
           },
-          "calculation_revision_id": "3cdc077ed83eebd0ec378964bff809fe76cc7c582916e0b0adb449da6c84734b",
+          "calculation_revision_id": "912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1",
           "casilla_values": {
             "01": "4000",
             "02": "912.50",
@@ -211,7 +211,7 @@
             {"absent_by_design":false,"casilla_id":"10","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"11","formula_id":"modelo-130-resultado-apartado-ii","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["09","10"],"operand_refs":["09","10"],"operand_values":["0.00","0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-130-suma-parciales","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"max","operand_casilla_refs":["07","11"],"operand_refs":["07","11"],"operand_values":["522.50","0.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"522.50"},
-            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"if_then_else","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
+            {"absent_by_design":false,"casilla_id":"13","formula_id":"modelo-130-minoracion-rendimientos-netos","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"unless_unresolved","operand_casilla_refs":[],"operand_refs":["irpf.previous_year_economic_activity_net_income"],"operand_values":["0"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"100.00"},
             {"absent_by_design":false,"casilla_id":"14","formula_id":"modelo-130-neto-tras-minoracion","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"subtract","operand_casilla_refs":["12","13"],"operand_refs":["12","13"],"operand_values":["522.50","100.00"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"422.50"},
             {"absent_by_design":false,"casilla_id":"15","formula_id":"modelo-130-resultados-negativos-anteriores-cap","legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":"min","operand_casilla_refs":["14"],"operand_refs":["modelo-130-resultados-negativos-anteriores","14"],"operand_values":["5.00","422.50"],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"5.00"},
             {"absent_by_design":false,"casilla_id":"16","formula_id":null,"legal_refs":["rd-439-2007:art-110","orden-eha-672-2007:art-1","ley-35-2006:art-99","rd-439-2007:art-95"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-130-2019-v12","aeat-modelo-130-instructions"],"value":"0"},
@@ -232,6 +232,12 @@
           },
           "relation_overrides": {},
           "result_summary": [
+            {
+              "casilla_id": "19",
+              "label": "Final result",
+              "role": "result_ingresar",
+              "value": "417.50"
+            },
             {
               "casilla_id": "02",
               "label": "Expenses",
@@ -291,16 +297,10 @@
               "label": "Difference",
               "role": "key_figure",
               "value": "417.50"
-            },
-            {
-              "casilla_id": "19",
-              "label": "Final result",
-              "role": "key_figure",
-              "value": "417.50"
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision 3cdc077ed83eebd0ec378964bff809fe76cc7c582916e0b0adb449da6c84734b (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_renta_income_aggregation",
@@ -344,7 +344,7 @@
               "parent_source_ref": null,
               "resolved_binding_source": "ledger_renta_gastos_pago_fraccionado_aggregation",
               "resolver_id": "ledger_renta_gastos_pago_fraccionado_aggregation",
-              "source_ref": "transaction:cd07fbbf0aaafdeaf1823498c3ff3f732decf694c57b05ca9f5d78a30547868e"
+              "source_ref": "transaction:6dc76954e9c8508b492dd65a4f8c58201885c7efe9f362c8da6edc5bd1d3db71"
             },
             {
               "contributor_binding_source": "ledger_renta_gastos_pago_fraccionado_aggregation",
@@ -466,7 +466,7 @@
               "source_period": "1T",
               "source_refs": "aeat-modelo-130-instructions"
             },
-            "message": "The figures from modelo 130 for 2026, period 1T, come from a declaration recorded only on this computer, not one confirmed by AEAT.",
+            "message": "The figures from modelo 130 for 2026, period 1st quarter, come from a declaration recorded only on this computer, not one confirmed by AEAT.",
             "severity": "warning"
           },
           {
@@ -483,7 +483,7 @@
               "source_period": "0A",
               "source_refs": "aeat-dr-130-2019-v12, aeat-modelo-130-instructions"
             },
-            "message": "Modelo 100 for 2025, period 0A, is not used here, because you said your activity started on 2026-01-01.",
+            "message": "Modelo 100 for 2025, period annual, is not used here, because you said your activity started on Jan 1, 2026.",
             "severity": "warning"
           },
           {
@@ -540,7 +540,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "3cdc077ed83eebd0ec378964bff809fe76cc7c582916e0b0adb449da6c84734b",
+          "calculation_revision_id": "912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1",
           "completeness_status": "complete",
           "findings": [
             {
@@ -556,7 +556,7 @@
                 "rd-439-2007:art-110",
                 "rd-439-2007:art-95"
               ],
-              "message": "The figures from modelo 130 for 2026, period 1T, come from a declaration recorded only on this computer, not one confirmed by AEAT.",
+              "message": "The figures from modelo 130 for 2026, period 1st quarter, come from a declaration recorded only on this computer, not one confirmed by AEAT.",
               "severity": "warning",
               "source_refs": [
                 "aeat-modelo-130-instructions"
@@ -570,7 +570,7 @@
               "legal_refs": [
                 "rd-1065-2007:art-9"
               ],
-              "message": "Modelo 100 for 2025, period 0A, is not used here, because you said your activity started on 2026-01-01.",
+              "message": "Modelo 100 for 2025, period annual, is not used here, because you said your activity started on Jan 1, 2026.",
               "severity": "warning",
               "source_refs": [
                 "aeat-dr-130-2019-v12",
@@ -637,7 +637,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "acb24e11f9f8884211825b5367e9f9da63ce807b84e918b545c2d74bf6b07d20",
+          "verification_report_id": "fb31d0a4341e8c7e4bbce87db6f482d4504f2eca13c8583dcd1612d7cc378387",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -704,10 +704,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "2eb1d6ab28e195ee62060fd04ee69c495a18fbce47c2a0edc2624eda81971cde",
+          "bucket_event_id": "e74b3940b3e0e54dfafc5b85afe97ce175f82e192c3587307ee5a763aae06910",
           "bucket_id": "<bucket-id>",
           "byte_size": 946,
-          "calculation_revision_id": "3cdc077ed83eebd0ec378964bff809fe76cc7c582916e0b0adb449da6c84734b",
+          "calculation_revision_id": "912ef6e2c6a49de3f35f9a10624a45eac8ce20beebea34a77ced0b2bdf3859f1",
           "file_sha256": "fcc26fa6390a41b0460b8ed64d125df2966eda0088f6ed1d0aaec992e95886e7",
           "filing_year": 2026,
           "format": "fichero-boe",

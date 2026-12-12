@@ -13,6 +13,8 @@ from uuid import UUID
 
 from cadrumo.application.operations.person_acts import operation_is_persons_act
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
+from cadrumo.application.operations.request_schema_wording import request_description_key
+from cadrumo.core.i18n.render import lookup_translation
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS
@@ -65,8 +67,9 @@ def search_operations(
     surface: McpSurface,
     *,
     admission: McpAdmission,
+    language: str,
 ) -> dict[str, Any]:
-    """Return one page of the operations this exact session may describe on its surface.
+    """Return one page of the operations this exact session may describe on its surface, worded in ``language``.
 
     Without a query the page follows definition ID order and only the page's own
     contracts are read. With a query every contract in scope is needed to rank,
@@ -76,8 +79,8 @@ def search_operations(
     """
     status = require_exact_admitted_status(client, profile_id=profile_id, admission=admission)
     family = args.get("family", "").strip()
-    # An act known to be the person's by its id is not even asked about; one known only by its
-    # contract's secret is refused at its description and left out there.
+    # Every act declared the person's is known by its id and not even asked about; one this
+    # installation does not know is refused at its description and left out there.
     granted = sorted(
         item
         for item in status.effective_scope.operations
@@ -90,9 +93,9 @@ def search_operations(
         query = args["query"].strip()
         if query in scope or args.get("mode") == "names":
             ranked = (query,) if query in scope else rank_operation_names(query, scope)
-            return _named_page(client, contracts, ranked, cursor, limit, deadline)
-        return _ranked_page(client, contracts, scope, args["query"], cursor, limit, deadline)
-    return _listed_page(client, contracts, scope, cursor, limit, deadline)
+            return _named_page(client, contracts, ranked, cursor, limit, deadline, language)
+        return _ranked_page(client, contracts, scope, args["query"], cursor, limit, deadline, language)
+    return _listed_page(client, contracts, scope, cursor, limit, deadline, language)
 
 
 def _in_family(definition_id: str, family: str) -> bool:
@@ -106,6 +109,7 @@ def _named_page(
     cursor: str | None,
     limit: int,
     deadline: float,
+    language: str,
 ) -> dict[str, Any]:
     """Read only this page's contracts; descriptions remain runtime-authorized."""
     offset = _offset(cursor)
@@ -119,7 +123,7 @@ def _named_page(
         examined += 1
         if description is not None:
             rows.append(description)
-    page = {**_found(rows, unavailable), "search_mode": "names"}
+    page = {**_found(rows, unavailable, language), "search_mode": "names"}
     if examined < len(ranked):
         page["next_cursor"] = str(examined)
     return page
@@ -139,6 +143,7 @@ def _listed_page(
     cursor: str | None,
     limit: int,
     deadline: float,
+    language: str,
 ) -> dict[str, Any]:
     pending = _listing_candidates(scope, cursor)
     rows: list[OperationPublicDefinitionDescriptionV1] = []
@@ -152,7 +157,7 @@ def _listed_page(
         examined += 1
         if description is not None:
             rows.append(description)
-    page = _found(rows, unavailable)
+    page = _found(rows, unavailable, language)
     if examined < len(pending):
         page["next_cursor"] = pending[examined - 1]
     return page
@@ -166,22 +171,59 @@ def _ranked_page(
     cursor: str | None,
     limit: int,
     deadline: float,
+    language: str,
 ) -> dict[str, Any]:
     offset = _offset(cursor)
     permitted: list[OperationPublicDefinitionDescriptionV1] = []
     unavailable: list[dict[str, str]] = []
+    withheld = _read_missing(client, contracts, scope)
     for definition_id in scope:
         # Contracts already read stay cached, so a retry resumes where this stopped.
         if time.monotonic() >= deadline:
             raise RefusalError(RefusalCode.TIMEOUT)
+        code = withheld.get(definition_id)
+        if code is not None:
+            if _offered_but_unavailable(code):
+                unavailable.append({"definition_id": definition_id, "code": code})
+            continue
         description = _described(client, contracts, definition_id, unavailable)
         if description is not None:
             permitted.append(description)
-    ranked = rank_operations(query, permitted)
-    page = _found(ranked[offset : offset + limit], unavailable)
+    ranked = rank_operations(query, permitted, language=language)
+    page = _found(ranked[offset : offset + limit], unavailable, language)
     if offset + limit < len(ranked):
         page["next_cursor"] = str(offset + limit)
     return page
+
+
+def _read_missing(client: FrontendClient, contracts: OperationContractCache, scope: list[str]) -> dict[str, str]:
+    """Read, in one exchange, every contract of the scope not yet remembered.
+
+    The runtime describes those this session may see and withholds the rest
+    with the reason one read of it would give; the descriptions are remembered
+    as single reads are. One the process already holds is named by its digest
+    and, when the runtime answers it unchanged for this session, is served
+    without being sent again. Return the withheld reasons by definition.
+    """
+    missing = tuple(definition_id for definition_id in scope if contracts.remembered(client, definition_id) is None)
+    if not missing:
+        return {}
+    held = contracts.held(client, missing)
+    answered = client.describe_each(missing, deadline=time.monotonic() + _CONTRACT_READ_SECONDS, held=held)
+    for description in answered.descriptions:
+        contracts.remember(client, description)
+    contracts.confirm(client, held, answered.unchanged)
+    return {item.definition_id: item.code.value for item in answered.withheld}
+
+
+def _offered_but_unavailable(code: str) -> bool:
+    """Whether a withheld definition is listed as unavailable rather than simply not offered."""
+    if code in _NOT_OFFERED:
+        return False
+    if code in _UNAVAILABLE_OPERATION:
+        return True
+    # A reason that concerns more than one definition refuses the read itself, never one definition.
+    raise RefusalError(RefusalCode.INVALID_FRAME)
 
 
 def _offset(cursor: str | None) -> int:
@@ -210,7 +252,7 @@ def _described(
         raise
 
 
-def operation_summary(description: OperationPublicDefinitionDescriptionV1) -> dict[str, Any]:
+def operation_summary(description: OperationPublicDefinitionDescriptionV1, *, language: str) -> dict[str, Any]:
     """Summarize one operation as a search row: what it is, and the facts that tell it from its neighbours.
 
     A row is small so that a page of them is cheap to read. The members that
@@ -219,7 +261,9 @@ def operation_summary(description: OperationPublicDefinitionDescriptionV1) -> di
     """
     contract = description.contract
     row: dict[str, Any] = {"definition_id": contract.definition_id}
-    purpose = _first_paragraph(description.request_json_schema.get("description"))
+    purpose = _first_paragraph(
+        lookup_translation(request_description_key(contract.definition_id, "summary"), locale=language)
+    )
     if purpose:
         row["description"] = purpose
     row["subject_kind"] = contract.subject_reference.kind.value
@@ -237,11 +281,11 @@ def _first_paragraph(text: object) -> str:
 
 
 def _found(
-    descriptions: Sequence[OperationPublicDefinitionDescriptionV1], unavailable: list[dict[str, str]]
+    descriptions: Sequence[OperationPublicDefinitionDescriptionV1], unavailable: list[dict[str, str]], language: str
 ) -> dict[str, Any]:
     page: dict[str, Any] = {
         "outcome": "found",
-        "operations": [operation_summary(description) for description in descriptions],
+        "operations": [operation_summary(description, language=language) for description in descriptions],
     }
     if unavailable:
         page["unavailable"] = unavailable

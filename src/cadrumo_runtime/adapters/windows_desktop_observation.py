@@ -49,7 +49,6 @@ class WindowsDesktopObservation:
 
     session_id: int
     state: int
-    flags: int
     logon_time: int
     os_owner_id: str
 
@@ -110,7 +109,7 @@ def windows_desktop_observation(session_id: int) -> WindowsDesktopObservation:
             raise error
         data = _validated_desktop_information(buffer, count, session_id)
         return WindowsDesktopObservation(
-            int(data.session_id), int(data.state), int(data.flags), int(data.logon_time), _desktop_owner(data)
+            int(data.session_id), int(data.state), int(data.logon_time), _desktop_owner(data)
         )
     finally:
         if buffer.value is not None and buffer.value:
@@ -127,6 +126,6 @@ def _validated_desktop_information(
         raise RefusalError(RefusalCode.UNAVAILABLE)
     information = WindowsSessionInformation.from_buffer_copy(ctypes.string_at(buffer, count.value))
     data = cast(WindowsSessionLevel, information.data)
-    if information.level != 1 or data.session_id != session_id or data.logon_time <= 0 or data.flags not in (0, 1):
+    if information.level != 1 or data.session_id != session_id or data.logon_time <= 0:
         raise RefusalError(RefusalCode.UNAVAILABLE)
     return data

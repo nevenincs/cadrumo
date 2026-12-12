@@ -40,6 +40,7 @@ from .app_ledger_command_spec_support import (
     optional_text_option,
     required_text_argument,
 )
+from .page_options import PAGE_OPTIONS
 
 _LOW_CONFIDENCE_DEFAULT = "0.5"
 
@@ -211,38 +212,7 @@ LEDGER_MANAGEMENT_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             ),
             OPTIONAL_PERIOD_OPTION,
             OPTIONAL_YEAR_OPTION,
-            OptionSpec(
-                name="limit",
-                declarations=("--limit",),
-                value=ValueContract(DeferredTarget("builtins", "int")),
-                default=ParameterDefault.value(None),
-                help_key=TranslationKey("cli.ledger.list.limit_help"),
-                metavar=None,
-                is_flag=False,
-                flag_value=None,
-                multiple=False,
-                count=False,
-                eager=False,
-                constraint=ParameterConstraint(minimum=1),
-                show_default=True,
-                hidden=False,
-            ),
-            OptionSpec(
-                name="offset",
-                declarations=("--offset",),
-                value=ValueContract(DeferredTarget("builtins", "int")),
-                default=ParameterDefault.value(0),
-                help_key=TranslationKey("cli.ledger.list.offset_help"),
-                metavar=None,
-                is_flag=False,
-                flag_value=None,
-                multiple=False,
-                count=False,
-                eager=False,
-                constraint=ParameterConstraint(minimum=0),
-                show_default=True,
-                hidden=False,
-            ),
+            *PAGE_OPTIONS,
             OptionSpec(
                 name="group",
                 declarations=("--group",),

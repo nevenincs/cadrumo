@@ -202,7 +202,12 @@ _DEFAULT_DOOR_CACHE: dict[type, bool] = {}
 
 
 def class_default_door(error_type: type) -> bool:
-    """Whether the class itself carries a door the runtime reads without a site argument."""
+    """Whether the class itself carries a door the runtime reads without a site argument.
+
+    A class that can be built bare is asked for its door. One whose initializer
+    requires its facts carries a door when that initializer always hands its
+    base one it builds itself, never a parameter a caller may leave ``None``.
+    """
     cached = _DEFAULT_DOOR_CACHE.get(error_type)
     if cached is not None:
         return cached
@@ -214,8 +219,60 @@ def class_default_door(error_type: type) -> bool:
         door = nested_terminal_precondition_verdict(instance) is not None
         if not door:
             door = _carries_step(instance)
+    else:
+        door = _initializer_builds_its_door(error_type)
     _DEFAULT_DOOR_CACHE[error_type] = door
     return door
+
+
+def _initializer_builds_its_door(error_type: type) -> bool:
+    """Whether every base call of the class's own initializer passes a door keyword it does not take from a caller."""
+    source = _own_initializer_source(error_type)
+    if source is None:
+        return False
+    tree = ast.parse(source)
+    initializer = tree.body[0]
+    if not isinstance(initializer, ast.FunctionDef):
+        return False
+    arguments = initializer.args
+    parameters = {
+        argument.arg
+        for argument in (
+            *arguments.posonlyargs,
+            *arguments.args,
+            *arguments.kwonlyargs,
+            arguments.vararg,
+            arguments.kwarg,
+        )
+        if argument is not None
+    }
+    base_calls = [
+        node
+        for node in ast.walk(initializer)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "__init__"
+    ]
+    return bool(base_calls) and all(
+        any(keyword.arg in _DOOR_KEYWORDS and _always_built(keyword.value, parameters) for keyword in call.keywords)
+        for call in base_calls
+    )
+
+
+def _always_built(value: ast.expr, parameters: set[str]) -> bool:
+    """Whether a door value is one the initializer builds on every path, never ``None`` or a caller's value.
+
+    A call or a non-``None`` constant is built. A conditional is built when both branches are; an ``or`` when
+    its last operand is, since an earlier operand is taken only when it is truthy. A name, an attribute
+    (``self._door``), an ``and`` or anything else may carry ``None`` and is not.
+    """
+    if isinstance(value, ast.Constant):
+        return value.value is not None
+    if isinstance(value, ast.Call):
+        return not (isinstance(value.func, ast.Name) and value.func.id in parameters)
+    if isinstance(value, ast.IfExp):
+        return _always_built(value.body, parameters) and _always_built(value.orelse, parameters)
+    if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
+        return _always_built(value.values[-1], parameters)
+    return False
 
 
 def _registry_words_win(code: ErrorCode) -> bool:

@@ -425,7 +425,8 @@ def _m303_evidence(
     attestation = ModeloWorkM303AttestationRequest(
         profile_id=world.profile_id,
         work_unit_id=work_unit_id,
-        observed_at=datetime(year, 12, 31, 12, tzinfo=UTC),
+        # Observed on the first day after the year closes, the first day the attestation admits.
+        observed_at=datetime(year + 1, 1, 1, 12, tzinfo=UTC),
         actor=PERSONA_ACTOR,
     )
     attested = run_operation(

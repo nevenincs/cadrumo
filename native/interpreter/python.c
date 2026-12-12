@@ -35,7 +35,12 @@ BRIDGE_EXPORT int BRIDGE_CALL cadrumo_python_main(int argc, BRIDGE_CHAR **argv, 
         strncmp(Py_GetVersion(), CADRUMO_PYTHON_VERSION " ", sizeof(CADRUMO_PYTHON_VERSION)) != 0) {
         fprintf(stderr, "CADRUMO: incompatible bundled CPython; expected %s, headers %s, runtime %s\n",
             CADRUMO_PYTHON_VERSION, PY_VERSION, Py_GetVersion());
-        return 121;
+        /* The package's own interpreter is mismatched, which only a reinstall repairs: the
+         * host's installation refusal, written last, with the bundled interpreter as subject. */
+        fprintf(stderr, "{\"native_refusal\":\"%s\",\"subject\":\"%s\"}\n",
+            CADRUMO_INSTALLATION_REFUSAL_RUNTIME_INCOMPATIBLE, CADRUMO_LAUNCH_IMAGE_PYTHON);
+        fflush(stderr);
+        return CADRUMO_INSTALLATION_UNAVAILABLE_EXIT;
     }
     PyConfig config;
     PyStatus status;

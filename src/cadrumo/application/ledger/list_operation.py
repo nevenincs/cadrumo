@@ -1,12 +1,16 @@
-"""Encrypted ledger selection under the exact profile and canonical filter scope."""
+"""Encrypted ledger selection under the exact profile and canonical filter scope.
+
+Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
+:class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Final
 from uuid import UUID
 
-from pydantic import BaseModel, NonNegativeInt, PositiveInt, model_validator
+from pydantic import BaseModel, NonNegativeInt, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -17,7 +21,7 @@ from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
-from ...domain.transactions.models import Transaction
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (
     MovementWithholding,
@@ -25,10 +29,20 @@ from ..aggregation.received_invoice_withholding import (
     received_invoice_movement_withholding,
 )
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
+from ..operations.capabilities import EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import (
+    PAGE_LIMIT_DEFAULT,
+    PageCursor,
+    PageLimit,
+    PageRequest,
+    PageResult,
+    encode_page_cursor,
+    page_position,
+)
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -42,6 +56,7 @@ from .linked_invoice_classification import linked_invoice_classification
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from .manual_read import ledger_transaction_payload
+from .protocols import InvoiceCitingMovementsReaderProtocol
 from .public_payee_classification import public_payee_classification
 from .read_access import resolve_ledger_read_access
 from .read_ports import LedgerReadPorts, LedgerReadPortsFactory
@@ -139,21 +154,50 @@ def ledger_list_row(
     )
 
 
+def listed_movement_invoices(transactions: Sequence[Transaction], *, ports: LedgerReadPorts) -> InvoiceCatalogue:
+    """Read, by key, the invoices the listed ``transactions`` are linked to from either record.
+
+    A link is one fact stored on both records, and a record written before the
+    two were kept together can hold it alone, so the invoices read are the ones
+    a movement names and the ones that cite a movement. Nothing else of the
+    catalogue is read, whatever it holds.
+    """
+    if not transactions:
+        return InvoiceCatalogue()
+    citing = ports.invoice_repository.invoice_ids_citing_transactions(
+        tuple(transaction.transaction_id for transaction in transactions)
+    )
+    wanted = {transaction.invoice_id for transaction in transactions if transaction.invoice_id is not None}
+    wanted.update(invoice_id for invoice_ids in citing.values() for invoice_id in invoice_ids)
+    return ports.invoice_repository.load_by_ids(sorted(wanted)) if wanted else InvoiceCatalogue()
+
+
 def listed_movement_withholding(
-    transactions: tuple[Transaction, ...], *, bucket_id: str, ports: LedgerReadPorts, invoices: InvoiceCatalogue
+    transactions: Sequence[Transaction], *, bucket_id: str, ports: LedgerReadPorts, invoices: InvoiceCatalogue
 ) -> Mapping[str, tuple[MovementWithholding, ...]]:
     """Read, for the listed ``transactions``, the retención each carries through the declarations' own reading.
 
-    Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+    ``invoices`` is the :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`
+    of the invoices the listed movements are linked to.
 
-    The whole movement catalogue is read only when a listed movement pays a received invoice stating
-    a retención, because an invoice's retención is shared among all its payments
-    and a payment outside the listed window changes each one's share.
+    An invoice's retención is shared among all its payments, and a payment
+    outside the listed window changes each one's share. So the other payments
+    of each such invoice are read as well, by key: the movements the invoice
+    names and the ones that cite it. No other movement is read.
     """
-    if not page_has_received_retencion(invoices, transactions, bucket_id=bucket_id):
+    if not page_has_received_retencion(invoices, tuple(transactions), bucket_id=bucket_id):
         return dict[str, tuple[MovementWithholding, ...]]()
-    listed = {transaction.transaction_id for transaction in transactions}
-    found = received_invoice_movement_withholding(invoices, ports.transaction_repository.load(), bucket_id=bucket_id)
+    listed = {transaction.transaction_id: transaction for transaction in transactions}
+    repository = ports.transaction_repository
+    paying = {transaction_id for invoice in invoices.values() for transaction_id in invoice.linked_transaction_ids}
+    if isinstance(repository, InvoiceCitingMovementsReaderProtocol):
+        citing = repository.transaction_ids_citing_invoices(tuple(invoices.invoices))
+        paying.update(transaction_id for transaction_ids in citing.values() for transaction_id in transaction_ids)
+        others = repository.load_by_ids(sorted(paying - set(listed))).transactions
+        movements = TransactionCatalogue.from_transactions((*listed.values(), *others.values()))
+    else:
+        movements = repository.load()
+    found = received_invoice_movement_withholding(invoices, movements, bucket_id=bucket_id)
     return {transaction_id: rows for transaction_id, rows in found.items() if transaction_id in listed}
 
 
@@ -169,8 +213,8 @@ class LedgerListRequest(BaseModel):
     filters: tuple[str, ...] = ()
     group: str | None = None
     by_group: bool = False
-    limit: PositiveInt | None = None
-    offset: NonNegativeInt = 0
+    limit: PageLimit = PAGE_LIMIT_DEFAULT
+    cursor: PageCursor | None = None
     sort_by: LedgerSortField | None = None
     sort_order: LedgerSortOrder = LedgerSortOrder.ASC
     exclude_llm_rejected: bool = False
@@ -190,30 +234,23 @@ class LedgerListRequest(BaseModel):
         return self
 
 
-class LedgerListProjection(BaseModel):
-    """Canonical selected rows and truthful paging facts captured in custody."""
+class LedgerListProjection(PageResult[LedgerTransactionReviewProjection]):
+    """One page of the selected rows, in the listing's order, and how many rows the selection holds."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    rows: tuple[LedgerTransactionReviewProjection, ...]
     total: NonNegativeInt
-    truncated: bool
-    offset: NonNegativeInt
-    limit: PositiveInt | None
     by_group: bool
 
     @model_validator(mode="after")
     def consistent_window(self) -> LedgerListProjection:
-        """Reject impossible page totals or duplicated canonical rows."""
-        available = max(self.total - self.offset, 0)
-        shown = available if self.limit is None else min(available, self.limit)
-        if len(self.rows) != shown:
-            raise ValueError("ledger page length does not match its declared window")
-        expected_truncated = self.offset > 0 or (self.limit is not None and self.offset + self.limit < self.total)
-        if self.truncated != expected_truncated:
-            raise ValueError("ledger page truncation does not match its declared window")
-        if len({row.transaction.transaction_id for row in self.rows}) != len(self.rows):
+        """Reject a page larger than its selection, one that repeats a row, or one that ends a longer selection."""
+        if len(self.items) > self.total:
+            raise ValueError("ledger page holds more rows than its selection")
+        if self.next_cursor is not None and len(self.items) >= self.total:
+            raise ValueError("ledger page names a next page its selection cannot hold")
+        if len({row.transaction.transaction_id for row in self.items}) != len(self.items):
             raise ValueError("ledger page repeats a transaction")
         return self
 
@@ -239,13 +276,18 @@ class LedgerListExecutor:
             ports = self._ports(bucket_id=bucket_id, operation=operation)
             if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+            position = page_position(
+                PageRequest(limit=payload.limit, cursor=payload.cursor),
+                operation=LEDGER_LIST_OPERATION_DEFINITION_ID,
+                profile_id=payload.profile_id,
+            )
             page = query_ledger_transaction_list(
                 LedgerTransactionListQuery(
                     spec=payload.filter_spec(),
                     group=payload.group,
                     by_group=payload.by_group,
-                    limit=payload.limit,
-                    offset=payload.offset,
+                    limit=position.limit,
+                    after=position.after,
                     sort_by=payload.sort_by,
                     sort_order=payload.sort_order,
                     exclude_llm_rejected=payload.exclude_llm_rejected,
@@ -255,20 +297,13 @@ class LedgerListExecutor:
             )
             if page.bucket_id != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            invoices = ports.invoice_repository.load() if page.results else None
-            withholding = (
-                listed_movement_withholding(
-                    tuple(item.transaction for item in page.results),
-                    bucket_id=bucket_id,
-                    ports=ports,
-                    invoices=invoices,
-                )
-                if invoices is not None
-                else {}
-            )
+            listed = tuple(item.transaction for item in page.results)
+            # Only what the page's own rows are linked to is read: a page costs the same whatever the ledger holds.
+            invoices = listed_movement_invoices(listed, ports=ports)
+            withholding = listed_movement_withholding(listed, bucket_id=bucket_id, ports=ports, invoices=invoices)
             return LedgerListProjection(
                 profile_id=payload.profile_id,
-                rows=tuple(
+                items=tuple(
                     ledger_list_row(
                         item.transaction,
                         withholding=withholding.get(item.transaction.transaction_id, ()),
@@ -277,10 +312,14 @@ class LedgerListExecutor:
                     )
                     for item in page.results
                 ),
+                next_cursor=(
+                    None
+                    if page.next_after is None
+                    else encode_page_cursor(
+                        page.next_after, operation=LEDGER_LIST_OPERATION_DEFINITION_ID, profile_id=payload.profile_id
+                    )
+                ),
                 total=page.total,
-                truncated=page.truncated,
-                offset=payload.offset,
-                limit=payload.limit,
                 by_group=payload.by_group,
             )
 
@@ -290,13 +329,14 @@ class LedgerListExecutor:
 def build_ledger_list_definition(ports: LedgerReadPortsFactory) -> OperationDefinition:
     """Register a private-query read without commit or provider authority."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_LIST_OPERATION_DEFINITION_ID,
         request_type=LedgerListRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
         result_type=LedgerListProjection,
         executor_type=LedgerListExecutor,
         build=lambda: LedgerListExecutor(ports),
-        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
+        capabilities=EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES,
     )
 
 

@@ -27,6 +27,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -209,6 +210,7 @@ def build_censal_prepare_operation_definition(
 ) -> OperationDefinition:
     """Declare the recorded, credential-free, nonmutating preparation read."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=CENSAL_PREPARE_OPERATION_DEFINITION_ID,
         request_type=CensalPrepareOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

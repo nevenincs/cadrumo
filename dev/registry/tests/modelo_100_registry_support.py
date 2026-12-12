@@ -462,7 +462,7 @@ ANEXO_B_BALEARES_NACIMIENTO_ROWS = {
         "irpf_baleares_deduccion_nacimiento_importe_pendiente",
     ),
     "1993": (
-        "Deducción por nacimiento: Importe del cobro anticipado a regularizar (casilla [0504])",
+        "Deducción por nacimiento: Importe del cobro anticipado a regularizar",
         "irpf_anexo_b_deduccion_nacimiento_cobro_anticipado_regularizar",
     ),
 }

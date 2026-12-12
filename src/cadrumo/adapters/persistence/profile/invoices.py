@@ -1,16 +1,15 @@
 """Governed-persistence repository for the invoice catalogue.
 
 :class:`InvoiceCatalogueRepository` is the sanctioned read/write path for the
-:class:`~domain.invoices.catalogue.InvoiceCatalogue`. It stores the catalogue as an
-encrypted byte object via
+:class:`~domain.invoices.catalogue.InvoiceCatalogue`. Each invoice is one
+encrypted row of
 :class:`~adapters.persistence.storage.sql.secure_objects.SecureObjectRepository` at
-``FINANCIAL`` :class:`~core.classification.policies.SensitivityClass` using
-an :class:`~adapters.persistence.storage.envelope.contract.Envelope` wrapper; no plaintext
-invoice row, JSON catalogue, or envelope file lands on disk. The
-Envelope-wrapping mechanic itself is owned by
-:class:`~adapters.persistence.profile.secure_enveloped_document.ProfileEnvelopedModelSecurePersistence`
-(``_secure_enveloped_document.py``); this class retains only the invoice
-bucket-ownership guard, which the shared kernel has no domain knowledge of.
+``FINANCIAL`` :class:`~core.classification.policies.SensitivityClass`, wrapped in an
+:class:`~adapters.persistence.storage.envelope.contract.Envelope`; no plaintext
+invoice lands on disk. The encrypted rows cannot be searched, so the store
+also keeps one index row per invoice (its id and issue date), written in the
+transaction that adds or removes the invoice. Adding, changing or removing an
+invoice then costs what that invoice costs, however many are stored.
 
 This concrete repository is the persistence adapter behind the read-side
 :class:`~domain.invoices.protocols.InvoiceCatalogueRepositoryProtocol`. It lives in
@@ -22,28 +21,107 @@ and the :class:`~domain.invoices.errors.InvoicePersistenceError` boundary error.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+import json
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, Field
+from pydantic import RootModel
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
+from ....core.external_constants import UTF_8_ENCODING
+from ....core.i18n.render import tr
 from ....core.logging import get_logger
-from ....core.models import STRICT_FROZEN_CONFIG
-from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
+from ....core.secure_object_write import (
+    ABSENT_SECURE_OBJECT_REVISION_ID,
+    SecureObjectRevisionAssertion,
+    SecureObjectRoute,
+    SecureObjectWrite,
+)
+from ....core.time.clock import now
 from ....domain.invoices.catalogue import (
     InvoiceCatalogue,
     StoredInvoiceCatalogue,
     decode_authenticated_invoice_catalogue,
 )
 from ....domain.invoices.errors import InvoicePersistenceError
+from ....domain.invoices.models import Invoice
+from ....domain.invoices.validation_pass import invoice_validation_pass
+from ..storage.errors import SecureObjectRevisionConflictError
 from ..storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
-from .secure_enveloped_document import ProfileEnvelopedModelSecurePersistence
+from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK, replace_object_routes
+from ..storage.sql.tables import secure_objects_table
+from .invoice_row_index import (
+    delete_invoice_index_rows,
+    indexed_invoice_ids,
+    indexed_invoice_ids_with_prefix,
+    insert_invoice_index_rows,
+    invoice_id_page,
+    invoice_membership_digest,
+    store_holds_invoices,
+)
+from .secure_enveloped_document import decode_enveloped_payload
+from .store_upgrade import ProfileStoreNeedsUpgradeError
 
 if TYPE_CHECKING:
-    from ....core.secure_object_write import SecureObjectRevisionAssertion
+    from sqlalchemy import Connection
+
+    from ..storage.sql.secure_object_records import SecureObjectDeletion, SecureObjectRecord
     from ..storage.sql.secure_objects import SecureObjectRepository
 
 _log = get_logger(__name__)
+
+_NAMESPACE = INVOICE_CATALOGUE_NAMESPACE.namespace
+_CATALOGUE_DOCUMENT_KEY = INVOICE_CATALOGUE_NAMESPACE.require_default_object_key()
+_REVISION_CONFLICT_LOCALE_KEY = "errors.fail.fail_storage_secure_object_revision_conflict"
+
+
+def invoice_object_key(invoice_id: str) -> str:
+    """Return the secure-object key of one invoice's row."""
+    return f"invoice:{invoice_id}"
+
+
+def _citing_route(transaction_id: str) -> str:
+    """Return the lookup text an invoice citing ``transaction_id`` is found by."""
+    return f"invoice-citing:{transaction_id}"
+
+
+def _number_route(invoice_number: str) -> str:
+    """Return the lookup text the invoices carrying ``invoice_number`` are found by."""
+    return f"invoice-number:{invoice_number}"
+
+
+#: The lookup recording that every stored invoice carries its number lookup.
+_NUMBERS_BUILT_LOOKUP = "invoice-numbers-built"
+
+
+def _routes_of(invoice: Invoice) -> tuple[SecureObjectRoute, ...]:
+    """Return the keyed lookups of one invoice row: its number, and one for each movement it cites."""
+    return (
+        SecureObjectRoute(lookup_key=_number_route(invoice.invoice_number), value=invoice.invoice_id),
+        *(
+            SecureObjectRoute(lookup_key=_citing_route(transaction_id), value=invoice.invoice_id)
+            for transaction_id in dict.fromkeys(invoice.linked_transaction_ids)
+        ),
+    )
+
+
+def invoice_namespace_object_key(payload: bytes) -> str:
+    """Return the key a decrypted object of the invoice namespace is stored under.
+
+    The namespace holds one row per invoice and, in a store written before
+    invoices had their own rows, one document holding them all.
+    """
+    envelope = json.loads(payload.decode(UTF_8_ENCODING))
+    document = envelope.get("payload") if isinstance(envelope, dict) else None
+    if not isinstance(document, dict):
+        raise InvoicePersistenceError("a stored object of the invoice catalogue carries no document")
+    invoice_id = document.get("invoice_id")
+    if isinstance(invoice_id, str) and "invoices" not in document:
+        return invoice_object_key(invoice_id)
+    return _CATALOGUE_DOCUMENT_KEY
 
 
 def _secure_objects_for_bucket(bucket_id: str) -> SecureObjectRepository:
@@ -61,34 +139,54 @@ def _resolve_invoice_bucket_id(bucket_id: str | None) -> str:
     return resolve_repository_bucket_id(bucket_id, error_type=InvoicePersistenceError)
 
 
-class _AuthenticatedInvoiceRecords(BaseModel):
-    """The stored catalogue document, each invoice kept as its decoded JSON object.
+def _refuse_rows_of_another_schema(_object_keys: tuple[str, ...]) -> None:
+    raise InvoicePersistenceError("a stored invoice row was written under another schema version")
 
-    Read only through the namespace's own enveloped kernel, so it inherits
-    every check that kernel applies before handing a document back.
+
+def _changed_since_read(detail: str) -> SecureObjectRevisionConflictError:
+    """Return the conflict a write raises when what it was derived from is no longer what is stored."""
+    return SecureObjectRevisionConflictError(
+        tr(_REVISION_CONFLICT_LOCALE_KEY),
+        context={"namespace": _NAMESPACE, "expected_revision_id": "", "current_revision_id": "", "reason": detail},
+        translated_message=_REVISION_CONFLICT_LOCALE_KEY,
+    )
+
+
+class _AuthenticatedInvoiceRecord(RootModel[Mapping[str, object]]):
+    """One stored invoice kept as its decoded JSON object.
+
+    Read only through the namespace's own envelope check, so it inherits every
+    check that applies before a document is handed back.
     """
 
-    model_config = STRICT_FROZEN_CONFIG
 
-    invoices: Mapping[str, Mapping[str, object]] = Field(default_factory=dict)
+@dataclass(frozen=True, slots=True)
+class InvoiceRowBatch:
+    """What one change of the invoice catalogue commits: its rows, their guards and their index rows.
+
+    A caller composing the change into a batch of its own carries every part
+    into that same transaction; the rows without the index update would leave
+    an invoice the catalogue cannot find, or find one that is gone.
+    """
+
+    writes: tuple[SecureObjectWrite, ...]
+    deletions: tuple[SecureObjectDeletion, ...]
+    assertions: tuple[SecureObjectRevisionAssertion, ...]
+    update_routing: Callable[[Connection], None] | None
 
 
 class InvoiceCatalogueRepository:
     """Repository over encrypted SQL-backed :class:`InvoiceCatalogue` storage.
 
     :data:`adapters.persistence.storage.secure_object_namespaces.INVOICE_CATALOGUE_NAMESPACE` is
-    the central profile-local namespace, schema-version, sensitivity, and
-    singleton-key contract for the encrypted invoice catalogue row. The
-    :class:`InvoiceCatalogue` payload is wrapped in
-    :class:`~adapters.persistence.storage.envelope.contract.Envelope` before
-    :class:`~adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`
-    persists it, and :meth:`to_secure_object_write` exposes the same write for
-    transaction/event co-commit paths. This class exposes the concrete load/save
-    implementation behind
-    :class:`~domain.invoices.protocols.InvoiceCatalogueRepositoryProtocol`, composing
-    :class:`~adapters.persistence.profile.secure_enveloped_document.ProfileEnvelopedModelSecurePersistence`
-    for the shared envelope/exists/load/save mechanic and retaining only the
-    invoice-specific bucket-ownership guard.
+    the central profile-local namespace, schema-version and sensitivity
+    contract of the encrypted invoice rows. Each :class:`Invoice` is wrapped in
+    an :class:`~adapters.persistence.storage.envelope.contract.Envelope` and stored under
+    its own key. The whole-catalogue reads and writes of
+    :class:`~domain.invoices.protocols.InvoiceCatalogueRepositoryProtocol` assemble
+    and diff those rows; the keyed reads and writes touch only the rows they
+    name. A store written when the catalogue was one document is turned into
+    rows the first time it is used.
     """
 
     def __init__(self, *, bucket_id: str | None = None, objects: SecureObjectRepository | None = None) -> None:
@@ -109,18 +207,10 @@ class InvoiceCatalogueRepository:
         else:
             self._bucket_id = _resolve_invoice_bucket_id(bucket_id)
             self._objects = _secure_objects_for_bucket(self._bucket_id)
-        self._storage = ProfileEnvelopedModelSecurePersistence(
-            objects=self._objects,
-            definition=INVOICE_CATALOGUE_NAMESPACE,
-            model_type=InvoiceCatalogue,
-            empty_document=InvoiceCatalogue,
-        )
-        self._authenticated_records = ProfileEnvelopedModelSecurePersistence(
-            objects=self._objects,
-            definition=INVOICE_CATALOGUE_NAMESPACE,
-            model_type=_AuthenticatedInvoiceRecords,
-            empty_document=_AuthenticatedInvoiceRecords,
-        )
+        self._row_layout_ready = False
+        # The catalogue of the newest whole read and the revision it was read at:
+        # the base a whole-catalogue write derived from that read is diffed against.
+        self._read: tuple[str, InvoiceCatalogue] | None = None
 
     @property
     def bucket_id(self) -> str | None:
@@ -128,8 +218,10 @@ class InvoiceCatalogueRepository:
         return self._bucket_id
 
     def exists(self) -> bool:
-        """Return whether an invoice catalogue has been persisted."""
-        return self._storage.exists()
+        """Return whether the store holds any invoice."""
+        self._require_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return store_holds_invoices(session)
 
     def _assert_catalogue_bucket(self, catalogue: InvoiceCatalogue, *, direction: str) -> None:
         """Refuse a catalogue carrying an invoice attributed to another bucket.
@@ -188,21 +280,21 @@ class InvoiceCatalogueRepository:
             )
 
     def load(self) -> InvoiceCatalogue:
-        """Return the persisted catalogue or an empty catalogue if absent.
+        """Return the persisted catalogue, assembled from the stored invoice rows.
 
-        Returns:
-            The deserialised :class:`InvoiceCatalogue`, or a fresh empty
-            instance when no database object is present.
+        Every invoice is validated in full. An empty catalogue is returned when
+        the store holds none.
 
         Raises:
             :class:`~adapters.persistence.storage.errors.ClassificationError`:
-                If the persisted object's classification is not the
-                sensitivity ``INVOICE_CATALOGUE_NAMESPACE`` declares.
+                If a row's classification is not the sensitivity
+                ``INVOICE_CATALOGUE_NAMESPACE`` declares.
             :class:`~adapters.persistence.storage.errors.EnvelopeVersionError`:
-                If the envelope schema version is higher than the consumer
-                supports.
+                If a row's envelope schema version is not the current one.
         """
-        catalogue = self._storage.load()
+        invoice_ids = self._stored_invoice_ids()
+        rows = self._stored_rows(invoice_ids)
+        catalogue = _catalogue_of(_in_index_order(invoice_ids, {key: row[0] for key, row in rows.items()}))
         self._assert_catalogue_bucket(catalogue, direction="read from")
         return catalogue
 
@@ -212,59 +304,149 @@ class InvoiceCatalogueRepository:
         The read-only inspection path. Invariants that make it sound, each
         established inside this one call before any invoice is trusted:
 
-        - the secure store decrypts the row and its AEAD tag binds the payload
+        - the secure store decrypts each row and its AEAD tag binds the payload
           to this namespace, object key and schema version, so the bytes are
           the ones this profile wrote;
-        - the store refuses a row whose schema version is above or below the
-          namespace's current one, and the enveloped kernel refuses an inner
-          envelope stamp or classification that differs from it, so the
-          catalogue was written under the current schema;
+        - the store refuses a row whose schema version is not the namespace's
+          current one, and the envelope check refuses an inner stamp or
+          classification that differs from it, so every row was written under
+          the current schema;
         - the bucket-ownership guard runs over every stored record, returned
           or not.
 
         Only then does :func:`decode_authenticated_invoice_catalogue` wrap the
         records; each invoice is validated in full as it is read, except for
-        re-deriving its stored id. The write paths -- :meth:`load`,
-        :meth:`load_revisioned`, :meth:`mutate` and everything composed from
-        them -- never come here: they read through full validation, and the
-        returned view cannot be saved.
+        re-deriving its stored id. The write paths never come here: they read
+        through full validation, and the returned view cannot be saved.
 
         Raises:
             InvoicePersistenceError: A stored invoice is attributed to another
                 bucket.
         """
-        records = self._authenticated_records.load()
-        catalogue = decode_authenticated_invoice_catalogue(records.invoices)
+        return self._authenticated(self._stored_invoice_ids())
+
+    def load_authenticated_by_ids(self, invoice_ids: Iterable[str]) -> StoredInvoiceCatalogue:
+        """Return the stored invoices among ``invoice_ids`` for a read that validates only what it returns.
+
+        The keyed form of :meth:`load_authenticated`: the same guarantees, held
+        over the rows it reads, which are only the ones named. An id the store
+        does not hold is absent from the result.
+        """
+        self._require_row_layout()
+        return self._authenticated(tuple(dict.fromkeys(invoice_ids)), named_by_index=False)
+
+    def invoice_page(
+        self,
+        *,
+        limit: int,
+        after: tuple[date, str] | None = None,
+        issued_from: date | None = None,
+        issued_to: date | None = None,
+    ) -> tuple[tuple[date, str], ...]:
+        """Return up to ``limit`` ``(issue date, invoice id)`` pairs, newest first, after ``after``, from the index.
+
+        ``issued_from`` and ``issued_to`` keep the invoices issued on those days and between them.
+        """
+        self._require_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return invoice_id_page(session, limit=limit, after=after, issued_from=issued_from, issued_to=issued_to)
+
+    def _authenticated(self, invoice_ids: Sequence[str], *, named_by_index: bool = True) -> StoredInvoiceCatalogue:
+        """Decode the rows of ``invoice_ids`` as authenticated records, in the order given.
+
+        Ids the index named must each have a row. Ids a caller named are
+        answered with the rows held: one removed since it was named is absent.
+        """
+        records: dict[str, Mapping[str, object]] = {}
+        for record in self._stored_records(invoice_ids):
+            document = decode_enveloped_payload(
+                record.payload,
+                definition=INVOICE_CATALOGUE_NAMESPACE,
+                model_type=_AuthenticatedInvoiceRecord,
+                object_key="invoice",
+            ).root
+            invoice_id = document.get("invoice_id")
+            if not isinstance(invoice_id, str):
+                raise InvoicePersistenceError("a stored invoice row carries no invoice id")
+            records[invoice_id] = document
+        ordered = (
+            _in_index_order(invoice_ids, records)
+            if named_by_index
+            else {invoice_id: records[invoice_id] for invoice_id in invoice_ids if invoice_id in records}
+        )
+        catalogue = decode_authenticated_invoice_catalogue(ordered)
         self._refuse_foreign_buckets(catalogue.attributed_bucket_ids(), direction="read from")
         return catalogue
 
-    def save(self, catalogue: InvoiceCatalogue) -> None:
-        """Persist ``catalogue`` atomically under the file lock.
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        """Return the stored invoices among ``invoice_ids``, reading only their rows.
 
-        The on-disk database value is an encrypted
-        :class:`~adapters.persistence.storage.envelope.contract.Envelope` BLOB at the
-        :class:`~core.classification.policies.SensitivityClass`
-        ``FINANCIAL`` classification declared by
-        :data:`adapters.persistence.storage.secure_object_namespaces.INVOICE_CATALOGUE_NAMESPACE`.
-        No plaintext invoice row lands on disk.
+        Each returned invoice is validated in full. An id the store does not
+        hold is simply absent from the result.
+        """
+        self._require_row_layout()
+        named = sorted(set(invoice_ids))
+        rows = self._stored_rows(named)
+        catalogue = _catalogue_of({key: rows[key][0] for key in named if key in rows})
+        self._assert_catalogue_bucket(catalogue, direction="read from")
+        return catalogue
+
+    def invoice_ids_citing_transactions(self, transaction_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``transaction_ids``, the ordered ids of the stored invoices that cite it.
+
+        Every id is answered by one keyed read per key slice, whatever the
+        catalogue holds; a movement no invoice cites has an empty entry.
+        """
+        self._require_row_layout()
+        lookups = {_citing_route(transaction_id): transaction_id for transaction_id in transaction_ids}
+        found = self._objects.routed_values_many(_NAMESPACE, tuple(lookups))
+        return {transaction_id: found[lookup] for lookup, transaction_id in lookups.items()}
+
+    def invoice_ids_with_numbers(self, invoice_numbers: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``invoice_numbers``, the ordered ids of the stored invoices carrying exactly it.
+
+        Every number is answered by one keyed read per key slice, whatever the
+        catalogue holds; a number no invoice carries has an empty entry.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: Invoices stored before the number
+                lookup have not been given theirs.
+        """
+        self._require_row_layout()
+        lookups = {_number_route(number): number for number in invoice_numbers}
+        found = self._objects.routed_values_many(_NAMESPACE, (_NUMBERS_BUILT_LOOKUP, *lookups))
+        if not found[_NUMBERS_BUILT_LOOKUP]:
+            raise ProfileStoreNeedsUpgradeError(store="invoices")
+        return {number: found[lookup] for lookup, number in lookups.items()}
+
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored invoice ids starting with ``prefix``, by index."""
+        self._require_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return indexed_invoice_ids_with_prefix(session, prefix)
+
+    def save(self, catalogue: InvoiceCatalogue) -> None:
+        """Make the stored invoices exactly those of ``catalogue``, in one transaction.
+
+        Only the rows that differ from what is stored are written or removed.
+        The write is not guarded on a read: it is for a caller that owns the
+        whole catalogue it writes.
 
         Args:
             catalogue: The :class:`InvoiceCatalogue` to persist.
         """
+        self._ensure_row_layout()
         self._assert_catalogue_bucket(catalogue, direction="saved through")
-        self._storage.save(catalogue)
+        self._apply(self._diff(self.load(), catalogue, expected_revision_id=None), ())
         _log.debug("saved invoice catalogue (%d invoices)", len(catalogue.invoices))
 
     def mutate(self, mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue]) -> InvoiceCatalogue:
         """Apply ``mutation`` to the stored catalogue as one guarded unit of work.
 
-        The catalogue is a SINGLETON row, so adding one invoice is really
-        read-whole-catalogue, rebuild, write whole catalogue. Two operators
-        adding DIFFERENT invoices at once both read the same catalogue and the
-        later write discards the earlier invoice -- silently, because the
-        duplicate-identity check never sees the other invoice. A dropped
-        invoice under-declares, which is the failure this repository exists to
-        make impossible.
+        The write is refused when any invoice was added, changed or removed
+        since the read ``mutation`` was handed, and the mutation is then run
+        again on the catalogue as it stands, so a decision taken over the whole
+        catalogue is never committed over one it did not see.
 
         The bucket-ownership guard runs on the mutation's OWN result rather
         than once before it, so a mutation that introduces a foreign invoice is
@@ -280,77 +462,67 @@ class InvoiceCatalogueRepository:
         Core types:
         :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
-
-        def _guarded(current: InvoiceCatalogue) -> InvoiceCatalogue:
-            self._assert_catalogue_bucket(current, direction="read from")
+        attempts = 4
+        for attempt in range(attempts):
+            current, revision_id = self.load_revisioned()
             updated = mutation(current)
             self._assert_catalogue_bucket(updated, direction="saved through")
+            try:
+                self._apply(self._diff(current, updated, expected_revision_id=revision_id), ())
+            except SecureObjectRevisionConflictError:
+                if attempt == attempts - 1:
+                    raise
+                continue
+            _log.debug("mutated invoice catalogue (%d invoices)", len(updated.invoices))
             return updated
-
-        catalogue = self._storage.mutate(_guarded)
-        _log.debug("mutated invoice catalogue (%d invoices)", len(catalogue.invoices))
-        return catalogue
+        raise AssertionError("invoice mutation made no attempt")
 
     def load_revisioned(self) -> tuple[InvoiceCatalogue, str]:
-        """Return the catalogue and the revision id it was read at.
+        """Return the catalogue and the revision it was read at.
 
-        The read a guarded co-commit needs. Linking and reconciliation both
-        write this catalogue inside a batch with the transaction store, so
-        neither can use the self-committing :meth:`mutate`; without the revision
-        the batch rewrites the whole singleton row and drops an invoice another
-        caller added in between.
+        The revision changes whenever any invoice row is added, rewritten or
+        removed, and it only advances: equal revisions before and after the
+        read prove no row changed while the catalogue was assembled. A
+        changing catalogue is read again, then refused.
         """
-        return self._storage.load_revisioned()
+        for _attempt in range(3):
+            before = self.load_revision()
+            catalogue = self.load()
+            if before == self.load_revision():
+                self._read = (before, catalogue)
+                return catalogue, before
+        raise _changed_since_read("the invoice catalogue changed while it was read")
 
-    def load_revision(self) -> str | None:
-        """Return the catalogue's stored revision without decrypting it.
+    def load_revision(self) -> str:
+        """Return the catalogue's revision without decrypting any invoice.
 
-        The absent catalogue has the absent-object revision, the same one
-        :meth:`load_revisioned` reports for it. ``None`` means the stored row
-        predates recorded revisions, and a caller must treat it as changed.
+        One indexed read of the namespace's write counter, whatever the number
+        of invoices stored.
         """
-        revisions = self._objects.peek_many_revision_ids(self._storage.namespace, (self._storage.object_key,))
-        if self._storage.object_key not in revisions:
-            return ABSENT_SECURE_OBJECT_REVISION_ID
-        return revisions[self._storage.object_key]
+        self._require_row_layout()
+        return self._objects.namespace_revision(_NAMESPACE)
 
     def revision_assertions(self, *, expected_revision_id: str) -> tuple[SecureObjectRevisionAssertion, ...]:
         """Require the source catalogue revision inside a derived write batch."""
-        from ....core.secure_object_write import SecureObjectRevisionAssertion
-
         return (
             SecureObjectRevisionAssertion(
-                namespace=self._storage.namespace,
-                object_key=self._storage.object_key,
+                namespace=_NAMESPACE,
+                object_key="invoice-catalogue",
                 expected_revision_id=expected_revision_id,
+                whole_namespace=True,
             ),
         )
 
-    def to_secure_object_write(
-        self,
-        catalogue: InvoiceCatalogue,
-        *,
-        expected_revision_id: str | None = None,
-    ) -> SecureObjectWrite:
-        """Return the secure-object upsert for ``catalogue`` without committing it.
+    def row_batch(self, catalogue: InvoiceCatalogue, *, expected_revision_id: str) -> InvoiceRowBatch:
+        """Return what turns the catalogue read at ``expected_revision_id`` into ``catalogue``, uncommitted.
 
-        The returned :class:`~core.secure_object_write.SecureObjectWrite`
-        carries the same :class:`~adapters.persistence.storage.envelope.contract.Envelope`
-        and :class:`~core.classification.policies.SensitivityClass`
-        classification that :meth:`save` would persist directly.
+        For a caller that commits the change inside a batch of its own. The
+        batch is refused when any invoice changed since that read.
 
-        Args:
-            catalogue: The :class:`InvoiceCatalogue` to serialise.
-            expected_revision_id: The revision :meth:`load_revisioned` reported
-                for the catalogue this one was derived from. This is a SINGLETON
-                row, so without it the write lands over any invoice another
-                caller committed since the read, and a dropped invoice
-                under-declares.
+        Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
-        # The co-commit path is a WRITE like save(); leaving it unchecked would
-        # leave the transaction/event route as the way a foreign row still gets in.
         self._assert_catalogue_bucket(catalogue, direction="saved through")
-        return self._storage.to_secure_object_write(catalogue, expected_revision_id=expected_revision_id)
+        return self._diff(self._read_at(expected_revision_id), catalogue, expected_revision_id=expected_revision_id)
 
     def save_with_secure_object_writes(
         self,
@@ -359,28 +531,427 @@ class InvoiceCatalogueRepository:
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
     ) -> None:
-        """Commit a guarded invoice catalogue and sibling writes together.
+        """Commit a guarded catalogue change and sibling writes together.
 
-        The invoice catalogue is a singleton encrypted object.  Pairing its
-        compare-and-swap write with the event-history write in one storage
-        batch means a failed batch leaves neither a changed invoice catalogue
-        nor an audit entry behind.
+        Pairing the invoice rows with the event-history write in one storage
+        batch means a failed batch leaves neither a changed invoice nor an
+        audit entry behind.
 
         Core types:
         :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
-        invoice_write = self.to_secure_object_write(
-            catalogue,
-            expected_revision_id=expected_revision_id,
-        )
-        self._objects.apply_batch((invoice_write, *extra_writes))
+        self._apply(self.row_batch(catalogue, expected_revision_id=expected_revision_id), extra_writes)
         _log.debug(
             "saved invoice catalogue with %d invoice(s) and %d co-committed write(s)",
             len(catalogue.invoices),
             len(extra_writes),
         )
 
+    def guarded_row_writes(
+        self, opened: Sequence[Invoice], written: Sequence[Invoice]
+    ) -> tuple[SecureObjectWrite, ...]:
+        """Return the uncommitted writes turning the ``opened`` invoices into ``written``, each guarded on its row.
+
+        For a change that keeps every invoice it opened and its issue date, so
+        no index row moves and the writes can ride in any batch. Only the rows
+        that differ are written; each is refused if its row was changed or
+        removed since it was opened, and no other invoice is read or guarded.
+
+        Raises:
+            SecureObjectRevisionConflictError: An opened invoice is no longer
+                stored as it was opened.
+            InvoicePersistenceError: ``written`` adds, drops or re-dates an invoice.
+        """
+        self._ensure_row_layout()
+        opened_by_id = {invoice.invoice_id: invoice for invoice in opened}
+        if len(opened_by_id) != len(opened) or {invoice.invoice_id for invoice in written} != set(opened_by_id):
+            raise InvoicePersistenceError("a row edit must write back exactly the invoices it opened")
+        self._refuse_foreign_buckets((invoice.bucket_id for invoice in written), direction="saved through")
+        stored = self._stored_rows(sorted(opened_by_id))
+        changed: list[tuple[Invoice, str | None]] = []
+        for invoice in written:
+            held = stored.get(invoice.invoice_id)
+            if held is None or held[0] != opened_by_id[invoice.invoice_id]:
+                raise _changed_since_read("an invoice changed since it was opened")
+            if invoice == held[0]:
+                continue
+            if invoice.issued_at != held[0].issued_at:
+                raise InvoicePersistenceError("a row edit must keep the issue date of the invoice it opened")
+            changed.append((invoice, held[1]))
+        return _row_writes(changed)
+
+    def insert_with_secure_object_writes(
+        self, invoices: Sequence[Invoice], extra_writes: tuple[SecureObjectWrite, ...]
+    ) -> None:
+        """Add new invoices and sibling writes in one transaction, without reading the catalogue.
+
+        Every row is written only while absent and indexed in the same
+        transaction, so the cost is that of the invoices added.
+
+        Raises:
+            SecureObjectRevisionConflictError: An invoice of the batch is
+                already stored.
+        """
+        if not invoices:
+            raise InvoicePersistenceError("an invoice insert requires at least one invoice")
+        self._ensure_row_layout()
+        self._refuse_foreign_buckets((invoice.bucket_id for invoice in invoices), direction="saved through")
+        added = tuple(invoices)
+        writes = _row_writes((invoice, ABSENT_SECURE_OBJECT_REVISION_ID) for invoice in added)
+
+        def index_rows(session: Connection) -> None:
+            insert_invoice_index_rows(session, added)
+
+        self._apply(
+            InvoiceRowBatch(writes=writes, deletions=(), assertions=(), update_routing=index_rows), extra_writes
+        )
+        _log.debug("inserted invoices rows=%d extra_writes=%d", len(added), len(extra_writes))
+
+    def remove_with_secure_object_writes(self, opened: Invoice, extra_writes: tuple[SecureObjectWrite, ...]) -> None:
+        """Remove one invoice and commit sibling writes in one transaction, reading only its row.
+
+        Raises:
+            SecureObjectRevisionConflictError: The invoice is no longer stored
+                as it was opened.
+        """
+        self._ensure_row_layout()
+        held = self._stored_rows((opened.invoice_id,)).get(opened.invoice_id)
+        if held is None or held[0] != opened:
+            raise _changed_since_read("an invoice changed since it was opened")
+
+        def unindex(session: Connection) -> None:
+            delete_invoice_index_rows(session, (opened.invoice_id,))
+
+        self._apply(
+            InvoiceRowBatch(
+                writes=(),
+                deletions=(_row_deletion(opened.invoice_id, expected_revision_id=held[1]),),
+                assertions=(),
+                update_routing=unindex,
+            ),
+            extra_writes,
+        )
+        _log.debug("removed invoice extra_writes=%d", len(extra_writes))
+
+    def _apply(self, batch: InvoiceRowBatch, extra_writes: tuple[SecureObjectWrite, ...]) -> None:
+        """Commit ``batch`` and ``extra_writes`` as one transaction."""
+        try:
+            self._objects.apply_batch(
+                (*batch.writes, *extra_writes),
+                batch.deletions,
+                assertions=batch.assertions,
+                update_routing=batch.update_routing,
+            )
+        except IntegrityError as exc:
+            raise _changed_since_read("an invoice of the batch is already stored") from exc
+
+    def _read_at(self, revision_id: str) -> InvoiceCatalogue:
+        """Return the catalogue as it stood at ``revision_id``, or as it stands now when that is not held.
+
+        A catalogue newer than ``revision_id`` is a sound base only because
+        the batch built from it is refused: it asserts ``revision_id``.
+        """
+        if self._read is not None and self._read[0] == revision_id:
+            return self._read[1]
+        catalogue, _current_revision_id = self.load_revisioned()
+        return catalogue
+
+    def _diff(
+        self, base: InvoiceCatalogue, updated: InvoiceCatalogue, *, expected_revision_id: str | None
+    ) -> InvoiceRowBatch:
+        """Return the rows, removals and index rows that turn ``base`` into ``updated``."""
+        changed: list[tuple[Invoice, str | None]] = []
+        indexed: list[Invoice] = []
+        unindexed: list[str] = []
+        for invoice_id, invoice in updated.invoices.items():
+            held = base.invoices.get(invoice_id)
+            if held is None:
+                changed.append((invoice, ABSENT_SECURE_OBJECT_REVISION_ID))
+                indexed.append(invoice)
+            elif held is not invoice and held != invoice:
+                changed.append((invoice, None))
+                if held.issued_at != invoice.issued_at:
+                    unindexed.append(invoice_id)
+                    indexed.append(invoice)
+        removed = [invoice_id for invoice_id in base.invoices if invoice_id not in updated.invoices]
+        unindexed.extend(removed)
+
+        def update_index(session: Connection) -> None:
+            delete_invoice_index_rows(session, unindexed)
+            insert_invoice_index_rows(session, indexed)
+
+        return InvoiceRowBatch(
+            writes=_row_writes(changed),
+            deletions=tuple(_row_deletion(invoice_id, expected_revision_id=None) for invoice_id in removed),
+            assertions=(
+                ()
+                if expected_revision_id is None
+                else self.revision_assertions(expected_revision_id=expected_revision_id)
+            ),
+            update_routing=update_index if indexed or unindexed else None,
+        )
+
+    def _stored_invoice_ids(self) -> tuple[str, ...]:
+        """Return every stored invoice id, in the order the invoices were added."""
+        self._require_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return indexed_invoice_ids(session)
+
+    def _stored_records(self, invoice_ids: Sequence[str]) -> Iterable[SecureObjectRecord]:
+        """Yield the stored rows of ``invoice_ids``, read by key."""
+        for start in range(0, len(invoice_ids), OBJECT_KEY_SELECT_CHUNK):
+            yield from self._objects.load_many_current(
+                _NAMESPACE,
+                tuple(
+                    invoice_object_key(invoice_id)
+                    for invoice_id in invoice_ids[start : start + OBJECT_KEY_SELECT_CHUNK]
+                ),
+                expected_class=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
+                current_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
+                refuse_legacy=_refuse_rows_of_another_schema,
+            )
+
+    def _stored_rows(self, invoice_ids: Sequence[str]) -> dict[str, tuple[Invoice, str]]:
+        """Return, by id, the fully validated stored invoice and row revision of each of ``invoice_ids`` held."""
+        rows: dict[str, tuple[Invoice, str]] = {}
+        with invoice_validation_pass():
+            for record in self._stored_records(invoice_ids):
+                invoice = _decode_invoice(record.payload)
+                rows[invoice.invoice_id] = (invoice, str(record.revision_id))
+        return rows
+
+    def _ensure_row_layout(self) -> None:
+        """Give a store whose invoices have no index rows its rows and index, once.
+
+        A store that already has index rows needs nothing, which one index
+        probe settles. An unindexed store is either empty, or holds the
+        catalogue as one document written before invoices had their own rows,
+        or holds rows that arrived without their index (a store restored or
+        mirrored as encrypted objects only).
+        """
+        if self._row_layout_ready:
+            return
+        if self._holds_unindexed_objects():
+            try:
+                self._adopt_stored_objects()
+            except (SecureObjectRevisionConflictError, IntegrityError):
+                # Another writer gave the store its rows first; anything else is still unindexed.
+                if self._holds_unindexed_objects():
+                    raise
+        self._row_layout_ready = True
+
+    def adopt_stored_layout(self) -> None:
+        """Bring the stored invoices to the current layout: one row and one index entry each.
+
+        One transaction that commits only when the index names exactly the
+        invoices that were stored, and one that gives every invoice stored
+        before the number lookup its lookups. A store already adopted costs
+        one probe per part.
+        """
+        self._ensure_row_layout()
+        if self._objects.routed_values_many(_NAMESPACE, (_NUMBERS_BUILT_LOOKUP,))[_NUMBERS_BUILT_LOOKUP]:
+            return
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+
+        with self._objects.guarded_session_scope() as session:
+            stored = sorted(indexed_invoice_ids(session))
+        invoices = [invoice for invoice, _ in self._stored_rows(stored).values()]
+
+        def write_lookups(session: Connection) -> None:
+            # The rows were read before this transaction began: one removed since is
+            # left out, and one written since already carries its own lookups.
+            held = set(indexed_invoice_ids(session))
+            written = 0
+            for invoice in invoices:
+                if invoice.invoice_id not in held:
+                    continue
+                replace_object_routes(
+                    session,
+                    namespace=_NAMESPACE,
+                    object_key_digest=secure_object_key_digest(invoice_object_key(invoice.invoice_id)),
+                    routes=_routes_of(invoice),
+                )
+                written += 1
+            if len(invoices) != len(stored) or written > len(held):
+                raise InvoicePersistenceError("the invoices read do not match the invoices the index names")
+            replace_object_routes(
+                session,
+                namespace=_NAMESPACE,
+                object_key_digest=secure_object_key_digest(_NUMBERS_BUILT_LOOKUP),
+                routes=(SecureObjectRoute(lookup_key=_NUMBERS_BUILT_LOOKUP, value="built"),),
+            )
+
+        self._objects.rebuild_routing(_NAMESPACE, write_lookups)
+        _log.info("stored invoices given their number lookups entries=%d", len(invoices))
+
+    def _require_row_layout(self) -> None:
+        """Refuse a store whose invoices await adoption; a read never adopts them itself."""
+        if self._row_layout_ready:
+            return
+        if self._holds_unindexed_objects():
+            raise ProfileStoreNeedsUpgradeError(store="invoices")
+        self._row_layout_ready = True
+
+    def _holds_unindexed_objects(self) -> bool:
+        """Return whether the store holds objects of this namespace and no index row."""
+        with self._objects.guarded_session_scope() as session:
+            if store_holds_invoices(session):
+                return False
+            held = select(secure_objects_table.c.id).where(secure_objects_table.c.namespace == _NAMESPACE).limit(1)
+            return session.execute(held).first() is not None
+
+    def _adopt_stored_objects(self) -> None:
+        """Turn the stored catalogue document into invoice rows and index every stored invoice, in one transaction.
+
+        The document is removed in the transaction that writes its invoices as
+        rows, guarded on the revision it was read at, and the transaction
+        commits only when the index names exactly the invoices that were
+        stored: the same count and the same digest of their sorted ids. Run
+        again, it finds an indexed store and does nothing.
+        """
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+        from ..storage.sql.secure_object_records import SecureObjectDeletion
+
+        document: InvoiceCatalogue | None = None
+        rows: dict[str, Invoice] = {}
+        with invoice_validation_pass():
+            for record in self._objects.list_records(
+                _NAMESPACE,
+                expected_class=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
+                max_supported_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
+            ):
+                if invoice_namespace_object_key(record.payload) == _CATALOGUE_DOCUMENT_KEY:
+                    document = decode_enveloped_payload(
+                        record.payload,
+                        definition=INVOICE_CATALOGUE_NAMESPACE,
+                        model_type=InvoiceCatalogue,
+                        object_key=_CATALOGUE_DOCUMENT_KEY,
+                    )
+                else:
+                    invoice = _decode_invoice(record.payload)
+                    rows[invoice.invoice_id] = invoice
+        listed = dict(document.invoices) if document is not None else {}
+        for invoice_id, invoice in listed.items():
+            if invoice_id in rows and rows[invoice_id] != invoice:
+                raise InvoicePersistenceError("a stored invoice row differs from the catalogue document's invoice")
+        ordered = (*listed.values(), *(rows[invoice_id] for invoice_id in sorted(rows) if invoice_id not in listed))
+        self._refuse_foreign_buckets((invoice.bucket_id for invoice in ordered), direction="read from")
+        expected_digest = invoice_membership_digest(invoice.invoice_id for invoice in ordered)
+        writes = tuple(
+            _row_write(invoice, expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID)
+            for invoice_id, invoice in listed.items()
+            if invoice_id not in rows
+        )
+        deletions: tuple[SecureObjectDeletion, ...] = ()
+        if document is not None:
+            revisions = self._objects.peek_many_revision_ids(_NAMESPACE, (_CATALOGUE_DOCUMENT_KEY,))
+            deletions = (
+                SecureObjectDeletion(
+                    namespace=_NAMESPACE,
+                    hashed_object_key=secure_object_key_digest(_CATALOGUE_DOCUMENT_KEY),
+                    expected_revision_id=revisions.get(_CATALOGUE_DOCUMENT_KEY),
+                ),
+            )
+
+        def index_rows(session: Connection) -> None:
+            insert_invoice_index_rows(session, ordered)
+            # A row that arrived without its index arrived without its lookups too.
+            for invoice in rows.values():
+                replace_object_routes(
+                    session,
+                    namespace=_NAMESPACE,
+                    object_key_digest=secure_object_key_digest(invoice_object_key(invoice.invoice_id)),
+                    routes=_routes_of(invoice),
+                )
+            held = indexed_invoice_ids(session)
+            if len(held) != len(ordered) or invoice_membership_digest(held) != expected_digest:
+                raise InvoicePersistenceError("the invoice index does not name exactly the stored invoices")
+
+        if writes or deletions:
+            self._objects.apply_batch(writes, deletions, update_routing=index_rows if ordered else None)
+        elif ordered:
+            self._objects.rebuild_routing(_NAMESPACE, index_rows)
+        _log.info(
+            "stored invoices given rows and index entries=%d from_document=%d membership_sha256=%s",
+            len(ordered),
+            len(writes),
+            expected_digest,
+        )
+
+
+def _catalogue_of(invoices: Mapping[str, Invoice]) -> InvoiceCatalogue:
+    return InvoiceCatalogue.model_validate({"invoices": invoices})
+
+
+def _in_index_order[RowT](invoice_ids: Sequence[str], rows: Mapping[str, RowT]) -> dict[str, RowT]:
+    """Return ``rows`` in the order of ``invoice_ids``, refusing an indexed invoice that has no row."""
+    ordered: dict[str, RowT] = {}
+    for invoice_id in invoice_ids:
+        row = rows.get(invoice_id)
+        if row is None:
+            raise InvoicePersistenceError("an indexed invoice has no stored row")
+        ordered[invoice_id] = row
+    return ordered
+
+
+def _decode_invoice(payload: bytes) -> Invoice:
+    return decode_enveloped_payload(
+        payload, definition=INVOICE_CATALOGUE_NAMESPACE, model_type=Invoice, object_key="invoice"
+    )
+
+
+def _row_writes(rows: Iterable[tuple[Invoice, str | None]]) -> tuple[SecureObjectWrite, ...]:
+    """Return the row write of each ``(invoice, expected row revision)``.
+
+    Writing an invoice validates it once more, and every invoice asks the
+    registry the same questions, so the rows of one batch are written in one
+    validation pass that answers each question once.
+    """
+    with invoice_validation_pass():
+        return tuple(_row_write(invoice, expected_revision_id=revision) for invoice, revision in rows)
+
+
+def _row_write(invoice: Invoice, *, expected_revision_id: str | None) -> SecureObjectWrite:
+    """Return the encrypted-row write of one invoice, optionally guarded on its row's revision."""
+    from ..storage.envelope.contract import Envelope
+
+    routes: tuple[SecureObjectRoute, ...] | None = _routes_of(invoice)
+    if not routes and expected_revision_id == ABSENT_SECURE_OBJECT_REVISION_ID:
+        # A row that must not exist yet has no earlier lookup to clear.
+        routes = None
+    envelope = Envelope[Invoice](
+        schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
+        written_at=now(),
+        classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
+        payload=invoice,
+    )
+    return SecureObjectWrite(
+        namespace=_NAMESPACE,
+        object_key=invoice_object_key(invoice.invoice_id),
+        classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
+        schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
+        written_at=envelope.written_at,
+        payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
+        expected_revision_id=expected_revision_id,
+        routes=routes,
+    )
+
+
+def _row_deletion(invoice_id: str, *, expected_revision_id: str | None) -> SecureObjectDeletion:
+    """Return the removal of one invoice row by its key digest, optionally guarded on its row's revision."""
+    from ..storage.crypto.encrypted_columns import secure_object_key_digest
+    from ..storage.sql.secure_object_records import SecureObjectDeletion
+
+    return SecureObjectDeletion(
+        namespace=_NAMESPACE,
+        hashed_object_key=secure_object_key_digest(invoice_object_key(invoice_id)),
+        expected_revision_id=expected_revision_id,
+    )
+
 
 __all__ = [
     "InvoiceCatalogueRepository",
+    "InvoiceRowBatch",
+    "invoice_namespace_object_key",
+    "invoice_object_key",
 ]

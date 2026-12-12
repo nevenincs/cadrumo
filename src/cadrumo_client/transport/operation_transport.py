@@ -8,14 +8,17 @@ from ..contracts.contracts import RefusalCode, RefusalError
 from ..contracts.operation_access import (
     OperationAcknowledged,
     OperationContractReply,
+    OperationContractsReply,
     OperationFinancialInput,
     OperationManaged,
     OperationObserved,
     OperationPage,
     OperationPayloadReady,
     OperationProjected,
+    OperationRan,
     OperationReply,
     OperationRequest,
+    OperationRun,
     OperationSecret,
     OperationSubmit,
     OperationSubmitPayload,
@@ -32,6 +35,35 @@ from .enrollment_transport import EnrollmentTransport
 from .frame_io import MAXIMUM_FRAME_BYTES, write_document, write_secret
 
 
+def _fits_one_frame(request: OperationSubmit | OperationRun) -> bool:
+    """Whether ``request`` travels as one document; a larger submission is streamed instead."""
+    try:
+        return len(canonical_json_bytes(request.model_dump(mode="json"))) <= MAXIMUM_FRAME_BYTES
+    except (UnicodeError, ValueError):
+        raise RefusalError(RefusalCode.INVALID_FRAME) from None
+
+
+def operation_run(submission: OperationSubmit, *, settle_wait_ms: int, page_limit: int = 1) -> OperationRun | None:
+    """The run that submits, starts and observes ``submission`` in one exchange, or None when it cannot.
+
+    A run is one document, so a submission too large for one frame keeps the
+    streamed submission and its own start.
+    """
+    run = OperationRun(
+        request_id=submission.request_id,
+        profile_id=submission.profile_id,
+        session_id=submission.session_id,
+        definition_id=submission.definition_id,
+        subject_ref=submission.subject_ref,
+        payload_json=submission.payload_json,
+        idempotency_key=submission.idempotency_key,
+        omit_failure_detail=submission.omit_failure_detail,
+        settle_wait_ms=settle_wait_ms,
+        page_limit=page_limit,
+    )
+    return run if _fits_one_frame(run) else None
+
+
 class OperationTransport(EnrollmentTransport):
     """Registered operation exchanges and bounded private payload submission."""
 
@@ -45,21 +77,18 @@ class OperationTransport(EnrollmentTransport):
                     raise RefusalError(RefusalCode.CONNECTION_CLOSED)
                 if isinstance(request, OperationFinancialInput):
                     return self._submit_payload(request, deadline=deadline)
-                if isinstance(request, OperationSubmit):
-                    try:
-                        streamed = len(canonical_json_bytes(request.model_dump(mode="json"))) > MAXIMUM_FRAME_BYTES
-                    except (UnicodeError, ValueError):
-                        raise RefusalError(RefusalCode.INVALID_FRAME) from None
-                    if streamed:
-                        return self._submit_payload(request, deadline=deadline)
+                if isinstance(request, OperationSubmit) and not _fits_one_frame(request):
+                    return self._submit_payload(request, deadline=deadline)
                 write_document(self._channel, request, deadline=deadline)
                 result = self._reply(request.request_id, deadline=deadline).root
                 if not isinstance(
                     result,
                     OperationSubmitted
+                    | OperationRan
                     | OperationAcknowledged
                     | OperationObserved
                     | OperationContractReply
+                    | OperationContractsReply
                     | OperationProjected
                     | OperationPage
                     | OperationManaged

@@ -15,11 +15,14 @@ from typing import TYPE_CHECKING, Final
 
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ...domain.user_profile.values import UserProfileFact
+from ..user_profile.validation import refuse_unwritable_profile_text
 from .errors import WizardMissingFlagError, WizardPreconditionCondition, wizard_no_action_verdict
 from .models import WizardFlow, WizardQuestion
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
+
+    from ...domain.user_profile.schema import ProfileSchemaDefinition
 
 CRITERION_QUESTION_ID: Final[str] = "irpf-activity-income-imputation-criterion"
 YEAR_QUESTION_ID: Final[str] = "irpf-activity-income-imputation-year"
@@ -76,6 +79,31 @@ def election_changes(flow: WizardFlow, supplied: Mapping[str, str]) -> tuple[Use
     return tuple(changes)
 
 
+def refuse_unwritable_election_text(supplied: Mapping[str, str], *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse an election answer or its ejercicio holding text no profile value holds, before any request carries it.
+
+    Each answer is judged at the field it states, and the ejercicio at the
+    field of the answer it dates, the criterion when it dates none, by the
+    text rules every value meets. The answer's own value rules stay with
+    :func:`election_changes`, which reads the canonical answer rather than the
+    text typed.
+
+    Raises:
+        ProfileSchemaValidationError: An answer or the ejercicio is past its
+            field's bound or holds a character the field refuses; the
+            refusal names the field, never the text.
+    """
+    stated = {
+        _QUESTION_PATHS[question_id]: supplied[question_id]
+        for question_id in _STATED_QUESTION_IDS
+        if question_id in supplied
+    }
+    refuse_unwritable_profile_text(stated, schema=schema)
+    if YEAR_QUESTION_ID in supplied:
+        dated = next(iter(stated), CRITERION_PROFILE_PATH)
+        refuse_unwritable_profile_text({dated: supplied[YEAR_QUESTION_ID]}, schema=schema)
+
+
 def election_answers(answers: BaseModel, *, stored: Mapping[str, str]) -> dict[str, str]:
     """Return the election answers a completed answers model states, as canonical tokens.
 
@@ -110,12 +138,23 @@ def _election_questions(flow: WizardFlow) -> dict[str, WizardQuestion]:
 
 
 def _year_required(flow: WizardFlow) -> WizardMissingFlagError:
+    """Refuse an undated election answer, naming both ways to state it for a year.
+
+    The words are served to every surface, so they are filled only from context
+    the error record carries to another process: the flag form stays an
+    internal key, and the sentence names the tax year answer and the election
+    operation by their protocol tokens instead.
+    """
+    from ..user_profile.imputation_election_contracts import PROFILE_IMPUTATION_ELECTION_SET_OPERATION_DEFINITION_ID
+
     return WizardMissingFlagError(
         translated_message="application.wizard.errors.imputation_year_required",
         context={
             "flow_id": flow.id,
             "missing": (YEAR_QUESTION_ID,),
             "missing_flags": f"--{YEAR_QUESTION_ID}",
+            "year_question": YEAR_QUESTION_ID,
+            "election_operation": PROFILE_IMPUTATION_ELECTION_SET_OPERATION_DEFINITION_ID,
         },
         precondition_verdict=wizard_no_action_verdict(
             condition=WizardPreconditionCondition.REQUIRED_FLAGS_SUPPLIED,
@@ -135,4 +174,5 @@ __all__ = [
     "YEAR_QUESTION_ID",
     "election_answers",
     "election_changes",
+    "refuse_unwritable_election_text",
 ]

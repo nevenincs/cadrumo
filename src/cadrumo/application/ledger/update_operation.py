@@ -31,6 +31,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -39,7 +40,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_common import require_registered_own_account
 from .eur_figures import EurFiguresEffect, eur_figures_effect
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import update_manual_transaction_fields
 from .models import (
@@ -119,8 +120,7 @@ def _prepare_update(
 ) -> tuple[LedgerActionPorts, TransactionCatalogue, str, ManualLedgerTransactionPatch]:
     ports = ports_factory(bucket_id=bucket_id, operation=operation)
     require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-    catalogue = ports.transaction_repository.load()
-    transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+    transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
     patch_values = manual_patch_values(payload, operation=operation)
     patch = ManualLedgerTransactionPatch.model_validate(patch_values)
     return ports, catalogue, transaction_id, patch
@@ -405,6 +405,7 @@ def build_ledger_update_definition(
 ) -> OperationDefinition:
     """Declare durable, exact-profile update with a bounded encrypted result."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_UPDATE_OPERATION_DEFINITION_ID,
         request_type=LedgerUpdateRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

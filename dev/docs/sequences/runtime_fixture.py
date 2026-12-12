@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from cadrumo.adapters.outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from cadrumo.application.exchange_rate_provider import bind_exchange_rate_provider_factory
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.automation_custody_port import NativeSecretBackend
 from cadrumo.core.config import load_settings, override_settings
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
@@ -181,12 +181,14 @@ class SequenceLoginObservation:
     def __init__(self, owner: str, login_id: str) -> None:
         self.owner, self.login_id = owner, login_id
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=self.owner,
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.INELIGIBLE,
             credential_facilities=credential_facilities,
         )

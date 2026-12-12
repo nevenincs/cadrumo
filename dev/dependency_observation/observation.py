@@ -201,6 +201,10 @@ def module_files(module: str, source_roots: Iterable[Path]) -> Iterator[Path]:
             for candidate in (base / "__init__.py", base.with_suffix(".py")):
                 if candidate.is_file():
                     yield candidate
+            # Every deeper candidate lies under ``base``; most dotted names end in a
+            # function or class, so stop at the first prefix that is no directory.
+            if not base.is_dir():
+                break
 
 
 def static_import_closure(
@@ -212,6 +216,8 @@ def static_import_closure(
     """Return ``starts`` and every module under ``source_roots`` they import, transitively, read statically."""
     pending = list(starts)
     seen: set[Path] = set()
+    # Thousands of modules import the same names; resolve each name once per walk.
+    resolved: dict[str, tuple[Path, ...]] = {}
     while pending:
         path = pending.pop()
         if path in seen:
@@ -220,7 +226,12 @@ def static_import_closure(
         package = _package_of(path, source_roots)
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for module in imported_modules(tree, package):
-            pending.extend(imported for imported in module_files(module, source_roots) if admit(imported))
+            files = resolved.get(module)
+            if files is None:
+                files = resolved[module] = tuple(
+                    imported for imported in module_files(module, source_roots) if admit(imported)
+                )
+            pending.extend(files)
     return seen
 
 

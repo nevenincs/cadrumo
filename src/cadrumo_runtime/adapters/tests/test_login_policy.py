@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import LoginEligibility
 from cadrumo.core.config import Settings, override_settings
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import ByteChannel, Peer, RefusalCode, RefusalError
@@ -62,7 +62,7 @@ def test_development_policy_preserves_owner_and_credential_facility_and_retires_
     assert policy.inventory().logins == (first,)
     for facilities in Availability:
         observation = first.observe(credential_facilities=facilities)
-        assert observation.active and observation.lock_state is OsLockState.UNLOCKED and observation.unlocked
+        assert observation.active
         assert observation.unattended is LoginEligibility.ELIGIBLE
         assert observation.credential_facilities is facilities
     with pytest.raises(RefusalError) as refused:
@@ -70,7 +70,7 @@ def test_development_policy_preserves_owner_and_credential_facility_and_retires_
     assert refused.value.reason is RefusalCode.PEER_UNTRUSTED
     stop.set()
     stopped = first.observe(credential_facilities=Availability.UNAVAILABLE)
-    assert not stopped.active and stopped.lock_state is OsLockState.UNKNOWN and not stopped.unlocked
+    assert not stopped.active and stopped.unattended is LoginEligibility.INELIGIBLE
     assert policy.inventory().logins == ()
     with pytest.raises(RefusalError) as draining:
         policy.capture(_channel("synthetic-owner"))

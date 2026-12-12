@@ -15,6 +15,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
+from ...modelo_390_attestation import year_end_attestation_observed_at_text
 from .doors import DOORS, Door, statement_args, statement_gap
 from .intake import (
     Kind,
@@ -208,7 +209,8 @@ def _evidence_args(case: Case, plan: RowPlan) -> list[str] | StageResult:
     if plan.period != plan.last_owed_period:
         return ["--no-joint-return-elected"]
     attestation = [*_WORK, "attest-m303-exonerado-390", "--year", str(plan.year), "--period", plan.period]
-    observed = ["--observed-at", f"{plan.year}-12-31T12:00Z", "--by", case.report.actor]
+    # Observed on the first day after the year closes, the first day the attestation admits.
+    observed = ["--observed-at", year_end_attestation_observed_at_text(plan.year), "--by", case.report.actor]
     attested = _step(case, "attest-m303-exonerado-390", [*attestation, *observed])
     if attested.kind is not Kind.OK:
         return failed(attested, "attest-m303-exonerado-390")

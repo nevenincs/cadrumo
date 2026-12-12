@@ -19,6 +19,7 @@ from ...core.time.clock import now as clock_utc_now
 from .custody_hold import ProfileCustodyHoldAuthority
 from .custody_hold_models import ProfileCustodyRetentionOverride, hold_permits_local_deletion
 from .custody_ports import ProfileCustodyPort, profile_custody_port
+from .custody_publication_fence import publish_create_capsule, record_create_publication_fence
 from .custody_record_ports import ProfileCustodyEnvelopePort, ProfileCustodySentinelPort
 from .custody_repository import (
     ProfileCustodyTransactionRepository,
@@ -49,6 +50,7 @@ from .login_session import (
 from .profile_pointer import active_profile_pointer_transaction
 
 _log = get_logger(__name__)
+_NOT_UNRESOLVED = "errors.refused.refused_profile_creation_not_unresolved"
 
 
 def _staged[FieldT](value: FieldT | None, *, field: str) -> FieldT:
@@ -86,6 +88,24 @@ class ProfileCustodyDisplacedSessionRetirementError(ProfileCustodyTransactionCon
     than an oversight to correct: the underlying removal fails when something
     else holds the receipt open -- another reader, a backup automation, a scanner --
     which clears on its own, so a second attempt is the right advice to give.
+    """
+
+
+class ProfileCreationNotUnresolvedError(ProfileCustodyTransactionRefusalError):
+    """The operator asked to finish a profile creation that is not unfinished.
+
+    Finishing is offered only for a profile whose published capsule has a create
+    journal and no receipt.  A settled profile, or one whose create left no
+    capsule to finish, is refused permanently rather than retried.
+    """
+
+
+class ProfileCreationSelectionChangedError(ProfileCustodyTransactionConflictError):
+    """The profile selection changed between the operator's request and finishing it.
+
+    Finishing selects the profile from the selection the operator acted on; a
+    selection another process made in between is never replaced.  Running the
+    action again acts on the new selection, so the code is retryable.
     """
 
 
@@ -308,6 +328,79 @@ class ProfileCustodyTransactionService:
         if staged_label.label != label_value:
             raise ProfileCustodyTransactionConflictError("verified create stage label differs from its journal")
 
+    def settle_interrupted_create(
+        self,
+        profile_id: UUID,
+        *,
+        now: datetime | None = None,
+    ) -> ProfileCustodyTransactionReceipt | None:
+        """Finish the create that published this profile's capsule, when a crash left it unfinished.
+
+        The probe reads the committed capsule's transaction and its journal
+        without the profile lock, so a settled profile costs two bounded reads
+        and nothing is written.  An unfinished create is recovered under the
+        lock by :meth:`recover_create`.  A create recovery cannot settle raises,
+        and its journal is left as it was, for the listing to report.
+        """
+        transaction_id = self._adapters.load_password_material(profile_id, root=self._root).commit.transaction_id
+        if not os.path.lexists(self._repository.journal_path(transaction_id)):
+            return None
+        journal = self._repository.load_journal(transaction_id)
+        if (
+            journal.operation is not ProfileCustodyTransactionOperation.CREATE
+            or journal.state is ProfileCustodyTransactionState.COMPLETE
+        ):
+            return None
+        return self.recover_create(transaction_id, now=now)
+
+    def finish_unresolved_create(
+        self,
+        profile_id: UUID,
+        *,
+        observed_pointer: BucketPointer,
+        now: datetime | None = None,
+    ) -> ProfileCustodyTransactionReceipt:
+        """Finish an unresolved create because the operator chose this profile.
+
+        Automatic recovery never moves a selection that changed since the create
+        began, so such a create stays unresolved.  This is the operator's own
+        act of choosing the profile: it publishes the selection from
+        ``observed_pointer`` -- the selection the operator acted on, whatever it
+        names -- to this profile, then writes the create's normal receipt.  The
+        create is bound to the committed capsule's own transaction; a pointer
+        changed since ``observed_pointer`` is refused, never replaced.
+        """
+        instant = (now or clock_utc_now()).astimezone(UTC)
+        with profile_custody_transaction_lock(self._root, profile_id):
+            journal = self._unresolved_create_journal(profile_id)
+            if journal.state is not ProfileCustodyTransactionState.POINTER_PUBLISHED:
+                journal = self._publish_verified_create(journal, instant, operator_selection=observed_pointer)
+            return self._finish_create_recovery(journal, instant)
+
+    def _unresolved_create_journal(self, profile_id: UUID) -> ProfileCustodyTransactionJournal:
+        """Return the create journal of this profile's committed capsule, when it has no receipt."""
+        if profile_id not in self._adapters.list_committed_profile_ids(root=self._root):
+            raise ProfileCreationNotUnresolvedError(translated_message=_NOT_UNRESOLVED)
+        transaction_id = self._adapters.load_password_material(profile_id, root=self._root).commit.transaction_id
+        if not os.path.lexists(self._repository.journal_path(transaction_id)) or os.path.lexists(
+            self._repository.receipt_path(transaction_id)
+        ):
+            raise ProfileCreationNotUnresolvedError(translated_message=_NOT_UNRESOLVED)
+        journal = self._repository.load_journal(transaction_id)
+        if (
+            journal.operation is not ProfileCustodyTransactionOperation.CREATE
+            or journal.profile_id != profile_id
+            or journal.transaction_id != transaction_id
+            or journal.state
+            not in {
+                ProfileCustodyTransactionState.STAGE_VERIFIED,
+                ProfileCustodyTransactionState.CAPSULE_PUBLISHED,
+                ProfileCustodyTransactionState.POINTER_PUBLISHED,
+            }
+        ):
+            raise ProfileCreationNotUnresolvedError(translated_message=_NOT_UNRESOLVED)
+        return journal
+
     def recover_create(
         self,
         transaction_id: UUID,
@@ -412,6 +505,7 @@ class ProfileCustodyTransactionService:
         instant: datetime,
         *,
         label_checked_under_lock: bool = False,
+        operator_selection: BucketPointer | None = None,
     ) -> ProfileCustodyTransactionJournal:
         """Publish a verified stage and compare-and-swap the active pointer.
 
@@ -424,6 +518,15 @@ class ProfileCustodyTransactionService:
 
         Selecting another capsule does not revoke its runtime-owned sign-in.
         Local key handover is settled by the session publication owner.
+
+        A published capsule whose durability fence failed is kept and the
+        create completes: the journal and the receipt carry
+        ``publication_unconfirmed`` until a later access fences it again.
+
+        ``operator_selection`` is passed only by the operator's explicit act of
+        finishing this create: the swap then starts from that observed
+        selection instead of the one the create captured, and any other value
+        is refused.  Automatic recovery never passes it.
         """
         proposed_custody_digest_value = _staged(journal.proposed_custody_digest, field="proposed_custody_digest")
         if not label_checked_under_lock:
@@ -439,18 +542,26 @@ class ProfileCustodyTransactionService:
             if inventory.digest != proposed_custody_digest_value:
                 raise ProfileCustodyTransactionConflictError("verified create stage differs from its journal")
             self._verify_staged_create_label(journal)
-            self._adapters.publish_staged(
-                profile_id=journal.profile_id, transaction_id=journal.transaction_id, root=self._root
-            )
-            published = journal.with_update(state=ProfileCustodyTransactionState.CAPSULE_PUBLISHED, updated_at=instant)
-            self._repository.save_journal(published)
-            journal = published
+            journal = publish_create_capsule(custody=self._adapters, root=self._root, journal=journal, instant=instant)
+            self._repository.save_journal(journal)
         elif final is not None:
             inventory = self._current_create_inventory(journal)
             if inventory is None:
                 raise ProfileCustodyTransactionConflictError("verified create final capsule is absent")
-            journal = journal.with_update(state=ProfileCustodyTransactionState.CAPSULE_PUBLISHED, updated_at=instant)
-            self._repository.save_journal(journal)
+            # Renamed under this journal but perhaps never confirmed durable: a
+            # failed fence, or a crash between the rename and the journal.
+            journal = record_create_publication_fence(
+                custody=self._adapters,
+                repository=self._repository,
+                root=self._root,
+                journal=journal,
+                instant=instant,
+            )
+            if journal.state is not ProfileCustodyTransactionState.CAPSULE_PUBLISHED:
+                journal = journal.with_update(
+                    state=ProfileCustodyTransactionState.CAPSULE_PUBLISHED, updated_at=instant
+                )
+                self._repository.save_journal(journal)
         else:
             raise ProfileCustodyTransactionConflictError("verified create stage disappeared before publication")
         replacement_bucket_id = str(journal.profile_id)
@@ -460,7 +571,13 @@ class ProfileCustodyTransactionService:
         )
         with active_profile_pointer_transaction(self._root) as pointer_transaction:
             current = pointer_transaction.read()
-            if current == journal.pointer_before:
+            if operator_selection is not None:
+                if current != operator_selection:
+                    raise ProfileCreationSelectionChangedError(
+                        translated_message="errors.refused.refused_profile_creation_selection_changed"
+                    )
+                pointer_transaction.compare_and_select(expected=operator_selection, bucket_id=replacement_bucket_id)
+            elif current == journal.pointer_before:
                 pointer_transaction.compare_and_select(
                     expected=journal.pointer_before,
                     bucket_id=replacement_bucket_id,
@@ -505,6 +622,7 @@ class ProfileCustodyTransactionService:
             inventory=inventory,
             pointer_cleared=False,
             pointer_published=True,
+            publication_unconfirmed=journal.publication_unconfirmed,
         )
         receipt = self._repository.write_receipt(receipt)
         self._repository.save_journal(
@@ -992,4 +1110,9 @@ class ProfileCustodyTransactionService:
             raise ProfileCustodyTransactionRefusalError("delete confirmation is not bound to the prepared local target")
 
 
-__all__ = ["ProfileCustodyDisplacedSessionRetirementError", "ProfileCustodyTransactionService"]
+__all__ = [
+    "ProfileCreationNotUnresolvedError",
+    "ProfileCreationSelectionChangedError",
+    "ProfileCustodyDisplacedSessionRetirementError",
+    "ProfileCustodyTransactionService",
+]

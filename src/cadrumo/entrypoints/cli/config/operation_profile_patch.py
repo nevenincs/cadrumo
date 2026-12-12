@@ -17,6 +17,7 @@ from ....application.user_profile.profile_operation_contracts import (
     ProfilePatchValue,
 )
 from ....application.user_profile.view_operation import ProfileViewFactItem, ProfileViewItem, ProfileViewPageKind
+from ....application.wizard.imputation_election import refuse_unwritable_election_text
 from ....application.wizard.patch_edit import WizardPatchPersister, validate_profile_patch
 from .profile_mutation import execute_profile_mutation, mutation_deadline, read_mutation_baseline
 
@@ -33,6 +34,7 @@ def profile_patch_persister(
     def persist(
         *, profile_id: str, supplied: Mapping[str, str], colegio_concertado: bool | None
     ) -> tuple[dict[str, str], bool]:
+        refuse_unwritable_election_text(supplied, schema=operation.profile_decode_context().schema)
         identity = UUID(profile_id)
         client = require_profile_client(ctx, expected_profile_id=identity)
         deadline = mutation_deadline()

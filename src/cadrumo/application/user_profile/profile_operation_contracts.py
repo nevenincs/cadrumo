@@ -13,6 +13,7 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import profile_operation_subject
+from ...core.text_bounds import PROFILE_TEXT_MAX_LENGTH
 from ...domain.user_profile.plantilla_media import PlantillaMediaState
 from ...domain.user_profile.values import ProfileFactEffectiveWindow
 from ..operations.models import OperationTerminalReceipt
@@ -127,7 +128,7 @@ class ProfilePatchValue(BaseModel):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     question_id: str = Field(min_length=1, max_length=128)
-    value: str = Field(max_length=4096, repr=False)
+    value: str = Field(max_length=PROFILE_TEXT_MAX_LENGTH, repr=False)
 
 
 class ProfilePatchOperationRequest(BaseModel):

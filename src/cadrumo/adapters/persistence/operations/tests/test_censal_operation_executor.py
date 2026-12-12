@@ -508,7 +508,9 @@ def test_censal_executor_rejects_none_and_post_commit_failure_stays_unknown(tmp_
             assert pending is not None
             await apply_pending(supervisor, operation_id, pending)
             terminal = await supervisor.await_terminal(operation_id)
-            assert terminal.terminal_condition is OperationTerminalCondition.FAILED
+            assert terminal.terminal_condition is OperationTerminalCondition.REFUSED
+            assert terminal.terminal_receipt is not None
+            assert terminal.terminal_receipt.refusal_ref == "REFUSED_PROFILE_STALE_REVISION"
             assert terminal.effect is OperationEffect.NONE
 
         asyncio.run(stale_race_run())

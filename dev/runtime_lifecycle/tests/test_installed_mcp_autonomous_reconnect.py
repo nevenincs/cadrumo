@@ -48,6 +48,7 @@ from cadrumo.application.user_profile.automation_custody_port import AutomationS
 from cadrumo.core.async_cleanup import await_cancellation_complete, close_async_resources
 from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -63,7 +64,7 @@ from cadrumo_client.commands.compiler import build_command_app
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, ProfileAccessStatus
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.installed_client import open_installed_client
-from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.commands.command_specs import RUNTIME_COMMAND_GRAPH
 from cadrumo_runtime.commands.lifecycle import dispatch_runtime_behavior
 from cadrumo_runtime.host.profile_connections import RuntimeProfileConnections
@@ -300,7 +301,7 @@ async def _assert_live_connection_fenced(
     assert set(search_refusal) <= {"outcome", "code", "remedy", "notice"}
     assert search_refusal["outcome"] == "refused"
     assert search_refusal["code"] in _LIVE_RETIREMENT_CODES
-    assert search_refusal["remedy"] == SIGN_IN_REMEDY
+    assert search_refusal["remedy"] == notice(McpNotice.SIGN_IN_REMEDY, output_language())
     assert str(reference) not in repr(search_refusal)
     cached_result = await client.call_tool("result", result_args)
     assert cached_result.is_error is True
@@ -308,7 +309,7 @@ async def _assert_live_connection_fenced(
     assert set(cached_refusal) <= {"outcome", "code", "remedy", "notice"}
     assert cached_refusal["outcome"] == "refused"
     assert cached_refusal["code"] in _LIVE_RETIREMENT_CODES
-    assert cached_refusal["remedy"] == SIGN_IN_REMEDY
+    assert cached_refusal["remedy"] == notice(McpNotice.SIGN_IN_REMEDY, output_language())
     assert str(reference) not in repr(cached_refusal)
 
 
@@ -328,7 +329,7 @@ async def _assert_new_connection_refused_after_revocation(
     assert search_refusal == {
         "outcome": "refused",
         "code": revoked["denial"],
-        "remedy": SIGN_IN_REMEDY,
+        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
     }
     assert str(reference) not in repr(search.structured_content)
     denied = await client.call_tool("observe", {"observation": {}})
@@ -336,7 +337,7 @@ async def _assert_new_connection_refused_after_revocation(
     assert structured_object(denied.structured_content) == {
         "outcome": "refused",
         "code": revoked["denial"],
-        "remedy": SIGN_IN_REMEDY,
+        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
     }
     assert str(reference) not in repr(denied.structured_content)
 

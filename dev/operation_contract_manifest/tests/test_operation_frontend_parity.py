@@ -4,17 +4,20 @@ One exception is the person's own act: a credential or access act, or a
 request carrying the person's consent to send a stored document off this
 machine. It is answered alike on the person's frontends, and on external client and the
 automation host it is either answered the same or refused with the typed
-person-act refusal.
+person-act refusal. The access policy decides a person's act on the session's
+kind and the connection's verified peer class, so it answers one connection
+alike whatever frontend is named.
 
-The person-driven Sede browser view additionally requires the desktop window
-that displays and drives its stream. Every other frontend must receive a
-typed frontend or person-act refusal; ordinary operations retain parity.
+A desktop person's act, such as the person-driven Sede browser view or the
+outside-agent key and network-door acts, additionally requires the desktop
+window. Every other frontend must receive a typed frontend or person-act
+refusal; ordinary operations retain parity.
 
 No definition declares the frontends it is open to: every registered
 ordinary operation is open to all of them. What a submission is answered is decided in
 two places, the operation's own access resolver and the access policy that
-holds the resolved access to the session. Apart from the Sede view's window
-requirement, neither may tell the person's frontends apart. This file puts both
+holds the resolved access to the session. Apart from a desktop person's act's
+window requirement, neither may tell the person's frontends apart. This file puts both
 to every registered operation, through the production registry and with the real policy evaluation.
 
 Each operation is asked on requests built from its registered schema alone
@@ -50,7 +53,12 @@ from cadrumo.application.ledger.invoice_evidence_extract_operation import Ledger
 from cadrumo.application.operations.access_resolution import OperationAccessContext, resolve_operation_access
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.operation_definition import OperationDefinition
-from cadrumo.application.operations.person_acts import operation_is_persons_act
+from cadrumo.application.operations.person_act_declaration import OperationPersonAct
+from cadrumo.application.operations.person_acts import (
+    OperationPolicyRow,
+    operation_is_persons_act,
+    operation_policy_table,
+)
 from cadrumo.application.operations.registry import (
     OperationPublicDefinitionContractV1,
     OperationPublicDefinitionRegistrationV1,
@@ -83,6 +91,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from dev.operation_contract_manifest.tests.test_operation_catalogue import production_operation_registry
 from dev.runtime_lifecycle.tests.test_operation_mcp_surfaces import (
     ALLOWED_OPERATION_ACCESS,
@@ -142,9 +151,14 @@ def test_neither_a_definition_nor_its_public_contract_declares_the_frontends_it_
 
 
 def _session_answer(
-    request: OperationAccessRequest, policy: OperationAccessPolicy, *, human: bool, registry: OperationRegistry
+    request: OperationAccessRequest,
+    policy: OperationAccessPolicy,
+    *,
+    human: bool,
+    registry: OperationRegistry,
+    peer: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> str:
-    """Name what the real access policy answers one session kind for one resolved access.
+    """Name what the real access policy answers one session kind on one verified peer class for one resolved access.
 
     The session's ceilings hold every operation and action and exactly the
     disclosures the policy makes, and it names no surface, so a refusal is the
@@ -161,7 +175,7 @@ def _session_answer(
         grant=None if human else operation_api_grant(disclosures),
         key=None if human else operation_api_key(disclosures),
         profile=operation_profile_record(disclosures),
-        context=operation_connection_context(),
+        context=operation_connection_context(peer),
     )
     return decision.code.value if isinstance(decision, AccessDenied) else ALLOWED_OPERATION_ACCESS
 
@@ -195,52 +209,83 @@ def _widest_submission(
     return request, policy
 
 
-def test_every_registered_definition_is_submittable_from_every_frontend_by_either_kind_of_session() -> None:
-    """The access policy admits a submission of each operation from each frontend, with no surface named.
+_ADMITTING_PEERS: Mapping[OperationPolicyRow, frozenset[PeerClass]] = {
+    OperationPolicyRow.PERSONS_ACT: frozenset({PeerClass.DESKTOP_APPLICATION, PeerClass.LOCAL_CLIENT}),
+    OperationPolicyRow.DESKTOP_PERSONS_ACT: frozenset({PeerClass.DESKTOP_APPLICATION}),
+}
+"""The verified peers on which the person's own session takes each kind of act, written out here
+rather than read from the predicate under test."""
 
-    A person's own act is the one exception, and only on an automation's frontend, where it is refused, typed.
+
+def _persons_act_rows() -> dict[str, OperationPolicyRow]:
+    table = operation_policy_table(production_operation_registry())
+    return {definition_id: row for definition_id, row in table.items() if row is not OperationPolicyRow.OPEN}
+
+
+def test_every_registered_definition_is_answered_alike_on_every_frontend_by_either_kind_of_session() -> None:
+    """No frontend a client names changes what the access policy answers a submission.
+
+    An ordinary operation is admitted from each frontend to the person's
+    session and to a key session. A person's act is decided on the session's
+    kind and the connection's verified class alone, so on one connection it
+    gets one answer whatever frontend is named, and a key session is refused it.
     """
+    persons_acts = _persons_act_rows()
     refused: dict[str, str] = {}
-    persons_acts: set[str] = set()
+    unlike: dict[str, dict[str, str]] = {}
     for definition_id in _definition_ids():
-        contract = production_operation_registry().lookup_public_contract(definition_id)
-        persons = operation_is_persons_act(definition_id, ephemeral_secret_required=contract.ephemeral_secret_required)
-        for frontend in _FRONTENDS:
-            request, policy = _widest_submission(definition_id, frontend)
-            for human in (True, False):
-                answer = _session_answer(request, policy, human=human, registry=production_operation_registry())
-                if persons and frontend in _AUTOMATION_FRONTENDS and answer == _PERSON_ACT_REQUIRED:
-                    persons_acts.add(definition_id)
-                    continue
-                if answer != ALLOWED_OPERATION_ACCESS:
-                    refused[f"{definition_id} on {frontend.value}, {'human' if human else 'key'} session"] = answer
-    assert not refused, f"submissions the access policy refuses for a frontend: {refused}"
-    # The exception is exercised, so a person's act left open to the automation would show here.
+        for human in (True, False):
+            answers: dict[str, str] = {}
+            for frontend in _FRONTENDS:
+                request, policy = _widest_submission(definition_id, frontend)
+                answers[frontend.value] = _session_answer(
+                    request, policy, human=human, registry=production_operation_registry()
+                )
+            kind = "human" if human else "key"
+            if len(set(answers.values())) != 1:
+                unlike[f"{definition_id}, {kind} session"] = answers
+            elif definition_id not in persons_acts and set(answers.values()) != {ALLOWED_OPERATION_ACCESS}:
+                refused[f"{definition_id}, {kind} session"] = next(iter(answers.values()))
+            elif definition_id in persons_acts and not human:
+                assert set(answers.values()) == {_PERSON_ACT_REQUIRED}, definition_id
+    assert not unlike, f"submissions answered differently by the frontend named: {unlike}"
+    assert not refused, f"ordinary submissions the access policy refuses: {refused}"
+    # The exception is exercised, so a person's act left open would show here.
     assert persons_acts
 
 
-def test_every_persons_act_is_refused_on_each_automation_frontend_and_admitted_on_each_persons_frontend() -> None:
-    """The door-by-frontend matrix of the registered person's acts, through the production registry and policy.
-
-    Each frontend is on one side: a new one fails here until it is placed.
-    """
-    persons = frozenset(
-        {OperationFrontendProjection.CLI, OperationFrontendProjection.TUI, OperationFrontendProjection.DESKTOP}
-    )
-    assert persons | _AUTOMATION_FRONTENDS == frozenset(OperationFrontendProjection)
-    assert not persons & _AUTOMATION_FRONTENDS
-    matrix: dict[tuple[str, str, bool], str] = {}
-    expected: dict[tuple[str, str, bool], str] = {}
+def test_every_act_a_public_contract_shows_as_the_persons_is_a_persons_act_in_the_table() -> None:
+    """A client holding only contracts leaves out no fewer acts than the runtime refuses."""
+    persons_acts = _persons_act_rows()
     for definition_id in _definition_ids():
         contract = production_operation_registry().lookup_public_contract(definition_id)
-        if not operation_is_persons_act(definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
-            continue
+        if operation_is_persons_act(definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
+            assert definition_id in persons_acts, definition_id
+
+
+def test_every_persons_act_is_taken_only_by_the_persons_session_on_an_admitting_peer_whatever_frontend_it_names() -> (
+    None
+):
+    """The door matrix of the registered person's acts, through the production registry and policy.
+
+    Each cell is one act, one named frontend, one session kind and one verified
+    peer class. Every peer class is a row of the matrix, so a new one fails
+    here until it is placed.
+    """
+    assert set(_ADMITTING_PEERS) == set(OperationPolicyRow) - {OperationPolicyRow.OPEN}
+    matrix: dict[tuple[str, str, bool, str], str] = {}
+    expected: dict[tuple[str, str, bool, str], str] = {}
+    for definition_id, row in _persons_act_rows().items():
         for frontend in _FRONTENDS:
             request, policy = _widest_submission(definition_id, frontend)
             for human in (True, False):
-                cell = (definition_id, frontend.value, human)
-                matrix[cell] = _session_answer(request, policy, human=human, registry=production_operation_registry())
-                expected[cell] = _PERSON_ACT_REQUIRED if frontend in _AUTOMATION_FRONTENDS else ALLOWED_OPERATION_ACCESS
+                for peer in PeerClass:
+                    cell = (definition_id, frontend.value, human, peer.value)
+                    matrix[cell] = _session_answer(
+                        request, policy, human=human, registry=production_operation_registry(), peer=peer
+                    )
+                    admitted = human and peer in _ADMITTING_PEERS[row]
+                    expected[cell] = ALLOWED_OPERATION_ACCESS if admitted else _PERSON_ACT_REQUIRED
     assert matrix
     assert matrix == expected, {cell: answer for cell, answer in matrix.items() if answer != expected[cell]}
 
@@ -677,11 +722,13 @@ def _on_the_persons_frontends[AnswerT](
 
     An automation is answered either as the person is, where a later door refuses
     it, or with the person-act refusal; never with anything else.
-    The Sede view separately proves the window requirement's typed refusals.
+    A desktop person's act separately proves the window requirement's typed refusals.
     """
-    if request.definition_id == "live.sede.view":
-        # Only the desktop window consumes and drives the person-held browser
-        # stream. Every excluded frontend must still prove its typed refusal.
+    definition = production_operation_registry().lookup(request.definition_id)
+    if definition.person_act is OperationPersonAct.DESKTOP_PERSONS:
+        # Only the desktop window takes a desktop person's act, such as driving
+        # the person-held browser stream or handling an outside agent's key.
+        # Every excluded frontend must still prove its typed refusal.
         for frontend, answer in by_frontend.items():
             if frontend is OperationFrontendProjection.DESKTOP:
                 continue

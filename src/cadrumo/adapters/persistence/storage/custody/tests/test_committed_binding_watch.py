@@ -21,7 +21,6 @@ from ......core.profile_publication import ProfilePublicationKind
 from .. import automation_profile
 from ..automation_profile import CommittedProfileBindingWatch, current_automation_profile_binding
 from ..capsule import (
-    publish_profile_custody_capsule,
     recognize_current_profile_capsule,
     replace_committed_profile_custody_envelope,
 )
@@ -29,6 +28,7 @@ from ..capsule_records import ProfileCustodyPasswordMaterial
 from ..envelope import create_profile_custody_password_envelope
 from ..records import PROFILE_CUSTODY_ENVELOPE_FILENAME, ProfileCustodyKdfParameters, parse_profile_custody_envelope
 from ..sentinel import create_profile_custody_sentinel
+from .committed_capsule import publish_committed_profile_custody_capsule
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -57,7 +57,7 @@ def _publish(settings: Settings) -> None:
     envelope = create_profile_custody_password_envelope(
         profile_id=_PROFILE_ID, password=_FIRST, dek=_DEK, dek_epoch=_EPOCH, kdf=_kdf(b"a" * 16), settings=settings
     )
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,

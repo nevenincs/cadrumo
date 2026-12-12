@@ -2,7 +2,7 @@
 
 A scenario names its edition by position among the Modelo's editions in the
 pinned authority, oldest first, and is filed for the newest supported year that
-edition serves. The authority says which revision that is and which years it
+edition serves for the scenario's period. The authority says which revision that is and which years it
 covers; nothing here writes a revision id or a year.
 """
 
@@ -212,14 +212,20 @@ _SPECS = (
 
 
 def _demo_cases(specs: tuple[_Spec, ...]) -> tuple[DemoCase, ...]:
-    """Resolve each spec's edition and filing year against the pinned authority."""
+    """Resolve each spec's edition and the newest supported year in which it serves the spec's period."""
     cases: list[DemoCase] = []
     with bundled_indexed_authority().operation() as operation:
         support = operation.supported_filing_years()
         for spec in specs:
             revision_id = edition_id(spec.modelo, spec.edition)
             revision = operation.revision(spec.modelo, revision_id)
-            year = next(year for year in reversed(support.years) if revision.period_selector.includes_year(year))
+            selector = revision.period_selector
+            year = next(
+                year
+                for year in reversed(support.years)
+                if selector.includes_year(year)
+                and spec.period in {str(token) for token in selector.periods_for_year(year)}
+            )
             cases.append(
                 DemoCase(
                     spec.modelo,

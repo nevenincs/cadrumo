@@ -3,11 +3,14 @@
 Defines structural :class:`typing.Protocol` interfaces consumed by
 :mod:`cadrumo.application.ledger.actions_import` so that the application layer
 depends only on these protocol types, not on concrete adapter classes.
+
+Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
+:class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -16,8 +19,10 @@ from ...core.secure_object_write import SecureObjectWrite
 from ...domain.buckets.event import BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from ...domain.invoices.protocols import InvoiceCatalogueRepositoryProtocol
 from ...domain.transactions.enums import TransactionDirection
+from ...domain.transactions.import_fingerprints import StoredImportKeys
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.transactions.raw_transaction import RawTransaction
@@ -172,6 +177,126 @@ class RevisionGuardedTransactionCatalogueCoCommitWriterProtocol(
         ...
 
 
+@runtime_checkable
+class TransactionInsertWriterProtocol(Protocol):
+    """Optional capability to add transactions without reading the stored ledger.
+
+    A repository offering it answers "is this provider id stored" and adds new
+    rows at a cost that does not depend on how many transactions the ledger
+    holds. A repository without it is written through a loaded catalogue.
+    """
+
+    def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
+        """Return the stored transaction carrying ``provider_transaction_id``, if any."""
+        ...
+
+    def stored_import_keys(
+        self, transaction_ids: Collection[str], fingerprints: Collection[str], day_keys: Collection[str]
+    ) -> StoredImportKeys:
+        """Return the ones among an import batch's keys that a stored movement carries, without reading the ledger."""
+        ...
+
+    def insert_with_secure_object_writes(
+        self,
+        transactions: tuple[Transaction, ...],
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        absent_provider_transaction_ids: tuple[str, ...] = (),
+        absent_import_fingerprints: tuple[str, ...] = (),
+    ) -> None:
+        """Add new transactions and related secure objects atomically.
+
+        Refuses the whole batch with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when a transaction id, one of ``absent_provider_transaction_ids``, or a
+        stored movement a re-import would recognise by one of
+        ``absent_import_fingerprints`` is already stored, checked in the
+        transaction that adds the rows.
+        """
+        ...
+
+
+@runtime_checkable
+class TransactionRowWriterProtocol(Protocol):
+    """Optional capability to address and remove one stored transaction without reading the ledger.
+
+    A repository offering it resolves an id prefix through its id index and
+    removes one opened row at a cost that does not depend on how many
+    transactions the ledger holds. A repository without it is read and written
+    through a loaded catalogue.
+    """
+
+    def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored transaction ids that start with ``prefix``."""
+        ...
+
+    def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored ids that carry a superseded id starting with ``prefix``."""
+        ...
+
+    def replace_link_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        replacement: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Replace one opened row whose invoice association changes, with the invoice side in ``extra_writes``.
+
+        Refuses with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when the stored row is no longer the one opened.
+        """
+        ...
+
+    def replace_rows_if_current_with_secure_object_writes(
+        self,
+        opened: Sequence[Transaction],
+        written: Sequence[Transaction],
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Make the stored rows of ``opened`` those of ``written`` as one unit, touching no other row.
+
+        A written row under an opened id replaces it, one under another id is
+        added only while that id is absent, an opened row not written is
+        removed, and an opened row written back unchanged is only held to what
+        was read. Refuses with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when any opened row is no longer the stored one.
+        """
+        ...
+
+    def remove_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Remove one opened row and commit its related objects atomically.
+
+        Refuses with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when the stored row is no longer the one opened.
+        """
+        ...
+
+
+@runtime_checkable
+class RevisionGuardedTransactionRowWriterProtocol(
+    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
+    TransactionRowWriterProtocol,
+    Protocol,
+):
+    """A revision-guarded catalogue port that also addresses and writes one stored row."""
+
+
+@runtime_checkable
+class InvoiceCitingMovementsReaderProtocol(Protocol):
+    """Capability of a ledger repository that finds the movements citing an invoice without reading the ledger."""
+
+    def transaction_ids_citing_invoices(self, invoice_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``invoice_ids``, the ordered stored ids of the transactions that cite it."""
+        ...
+
+
 class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol, Protocol):
     """Invoice-catalogue port for an atomic ledger co-commit."""
 
@@ -179,16 +304,25 @@ class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol,
         """Load the catalogue with the secure-object revision observed."""
         ...
 
-    def to_secure_object_write(
-        self,
-        catalogue: InvoiceCatalogue,
-        *,
-        expected_revision_id: str | None = None,
-    ) -> SecureObjectWrite:
-        """Build the invoice secure-object write without committing it.
+    def load_by_ids(self, invoice_ids: Iterable[str], /) -> InvoiceCatalogue:
+        """Load the stored invoices among ``invoice_ids``, reading only those."""
+        ...
 
-        Core types:
-        :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored invoice ids starting with ``prefix``."""
+        ...
+
+    def invoice_ids_citing_transactions(self, transaction_ids: Sequence[str]) -> Mapping[str, tuple[str, ...]]:
+        """Return, for each of ``transaction_ids``, the ordered ids of the stored invoices that cite it."""
+        ...
+
+    def guarded_row_writes(
+        self, opened: Sequence[Invoice], written: Sequence[Invoice]
+    ) -> tuple[SecureObjectWrite, ...]:
+        """Build the uncommitted writes turning the ``opened`` invoices into ``written``.
+
+        Each write is refused when its invoice was changed or removed since it
+        was opened; no other invoice is read or guarded.
         """
         ...
 
@@ -208,5 +342,8 @@ __all__ = [
     "ParsedLedgerRowProtocol",
     "ProviderValidationProtocol",
     "RevisionGuardedTransactionCatalogueCoCommitWriterProtocol",
+    "RevisionGuardedTransactionRowWriterProtocol",
     "TransactionCatalogueCoCommitWriterProtocol",
+    "TransactionInsertWriterProtocol",
+    "TransactionRowWriterProtocol",
 ]

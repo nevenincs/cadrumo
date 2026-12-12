@@ -14,6 +14,7 @@ from textual.widgets import Button
 
 from cadrumo.application.auth.sync_readiness import AuthSyncReadiness, AuthSyncRequirement
 from cadrumo.application.operations.registry import OperationPublicContractSetV1
+from cadrumo.application.user_profile.field_help import ProfileFieldEjercicioAnswer
 from cadrumo.application.user_profile.overview import ProfileOverview, ProfileSectionView
 from cadrumo.application.user_profile.profile_operation_contracts import (
     ProfileCompleteSetupOperationProjection,
@@ -30,12 +31,18 @@ from cadrumo.application.user_profile.profile_operation_contracts import (
     ProfileRepeatableRowUpdateOperationRequest,
 )
 from cadrumo.application.user_profile.view_operation import ProfileViewOperationProjection, ProfileViewPageKind
-from cadrumo.core.errors.error_codes import get_registered_error_code
+from cadrumo.application.wizard.imputation_election import (
+    CRITERION_PROFILE_PATH,
+    CRITERION_QUESTION_ID,
+    YEAR_QUESTION_ID,
+)
+from cadrumo.core.errors.error_codes import get_registered_error_code, resolve_error_message
 from cadrumo.core.errors.hierarchy import CadrumoError
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.identity.digest import ContentDigest
 from cadrumo.core.operations import OperationEffect, OperationFrontendProjection
+from cadrumo.domain.user_profile.errors import ProfileSchemaValidationError
 from cadrumo.domain.user_profile.plantilla_media import PlantillaMediaState
 from cadrumo.domain.user_profile.values import ProfileSetupState
 from cadrumo.entrypoints.tui.aeat_sync.models import AeatSyncOperationHandoffV1, AeatSyncOperationRequestV1
@@ -282,6 +289,39 @@ def test_every_write_door_carries_exact_dialog_cas_and_reads_authorized_overview
     assert field.record_revision == 8 and added.record_revision == 9 and updated.record_revision == 10
     assert len(reads) == 8  # first overview plus each of seven settled writes
     assert all(read == (client.profile_id, "Chosen profile", OutputLanguage.ES) for read in reads)
+
+
+@pytest.mark.parametrize(
+    ("character", "message_key"),
+    [
+        ("\ud800", "application.user_profile.errors.profile_text_lone_surrogate"),
+        ("\x07", "application.user_profile.errors.profile_text_control_character"),
+    ],
+)
+def test_an_unwritable_character_in_an_ejercicio_is_refused_in_keyed_words_before_any_submission(
+    character: str, message_key: str
+) -> None:
+    client = _Client(uuid4())
+    calls: list[ProfileMutationRequest] = []
+
+    def reader(subject: FrontendClient, label: str, _language: OutputLanguage) -> ProfileOverview:
+        return _overview(subject.profile_id, 4, label=label)
+
+    def run(_subject: FrontendClient, request: ProfileMutationRequest) -> ProfileMutationCompletion:
+        calls.append(request)
+        raise AssertionError("a refused ejercicio must not be submitted")
+
+    screen = _composition(client, runner=run, reader=reader).compose()
+    assert screen._persist_ejercicio is not None
+    answer = ProfileFieldEjercicioAnswer(question_id=CRITERION_QUESTION_ID, year_question_id=YEAR_QUESTION_ID)
+    with pytest.raises(ProfileSchemaValidationError) as caught:
+        screen._persist_ejercicio(answer, "devengo", f"20{character}26", 4, _DIGEST)
+
+    context = caught.value.context
+    assert calls == []
+    assert context is not None
+    assert context == {"field": context["field"], "path": CRITERION_PROFILE_PATH}
+    assert resolve_error_message(caught.value) == tr(message_key, field=context["field"])
 
 
 def test_failed_mutation_does_not_read_again_and_preserves_original_run_error() -> None:

@@ -160,7 +160,7 @@ def _ledger_list_and_view(transaction_id: str, *, bucket_id: str) -> None:
     listed = _run_ledger_cli_json(["app", "ledger", "list"])
     assert bucket_id not in json.dumps(listed, sort_keys=True)
     assert listed["bucket_id"] == CLI_BUCKET_ID_PLACEHOLDER
-    rows = cast(list[dict[str, object]], listed["rows"])
+    rows = cast(list[dict[str, object]], listed["items"])
     assert [row["transaction_id"] for row in rows] == [transaction_id]
     assert rows[0]["review_status"] == "reviewed"
 

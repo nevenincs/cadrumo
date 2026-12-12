@@ -72,3 +72,32 @@ def test_config_list_result_round_trips_valid_row() -> None:
 
     assert result.active_profile == "alice"
     assert result.profiles[0].name == "alice"
+
+
+def test_profile_list_lines_name_an_unconfirmed_save_under_its_row() -> None:
+
+    from cadrumo.application.user_profile.profile_summary import ProfileListingResult, ProfileListingRow
+    from cadrumo.core.i18n.render import tr
+
+    from ..profile_list_cli import profile_list_lines
+
+    listing = ProfileListingResult(
+        active_profile="alice",
+        profiles=(
+            ProfileListingRow(
+                name="alice",
+                bucket_id="0b2a7c64-3f0e-4d5a-9c1b-6e8d4f2a1b30",
+                active=True,
+                publication_unconfirmed=True,
+            ),
+            ProfileListingRow(name="bob", bucket_id="5c9e1d27-8a4b-4f63-b0d2-7e3f6a9c4d81", active=False),
+        ),
+    )
+
+    lines = profile_list_lines(listing)
+
+    notice = tr("cli.config.profile.list.publication_unconfirmed_line", profile="alice")
+    assert notice != "cli.config.profile.list.publication_unconfirmed_line"
+    assert "alice" in notice
+    assert lines == ["active_profile\talice", "*\talice", f" \t{notice}", " \tbob"]
+    assert ConfigListResult.model_validate(listing.model_dump(mode="json")).profiles[0].publication_unconfirmed is True

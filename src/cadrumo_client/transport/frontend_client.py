@@ -60,6 +60,7 @@ from ..contracts.session_events import (
 )
 from ..contracts.sign_in import HumanSignedOut, SignInStatusReply
 from ..contracts.sign_in_outcomes import ProfileReceiptRefusedError
+from .door_admission import verify_key
 from .framing import VerifiedConnection
 from .frontend_client_contracts import FrontendRefusedError
 from .frontend_receipt import RECEIPT_PROOF_ATTEMPTS, receipt_refusal
@@ -328,6 +329,44 @@ class FrontendClient(FrontendSessionClient):
             frontend=frontend,
             scope=scope,
         )
+
+    @classmethod
+    def on_door_key(
+        cls, connection: VerifiedConnection, key_id: UUID, presented: bytearray, *, deadline: float
+    ) -> Self:
+        """Admit a key's session on a ticketed door connection and bind a client to it, for the key's own profile.
+
+        ``presented`` is the whole key the outside agent sent; it is consumed
+        and wiped. The runtime names the profile and session; the caller names
+        neither.
+        """
+        verified = verify_key(connection, key_id, presented, deadline=deadline)
+        client = cls(connection, profile_id=verified.profile_id, frontend=OperationFrontendProjection.EXTERNAL_CLIENT)
+        client._observe_events()
+        with client._event_guard:
+            client._session_id = verified.session_id
+        return client
+
+    def present_door_key(self, key_id: UUID, presented: bytearray, *, deadline: float) -> None:
+        """Present the key again for one request of the door session this client holds; it is consumed and wiped."""
+        try:
+            session_id = self._session()
+        except BaseException:
+            presented[:] = bytes(len(presented))
+            raise
+        verified = verify_key(self._connection, key_id, presented, session_id=session_id, deadline=deadline)
+        if verified.profile_id != self.profile_id or verified.session_id != session_id:
+            raise RefusalError(RefusalCode.INVALID_FRAME)
+
+    @property
+    def connection_closed(self) -> bool:
+        """Whether this client's connection has ended."""
+        return self._connection.closed
+
+    @property
+    def holds_session(self) -> bool:
+        """Whether this client still holds the session it was admitted to; the runtime may have retired it."""
+        return self._session_id is not None
 
     def __enter__(self) -> Self:
         """Retain this owned connection for a synchronous frontend scope."""

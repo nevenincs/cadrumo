@@ -120,6 +120,24 @@ def filing_grade_exercises(modelo_id: str) -> tuple[int, ...]:
     )
 
 
+def newest_filing_grade_exercise(modelo_id: str, *periods: str) -> int:
+    """Return the newest supported exercise whose every named period reaches filing grade.
+
+    An exceptional edition may govern only some periods of an exercise at a lower
+    grade, so a test that files or exports those periods asks for the periods it
+    needs rather than for a whole exercise.
+    """
+    with bundled_indexed_authority().operation() as operation:
+        for exercise in sorted(operation.supported_filing_years().years, reverse=True):
+            if all(
+                operation.reachable_authority_grade(modelo_id, filing_year=exercise, period=period)
+                is RegistryAuthorityGrade.FILING
+                for period in periods
+            ):
+                return exercise
+    raise LookupError(f"modelo {modelo_id}: no supported exercise reaches filing grade for {periods}")
+
+
 @dataclass(frozen=True, slots=True)
 class EditionBelowFilingGrade:
     """One exercise of the support envelope whose own authored edition the authority serves below filing grade."""

@@ -466,10 +466,17 @@ export function EvidenceRecords({
   onWritten,
   onReview,
   say,
+  more = null,
+  moreFailed = false,
 }: {
   port: LedgerPort;
   locale: string;
-  records: LedgerEvidenceRecordProjection[];
+  /** The records of the pages read so far, newest first. */
+  records: readonly LedgerEvidenceRecordProjection[];
+  /** Reads the next page of records; null when every record is shown. */
+  more?: (() => void) | null;
+  /** Whether the last asked page could not be read. */
+  moreFailed?: boolean;
   /** The readings waiting for review, for a record's overview; null where
    * the queue could not be read. */
   readings?: readonly EvidenceReviewQueueRowProjection[] | null;
@@ -551,7 +558,7 @@ export function EvidenceRecords({
           // ledger can be read again.
           settle: landingSettle(t, file.name, async () => {
             const read = await port
-              .submit("ledger.evidence.list", {})
+              .submit("ledger.evidence.list", { limit: 1 })
               .catch(() => null);
             return read?.kind === "settled" ? "repeatable" : null;
           }),
@@ -673,6 +680,20 @@ export function EvidenceRecords({
               </button>
             )}
           />
+        )}
+        {moreFailed && (
+          <p role="alert" className="px-3 py-1 text-sm text-destructive">
+            {t("desktop.ledger.documents.read_failed")}
+          </p>
+        )}
+        {more && (
+          <Button
+            variant="ghost"
+            className="ledger-records-more m-2"
+            onClick={more}
+          >
+            {t("desktop.ledger.documents.more_records")}
+          </Button>
         )}
       </div>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">

@@ -44,7 +44,7 @@ def invoke_cached_cli(args: Sequence[str]) -> Result:
     return invoke_with_profile_password(args, label="operator")
 
 
-pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.windows_only]
+pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _MODELO_202_PERIODS = ("1P", "2P", "3P")
 

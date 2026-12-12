@@ -48,6 +48,14 @@ while a total of zero is a legitimate total.
 #: The longest text the producer records hold for a name or a contact, in characters.
 FILING_TEXT_CAPACITY: Final[int] = 256
 
+#: The longest text a profile fact admits at entry, in characters, whichever door writes it.
+PROFILE_TEXT_MAX_LENGTH: Final[int] = 4096
+
+#: The control characters free text keeps: a line break and a tab. Every other
+#: one is refused at entry, so a stored text grows by at most a two-byte escape
+#: per character when it is written as JSON.
+PROFILE_TEXT_ADMITTED_CONTROL_CHARACTERS: Final[frozenset[str]] = frozenset({"\n", "\t"})
+
 #: The first month AEAT numbers.
 CALENDAR_MONTH_MIN: Final[int] = 1
 
@@ -113,6 +121,8 @@ and a projection has no business changing what a caller may hand it.
 __all__ = [
     "CALENDAR_MONTH_MAX",
     "CALENDAR_MONTH_MIN",
+    "PROFILE_TEXT_ADMITTED_CONTROL_CHARACTERS",
+    "PROFILE_TEXT_MAX_LENGTH",
     "CalendarMonth",
     "NonEmptyList",
     "NonEmptyStr",

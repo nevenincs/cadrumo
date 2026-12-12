@@ -8,6 +8,7 @@ import multiprocessing
 import os
 import sys
 import threading
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from multiprocessing.queues import Queue
@@ -64,6 +65,7 @@ from .....tests.thread_file_io_probe import recording_file_io
 from ...storage.errors import RepositoryError
 from .. import journal as journal_module
 from ..journal import OperationJournalRepository
+from ..journal_advance_log import advance_log_path, fold_advances
 from ..journal_validation import OperationJournalRecord
 from ..lease import OperationLeaseFilesystemRepository, OperationLeaseStorage
 
@@ -169,6 +171,19 @@ def _create_history(storage_root: Path) -> tuple[OperationJournalRepository, tup
     for expected_revision, snapshot in zip((0, 1), snapshots[1:], strict=True):
         asyncio.run(repository.commit(snapshot, expected_revision=expected_revision, lease=journal_lease()))
     return repository, snapshots
+
+
+def _stored_record_text(path: Path) -> str:
+    """Return the record as its readers fold it: its file with every appended advance applied."""
+    log = advance_log_path(path)
+    return fold_advances(path.read_text(encoding="utf-8"), log.read_bytes() if log.exists() else b"").payload
+
+
+def _store_whole(path: Path) -> None:
+    """Store an advanced record as the one file a settled record is, so a test can alter any part of it."""
+    whole = _stored_record_text(path)
+    path.write_text(whole, encoding="utf-8")
+    advance_log_path(path).unlink(missing_ok=True)
 
 
 def terminal_event() -> OperationTerminalEvent:
@@ -356,7 +371,7 @@ def test_operation_journal_commits_cas_transitions_and_refuses_mutations(tmp_pat
     asyncio.run(repository.commit(successor, expected_revision=0, lease=journal_lease()))
     reloaded = OperationJournalRepository(storage_root=tmp_path)
     assert asyncio.run(reloaded.load(initial.operation_id)) == successor
-    raw = path.read_text(encoding="utf-8")
+    raw = _stored_record_text(path)
     assert '"history"' in raw
     assert '"sequence": 1' in raw
     assert '"sequence": 2' in raw
@@ -559,6 +574,7 @@ def test_captured_invalid_json_is_not_hidden_by_deletion_during_purge_analysis(
     operation_id = snapshots[-1].operation_id
     storage = repository._repository
     path = storage.path_for(operation_id)
+    _store_whole(path)
     path.write_text("{", encoding="utf-8")
     entered, release = threading.Event(), threading.Event()
     original_purge = journal_module.purge_legacy_financial_edit_journal
@@ -596,6 +612,7 @@ def test_captured_journal_corruption_is_not_hidden_by_a_later_deletion(
     operation_id = snapshots[-1].operation_id
     storage = repository._repository
     path = storage.path_for(operation_id)
+    _store_whole(path)
     document = json.loads(path.read_text(encoding="utf-8"))
     document["snapshot"]["revision"] = -1
     path.write_text(json.dumps(document), encoding="utf-8")
@@ -786,6 +803,7 @@ def test_operation_journal_refuses_intent_only_tamper_during_strict_hydration(tm
     accepted = journal_snapshot(revision=3, sequence=4).model_copy(update={"consumed_interactions": (consumed,)})
     asyncio.run(repository.commit(accepted, expected_revision=snapshots[-1].revision, lease=journal_lease()))
     path = tmp_path / "operation-journals" / f"{accepted.operation_id}.json"
+    _store_whole(path)
     document = json.loads(path.read_text(encoding="utf-8"))
     document["snapshot"]["consumed_interactions"][0]["intent"] = "reject"
     path.write_text(json.dumps(document), encoding="utf-8")
@@ -803,6 +821,7 @@ def test_operation_journal_refuses_every_superseded_snapshot_schema_without_byte
     """The filesystem reader rejects every superseded journal schema without rewriting bytes."""
     repository, snapshots = _create_history(tmp_path)
     path = tmp_path / "operation-journals" / f"{snapshots[-1].operation_id}.json"
+    _store_whole(path)
     document = json.loads(path.read_text(encoding="utf-8"))
     assert document["snapshot"]["schema_version"] == 9
     document["snapshot"]["schema_version"] = schema_version
@@ -824,6 +843,7 @@ def test_operation_journal_refuses_raw_history_corruption(tmp_path: Path, corrup
     """A load rejects every cross-revision history invariant broken on disk."""
     repository, snapshots = _create_history(tmp_path)
     path = tmp_path / "operation-journals" / f"{snapshots[-1].operation_id}.json"
+    _store_whole(path)
     document = json.loads(path.read_text(encoding="utf-8"))
     history = document["history"]
     assert isinstance(history, list)
@@ -899,23 +919,43 @@ def test_the_event_loop_file_io_gate_detects_a_port_that_reads_on_the_loop(tmp_p
     assert any(access.startswith("open:") and access.endswith(f"{'a' * 64}.json") for access in loop_io), loop_io
 
 
-_ROOT_PREPARATION_CALLS: list[list[tuple[str, str]] | None] = [None]
+class _RootPreparationRecorder:
+    """An audit hook recording directory creation and mode changes while its test runs.
+
+    An audit hook cannot be removed: Python keeps calling it until the
+    interpreter has gone, including while module globals are being cleared at
+    shutdown. So it reads only its own attributes, and once its test has ended
+    it returns before reading anything else.
+    """
+
+    def __init__(self) -> None:
+        self.active = True
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, event: str, arguments: object) -> None:
+        if not self.active or event not in {"os.mkdir", "os.chmod"}:
+            return
+        if not isinstance(arguments, tuple) or not arguments:
+            return
+        target = arguments[0]
+        if isinstance(target, (str, os.PathLike)):
+            self.calls.append((event, os.path.normcase(os.fspath(target))))
 
 
-def _record_root_preparation(event: str, arguments: tuple[object, ...]) -> None:
-    recorded = _ROOT_PREPARATION_CALLS[0]
-    if recorded is None or event not in {"os.mkdir", "os.chmod"} or not arguments:
-        return
-    target = arguments[0]
-    if isinstance(target, (str, os.PathLike)):
-        recorded.append((event, os.path.normcase(os.fspath(target))))
+@pytest.fixture(name="root_preparation")
+def _root_preparation() -> Iterator[_RootPreparationRecorder]:
+    """A recorder installed for one test and made inert when it ends."""
+    recorder = _RootPreparationRecorder()
+    sys.addaudithook(recorder)
+    try:
+        yield recorder
+    finally:
+        recorder.active = False
 
 
-# An audit hook cannot be removed; outside a recording it returns at once.
-sys.addaudithook(_record_root_preparation)
-
-
-def test_journal_and_lease_transitions_prepare_the_shared_root_once_per_repository(tmp_path: Path) -> None:
+def test_journal_and_lease_transitions_prepare_the_shared_root_once_per_repository(
+    tmp_path: Path, root_preparation: _RootPreparationRecorder
+) -> None:
     """Many transitions create and restrict the operation-journal root once, not once per call."""
     storage_root = tmp_path / "state"
     journal_root = os.path.normcase(os.fspath(storage_root / "operation-journals"))
@@ -923,23 +963,20 @@ def test_journal_and_lease_transitions_prepare_the_shared_root_once_per_reposito
     leases = OperationLeaseFilesystemRepository(storage_root=storage_root)
     lease = journal_lease()
     snapshots = tuple(journal_snapshot(revision=revision, sequence=revision + 1) for revision in range(8))
-    recorded: list[tuple[str, str]] = []
-    _ROOT_PREPARATION_CALLS[0] = recorded
-    try:
 
-        async def transitions() -> None:
-            await leases.inspect(lease.scope_ref, lease.operation_id, observed_at=STARTED)
-            await leases.acquire(lease, observed_at=STARTED)
-            await journal.create(snapshots[0], lease=lease)
-            for expected_revision, snapshot in enumerate(snapshots[1:]):
-                await journal.commit(snapshot, expected_revision=expected_revision, lease=lease)
-            renewed = lease.model_copy(update={"expires_at": lease.expires_at + timedelta(minutes=1)})
-            await leases.compare_and_swap(lease, renewed, observed_at=STARTED)
-            await leases.release(renewed, observed_at=STARTED)
+    async def transitions() -> None:
+        await leases.inspect(lease.scope_ref, lease.operation_id, observed_at=STARTED)
+        await leases.acquire(lease, observed_at=STARTED)
+        await journal.create(snapshots[0], lease=lease)
+        for expected_revision, snapshot in enumerate(snapshots[1:]):
+            await journal.commit(snapshot, expected_revision=expected_revision, lease=lease)
+        renewed = lease.model_copy(update={"expires_at": lease.expires_at + timedelta(minutes=1)})
+        await leases.compare_and_swap(lease, renewed, observed_at=STARTED)
+        await leases.release(renewed, observed_at=STARTED)
 
-        asyncio.run(transitions())
-    finally:
-        _ROOT_PREPARATION_CALLS[0] = None
+    asyncio.run(transitions())
+    root_preparation.active = False
+    recorded = root_preparation.calls
 
     storage_root_key = os.path.normcase(os.fspath(storage_root))
     # One preparation each for the lease port and the journal port.

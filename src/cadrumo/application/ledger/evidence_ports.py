@@ -25,14 +25,31 @@ if TYPE_CHECKING:
 
 
 class PurchaseInvoiceEvidenceRepositoryProtocol(Protocol):
-    """Bucket-scoped evidence catalogue capability."""
+    """Bucket-scoped evidence catalogue capability: one stored row per record."""
 
     def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
-        """Return the evidence records persisted for ``bucket_id``."""
+        """Return every record persisted for ``bucket_id``, oldest first."""
         ...
 
-    def save(self, *, bucket_id: str, records: Sequence[PurchaseInvoiceEvidence]) -> None:
-        """Persist the complete evidence record set for ``bucket_id``."""
+    def page(
+        self, *, bucket_id: str, before_row_id: int | None, limit: int
+    ) -> tuple[tuple[int, PurchaseInvoiceEvidence], ...]:
+        """Return at most ``limit`` records stored before ``before_row_id``, newest first, each with its row id.
+
+        Only the rows returned are read.
+        """
+        ...
+
+    def get(self, *, bucket_id: str, evidence_id: str) -> PurchaseInvoiceEvidence | None:
+        """Return the record with ``evidence_id``, read by its key, or ``None``."""
+        ...
+
+    def holding_source(self, *, bucket_id: str, source_sha256: str) -> tuple[PurchaseInvoiceEvidence, ...]:
+        """Return the records of one source document, read by a keyed lookup."""
+        ...
+
+    def row_count(self, *, bucket_id: str) -> int:
+        """Return how many records ``bucket_id`` holds, from a maintained count."""
         ...
 
 
@@ -44,24 +61,26 @@ class RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol(
     """Optional mutation capability for atomic evidence-and-event writes.
 
     Read callers need only the ordinary catalogue port. Evidence add,
-    update, and remove require this stronger capability so they can compare
-    the catalogue revision observed and commit the replacement with its bucket
-    event in one secure-object batch.
+    update, and remove require this stronger capability: they read the
+    catalogue's mutation revision, then commit their rows with their bucket
+    event in one secure-object batch only if no other mutation came between.
     """
 
-    def load_revisioned(self, *, bucket_id: str) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
-        """Return records and the catalogue revision observed in the same read."""
+    def mutation_revision(self, *, bucket_id: str) -> str:
+        """Return the revision the next mutation of ``bucket_id``'s catalogue is guarded on."""
         ...
 
-    def save_if_revision_with_secure_object_writes(
+    def commit_if_revision(
         self,
         *,
         bucket_id: str,
-        records: Sequence[PurchaseInvoiceEvidence],
+        inserted: Sequence[PurchaseInvoiceEvidence] = (),
+        replaced: Sequence[PurchaseInvoiceEvidence] = (),
+        removed: Sequence[str] = (),
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
     ) -> None:
-        """Commit the evidence catalogue and sibling writes iff its revision matches."""
+        """Commit new, changed and removed rows with sibling writes iff the catalogue is still at the revision."""
         ...
 
 

@@ -174,7 +174,12 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
         )
 
         submitted = _submit_payload(
-            exchange, payload, contract, subject_ref=subject_ref, financial_input=financial_input
+            exchange,
+            payload,
+            contract,
+            definition_id=definition_id,
+            subject_ref=subject_ref,
+            financial_input=financial_input,
         )
         operation_id = submitted.receipt.operation_id
         progress.started_at = now()
@@ -240,11 +245,15 @@ def _submit_payload(
     payload: BaseModel | ProtectedRegisteredPayload,
     contract: OperationPublicDefinitionContractV1,
     *,
+    definition_id: str,
     subject_ref: str,
     financial_input: bool,
 ) -> OperationSubmitted:
-    """Submit one request after checking custody before a deferred payload is read."""
-    definition_id = contract.definition_id
+    """Submit one request after checking custody before a deferred payload is read.
+
+    ``definition_id`` is the caller's own id, which the contract was already
+    checked against, so the submission names the operation its command chose.
+    """
     protected = isinstance(payload, ProtectedRegisteredPayload)
     if protected:
         if contract.request_storage is not OperationRequestStoragePolicy.SECURE_REFERENCE:

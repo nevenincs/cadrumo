@@ -617,7 +617,11 @@ LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE = SecureObjectNamespaceDefinition(
     owner="cadrumo.application.ledger",
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="{bucket_id}",
+    # One row per record keyed evidence:{evidence_id}, and the head every
+    # mutation rewrites. A store written before records had their own rows
+    # holds them all in one document under the bucket id until the profile's
+    # opening turns it into rows.
+    object_key_grammar="evidence:{evidence_id}; evidence-head; {bucket_id}",
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )
@@ -634,7 +638,11 @@ LEDGER_EXTRACTION_DRAFT_NAMESPACE = SecureObjectNamespaceDefinition(
     # the confirmed invoice would.
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="{bucket_id}",
+    # One row per draft keyed draft:{evidence_reference}, and the head every
+    # mutation rewrites; a store written before they had rows holds them all
+    # in one document under the bucket id until the profile's opening turns
+    # it into rows.
+    object_key_grammar="draft:{evidence_reference}; draft-head; {bucket_id}",
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )
@@ -650,7 +658,11 @@ LEDGER_CONFIRMATION_RECORD_NAMESPACE = SecureObjectNamespaceDefinition(
     # the base and the cuota exactly as the confirmed invoice would.
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="{bucket_id}",
+    # One row per confirmation keyed confirmation:{confirmation_id}, and the head every
+    # mutation rewrites; a store written before they had rows holds them all
+    # in one document under the bucket id until the profile's opening turns
+    # it into rows.
+    object_key_grammar="confirmation:{confirmation_id}; confirmation-head; {bucket_id}",
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )
@@ -1083,7 +1095,11 @@ BUCKET_EVENT_HISTORY_NAMESPACE = SecureObjectNamespaceDefinition(
     owner="cadrumo.domain.buckets",
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="catalogue",
+    # The history is append-only: each write that records events stores them as
+    # one segment:{segment_id} object. The catalogue object holds the events a
+    # profile recorded before appends had objects of their own, and whatever a
+    # writer of the whole history stores.
+    object_key_grammar="catalogue; segment:{segment_id}",
     default_object_key=SECURE_OBJECT_CATALOGUE_KEY,
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
@@ -1124,7 +1140,10 @@ INVOICE_CATALOGUE_NAMESPACE = SecureObjectNamespaceDefinition(
     owner="cadrumo.domain.invoices",
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="catalogue",
+    # One secure-object row per invoice keyed invoice:{invoice_id}. A store
+    # written before invoices had their own rows holds them all in one
+    # document under the default key until its first use turns it into rows.
+    object_key_grammar="invoice:{invoice_id}; catalogue",
     default_object_key=SECURE_OBJECT_CATALOGUE_KEY,
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.STRUCTURED_CUSTODY,
@@ -1136,8 +1155,10 @@ TRANSACTION_CATALOGUE_NAMESPACE = SecureObjectNamespaceDefinition(
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V2,
     # One secure-object row per transaction keyed transaction:{bucket_id}:{tx_id}
-    # (transaction_object_key), plus a single per-bucket membership-index row keyed
-    # transaction-index:{bucket_id} (transaction_index_object_key). The unrelated
+    # (transaction_object_key). A bucket written before the ledger index held its
+    # membership also carries one membership-list row keyed
+    # transaction-index:{bucket_id} (transaction_index_object_key) until its first
+    # use moves that list into the index. The unrelated
     # transaction-catalogue:{bucket_id} token is a BucketEvent audit object_id, not
     # a secure-object key, and must not be conflated with this key grammar.
     object_key_grammar="transaction:{bucket_id}:{transaction_id}; transaction-index:{bucket_id}",

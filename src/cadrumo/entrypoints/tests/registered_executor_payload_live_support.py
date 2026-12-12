@@ -6,11 +6,13 @@ from decimal import Decimal
 
 from ...adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ...adapters.persistence.profile.verify_observations import VerifyObservationRepository
+from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...application.live.verify import VerifyService, VerifySurface
 from ...core.identity_check_verdict import IdentityCheckVerdict
 from ...core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ...core.period import Period
 from ...core.time.clock import now
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from .registered_executor_payload_context import PayloadBuilder, PayloadContext, PayloadResult
 from .registered_executor_seeding_support import (
@@ -101,6 +103,23 @@ def _live_justificante_capture(ctx: PayloadContext) -> PayloadResult:
     )
 
 
+def _live_justificante_import(ctx: PayloadContext) -> PayloadResult:
+    # A well-shaped verification code travels in the secret frame; the named
+    # receipt file does not exist, so the import refuses its evidence before
+    # reading the profile or writing anything.
+    return ctx.request(
+        ctx.profile_subject,
+        {
+            "profile_id": ctx.profile_id,
+            "modelo": "130",
+            "year": filing_year_envelope().horizon,
+            "period": "1T",
+            "source_path": str(ctx.tmp_path / "absent-justificante.pdf"),
+        },
+        b"CONFORMANCE0CSV1",
+    )
+
+
 def _live_justificante_show(ctx: PayloadContext) -> PayloadResult:
     snapshot = seeded_justificante_snapshot(ctx.profile_id)
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "snapshot_id": snapshot.snapshot_id})
@@ -145,6 +164,8 @@ def _live_verify_remote(ctx: PayloadContext) -> PayloadResult:
 
 
 def _live_verify_recorded(ctx: PayloadContext) -> PayloadResult:
+    # The store is adopted as a profile worker adopts it when it opens the profile.
+    secure_object_repository_for_bucket(str(ctx.profile_id)).adopt_row_layout()
     observation = VerifyService(persistence=VerifyObservationRepository(bucket_id=str(ctx.profile_id))).record(
         bucket_id=str(ctx.profile_id),
         surface=VerifySurface.NIF_IVA,
@@ -242,6 +263,7 @@ LIVE_BUILDERS: dict[str, PayloadBuilder] = {
     "live.filed-discover": _live_profile_only,
     "live.justificante.list": _live_justificante_list,
     "live.justificante.capture": _live_justificante_capture,
+    "live.justificante.import": _live_justificante_import,
     "live.justificante.show": _live_justificante_show,
     "live.expedientes.list": _live_expedientes_seeded_profile_only,
     "live.expedientes.show": _live_expedientes_show,

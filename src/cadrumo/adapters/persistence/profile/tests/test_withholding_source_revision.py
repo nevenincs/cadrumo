@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 
@@ -180,6 +180,7 @@ def test_source_edit_after_assertion_preparation_refuses_every_withholding_write
             deletions: tuple[SecureObjectDeletion, ...] = (),
             *,
             assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+            **routing: Any,
         ) -> None:
             nonlocal raced
             if assertions and not raced:
@@ -188,7 +189,7 @@ def test_source_edit_after_assertion_preparation_refuses_every_withholding_write
                     WithholdingSourceCatalogueBaseline(source_kind=source_kind, revision_id=source.revision_id)
                 )
                 source.edit()
-            original_apply_batch(writes, deletions, assertions=assertions)
+            original_apply_batch(writes, deletions, assertions=assertions, **routing)
 
         monkeypatch.setattr(profile.repository, "apply_batch", apply_batch)
         with pytest.raises(WithholdingObservationMutationError) as raised:

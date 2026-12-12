@@ -35,7 +35,7 @@ def start_notice_observation(connections: NoticeConnections, *, deadline: float)
                 if time.monotonic() >= deadline:
                     result.set_result(None)
                     return
-                if observation.active and observation.unlocked:
+                if observation.active:
                     eligible.append(context)
             result.set_result(tuple(eligible) if time.monotonic() < deadline else None)
         except Exception as error:

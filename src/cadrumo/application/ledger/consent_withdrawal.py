@@ -18,29 +18,22 @@ without reversing the dependency direction.
 
 See Also:
     :class:`~domain.evidence_consent.record.EvidenceConsentLedgerEntry`
-        One recorded off-host dispatch; the unit this survey enumerates.
+        One recorded off-host dispatch; the unit the consent history pages through.
 """
 
 from __future__ import annotations
-
-from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.provenance_stamp import LOCAL_TRANSPORT_LABEL
 from ...core.time.utc import UtcInstant
-from .extraction_draft_store import load_extraction_drafts
-
-if TYPE_CHECKING:
-    from ...core.config import Settings
 
 __all__ = [
     "CloudDerivedArtefact",
-    "ConsentWithdrawalSurvey",
     "ConsentedDispatch",
     "artefact_is_cloud_derived",
-    "survey_cloud_consent",
+    "off_host_transport",
 ]
 
 
@@ -99,29 +92,6 @@ class CloudDerivedArtefact(BaseModel):
     drafted_at: UtcInstant
 
 
-class ConsentWithdrawalSurvey(BaseModel):
-    """What withdrawal can enumerate, and what it cannot undo.
-
-    ``transmitted_bytes_are_unrecallable`` is a constant ``True`` rather than a
-    computed field, and a field rather than prose in a docstring, so that every
-    consumer -- the CLI text, the JSON payload, any later surface -- has to
-    carry it. A caveat that lives only in documentation is a caveat the
-    operator reading machine output never sees.
-
-    Attributes:
-        consented_dispatches: Every recorded off-host dispatch, oldest first.
-        cloud_derived_artefacts: Persisted artefacts whose provenance names an
-            off-host read, or whose stamp cannot be read.
-        transmitted_bytes_are_unrecallable: Always ``True``.
-    """
-
-    model_config = STRICT_FROZEN_CONFIG
-
-    consented_dispatches: tuple[ConsentedDispatch, ...] = ()
-    cloud_derived_artefacts: tuple[CloudDerivedArtefact, ...] = ()
-    transmitted_bytes_are_unrecallable: bool = True
-
-
 def artefact_is_cloud_derived(read_transports: tuple[str, ...]) -> bool:
     """Whether an artefact should be surfaced to a withdrawing operator.
 
@@ -145,7 +115,7 @@ def artefact_is_cloud_derived(read_transports: tuple[str, ...]) -> bool:
     return any(transport != LOCAL_TRANSPORT_LABEL for transport in read_transports)
 
 
-def _off_host_transport(read_transports: tuple[str, ...]) -> str | None:
+def off_host_transport(read_transports: tuple[str, ...]) -> str | None:
     """Return the off-host transport to show, or ``None`` when there is none to name.
 
     ``None`` covers both "recorded as on-host" and "never established"; the row
@@ -154,53 +124,3 @@ def _off_host_transport(read_transports: tuple[str, ...]) -> str | None:
     """
     off_host = [transport for transport in read_transports if transport != LOCAL_TRANSPORT_LABEL]
     return off_host[0] if off_host else None
-
-
-def survey_cloud_consent(
-    *,
-    bucket_id: str,
-    settings: Settings,
-    consent_entries: tuple[ConsentedDispatch, ...],
-) -> ConsentWithdrawalSurvey:
-    """Enumerate the profile's off-host history and its surviving artefacts.
-
-    ``consent_entries`` is REQUIRED and carries no default, because the only
-    plausible default is the empty tuple and the empty tuple is a claim: it
-    tells the operator nothing has left this host. A caller that omits it must
-    fail with a ``TypeError`` rather than silently produce a clean survey --
-    the same reason the eligibility bar upstream is keyword-only and
-    undefaultable. Passing ``()`` deliberately remains available, and is then a
-    statement the caller made rather than one it inherited.
-
-    Args:
-        bucket_id: The profile bucket to survey.
-        settings: Deployment settings resolving the storage route.
-        consent_entries: Consent history projected by the caller from the
-            adapter-side ledger this layer does not import. Required: see
-            above. Entries recorded under another profile are dropped here, so
-            a caller may pass the whole ledger without scoping it first.
-
-    Returns:
-        The survey, including the standing statement that transmitted bytes
-        cannot be recalled.
-    """
-    drafts = load_extraction_drafts(bucket_id, settings).drafts
-    artefacts = tuple(
-        CloudDerivedArtefact(
-            evidence_reference=stored.evidence_reference,
-            provenance_stamp=stored.extractor,
-            transport=_off_host_transport(stored.read_transports),
-            drafted_at=stored.drafted_at,
-        )
-        for stored in drafts
-        if artefact_is_cloud_derived(stored.read_transports)
-    )
-    return ConsentWithdrawalSurvey(
-        # Scoped HERE rather than trusted from the caller. The artefacts above
-        # are already bucket-scoped by their own load, and leaving the
-        # dispatches on trust made the two halves of one survey disagree about
-        # who is responsible for scoping -- the half that trusted being the one
-        # that would disclose another profile's history.
-        consented_dispatches=tuple(entry for entry in consent_entries if entry.profile_bucket_id == bucket_id),
-        cloud_derived_artefacts=artefacts,
-    )

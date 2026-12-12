@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -15,8 +15,8 @@ from ..frontend_client_contracts import FrontendRefusedError
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 
 _HOLDER = "ab" * 32
-_STARTED = datetime(2026, 4, 1, 9, 0, tzinfo=UTC)
-_RELEASED = datetime(2026, 4, 1, 9, 4, tzinfo=UTC)
+_STARTED = datetime.now(UTC).replace(second=0, microsecond=0)
+_RELEASED = _STARTED + timedelta(minutes=4)
 
 
 def test_a_timeout_says_the_outcome_is_unknown_and_to_list_the_records_first() -> None:

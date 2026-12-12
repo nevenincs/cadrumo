@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-03 14:27+0100\n"
+"POT-Creation-Date: 2026-12-12 05:53+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo localization <docs@cadrumo>\n"
 "Language: hu\n"
@@ -187,26 +187,31 @@ msgstr ""
 
 #: ../../how-to/filing-readiness.md:60
 msgid ""
-"Add `--period` to narrow to one period. This is the modelo-wide audit "
-"trail; for the events of a single declaration, use `aeat app modelo work "
-"history`. See [The filing workflow](filing-spine.md)."
+"The newest events come first, 50 to a page; add `--all` to read every "
+"page, or pass the cursor a page prints to `--cursor` to continue after "
+"it. Add `--period` to narrow to one period. This is the modelo-wide audit"
+" trail; for the events of a single declaration, use `aeat app modelo work"
+" history`. See [The filing workflow](filing-spine.md)."
 msgstr ""
-"Az egyetlen időszakra való szűkítéshez add hozzá a `--period` kapcsolót. "
+"A legújabb események kerülnek előre, oldalanként 50: a `--all` "
+"hozzáadásával minden oldalt végigolvashatsz, vagy az oldal által kiírt "
+"kurzort add át a `--cursor` kapcsolónak, hogy utána folytasd. Az "
+"egyetlen időszakra való szűkítéshez add hozzá a `--period` kapcsolót. "
 "Ez a modelo egészére kiterjedő audit-nyomvonal; egyetlen bevallás "
-"eseményeihez használd az `aeat app modelo work history` parancsot. Lásd: "
-"[A benyújtási munkafolyamat](filing-spine.md)."
+"eseményeihez használd az `aeat app modelo work history` parancsot. "
+"Lásd: [A benyújtási munkafolyamat](filing-spine.md)."
 
-#: ../../how-to/filing-readiness.md:64
+#: ../../how-to/filing-readiness.md:66
 msgid "Compare two filing years"
 msgstr "Két benyújtási év összehasonlítása"
 
-#: ../../how-to/filing-readiness.md:66
+#: ../../how-to/filing-readiness.md:68
 msgid "See how this year's figures moved against last year's, box by box:"
 msgstr ""
 "Nézd meg, hogyan változtak az idei számok a tavalyiakhoz képest, "
 "rovatonként:"
 
-#: ../../how-to/filing-readiness.md:71
+#: ../../how-to/filing-readiness.md:73
 msgid ""
 "Pass `--year` exactly twice. Each compared year needs a declaration with "
 "a saved calculation; the command refuses otherwise. Each row shows the "
@@ -225,7 +230,7 @@ msgstr ""
 "ellenőrzésen, visszaesik a legutóbbi piszkozatra. A piszkozat alapján "
 "összehasonlított évet a kimenet `BORRADOR` jelöléssel látja el."
 
-#: ../../how-to/filing-readiness.md:73
+#: ../../how-to/filing-readiness.md:75
 msgid ""
 "Use the comparison as a sanity check before filing: an unexpected jump in"
 " a box is worth tracing back to its transactions before you export."
@@ -234,11 +239,11 @@ msgstr ""
 "előtt: ha egy rovat értéke váratlanul megugrik, érdemes visszakeresned az"
 " okát a tranzakciók között, mielőtt exportálsz."
 
-#: ../../how-to/filing-readiness.md:76
+#: ../../how-to/filing-readiness.md:78
 msgid "Look ahead to the year-end Renta"
 msgstr "Tekints előre az év végi Rentára"
 
-#: ../../how-to/filing-readiness.md:78
+#: ../../how-to/filing-readiness.md:80
 msgid ""
 "If you file quarterly Modelo 130 instalments, project what the year-end "
 "Modelo 100 would look like from the quarters filed so far:"
@@ -246,7 +251,7 @@ msgstr ""
 "Ha negyedéves Modelo 130 előlegeket nyújtasz be, vetítsd ki, hogyan nézne"
 " ki az év végi Modelo 100 az eddig benyújtott negyedévekből:"
 
-#: ../../how-to/filing-readiness.md:84
+#: ../../how-to/filing-readiness.md:86
 msgid ""
 "`--ccaa` names your autonomous community of tax residence, which selects "
 "the regional scale for the Modelo 100 calculation."
@@ -254,7 +259,7 @@ msgstr ""
 "A `--ccaa` az adóügyi illetőséged szerinti autonóm közösséget jelöli ki, "
 "ez alapján választja ki a Modelo 100 számításának regionális adókulcsait."
 
-#: ../../how-to/filing-readiness.md:87
+#: ../../how-to/filing-readiness.md:89
 msgid ""
 "The projection needs a version of the official Modelo 100 form for the "
 "year you project. Until that year's version is published, `project` "
@@ -268,7 +273,7 @@ msgstr ""
 "egyetlen változata sem fedi le az adóévet. Egy lefedett évhez a Renta-"
 "benyújtó által megadott dátumértékű profiladatok is kellenek."
 
-#: ../../how-to/filing-readiness.md:89
+#: ../../how-to/filing-readiness.md:91
 msgid ""
 "The output shows the accumulated Modelo 130 figures (income, expenses, "
 "net result, instalments paid) and the projected Modelo 100 result: the "
@@ -283,7 +288,7 @@ msgstr ""
 "íntegra), az állami és regionális nettó adót (cuota líquida), valamint az"
 " eredő adót (cuota resultante)."
 
-#: ../../how-to/filing-readiness.md:94
+#: ../../how-to/filing-readiness.md:96
 msgid ""
 "**Read the extrapolation flag before trusting the numbers.** With fewer "
 "than four quarters filed, the projection extrapolates a full year from "
@@ -299,7 +304,7 @@ msgstr ""
 "kivetítés tervezési becslés, nem Renta-piszkozat: azt feltételezi, hogy a"
 " fennmaradó negyedévek hasonlóak lesznek a már benyújtottakhoz."
 
-#: ../../how-to/filing-readiness.md:101
+#: ../../how-to/filing-readiness.md:103
 msgid ""
 "Refine the projection with values the quarters cannot know: personal "
 "circumstances or specific boxes. `--casilla` accepts only boxes you enter"
@@ -312,7 +317,7 @@ msgstr ""
 "a 0003 rovatot (pénzben kapott munkajövedelem). A kiszámított rovatot "
 "elutasítja, mert annak értékét az űrlap a többiből származtatja:"
 
-#: ../../how-to/filing-readiness.md:109
+#: ../../how-to/filing-readiness.md:111
 msgid ""
 "The headline figures stop at the resulting tax (<span lang=\"es\">cuota "
 "resultante</span>), which is calculated before any withholding credit. "
@@ -356,7 +361,7 @@ msgstr ""
 "hivatkozásait a JSON-kimenetben, ugyanazzal a jogi alappal, mint egy "
 "valódi számítás."
 
-#: ../../how-to/filing-readiness.md:127
+#: ../../how-to/filing-readiness.md:129
 #, python-brace-format
 msgid ""
 "For when the year-end filing actually happens, see {ref}`Period codes and"
@@ -365,11 +370,11 @@ msgstr ""
 "Arról, hogy az év végi benyújtás ténylegesen mikor történik, lásd: "
 "{ref}`Időszakkódok és dátumok <period-tokens-and-dates>`."
 
-#: ../../how-to/filing-readiness.md:130
+#: ../../how-to/filing-readiness.md:132
 msgid "Trace a value to its legal basis"
 msgstr "Vezess vissza egy értéket a jogalapjához"
 
-#: ../../how-to/filing-readiness.md:132
+#: ../../how-to/filing-readiness.md:134
 msgid ""
 "Every calculated value carries its legal basis, and each review step "
 "shows it. The formula behind each calculated box carries its legal and "
@@ -381,11 +386,11 @@ msgstr ""
 "hordozza a jogszabályi és forráshivatkozásait. Lásd: [A számítási "
 "bemenetek áttekintése és megadása](review-calculation-values.md):"
 
-#: ../../how-to/filing-readiness.md:138
+#: ../../how-to/filing-readiness.md:140
 msgid "Two more places show the legal basis:"
 msgstr "Két további hely mutatja a jogi alapot:"
 
-#: ../../how-to/filing-readiness.md:140
+#: ../../how-to/filing-readiness.md:142
 msgid ""
 "The issues from the check name the legal references behind each rule. See"
 " [Check a draft declaration and act on the issues](verification-"
@@ -395,7 +400,7 @@ msgstr ""
 " hivatkozásokat. Lásd [Bevallás-piszkozat ellenőrzése és teendők a "
 "problémák alapján](verification-reports.md)."
 
-#: ../../how-to/filing-readiness.md:141
+#: ../../how-to/filing-readiness.md:143
 msgid ""
 "`aeat app review queue --explain` - pending issues with their legal "
 "references. See [the review queue](classify-transactions.md#see-"
@@ -405,11 +410,11 @@ msgstr ""
 " hivatkozásaikkal. Lásd [az ellenőrzési sort](classify-transactions.md"
 "#see-everything-that-still-needs-a-decision)."
 
-#: ../../how-to/filing-readiness.md:145
+#: ../../how-to/filing-readiness.md:147
 msgid "Next steps"
 msgstr "Következő lépések"
 
-#: ../../how-to/filing-readiness.md:147
+#: ../../how-to/filing-readiness.md:149
 msgid ""
 "[Check a draft declaration and act on the issues](verification-"
 "reports.md) - box-by-box check of the draft."
@@ -417,7 +422,7 @@ msgstr ""
 "[Bevallás-piszkozat ellenőrzése és teendők a problémák alapján"
 "](verification-reports.md) - a piszkozat rovatonkénti ellenőrzése."
 
-#: ../../how-to/filing-readiness.md:149
+#: ../../how-to/filing-readiness.md:151
 msgid ""
 "[Review and supply calculation inputs](review-calculation-values.md) - "
 "fill missing values that readiness or the check found."
@@ -426,7 +431,7 @@ msgstr ""
 "values.md) - töltsd ki a felkészültségi ellenőrzés vagy a vizsgálat által"
 " jelzett hiányzó értékeket."
 
-#: ../../how-to/filing-readiness.md:151
+#: ../../how-to/filing-readiness.md:153
 msgid ""
 "[How filings build on earlier ones](../explanation/building-on-earlier-"
 "filings.md) - how cross-period dependencies work."
@@ -434,7 +439,7 @@ msgstr ""
 "[Hogyan épülnek a benyújtások a korábbiakra](../explanation/building-on-"
 "earlier-filings.md) - hogyan működnek az időszakok közötti függőségek."
 
-#: ../../how-to/filing-readiness.md:153
+#: ../../how-to/filing-readiness.md:155
 msgid ""
 "[The filing workflow](filing-spine.md) - declarations, earlier "
 "calculations, and the history of each declaration."
@@ -442,6 +447,7 @@ msgstr ""
 "[A benyújtási munkafolyamat](filing-spine.md) - bevallások, korábbi "
 "számítások és az egyes bevallások előzményei."
 
-#: ../../how-to/filing-readiness.md:154
+#: ../../how-to/filing-readiness.md:156
 msgid "[CLI reference](../cli/index.rst) - full option reference."
 msgstr "[CLI-referencia](../cli/index.rst) - teljes kapcsolóreferencia."
+

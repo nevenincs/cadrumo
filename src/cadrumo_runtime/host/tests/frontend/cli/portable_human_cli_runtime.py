@@ -47,7 +47,6 @@ from cadrumo.application.operations.models import OperationId
 from cadrumo.application.user_profile.access_contracts import (
     AccessSession,
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
 )
 from cadrumo.application.user_profile.automation_custody_port import AutomationSecretStore
@@ -334,7 +333,7 @@ class _Authorization(WorkerAuthorizationClient):
         self.owner = owner
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # The actual runtime owner evaluates admission and holds nothing once it answers.
         with self.owner.authorize(request):
             pass
@@ -504,12 +503,14 @@ class _Login:
     owner: str
     login_id: str
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=self.owner,
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )

@@ -357,7 +357,10 @@
           "authorization_state": null,
           "binding_overrides": {
             "modelo-303-bienes-inversion-regularizacion-casilla-43": "0",
+            "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base": "0",
             "modelo-303-casilla-122-inversion-sujeto-pasivo-base": "0",
+            "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base": "0",
+            "modelo-303-casilla-42-compensaciones-reagp-cuota": "0",
             "modelo-303-casilla-59-entregas-intracomunitarias-base": "0",
             "modelo-303-casilla-60-exportaciones-base": "0",
             "modelo-303-compensacion-pendiente-anteriores": "0",
@@ -411,7 +414,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "a08f3f5fb56e2b1793770f862880b4330e932b29f6f5329438c0c73702798aa9",
+          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -601,7 +604,9 @@
           "filed_at": null,
           "filed_by": null,
           "input_values_by_casilla_id": {
+            "120": "0",
             "122": "0",
+            "123": "0",
             "153": "0",
             "165": "0",
             "170": "0",
@@ -613,6 +618,7 @@
             "36": "0",
             "38": "0",
             "39": "0",
+            "42": "0",
             "43": "0",
             "44": "0",
             "59": "0",
@@ -680,7 +686,7 @@
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-303-dr303-12-projection","legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.autorepercutido.interior.devengado.base"],"operand_refs":["iva.autorepercutido.interior.devengado.base"],"operand_values":["0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"120","formula_id":null,"legal_refs":["ley-37-1992:art-69","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"122","formula_id":null,"legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
-            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-68","ley-37-1992:art-70","ley-37-1992:art-163-duovicies","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"124","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"125","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"126","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
@@ -730,7 +736,7 @@
             {"absent_by_design":false,"casilla_id":"39","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","ley-37-1992:art-108","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"40","formula_id":"modelo-303-iva-rectificacion-deducciones-base","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"41","formula_id":"modelo-303-iva-rectificacion-deducciones-cuota","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
-            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-130","ley-37-1992:art-134","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"43","formula_id":null,"legal_refs":["ley-37-1992:art-107","ley-37-1992:art-108","ley-37-1992:art-109","ley-37-1992:art-110","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"44","formula_id":null,"legal_refs":["ley-37-1992:art-104","ley-37-1992:art-105","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"45","formula_id":"modelo-303-dr303-45-projection","legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.cuota-deducible-total"],"operand_refs":["iva.cuota-deducible-total"],"operand_values":["105.00"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"105.00"},
@@ -996,7 +1002,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision a08f3f5fb56e2b1793770f862880b4330e932b29f6f5329438c0c73702798aa9 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "ledger_iva_aggregation",
@@ -1119,7 +1125,7 @@
               "source_period": "4T",
               "source_refs": "aeat-dr-303-2026, aeat-modelo-303-procedure, boe-modelo-303-2008-form"
             },
-            "message": "Modelo 303 for 2025, period 4T, is not used here, because you said your activity started on 2026-01-01.",
+            "message": "Modelo 303 for 2025, period 4th quarter, is not used here, because you said your activity started on Jan 1, 2026.",
             "severity": "warning"
           },
           {
@@ -1128,14 +1134,17 @@
             "context": {
               "binding_id": "fb6e7958a359941aa9c093e7950098a3a1be27723c6b8fa18422c78ad089bb73",
               "diagnostic_reason_code": "missing_transaction_evidence",
+              "invoice_currency": "EUR",
+              "invoice_date": "2026-02-10",
               "invoice_id": "fb6e7958a359941aa9c093e7950098a3a1be27723c6b8fa18422c78ad089bb73",
               "invoice_number": "F-0001",
+              "invoice_total": "1210.00",
               "kind": "advisory",
               "legal_refs": "ley-37-1992:art-97, rd-1619-2012:art-2",
               "severity": "warning",
               "source_kind_code": "output_iva_evidence"
             },
-            "message": "An issued invoice on which you charge VAT has no supporting document. Attach it to the entry in your records.",
+            "message": "Issued invoice F-0001 of Feb 10, 2026, for 1,210.00 €, charges IVA, but your records do not hold its copy. Open the invoice and attach its PDF or e-invoice.",
             "severity": "warning"
           },
           {
@@ -1147,7 +1156,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "a08f3f5fb56e2b1793770f862880b4330e932b29f6f5329438c0c73702798aa9",
+          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
           "completeness_status": "complete",
           "findings": [
             {
@@ -1158,7 +1167,7 @@
               "legal_refs": [
                 "rd-1065-2007:art-9"
               ],
-              "message": "Modelo 303 for 2025, period 4T, is not used here, because you said your activity started on 2026-01-01.",
+              "message": "Modelo 303 for 2025, period 4th quarter, is not used here, because you said your activity started on Jan 1, 2026.",
               "severity": "warning",
               "source_refs": [
                 "aeat-dr-303-2026",
@@ -1175,7 +1184,7 @@
                 "ley-37-1992:art-97",
                 "rd-1619-2012:art-2"
               ],
-              "message": "An issued invoice on which you charge VAT has no supporting document. Attach it to the entry in your records.",
+              "message": "Issued invoice F-0001 of Feb 10, 2026, for 1,210.00 €, charges IVA, but your records do not hold its copy. Open the invoice and attach its PDF or e-invoice.",
               "severity": "warning",
               "source_refs": []
             }
@@ -1191,7 +1200,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "fe34a8cabc933e2024c865066f51e615cfb7952c8964f65b05d3fdbfaad9dbdc",
+          "verification_report_id": "5d0a1f247467d523847022f61fd93c59598299b7daa9d0e14a6b754657568895",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
@@ -1223,7 +1232,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "operation\tmodelo.work.file\nfiling_record_id\te7fc4975510aab5b8e1e2a7d5065ab3eac33ce88d25492815d8b7ed33a8aba01\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\ta08f3f5fb56e2b1793770f862880b4330e932b29f6f5329438c0c73702798aa9\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "operation\tmodelo.work.file\nfiling_record_id\te0f8e5be1283a704ea3c9f988d94f8609ed613a1c28902c28cfb497de0007af4\nwork_unit_id\tce44ceded7f852543f4936913f99424f2306cf1cb6a4a03251e1b7a7592ccc53\ncalculation_revision_id\t6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683\nbucket_id\t<bucket-id>\nmodelo\t303\nfiling_year\t2026\nperiod\t1T\nfiled_at\t2026-04-01T09:00:00+00:00\nfiled_by\tdocs-sequence-sandbox\nstatus\tvigente\norigin\tlocal\nconfirmation\tpendiente\ndeclaration_kind\toriginal\naeat_accepted\tfalse\nkind\tinternal_filing\nlive_submission\tfalse\nfiling_timeliness\ten_plazo\nfiling_disambiguation\tThis filing is internal only and is not submitted to the AEAT.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -1280,10 +1289,10 @@
           }
         ],
         "result": {
-          "bucket_event_id": "b7e93b81d2ca8c06be5501ea01905944d05c5cb3ef479d270665c6c2dd213d88",
+          "bucket_event_id": "3809a8a6648b0737027b90bb608bc1b9bc41971b7a0ac0b4ece1b60e2fa694ba",
           "bucket_id": "<bucket-id>",
           "byte_size": 2948,
-          "calculation_revision_id": "a08f3f5fb56e2b1793770f862880b4330e932b29f6f5329438c0c73702798aa9",
+          "calculation_revision_id": "6a159f19239add4339ac772ba84279fd9982aab9dd4d820768959b512a95b683",
           "file_sha256": "172aa359db8236b841ea0f48c4f9b9425d0138a191b62f1887ab797c6d6bf97a",
           "filing_year": 2026,
           "format": "fichero-boe",
@@ -1294,7 +1303,7 @@
             "authority_source_refs": [
               "sha256:64bc1cee701fc87c375234c8799bc82399c69968a5cc5e312b265e764a3ed334"
             ],
-            "decision_ref": "sha256:bde5f11c1ab854752803fc6ce54902e46d03da30bb616f857fba423f1337787c",
+            "decision_ref": "sha256:382e4e38fc3ef814a99e0a54abc3df5b12e9f9ab06946a3f5a966ad60319e64b",
             "divergence": "first_period_zero",
             "selected_authority": "local_recurrence",
             "target_period": {

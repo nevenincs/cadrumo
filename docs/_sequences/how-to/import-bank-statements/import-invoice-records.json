@@ -24,7 +24,9 @@
         "--taxable-base",
         "100.00",
         "--iva-rate",
-        "21"
+        "21",
+        "--iva-category",
+        "domestic_general"
       ],
       "captures": [
         {
@@ -62,7 +64,7 @@
           "invoice_id": "0002929100ed2c74c3bce83e9bc720ac4d88c31e9b666783ee36ddbc5e631673",
           "invoice_number": "2026-0142",
           "issued_at": "2026-03-21",
-          "iva_category": null,
+          "iva_category": "domestic_general",
           "iva_total": "21.00",
           "iva_total_eur": "21.00",
           "kind": "received",
@@ -119,7 +121,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "bucket\t<profile-id>\ncount\t0\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "bucket\t<profile-id>\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -162,7 +164,7 @@
           "invoice_id": "0002929100ed2c74c3bce83e9bc720ac4d88c31e9b666783ee36ddbc5e631673",
           "invoice_number": "2026-0142",
           "issued_at": "2026-03-21",
-          "iva_category": null,
+          "iva_category": "domestic_general",
           "iva_total": "21.00",
           "iva_total_eur": "21.00",
           "kind": "received",

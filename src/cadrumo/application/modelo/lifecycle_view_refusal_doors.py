@@ -9,6 +9,7 @@ states application observations only.
 from __future__ import annotations
 
 from ...core.operator_action_enums import ActionEvidenceProvenance
+from ..operator_actions.catalogue import lookup_action
 from ..operator_actions.models import PreconditionVerdict
 from ..operator_actions.preconditions import profile_required_facts_missing_verdict
 from .refusal_door_verdicts import (
@@ -27,6 +28,15 @@ from .refusal_door_verdicts import (
 )
 
 _STORED = ActionEvidenceProvenance.PERSISTED_STATE
+
+
+def _argument_evidence_id(action_id: str, argument_name: str) -> str | None:
+    """The evidence the catalogue declares ``action_id`` reads ``argument_name`` from."""
+    return next(
+        specification.source_evidence_id
+        for specification in lookup_action(action_id).argument_specifications
+        if specification.argument_name == argument_name
+    )
 
 
 def _unit_action(action_id: str, reason: str, work_unit_id: str | None) -> PreconditionVerdict:
@@ -118,6 +128,7 @@ def verification_reports_verdict(reason: str, calculation_revision_id: str) -> P
         facts={"reason": reason, "calculation_revision_id": calculation_revision_id, "present": False},
         arguments={"calculation_revision_id": calculation_revision_id},
         provenance=_STORED,
+        evidence_id=_argument_evidence_id(VERIFICATION_REPORT_LIST_ACTION_ID, "calculation_revision_id"),
     )
 
 

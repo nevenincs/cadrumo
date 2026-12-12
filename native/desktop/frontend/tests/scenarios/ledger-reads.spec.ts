@@ -97,7 +97,7 @@ for (const mode of ["documents", "setup"] as const) {
         kind: "settled",
         operation_id: "read",
         revision: 1,
-        result: { profile_id: value, count: 0, rows: [] },
+        result: { profile_id: value, total: 0, items: [], next_cursor: null },
       });
       let mounted = true;
       try {

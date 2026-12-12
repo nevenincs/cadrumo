@@ -41,6 +41,7 @@ from cadrumo.application.ledger.invoice_evidence_extract_operation import (
     LedgerEvidenceExtractRequest,
 )
 from cadrumo.application.operations.frontend_projection import OperationPublicProjectionV1
+from cadrumo.application.operations.page_contract import PAGE_LIMIT_MAX
 from cadrumo.application.operations.public_scalar import PublicDecimal
 from cadrumo.core.hex import is_hex16, is_hex64
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
@@ -51,6 +52,7 @@ from cadrumo.entrypoints.tui.ledger.models import (
     LedgerEvidenceRecordRowV1,
     LedgerEvidenceRecordStatus,
 )
+from cadrumo_client.commands.page_batches import page_items
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.transport.frontend_client import FrontendClient
 
@@ -146,16 +148,19 @@ class RuntimeEvidenceTuiDoorV1:
         self._review = None
 
     def list_records(self) -> tuple[LedgerEvidenceRecordRowV1, ...]:
-        """Read the complete catalogue on the caller's background thread."""
+        """Read every record, newest first, following the list's pages on the caller's background thread."""
+        return tuple(self._record_row(row) for row in page_items(self._list_page))
+
+    def _list_page(self, cursor: str | None) -> LedgerEvidenceListProjection:
         projection = self._call_sync(
-            LedgerEvidenceListRequest(profile_id=self._profile_id),
+            LedgerEvidenceListRequest(profile_id=self._profile_id, limit=PAGE_LIMIT_MAX, cursor=cursor),
             definition_id=LEDGER_EVIDENCE_LIST_OPERATION_DEFINITION_ID,
             result_type=LedgerEvidenceListProjection,
             success_effect=OperationEffect.NONE,
         )
-        if projection.count != len(projection.rows):
+        if projection.total < len(projection.items):
             raise RefusalError(RefusalCode.INVALID_FRAME)
-        return tuple(self._record_row(row) for row in projection.rows)
+        return projection
 
     async def add(self, source_path: str) -> LedgerEvidenceRecordRowV1:
         """Register one file and correlate its typed result with the durable receipt."""

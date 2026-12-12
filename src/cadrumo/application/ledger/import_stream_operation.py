@@ -15,6 +15,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CA
 from ..operations.execution_actor import OperationExecutionCallerReader
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.secret_submission import (
     LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID,
@@ -87,6 +88,7 @@ def build_ledger_import_stream_definition(
 ) -> OperationDefinition:
     """Declare one-shot protected statement input and replay-safe canonical writes."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.PERSONS,
         definition_id=LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID,
         request_type=LedgerImportStreamRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -23,12 +23,11 @@ from ....adapters.persistence.profile.calculation_observations import Calculatio
 from ....adapters.persistence.profile.inventory import InventoryLedgerRepository
 from ....adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from ....application.aggregation.tests.test_inventory_source import inventory_ledger
+from ....application.modelo.action_errors import ModeloEditPriorValueSourceHeldError
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
-    ModeloEditDomainRefusalV1,
-    ModeloEditRefusalCode,
     ModeloEditWritableBindingOverrideSurfaceEntryV1,
 )
 from ....application.modelo.edit_services import validate_binding_intent
@@ -185,9 +184,11 @@ def test_the_statement_is_refused_once_any_one_quarter_is_held(tmp_path: Path, h
 
     assert ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE not in offered
     assert ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE in offered
-    assert isinstance(refusal, ModeloEditDomainRefusalV1)
-    assert refusal.code is ModeloEditRefusalCode.DISALLOWED_INTENT
-    assert applied.refusal is not None
+    # Only the executor knows which earlier return the application holds, so the surface defers to it.
+    assert refusal is None
+    assert isinstance(applied.refusal, ModeloEditPriorValueSourceHeldError)
+    assert applied.refusal.context is not None
+    assert applied.refusal.context["source"] == f"130 {held} {_year()}"
     assert applied.calculation_revision_id is None
 
 

@@ -3,7 +3,7 @@ cadrumo_cargo_command(application_cargo
   --env "CADRUMO_CONTRACT_RS=${CONTRACT_DIR}/contract.rs")
 set(application_manifest "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml")
 set(application_profile "$<IF:$<CONFIG:Debug>,dev,release>")
-set(application_output "${CADRUMO_PATH_CARGO}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/libcadrumo_application.rlib")
+set(application_output "${CADRUMO_CARGO_COMPONENTS_DIR}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/libcadrumo_application.rlib")
 string(JSON application_layout_abi GET "${package_layout}" abi)
 cadrumo_cargo_command(application_artifact_probe
   --env "CADRUMO_CONTRACT_RS=${CONTRACT_DIR}/contract.rs"
@@ -49,6 +49,11 @@ if(BUILD_TESTING)
   # Keep source-owned verification separate from production outputs and other isolated crates.
   set(application_test_target_dir "${CADRUMO_PATH_CARGO}/application-tests")
   set(application_test_arguments --target-dir "${application_test_target_dir}")
+  # The tests and lints launch no package, so they compile the contract no package embeds
+  # and build without publisher provisioning.
+  cadrumo_cargo_command(application_test_cargo
+    --env "CADRUMO_TEST_PYTHON=${CADRUMO_DEV_PYTHON}"
+    --env "CADRUMO_CONTRACT_RS=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.rs")
   if(CADRUMO_APPLICATION_TEST_LIBRARY_ONLY)
     list(APPEND application_test_arguments --lib)
   endif()
@@ -68,7 +73,7 @@ if(BUILD_TESTING)
   # The diagnostics integration tests wait for the writer through the library's shared helper,
   # which an integration test sees only under this feature; it carries no dependency.
   add_test(NAME application.rust
-    COMMAND ${application_cargo} test --locked --manifest-path "${application_manifest}"
+    COMMAND ${application_test_cargo} test --locked --manifest-path "${application_manifest}"
       --target "${CADRUMO_PIN_rust_target}" --profile "${application_profile}"
       --features platform,diagnostics-test-support
       ${application_test_arguments})
@@ -97,8 +102,8 @@ if(BUILD_TESTING)
   endif()
   # The second lint enables every feature, so the platform and live-test code is linted as well.
   cadrumo_rust_quality(application MANIFEST "${application_manifest}"
-    CLIPPY_CARGO application_cargo
+    CLIPPY_CARGO application_test_cargo
     CLIPPY_ARGS --profile "${application_profile}" --target-dir "${application_test_target_dir}")
-  cadrumo_rust_clippy(application.features MANIFEST "${application_manifest}" CARGO application_cargo
+  cadrumo_rust_clippy(application.features MANIFEST "${application_manifest}" CARGO application_test_cargo
     ARGS --profile "${application_profile}" --target-dir "${application_test_target_dir}" --all-features)
 endif()

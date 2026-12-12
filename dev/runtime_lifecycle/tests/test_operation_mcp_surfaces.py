@@ -22,7 +22,11 @@ import pytest
 
 from cadrumo.application.operations.access_facts import operation_access_facts
 from cadrumo.application.operations.access_resolution import ResolvedOperationAccess
-from cadrumo.application.operations.person_acts import operation_is_persons_act
+from cadrumo.application.operations.person_acts import (
+    OperationPolicyRow,
+    operation_is_persons_act,
+    operation_policy_table,
+)
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_contracts import (
     ACCESS_LEASE_MAXIMUM,
@@ -31,7 +35,6 @@ from cadrumo.application.user_profile.access_contracts import (
     ApiKeyRecord,
     AutomationGrant,
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
     ProfileAccessState,
@@ -52,6 +55,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_mcp.mcp.access_scope import surface_scope
 from cadrumo_mcp.mcp.protocol_contract import MCP_TOOL_NAMES
 from cadrumo_mcp.mcp.surfaces import MCP_SURFACES, McpSurfaceName
@@ -208,7 +212,7 @@ def operation_profile_record(disclosures: frozenset[DisclosurePermission] = froz
 
 
 @cache
-def operation_connection_context() -> AccessEvaluationContext:
+def operation_connection_context(peer: PeerClass = PeerClass.LOCAL_CLIENT) -> AccessEvaluationContext:
     return AccessEvaluationContext(
         now=_NOW,
         monotonic_now=100.0,
@@ -221,12 +225,12 @@ def operation_connection_context() -> AccessEvaluationContext:
                 login_id="login-a",
                 os_owner_id=TEST_CLIENT_NATIVE_BINDING.os_owner_id,
                 active=True,
-                lock_state=OsLockState.UNLOCKED,
                 unattended=LoginEligibility.ELIGIBLE,
                 credential_facilities=Availability.AVAILABLE,
             ),
         ),
         private_work_available=True,
+        peer_class=peer,
     )
 
 
@@ -239,15 +243,20 @@ def _answer(
     frontend: OperationFrontendProjection = _MCP,
     parent_surface: McpSurfaceName | None = None,
     delegated: bool = False,
+    human: bool = False,
+    peer: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> str:
     """Put one access to the real policy and name what it answered.
 
     ``resolved`` is the action set the operation's policy document holds.
     ``delegated`` evaluates an admitted child that inherits its parent's generic
-    operation/effect ceiling, narrowed by ``parent_surface``.
+    operation/effect ceiling, narrowed by ``parent_surface``. ``human`` puts
+    the access to an independent ``HUMAN`` session instead of the key session.
     """
     contract = mcp_operation_registry().lookup_public_contract(definition_id)
     session = operation_api_lease(surface, parent_session_id=_PARENT_SESSION if delegated else None)
+    if human:
+        session = human_lease(session)
     ancestors: tuple[AccessSession, ...] = ()
     if delegated:
         ancestors = (operation_api_lease(parent_surface, session_id=_PARENT_SESSION, connection_id=_PARENT_CONNECTION),)
@@ -277,6 +286,7 @@ def _answer(
         session=session,
         ancestors=ancestors,
         registry=mcp_operation_registry(),
+        peer=peer,
     )
 
 
@@ -287,19 +297,21 @@ def _evaluate(
     session: AccessSession,
     ancestors: tuple[AccessSession, ...],
     registry: OperationRegistry,
+    peer: PeerClass,
 ) -> str:
-    """Evaluate one access under the synthetic key session and name the answer."""
+    """Evaluate one access under the synthetic session and name the answer; a human session holds no key."""
     disclosures = policy.disclosures
+    keyed = session.kind is not SessionKind.HUMAN
     decision = evaluate_operation_access(
         request=request,
         policy=policy,
         registry=registry,
         session=session,
         ancestors=ancestors,
-        grant=operation_api_grant(disclosures),
-        key=operation_api_key(disclosures),
+        grant=operation_api_grant(disclosures) if keyed else None,
+        key=operation_api_key(disclosures) if keyed else None,
         profile=operation_profile_record(disclosures),
-        context=operation_connection_context(),
+        context=operation_connection_context(peer),
     )
     return decision.code.value if isinstance(decision, AccessDenied) else ALLOWED_OPERATION_ACCESS
 
@@ -464,9 +476,11 @@ def test_no_surface_lists_an_operation_that_is_not_registered() -> None:
 
 
 def test_the_read_only_local_list_is_every_registered_local_read() -> None:
-    """The list is derived from the recorded facts alone, and no local read is left off it."""
+    """The list is derived from the recorded facts alone, and no local read an automation may run is left off it."""
     expected = {
-        definition_id for definition_id in _definition_ids() if not _recorded_as_changing_or_reaching(definition_id)
+        definition_id
+        for definition_id in _agent_operation_ids()
+        if not _recorded_as_changing_or_reaching(definition_id)
     }
     assert _read_only_local_operations() == expected
 
@@ -506,16 +520,32 @@ def test_a_read_only_surface_refuses_the_commit_section_and_a_submission_that_co
         assert submitted == _SCOPE_DENIED, definition_id
 
 
-def test_the_persons_acts_are_refused_to_mcp_on_every_surface_and_admitted_to_the_command_line() -> None:
-    """An operation that needs a secret or administers keys is the person's, whatever surface an automation names."""
+def test_the_persons_acts_are_refused_to_a_key_session_on_every_frontend_and_admitted_to_the_person() -> None:
+    """An operation that needs a secret or administers keys is the person's, whatever surface or frontend is named.
+
+    The policy decides on the session's kind and the connection's verified
+    class, so a key session naming the command line is refused as it is under
+    any other name. The person's own session on a local client is admitted to
+    a person's act, and only on the desktop application to a desktop act.
+    """
+    desktop = operation_policy_table(mcp_operation_registry())
     persons = [definition_id for definition_id in _definition_ids() if _is_persons_act(definition_id)]
     assert persons, "no registered operation is the person's act; the denominator is empty"
+    refused = {AccessDenialCode.PERSON_ACT_REQUIRED.value}
     for definition_id in persons:
         for surface in (None, _FULL, _READ_ONLY_LOCAL):
-            assert _answers(definition_id, surface) == {AccessDenialCode.PERSON_ACT_REQUIRED.value}, definition_id
-        assert _answer(definition_id, None, frontend=OperationFrontendProjection.CLI) == ALLOWED_OPERATION_ACCESS, (
-            definition_id
+            assert _answers(definition_id, surface) == refused, definition_id
+        for frontend in OperationFrontendProjection:
+            assert _answer(definition_id, None, frontend=frontend) in refused, (definition_id, frontend)
+        on_desktop = _answer(definition_id, None, human=True, peer=PeerClass.DESKTOP_APPLICATION)
+        assert on_desktop == ALLOWED_OPERATION_ACCESS, definition_id
+        on_local_client = _answer(definition_id, None, human=True)
+        expected = (
+            AccessDenialCode.PERSON_ACT_REQUIRED.value
+            if desktop[definition_id] is OperationPolicyRow.DESKTOP_PERSONS_ACT
+            else ALLOWED_OPERATION_ACCESS
         )
+        assert on_local_client == expected, definition_id
 
 
 def test_a_lease_that_names_no_surface_is_held_to_the_surface_its_parent_named() -> None:

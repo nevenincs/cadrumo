@@ -26,15 +26,12 @@ import {
   ReaderReadiness,
 } from "./DocumentPanels";
 import { DraftReview } from "./DraftReview";
-import {
-  fileName,
-  referenceOf,
-  typedEdits,
-  type ReviewEdits,
-} from "./documentsModel";
+import { typedEdits, type ReviewEdits } from "./documentsModel";
 import { reasonLabel, unreadFieldsText } from "./documentWords";
 import { EvidenceRecords } from "./EvidenceRecords";
 import { ServedStep } from "./ServedStep";
+import { useLedgerAllPages, useLedgerPages } from "../useLedgerPages";
+import { useWritePause } from "../WritePause";
 import { useLedgerRead } from "./useLedgerRead";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
@@ -117,40 +114,52 @@ export function DocumentsSection({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const queue = useLedgerRead(
+  const { round } = useWritePause();
+  // The queue is read a page at a time, newest first, and each row names
+  // its document and says whether an evidence record keeps it.
+  const queue = useLedgerPages(
     port,
-    reader,
-    shown,
     "ledger.evidence.review.list",
     {},
+    `${reader}`,
+    reader !== null && shown,
   );
+  const queueFailed = queue.failure !== null && queue.items === null;
   const pending = useMemo(
     () =>
       new Map(
-        (queue.read.value?.rows ?? []).map((row) => [
+        (queue.items ?? []).map((row) => [
           row.evidence_reference,
           row.drafted_at,
         ]),
       ),
-    [queue.read.value],
+    [queue.items],
   );
-  const reviewHasRows = (queue.read.value?.rows?.length ?? 0) > 0;
-  const records = useLedgerRead(
+  const reviewHasRows = (queue.items?.length ?? 0) > 0;
+  // The records tab shows the records a page at a time.
+  const recordPages = useLedgerPages(
     port,
-    reader,
-    shown &&
-      ((tab === "review" && reviewHasRows) ||
-        tab === "records" ||
-        tab === "sent"),
     "ledger.evidence.list",
     {},
+    `${reader}`,
+    reader !== null && shown && tab === "records",
   );
-  const invoices = useLedgerRead(
+  const recordsFailed =
+    recordPages.failure !== null && recordPages.items === null;
+  const recordsRead = recordPages.items !== null;
+  const records = { reread: recordPages.reread };
+  // A document in review is matched against every invoice of the profile.
+  const [invoicesRound, setInvoicesRound] = useState(0);
+  const invoicesAll = useLedgerAllPages(
     port,
-    reader,
-    shown && tab === "review" && reviewHasRows,
     "ledger.invoice.list",
     {},
+    `${reader}:${round}:${invoicesRound}`,
+    reader !== null && shown && tab === "review" && reviewHasRows,
+  );
+  const invoices = useMemo(
+    () => ({ reread: () => setInvoicesRound((count) => count + 1) }),
+    [],
   );
   const attachments = useLedgerRead(
     port,
@@ -159,13 +168,45 @@ export function DocumentsSection({
     "ledger.evidence.attachment_queue",
     {},
   );
-  const consent = useLedgerRead(
+  // Each half of what left this computer, a page at a time, each row named
+  // by the backend.
+  const sentShown = reader !== null && shown && tab === "sent";
+  const dispatches = useLedgerPages(
     port,
-    reader,
-    shown && tab === "sent",
     "ledger.evidence.consent.list",
-    {},
+    { part: "dispatches" },
+    `${reader}:dispatches`,
+    sentShown,
   );
+  const artefacts = useLedgerPages(
+    port,
+    "ledger.evidence.consent.list",
+    { part: "artefacts" },
+    `${reader}:artefacts`,
+    sentShown,
+  );
+  // The pause's re-read reads each paged list again in place: a list keyed
+  // on it would start over, and the review or record open on one of its
+  // rows (with what it says) would be taken down while it reads.
+  const pausedRound = useRef(round);
+  const { reread: rereadDispatches } = dispatches;
+  const { reread: rereadArtefacts } = artefacts;
+  const { reread: rereadQueuePages } = queue;
+  const { reread: rereadRecordPages } = recordPages;
+  useEffect(() => {
+    if (pausedRound.current === round) return;
+    pausedRound.current = round;
+    rereadQueuePages();
+    rereadRecordPages();
+    rereadDispatches();
+    rereadArtefacts();
+  }, [
+    round,
+    rereadQueuePages,
+    rereadRecordPages,
+    rereadDispatches,
+    rereadArtefacts,
+  ]);
   const rereadAll = () => {
     queue.reread();
     records.reread();
@@ -188,18 +229,15 @@ export function DocumentsSection({
     rereadInvoices();
   }, [settledRows, rereadQueue, rereadRecords, rereadInvoices]);
 
-  const waiting = useMemo(
-    () => queue.read.value?.rows ?? [],
-    [queue.read.value],
-  );
+  const waiting = useMemo(() => queue.items ?? [], [queue.items]);
   // A profile fact every confirm needs and the profile does not state: said
   // once for the whole queue, in the backend's words, with the step that
   // supplies it. A draft with no finding of its own is not ready while it
   // stands.
-  const precondition = queue.read.value?.confirm_precondition ?? null;
+  const precondition = queue.page?.confirm_precondition ?? null;
   const recordList = useMemo(
-    () => records.read.value?.rows ?? [],
-    [records.read.value],
+    () => recordPages.items ?? [],
+    [recordPages.items],
   );
   const inReview = useMemo(
     () =>
@@ -233,19 +271,23 @@ export function DocumentsSection({
     waiting.find((row) => row.evidence_reference === current) ??
     waiting[0] ??
     null;
-  const names = useMemo(() => {
-    const byReference = new Map<string, string>();
-    for (const record of recordList) {
-      const name = fileName(record.source_path);
-      for (const id of [record.evidence_id, record.attachment_id]) {
-        if (id && !byReference.has(id)) byReference.set(id, name);
-      }
-    }
-    return byReference;
-  }, [recordList]);
+  // The selected document's evidence record, read by its key.
+  const selectedRecord = useLedgerRead(
+    port,
+    reader,
+    shown && tab === "review" && selected?.reference_kind === "evidence",
+    "ledger.evidence.view",
+    selected?.reference_kind === "evidence"
+      ? { evidence_id: selected.evidence_reference }
+      : null,
+    selected?.evidence_reference ?? "",
+  );
+  const selectedOutcome = selectedRecord.read.value?.outcome;
   const nameOf = (reference: string, index?: number) => {
-    const found = names.get(reference);
-    if (found !== undefined) return found;
+    const found = waiting.find(
+      (row) => row.evidence_reference === reference,
+    )?.source_file_name;
+    if (found) return found;
     // A document with no name is told apart by its place in the queue.
     const place =
       index ?? waiting.findIndex((row) => row.evidence_reference === reference);
@@ -279,10 +321,7 @@ export function DocumentsSection({
   };
 
   let review;
-  if (
-    queue.read.phase === "failed" ||
-    ((reviewHasRows || tab === "records") && records.read.phase === "failed")
-  ) {
+  if (queueFailed || (tab === "records" && recordsFailed)) {
     review = (
       <EmptyState
         className="ledger-documents-failed"
@@ -296,10 +335,7 @@ export function DocumentsSection({
         </Button>
       </EmptyState>
     );
-  } else if (
-    !queue.read.value ||
-    ((reviewHasRows || tab === "records") && !records.read.value)
-  )
+  } else if (queue.items === null || (tab === "records" && !recordsRead))
     review = (
       <EmptyState
         className="ledger-documents-loading"
@@ -454,6 +490,26 @@ export function DocumentsSection({
                   </li>
                 );
               })}
+              {queue.more !== null && (
+                <li>
+                  <Button
+                    variant="ghost"
+                    className="ledger-review-more w-full"
+                    onClick={queue.more}
+                  >
+                    {listOpen ? (
+                      t("desktop.ledger.documents.more_to_review")
+                    ) : (
+                      <>
+                        <Icon name="forward" size="sm" />
+                        <span className="sr-only">
+                          {t("desktop.ledger.documents.more_to_review")}
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                </li>
+              )}
             </ul>
           </div>
           <div className="flex min-h-0 min-w-0 flex-1">
@@ -464,17 +520,21 @@ export function DocumentsSection({
                 reader={reader}
                 locale={locale}
                 evidenceReference={selected.evidence_reference}
-                reference={referenceOf(selected.evidence_reference, recordList)}
+                reference={{
+                  kind: selected.reference_kind,
+                  id: selected.evidence_reference,
+                }}
                 record={
-                  recordList.find(
-                    (found) =>
-                      found.evidence_id === selected.evidence_reference,
-                  ) ?? null
+                  selectedOutcome?.kind === "success"
+                    ? selectedOutcome.record
+                    : null
                 }
                 fileName={nameOf(selected.evidence_reference)}
                 held={held.get(selected.evidence_reference)}
                 onHold={(edits) => hold(selected.evidence_reference, edits)}
-                invoices={invoices.read.value?.invoices ?? null}
+                invoices={
+                  invoicesAll?.kind === "ready" ? invoicesAll.items : null
+                }
                 rows={rows}
                 stage={stage}
                 onStage={onStage}
@@ -528,15 +588,17 @@ export function DocumentsSection({
         {review}
       </TabsContent>
       <TabsContent value="records" className="flex min-h-0 flex-col">
-        {records.read.value ? (
+        {recordPages.items !== null ? (
           <EvidenceRecords
+            more={recordPages.more}
+            moreFailed={recordPages.failure !== null}
             port={port}
             locale={locale}
             records={recordList}
             rows={rows}
             inReview={inReview}
             pending={pending}
-            readings={queue.read.phase === "failed" ? null : waiting}
+            readings={queueFailed ? null : waiting}
             precondition={precondition?.words ?? null}
             selected={record}
             onSelect={setRecord}
@@ -564,9 +626,12 @@ export function DocumentsSection({
       <TabsContent value="sent" className="overflow-y-auto">
         <ConsentHistory
           locale={locale}
-          read={consent.read}
-          records={recordList}
-          onRetry={consent.reread}
+          dispatches={dispatches}
+          artefacts={artefacts}
+          onRetry={() => {
+            dispatches.reread();
+            artefacts.reread();
+          }}
         />
       </TabsContent>
       <TabsContent value="readers" className="overflow-y-auto">

@@ -82,7 +82,7 @@ def _peer() -> tuple[ConnectionContext, _Channel]:
 
 def _window_peer(context: ConnectionContext, channel: _Channel, descriptor: InstalledServiceDescriptor) -> bool:
     verifier = _Verifier(native_process_identity(os.getpid(), _owner()).image, [])
-    return desktop_window_peer(verifier, context, cast(ByteChannel, channel), descriptor)
+    return desktop_window_peer(verifier, context, cast(ByteChannel, channel), descriptor) is not None
 
 
 @pytest.fixture

@@ -34,9 +34,9 @@ from .actions_common import (
     blockers_by_source_transaction_id,
     display_decimal,
     replace_transaction,
+    replace_transactions_and_events,
     resolve_bucket_event_repository,
-    resolve_revision_guarded_transaction_repository,
-    save_transaction_catalogue_and_events,
+    resolve_transaction_repository,
     transaction_modelo_source_ids,
 )
 from .batch_update_contracts import (
@@ -81,8 +81,10 @@ class BatchUpdatePlan:
 
     rows: tuple[LedgerBatchRowResult, ...]
     digest: str
-    catalogue: TransactionCatalogue
-    catalogue_revision: str
+    opened: tuple[Transaction, ...]
+    """The stored rows the plan was decided against; writing requires each to be unchanged."""
+    written: tuple[Transaction, ...]
+    """What those rows become."""
     events: tuple[BucketEvent, ...]
 
 
@@ -266,38 +268,46 @@ def plan_batch_update(
     ports: LedgerActionPorts,
     now: datetime,
 ) -> BatchUpdatePlan:
-    """Resolve every row against one load of the catalogue, writing nothing."""
-    repository = resolve_revision_guarded_transaction_repository(
-        bucket_id=bucket_id, repository=ports.transaction_repository
-    )
-    working, catalogue_revision = repository.load_revisioned()
+    """Resolve every row against the stored rows the batch names, read once by key, writing nothing."""
+    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
     blockers_by_txid = blockers_by_source_transaction_id(
         bucket_id=bucket_id,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
     )
-    results: list[LedgerBatchRowResult] = []
-    events: list[BucketEvent] = []
-    for row in rows:
-        planned = _plan_row(
-            row,
-            working=working,
-            bucket_id=bucket_id,
-            actor=actor,
-            source_command=source_command,
-            now=now,
-            blockers_by_txid=blockers_by_txid,
-            ports=ports,
-        )
-        working = planned.working
-        results.append(planned.result)
-        events.extend(planned.events)
+    named = {row.transaction_id for row in rows}
+    while True:
+        opened = repository.load_by_ids(named)
+        working = opened
+        results: list[LedgerBatchRowResult] = []
+        events: list[BucketEvent] = []
+        for row in rows:
+            planned = _plan_row(
+                row,
+                working=working,
+                bucket_id=bucket_id,
+                actor=actor,
+                source_command=source_command,
+                now=now,
+                blockers_by_txid=blockers_by_txid,
+                ports=ports,
+            )
+            working = planned.working
+            results.append(planned.result)
+            events.extend(planned.events)
+        # An edit that gives a row a new identity is judged against whatever is
+        # stored under it, so such a row joins the rows the plan is decided against.
+        renamed = set(working.transactions) - set(opened.transactions)
+        taken = set(repository.load_by_ids(renamed).transactions) if renamed else set[str]()
+        if not taken:
+            break
+        named |= taken
     frozen = tuple(results)
     return BatchUpdatePlan(
         rows=frozen,
         digest=plan_digest(bucket_id, rows, frozen),
-        catalogue=working,
-        catalogue_revision=catalogue_revision,
+        opened=tuple(opened.transactions.values()),
+        written=tuple(working.transactions.values()),
         events=tuple(events),
     )
 
@@ -309,17 +319,17 @@ def require_reviewed_plan(plan: BatchUpdatePlan, reviewed_digest: str) -> None:
 
 
 def write_batch_update(*, bucket_id: str, plan: BatchUpdatePlan, ports: LedgerActionPorts) -> tuple[str, ...]:
-    """Store the planned catalogue and its events in one guarded save; return the event ids."""
+    """Store the planned rows and their events as one unit guarded on the rows read; return the event ids."""
     if not plan.events:
         return ()
-    save_transaction_catalogue_and_events(
-        transaction_repository=resolve_revision_guarded_transaction_repository(
+    replace_transactions_and_events(
+        transaction_repository=resolve_transaction_repository(
             bucket_id=bucket_id, repository=ports.transaction_repository
         ),
         event_repository=resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository),
-        catalogue=plan.catalogue,
+        opened=plan.opened,
+        written=plan.written,
         events=plan.events,
-        expected_catalogue_revision=plan.catalogue_revision,
     )
     return tuple(event.event_id for event in plan.events)
 

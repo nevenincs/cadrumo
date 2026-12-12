@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid4
@@ -21,11 +21,16 @@ from cadrumo.application.operations.access_resolution import (
 )
 from cadrumo.application.operations.execution_actor import OperationExecutionCaller
 from cadrumo.application.operations.models import OperationId, OperationIdentity, OperationRequest
-from cadrumo.application.operations.person_acts import is_persons_frontend
+from cadrumo.application.operations.person_acts import (
+    eligible_for_outside_agent,
+    is_persons_frontend,
+    operation_policy_row,
+)
 from cadrumo.application.operations.provenance import OperationAdmissionProvenance
 from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1, OperationRegistry
 from cadrumo.application.user_profile.access_contracts import AccessSession, SessionKind
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.access_policy import intersect_scopes_within
 from cadrumo.application.user_profile.automation_enrollment import AutomationInventory, EnrollmentTransition
 from cadrumo.application.user_profile.automation_operations import (
     AUTOMATION_APPROVE_OPERATION_DEFINITION_ID,
@@ -47,6 +52,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import validating_
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
+from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.model_runs import (
     ModelRunBody,
     ModelRunHeader,
@@ -95,6 +101,7 @@ class ProfileWorkerOperationAuthority:
         self._bindings: dict[OperationId, WorkerOperationBinding] = {}
         self._held: dict[asyncio.Task[object], tuple[OperationIdentity, AccessAction]] = {}
         self._held_leases: dict[asyncio.Task[object], WorkerAuthorizationLease] = {}
+        self._held_requests: dict[asyncio.Task[object], WorkerAuthorityRequest] = {}
 
     def workbench_session(
         self, identity: OperationIdentity, payload: WorkbenchGenerationOperationRequest
@@ -119,8 +126,18 @@ class ProfileWorkerOperationAuthority:
 
         The view stream binds to this session: retiring or locking it ends the view.
         """
+        if identity.definition_id != SEDE_VIEW_DEFINITION_ID:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+        return self.desktop_person_session(identity)
+
+    def desktop_person_session(self, identity: OperationIdentity) -> UUID:
+        """Name the person's desktop session that admitted this exact invocation, or refuse.
+
+        Read from the binding this worker made at admission, so a secret bound
+        to the answer reaches only the person's own desktop window.
+        """
         binding = self._bindings.get(identity.operation_id)
-        if binding is None or identity.definition_id != SEDE_VIEW_DEFINITION_ID:
+        if binding is None:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         self._require_binding_identity(identity, binding.request)
         if binding.frontend is not OperationFrontendProjection.DESKTOP:
@@ -259,27 +276,74 @@ class ProfileWorkerOperationAuthority:
             return await self.client.inventory(request)
 
     async def capture_provenance(self, identity: OperationIdentity) -> OperationAdmissionProvenance:
-        """Capture original intent only within this task's current SUBMIT fence."""
+        """Capture original intent only within this task's current, admitted SUBMIT."""
         task = asyncio.current_task()
         if task is None or self._held.get(task) != (identity, AccessAction.SUBMIT):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-        held = self._held_leases.get(task)
-        if held is None or not isinstance(held.request, WorkerAuthorizationRequest):
+        admitted = self._held_requests.get(task)
+        if not isinstance(admitted, WorkerAuthorizationRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         binding = self._bindings[identity.operation_id]
         lease = await self.custody.require_off_loop(binding.session_id)
         if self._bindings.get(identity.operation_id) is not binding:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-        provenance = OperationAdmissionProvenance(
+        provenance = self._provenance(identity, binding, lease, admitted)
+        self._bindings[identity.operation_id] = replace(binding, provenance=provenance)
+        return provenance
+
+    def _provenance(
+        self,
+        identity: OperationIdentity,
+        binding: WorkerOperationBinding,
+        lease: AccessSession,
+        admitted: WorkerAuthorizationRequest,
+    ) -> OperationAdmissionProvenance:
+        """State the original intent of one submission: what was asked, under which scope and authority."""
+        return OperationAdmissionProvenance(
             identity=identity,
             profile_binding=self.custody.identity.binding,
             approved_scope=lease.scope,
-            admitted_request=held.request.request,
+            admitted_request=admitted.request,
             authority_generation=self._authority_operation.generation.logical_generation,
             request_fingerprint=content_hash_hex(binding.request.payload.model_dump(mode="json")),
         )
-        self._bindings[identity.operation_id] = replace(binding, provenance=provenance)
-        return provenance
+
+    def _start_ahead(
+        self, identity: OperationIdentity, binding: WorkerOperationBinding, submission: WorkerAuthorityRequest
+    ) -> WorkerAuthorizationRequest | None:
+        """Resolve the START this submission will ask for once admitted, or nothing when it cannot be known yet.
+
+        The provenance is the one :meth:`capture_provenance` will record, so
+        the START resolved here is the START asked for later. Nothing is
+        stored: a START the runtime did not admit ahead is simply asked for
+        when its time comes.
+        """
+        if not isinstance(submission, WorkerAuthorizationRequest):
+            return None
+        try:
+            lease = self.custody.require(binding.session_id)
+            provenance = self._provenance(identity, binding, lease, submission)
+            start = self._resolve_binding(identity, AccessAction.START, replace(binding, provenance=provenance))
+        except (CadrumoError, ValueError, LookupError):
+            return None
+        return start if isinstance(start, WorkerAuthorizationRequest) else None
+
+    async def _submission_checked(
+        self, identity: OperationIdentity, binding: WorkerOperationBinding, submission: WorkerAuthorityRequest
+    ) -> None:
+        """Have the runtime admit a submission now, and its START in the same look.
+
+        The runtime holds nothing over the admission record that follows. A
+        session ended meanwhile, or a runtime that cannot be heard, refuses
+        the START, so a record admitted here never runs without the runtime.
+        """
+        ahead = await await_cancellation_complete(
+            asyncio.to_thread(self._start_ahead, identity, binding, submission), task_name="worker-authority-scope-read"
+        )
+        try:
+            await self.client.check(submission, ahead=ahead)
+        except RefusalError as lost:
+            raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE) from lost
 
     async def bind_reentry(self, operation_id: OperationId, binding: WorkerOperationBinding) -> None:
         """Bind owner-loaded idle intent after the host's fresh RESUME guard.
@@ -424,9 +488,18 @@ class ProfileWorkerOperationAuthority:
         # but they do not revoke the profile's own persisted history.
         if provenance.profile_binding != self.custody.identity.binding:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-        refusal = operation_scope_refusal(
-            request=resolution.request, policy=resolution.policy, scope=provenance.approved_scope
+        # A scope of all eligible operations stores none; this registry says now whether it covers this one.
+        named = frozenset({resolution.request.definition_id})
+        eligible = eligible_for_outside_agent(
+            operation_policy_row(self.registry.lookup(resolution.request.definition_id))
         )
+        scope = intersect_scopes_within(
+            (provenance.approved_scope,),
+            operations=named,
+            disclosures=resolution.policy.disclosures,
+            eligible=named if eligible else frozenset(),
+        )
+        refusal = operation_scope_refusal(request=resolution.request, policy=resolution.policy, scope=scope)
         if refusal is not None:
             raise ProfileAccessRefusedError(refusal.code)
 
@@ -462,11 +535,34 @@ class ProfileWorkerOperationAuthority:
             return
         if action is AccessAction.COMMIT:
             # A COMMIT is admitted only as its held fence, so even an empty one is taken whole.
-            async with self.client.guard(authorization):
+            async with self._acquired(authorization):
                 pass
             return
         # Nothing runs under this answer, so the runtime only evaluates admission and holds nothing.
-        await self.client.check(authorization)
+        try:
+            # A START the runtime admitted a moment ago, with no session ended since, is not asked for twice.
+            if action is AccessAction.START and self.client.start_evaluated(authorization):
+                return
+            await self.client.check(authorization)
+        except RefusalError as lost:
+            raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE) from lost
+
+    @asynccontextmanager
+    async def _acquired(self, request: WorkerAuthorityRequest) -> AsyncGenerator[WorkerAuthorizationLease]:
+        """Hold one runtime permit, refusing only this request when the runtime's answer never arrives.
+
+        Before a permit is received the runtime holds nothing for this stage, and
+        it closes an authority connection whose exchange it cannot serve in time.
+        That loss ends this request as unavailable, never the worker serving the
+        profile's other sessions. A failure in the body or the release is not
+        translated: a permit may be outstanding then, and the runtime contains it.
+        """
+        async with AsyncExitStack() as held:
+            try:
+                lease = await held.enter_async_context(self.client.guard(request))
+            except RefusalError as lost:
+                raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE) from lost
+            yield lease
 
     @asynccontextmanager
     async def guard(self, identity: OperationIdentity, action: AccessAction) -> AsyncGenerator[None]:
@@ -479,14 +575,33 @@ class ProfileWorkerOperationAuthority:
 
     @asynccontextmanager
     async def guard_binding(
-        self, identity: OperationIdentity, action: AccessAction, binding: WorkerOperationBinding
+        self,
+        identity: OperationIdentity,
+        action: AccessAction,
+        binding: WorkerOperationBinding,
+        *,
+        authorized_on_output: bool = False,
     ) -> AsyncGenerator[WorkerAuthorityRequest]:
-        """Authorize stored operands for an observer without retargeting execution."""
+        """Authorize stored operands for an observer without retargeting execution.
+
+        ``authorized_on_output`` is for a body that only prepares a reply the
+        runtime sends: the runtime authorizes the request yielded here itself,
+        and holds that fence while it writes the reply. Asking it here as well
+        would be the same question a moment earlier, so no permit is taken and
+        the body runs under this worker's own policy and custody alone.
+        """
         task = asyncio.current_task()
         if task is None or task in self._held:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         request = await self._resolve_binding_off_loop(identity, action, binding)
-        async with self.client.guard(request) as lease:
+        # A fresh submission is admitted by one answer; its receipt, like every reply, by the runtime as it writes.
+        checked = action is AccessAction.SUBMIT and not authorized_on_output
+        if checked:
+            await self._submission_checked(identity, binding, request)
+        async with AsyncExitStack() as permit:
+            lease = (
+                None if authorized_on_output or checked else await permit.enter_async_context(self._acquired(request))
+            )
             custody_exit_started = False
             try:
                 if action is AccessAction.COMMIT:
@@ -499,7 +614,9 @@ class ProfileWorkerOperationAuthority:
                 async with self.custody.section_off_loop(request.session_id):
                     with validating_governed_facts(self._authority_operation):
                         self._held[task] = (identity, action)
-                        self._held_leases[task] = lease
+                        self._held_requests[task] = request
+                        if lease is not None:
+                            self._held_leases[task] = lease
                         try:
                             if action is AccessAction.COMMIT:
                                 diagnostic_timing_event(
@@ -511,7 +628,8 @@ class ProfileWorkerOperationAuthority:
                             yield request
                         finally:
                             del self._held[task]
-                            del self._held_leases[task]
+                            self._held_requests.pop(task, None)
+                            self._held_leases.pop(task, None)
                             custody_exit_started = action is AccessAction.COMMIT
                             if action is AccessAction.COMMIT:
                                 diagnostic_timing_event(

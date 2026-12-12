@@ -237,7 +237,7 @@ test("every listed movement answers as the list serves it, a served retención i
     const outcome = await port.submit("ledger.list", { limit: 500 });
     if (outcome.kind !== "settled") throw new Error("the list did not settle");
     expect(answerViolations("ledger.list", outcome.result), shape).toEqual([]);
-    const practised = outcome.result.rows.filter(
+    const practised = outcome.result.items.filter(
       (row) => row.withholding.length > 0,
     );
     expect(practised.length > 0, shape).toBe(shape === "withholding");

@@ -32,6 +32,7 @@ ACTION_TARGET_OPERATION_IDS: Final[Mapping[str, tuple[str, ...]]] = MappingProxy
         "config.profile.create": ("user-profile.patch", "user-profile.view"),
         "config.profile.descendiente.list": ("user-profile.view",),
         "config.profile.edit": ("user-profile.patch", "user-profile.view"),
+        "config.profile.finish_create": ("user-profile.creation.finish",),
         "config.profile.inmueble.add": ("user-profile.repeatable-row-mutation", "user-profile.view"),
         "config.profile.inmueble.edit": ("user-profile.repeatable-row-update", "user-profile.view"),
         "config.profile.status": ("user-profile.view",),

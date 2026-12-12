@@ -24,7 +24,10 @@ from ..contracts.contracts import RefusalCode, RefusalError
 from ..contracts.deadline_budget import deadline_after, remaining_budget
 from ..contracts.operation_access import (
     OperationContract,
+    OperationContractHeld,
     OperationContractReply,
+    OperationContracts,
+    OperationContractsReply,
     OperationPage,
     OperationReply,
     OperationRequest,
@@ -138,6 +141,40 @@ class OperationFrontend:
             )
         except ValidationError:
             raise RefusalError(RefusalCode.INVALID_FRAME) from None
+
+    def describe_each(
+        self,
+        definition_ids: tuple[str, ...],
+        *,
+        deadline: float,
+        held: tuple[OperationContractHeld, ...] = (),
+    ) -> OperationContractsReply:
+        """Describe each named definition in one exchange, or learn why the runtime withholds it.
+
+        A definition among ``held`` that this session may see at that same
+        contract digest is answered as unchanged instead of described again.
+        """
+        reply = self._reply(
+            self._connection.operation(
+                OperationContracts(
+                    request_id=uuid4(),
+                    profile_id=self.profile_id,
+                    session_id=self._session(),
+                    definition_ids=definition_ids,
+                    held=held,
+                ),
+                deadline=deadline,
+            ),
+            OperationContractsReply,
+        )
+        answered = [item.contract.definition_id for item in reply.descriptions]
+        answered += [item.definition_id for item in reply.withheld]
+        answered += list(reply.unchanged)
+        if sorted(answered) != sorted(set(definition_ids)):
+            raise RefusalError(RefusalCode.INVALID_FRAME)
+        if not set(reply.unchanged) <= {item.definition_id for item in held}:
+            raise RefusalError(RefusalCode.INVALID_FRAME)
+        return reply
 
     def read_result_page(
         self,

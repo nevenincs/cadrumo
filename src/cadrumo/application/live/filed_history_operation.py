@@ -56,6 +56,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationEventEmitter, OperationExecutorContext, retain_failed_operation_resources
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operator_actions.catalogue import OPERATOR_ACTION_CATALOGUE
 from ..operator_actions.models import ActionReference
@@ -581,6 +582,7 @@ def build_filed_history_operation_definition(
         )
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=FILED_HISTORY_OPERATION_DEFINITION_ID,
         request_type=FiledHistoryOperationRequest,
         result_type=FiledHistoryOnboardingRun,

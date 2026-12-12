@@ -49,8 +49,14 @@ from ...core.storage_taxonomy_locations import (
     storage_path,
     uses_external_transport,
 )
+from ..user_profile.abandoned_creations import (
+    AbandonedProfileCreation,
+    abandoned_profile_creations,
+    discard_abandoned_profile_creation,
+)
 from .errors import StorageReclaimRefusedError, StorageReclaimUnconfirmedError
 from .models import (
+    AbandonedProfileCreationItem,
     StorageAreaDisposition,
     StorageAreaInventoryReport,
     StorageAreaInventoryRow,
@@ -114,10 +120,24 @@ def collect_storage_area_inventory(*, settings: Settings | None = None) -> Stora
     active_bucket = _active_bucket_id()
     internal = tuple(_inventory_row(category, resolved, active_bucket) for category in STORAGE_TAXONOMY)
     rows = tuple(_area_inventory_row(area, internal) for area in StorageArea)
+    storage_root = Path(resolved.cadrumo_storage_root)
     return StorageAreaInventoryReport(
-        storage_root=Path(resolved.cadrumo_storage_root),
+        storage_root=storage_root,
         rows=rows,
+        abandoned_profile_creations=tuple(
+            AbandonedProfileCreationItem(
+                transaction_id=creation.transaction_id,
+                started_at=creation.started_at,
+                footprint_bytes=sum(_path_size(path) for path in _abandoned_creation_paths(creation)),
+            )
+            for creation in abandoned_profile_creations(storage_root)
+        ),
     )
+
+
+def _abandoned_creation_paths(creation: AbandonedProfileCreation) -> tuple[Path, ...]:
+    """Return what discarding one abandoned creation removes: its stage, if any, and its journal."""
+    return (creation.journal,) if creation.stage is None else (creation.stage, creation.journal)
 
 
 def _storage_tree_root_issues(root: Path) -> list[StorageTreeIssue]:
@@ -314,6 +334,10 @@ def reclaim_storage_area(
     derived from the taxonomy. No target is touched until every target passes.
     """
     resolved = settings if settings is not None else load_settings()
+    if area is StorageArea.STATE:
+        creations = abandoned_profile_creations(Path(resolved.cadrumo_storage_root))
+        if creations:
+            return _reclaim_abandoned_profile_creations(creations, confirmed=confirmed, settings=resolved)
     if area in {StorageArea.STATE, StorageArea.EXPORTS}:
         row = next(row for row in collect_storage_area_inventory(settings=resolved).rows if row.area is area)
         raise StorageReclaimRefusedError(
@@ -337,6 +361,42 @@ def reclaim_storage_area(
     return StorageReclaimReport(
         area=area,
         target_count=len(targets),
+        removed_entries=removed,
+        retained_entries=len(retained),
+        retained_paths=tuple(retained),
+    )
+
+
+def _reclaim_abandoned_profile_creations(
+    creations: tuple[AbandonedProfileCreation, ...],
+    *,
+    confirmed: bool,
+    settings: Settings,
+) -> StorageReclaimReport:
+    """Remove the profile creations a crash abandoned, the only durable-state entries a reclaim may take.
+
+    Every stage and journal passes the same live containment check as any
+    reclaim target before anything is removed. Custody then removes each one
+    only if it is still abandoned under its locks; one that resumed meanwhile
+    is retained, not removed.
+    """
+    area = StorageArea.STATE
+    storage_root = Path(settings.cadrumo_storage_root).resolve(strict=False)
+    for creation in creations:
+        for path in _abandoned_creation_paths(creation):
+            _validate_reclaim_target(area, path, storage_root)
+    if not confirmed:
+        raise StorageReclaimUnconfirmedError(area, entry_count=len(creations))
+    removed = 0
+    retained: list[Path] = []
+    for creation in creations:
+        if discard_abandoned_profile_creation(creation, Path(settings.cadrumo_storage_root)):
+            removed += 1
+        else:
+            retained.append(creation.journal)
+    return StorageReclaimReport(
+        area=area,
+        target_count=len(creations),
         removed_entries=removed,
         retained_entries=len(retained),
         retained_paths=tuple(retained),

@@ -28,6 +28,7 @@ from .....application.operations.models import (
 )
 from .....application.operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from .....application.operations.owner import OperationExecutorContext
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .....application.operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -162,6 +163,7 @@ def _capabilities() -> OperationCapabilities:
 
 def _definition(executor: ConsumingExecutor | BlockingExecutor) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.PERSONS,
         definition_id="profile.unlock.ephemeral",
         request_type=SafeUnlockRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

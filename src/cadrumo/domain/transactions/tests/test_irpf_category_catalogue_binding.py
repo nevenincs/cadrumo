@@ -27,7 +27,10 @@ from pydantic import ValidationError
 
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ..enums import TransactionDirection
-from ..gross_validation import GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL
+from ..gross_validation import (
+    GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
+    GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY,
+)
 from ..irpf_categories import (
     has_activity_irpf_category,
     has_non_work_irpf_category,
@@ -129,7 +132,7 @@ def test_unknown_token_does_not_unlock_the_withholding_relaxation() -> None:
             iva_amount=Decimal("420.00"),
         )
 
-    assert GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL in str(excinfo.value)
+    assert GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY in str(excinfo.value)
 
 
 def test_outgoing_only_rent_treatment_does_not_relax_an_incoming_row() -> None:
@@ -143,7 +146,7 @@ def test_outgoing_only_rent_treatment_does_not_relax_an_incoming_row() -> None:
             iva_amount=Decimal("420.00"),
         )
 
-    assert GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL in str(excinfo.value)
+    assert GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY in str(excinfo.value)
 
 
 def test_renta_income_tag_does_not_unlock_the_relaxation() -> None:
@@ -187,7 +190,7 @@ def test_activity_withholding_above_the_supported_rate_stays_refused() -> None:
             iva_amount=Decimal("420.00"),
         )
 
-    assert "exceeds supported activity rate" in str(excinfo.value)
+    assert GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY in str(excinfo.value)
 
 
 def test_catalogued_axis_on_its_declared_direction_is_accepted() -> None:

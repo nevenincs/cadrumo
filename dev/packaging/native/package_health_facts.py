@@ -42,6 +42,7 @@ NATIVE_ERROR_CODES: Final = frozenset(
         "installation_cancelled",
         "installation_failed",
         "installation_unsettled",
+        "installation_damaged",
         "panic",
     }
 )

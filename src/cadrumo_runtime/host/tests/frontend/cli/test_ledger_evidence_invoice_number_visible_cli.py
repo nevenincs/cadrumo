@@ -49,7 +49,7 @@ def test_evidence_add_view_list_and_update_show_the_invoice_number_as_recorded(t
 
     assert added["invoice_number"] == _INVOICE_NUMBER
     assert viewed["invoice_number"] == _INVOICE_NUMBER
-    rows = listed["rows"]
+    rows = listed["items"]
     assert isinstance(rows, list)
     assert [row["invoice_number"] for row in rows if row["evidence_id"] == evidence_id] == [_INVOICE_NUMBER]
     assert updated["invoice_number"] == _UPDATED_NUMBER

@@ -37,8 +37,6 @@ The 2,207-line user-profile schema declares 179 fields, 26 sections and eight ca
 
 Terminology and UI localization are distinct layers. The 166 TOML concepts carry domains, lifecycle states, relationships, citations and localized prose; 87 are draft, 11 deprecated and 19 retired. All have Spanish tables, but only 60 entries per language have a full definition, and sampled entries contain uncured placeholders. An internal `binding` concept is deliberately deprecated, while the `aeat` and `fichero-boe` entries describe human upload rather than product filing; these prose claims need runtime confirmation. The 332 YAML locale files mirror 83 paths each in Catalan, English, Spanish and Hungarian, including model/revision box labels. Sampled Modelo 303 latest labels align in count across locales, but Modelo 100's 2020 key sets differ. That difference warrants comparison with registry keys and fallback behavior, not an immediate broken-screen claim. Translation labels carry little per-string source or review metadata and do not set filing support (AEAT terminology (`src/cadrumo/_data/terminology/concepts/aeat.toml`), [terminology review](../articles/205-terminology-concept-corpus.md), Spanish 100 labels (`src/cadrumo/locales/es/modelo/schema/100.yml`), [localization review](../articles/206-localized-interface-and-model-schema-labels.md)).
 
-A GNOME Shell extension in the same broad asset inventory is operational, not legal knowledge. It exposes read-only lock and session-state fields over the session bus, with mode/type gates; any session-bus client with access can read that state, and startup can miss a retry when the shield is unavailable. It contains no tax filing or credential function ([extension review](../articles/198-gnome-native-login-observation.md)).
-
 ## Quality boundary
 
 The bundle offers unusually rich local provenance and revision vocabulary, but confidence is layered. A file inventory proves presence, a parsed manifest proves syntax, a matching digest proves correspondence to bundled bytes, a worked oracle tests only its example, and an agent-reviewed layout is not legal or operator certification. Search and explanation must keep source, edition, jurisdiction and extraction fidelity visible. Calculation and export claims require consumer and test evidence; remote reads and attempted submissions require their separate runtime paths; confirmed filing requires an AEAT receipt or equivalent external confirmation. No current-law verification, exhaustive semantic review of large documents, or live-service check was performed.
@@ -56,7 +54,6 @@ The bundle offers unusually rich local provenance and revision vocabulary, but c
 - [Worked-example reference oracles](../articles/195-worked-example-reference-oracles.md)
 - [AEAT practical-manual corpus](../articles/196-aeat-practical-manual-corpus.md)
 - [Normative reference corpus](../articles/197-normative-reference-corpus.md)
-- [GNOME native login observation](../articles/198-gnome-native-login-observation.md)
 - [AEAT official manual corpus text](../articles/199-aeat-official-manual-corpus-text.md)
 - [EU VAT reference text](../articles/200-eu-vat-reference-text.md)
 - [AEAT manuals, extracted text](../articles/201-aeat-manuals-extracted-text.md)
@@ -81,7 +78,6 @@ The bundle offers unusually rich local provenance and revision vocabulary, but c
 ../articles/195-worked-example-reference-oracles
 ../articles/196-aeat-practical-manual-corpus
 ../articles/197-normative-reference-corpus
-../articles/198-gnome-native-login-observation
 ../articles/199-aeat-official-manual-corpus-text
 ../articles/200-eu-vat-reference-text
 ../articles/201-aeat-manuals-extracted-text

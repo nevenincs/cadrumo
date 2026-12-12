@@ -62,6 +62,7 @@ if TYPE_CHECKING:
 
 
 from ..operations.first_write_effect import FirstWriteEffectAnnouncement
+from ..operations.person_act_declaration import OperationPersonAct
 from .operation_shared import (
     MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID,
     modelo_workspace_refresh_target_binding,
@@ -481,6 +482,7 @@ def build_modelo_work_calculate_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkCalculateRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field("work_unit_id"),

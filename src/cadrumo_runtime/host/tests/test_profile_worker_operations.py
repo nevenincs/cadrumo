@@ -414,9 +414,15 @@ def test_installed_worker_uses_native_guards_for_real_profile_mutation(tmp_path:
                     request.model_copy(update={"payload": request.payload.model_copy(update={"value": "en"})}),
                     frontend=OperationFrontendProjection.EXTERNAL_CLIENT,
                 )
+            # The worker prepares an observation under no permit of its own: it names the release,
+            # and the runtime that sends the reply authorizes exactly that release, or withholds the reply.
             authority.deny_observe = True
-            with pytest.raises(ProfileAccessRefusedError) as refused:
-                worker.observe(reconnected.session_id, observation_request)
+            prepared = worker.observe(reconnected.session_id, observation_request)
+            assert AccessAction.OBSERVE not in authority.calls
+            assert prepared.release.request.action is AccessAction.OBSERVE
+            assert prepared.release.session_id == reconnected.session_id
+            with pytest.raises(ProfileAccessRefusedError) as refused, authority.authorize(prepared.release):
+                pytest.fail("a refused release must not be sent")
             assert refused.value.reason is AccessDenialCode.DISCLOSURE_DENIED
             assert reconnected.session_id in worker.status().sessions
         finally:

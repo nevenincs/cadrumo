@@ -25,6 +25,8 @@ from cadrumo.domain.calculations.registry.authority_store import AUTHORITY_DESCR
 from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
 
+from ..modelo_390_attestation import year_end_attestation_observed_at_text
+
 # The DP30300 header byte ranges each official Modelo 303 record design reserves for the
 # "Versión del Programa" and "NIF del desarrollador" fields, keyed by the SHA-256 of the
 # official design document that declares that record design.  Each entry is read from the
@@ -72,6 +74,14 @@ class IvaJourneyYear:
     def noon_utc(self, month: int, day: int) -> str:
         """Return an explicit observation instant at noon UTC on ``month``/``day`` of this filing year."""
         return f"{self.iso_date(month, day)}T12:00:00+00:00"
+
+    def first_noon_utc_after_year_end(self) -> str:
+        """Return noon UTC on the first day after this filing year closes.
+
+        The Modelo 390 applicability attestation of the year's last Modelo 303 period is
+        admitted only from the day after that period ends.
+        """
+        return year_end_attestation_observed_at_text(self.year)
 
 
 def require_journey_year(*, authority_root: Path, year: int, coordinates: Iterable[tuple[str, str]]) -> IvaJourneyYear:

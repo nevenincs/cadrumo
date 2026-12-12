@@ -185,7 +185,8 @@ reconciliations recorded for the active profile:
 ```
 
 On a fresh profile the list is empty; after you reconcile a filing a row
-appears for each run.
+appears for each run. The newest reconciliations come first, 50 to a page, and
+`total` counts them all; add `--all` to read every page.
 
 Add `--work-unit-id <id>` to narrow the list to a single declaration. Each row
 shows when the reconciliation ran, the declaration, where the proof came from, the

@@ -274,7 +274,7 @@ test("typing in common Settings never starts hidden Agent reads or performs an a
   const calls = () =>
     page.evaluate(() =>
       (window.__scenarioHostCalls ?? []).filter((call) =>
-        /providerStatus|agentAccessList|agentProviderCatalog|agentStart|installation\./.test(
+        /providerStatus|agentKeysList|agentProviderCatalog|agentStart|installation\./.test(
           call,
         ),
       ),

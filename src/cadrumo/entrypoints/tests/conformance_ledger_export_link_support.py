@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import csv
 import hashlib
 from datetime import date
 from decimal import Decimal
-from io import StringIO
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...application.export.tabular import ExportSerializationFormat
@@ -17,7 +15,6 @@ from ...application.ledger.export_operation import (
     LEDGER_EXPORT_OPERATION_DEFINITION_ID,
     LedgerExportProjection,
     LedgerExportRequest,
-    LedgerExportRowProjection,
 )
 from ...application.ledger.link_operation import (
     LEDGER_LINK_OPERATION_DEFINITION_ID,
@@ -48,7 +45,14 @@ from .conformance_family_contract import (
     ConformancePreparation,
     RegisteredExecutorConformanceCase,
 )
-from .conformance_ledger_seed_support import SEED_ACTOR, ledger_action_ports, seed_manual_transaction
+from .conformance_ledger_seed_support import (
+    SEED_ACTOR,
+    ledger_action_ports,
+    ledger_export_heading,
+    ledger_export_language,
+    read_ledger_export_csv,
+    seed_manual_transaction,
+)
 
 _FIRST_QUARTER = Period.from_year_and_code(2025, "1T")
 _CSV_MEDIA_TYPE = "text/csv"
@@ -84,7 +88,7 @@ def _prepare_export(context: ConformanceFamilyContext) -> ConformancePreparation
     )
     events_before = frozenset(ports.bucket_event_repository.load().events)
     output_path = context.input_root / "ledger-export.csv"
-    expected_rows = ((early, "export row early in period", "12.50"), (late, "export row late in period", "30.00"))
+    expected_rows = ((early, "export row early in period", "12,50"), (late, "export row late in period", "30,00"))
 
     def verify(outcome: ConformanceOutcome) -> None:
         projection = outcome.resolve_result(LedgerExportProjection)
@@ -97,16 +101,21 @@ def _prepare_export(context: ConformanceFamilyContext) -> ConformancePreparation
         # actions_export.py `_ledger_export_rows`.
         assert [row.transaction_id for row in projection.rows] == [row[0] for row in expected_rows]
         assert projection.row_count == len(expected_rows)
-        assert projection.fieldnames == tuple(LedgerExportRowProjection.model_fields)
 
         payload = output_path.read_bytes()
         assert projection.byte_size == len(payload)
         assert projection.sha256 == hashlib.sha256(payload).hexdigest()
-        table = list(csv.DictReader(StringIO(payload.decode("utf-8"), newline="")))
-        assert [row["transaction_id"] for row in table] == [row[0] for row in expected_rows]
-        assert [row["description"] for row in table] == [row[1] for row in expected_rows]
-        assert [Decimal(row["amount"]) for row in table] == [Decimal(row[2]) for row in expected_rows]
-        assert all(row["lifecycle_state"] == "ACTIVE" for row in table)
+        # The file is for a person: the grid's headings and figures in the
+        # requested language, and no movement id anywhere in it.
+        fieldnames, table = read_ledger_export_csv(payload)
+        assert fieldnames == projection.fieldnames
+        assert not any(row[0].encode("utf-8") in payload for row in expected_rows)
+        description = ledger_export_heading("desktop.ledger.column.description")
+        amount = ledger_export_heading("desktop.ledger.column.amount")
+        assert [row[description] for row in table] == [row[1] for row in expected_rows]
+        assert [row[amount] for row in table] == [row[2] for row in expected_rows]
+        # Only an export that takes inactive movements says each row's state.
+        assert ledger_export_heading("desktop.ledger.column.lifecycle") not in fieldnames
 
         new_events = _new_events(context, events_before)
         assert len(new_events) == 1
@@ -122,6 +131,7 @@ def _prepare_export(context: ConformanceFamilyContext) -> ConformancePreparation
             profile_id=context.profile_id,
             output_path=str(output_path),
             period=PublicPeriod.from_period(_FIRST_QUARTER),
+            output_language=ledger_export_language(),
         ),
         verify=verify,
     )

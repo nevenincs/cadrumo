@@ -83,9 +83,12 @@ Cargo share the selected linker configuration; cross/sysroot builds require the
 reviewed `CADRUMO_RUST_LINKER` wrapper.
 Configured provisioning, product and build-tool actions execute the selected,
 hashed uv path; standalone commands may supply `--uv`. Native Cargo outputs live
-in `cargo/native`, separate from `cargo/desktop`. A changed native toolchain
-identity cleans only the admitted native target directory under an OS lock,
-then publishes its identity after a successful Cargo command. Debug and Release
+in `cargo/native`, separate from `cargo/desktop`. Each native Cargo target
+directory is a direct member of `cargo/native` and none contains another: the
+package components build in `cargo/native/components`, and each test, lint or
+separately built crate has its own sibling. A changed native toolchain identity
+cleans only the admitted target directory under an OS lock, then publishes its
+identity after a successful Cargo command. Debug and Release
 are the supported profiles; single-configuration generators require an explicit
 `CMAKE_BUILD_TYPE`.
 
@@ -128,8 +131,8 @@ behavior. Native code owns bootstrap before Python exists.
 | Concern | Authored owner | Generated output |
 | --- | --- | --- |
 | C interpreter host and CPython initialization | `native/interpreter/windows/`, `native/interpreter/posix/` and shared bridge | `<binary-dir>/bin/<Config>/` |
-| Shared Rust platform implementation and C ABI | `native/platform/` | `<binary-dir>/cargo/native/` |
-| Rust application library and compatibility probes | `native/application/` | `<binary-dir>/cargo/native/<rust-target>/<profile>/` |
+| Shared Rust platform implementation and C ABI | `native/platform/` | `<binary-dir>/cargo/native/components/` |
+| Rust application library and compatibility probes | `native/application/` | `<binary-dir>/cargo/native/components/<rust-target>/<profile>/` |
 | Shared package declarations and physical platform mappings | `native/package-layout.json`, `native/platforms/` | `<binary-dir>/generated/` |
 | Every packaged image's process environment: names and kinds, name groups, launch profiles, invocation tables, the storage-root rule and its vectors, package component locations, the native-host exit range | `native/application-environment.toml` | The `application_environment` section of the JSON contract, with matching Rust constants and C definitions |
 | Build-time contract projection | `dev/packaging/native/` | C header, Rust constants, JSON contract |
@@ -335,6 +338,29 @@ protocol, not any process environment: product identity, runtime transport, the
 runtime's exit-reason table and the manager's locale strings. A static test holds
 that list. The command line reads no packaging file, manifest or contract.
 
+The generator writes the contract in one of three provisioning modes
+(`--provisioning`), each into its own directory under the build tree,
+`build/<preset>/generated/`. Only the publisher contract (`native_contract`,
+directly in `generated/`) binds the publisher's client, and it is the only
+contract a package stages or a package image compiles; without the publisher's
+provisioning its generation refuses. The unprovisioned contract
+(`native_contract_unprovisioned`, `generated/unprovisioned/`) binds no
+package-fixed value. The desktop host's unit tests and lints compile it, and so
+do the application, manager and launch-guard crates' own tests
+(`application.rust`, `manager.rust`, `launch_guard.rust`), the application
+crate's lints, and the platform consumer that `platform.rust` runs. The
+synthetic contract (`native_contract_synthetic`,
+`generated/synthetic-provisioning/`) binds every package-fixed value to an
+obviously fake Google Desktop client generated at build time
+(`dev/packaging/native/synthetic_provisioning.py`). The platform crate's launch
+tests (`platform.resolver`) and the manager's supervision tests
+(`manager.supervision`) and its fixture-mode lint compile it, so they prove how
+package-fixed values reach every launch without the publisher's client. Neither
+test contract is packaged. Each test builds in a Cargo target directory of its
+own, so no shipped image is ever compiled from a test contract, and
+`just test-native` builds and runs these tests with no publisher provisioning at
+all.
+
 The file declares:
 
 - the environment names the package uses, each with a kind and a role (location,
@@ -507,9 +533,13 @@ executables, with their version-resource descriptions. Each name must be a
 other. The platform mapping supplies the executable suffix. CMake compiles
 the same host source once per entrypoint with the script name fixed at
 compile time, so `cadrumo-runtime.exe` cannot be redirected to other code by
-its arguments. The declared entrypoints are `aeat`, `cadrumo-mcp` and
-`cadrumo-runtime`; they ship in the native directory as `P/bin/aeat.exe`,
-`P/bin/cadrumo-mcp.exe` and `P/bin/cadrumo-runtime.exe`. Consumers such as the
+its arguments. The declared entrypoints are `aeat`, `cadrumo-mcp`,
+`cadrumo-mcp-door`, `cadrumo-runtime` and `cadrumo-agent-service`; they ship in
+the native directory as `P/bin/aeat.exe`, `P/bin/cadrumo-mcp.exe`,
+`P/bin/cadrumo-mcp-door.exe`, `P/bin/cadrumo-runtime.exe` and
+`P/bin/cadrumo-agent-service.exe`, without the suffix on Linux and macOS. On
+Windows they lie under their version's directory with the rest of the payload;
+on macOS each is signed as a nested executable of the bundle. Consumers such as the
 desktop locate them through the generated inventory, never a spelled path.
 The generated contract lists their file names; the platform library maps a
 declared entrypoint image in `P/bin/` back to `P` and
@@ -579,7 +609,16 @@ operation ceiling and record capabilities. Its own digest covers canonical JSON
 excluding `descriptor_digest`. The descriptor file is itself a hashed package
 manifest member and a startup member. The `desktop-session` descriptor admits
 only the staged native desktop parent image and grants no secret-record
-capabilities. The service's provider-settings capability retains the original
+capabilities. The `cadrumo-mcp-door` descriptor names the separate
+`bin/cadrumo-mcp-door` image, a host compiled to invoke only
+`cadrumo_mcp.mcp.main`, started with `--http` first. Like the holder it names
+the staged desktop images of its packaging backend as its only parents, admits
+no descendants and carries no operations, actions or record capabilities: the
+door only presents keys for the runtime to verify, and the runtime grants its
+class on the desktop application's registration of the child it started. A
+package without a desktop image stages no door descriptor. The door image is its
+own, so that the runtime matches it by exact digest and the process owning the
+door's listener is that image alone. The service's provider-settings capability retains the original
 encrypted namespace and schema; no encryption key leaves runtime custody. Its
 model-role-selections capability keeps the models the person added to a local
 lane's model list, and the one model the person picked in the agent's model picker
@@ -688,6 +727,12 @@ admits, an unlisted name under the agent's prefix included, sets the declared `P
 and pins the root to the command line's default.
 The agent's names are read from the contract and from the installed agent, never
 spelled in the probe.
+
+`bundle.secret-descriptor` is opt-in (`external_tool`, run by `verify-native-live`). It runs
+the staged `aeat` launcher with `config profile create NAME --secrets-fd N` and a
+synthetic `{}` secret on an inherited descriptor, and requires the CLI behind the launcher
+to refuse it for its missing passphrase fields; the same launch naming a descriptor the
+child was never given must be refused for that descriptor.
 
 `bundle.release-image-scan` runs on a Release package only. It refuses a package whose
 product-owned files spell a storage variable the declaration retired, the development
@@ -2286,7 +2331,7 @@ hint and missing stable entry. Update gaps and unknown evidence remain observati
 
 Before private `StopIfIdle` admission, the runtime queues a coalesced
 `lifecycle_notice` / `upgrade_pending` E-frame for opted-in connections whose
-native login witness remains active and unlocked, including pre-login connections.
+native login witness remains active, including pre-login connections.
 One notice is retained per connection; taking it from the queue does not prove
 delivery. The sole connection writer records delivery only after its frame write
 succeeds. Waiting shares the existing bounded stop deadline; an unflushed attended

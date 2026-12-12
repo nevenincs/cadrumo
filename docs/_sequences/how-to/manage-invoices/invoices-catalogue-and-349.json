@@ -138,7 +138,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "bucket\t<profile-id>\ncount\t1\n5f6226984e838fa553b9647364c5e3199cb833d79c8932072b9a67bc39eabc17\tissued\tsha256:a9224776\tEU-CAT-001\t2026-02-10\t2000.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "bucket\t<profile-id>\n5f6226984e838fa553b9647364c5e3199cb833d79c8932072b9a67bc39eabc17\tissued\tsha256:a9224776\tEU-CAT-001\t2026-02-10\t2000.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -424,7 +424,7 @@
             "iva-349-declarante-numero-operadores": "1",
             "iva-349-declarante-numero-rectificaciones": "0"
           },
-          "calculation_revision_id": "cf224727603fcd794ba46768eccc4ec72e780454827ab94e85059d8351eede48",
+          "calculation_revision_id": "10877a2fdfdd0dbcff4a2b46fbb496c764571116aa1f907d803b89fc6aad9a88",
           "casilla_values": {
             "decl.importe-operaciones": "2000.00",
             "decl.importe-rectificaciones": "0",
@@ -571,7 +571,7 @@
             }
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision cf224727603fcd794ba46768eccc4ec72e780454827ab94e85059d8351eede48 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 10877a2fdfdd0dbcff4a2b46fbb496c764571116aa1f907d803b89fc6aad9a88 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {
               "contributor_binding_source": "collectible_invoice",

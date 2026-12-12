@@ -26,7 +26,6 @@ test, giving the safeguard contract two-layer enforcement.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -124,8 +123,6 @@ def test_config_reset_resume_refuses_without_yes() -> None:
     assert "--yes" in combined or "confirm" in combined.lower(), combined
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_auth_reset_refuses_without_yes(tmp_path: Path) -> None:
     """``config auth reset`` is destructive and refuses before backend mutation."""
     with native_cli_profile_scope(tmp_path) as fixture:
@@ -149,8 +146,6 @@ def test_auth_reset_refuses_without_yes(tmp_path: Path) -> None:
     assert "--yes" in combined or "confirm" in combined.lower(), combined
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_auth_logout_does_not_require_yes(tmp_path: Path) -> None:
     """Logout stays non-destructive; confirmed reset clears provider configuration."""
     with native_cli_profile_scope(tmp_path) as fixture:
@@ -209,8 +204,6 @@ def test_auth_logout_does_not_require_yes(tmp_path: Path) -> None:
     assert unwrap_cli_result(status)["configured"] is False
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_auth_status_is_non_destructive_and_needs_no_yes(tmp_path: Path) -> None:
     """Anti-tautology: ``config auth status`` is a read verb needing no confirmation.
 
@@ -230,8 +223,6 @@ def test_auth_status_is_non_destructive_and_needs_no_yes(tmp_path: Path) -> None
     assert "--yes" not in combined and "confirm" not in combined.lower(), combined
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_auth_test_is_non_destructive_and_needs_no_yes(tmp_path: Path) -> None:
     """Anti-tautology: ``config auth test`` is a live probe needing no confirmation.
 

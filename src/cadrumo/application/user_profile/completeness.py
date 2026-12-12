@@ -22,6 +22,7 @@ from ...domain.calculations.registry.renta_codes_catalogue import (
 )
 from ...domain.calculations.registry.situacion_familiar_catalogue import resolve_situacion_familiar_catalogue
 from ...domain.contribuyente.entity_type import (
+    entity_type_attribution_entity_token,
     entity_type_legal_entity_token,
     entity_type_natural_person_token,
 )
@@ -65,6 +66,7 @@ ACTIVITY_START_DATE_PATH = "censo.activity_start_date"
 #: the periods listed rather than any calculation.
 MODELO_SCOPED_PROFILE_PATHS: frozenset[str] = frozenset({ESTIMATION_REGIME_PATH, ACTIVITY_START_DATE_PATH})
 
+ACTIVITIES_SECTION = "activities"
 ATRIBUCION_SOCIOS_SECTION = "attribution_entity_socios"
 PARTICIPE_CLAVE_FIELD = "participe_clave"
 SOCIO_COUNTRY_FIELD = "country_of_residence"
@@ -213,7 +215,8 @@ def conditional_profile_followup_paths(values: Mapping[str, object], asked: Coll
     ``asked`` are the facts a refusal asks for now. A conditional rule reading
     one of them cannot yet say whether its own fact is owed: an unstated entity
     type may be a natural person with an activity (who owes its alta date and
-    estimation method) or a legal entity (which owes its legal form and name);
+    estimation method), a legal entity (which owes its legal form, name and alta
+    date) or an attribution entity with an activity (which owes its alta date);
     an unstated IVA regime, once stated, claims the Modelo IVA block and the
     large-company answer it brings. Naming them beside the asked facts tells
     the filer what may come next instead of revealing it one refusal later.
@@ -232,7 +235,8 @@ def _conditional_profile_followup_paths(values: Mapping[str, object], asked: fro
     if entity_asked:
         followups.extend((LEGAL_ENTITY_FORM_PATH, LEGAL_NAME_PATH))
     if entity_asked or (categories_asked and natural_person):
-        # Economic-activity income declared by a natural person, or a legal entity.
+        # Economic-activity income declared by a natural person, a legal entity,
+        # or an attribution entity carrying on an activity.
         followups.extend((ACTIVITY_START_DATE_PATH, ESTIMATION_REGIME_PATH, IVA_REGIME_PATH))
     iva_regime_may_be_stated = IVA_REGIME_PATH in asked or IVA_REGIME_PATH in followups
     claimed = profile_claims_modelo_iva_block(values)
@@ -258,9 +262,25 @@ def _conditional_profile_followup_paths(values: Mapping[str, object], asked: fro
 
 
 def _declares_activity(values: Mapping[str, object]) -> bool:
-    """Whether the profile carries on an activity: a legal entity, or a natural person declaring one."""
+    """Whether the profile carries on an activity, and so owes its censo alta date (RGAT art. 9).
+
+    A legal entity always does. A natural person does when economic-activity
+    income is among their IRPF categories. An attribution entity has no income
+    categories of its own; it carries on an activity when it declares a censo
+    activity row, the same row the modelo-work baseline asks it for.
+    """
     entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower()
-    return entity_type == entity_type_legal_entity_token().value or _natural_person_with_economic_activity(values)
+    if entity_type == entity_type_legal_entity_token().value:
+        return True
+    if entity_type == entity_type_attribution_entity_token().value:
+        return _declares_censo_activity(values)
+    return _natural_person_with_economic_activity(values)
+
+
+def _declares_censo_activity(values: Mapping[str, object]) -> bool:
+    """Whether any row of the censo activities section carries a value."""
+    present = (path for path, value in values.items() if profile_value_is_present(value))
+    return bool(profile_section_rows(ACTIVITIES_SECTION, present))
 
 
 def _natural_person_with_economic_activity(values: Mapping[str, object]) -> bool:

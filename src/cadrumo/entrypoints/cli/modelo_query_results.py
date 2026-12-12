@@ -35,6 +35,7 @@ from ...application.aggregation.withholding_observation_service import (
 from ...application.calculations.observations_repository import (
     PriorDomiciliationElectionProjection,
 )
+from ...application.modelo.export_contracts import ModeloExportAccountReference
 from ...application.modelo.export_projection import ModeloIvaWalletDecisionPublicProvenance
 from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
@@ -168,7 +169,10 @@ class ModeloExportPayload(OutputSchema):
     the backend result carries the write metadata plus an absolute ``Path`` and
     extra audit fields; this envelope projects the path-reference receipt
     (fichero-BOE bytes are never carried) using ``output_path`` (stringified),
-    ``byte_size``, and ``file_sha256``. Derive instances via :meth:`from_result`.
+    ``byte_size``, and ``file_sha256``. ``selected_account`` names only the role
+    and opaque own-account id of the account the fichero carries, never account
+    material, and is left out when the fichero carries no account. Derive
+    instances via :meth:`from_result`.
     """
 
     operation: str = "modelo.export"
@@ -187,6 +191,7 @@ class ModeloExportPayload(OutputSchema):
     payment_election: PaymentElection | None = None
     refund_election: RefundElection | None = None
     prior_domiciliation_election: PriorDomiciliationElectionProjection
+    selected_account: ModeloExportAccountReference | None = Field(default=None, exclude_if=lambda value: value is None)
     software_identity_grade: AeatSoftwareIdentityGrade | None = None
     iva_wallet_decision_provenance: ModeloIvaWalletDecisionPublicProvenance | None = None
 
@@ -216,6 +221,7 @@ class ModeloExportPayload(OutputSchema):
             payment_election=result.payment_election,
             refund_election=result.refund_election,
             prior_domiciliation_election=result.prior_domiciliation_election,
+            selected_account=result.selected_account,
             software_identity_grade=result.software_identity_grade,
             iva_wallet_decision_provenance=(
                 ModeloIvaWalletDecisionPublicProvenance.from_provenance(result.iva_wallet_decision_provenance)
@@ -290,7 +296,7 @@ class ModeloLifecycleEventPayload(OutputSchema):
 
 
 class ModeloHistoryResult(OutputSchema):
-    """Chronological modelo lifecycle history result.
+    """One page of the modelo lifecycle history, newest recorded first; ``count`` is the events served.
 
     ``period`` stays a free token: the filter accepts registry period codes and
     the censo lifecycle words (``alta`` / ``modificacion`` / ``baja``), and an
@@ -304,6 +310,8 @@ class ModeloHistoryResult(OutputSchema):
     period: NonEmptyStr | None = None
     count: NonNegativeInt
     events: list[ModeloLifecycleEventPayload]
+    next_cursor: str | None = None
+    """Where the page after ``events`` starts, given back as ``--cursor``; ``None`` after the last."""
 
 
 class CasillaObservationPayload(OutputSchema):

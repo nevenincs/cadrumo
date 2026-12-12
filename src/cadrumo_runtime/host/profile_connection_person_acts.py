@@ -8,6 +8,11 @@ a client's claim, so this refusal is defence in depth, keyed on the act: each
 request listed in :mod:`cadrumo.application.operations.person_acts` is refused
 here when it arrives on any frontend that is not the person's, with one typed
 code that tells the automation to have the person act in Cadrumo.
+
+A registered operation is decided otherwise: by its row of the policy table in
+:mod:`cadrumo.application.operations.person_acts`, on the session's kind as the
+session authority holds it and on the class the runtime proved for the
+connection when it admitted it, never on a frontend the client names.
 """
 
 from __future__ import annotations
@@ -15,7 +20,12 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from cadrumo.application.operations.person_acts import is_persons_frontend
+from cadrumo.application.operations.person_acts import (
+    OperationPolicyRow,
+    is_persons_frontend,
+    operation_policy_admits,
+)
+from cadrumo.application.user_profile.access_contracts import SessionKind
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
@@ -27,7 +37,11 @@ from cadrumo_client.transport.frame_io import write_document
 if TYPE_CHECKING:
     from uuid import UUID
 
+    from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1
+
+    from .profile_connection import ProfileConnection
     from .profile_connections import RuntimeProfileConnections
+    from .profile_host import RuntimeProfileHost
 
 _WRITE_SECONDS = 5
 
@@ -38,6 +52,31 @@ class ProfileConnectionPersonActMixin:
     def _require_persons_frontend(self: RuntimeProfileConnections, frontend: OperationFrontendProjection) -> None:
         """Refuse a person's act from an automation's frontend with the person-action code."""
         if not is_persons_frontend(frontend):
+            raise ProfileAccessRefusedError(AccessDenialCode.PERSON_ACT_REQUIRED)
+
+    def _require_operation_policy(
+        self: RuntimeProfileConnections,
+        contract: OperationPublicDefinitionContractV1,
+        connection: ProfileConnection,
+        host: RuntimeProfileHost,
+        session_id: UUID,
+    ) -> None:
+        """Refuse a registered operation its policy row does not open to this session and connection.
+
+        The session counts as ``HUMAN`` only when the session authority proves
+        it from its live leases; the caller holds the profile's fence.
+        """
+        row = host.operation_policy_row(contract.definition_id)
+        if row is OperationPolicyRow.OPEN:
+            return
+        try:
+            host.authority.human_administration_facts(
+                connection_id=connection.context.connection_id, session_id=session_id
+            )
+            kind: SessionKind | None = SessionKind.HUMAN
+        except ProfileAccessRefusedError:
+            kind = None
+        if not operation_policy_admits(row, kind=kind, peer=connection.peer_class):
             raise ProfileAccessRefusedError(AccessDenialCode.PERSON_ACT_REQUIRED)
 
     def _connection_frontend(

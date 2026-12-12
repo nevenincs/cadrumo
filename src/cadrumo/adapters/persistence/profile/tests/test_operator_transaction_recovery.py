@@ -128,25 +128,32 @@ def _blocking_workflow_update_trigger(db_path: Path):
 
 
 @contextmanager
-def _blocking_bucket_event_update_trigger(db_path: Path):
-    trigger_name = "fail_certificate_secret_event_finalize"
+def _blocking_bucket_event_write_trigger(db_path: Path):
+    # An event is stored as an object of its own, so recording one inserts a row; a writer
+    # that stores the whole history updates one. Either is refused.
+    triggers = {
+        "fail_certificate_secret_event_update": ("UPDATE", "OLD"),
+        "fail_certificate_secret_event_insert": ("INSERT", "NEW"),
+    }
     with sqlite3.connect(db_path) as connection:
-        connection.execute(
-            f"""
-            CREATE TRIGGER {trigger_name}
-            BEFORE UPDATE ON secure_objects
-            WHEN OLD.namespace = 'cadrumo.domain.buckets.event_history'
-            BEGIN
-                SELECT RAISE(ABORT, 'certificate secret event finalize blocked');
-            END
-            """,
-        )
+        for trigger_name, (statement, row) in triggers.items():
+            connection.execute(
+                f"""
+                CREATE TRIGGER {trigger_name}
+                BEFORE {statement} ON secure_objects
+                WHEN {row}.namespace = 'cadrumo.domain.buckets.event_history'
+                BEGIN
+                    SELECT RAISE(ABORT, 'certificate secret event finalize blocked');
+                END
+                """,
+            )
         connection.commit()
     try:
         yield
     finally:
         with sqlite3.connect(db_path) as connection:
-            connection.execute(f"DROP TRIGGER IF EXISTS {trigger_name}")
+            for trigger_name in triggers:
+                connection.execute(f"DROP TRIGGER IF EXISTS {trigger_name}")
             connection.commit()
 
 
@@ -318,7 +325,7 @@ def test_certificate_secret_set_event_failure_resumes_original_set_once(
             repository = workflow_state_repository()
             db_path = _workflow_database_path(storage_root, _BUCKET_ID)
 
-            with _blocking_bucket_event_update_trigger(db_path), pytest.raises(RepositoryError):
+            with _blocking_bucket_event_write_trigger(db_path), pytest.raises(RepositoryError):
                 set_operator_certificate_source_secret(
                     name="personal",
                     secret=SecretStr("first-private-passphrase"),
@@ -421,7 +428,7 @@ def test_certificate_secret_rotation_event_failure_resumes_original_rotation_onc
             repository = workflow_state_repository()
             db_path = _workflow_database_path(storage_root, _BUCKET_ID)
 
-            with _blocking_bucket_event_update_trigger(db_path), pytest.raises(RepositoryError):
+            with _blocking_bucket_event_write_trigger(db_path), pytest.raises(RepositoryError):
                 set_operator_certificate_source_secret(
                     name="personal",
                     secret=SecretStr("rotated-passphrase"),
@@ -486,7 +493,7 @@ def test_certificate_secret_remove_event_failure_reports_original_removal_once(
             repository = workflow_state_repository()
             db_path = _workflow_database_path(storage_root, _BUCKET_ID)
 
-            with _blocking_bucket_event_update_trigger(db_path), pytest.raises(RepositoryError):
+            with _blocking_bucket_event_write_trigger(db_path), pytest.raises(RepositoryError):
                 remove_operator_certificate_source_secret(
                     name="personal",
                     operator_scope_ports=_OPERATOR_SCOPE_PORTS,

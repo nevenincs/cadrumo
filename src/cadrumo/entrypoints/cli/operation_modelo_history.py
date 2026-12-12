@@ -20,14 +20,23 @@ from .common import active_bucket_id_or_refuse
 
 
 def read_modelo_history(
-    ctx: typer.Context, *, modelo: str, year: int | None, period: str | None
+    ctx: typer.Context, *, modelo: str, year: int | None, period: str | None, limit: int | None, cursor: str | None
 ) -> ModeloHistoryOperationProjection:
-    """Return only the exact-profile, exact-filter registered history result."""
+    """Return only the exact-profile, exact-filter registered history page."""
     expected = UUID(active_bucket_id_or_refuse())
     client = require_profile_client(ctx, expected_profile_id=expected)
     completed = run_registered_operation(
         client,
-        ModeloHistoryOperationRequest(profile_id=expected, modelo=modelo, year=year, period=period),
+        ModeloHistoryOperationRequest.model_validate(
+            {
+                "profile_id": expected,
+                "modelo": modelo,
+                "year": year,
+                "period": period,
+                "cursor": cursor,
+                **({} if limit is None else {"limit": limit}),
+            }
+        ),
         definition_id=MODELO_HISTORY_OPERATION_DEFINITION_ID,
         subject_ref=profile_operation_subject(str(expected)),
         result_type=ModeloHistoryOperationProjection,
@@ -44,6 +53,7 @@ def read_modelo_history(
         or result.modelo != modelo
         or result.year != year
         or result.period != period
+        or (limit is not None and len(result.items) > limit)
     ):
         raise invalid_completion_error(completed)
     return result

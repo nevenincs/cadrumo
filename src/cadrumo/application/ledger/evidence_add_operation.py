@@ -35,6 +35,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
 from ..operations.secret_submission import (
@@ -248,8 +249,7 @@ class LedgerEvidenceAddExecutor:
                     bucket_id=bucket_id,
                     idempotency_key=payload.idempotency_key,
                 )
-                rows, _revision = evidence_repository.load_revisioned(bucket_id=bucket_id)
-                prior = next((row for row in rows if row.evidence_id == prior_id), None)
+                prior = evidence_repository.get(bucket_id=bucket_id, evidence_id=prior_id)
                 if prior is not None:
                     _require_record_identity(prior, bucket_id=bucket_id, evidence_id=prior_id)
                     _check_result_size(_execution_result(payload.profile_id, prior, ()))
@@ -474,6 +474,7 @@ def build_ledger_evidence_add_definition(
             secret_kind=EVIDENCE_DOCUMENT_INPUT_KIND, lifetime=timedelta(minutes=1)
         )
     return build_single_phase_definition(
+        person_act=OperationPersonAct.PERSONS if streamed else OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=LedgerEvidenceAddStreamRequest if streamed else LedgerEvidenceAddRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

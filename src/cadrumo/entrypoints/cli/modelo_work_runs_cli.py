@@ -40,6 +40,7 @@ from ...application.workflow.run_models import (
     WorkflowStepDetails,
 )
 from ...application.workflow.run_projection import WorkflowRunSnapshot
+from ...application.workflow.run_read_operation import WorkflowRunListProjection
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.json_contract import ResolvedPreconditionAction
@@ -61,7 +62,7 @@ from .modelo_cli_support import (
 )
 from .modelo_query_results import WorkResumeResult
 from .operation_workflow_resume import read_workflow_resume_context
-from .operation_workflow_runs import read_workflow_run, read_workflow_runs
+from .operation_workflow_runs import WorkflowRunsReadCompletion, read_workflow_run, read_workflow_runs
 
 
 def render_workflow_step_summary(summary_locale_key: str, details: WorkflowStepDetails | None) -> str:
@@ -334,19 +335,39 @@ def work_run(
         ) from None
 
 
-def work_runs(ctx: typer.Context, output_language: OutputLanguage | None = None) -> None:
-    """List authenticated workflow terminal snapshots."""
+def work_runs(
+    ctx: typer.Context,
+    limit: int | None = None,
+    cursor: str | None = None,
+    all_rows: bool = False,
+    output_language: OutputLanguage | None = None,
+) -> None:
+    """List authenticated workflow terminal snapshots, newest recorded first, one page at a time."""
+    from .page_options import page_more_line, read_cli_page
+
     activate_subcommand_output_language(ctx, output_language)
-    completion = read_workflow_runs(ctx)
+    completions: list[WorkflowRunsReadCompletion] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> WorkflowRunListProjection:
+        completed = read_workflow_runs(ctx, limit=page_limit, cursor=page_cursor)
+        completions.append(completed)
+        return completed.projection
+
+    runs, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    completion = completions[-1]
     try:
-        run_payloads = [_workflow_run_summary_payload(run) for run in completion.runs]
-        result = WorkRunsResult(run_count=len(completion.runs), runs=run_payloads)
+        run_payloads = [_workflow_run_summary_payload(run) for run in runs]
+        total = completion.projection.total
+        result = WorkRunsResult(items=run_payloads, next_cursor=next_cursor, total=total)
         lines = [
             "operation\tmodelo.work.runs",
-            f"run_count\t{len(completion.runs)}",
+            f"total\t{total}",
             "run_id\tmodelo\tperiod\tfinal_stage\taborted_reason\tstarted_at\tsummary\taction",
         ]
         lines.extend(workflow_run_tab_line(run) for run in run_payloads)
+        more = page_more_line(next_cursor)
+        if more is not None:
+            lines.append(more)
         emit_envelope(ctx, command="modelo.work.runs", result=result, lines=lines)
     except typer.Exit:
         raise

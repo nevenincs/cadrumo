@@ -21,6 +21,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationPublicProgressEventV1,
 )
 from cadrumo.application.operations.persistence.replay import OperationReplayStatus
+from cadrumo.core.i18n.render import output_language
 from cadrumo_client.contracts.operation_access import OperationObserved
 
 from ..progress_relay import RelayedProgress, relayed_progress
@@ -104,6 +105,10 @@ class _ObservingAdapter:
     async def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         del name, arguments
         return _observe_reply()
+
+    async def language(self) -> str:
+        """The language its tool list is worded in, which holds no session and so is the settings default."""
+        return output_language()
 
 
 @pytest.mark.anyio

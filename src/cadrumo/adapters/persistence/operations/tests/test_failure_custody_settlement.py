@@ -70,6 +70,8 @@ from cadrumo.core.operations import (
 )
 from cadrumo.tests.log_records import delivered_records
 
+from .....application.operations.person_act_declaration import OperationPersonAct
+
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 _NOW = datetime(2026, 8, 26, 9, tzinfo=UTC)
@@ -161,6 +163,7 @@ def _supervisor(
 ) -> OperationSupervisor:
     """Compose the real supervisor and encrypted request/journal adapters."""
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=_Request,
         subject_reference=OperationSubjectReferenceV1.profile(),

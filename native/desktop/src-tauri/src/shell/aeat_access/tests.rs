@@ -358,7 +358,6 @@ fn a_diagnostic_reason_is_worded_only_in_the_language_the_window_asked() {
     assert!(diagnostic_rows(&listing(vec![]), "other", "hu").is_none());
 }
 
-#[cfg(windows)]
 mod relayed {
     use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
     use super::*;

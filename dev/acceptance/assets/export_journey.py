@@ -373,15 +373,13 @@ def run_asset_export_journey(
     report_stage("asset.create")
     created = command_result(
         cli.run(
-            (
-                "app",
-                "ledger",
-                "actividad-asset",
-                "create",
-                _asset_revision_json(acquisition=acquisition, year=year),
-                "--name",
-                "Acceptance element",
-            )
+            ("app", "ledger", "actividad-asset", "create", "--asset-stdin"),
+            stdin_payload=json.dumps(
+                {
+                    "revision": json.loads(_asset_revision_json(acquisition=acquisition, year=year)),
+                    "descriptor": {"name": "Acceptance element"},
+                }
+            ),
         )
     )
     asset_id = str(created["revisions"][0]["asset_id"])

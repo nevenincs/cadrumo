@@ -31,6 +31,7 @@ from pydantic import BaseModel
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 
 from ....adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
+from ....adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ....adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.modelo.carry_family_selection import prior_carry_binding_ids
@@ -62,6 +63,7 @@ from ....domain.calculations.registry.tax_id_format import runtime_tax_id_format
 from ....domain.modelos.work_unit import WorkUnit
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...adapter_composition_work_ports import build_calculation_action_ports, build_work_lifecycle_ports
+from ...operation_composition_inputs import build_export_cited_values_reader
 from ...tests.production_operation_registry import production_operation_registry
 from ..modelo.lifecycle import ModeloWorkspaceLifecycleDoor
 from ..modelo.workbench.factory import InstalledModeloWorkbench
@@ -206,7 +208,11 @@ class ApplicationWorkbenchSource:
 
 
 def workbench_read_ports(bucket_id: str, operation: PinnedAuthorityOperation) -> ModeloWorkbenchReadPorts:
-    """The profile repositories a declaration's workbench is read from."""
+    """The profile repositories a declaration's workbench is read from.
+
+    An exported file is compared with what it would cite now through the
+    production cited-values reader, as the worker's workbench read binds it.
+    """
     ports = build_calculation_action_ports(bucket_id=bucket_id, operation=operation)
     return ModeloWorkbenchReadPorts(
         work_units=ports.work_unit_repository,
@@ -215,6 +221,9 @@ def workbench_read_ports(bucket_id: str, operation: PinnedAuthorityOperation) ->
         bucket_events=ports.bucket_event_repository,
         filings=ports.filing_repository,
         observations=ports.observation_repository,
+        export_cited_values=build_export_cited_values_reader(
+            bucket_id, operation, secure_object_repository_for_bucket(bucket_id)
+        ),
     )
 
 

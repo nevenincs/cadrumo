@@ -10,7 +10,6 @@ omission is what produced it.
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -29,8 +28,6 @@ from .overview_native_support import invoke_native_overview
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 _ACTIVE_NATIVE: ContextVar[NativeCliProfileFixture | None] = ContextVar("overview_unanswered_native", default=None)
 

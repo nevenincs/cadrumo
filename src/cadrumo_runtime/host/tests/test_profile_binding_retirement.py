@@ -21,7 +21,6 @@ from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import p
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_contracts import (
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
 )
@@ -35,6 +34,7 @@ from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, Aut
 from cadrumo_client.contracts.contracts import Peer, RefusalCode, RefusalError
 from cadrumo_client.contracts.enrollment_access import EnrollmentPrepared
 from cadrumo_client.contracts.installation import Installation
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.windows_owned_process import WindowsOwnedProcess
@@ -353,12 +353,14 @@ class _RetirementLogin:
     def __init__(self, owner: str) -> None:
         self.owner = owner
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=self.owner,
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )
@@ -373,6 +375,7 @@ def _offer(host: RuntimeProfileHost, context: ConnectionContext) -> RuntimeEnrol
         host.store.binding.profile_id,
         OperationFrontendProjection.EXTERNAL_CLIENT,
         method="enrollment",
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
     return RuntimeEnrollmentOffer(
         prepared=EnrollmentPrepared(

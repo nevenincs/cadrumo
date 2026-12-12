@@ -110,7 +110,7 @@ def _cargo_records(directory: str, *names: str) -> tuple[str, ...]:
     )
 
 
-_NATIVE_CARGO = "cargo/native/*"
+_NATIVE_CARGO = "cargo/native/components/*"
 COMPONENTS: Mapping[str, Component] = {
     "interpreter": Component(
         crates=("native/platform", "native/launch_guard"),

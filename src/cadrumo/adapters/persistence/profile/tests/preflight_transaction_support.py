@@ -28,7 +28,9 @@ def preflight_transaction(
 
     Money out holds its purchase invoice unless ``purchase_invoice_evidence_id``
     is ``None``; without it the aggregation withholds the deductible cuota and
-    readiness names the missing invoice.
+    readiness names the missing invoice. A row that holds its invoice also states
+    the ordinary current deduction kind with the provenance that invoice mints,
+    because readiness names a held invoice without a deduction kind.
     """
     booked_date = date(2026, 4, 5)
     raw = RawTransaction(
@@ -49,8 +51,24 @@ def preflight_transaction(
         ),
         raw_fields={"source_kind": BindingSourceKind.LEDGER_TRANSACTION.value},
     )
+    evidence = (
+        None
+        if purchase_invoice_evidence_id is None or direction is not TransactionDirection.OUTGOING
+        else f"{purchase_invoice_evidence_id}-{provider_id}"
+    )
+    deduction: dict[str, object] = {}
+    if evidence is not None:
+        deduction = {
+            "deduction_fact_kind": "domestic_current",
+            "deduction_provenance": {
+                "authority": "invoice_evidence",
+                "source_locator": evidence,
+                "evidence_digest": "d" * 64,
+            },
+        }
     return Transaction.model_validate(
         {
+            **deduction,
             "raw": raw,
             "direction": direction,
             "group_label": None,
@@ -67,11 +85,7 @@ def preflight_transaction(
             "irpf_category": None,
             "usage_ratio_id": usage_ratio_id,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
-            "purchase_invoice_evidence_id": (
-                None
-                if purchase_invoice_evidence_id is None or direction is not TransactionDirection.OUTGOING
-                else f"{purchase_invoice_evidence_id}-{provider_id}"
-            ),
+            "purchase_invoice_evidence_id": evidence,
             "classified_at": datetime(2026, 4, 6, 13, 0, tzinfo=UTC),
             "classified_by": "manual",
         },

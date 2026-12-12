@@ -78,6 +78,7 @@ from ..controller import LedgerWorkspaceController
 from ..entries_add_form import LedgerAddFormV1, read_served_form
 from ..entries_doors import LedgerEntriesDoorsV1
 from ..workspace_injection import LedgerWorkspaceInjection
+from .memory_pages import memory_page_window
 from .served_period_fixtures import served_entry_options
 from .workspace_fixtures import ledger_context, ledger_projection, ledger_review_action
 
@@ -286,16 +287,13 @@ class MemoryEntriesLedger:
 
     def list_page(self, request: LedgerListRequest) -> LedgerListProjection:
         """Answer one page; this memory ledger applies paging, not the filter grammar."""
-        end = None if request.limit is None else request.offset + request.limit
-        rows = tuple(self.entries[request.offset : end])
         total = len(self.entries)
+        start, end, following = memory_page_window(request, total)
         return LedgerListProjection(
             profile_id=request.profile_id,
-            rows=rows,
+            items=tuple(self.entries[start:end]),
+            next_cursor=following,
             total=total,
-            truncated=request.offset > 0 or (request.limit is not None and request.offset + request.limit < total),
-            offset=request.offset,
-            limit=request.limit,
             by_group=request.by_group,
         )
 
@@ -437,8 +435,7 @@ class MemoryEntriesLedger:
             include_split_siblings=request.include_split_siblings,
             transaction_id=transaction_id,
             object_ids=(transaction_id,),
-            events=events,
-            event_count=len(events),
+            items=events,
         )
 
     def history_typed(self, request: LedgerHistoryRequest) -> LedgerHistoryTypedProjection:
@@ -451,8 +448,7 @@ class MemoryEntriesLedger:
             include_split_siblings=request.include_split_siblings,
             transaction_id=transaction_id,
             object_ids=(transaction_id,),
-            events=events,
-            event_count=len(events),
+            items=events,
         )
 
     def track(self, request: LedgerTrackRequest) -> LedgerTrackProjection:

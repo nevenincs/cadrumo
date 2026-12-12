@@ -1,9 +1,13 @@
 """Concrete encrypted readers for registered evidence follow-up operations.
 
-Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+Core types: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`,
+:class:`~cadrumo.adapters.persistence.profile.transactions.TransactionCatalogueRepository`.
 """
 
 from __future__ import annotations
+
+from collections.abc import Collection, Mapping
+from typing import override
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
@@ -11,10 +15,15 @@ from ..adapters.outbound.llm.consent import off_host_evidence_read_askable
 from ..adapters.persistence.llm.consent_ledger import EvidenceConsentLedger
 from ..adapters.persistence.profile.confirmation_records import ConfirmationRecordRepository
 from ..adapters.persistence.profile.extraction_drafts import ExtractionDraftRepository
+from ..adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
+from ..adapters.persistence.storage.attachment import AttachmentStore
+from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ..application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryProtocol
 from ..application.ledger.consent_withdrawal import ConsentedDispatch
-from ..application.ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
+from ..application.ledger.evidence import PurchaseInvoiceEvidence
 from ..application.ledger.evidence_followup_contracts import (
+    EvidenceAttachmentStoreProtocol,
+    EvidenceRecordsReader,
     LedgerEvidenceFollowupOperationPorts,
     OffHostReadAskable,
 )
@@ -24,12 +33,8 @@ from ..application.user_profile.capabilities import cloud_evidence_upload_eligib
 from ..core.bucket_pointer import require_active_bucket_id
 from ..core.config import Settings
 from ..core.identity.bucket import canonical_bucket_id
-from ..domain.attachments.protocols import AttachmentStoreProtocol
 from ..domain.evidence_consent.record import EvidenceConsentRecordKind
 from ..domain.invoices.catalogue import InvoiceCatalogue
-from ..domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
-from .adapter_composition_ports import build_attachment_store
-from .adapter_composition_work_ports import build_ledger_evidence_ports, transaction_catalogue_repository
 
 
 def _require_profile(bucket_id: str) -> str:
@@ -39,8 +44,8 @@ def _require_profile(bucket_id: str) -> str:
     return normalized_bucket_id
 
 
-def _attachment_store(bucket_id: str, /) -> AttachmentStoreProtocol:
-    return build_attachment_store(_require_profile(bucket_id))
+def _attachment_store(bucket_id: str, /) -> EvidenceAttachmentStoreProtocol:
+    return AttachmentStore(objects=secure_object_repository_for_bucket(_require_profile(bucket_id)))
 
 
 def _extraction_drafts(*, bucket_id: str, settings: Settings) -> ExtractionDraftRepositoryProtocol:
@@ -51,20 +56,26 @@ def _confirmation_records(*, bucket_id: str, settings: Settings | None) -> Confi
     return ConfirmationRecordRepository(bucket_id=_require_profile(bucket_id), settings=settings)
 
 
-def _consent_entries(*, bucket_id: str) -> tuple[ConsentedDispatch, ...]:
+def _consent_dispatch_pages(
+    bucket_id: str, *, before_row_id: int | None, limit: int
+) -> tuple[tuple[int, ConsentedDispatch | None], ...]:
     _require_profile(bucket_id)
     return tuple(
-        ConsentedDispatch(
-            profile_bucket_id=entry.profile_bucket_id,
-            evidence_content_address=entry.evidence_content_address,
-            provider=entry.provider,
-            model=entry.model,
-            surface=entry.surface,
-            recorded_at=entry.recorded_at,
+        (
+            row_id,
+            ConsentedDispatch(
+                profile_bucket_id=entry.profile_bucket_id,
+                evidence_content_address=entry.evidence_content_address,
+                provider=entry.provider,
+                model=entry.model,
+                surface=entry.surface,
+                recorded_at=entry.recorded_at,
+            )
+            # A grant or a revocation transmitted nothing; only a dispatch is a read that left this computer.
+            if entry.record_kind is EvidenceConsentRecordKind.DISPATCH
+            else None,
         )
-        for entry in EvidenceConsentLedger().load_entries()
-        # A grant or a revocation transmitted nothing; only a dispatch is a read that left this computer.
-        if entry.record_kind is EvidenceConsentRecordKind.DISPATCH
+        for row_id, entry in EvidenceConsentLedger().page(before_row_id=before_row_id, limit=limit)
     )
 
 
@@ -79,15 +90,28 @@ def _off_host_read_askable(settings: Settings) -> OffHostReadAskable:
     return askable
 
 
-def _ledger_transactions(bucket_id: str, /) -> TransactionCatalogueRepositoryProtocol:
-    return transaction_catalogue_repository(bucket_id=_require_profile(bucket_id))
+def _ledger_held_references(bucket_id: str, references: Collection[str], /) -> frozenset[str]:
+    from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
+
+    return TransactionCatalogueRepository(bucket_id=_require_profile(bucket_id)).evidence_references_held(references)
 
 
-def _evidence_records(bucket_id: str, /) -> tuple[PurchaseInvoiceEvidence, ...]:
-    bucket = _require_profile(bucket_id)
-    return PurchaseInvoiceEvidenceService(ports=build_ledger_evidence_ports(bucket_id=bucket)).list_all(
-        bucket_id=bucket
-    )
+class _EvidenceRecordsReader(EvidenceRecordsReader):
+    """The active profile's evidence records, read by key a batch at a time."""
+
+    @override
+    def by_ids(self, bucket_id: str, evidence_ids: Collection[str], /) -> Mapping[str, PurchaseInvoiceEvidence]:
+        bucket = _require_profile(bucket_id)
+        return _evidence_rows(bucket).get_many(bucket_id=bucket, evidence_ids=evidence_ids)
+
+    @override
+    def by_documents(self, bucket_id: str, digests: Collection[str], /) -> Mapping[str, PurchaseInvoiceEvidence]:
+        bucket = _require_profile(bucket_id)
+        return _evidence_rows(bucket).keeping_documents(bucket_id=bucket, digests=digests)
+
+
+def _evidence_rows(bucket_id: str) -> LedgerEvidenceRepositoryAdapter:
+    return LedgerEvidenceRepositoryAdapter(objects=secure_object_repository_for_bucket(bucket_id))
 
 
 def _invoice_catalogue(bucket_id: str, /) -> InvoiceCatalogue:
@@ -103,10 +127,10 @@ def build_ledger_evidence_followup_operation_ports(*, settings: Settings) -> Led
         attachment_store_factory=_attachment_store,
         extraction_draft_repository_factory=_extraction_drafts,
         confirmation_record_repository_factory=_confirmation_records,
-        consent_entries_factory=_consent_entries,
+        consent_dispatch_pages=_consent_dispatch_pages,
         off_host_read_askable=_off_host_read_askable(settings),
-        ledger_transactions_factory=_ledger_transactions,
-        evidence_records_factory=_evidence_records,
+        ledger_held_references=_ledger_held_references,
+        evidence_records_reader=_EvidenceRecordsReader(),
         invoice_catalogue_factory=_invoice_catalogue,
     )
 

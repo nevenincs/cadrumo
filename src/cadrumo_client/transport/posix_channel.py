@@ -9,7 +9,7 @@ import socket
 import struct
 import sys
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from threading import RLock
 
 from ..contracts.contracts import ChannelWake, Peer, RefusalCode, RefusalError
@@ -237,7 +237,15 @@ class PosixChannel:
             raise RefusalError(RefusalCode.CONNECTION_CLOSED) from None
 
     def close(self) -> None:
-        """Close this stream without touching the runtime singleton lock."""
+        """Close this stream without touching the runtime singleton lock.
+
+        Closing a descriptor does not end another thread's wait on it, and that
+        wait keeps the socket open, so its peer would never see the stream end
+        and would hold the connection for good. Shutting the socket down first
+        ends every such wait and delivers the end of stream to the peer.
+        """
         with self._capture_guard:
             self._closed = True
+            with suppress(OSError):
+                self._socket.shutdown(socket.SHUT_RDWR)
             self._socket.close()

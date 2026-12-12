@@ -40,6 +40,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -274,6 +275,7 @@ class ModeloWorkAmendmentContextExecutor:
 def build_modelo_work_amendment_context_definition(factory: VerificationRepositoryBundleFactory) -> OperationDefinition:
     """Declare one credential-free read with an encrypted public result."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_AMENDMENT_CONTEXT_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkAmendmentContextRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

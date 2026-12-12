@@ -41,11 +41,13 @@ from .....application.ledger.batch_ingest import (
     UnresolvedBatchSource,
 )
 from .....application.ledger.confirmation_block_words import served_block_reason_words
+from .....application.ledger.consent_history_part import ConsentHistoryPart
 from .....application.ledger.evidence import MediaKind
 from .....application.ledger.evidence_followup_contracts import (
     CloudDerivedArtefactProjection,
     ConsentedDispatchProjection,
-    ConsentWithdrawalSurveyProjection,
+    ConsentHistoryRowProjection,
+    EvidenceReferenceKind,
     LedgerEvidenceAttachmentQueueProjection,
     LedgerEvidenceAttachmentQueueRequest,
     LedgerEvidenceAttachmentViewProjection,
@@ -158,6 +160,8 @@ def synthetic_dispatch(index: int, profile_id: UUID = EVIDENCE_FILES_PROFILE_ID)
     return ConsentedDispatchProjection(
         profile_bucket_id=str(profile_id),
         evidence_content_address=synthetic_digest(f"evidence-{index}"),
+        reference_kind=EvidenceReferenceKind.ATTACHMENT,
+        source_file_name=f"factura-{index}.pdf",
         provider="provider-a",
         model="model-a",
         surface="invoice-extraction",
@@ -261,6 +265,8 @@ class MemoryEvidenceFilesStore:
             self.artefacts.append(
                 CloudDerivedArtefactProjection(
                     evidence_reference=synthetic_evidence_id(index),
+                    reference_kind=EvidenceReferenceKind.EVIDENCE,
+                    source_file_name=f"factura-{index}.pdf",
                     provenance_stamp="hosted-reader",
                     transport="https",
                     drafted_at=_AT + timedelta(hours=index, minutes=5),
@@ -367,12 +373,18 @@ class MemoryEvidenceFilesStore:
             profile_id=self.profile_id, item=self.attachments[request.attachment_id]
         )
 
-    def consent_list(self, _request: LedgerEvidenceConsentListRequest) -> LedgerEvidenceConsentListProjection:
+    def consent_list(self, request: LedgerEvidenceConsentListRequest) -> LedgerEvidenceConsentListProjection:
+        """Serve one page of the asked half; the cursor is the next row's position in it."""
+        rows: tuple[ConsentHistoryRowProjection, ...] = tuple(
+            self.dispatches if request.part is ConsentHistoryPart.DISPATCHES else self.artefacts
+        )
+        start = 0 if request.cursor is None else int(request.cursor)
+        end = start + request.limit
         return LedgerEvidenceConsentListProjection(
             profile_id=self.profile_id,
-            survey=ConsentWithdrawalSurveyProjection(
-                consented_dispatches=tuple(self.dispatches), cloud_derived_artefacts=tuple(self.artefacts)
-            ),
+            part=request.part,
+            items=rows[start:end],
+            next_cursor=str(end) if end < len(rows) else None,
         )
 
     def review_view(self, request: LedgerEvidenceReviewViewRequest) -> LedgerEvidenceReviewViewProjection:

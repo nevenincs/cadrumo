@@ -81,6 +81,26 @@ def test_viewing_an_incomplete_profile_succeeds_and_still_lists_what_is_missing(
 
 @pytest.mark.windows_only
 @pytest.mark.usefixtures("native_cli_profile_view")
+def test_status_offers_to_declare_a_filled_setup_complete() -> None:
+    """Status carries the notices the profile status page serves.
+
+    Reproduction: the status page served the offer to declare a filled setup
+    complete, but ``config profile status`` dropped every notice, so the
+    operator reading it was never told the one step left.
+    """
+    edited = profile_cli("edit", "--quiet", *COMPLETE_NATURAL_PERSON_FLAGS)
+    assert edited.exit_code == 0, edited.output
+
+    status = profile_cli("status")
+
+    notices = json.loads(status.stdout)["notices"]
+    assert [notice["code"] for notice in notices if notice["code"].startswith("profile.setup.")] == [
+        "profile.setup.ready_to_declare"
+    ]
+
+
+@pytest.mark.windows_only
+@pytest.mark.usefixtures("native_cli_profile_view")
 def test_status_and_view_count_the_same_missing_required_fields() -> None:
     """One record, one answer to "what is still required".
 
@@ -100,11 +120,15 @@ def test_status_and_view_count_the_same_missing_required_fields() -> None:
     ]
 
     status = profile_cli("status")
-    evidence = json.loads(status.stdout)["result"]["precondition_action"]["evidence"]
+    result = json.loads(status.stdout)["result"]
+    evidence = result["precondition_action"]["evidence"]
     counts = [item["values"]["required_fields_missing_count"] for item in evidence]
 
     assert missing_in_view
     assert counts == [len(missing_in_view)]
+    # Status prints the full counts its page carries, beside the first missing details it names.
+    assert result["missing_required_count"] == len(missing_in_view)
+    assert result["blocking_count"] == 0
 
 
 @pytest.mark.windows_only

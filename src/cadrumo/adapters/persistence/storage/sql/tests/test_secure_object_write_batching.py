@@ -85,7 +85,7 @@ def _statement_log(engine: Any) -> Generator[list[str]]:
 
 
 def test_save_many_statement_budget_is_constant_per_batch(tmp_path: Path) -> None:
-    """A fresh batch costs one read plus one insert; an overwrite batch one read plus one update.
+    """A fresh batch costs one read, one insert and one change count; an overwrite batch one read, one update and it.
 
     The gate counts statements, not milliseconds: the per-row funnel this
     replaced issued five statements per row, so a regression to per-row SQL
@@ -95,12 +95,12 @@ def test_save_many_statement_budget_is_constant_per_batch(tmp_path: Path) -> Non
         fresh = tuple(_write(f"budget-{i}", b"payload-%d" % i) for i in range(50))
         with _statement_log(engine) as statements:
             repo.save_many(fresh)
-        assert statements == ["SELECT", "INSERT"]
+        assert statements == ["SELECT", "INSERT", "INSERT"]
 
         overwrite = tuple(_write(f"budget-{i}", b"overwrite-%d" % i) for i in range(50))
         with _statement_log(engine) as statements:
             repo.save_many(overwrite)
-        assert statements == ["SELECT", "UPDATE"]
+        assert statements == ["SELECT", "UPDATE", "INSERT"]
 
 
 def test_in_batch_duplicate_key_chains_revisions_like_sequential_saves(tmp_path: Path) -> None:

@@ -100,7 +100,7 @@ def unstated_profile_fact_paths(
     owed by the profile and is left out.
     """
     schema = operation.profile_schema()
-    layout = operation.form_layout(snapshot.modelo.id, snapshot.revision.id)
+    layout = operation.snapshot_form_layout(snapshot)
     paths: list[str] = []
     for binding_id in always_read_binding_ids(snapshot.revision):
         if binding_id in resolved:

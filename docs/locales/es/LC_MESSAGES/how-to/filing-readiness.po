@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-03 14:27+0100\n"
+"POT-Creation-Date: 2026-12-12 05:53+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo localization team <docs@cadrumo>\n"
 "Language: es\n"
@@ -186,26 +186,30 @@ msgstr ""
 
 #: ../../how-to/filing-readiness.md:60
 msgid ""
-"Add `--period` to narrow to one period. This is the modelo-wide audit "
-"trail; for the events of a single declaration, use `aeat app modelo work "
-"history`. See [The filing workflow](filing-spine.md)."
+"The newest events come first, 50 to a page; add `--all` to read every "
+"page, or pass the cursor a page prints to `--cursor` to continue after "
+"it. Add `--period` to narrow to one period. This is the modelo-wide audit"
+" trail; for the events of a single declaration, use `aeat app modelo work"
+" history`. See [The filing workflow](filing-spine.md)."
 msgstr ""
-"Añade `--period` para acotar a un periodo. Este es el rastro de auditoría"
-" de todo el modelo; para los eventos de una única declaración, usa `aeat "
-"app modelo work history`. Consulta [El flujo de presentación](filing-"
-"spine.md)."
+"Los eventos más recientes van primero, 50 por página: añade `--all` "
+"para leer todas las páginas o pasa a `--cursor` el cursor que imprime "
+"una página para continuar a partir de ella. Añade `--period` para "
+"acotar a un periodo. Este es el rastro de auditoría de todo el modelo; "
+"para los eventos de una única declaración, usa `aeat app modelo work "
+"history`. Consulta [El flujo de presentación](filing-spine.md)."
 
-#: ../../how-to/filing-readiness.md:64
+#: ../../how-to/filing-readiness.md:66
 msgid "Compare two filing years"
 msgstr "Compara dos ejercicios de presentación"
 
-#: ../../how-to/filing-readiness.md:66
+#: ../../how-to/filing-readiness.md:68
 msgid "See how this year's figures moved against last year's, box by box:"
 msgstr ""
 "Comprueba cómo se movieron las cifras de este año frente a las del año "
 "pasado, casilla por casilla:"
 
-#: ../../how-to/filing-readiness.md:71
+#: ../../how-to/filing-readiness.md:73
 msgid ""
 "Pass `--year` exactly twice. Each compared year needs a declaration with "
 "a saved calculation; the command refuses otherwise. Each row shows the "
@@ -224,7 +228,7 @@ msgstr ""
 "cuando ninguno ha superado la comprobación. Un año comparado a partir de "
 "un borrador se marca como `BORRADOR` en la salida."
 
-#: ../../how-to/filing-readiness.md:73
+#: ../../how-to/filing-readiness.md:75
 msgid ""
 "Use the comparison as a sanity check before filing: an unexpected jump in"
 " a box is worth tracing back to its transactions before you export."
@@ -233,11 +237,11 @@ msgstr ""
 " salto inesperado en una casilla vale la pena rastrearlo hasta sus "
 "movimientos antes de exportar."
 
-#: ../../how-to/filing-readiness.md:76
+#: ../../how-to/filing-readiness.md:78
 msgid "Look ahead to the year-end Renta"
 msgstr "Anticipa la Renta de fin de año"
 
-#: ../../how-to/filing-readiness.md:78
+#: ../../how-to/filing-readiness.md:80
 msgid ""
 "If you file quarterly Modelo 130 instalments, project what the year-end "
 "Modelo 100 would look like from the quarters filed so far:"
@@ -246,7 +250,7 @@ msgstr ""
 " aspecto tendría el Modelo 100 de fin de año a partir de los trimestres "
 "presentados hasta ahora:"
 
-#: ../../how-to/filing-readiness.md:84
+#: ../../how-to/filing-readiness.md:86
 msgid ""
 "`--ccaa` names your autonomous community of tax residence, which selects "
 "the regional scale for the Modelo 100 calculation."
@@ -254,7 +258,7 @@ msgstr ""
 "`--ccaa` nombra tu comunidad autónoma de residencia fiscal, que "
 "selecciona la escala autonómica para el cálculo del Modelo 100."
 
-#: ../../how-to/filing-readiness.md:87
+#: ../../how-to/filing-readiness.md:89
 msgid ""
 "The projection needs a version of the official Modelo 100 form for the "
 "year you project. Until that year's version is published, `project` "
@@ -268,7 +272,7 @@ msgstr ""
 "cubre el ejercicio. Un año cubierto necesita además los datos de perfil "
 "con valor de fecha que declara quien presenta la Renta."
 
-#: ../../how-to/filing-readiness.md:89
+#: ../../how-to/filing-readiness.md:91
 msgid ""
 "The output shows the accumulated Modelo 130 figures (income, expenses, "
 "net result, instalments paid) and the projected Modelo 100 result: the "
@@ -282,7 +286,7 @@ msgstr ""
 " del Modelo 100: la base imponible, la cuota íntegra estatal y "
 "autonómica, la cuota líquida estatal y autonómica y la cuota resultante."
 
-#: ../../how-to/filing-readiness.md:94
+#: ../../how-to/filing-readiness.md:96
 msgid ""
 "**Read the extrapolation flag before trusting the numbers.** With fewer "
 "than four quarters filed, the projection extrapolates a full year from "
@@ -299,7 +303,7 @@ msgstr ""
 "Renta: da por supuesto que los trimestres restantes se parecen a los "
 "presentados."
 
-#: ../../how-to/filing-readiness.md:101
+#: ../../how-to/filing-readiness.md:103
 msgid ""
 "Refine the projection with values the quarters cannot know: personal "
 "circumstances or specific boxes. `--casilla` accepts only boxes you enter"
@@ -312,7 +316,7 @@ msgstr ""
 " dinerarias del trabajo). Rechaza una casilla calculada, cuyo valor el "
 "formulario deriva de las demás:"
 
-#: ../../how-to/filing-readiness.md:109
+#: ../../how-to/filing-readiness.md:111
 msgid ""
 "The headline figures stop at the resulting tax (<span lang=\"es\">cuota "
 "resultante</span>), which is calculated before any withholding credit. "
@@ -353,7 +357,7 @@ msgstr ""
 "lleva su fórmula y sus referencias legales en la salida JSON, la misma "
 "base legal que un cálculo real."
 
-#: ../../how-to/filing-readiness.md:127
+#: ../../how-to/filing-readiness.md:129
 #, python-brace-format
 msgid ""
 "For when the year-end filing actually happens, see {ref}`Period codes and"
@@ -362,11 +366,11 @@ msgstr ""
 "Para cuándo se produce realmente la presentación de fin de año, consulta "
 "{ref}`Códigos de periodo y fechas <period-tokens-and-dates>`."
 
-#: ../../how-to/filing-readiness.md:130
+#: ../../how-to/filing-readiness.md:132
 msgid "Trace a value to its legal basis"
 msgstr "Rastrea un valor hasta su base legal"
 
-#: ../../how-to/filing-readiness.md:132
+#: ../../how-to/filing-readiness.md:134
 msgid ""
 "Every calculated value carries its legal basis, and each review step "
 "shows it. The formula behind each calculated box carries its legal and "
@@ -378,11 +382,11 @@ msgstr ""
 "referencias legales y de origen. Consulta [Revisar y aportar las entradas"
 " de cálculo](review-calculation-values.md):"
 
-#: ../../how-to/filing-readiness.md:138
+#: ../../how-to/filing-readiness.md:140
 msgid "Two more places show the legal basis:"
 msgstr "Otros dos lugares muestran la base legal:"
 
-#: ../../how-to/filing-readiness.md:140
+#: ../../how-to/filing-readiness.md:142
 msgid ""
 "The issues from the check name the legal references behind each rule. See"
 " [Check a draft declaration and act on the issues](verification-"
@@ -392,7 +396,7 @@ msgstr ""
 "hay detrás de cada regla. Consulta [Comprobar un borrador de declaración "
 "y actuar según las incidencias](verification-reports.md)."
 
-#: ../../how-to/filing-readiness.md:141
+#: ../../how-to/filing-readiness.md:143
 msgid ""
 "`aeat app review queue --explain` - pending issues with their legal "
 "references. See [the review queue](classify-transactions.md#see-"
@@ -402,11 +406,11 @@ msgstr ""
 "referencias legales. Consulta [la cola de revisión](classify-"
 "transactions.md#see-everything-that-still-needs-a-decision)."
 
-#: ../../how-to/filing-readiness.md:145
+#: ../../how-to/filing-readiness.md:147
 msgid "Next steps"
 msgstr "Próximos pasos"
 
-#: ../../how-to/filing-readiness.md:147
+#: ../../how-to/filing-readiness.md:149
 msgid ""
 "[Check a draft declaration and act on the issues](verification-"
 "reports.md) - box-by-box check of the draft."
@@ -414,7 +418,7 @@ msgstr ""
 "[Comprobar un borrador de declaración y actuar según las incidencias"
 "](verification-reports.md): comprobación casilla a casilla del borrador."
 
-#: ../../how-to/filing-readiness.md:149
+#: ../../how-to/filing-readiness.md:151
 msgid ""
 "[Review and supply calculation inputs](review-calculation-values.md) - "
 "fill missing values that readiness or the check found."
@@ -423,7 +427,7 @@ msgstr ""
 "rellena los valores que faltan y que han detectado la preparación o la "
 "comprobación."
 
-#: ../../how-to/filing-readiness.md:151
+#: ../../how-to/filing-readiness.md:153
 msgid ""
 "[How filings build on earlier ones](../explanation/building-on-earlier-"
 "filings.md) - how cross-period dependencies work."
@@ -432,7 +436,7 @@ msgstr ""
 "/building-on-earlier-filings.md): cómo funcionan las dependencias entre "
 "periodos."
 
-#: ../../how-to/filing-readiness.md:153
+#: ../../how-to/filing-readiness.md:155
 msgid ""
 "[The filing workflow](filing-spine.md) - declarations, earlier "
 "calculations, and the history of each declaration."
@@ -440,6 +444,7 @@ msgstr ""
 "[El flujo de presentación](filing-spine.md): declaraciones, cálculos "
 "anteriores e historial de cada declaración."
 
-#: ../../how-to/filing-readiness.md:154
+#: ../../how-to/filing-readiness.md:156
 msgid "[CLI reference](../cli/index.rst) - full option reference."
 msgstr "[Referencia de la CLI](../cli/index.rst): referencia completa de opciones."
+

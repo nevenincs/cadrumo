@@ -21,7 +21,13 @@ from ....application.operations.definition_wording import (
     operation_name,
 )
 from ....application.operations.registry import OperationPublicDefinitionContractV1, OperationRegistry
+from ....application.operations.request_schema_wording import (
+    OPERATOR_INPUT_WORDING_PREFIX,
+    worded_json_schema,
+    worded_request_schema,
+)
 from ....core.hashing import sha256_hex
+from ....core.i18n.render import output_language
 from ..palette_matching import fold_accents
 
 
@@ -65,6 +71,15 @@ class OperationCatalogueEntryV1:
     def description(self) -> str:
         """Return the one-line description a person reads, in the current language."""
         return operation_description(self.definition_id)
+
+    @property
+    def worded_input_json_schema(self) -> dict[str, object]:
+        """Return the input schema with the words its models document, in the current language."""
+        if self.typed_operator_input:
+            return worded_json_schema(
+                self.input_json_schema, prefix=OPERATOR_INPUT_WORDING_PREFIX, language=output_language()
+            )
+        return worded_request_schema(self.definition_id, self.input_json_schema, language=output_language())
 
     @property
     def family(self) -> str:

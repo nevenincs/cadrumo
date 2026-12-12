@@ -256,6 +256,9 @@ cli:
           list_help: Mostra cada enviament extern i els fitxers que se'n deriven.
           no_history: 'Cap byte d''evidència no ha sortit d''aquest equip: aquest
             perfil no té cap enviament extern registrat.'
+          part_help: 'Quina meitat de l''historial llistar: ``dispatches``, els documents
+            enviats fora d''aquest ordinador per ser llegits, o ``artefacts``, les
+            lectures fetes a partir d''ells.'
         evidence_id_help: Identificador del justificant (coincidència exacta)
         extract_acknowledge_off_host_help: Confirma, només per a aquesta lectura,
           que el document surt d'aquest equip.
@@ -516,7 +519,7 @@ cli:
         euro_rate_unavailable_message: No s'ha trobat cap tipus de canvi a euros per
           a {currency} el {date}, així que la factura s'ha registrat sense valor en
           euros i queda fora dels totals en euros fins que s'hi afegeixi un tipus.
-          Indica el tipus amb app ledger invoice update --fx-rate.
+          {action} perquè entri en aquests totals.
         exercised_deduction_period_help: Token de període d'aquesta declaració-liquidació
           (0A, 1T-4T, 01-12). Indica'l juntament amb l'exercici; una cadena de calendari
           combinada es rebutja.
@@ -628,11 +631,11 @@ cli:
         rectification_cause_help: Per què la rectificativa modifica la base i la quota,
           amb una de les causes que el registre declara per a la data de la factura
           (els apartats de l'art. 80 de la LIVA, error_fundado_de_derecho o otra_modificacion).
-        rectification_direction_help: Si la rectificació minora (minoracion) o augmenta
-          (aumento) la base i la quota originals. Els totals continuen sent positius;
+        rectification_direction_help: Si la rectificació minora (`minoracion`) o augmenta
+          (`aumento`) la base i la quota originals. Els totals continuen sent positius;
           aquesta dada indica el sentit.
         rectification_method_help: 'Com expressa els seus imports la factura rectificativa
-          (RD 1619/2012 art. 15.5): diferencia si són la rectificació mateixa, sustitucion
+          (RD 1619/2012 art. 15.5): `diferencia` si són la rectificació mateixa, `sustitucion`
           si són els imports tal com queden després d''ella.'
         rectifies_help: Número de la factura que corregeix aquesta rectificativa.
         referencia_catastral_help: Referència cadastral de l'immoble. És pertinent
@@ -1162,12 +1165,12 @@ cli:
         app_help: 'Captures de justificants de l''AEAT (només lectura): descarrega
           el justificant d''una declaració presentada i concilia-hi.'
         import_csv_help: Proporciona un codi segur de verificació vàlid al camp de
-          text csv de l’objecte JSON mitjançant --secrets-stdin o --secrets-fd.
+          text `csv` de l’objecte JSON mitjançant --secrets-stdin o --secrets-fd.
         import_file_help: El justificant de presentació PDF de l'AEAT que es desarà
           xifrat.
         import_help: Desa un justificant de presentació PDF que ja tens sense contactar
           amb l’AEAT. Envia el codi segur de verificació esperat com a únic camp de
-          text csv d’un objecte JSON mitjançant --secrets-stdin o --secrets-fd.
+          text `csv` d’un objecte JSON mitjançant --secrets-stdin o --secrets-fd.
         list_help: Llista les captures de justificants desades al perfil actiu.
         pull_help: Descarrega de l'AEAT el justificant d'un període presentat i el
           desa com a evidència oficial.
@@ -1477,23 +1480,26 @@ cli:
         bucket_id_help: Filtrar per perfil
         evidence_kind_help: Tipus d'evidència importada (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Proporciona el camp JSON de text evidence_reference_id amb --secrets-stdin o --secrets-fd. Sense --file, proporciona també casilla_values com a text JSON amb una entrada CASILLA_ID=DECIMAL per línia.
+        evidence_reference_id_help: Proporciona el camp JSON de text evidence_reference_id
+          amb --secrets-stdin o --secrets-fd. Sense --file, proporciona també casilla_values
+          com a text JSON amb una entrada CASILLA_ID=DECIMAL per línia.
         export_button: Exporta la presentació seleccionada (XLSX)
         export_help: Exportar la presentació històrica seleccionada com a llibre de
           revisió del càlcul desat.
         export_missing: El càlcul històric seleccionat ja no es conserva; l'exportació
           no pot usar el càlcul actual.
         filing_record_id_help: Identificador estable d'un registre de presentació
-        import_casilla_help: Proporciona almenys una entrada CASILLA_ID=DECIMAL per línia, sense repetir caselles, al camp protegit casilla_values.
+        import_casilla_help: Proporciona almenys una entrada CASILLA_ID=DECIMAL per
+          línia, sense repetir caselles, al camp protegit casilla_values.
         import_declared_kind_help: Tipus de declaració que l'AEAT registra per a aquesta
           presentació (`original`, `complementaria`, `sustitutiva`, `rectificativa`);
           obligatori quan l'AEAT ja té una declaració confirmada del període
         import_file_help: Camí a un manifest de caselles CSV o XLSX exportat des de
           la font de la declaració externa
         import_help: Desa una declaració presentada fora de Cadrumo com a registre
-          de presentació base, amb evidència oficial importada de l'AEAT. Envia
-          evidence_reference_id com a text JSON per --secrets-stdin o --secrets-fd.
-          Sense --file, inclou el text casilla_values amb una entrada CASILLA_ID=DECIMAL per línia.
+          de presentació base, amb evidència oficial importada de l'AEAT. Envia evidence_reference_id
+          com a text JSON per --secrets-stdin o --secrets-fd. Sense --file, inclou
+          el text casilla_values amb una entrada CASILLA_ID=DECIMAL per línia.
         include_superseded_help: Incloure els registres de presentació superats (exclosos
           per defecte)
         list_help: Llistar els registres de presentació
@@ -2519,6 +2525,8 @@ cli:
     saved: Autenticació desada.
     still_missing: Encara falta {field}.
   common:
+    action_placeholder:
+      fx_rate: tipus
     errors:
       blank_value: El valor no pot estar buit ni en blanc.
       invalid_iso_date: 'Format de data invàlid per a %{label}: %{raw}. Es requereix
@@ -3206,6 +3214,12 @@ cli:
         clear_help: Camp declarat que es buida explícitament; repeteix-lo si cal.
         help: Modifica una fila identificada d'una secció repetible del perfil.
         value_help: Camp de fila com CAMP=VALOR; repeteix-lo per cada camp que canvies.
+      finish_create:
+        finished: La creació de {profile} s'ha acabat i {profile} és ara el perfil
+          seleccionat.
+        help: Acaba de crear un perfil la creació del qual no es va acabar i selecciona'l.
+        name_help: Nom del perfil la creació del qual vols acabar, tal com apareix
+          a la llista de perfils.
       help: Gestionar valors de configuració del perfil actiu
       history:
         invalid_event_type: 'Tipus d''esdeveniment desconegut: {value}. Tipus d''esdeveniment
@@ -3248,9 +3262,14 @@ cli:
         row_help: Clau de fila de l'immoble, la que mostra `list`.
         value_help: Una dada FET=VALOR; repeteix l'opció per a diverses dades.
       list:
+        creation_unresolved_line: La creació de {profile} no es va acabar. Iniciar
+          sessió al perfil l'acaba; si la selecció de perfil ha canviat des d'aleshores,
+          només tu la pots acabar, perquè acabar-la selecciona {profile}.
         incoherent_observation_advisory: 'No s''ha pogut obtenir un llistat fiable
           de perfils (estat: {outcome}). Torna a executar l''ordre; si persisteix,
           revisa l''emmagatzematge de perfils.'
+        publication_unconfirmed_line: '{profile} està desat, però el disc no ha confirmat
+          que el desament sigui durador. En obrir el perfil es torna a confirmar.'
       lock:
         all_help: Bloqueja el perfil arreu i suspèn totes les concessions automatitzades.
         help: Bloqueja aquesta sessió o, amb --all, tot el perfil.
@@ -3501,6 +3520,7 @@ cli:
           creat cap.
         help: Crea tots els directoris declarats conservant el que ja hi hagi
       labels:
+        abandoned_profile_creations: Creacions de perfil abandonades
         already_present: Ja presents
         area: Àrea
         areas: Àrees
@@ -3522,10 +3542,18 @@ cli:
         removed_entries: Entrades eliminades
         resolved_paths: Rutes resoltes
         retained_entries: Entrades conservades
+        started_at: Iniciada
         storage_root: Arrel d'emmagatzematge
         targets: Destinacions
         'yes': sí
       list:
+        abandoned_profile_creations:
+          one: '%{count} creació de perfil es va aturar abans d''acabar i continua
+            al disc. En recuperar l''àrea d''estat s''elimina, només ella, quan ho
+            confirmis.'
+          other: '%{count} creacions de perfil es van aturar abans d''acabar i continuen
+            al disc. En recuperar l''àrea d''estat s''eliminen, només elles, quan
+            ho confirmis.'
         area_help: Mostra l'ocupació i l'espai agregat de cada àrea d'emmagatzematge
         relocation_is_manual: Per moure l'arbre, atura l'aplicació, copia'l tu mateix
           i després apunta %{variable} a la nova ubicació. Cap ordre no el mou, perquè
@@ -4085,9 +4113,9 @@ cli:
         teus registres.
       evidence_negative_amount_is_rectificativa: 'El valor de %{label} (%{raw}) és
         negatiu. Un document de compra amb un import negatiu és una factura rectificativa,
-        no una justificació: registra-la amb app ledger invoice add --kind received
-        --invoice-class RECTIFICATIVA, indica la factura que rectifica amb --rectifies-invoice-number,
-        dona''n els imports sense signe menys i indica la minoració amb --rectification-direction.'
+        no una justificació: registra-la al catàleg de factures com a factura rectificativa
+        rebuda, indica la factura que rectifica, dona''n els imports sense signe menys
+        i indica la minoració com el seu sentit de rectificació.'
       invalid_decimal: 'Valor decimal no vàlid per a %{label}: %{raw}. Utilitza el
         punt com a separador decimal i sense separador de milers, p. ex. 1234.56.'
       irpf_category_unknown: 'Categoria IRPF desconeguda ''%{value}''. Identificadors
@@ -4244,7 +4272,6 @@ cli:
       dialect: Format detectat
       direction: Sentit
       dry_run: MODE DE PROVA (DRY RUN)
-      event_count: esdeveniments
       event_id: id_esdeveniment
       export_id: ID d'exportació
       id: ID
@@ -4308,16 +4335,12 @@ cli:
         importació, direcció (ingrés/despesa), compte (l'id d'un compte bancari propi,
         p. ex. account=acc-01) o text. Per filtrar per etiqueta de grup fes servir
         l'opció --group.
-      footer_truncated: Mostrant files {start}-{end} de {total} (desplaçament {offset}).
-        Fes servir --offset/--límit per paginar.
       group_filter_help: Mostra només les files d'aquesta etiqueta de grup.
       header: MOVIMENTS DELS TEUS REGISTRES
       help: Llistar moviments dels teus registres al perfil actiu
       hide_llm_rejected_help: Amaga les files el suggeriment del model més recent
         de les quals s'ha rebutjat (una fila revisada i descartada surt de la cua
         pendent).
-      limit_help: 'Nombre màxim de files a mostrar (per defecte: totes).'
-      offset_help: 'Omet aquest nombre de files abans de llistar (per defecte: 0).'
       sort_by_help: Ordena les files llistades per aquest camp (`date`, `amount`,
         `description`, `created_at`, `modified_at`, ...).
       sort_order_help: 'Ordre: `asc` (ascendent) o `desc` (descendent).'
@@ -4921,6 +4944,18 @@ cli:
       tipo_entidad_unset: Al teu perfil encara no consta quin tipus de contribuent
         ets.
     year_help: Any de declaració per a --period (p. ex. 2024).
+  page:
+    all_help: Mostra totes les files, llegint una pàgina darrere l'altra.
+    all_with_cursor: L'opció --all llegeix des de la primera fila, per això no es
+      pot indicar juntament amb --cursor.
+    cursor_help: 'Continua després de les files que una pàgina ja ha mostrat: indica
+      el cursor que va imprimir aquesta pàgina.'
+    cursor_invalid: Cap pàgina no ha imprès aquest cursor. Executa l'ordre sense --cursor
+      per començar des de la primera pàgina.
+    limit_help: Mostra com a màxim aquest nombre de files, d'1 a 500. Sense aquesta
+      opció, l'ordre mostra la seva primera pàgina com sempre.
+    more: Segueixen més files. Per veure-les, executa l'ordre una altra vegada amb
+      --cursor {cursor}.
   review:
     app_help: 'La teva cua de revisió: classifica moviments dels teus registres, justificants
       de factures rebudes i incidències de model'

@@ -17,7 +17,7 @@ from uuid import uuid4
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import Peer, RefusalCode, RefusalError
 from cadrumo_client.transport import posix_channel
@@ -33,12 +33,14 @@ pytestmark = pytest.mark.hex_outbound_adapter
 class _LoginEvidence:
     login_id: str = "synthetic-linux-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id="synthetic-owner",
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )
@@ -50,6 +52,10 @@ class _KernelSocket:
 
     def fileno(self) -> int:
         return -1 if self.closed else 42
+
+    def shutdown(self, _how: int) -> None:
+        if self.closed:
+            raise OSError("closed")
 
     def close(self) -> None:
         self.closed = True
@@ -271,7 +277,7 @@ def test_darwin_capture_passes_held_socket_and_owner_without_granting_eligibilit
     assert captured is binding
     assert observed == [(channel._socket, "synthetic-owner")]
     context = captured.observe(credential_facilities=Availability.AVAILABLE)
-    assert context.active and context.lock_state is OsLockState.UNKNOWN
+    assert context.active
     assert context.unattended is LoginEligibility.UNKNOWN
 
 

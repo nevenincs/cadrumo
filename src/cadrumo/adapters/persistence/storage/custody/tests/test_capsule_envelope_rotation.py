@@ -38,7 +38,6 @@ from ..capsule import (
     install_committed_profile_custody_recovery_envelope,
     load_committed_profile_password_material,
     load_committed_profile_recovery_material,
-    publish_profile_custody_capsule,
     recognize_current_profile_capsule,
     replace_committed_profile_custody_envelope,
 )
@@ -53,6 +52,7 @@ from ..records import (
 )
 from ..recovery import create_profile_custody_recovery_envelope, unlock_profile_custody_recovery_envelope
 from ..sentinel import create_profile_custody_sentinel
+from .committed_capsule import publish_committed_profile_custody_capsule
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -93,7 +93,7 @@ def _publish(tmp_path: Path, settings: Settings) -> None:
         kdf=_kdf(),
         settings=settings,
     )
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,

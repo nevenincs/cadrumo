@@ -117,7 +117,6 @@ class TestValidateM184ShareSum:
 _ROW_FLAG_CREDENTIAL_INPUT = "row-flag-revision-view-passphrase"
 
 
-@pytest.mark.windows_only
 class TestRevisionViewSurfacesDetailRows:
     """Persisted ``detail_rows`` must render in the ``work revision`` view.
 
@@ -350,6 +349,8 @@ class TestRevisionViewSurfacesDetailRows:
                 "M184 Row Test CB",
                 "--activity",
                 "arrendamiento conjunto",
+                "--activity-start-date",
+                date(filing_year_envelope().floor, 1, 1).isoformat(),
                 "--tax-residence-jurisdiction-scope",
                 "common_regime",
                 "--iva-regime",

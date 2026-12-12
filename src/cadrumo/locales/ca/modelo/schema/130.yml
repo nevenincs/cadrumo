@@ -170,16 +170,16 @@ modelo:
             neto-positivo-ordinario:
               label: Rendiments nets positius d’activitats al tipus ordinari
             rentas-territoriales-art-68-4:
-              help: Indica no si cap activitat de l’apartat I té dret al tipus reduït
+              help: Indica «no» si cap activitat de l’apartat I té dret al tipus reduït
                 a Ceuta, Melilla o La Palma. En estimació directa simplificada, indica
                 també la suma dels rendiments positius ordinaris. Si alguna activitat
-                compleix els requisits, indica detalle i facilita els totals positius
+                compleix els requisits, indica «detalle» i facilita els totals positius
                 de cada grup i el total territorial amb signe. Fes servir els rendiments
                 acumulats abans de la provisió i de la reducció de l’article 32.1.
                 Suma només les activitats amb beneficis en els totals positius, indica
                 zero quan un grup estigui buit i inclou les pèrdues en el total amb
                 signe. Si una altra activitat comparteix el teu límit anual o no pots
-                confirmar el desglossament, indica si per deixar el càlcul pendent.
+                confirmar el desglossament, indica «si» per deixar el càlcul pendent.
               label: Rendiments amb dret al tipus reduït del pagament fraccionat
           field:
             label: Quart trimestre de 2026

@@ -13,6 +13,7 @@ from datetime import date
 import pytest
 from pydantic import BaseModel
 
+from ...core.i18n.render import tr
 from ...core.modelo import Modelo
 from ...core.period import Period
 from ...core.tax_domain import TaxDomain
@@ -439,3 +440,51 @@ def test_bindings_refuse_a_period_the_modelo_does_not_declare(operation: PinnedA
         catalogue.list_bindings("130", year=_BINDINGS_YEAR, period="ZZ", operation=operation)
 
     assert refused.value.declared_tokens == ("1T", "2T", "3T", "4T")
+
+
+@pytest.mark.parametrize("language", ["es", "ca", "en", "hu"])
+def test_a_reference_refusal_is_worded_again_in_the_reader_s_language(
+    operation: PinnedAuthorityOperation, language: str
+) -> None:
+    year = filing_year_envelope().horizon
+    with pytest.raises(catalogue.DiscoveryPeriodTokenError) as declared:
+        catalogue.list_casillas("130", year=year, period="ZZ", operation=operation)
+    with pytest.raises(catalogue.DiscoveryPeriodTokenError) as undeclared:
+        catalogue.list_formulas("999", year=year, period="ZZ", operation=operation)
+    with pytest.raises(catalogue.DiscoveryScopeIncompleteError) as incomplete:
+        catalogue.describe_modelo("130", year=year, period=None, operation=operation)
+    with pytest.raises(catalogue.PortalFilterConflictError) as conflicting:
+        catalogue.list_portals(category=PortalCategory.FILING, modelo=Modelo("303"))
+    with pytest.raises(catalogue.CededAutonomicModeloError) as ceded:
+        catalogue.refuse_ceded_autonomic_modelo("650")
+
+    declared_words = declared.value.worded(language)
+    assert declared_words == tr(
+        "application.reference.refusal.period_token_invalid",
+        locale=language,
+        code="ZZ",
+        modelo="130",
+        year=year,
+        tokens="1T, 2T, 3T, 4T",
+    )
+    assert "1T, 2T, 3T, 4T" in declared_words
+    assert undeclared.value.worded(language) == tr(
+        "application.reference.refusal.period_token_unknown", locale=language, code="ZZ", year=year
+    )
+    assert incomplete.value.worded(language) == tr("application.reference.refusal.year_without_period", locale=language)
+    assert conflicting.value.worded(language) == tr(
+        "application.reference.refusal.portal_filters_exclusive", locale=language
+    )
+    assert ceded.value.worded(language) == tr(ceded.value.locale_key, locale=language, modelo="650")
+    worded = {
+        declared_words,
+        undeclared.value.worded(language),
+        incomplete.value.worded(language),
+        conflicting.value.worded(language),
+    }
+    assert all(words.strip() and "application.reference" not in words for words in worded)
+
+
+def test_a_reference_refusal_says_something_different_in_each_language() -> None:
+    refused = catalogue.DiscoveryScopeIncompleteError()
+    assert len({refused.worded(language) for language in ("es", "ca", "en", "hu")}) == 4

@@ -34,7 +34,6 @@ from cadrumo.application.operations.frontend_requests import (
 )
 from cadrumo.application.operations.models import OperationId
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot
-from cadrumo.application.user_profile.access_contracts import OsLockState
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.profile_operation_contracts import (
     PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
@@ -192,7 +191,7 @@ def _idle(runtime: StoredSignInRuntime) -> None:
     of the worker can bring the next one.
     """
     runtime.profiles.session_changes_pushed(True)
-    # This runtime has no logon inventory to report the test's logon as one with a lock surface.
+    # This runtime has no logon inventory to report the test's logon as one whose logout is pushed.
     runtime.profiles._unreported_logins = False
     deadline = time.monotonic() + HANG_GUARD_SECONDS
     quiet_since = time.monotonic()
@@ -398,8 +397,8 @@ def test_a_second_loss_within_ten_minutes_retires_every_session_at_once(
         assert isinstance(fresh, ProfileStatus) and fresh.status.session_id != session_id, fresh
 
 
-@pytest.mark.parametrize("ending", ["sign_out", "positive_lock"])
-def test_sign_out_or_a_positive_os_lock_during_recovery_ends_the_session_with_no_rebind(
+@pytest.mark.parametrize("ending", ["sign_out", "logout"])
+def test_sign_out_or_a_positive_os_logout_during_recovery_ends_the_session_with_no_rebind(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
 ) -> None:
     with _runtime(tmp_path, monkeypatch) as (runtime, _clock):
@@ -415,11 +414,11 @@ def test_sign_out_or_a_positive_os_lock_during_recovery_ends_the_session_with_no
             assert session_id in signed_out.session_ids
         else:
             with host.guard:
-                runtime.native_login.lock_state = OsLockState.LOCKED
-                retired = host.observe_human_lock_down()
+                runtime.native_login.active = False
+                retired = host.observe_human_logout()
                 assert session_id in retired
                 runtime.profiles._retired(retired)
-                runtime.native_login.lock_state = OsLockState.UNLOCKED
+                runtime.native_login.active = True
 
         assert session_id not in host.authority._suspended and session_id not in host.authority._sessions
         assert runtime.stored_sign_in() is None

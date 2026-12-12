@@ -37,7 +37,7 @@ from ...core.time.clock import now
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.models import Transaction
 from .action_ports import LedgerActionPorts
-from .extraction_draft_store import ExtractionDraftDocument, write_extraction_draft
+from .extraction_draft_store import StoredExtractionDraft, write_extraction_draft
 from .invoice_draft_records import InvoiceDraft
 from .llm_classification import (
     apply_evidence_classification,
@@ -183,7 +183,7 @@ type LlmReviewResult = (
     | LLMSuggestionRejectionResult
     | LLMSplitApplyResult
     | OperatorIvaDerivationResult
-    | ExtractionDraftDocument
+    | StoredExtractionDraft
     | InvoiceDraftDeclineResult
 )
 
@@ -324,7 +324,7 @@ def _execute_application(
 def _apply_invoice_draft(
     suggestion: ReviewedInvoiceDraft,
     context: _ReviewExecutionContext,
-) -> ExtractionDraftDocument:
+) -> StoredExtractionDraft:
     # The draft store is the single writer for evidence-keyed revisions.
     return write_extraction_draft(
         bucket_id=context.bucket_id,

@@ -71,8 +71,8 @@ _MATERNITY_EXTENSION_EDITION = _SUPPORT.floor
 _ORDINAL_SLOT_ROOT_EDITION = oldest_authored_edition("100")
 
 
-def test_modelo_100_trabajo_otros_gastos_role_is_decimal_across_revisions() -> None:
-    """Art. 19 work-income amount fields use M100 decimal precision consistently."""
+def test_modelo_100_trabajo_otros_gastos_role_is_money_across_revisions() -> None:
+    """Art. 19 work-income amounts are money in every revision, as the dictionary's signed importe declares them."""
     modelos_by_id, _catalogues = loaded_registry()
     modelo = modelos_by_id["100"]
     role = "irpf_rendimiento_trabajo_gasto_otros"
@@ -85,15 +85,15 @@ def test_modelo_100_trabajo_otros_gastos_role_is_decimal_across_revisions() -> N
         found_years.add(revision_id)
 
         assert otros_gastos.id == validated_casilla_id("0019", surface="test_modelo_100_registry.casilla")
-        assert otros_gastos.data_type == "decimal"
+        assert otros_gastos.data_type == "money"
         assert "ley-35-2006:art-19" in otros_gastos.legal_refs
         assert (
             casillas_by_id[validated_casilla_id("0018", surface="test_modelo_100_registry.casilla")].data_type
-            == "decimal"
+            == "money"
         )
         assert (
             casillas_by_id[validated_casilla_id("0022", surface="test_modelo_100_registry.casilla")].data_type
-            == "decimal"
+            == "money"
         )
 
     assert found_years == expected_years

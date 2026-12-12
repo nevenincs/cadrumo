@@ -177,7 +177,7 @@ def load_llm_transaction(
                 context={"transaction_id": transaction_id},
             )
         return repository, reviewed_transaction
-    transaction = repository.load().get(transaction_id)
+    transaction = repository.load_by_ids((transaction_id,)).get(transaction_id)
     if transaction is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",
@@ -774,7 +774,7 @@ def derive_operator_iva_substrate(
             BUSINESS or MIXED (IVA applies only to business activity).
     """
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    transaction = repository.load().get(transaction_id)
+    transaction = repository.load_by_ids((transaction_id,)).get(transaction_id)
     if transaction is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",
@@ -888,7 +888,7 @@ def apply_evidence_classification(
             context={"transaction_id": suggestion.transaction_id, "child_count": len(suggestion.children)},
         )
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    parent = repository.load().get(suggestion.transaction_id)
+    parent = repository.load_by_ids((suggestion.transaction_id,)).get(suggestion.transaction_id)
     if parent is None:
         raise TransactionNotFoundError(
             translated_message="application.ledger.errors.transaction_not_found",

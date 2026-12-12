@@ -64,18 +64,20 @@ class JustificanteSnapshotSummaryPayload(OutputSchema):
 
 
 class JustificanteListResult(OutputSchema):
-    """List result from :class:`JustificanteCaptureSnapshotService`.
+    """List result from :class:`JustificanteCaptureSnapshotService`, newest capture first.
 
-    ``rows`` contains :class:`JustificanteSnapshotSummaryPayload` projections
-    for active :class:`JustificanteCaptureSnapshot` records in the active
-    bucket, ordered by capture time and carrying the period token,
-    :class:`SnapshotLifecycleState`, and raw-PDF hash needed to identify the
-    official receipt without exposing the encrypted PDF bytes.
+    ``items`` contains :class:`JustificanteSnapshotSummaryPayload` projections
+    of the active :class:`JustificanteCaptureSnapshot` records read from the
+    active bucket, carrying the period token, :class:`SnapshotLifecycleState`,
+    and raw-PDF hash needed to identify the official receipt without exposing
+    the encrypted PDF bytes. ``next_cursor`` continues after them and is
+    ``None`` after the last; ``total`` counts every active capture.
     """
 
     bucket_id: BucketId
-    count: int
-    rows: list[JustificanteSnapshotSummaryPayload]
+    items: list[JustificanteSnapshotSummaryPayload]
+    next_cursor: str | None
+    total: int
 
 
 class JustificanteViewResult(OutputSchema):

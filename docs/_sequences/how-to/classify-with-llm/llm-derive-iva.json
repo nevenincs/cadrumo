@@ -67,8 +67,7 @@
         ],
         "result": {
           "bucket_event_ids": [
-            "e6e7b2d4f2a19cac8133a082976b590ebd2de4ce124dcd5dafc9912f5a0427f2",
-            "60a51deda4a7f786535ffbfd5867802773ace32b911ff89ce42b6caeab788b48"
+            "e6e7b2d4f2a19cac8133a082976b590ebd2de4ce124dcd5dafc9912f5a0427f2"
           ],
           "bucket_id": "<bucket-id>",
           "review_status": "reviewed",
@@ -95,6 +94,10 @@
             "deduction_fact_kind": null,
             "description": "Compra de material de oficina",
             "direction": "OUTGOING",
+            "eur_figures_origin": null,
+            "eur_figures_rate": null,
+            "eur_figures_rate_date": null,
+            "eur_figures_rate_source": null,
             "figures_derived": true,
             "fx_rate": null,
             "gasto_capital_inmobiliario": null,
@@ -103,6 +106,7 @@
             "invoice_id": null,
             "irpf_category": null,
             "iva_amount": "105",
+            "iva_amount_eur": null,
             "iva_category": "domestic_general",
             "iva_rate": "0.21",
             "lifecycle_state": "ACTIVE",
@@ -136,9 +140,12 @@
             "prorrata_reference": null,
             "purchase_invoice_evidence_id": null,
             "recargo_amount": null,
+            "recargo_amount_eur": null,
+            "regularized_year": null,
             "source_jurisdiction": null,
             "statement_reference": "ALT-MAT-01",
             "taxable_base": "500",
+            "taxable_base_eur": null,
             "transaction_id": "1703f84035f8f1b9e95d99784e08d3a3fd56d526fb555e3d71d59887f5082e3e",
             "usage_ratio_id": null,
             "value_date": "2026-02-11",

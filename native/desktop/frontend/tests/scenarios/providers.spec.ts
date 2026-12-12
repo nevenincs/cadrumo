@@ -338,7 +338,7 @@ test("each lane states one served status in words, with the reason and next step
   );
 });
 
-test("settings search finds public provider actions without indexing key references or hiding the current pane", async ({
+test("settings search finds public provider actions without hiding the current pane", async ({
   page: target,
 }) => {
   await open(target);
@@ -347,11 +347,6 @@ test("settings search finds public provider actions without indexing key referen
   const search = pane.getByRole("combobox", {
     name: label("desktop.settings.search"),
   });
-  const access = pane.getByRole("region", {
-    name: label("desktop.automation_access.title"),
-  });
-  await expect(access).toBeVisible();
-  const keyName = await access.locator(".agent-key h4").first().innerText();
   await search.fill("Codex");
   await expect(
     pane
@@ -371,15 +366,11 @@ test("settings search finds public provider actions without indexing key referen
   await expect(
     pane.getByRole("listbox").getByRole("option").first(),
   ).toBeVisible();
-  await search.fill(keyName);
-  await expect(pane.getByRole("listbox").getByRole("option")).toHaveCount(0);
-  await expect(access).toBeVisible();
   await search.fill("no matching setting 918273");
   await expect(
     pane.getByText(label("desktop.settings.no_results"), { exact: true }),
   ).toBeVisible();
   await expect(settings(target)).toBeVisible();
-  await expect(access).toBeVisible();
 });
 test("the settings load once, and reopen at once while they are read again", async ({
   page: target,
