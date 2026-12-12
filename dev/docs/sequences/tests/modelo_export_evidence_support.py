@@ -60,6 +60,11 @@ def changed_modelo_export_event(
                 "iva_wallet_authority_source_refs": ",".join(cast(str, value) for value in refs),
             }
         )
+    selected = result.get("selected_account")
+    if isinstance(selected, dict):
+        payload["selected_account_role"] = cast(str, selected["role"])
+        if selected.get("own_account_id") is not None:
+            payload["selected_own_account_id"] = cast(str, selected["own_account_id"])
     if unsupported:
         payload["selected_account_role"] = "charge"
         payload["selected_own_account_id"] = "private-account-reference"
