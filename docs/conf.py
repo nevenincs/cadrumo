@@ -991,7 +991,7 @@ nitpick_ignore_regex = [
         r"^(pydantic|pydantic_core|pydantic_settings|httpx|typer|click|"
         r"rich|yaml|rtoml|tomli|cryptography|jinja2|markupsafe|numpy|"
         r"prompt_toolkit|google|typing_extensions|asyncio|anyio|contextvars|"
-        r"_pytest|playwright|_schema|_orm|annotated_types|httplib2)(\..*)?$",
+        r"_pytest|playwright|_schema|_orm|annotated_types|httplib2|mcp|starlette|uvicorn)(\..*)?$",
     ),
     # Test modules are excluded from the documented API surface (see
     # ApiStubManager exclusions), so references into them have no stub target.
@@ -1054,10 +1054,11 @@ nitpick_ignore_regex = [
         r"SupportsAllComparisons|model_dump_json|model_validate_json|"
         # ``google_auth_oauthlib`` (annotated under ``TYPE_CHECKING`` in the OAuth
         # flow), pydantic-core's compiled serializer, and pywin32's security
-        # descriptor in the Windows permission helpers, and pydantic's ``ConfigDict``
-        # (annotating the shared model-config constants): none ships an inventory
+        # descriptor in the Windows permission helpers, pydantic's ``ConfigDict``
+        # (annotating the shared model-config constants), and Starlette's
+        # ``ASGIApp`` (the MCP door's application type): none ships an inventory
         # offline, and no project symbol shares these names.
-        r"OAuthCredentials|SchemaSerializer|PySECURITY_DESCRIPTOR|ConfigDict)$",
+        r"OAuthCredentials|SchemaSerializer|PySECURITY_DESCRIPTOR|ConfigDict|ASGIApp)$",
     ),
     # The builtin mapping view types a ``Mapping`` subclass's ``keys``/``items``/
     # ``values`` return; Python's inventory documents them only as prose, not as
