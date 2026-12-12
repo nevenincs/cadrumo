@@ -194,19 +194,21 @@ def answer_per_edition[T](
     """Return ``projection(*args, effective_date=effective_date)``, computed once per edition span and generation.
 
     The projection must read the date only through the governed facts
-    ``fact_ids`` names, from the authority in scope. Outside a published
-    authority's scope, or undated, it is computed on the date itself. A
-    refusal is never kept, so it is raised again on each read.
+    ``fact_ids`` names, from the authority in scope. An undated read takes
+    every edition inside the support envelope, never the run date, so it is
+    kept per generation alone. Outside a published authority's scope it is
+    computed on the date itself. A refusal is never kept, so it is raised
+    again on each read.
     """
     from .authority import PinnedAuthorityOperation
     from .facts.resolution import dated_facts_read_below_support
     from .governed_fact_scope import governed_facts_in_scope
 
     authority = governed_facts_in_scope()
-    if effective_date is None or not isinstance(authority, PinnedAuthorityOperation):
+    if not isinstance(authority, PinnedAuthorityOperation):
         return projection(*args, effective_date=effective_date)
-    span = governed_fact_edition_span(authority, fact_ids, effective_date)
-    if span is None:
+    span = None if effective_date is None else governed_fact_edition_span(authority, fact_ids, effective_date)
+    if effective_date is not None and span is None:
         return projection(*args, effective_date=effective_date)
     key = (
         authority.generation.logical_generation,
@@ -214,12 +216,12 @@ def answer_per_edition[T](
         fact_ids,
         projection,
         args,
-        span.first,
+        None if span is None else span.first,
     )
     with _ANSWERS_LOCK:
         if key in _ANSWERS:
             return cast("T", _ANSWERS[key])
-    answer = projection(*args, effective_date=span.first)
+    answer = projection(*args, effective_date=None if span is None else span.first)
     with _ANSWERS_LOCK:
         if len(_ANSWERS) >= _ANSWERS_LIMIT:
             _ANSWERS.pop(next(iter(_ANSWERS)))

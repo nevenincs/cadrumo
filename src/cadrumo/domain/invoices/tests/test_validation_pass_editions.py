@@ -212,6 +212,8 @@ def test_a_classification_word_kept_per_edition_is_the_registry_answer_of_each_d
 
     kept = getattr(enums, name)
     resolved = getattr(invoice_legal_classification, name)
+    # Undated, the word is every edition's inside the support envelope.
+    assert _outcome(lambda: kept(effective_date=None)) == _outcome(lambda: resolved(effective_date=None))
     for on in _checked_days(operation, enums.INVOICE_LEGAL_CLASSIFICATION_FACTS):
         assert _outcome(lambda on=on: kept(effective_date=on)) == _outcome(lambda on=on: resolved(effective_date=on)), (
             on
