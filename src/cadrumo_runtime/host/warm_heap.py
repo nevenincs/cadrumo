@@ -12,6 +12,11 @@ unfrozen and every object again becomes collectable on the normal schedule. A
 composition still running when its session ends must not freeze afterwards, so each
 freeze names the epoch of the admission it serves and every release ends one.
 Reference counting frees frozen objects regardless; only cyclic garbage waits.
+
+Collecting before a freeze walks every object not yet frozen: the whole warm
+heap took a third of a second, inside a person's first read. A worker idle
+before any sign-in therefore freezes the public heap it holds then; the
+admission's freeze afterwards walks only what was created since.
 """
 
 from __future__ import annotations
@@ -33,12 +38,13 @@ class WarmHeapFreeze:
         """Start unfrozen."""
         self._lock = Lock()
         self._frozen = False
+        self._public = False
         self._epoch = 0
 
     @property
     def frozen(self) -> bool:
-        """Whether this owner currently holds the heap frozen."""
-        return self._frozen
+        """Whether this owner currently holds the heap frozen, for a session or before any."""
+        return self._frozen or self._public
 
     @property
     def epoch(self) -> int:
@@ -57,6 +63,20 @@ class WarmHeapFreeze:
             gc.freeze()
             self._frozen = True
 
+    def freeze_public(self) -> None:
+        """Collect and freeze the heap of a worker no person has reached; a session's freeze then walks less.
+
+        It holds no session state, as no session has begun; a release returns it
+        to the collector with everything else. Once a session froze the heap it
+        does nothing.
+        """
+        with self._lock:
+            if self._frozen or self._public:
+                return
+            gc.collect()
+            gc.freeze()
+            self._public = True
+
     def release(self) -> None:
         """End the epoch and return every frozen object to the collector.
 
@@ -64,7 +84,7 @@ class WarmHeapFreeze:
         """
         with self._lock:
             self._epoch += 1
-            if not self._frozen:
+            if not (self._frozen or self._public):
                 return
             gc.unfreeze()
-            self._frozen = False
+            self._frozen = self._public = False

@@ -174,3 +174,34 @@ async def test_without_a_freeze_owner_nothing_is_frozen_and_the_composition_runs
     assert host.compositions == 1
 
     await host.close()
+
+
+def test_a_public_freeze_before_any_session_leaves_the_session_freeze_only_what_came_after() -> None:
+    warm_heap = WarmHeapFreeze()
+    public: list[object] = []
+    cycle = _Node()
+    garbage = weakref.ref(cycle)
+    del cycle
+
+    warm_heap.freeze_public()
+    assert warm_heap.frozen and garbage() is None
+    assert not _collector_traverses(public)
+
+    session: list[object] = []
+    assert _collector_traverses(session)
+    warm_heap.freeze(warm_heap.epoch)
+    assert not _collector_traverses(session)
+
+    warm_heap.release()
+    assert not warm_heap.frozen and gc.get_freeze_count() == 0
+    assert _collector_traverses(public) and _collector_traverses(session)
+
+
+def test_a_public_freeze_after_a_session_froze_the_heap_does_nothing() -> None:
+    warm_heap = WarmHeapFreeze()
+    warm_heap.freeze(warm_heap.epoch)
+    later: list[object] = []
+    warm_heap.freeze_public()
+    assert _collector_traverses(later)
+    warm_heap.release()
+    assert gc.get_freeze_count() == 0

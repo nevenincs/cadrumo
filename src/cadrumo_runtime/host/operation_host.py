@@ -351,7 +351,8 @@ class ProfileWorkerOperationHost:
         first read paid for the browser adapters one of them loads. These stop
         as soon as a person is admitted; any module not yet loaded is then
         imported by the act that uses it. A worker still idle after them loads
-        the public registry facts a first calendar reads.
+        the public registry facts a first calendar reads, then freezes the
+        public heap so the admission's freeze does not walk it again.
         """
         with self._imports_lock:
             if self.closed or self.services is not None:
@@ -378,6 +379,9 @@ class ProfileWorkerOperationHost:
             self._prepare_public_calendar_facts()
         if self._idle():
             self._prepare_first_read_models()
+        if self._idle() and self._warm_heap is not None:
+            with startup_phase(_log, "worker_public_heap_freeze"):
+                self._warm_heap.freeze_public()
 
     def _prepare_public_calendar_facts(self) -> None:
         """Load the public registry facts a person's first calendar reads, while nobody is waiting for it."""
