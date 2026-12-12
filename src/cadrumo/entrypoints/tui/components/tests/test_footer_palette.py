@@ -27,9 +27,21 @@ class _KeyRowApp(App[None]):
         yield Footer(compact=True)
 
 
+_COMPOSE_PAUSES = 50
+
+
 async def _footer_row(width: int) -> str:
     app = _KeyRowApp()
     async with app.run_test(size=(width, 4)) as pilot:
+        footer = app.query_one(Footer)
+        # The footer composes its keys only after the screen publishes its
+        # bindings, which it schedules after a refresh; one pause can land
+        # before that and render an empty row.
+        for _ in range(_COMPOSE_PAUSES):
+            await pilot.pause()
+            if footer.children:
+                break
+        assert footer.children, f"the footer composed no keys within {_COMPOSE_PAUSES} pauses"
         await pilot.pause()
         strips = app.screen._compositor.render_strips()
         return strips[-1].text.rstrip()
