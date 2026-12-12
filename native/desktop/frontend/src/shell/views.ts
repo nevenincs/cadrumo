@@ -4,8 +4,8 @@
 // so nothing in it is computed, renamed or spelled by hand, and a state the
 // product keeps apart stays apart on screen. The notifications are counts
 // only, taken by the host, so that no row of them reaches the window. Home is
-// the `home` state of the product's workbench generation, served by the host
-// under the product's names with the rest of the generation left behind. Operations
+// the `home` state of the product's own Home read, served by the host under
+// the product's names. Operations
 // is the profile's operation history, listed as the product serves it. Reference
 // is the bundled corpus search, served as the product answers it.
 

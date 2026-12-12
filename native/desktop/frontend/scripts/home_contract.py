@@ -1,11 +1,9 @@
 """Produce the desktop's Home wire types from the JSON schema of the registered Python models.
 
-``src/shell/homeContract.ts`` holds the request of the ``workbench.generation`` read the window
-asks for and the one state of its result the desktop host passes on, the ``home`` state, as the
-production operation registry binds their public schemas, written with
-``dev.fixture_projections.typescript_wire_types``: field names, nullity and closed vocabularies as
-the application serialises them. The window receives no other state of the generation, so no other
-state's type is written.
+``src/shell/homeContract.ts`` holds the request of the ``workbench.home`` read the window asks
+for and the ``home`` state of its result the desktop host passes on, as the production operation
+registry binds their public schemas, written with ``dev.fixture_projections.typescript_wire_types``:
+field names, nullity and closed vocabularies as the application serialises them.
 
 ``scripts/home-contract.mjs`` drives this module and formats what it writes; run that, not this.
 This module writes one JSON object to standard output: the repository's TypeScript module bound as
@@ -39,10 +37,10 @@ _HEADER = """\
 // `node scripts/home-contract.mjs`; `--check` fails when it is stale.
 """
 
-#: The definition whose generation carries the Home state the window reads.
-HOME_DEFINITION = "workbench.generation"
+#: The definition whose result carries the Home state the window reads.
+HOME_DEFINITION = "workbench.home"
 
-#: The field of the generation the desktop host passes on, and the only one.
+#: The field of the result the desktop host passes on, and the only one.
 HOME_STATE = "home"
 
 
@@ -55,15 +53,14 @@ def _field_model(model: type[BaseModel], field: str) -> type[BaseModel]:
 
 
 def _models() -> tuple[type[BaseModel], type[BaseModel]]:
-    """The registered request, and the Home state of the registered result's generation."""
+    """The registered request, and the Home state of the registered result."""
     registry = build_production_operation_registry()
     contract = registry.lookup_public_contract(HOME_DEFINITION)
     if contract.result_schema is None:
         raise SystemExit(f"{HOME_DEFINITION} registers no public result")
     request = registry.lookup_public_schema_binding(contract.request_schema).model_type
     result = registry.lookup_public_schema_binding(contract.result_schema).model_type
-    generation = _field_model(result, "generation")
-    return request, _field_model(generation, HOME_STATE)
+    return request, _field_model(result, HOME_STATE)
 
 
 def render() -> str:
@@ -84,7 +81,7 @@ def render() -> str:
         f"/** The registered request of {literal(HOME_DEFINITION)}; the host fills the profile. */\n"
         f"export type HomeRequest = {ts_name(request.__name__)};\n\n"
         f"/** What the desktop host passes on of that read's result: its {literal(HOME_STATE)} state\n"
-        " * under the product's own names, and nothing else of the generation. */\n"
+        " * under the product's own names. */\n"
         f"export type HomeServed = {ts_name(home.__name__)};"
     )
     return _HEADER + "\n" + "\n\n".join(blocks) + "\n"

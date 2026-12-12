@@ -581,8 +581,8 @@ export interface HostCommands
     args: Authorized<{ from: string; to: string; language: string }>;
     result: import("../shell/calendarContract").FilingCalendarServed;
   };
-  /** Home: only the `home` state of the product's workbench generation, its
-   * sentences in `language`. */
+  /** Home: the `home` state of the product's own Home read, its sentences in
+   * `language`. */
   profile_views_home: {
     args: Authorized<{ language: string }>;
     result: import("../shell/homeContract").HomeServed;

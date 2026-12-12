@@ -265,14 +265,14 @@ export type WorkbenchGenerationAvailability =
 /**
  * Exact profile and output language; no session or custody material.
  */
-export type WorkbenchGenerationOperationRequest = {
+export type WorkbenchHomeOperationRequest = {
   profile_id: string;
   output_language: OutputLanguage;
 };
 
-/** The registered request of "workbench.generation"; the host fills the profile. */
-export type HomeRequest = WorkbenchGenerationOperationRequest;
+/** The registered request of "workbench.home"; the host fills the profile. */
+export type HomeRequest = WorkbenchHomeOperationRequest;
 
 /** What the desktop host passes on of that read's result: its "home" state
- * under the product's own names, and nothing else of the generation. */
+ * under the product's own names. */
 export type HomeServed = PublicHomeGenerationStateV1;
