@@ -3,7 +3,7 @@
 A real runtime serves a marked development root; the stand-in attaches, starts
 the door as its own child with a registration secret on the starter pipe and
 registers it. The door's control connection is admitted and hears the switch,
-which starts off so the listener is closed; it is revoked when the attach
+which starts on, so the listener binds every interface at the default port; it is revoked when the attach
 closes, a fresh secret on the same pipe after a new attach registers it again,
 and the door exits when the pipe closes.
 """
@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo_client.contracts.service_access import DOOR_PORT_DEFAULT
 from dev.mcp_eval.door_ladder.harness import DesktopStandIn, development_runtime
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -30,8 +31,10 @@ def test_the_door_registers_is_revoked_with_the_attach_registers_again_and_exits
             started = stand_in.spawn_door()
             assert started.url.startswith("http://127.0.0.1:")
             stand_in.register_door(started)
-            closed = stand_in.door.await_state("state", "closed", seconds=_REVOKED_SECONDS)
-            assert closed == {"state": "closed", "port": None, "listening": [], "cause": None}
+            listening = stand_in.door.await_state("state", "listening", seconds=_REVOKED_SECONDS)
+            assert listening["port"] == DOOR_PORT_DEFAULT
+            assert listening["listening"]
+            assert listening["cause"] is None
             stand_in.detach()
             stand_in.door.await_state("admission", "revoked", seconds=_REVOKED_SECONDS)
             stand_in.attach()
