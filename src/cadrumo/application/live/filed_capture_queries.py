@@ -16,6 +16,11 @@ from cadrumo_client.contracts.contracts import RefusalError
 from ...core.async_cleanup import has_async_cleanup_failure
 from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
+from ...domain.calculations.registry.capture_scope import (
+    declares_filed_declarations_read_surface,
+    filed_register_read_modelos,
+    published_capture_scope,
+)
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.schema import (
     ModeloRevision,
@@ -85,15 +90,6 @@ def _filed_capture_revisions_for_year(
     return tuple(revision for revision in revisions if revision.period_selector.includes_year(year))
 
 
-def _declares_filed_declarations_read_surface(revisions: Sequence[ModeloRevision]) -> bool:
-    """Whether a covering registry revision authorizes the declarations-register read."""
-    return any(
-        ref.surface == "authenticated_read_surface" and ref.id.endswith("filed-declarations-read")
-        for revision in revisions
-        for ref in revision.live_cross_references
-    )
-
-
 def _registered_modelo_revisions(
     modelo: str,
     *,
@@ -154,7 +150,7 @@ def filed_capture_unsupported_reason(
     revisions = _filed_capture_revisions_for_year(revisions, year=year)
     if not revisions:
         return f"registry has no revision for modelo {modelo!r} filing year {year}"
-    if _declares_filed_declarations_read_surface(revisions):
+    if declares_filed_declarations_read_surface(revisions):
         return None
     # States only what is knowable here. Whether AEAT serves a modelo at the
     # consulta view is not derivable from our own registry's silence, and the
@@ -178,37 +174,20 @@ def filed_capture_modelos(years: Sequence[int], *, operation: PinnedAuthorityOpe
     The test is the one :func:`filed_capture_unsupported_reason` applies to a
     pair: a covering registry revision declares the declarations-register
     read. A modelo that test refuses for every year is left out, since a
-    capture asked for it would only report it unsupported. Only revisions
-    whose directory selector covers one of ``years`` are hydrated, and only
-    once per published generation: the answer is the registry's alone.
+    capture asked for it would only report it unsupported. The answer is the
+    registry's alone: it is read from the capture scope the generation
+    publishes, and derived once per generation only where none is usable.
     """
     covered = tuple(sorted(set(years)))
+    published = published_capture_scope(operation)
+    if published is not None and published.covers_years(covered):
+        return published.filed_register_modelos_for(covered, registry_order=operation.modelo_ids())
     return _FILED_CAPTURE_MODELOS.answer(
         operation.reader,
         operation.generation,
         covered,
-        lambda: _derive_filed_capture_modelos(covered, operation=operation),
+        lambda: filed_register_read_modelos(operation, covered),
     )
-
-
-def _derive_filed_capture_modelos(years: Sequence[int], *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
-    found: list[str] = []
-    for modelo in operation.modelo_ids():
-        try:
-            directory = operation.modelo_directory(modelo)
-            covering = (
-                metadata.id
-                for metadata in directory.revisions
-                if any(metadata.period_selector.includes_year(year) for year in years)
-            )
-            if any(
-                _declares_filed_declarations_read_surface((operation.revision(modelo, revision_id),))
-                for revision_id in covering
-            ):
-                found.append(modelo)
-        except (RegistrySnapshotError, ValueError):
-            continue
-    return tuple(found)
 
 
 def plan_filed_capture_queries(

@@ -31,6 +31,13 @@ from .authority_cache import (
     AuthorityCacheStats,
     RetainedAuthorityValue,
 )
+from .capture_scope_contract import (
+    CAPTURE_SCOPE_TABLES,
+    CaptureScope,
+    CaptureScopeContract,
+    CaptureScopeSet,
+    runtime_derivation_matches,
+)
 from .snapshot_proof import (
     SNAPSHOT_PROOF_TABLES,
     SnapshotCrossCheckProof,
@@ -43,10 +50,14 @@ _OLDEST_SQLITE_VERSION = (3, 37, 0)
 
 _MAX_CONNECTION_CHECKOUTS: Final = 4
 
-AUTHORITY_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v6"
-#: The preceding format: identical components, its proofs bound to a run-date window, so read without proofs.
+AUTHORITY_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v7"
+#: The preceding format: identical components and proofs, without the published capture scope.
+_SCOPELESS_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v6"
+#: The format before it: identical components, its proofs bound to a run-date window, so read without proofs.
 _PROOFLESS_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v5"
-_ADMITTED_DATABASE_FORMATS: Final = frozenset({_PROOFLESS_DATABASE_FORMAT, AUTHORITY_DATABASE_FORMAT})
+_ADMITTED_DATABASE_FORMATS: Final = frozenset(
+    {_PROOFLESS_DATABASE_FORMAT, _SCOPELESS_DATABASE_FORMAT, AUTHORITY_DATABASE_FORMAT}
+)
 AUTHORITY_DESCRIPTOR_FORMAT: Final = "cadrumo-authority-descriptor-v1"
 #: The one file in an authority directory that selects its current database.
 AUTHORITY_DESCRIPTOR_FILENAME: Final = "authority.current.json"
@@ -283,6 +294,8 @@ class SQLiteAuthorityReader:
         self._component_queries: tuple[AuthorityComponentQuery, ...] | None = None
         self._has_proof_tables = False
         self._proof_contract: tuple[SnapshotProofContract | None] | None = None
+        self._has_capture_scope = False
+        self._capture_scope: tuple[CaptureScope | None] | None = None
         for _ in range(max_connections):
             connection = self._open_connection()
             self._all_connections.append(connection)
@@ -410,6 +423,73 @@ class SQLiteAuthorityReader:
             raise AuthorityStoreCorruptionError("authority snapshot proof names no revision")
         return SnapshotCrossCheckProof(key, revision_id)
 
+    def capture_scope(self) -> CaptureScope | None:
+        """Return the capture scope this database publishes, when this process runs the code that derived it.
+
+        ``None`` for a database of an earlier format, or one whose recorded
+        derivation closure differs from this process's sources. The scope is
+        read once per admitted database; identity is still verified on every
+        call.
+        """
+        self.verify_database_identity()
+        with self._state_lock:
+            if self._capture_scope is not None:
+                return self._capture_scope[0]
+        published = self._read_capture_scope() if self._has_capture_scope else None
+        scope = published.scope if published is not None and runtime_derivation_matches(published.contract) else None
+        with self._state_lock:
+            self._capture_scope = (scope,)
+        return scope
+
+    def capture_scope_record(self) -> CaptureScopeSet | None:
+        """Return the capture scope and derivation contract as recorded, used or not.
+
+        ``None`` for an earlier format, or a database still being published
+        whose scope is not yet written.
+        """
+        self.verify_database_identity()
+        return self._read_capture_scope() if self._has_capture_scope else None
+
+    def _read_capture_scope(self) -> CaptureScopeSet | None:
+        with self._checkout() as connection:
+            contract_row = connection.execute(
+                "SELECT derivation_digest FROM capture_scope_contract WHERE singleton = 1"
+            ).fetchone()
+            source_rows = connection.execute(
+                "SELECT module, sha256 FROM capture_scope_sources ORDER BY module"
+            ).fetchall()
+            year_rows = connection.execute("SELECT filing_year, borrador_import FROM capture_scope_years").fetchall()
+            filed_rows = connection.execute(
+                "SELECT filing_year, modelo_id FROM capture_scope_filed_register"
+            ).fetchall()
+            read_rows = connection.execute(
+                "SELECT modelo_id, filing_year, period, declares FROM capture_scope_previous_filing_reads"
+            ).fetchall()
+        self.verify_database_identity()
+        if contract_row is None:
+            return None
+        if not isinstance(contract_row[0], str) or not _SHA256_HEX.fullmatch(contract_row[0]):
+            raise AuthorityStoreCorruptionError("authority capture scope has no valid derivation digest")
+        sources: list[ValidatorSource] = []
+        for module, sha256 in source_rows:
+            if not isinstance(module, str) or not isinstance(sha256, str) or _SHA256_HEX.fullmatch(sha256) is None:
+                raise AuthorityStoreCorruptionError("authority capture scope derivation source is malformed")
+            sources.append(ValidatorSource(module, sha256))
+        filed: dict[int, set[str]] = {int(year): set() for year, _borrador in year_rows}
+        for year, modelo in filed_rows:
+            filed[int(year)].add(str(modelo))
+        return CaptureScopeSet(
+            contract=CaptureScopeContract(sources=tuple(sources), digest=contract_row[0]),
+            scope=CaptureScope(
+                filed_register_modelos={year: frozenset(modelos) for year, modelos in filed.items()},
+                borrador_import_years=frozenset(int(year) for year, borrador in year_rows if borrador),
+                previous_filing_reads={
+                    (str(modelo), int(year), str(period)): bool(declares)
+                    for modelo, year, period, declares in read_rows
+                },
+            ),
+        )
+
     def _read_proof_contract(self) -> SnapshotProofContract | None:
         with self._checkout() as connection:
             row = connection.execute(
@@ -536,12 +616,16 @@ class SQLiteAuthorityReader:
                     f"{sorted(_ADMITTED_DATABASE_FORMATS)!r}; republish the authority",
                 )
             row = connection.execute("SELECT logical_generation FROM authority_manifest WHERE singleton = 1").fetchone()
-            has_proof_tables = format_row[0] == AUTHORITY_DATABASE_FORMAT
+            has_proof_tables = format_row[0] in {_SCOPELESS_DATABASE_FORMAT, AUTHORITY_DATABASE_FORMAT}
+            has_capture_scope = format_row[0] == AUTHORITY_DATABASE_FORMAT
+            if has_capture_scope:
+                _require_capture_scope_tables(connection)
             if has_proof_tables:
                 _require_proof_tables(connection)
         if row is None or row[0] != self._descriptor.logical_generation:
             raise AuthorityStoreCorruptionError("authority database manifest disagrees with its descriptor")
         self._has_proof_tables = has_proof_tables
+        self._has_capture_scope = has_capture_scope
 
     def _read_database_identity(self) -> _DatabaseIdentity:
         """Prove the published database's whole digest, once per file object rather than once per process.
@@ -723,6 +807,23 @@ class GenerationAnswerMemo[K: Hashable, V]:
         """Forget every held answer."""
         with self._lock:
             self._answers.clear()
+
+
+def _require_capture_scope_tables(connection: sqlite3.Connection) -> None:
+    present = {name for (name,) in connection.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").fetchall()}
+    missing = [table for table in CAPTURE_SCOPE_TABLES if table not in present]
+    if missing:
+        raise AuthorityStoreCorruptionError(f"authority database lacks its capture scope tables {missing!r}")
+    (has_contract,) = connection.execute("SELECT EXISTS (SELECT 1 FROM capture_scope_contract)").fetchone()
+    if has_contract:
+        return
+    (has_rows,) = connection.execute(
+        "SELECT EXISTS (SELECT 1 FROM capture_scope_sources) OR EXISTS (SELECT 1 FROM capture_scope_years) "
+        "OR EXISTS (SELECT 1 FROM capture_scope_filed_register) "
+        "OR EXISTS (SELECT 1 FROM capture_scope_previous_filing_reads)"
+    ).fetchone()
+    if has_rows:
+        raise AuthorityStoreCorruptionError("authority database records a capture scope without its contract")
 
 
 def _require_proof_tables(connection: sqlite3.Connection) -> None:

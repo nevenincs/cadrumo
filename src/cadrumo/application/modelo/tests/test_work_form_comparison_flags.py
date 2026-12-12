@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import pytest
 
+from ....domain.calculations.registry.capture_scope import borrador_pdf_extraction_profile
 from ....domain.calculations.registry.tests.authored_editions import (
     newest_authored_edition,
     projected_exercise,
     supported_exercises_with_projection,
 )
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
-from ...live.borrador_100_import import borrador_pdf_extraction_profile
 from ..taxation_comparison import revision_compares_taxation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]

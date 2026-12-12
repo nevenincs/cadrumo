@@ -46,6 +46,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids
+from ...domain.calculations.registry.capture_scope import borrador_pdf_extraction_profile
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
@@ -67,7 +68,6 @@ from ..modelo.work_form_localization import localized_text, unnamed_casilla_labe
 from ..modelo.work_review import ModeloWorkReview, ModeloWorkReviewCasilla, build_modelo_work_review
 from ..operations.public_scalar import PublicDecimal
 from .borrador_100 import Borrador100PrintedObservation, Borrador100Snapshot, Borrador100SnapshotReading
-from .borrador_100_import import borrador_pdf_extraction_profile
 from .borrador_100_keys import borrador_admitted_bindings, printed_box_casilla
 
 _ANNUAL: Final = "0A"

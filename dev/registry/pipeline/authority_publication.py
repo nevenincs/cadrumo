@@ -128,6 +128,8 @@ class AuthorityDatabaseCurrencyStatus(StrEnum):
     UNREADABLE = "unreadable"
     UNSUPPORTED_FORMAT = "unsupported_format"
     """The database is written in a format this runtime does not read; its identity is unknown."""
+    DERIVATIONS_STALE = "derivations_stale"
+    """The legal sources are unchanged, but the published capture scope is absent or was derived by other code."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -404,7 +406,11 @@ def authority_database_currency(
 
     Nothing is compiled. Only the registry sources, the source evidence and the
     profile schema are read, so an edit to the compiler or to the development
-    environment never makes a generation stale.
+    environment never makes a generation stale. The one product-code input
+    is the capture scope's derivation closure: a generation of the live
+    sources that publishes no capture scope, or one derived by code this
+    process no longer runs, would leave every runtime reader deriving the
+    answers again, so it is reported as needing republication.
     """
     roots = canonical_authoring_root_pair(registry_root, source_root)
     receipt = capture_receipt(*roots, profile_schema_path=profile_schema_path)
@@ -412,6 +418,7 @@ def authority_database_currency(
         reader = SQLiteAuthorityReader(descriptor_path)
         try:
             recorded_identity = reader.pin().logical_generation
+            publishes_capture_scope = reader.capture_scope() is not None
         finally:
             reader.close()
     except AuthorityStoreFormatError as exc:
@@ -421,6 +428,14 @@ def authority_database_currency(
     except (AuthorityStoreError, OSError, ValueError) as exc:
         return _unknown_generation_currency(descriptor_path, AuthorityDatabaseCurrencyStatus.UNREADABLE, receipt, exc)
     current = recorded_identity == receipt.source_identity_digest
+    if current and not publishes_capture_scope:
+        return AuthorityDatabaseCurrency(
+            descriptor_path=descriptor_path,
+            status=AuthorityDatabaseCurrencyStatus.DERIVATIONS_STALE,
+            candidate_identity_digest=receipt.source_identity_digest,
+            recorded_identity_digest=recorded_identity,
+            detail="the indexed generation records the live legal sources but no capture scope this code derives",
+        )
     return AuthorityDatabaseCurrency(
         descriptor_path=descriptor_path,
         status=AuthorityDatabaseCurrencyStatus.CURRENT if current else AuthorityDatabaseCurrencyStatus.STALE,

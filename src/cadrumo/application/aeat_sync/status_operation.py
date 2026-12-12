@@ -24,7 +24,7 @@ Filed declarations are read as
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Final
@@ -44,8 +44,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationEffect
 from ...core.time.clock import MADRID_TZ, now
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo, unretained_authority_loads
-from ...domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
-from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
+from ...domain.calculations.registry.capture_scope import declares_previous_filing_reads, published_capture_scope
 from ...domain.deadlines.errors import DeadlineError
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..live.borrador_100_import import borrador_import_years
@@ -293,12 +292,10 @@ def _outdated_borrador_count(reading: Borrador100SnapshotReading | None) -> int:
 _DECLARES_SOURCE_READS: Final = GenerationAnswerMemo[tuple[str, int, str], bool]()
 
 
-def _declares_source_reads(operation: PinnedAuthorityOperation, modelo: str, filing_year: int, period: str) -> bool:
-    try:
-        revision = operation.snapshot(modelo, filing_year=filing_year, period=period).revision
-    except (RegistrySnapshotError, RegistryValidationError):
-        return False
-    return bool(previous_filing_observation_requirements(revision, filing_year=filing_year, period=period))
+def _recorded_answers(
+    answers: Mapping[tuple[str, int, str], bool], keys: tuple[tuple[str, int, str], ...]
+) -> dict[tuple[str, int, str], bool]:
+    return {key: answers[key] for key in keys if key in answers}
 
 
 def _source_read_declarations(
@@ -310,18 +307,27 @@ def _source_read_declarations(
     the read is offered exactly where that capture has dependencies to read. A
     declaration the registry selects no filing-grade revision for is offered
     none: its source capture would be refused the same way. The answer depends
-    only on the registry coordinate, so it is derived once per published
-    generation rather than once per status read.
+    only on the registry coordinate, so it is read from the capture scope the
+    generation publishes, and derived once per generation only for a
+    coordinate that scope does not hold.
     """
 
     def declaring(keys: tuple[tuple[str, int, str], ...]) -> frozenset[tuple[str, int, str]]:
-        answers = _DECLARES_SOURCE_READS.answers(
-            operation.reader,
-            operation.generation,
-            keys,
-            lambda key: _declares_source_reads(operation, *key),
+        published = published_capture_scope(operation)
+        found: dict[tuple[str, int, str], bool] = (
+            {} if published is None else _recorded_answers(published.previous_filing_reads, keys)
         )
-        return frozenset(key for key, declares in answers.items() if declares)
+        unswept = tuple(key for key in keys if key not in found)
+        if unswept:
+            found.update(
+                _DECLARES_SOURCE_READS.answers(
+                    operation.reader,
+                    operation.generation,
+                    unswept,
+                    lambda key: declares_previous_filing_reads(operation, *key),
+                )
+            )
+        return frozenset(key for key, declares in found.items() if declares)
 
     return declaring
 

@@ -18,13 +18,17 @@ from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import sha256_hex
 from ...core.identity.digest import ContentDigest
 from ...core.identity.documents import IdentityError
-from ...core.period import Period, StandardPeriodCode
+from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
-from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
+from ...domain.calculations.registry.capture_scope import (
+    borrador_import_profile,
+    borrador_import_year,
+    published_capture_scope,
+)
 from ...domain.calculations.registry.ids import BindingId
-from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
-from ...domain.calculations.registry.schema_extraction import ExtractionProfileDefinition, ExtractionSurface
+from ...domain.calculations.registry.schema import ModeloRevision
+from ...domain.calculations.registry.schema_extraction import ExtractionProfileDefinition
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from .borrador_100 import Borrador100PrintedObservation
 from .borrador_100_keys import project_printed_casillas
@@ -117,20 +121,6 @@ def _resolve_import_profile(
     return resolved
 
 
-def borrador_import_profile(
-    operation: PinnedAuthorityOperation, *, filing_year: int, period: str
-) -> tuple[ModeloRevision, ExtractionProfileDefinition] | None:
-    """The revision and draft-PDF extraction profile an import for ``filing_year`` reads with, or ``None``.
-
-    ``None`` when the revision read for the year declares no single draft-PDF
-    extraction profile, so an import for that year refuses. A year the
-    registry cannot resolve at all raises its registry error.
-    """
-    snapshot = operation.reading_snapshot("100", filing_year=filing_year, period=period)
-    profile = borrador_pdf_extraction_profile(snapshot)
-    return None if profile is None else (snapshot.revision, profile)
-
-
 _BORRADOR_IMPORT_YEARS: Final = GenerationAnswerMemo[None, tuple[int, ...]]()
 
 
@@ -139,42 +129,21 @@ def borrador_import_years(operation: PinnedAuthorityOperation) -> tuple[int, ...
 
     A year is offered exactly when the import's own resolver finds an
     extraction profile for it; a year the registry cannot resolve is left out.
-    The answer is the registry's alone, so it is derived once per published
-    generation.
+    The answer is the registry's alone: it is read from the capture scope the
+    generation publishes, and derived once per generation only where none is
+    usable.
     """
+    published = published_capture_scope(operation)
+    if published is not None:
+        return tuple(sorted(published.borrador_import_years))
     return _BORRADOR_IMPORT_YEARS.answer(
-        operation.reader, operation.generation, None, lambda: _derive_borrador_import_years(operation)
+        operation.reader,
+        operation.generation,
+        None,
+        lambda: tuple(
+            year for year in sorted(operation.supported_filing_years().years) if borrador_import_year(operation, year)
+        ),
     )
-
-
-def _derive_borrador_import_years(operation: PinnedAuthorityOperation) -> tuple[int, ...]:
-    period = StandardPeriodCode.ANNUAL.value
-    years: list[int] = []
-    for filing_year in sorted(operation.supported_filing_years().years):
-        try:
-            resolved = borrador_import_profile(operation, filing_year=filing_year, period=period)
-        except (RegistrySnapshotError, RegistryValidationError):
-            continue
-        if resolved is not None:
-            years.append(filing_year)
-    return tuple(years)
-
-
-def borrador_pdf_extraction_profile(snapshot: RegistrySnapshot) -> ExtractionProfileDefinition | None:
-    """The one extraction profile ``snapshot`` declares for reading the AEAT draft PDF, or ``None``.
-
-    ``None`` when the revision declares none, or more than one, so no draft
-    can be read for it: an import refuses, and a comparison has nothing to
-    compare.
-
-    ``snapshot`` is the :class:`RegistrySnapshot`, the pinned registry snapshot.
-    """
-    profiles = tuple(
-        profile
-        for profile in snapshot.extraction_profiles.values()
-        if profile.surface == ExtractionSurface.BORRADOR_PDF
-    )
-    return profiles[0] if len(profiles) == 1 else None
 
 
 def _require_parser_receipt(

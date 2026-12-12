@@ -50,6 +50,7 @@ from ...core.period import Period
 from ...core.time.clock import today_madrid
 from ...domain.buckets.event import BucketEventType
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ...domain.calculations.registry.capture_scope import borrador_pdf_extraction_profile
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_context import resolve_form_context_field
 from ...domain.calculations.registry.ids import BindingId
@@ -86,7 +87,6 @@ from ..filing.export_producer_m303 import (
     m303_evidence_lexicals,
     m303_filing_lexicals,
 )
-from ..live.borrador_100_import import borrador_pdf_extraction_profile
 from ..user_profile.profile_read_ports import ProfileReadPorts
 from ..user_profile.projections import declared_redeme_enrolment, profile_path_values_for_bucket
 from .calculation_note_gate import (

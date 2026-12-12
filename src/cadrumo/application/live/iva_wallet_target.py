@@ -68,11 +68,7 @@ def next_iva_wallet_target(
     years = sorted(year for year in operation.supported_filing_years().years if today.year - 1 <= year <= today.year)
     found: list[ModeloDeadline] = []
     for year in years:
-        schedule = engine.compute(profile, year, today=today)
-        own = schedule.model_copy(
-            update={"obligations": tuple(item for item in schedule.obligations if str(item.modelo) == modelo)}
-        )
-        upcoming = next_deadline(own, today)
+        upcoming = next_deadline(engine.compute(profile, year, today=today, modelos=frozenset({modelo})), today)
         if upcoming is not None:
             found.append(upcoming)
     if not found:

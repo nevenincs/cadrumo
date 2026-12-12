@@ -7,7 +7,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
 from functools import cache
+from threading import Lock
+from types import MappingProxyType
 from typing import Annotated, Final, Literal
+from weakref import finalize
 
 from pydantic import Field, TypeAdapter, model_validator
 
@@ -536,7 +539,7 @@ def _fact_windows(
     """Return the windows a query reads, reaching back only where a track's start states no law."""
     reaches = query.reaches_below_support or standing
     if not reaches or query.filing_year is not None or query.effective_date >= support.floor:
-        return fact.materialized_windows(support)
+        return _fact_index(fact).windows(fact, support)
     windows = dict(
         fact.materialized_windows(
             DateSupportEnvelope(floor=date.min, horizon=support.horizon, hard_ceiling=support.hard_ceiling),
@@ -564,11 +567,66 @@ def _matching_fact_track(
 ) -> tuple[tuple[GovernedFactVariant, RegistryValidityWindow], ...]:
     return tuple(
         (variant, windows[variant.variant_id])
-        for variant in fact.variants
-        if variant.date_axis is query.date_axis
-        and _selector_identity(variant.selectors) == query_selectors
-        and _period_matches(variant.period_selector, query)
+        for variant in _fact_index(fact).tracks.get((query.date_axis, query_selectors), ())
+        if _period_matches(variant.period_selector, query)
     )
+
+
+class _FactIndex:
+    """What every point read of one immutable fact recomputes otherwise: its tracks and materialized windows."""
+
+    __slots__ = ("_lock", "_windows", "tracks")
+
+    def __init__(self, fact: GovernedFact) -> None:
+        tracks: dict[tuple[object, frozenset[tuple[str, type[object], object]]], list[GovernedFactVariant]] = {}
+        for variant in fact.variants:
+            tracks.setdefault((variant.date_axis, _selector_identity(variant.selectors)), []).append(variant)
+        self.tracks: Mapping[
+            tuple[object, frozenset[tuple[str, type[object], object]]], tuple[GovernedFactVariant, ...]
+        ] = {key: tuple(members) for key, members in tracks.items()}
+        self._windows: dict[DateSupportEnvelope, Mapping[RegistryRevisionNodeId, RegistryValidityWindow]] = {}
+        self._lock = Lock()
+
+    def windows(
+        self, fact: GovernedFact, support: DateSupportEnvelope
+    ) -> Mapping[RegistryRevisionNodeId, RegistryValidityWindow]:
+        with self._lock:
+            known = self._windows.get(support)
+        if known is not None:
+            return known
+        materialized = MappingProxyType(dict(fact.materialized_windows(support)))
+        with self._lock:
+            return self._windows.setdefault(support, materialized)
+
+
+_fact_indexes: dict[int, _FactIndex] = {}
+_fact_indexes_lock = Lock()
+
+
+def _fact_index(fact: GovernedFact) -> _FactIndex:
+    """Return the index of one decoded fact, built on its first read and dropped with the fact.
+
+    Keyed by identity rather than value: hashing a fact walks every variant,
+    which is the cost the index exists to avoid.
+    """
+    key = id(fact)
+    with _fact_indexes_lock:
+        index = _fact_indexes.get(key)
+    if index is not None:
+        return index
+    built = _FactIndex(fact)
+    with _fact_indexes_lock:
+        index = _fact_indexes.get(key)
+        if index is not None:
+            return index
+        _fact_indexes[key] = built
+    finalize(fact, _forget_fact_index, key)
+    return built
+
+
+def _forget_fact_index(key: int) -> None:
+    with _fact_indexes_lock:
+        _fact_indexes.pop(key, None)
 
 
 def _containing_fact_candidates(

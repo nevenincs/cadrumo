@@ -309,6 +309,7 @@ class DeadlineEngine:
         year: int,
         *,
         today: date | None = None,
+        modelos: frozenset[str] | None = None,
     ) -> Schedule:
         """Compute the full :class:`Schedule` for ``profile`` x ``year``.
 
@@ -322,6 +323,9 @@ class DeadlineEngine:
             today: Reference date for status classification. Defaults
                 to the canonical Europe/Madrid civil date returned by
                 :func:`cadrumo.core.time.clock.today_madrid`.
+            modelos: When given, only these modelos' windows are judged:
+                the schedule holds exactly the obligations and undecided
+                windows a full computation holds for them.
 
         Returns:
             The :class:`Schedule` containing every obligation that
@@ -337,6 +341,8 @@ class DeadlineEngine:
         with self._operation_context() as operation:
             year_index = self._deadline_window_year(year, operation=operation)
             windows = year_index.dated
+            if modelos is not None:
+                windows = tuple(item for item in windows if item[0] in modelos)
             obligations, undetermined = self._obligations_for_windows(
                 profile=profile,
                 windows=windows,
@@ -344,7 +350,7 @@ class DeadlineEngine:
                 operation=operation,
             )
         obligations.sort(key=lambda o: (o.closes_on, o.modelo, o.period.filing_year, o.period.registry_token))
-        if not obligations and not windows:
+        if not obligations and not year_index.dated:
             raise NoDeadlineWindowsError(
                 translated_message=MISSING_WINDOWS_MESSAGE_KEY,
                 context={"filing_year": year},

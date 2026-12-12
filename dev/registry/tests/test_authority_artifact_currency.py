@@ -22,7 +22,8 @@ from typer.testing import CliRunner
 from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority_store import AuthorityDescriptor, SQLiteAuthorityReader
-from cadrumo.domain.calculations.registry.snapshot_proof import SNAPSHOT_PROOF_TABLES
+from cadrumo.domain.calculations.registry.capture_scope_contract import CAPTURE_SCOPE_TABLES, derivation_digest
+from cadrumo.domain.calculations.registry.snapshot_proof import SNAPSHOT_PROOF_TABLES, ValidatorSource
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from ..conformance.cli import app as conformance_app
@@ -117,10 +118,11 @@ def test_the_published_generation_is_the_legal_source_identity(tmp_path: Path) -
 
 
 def test_the_published_database_records_nothing_about_the_compiler_or_its_environment(tmp_path: Path) -> None:
-    """The artifact holds the law, its component graph and its snapshot proofs: no compiler or environment rows.
+    """The artifact holds the law, its component graph, its snapshot proofs and capture scope: no compiler rows.
 
-    The proofs name the runtime snapshot validator that proved them, which is
-    product code, never the development compiler that wrote the database.
+    The proofs and the capture scope name the runtime code that derived them,
+    which is product code, never the development compiler that wrote the
+    database.
     """
     publication = _fresh_publication(tmp_path)
     descriptor = AuthorityDescriptor.read(publication.artifact_path)
@@ -131,13 +133,22 @@ def test_the_published_database_records_nothing_about_the_compiler_or_its_enviro
         validator_modules = {
             row[0] for row in connection.execute("SELECT module FROM snapshot_proof_validator_sources")
         }
+        derivation_modules = {row[0] for row in connection.execute("SELECT module FROM capture_scope_sources")}
     finally:
         connection.close()
 
-    assert tables == {"authority_manifest", "components", "dependencies", *SNAPSHOT_PROOF_TABLES}
+    assert tables == {
+        "authority_manifest",
+        "components",
+        "dependencies",
+        *SNAPSHOT_PROOF_TABLES,
+        *CAPTURE_SCOPE_TABLES,
+    }
     assert manifest_columns == {"singleton", "format", "logical_generation", "component_count"}
     assert validator_modules
     assert all(module == "cadrumo" or module.startswith("cadrumo.") for module in validator_modules)
+    assert derivation_modules
+    assert all(module == "cadrumo" or module.startswith("cadrumo.") for module in derivation_modules)
 
 
 def test_unchanged_inputs_reproduce_the_same_source_identity(tmp_path: Path) -> None:
@@ -324,6 +335,51 @@ def _rewrite_published_manifest(descriptor_path: Path, statements: tuple[tuple[s
     staging.replace(target)
     descriptor.update({"database": target.name, "database_sha256": digest, "database_size": len(payload)})
     descriptor_path.write_bytes(canonical_json_bytes(descriptor))
+
+
+def test_a_current_generation_without_its_capture_scope_needs_republication(tmp_path: Path) -> None:
+    """A v6 database of the live sources is admitted, but it is not current: runtime would derive every answer."""
+    publication = _fresh_publication(tmp_path)
+    _rewrite_published_manifest(
+        publication.artifact_path,
+        (
+            *((f"DROP TABLE {table}", ()) for table in reversed(CAPTURE_SCOPE_TABLES)),
+            ("UPDATE authority_manifest SET format = ?", ("cadrumo-authority-sqlite-v6",)),
+        ),
+    )
+
+    currency = publication.currency()
+
+    assert currency.status is AuthorityDatabaseCurrencyStatus.DERIVATIONS_STALE
+    assert currency.recorded_identity_digest == currency.candidate_identity_digest
+    assert not currency.is_current
+
+
+def test_a_capture_scope_derived_by_other_code_needs_republication(tmp_path: Path) -> None:
+    """A recorded derivation module whose source differs from this checkout's leaves the generation stale."""
+    publication = _fresh_publication(tmp_path)
+    descriptor = AuthorityDescriptor.read(publication.artifact_path)
+    connection = sqlite3.connect(publication.artifact_path.parent / descriptor.database)
+    try:
+        sources = tuple(
+            ValidatorSource(module, sha256)
+            for module, sha256 in connection.execute("SELECT module, sha256 FROM capture_scope_sources ORDER BY module")
+        )
+    finally:
+        connection.close()
+    edited = (ValidatorSource(sources[0].module, sha256_hex(b"other derivation source")), *sources[1:])
+    _rewrite_published_manifest(
+        publication.artifact_path,
+        (
+            ("UPDATE capture_scope_sources SET sha256 = ? WHERE module = ?", (edited[0].sha256, edited[0].module)),
+            ("UPDATE capture_scope_contract SET derivation_digest = ?", (derivation_digest(edited),)),
+        ),
+    )
+
+    currency = publication.currency()
+
+    assert currency.status is AuthorityDatabaseCurrencyStatus.DERIVATIONS_STALE
+    assert not currency.is_current
 
 
 def test_a_generation_of_an_earlier_format_is_refused_as_unsupported(tmp_path: Path) -> None:

@@ -338,10 +338,25 @@ def snapshot_validator_closure() -> tuple[ValidatorSource, ...]:
     """
     from .snapshot import cross_domain_check_modules
 
-    roots = (
-        _SNAPSHOT_MODULE,
-        *(importlib.util.resolve_name(name, _SNAPSHOT_PACKAGE) for name in cross_domain_check_modules()),
+    return module_source_closure(
+        (
+            _SNAPSHOT_MODULE,
+            *(importlib.util.resolve_name(name, _SNAPSHOT_PACKAGE) for name in cross_domain_check_modules()),
+        )
     )
+
+
+def module_source_closure(roots: Iterable[str]) -> tuple[ValidatorSource, ...]:
+    """Return the static ``cadrumo`` import closure of ``roots`` with each module's source digest.
+
+    The walk :func:`snapshot_validator_closure` describes, from any root
+    modules: publication records it for whatever it derives from code, and
+    :func:`sources_match` re-hashes the recorded set at runtime.
+
+    Raises:
+        RegistryValidationError: A module of the closure has no readable
+            Python source, so no digest can be stated for it.
+    """
     pending = [ancestor for root in roots for ancestor in _with_ancestors(root)]
     digests: dict[str, str] = {}
     while pending:
@@ -350,7 +365,9 @@ def snapshot_validator_closure() -> tuple[ValidatorSource, ...]:
             continue
         source = _source_bytes(module)
         if source is None:
-            raise RegistryValidationError(f"snapshot validator module {module!r} has no readable Python source")
+            raise RegistryValidationError(
+                f"module {module!r} of a recorded source closure has no readable Python source"
+            )
         digest = _source_digest(source)
         digests[module] = digest
         statements = parsed_import_statements(module, source, digest)
@@ -532,6 +549,7 @@ __all__ = [
     "ValidatorSource",
     "import_statements_cache",
     "module_origin",
+    "module_source_closure",
     "parsed_import_statements",
     "prove_snapshot_selectors",
     "runtime_validator_matches",

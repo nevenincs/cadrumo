@@ -32,6 +32,8 @@ from cadrumo.domain.calculations.registry.authority_component_codec import (
     encode_authority_component,
 )
 from cadrumo.domain.calculations.registry.authority_store import AUTHORITY_DATABASE_FORMAT, AuthorityDescriptor
+from cadrumo.domain.calculations.registry.capture_scope import derive_capture_scope
+from cadrumo.domain.calculations.registry.capture_scope_contract import CAPTURE_SCOPE_DDL, CaptureScopeSet
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.snapshot_globals import SnapshotGlobalCatalogues
@@ -63,7 +65,8 @@ def build_authority_database(path: Path, artifact: AuthorityArtifact) -> Compile
     reader, and the proofs join the same database before its physical digest
     is taken. Every build proves: a declared cell that fails at or below its
     revision's declared grade raises ``SnapshotProofPublicationError`` and
-    leaves nothing to publish.
+    leaves nothing to publish. The capture scope is derived through the same
+    reader after the proofs and joins the database with them.
     """
     if path.exists():
         raise RegistryValidationError(f"authority database staging path already exists: {path}")
@@ -94,12 +97,13 @@ def build_authority_database(path: Path, artifact: AuthorityArtifact) -> Compile
             )
         finally:
             connection.close()
-        proofs = _prove_staged_database(path, artifact.identity_digest)
+        proofs, capture_scope = _sweep_staged_database(path, artifact.identity_digest)
         connection = sqlite3.connect(path)
         try:
             connection.execute("PRAGMA journal_mode = DELETE")
             connection.execute("PRAGMA synchronous = FULL")
             _insert_snapshot_proofs(connection, proofs)
+            _insert_capture_scope(connection, capture_scope)
             connection.commit()
             _require_integrity(connection)
             connection.execute("VACUUM")
@@ -123,8 +127,8 @@ def _require_integrity(connection: sqlite3.Connection) -> None:
         raise RegistryValidationError(f"compiled authority database integrity_check failed: {integrity!r}")
 
 
-def _prove_staged_database(path: Path, logical_generation: str) -> SnapshotProofSet:
-    """Sweep the staged, still proofless database through the runtime reader and return its proofs.
+def _sweep_staged_database(path: Path, logical_generation: str) -> tuple[SnapshotProofSet, CaptureScopeSet]:
+    """Sweep the staged, still proofless database through the runtime reader for its proofs and capture scope.
 
     The reader admits only a content-addressed file that a descriptor names,
     so for the sweep alone the staged file moves into a private directory
@@ -153,7 +157,7 @@ def _prove_staged_database(path: Path, logical_generation: str) -> SnapshotProof
                 authority = IndexedRegistryAuthority(descriptor_path)
                 try:
                     with authority.operation() as operation:
-                        return prove_snapshot_selectors(operation)
+                        return prove_snapshot_selectors(operation), derive_capture_scope(operation)
                 finally:
                     authority.close()
         finally:
@@ -175,6 +179,37 @@ def _insert_snapshot_proofs(connection: sqlite3.Connection, proofs: SnapshotProo
         (
             (proof.key.modelo_id, proof.key.filing_year, proof.key.period, proof.key.grade.value, proof.revision_id)
             for proof in proofs.proofs
+        ),
+    )
+
+
+def _insert_capture_scope(connection: sqlite3.Connection, published: CaptureScopeSet) -> None:
+    connection.execute(
+        "INSERT INTO capture_scope_contract(singleton, derivation_digest) VALUES (1, ?)",
+        (published.contract.digest,),
+    )
+    connection.executemany(
+        "INSERT INTO capture_scope_sources(module, sha256) VALUES (?, ?)",
+        ((source.module, source.sha256) for source in published.contract.sources),
+    )
+    scope = published.scope
+    connection.executemany(
+        "INSERT INTO capture_scope_years(filing_year, borrador_import) VALUES (?, ?)",
+        ((year, int(year in scope.borrador_import_years)) for year in sorted(scope.filed_register_modelos)),
+    )
+    connection.executemany(
+        "INSERT INTO capture_scope_filed_register(filing_year, modelo_id) VALUES (?, ?)",
+        (
+            (year, modelo)
+            for year, modelos in sorted(scope.filed_register_modelos.items())
+            for modelo in sorted(modelos)
+        ),
+    )
+    connection.executemany(
+        "INSERT INTO capture_scope_previous_filing_reads(modelo_id, filing_year, period, declares) VALUES (?, ?, ?, ?)",
+        (
+            (modelo, year, period, int(declares))
+            for (modelo, year, period), declares in sorted(scope.previous_filing_reads.items())
         ),
     )
 
@@ -486,7 +521,7 @@ def create_schema(connection: sqlite3.Connection) -> None:
         CREATE INDEX dependencies_target ON dependencies(dependency_kind, dependency_key);
         """
     )
-    for statement in SNAPSHOT_PROOF_DDL:
+    for statement in (*SNAPSHOT_PROOF_DDL, *CAPTURE_SCOPE_DDL):
         connection.execute(statement)
 
 

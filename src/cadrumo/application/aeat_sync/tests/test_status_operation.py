@@ -22,6 +22,7 @@ from ....core.period import Period, StandardPeriodCode
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.authority_store import SQLiteAuthorityReader, unretained_authority_loads
 from ....domain.calculations.registry.bindings_previous_filing import previous_filing_observation_requirements
+from ....domain.calculations.registry.capture_scope import borrador_import_profile
 from ....domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ....domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -30,7 +31,6 @@ from ....domain.deadlines.profiles import taxpayer_profile_from_mapping
 from ....domain.modelos.filing_record import ModeloRecord
 from ....domain.modelos.work_unit import WorkUnit
 from ...live.borrador_100 import Borrador100Snapshot, Borrador100SnapshotReading, Borrador100SnapshotService
-from ...live.borrador_100_import import borrador_import_profile
 from ...live.expedientes import PersistedExpedientesSnapshot
 from ...live.expedientes_ports import ExpedientesDeclaration
 from ...live.filed_capture_queries import filed_capture_modelos, plan_filed_capture_queries

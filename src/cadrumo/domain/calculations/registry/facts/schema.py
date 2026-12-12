@@ -197,11 +197,17 @@ def _validate_fact_track_pairs(
     precedence: Mapping[str, tuple[str, ...]],
     materialized: Mapping[RegistryRevisionNodeId, RegistryValidityWindow],
 ) -> None:
-    for index, left in enumerate(fact.variants):
-        for right in fact.variants[index + 1 :]:
-            if fact.track_key(left) != fact.track_key(right):
-                continue
-            _validate_fact_track_pair(fact.fact_id, left, right, precedence, materialized)
+    tracks: dict[tuple[object, ...], list[int]] = {}
+    for index, variant in enumerate(fact.variants):
+        tracks.setdefault(fact.track_key(variant), []).append(index)
+    pairs = sorted(
+        (left, right)
+        for members in tracks.values()
+        for position, left in enumerate(members)
+        for right in members[position + 1 :]
+    )
+    for left, right in pairs:
+        _validate_fact_track_pair(fact.fact_id, fact.variants[left], fact.variants[right], precedence, materialized)
 
 
 def _validate_fact_track_pair(
