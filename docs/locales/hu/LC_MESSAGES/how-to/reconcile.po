@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:39+0100\n"
+"POT-Creation-Date: 2026-12-12 05:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: hu\n"
@@ -480,12 +480,15 @@ msgstr ""
 #: ../../how-to/reconcile.md:187
 msgid ""
 "On a fresh profile the list is empty; after you reconcile a filing a row "
-"appears for each run."
+"appears for each run. The newest reconciliations come first, 50 to a "
+"page, and `total` counts them all; add `--all` to read every page."
 msgstr ""
 "Friss profilon a lista üres; miután egyeztetsz egy benyújtást, minden "
-"futtatáshoz megjelenik egy sor."
+"futtatáshoz megjelenik egy sor. A legújabb egyeztetések kerülnek "
+"előre, oldalanként 50, a `total` pedig mindet megszámolja; a `--all` "
+"hozzáadásával minden oldalt végigolvashatsz."
 
-#: ../../how-to/reconcile.md:190
+#: ../../how-to/reconcile.md:191
 msgid ""
 "Add `--work-unit-id <id>` to narrow the list to a single declaration. "
 "Each row shows when the reconciliation ran, the declaration, where the "
@@ -499,11 +502,11 @@ msgstr ""
 "és ki futtatta. Minden futtatás a profilodban tárolódik, így a lista "
 "visszaadja, mi történt akkor."
 
-#: ../../how-to/reconcile.md:195
+#: ../../how-to/reconcile.md:196
 msgid "Next steps"
 msgstr "Következő lépések"
 
-#: ../../how-to/reconcile.md:197
+#: ../../how-to/reconcile.md:198
 msgid ""
 "[Import, export, and supporting documents](../reference/import-export-"
 "and-evidence.md) - understand what the AEAT receipt proves and what an "
@@ -513,7 +516,7 @@ msgstr ""
 "export-and-evidence.md): értsd meg, mit bizonyít az AEAT-igazolás, és mit"
 " nem bizonyít az exportarchívum."
 
-#: ../../how-to/reconcile.md:200
+#: ../../how-to/reconcile.md:201
 msgid ""
 "[File your modelo at the AEAT portal](file-at-aeat.md) - the filing "
 "handoff that produces the AEAT receipt."
@@ -521,13 +524,13 @@ msgstr ""
 "[Nyújtsd be a nyomtatványodat az AEAT-portálon](file-at-aeat.md) - az a "
 "benyújtási lépés, amely létrehozza az AEAT-igazolást."
 
-#: ../../how-to/reconcile.md:201
+#: ../../how-to/reconcile.md:202
 msgid "[Quickstart](quickstart.md) - the end-to-end filing workflow."
 msgstr ""
 "[Gyorsindító](quickstart.md): a végponttól végpontig tartó benyújtási "
 "munkafolyamat."
 
-#: ../../how-to/reconcile.md:202
+#: ../../how-to/reconcile.md:203
 msgid ""
 "[Review and supply calculation inputs](review-calculation-values.md) - "
 "correct a filing if reconciliation finds a mismatch."
@@ -535,14 +538,15 @@ msgstr ""
 "[Számítási bemenetek felülvizsgálata és megadása](review-calculation-"
 "values.md): helyesbíts egy benyújtást, ha az egyeztetés eltérést talál."
 
-#: ../../how-to/reconcile.md:204
+#: ../../how-to/reconcile.md:205
 msgid "[CLI reference](../cli/index.rst) - full option reference."
 msgstr "[CLI-referencia](../cli/index.rst): a teljes opcióreferencia."
 
-#: ../../how-to/reconcile.md:205
+#: ../../how-to/reconcile.md:206
 msgid ""
 "[Diagnose and repair your local setup](troubleshooting.md) - fix local "
 "readiness problems."
 msgstr ""
 "[Diagnosztizáld és javítsd a helyi beállításaidat](troubleshooting.md) - "
 "javítsd ki a helyi készenléti problémákat."
+

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:39+0100\n"
+"POT-Creation-Date: 2026-12-12 05:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -481,12 +481,15 @@ msgstr ""
 #: ../../how-to/reconcile.md:187
 msgid ""
 "On a fresh profile the list is empty; after you reconcile a filing a row "
-"appears for each run."
+"appears for each run. The newest reconciliations come first, 50 to a "
+"page, and `total` counts them all; add `--all` to read every page."
 msgstr ""
-"En un perfil recién creado, la lista está vacía; después de conciliar una"
-" presentación aparece una fila por cada ejecución."
+"En un perfil recién creado, la lista está vacía; después de conciliar "
+"una presentación aparece una fila por cada ejecución. Las "
+"conciliaciones más recientes van primero, 50 por página, y `total` las "
+"cuenta todas; añade `--all` para leer todas las páginas."
 
-#: ../../how-to/reconcile.md:190
+#: ../../how-to/reconcile.md:191
 msgid ""
 "Add `--work-unit-id <id>` to narrow the list to a single declaration. "
 "Each row shows when the reconciliation ran, the declaration, where the "
@@ -500,11 +503,11 @@ msgstr ""
 " ejecutó. Cada ejecución se guarda en tu perfil, así que la lista "
 "recupera lo que ocurrió en su momento."
 
-#: ../../how-to/reconcile.md:195
+#: ../../how-to/reconcile.md:196
 msgid "Next steps"
 msgstr "Próximos pasos"
 
-#: ../../how-to/reconcile.md:197
+#: ../../how-to/reconcile.md:198
 msgid ""
 "[Import, export, and supporting documents](../reference/import-export-"
 "and-evidence.md) - understand what the AEAT receipt proves and what an "
@@ -514,7 +517,7 @@ msgstr ""
 "and-evidence.md): entiende qué demuestra el justificante de la AEAT y qué"
 " no demuestra un archivo de exportación."
 
-#: ../../how-to/reconcile.md:200
+#: ../../how-to/reconcile.md:201
 msgid ""
 "[File your modelo at the AEAT portal](file-at-aeat.md) - the filing "
 "handoff that produces the AEAT receipt."
@@ -522,11 +525,11 @@ msgstr ""
 "[Presentar tu modelo en el portal de la AEAT](file-at-aeat.md): el "
 "traspaso de presentación que produce el justificante de la AEAT."
 
-#: ../../how-to/reconcile.md:201
+#: ../../how-to/reconcile.md:202
 msgid "[Quickstart](quickstart.md) - the end-to-end filing workflow."
 msgstr "[Guía rápida](quickstart.md): el flujo de presentación de principio a fin."
 
-#: ../../how-to/reconcile.md:202
+#: ../../how-to/reconcile.md:203
 msgid ""
 "[Review and supply calculation inputs](review-calculation-values.md) - "
 "correct a filing if reconciliation finds a mismatch."
@@ -534,14 +537,15 @@ msgstr ""
 "[Revisa y aporta las entradas de cálculo](review-calculation-values.md): "
 "corrige una presentación si la conciliación encuentra una discrepancia."
 
-#: ../../how-to/reconcile.md:204
+#: ../../how-to/reconcile.md:205
 msgid "[CLI reference](../cli/index.rst) - full option reference."
 msgstr "[Referencia de la CLI](../cli/index.rst): referencia completa de opciones."
 
-#: ../../how-to/reconcile.md:205
+#: ../../how-to/reconcile.md:206
 msgid ""
 "[Diagnose and repair your local setup](troubleshooting.md) - fix local "
 "readiness problems."
 msgstr ""
 "[Diagnosticar y reparar tu configuración local](troubleshooting.md): "
 "corrige problemas de preparación local."
+
