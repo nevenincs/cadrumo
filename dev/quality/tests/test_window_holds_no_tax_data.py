@@ -1585,9 +1585,10 @@ def test_the_count_contracts_are_read_from_the_models_the_window_reads(facts: Fa
     assert facts.count_contracts == window_count_contracts()
 
 
-#: The window's three counts named ``total``, as the ledger page, the import dialog and the classify jobs write them.
+#: The window's three counts named ``total``, as the ledger window, the import dialog and the classify jobs write them.
 _REAL_COUNT_SITES: Final = (
-    "const held = shownRows(periodWindow) ?? { rows: [], total: 0 };\n",
+    "export type HeldWindow = {\n  rows: LedgerTransactionReviewProjection[];\n  total: number;\n};\n"
+    "export const EMPTY_HELD_WINDOW: HeldWindow = { rows: [], total: 0 };\n",
     "type Progress = {\n  kind: 'reading' | 'applying';\n  done: number;\n  total: number;\n} | null;\n"
     "function ImportDialog() {\n"
     "  const [progress, setProgress] = useState<Progress>(null);\n"

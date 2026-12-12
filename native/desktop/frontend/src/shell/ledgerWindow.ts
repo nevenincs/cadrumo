@@ -67,6 +67,9 @@ export type HeldWindow = {
   total: number;
 };
 
+/** The window shown while no rows are held: none, of none. */
+export const EMPTY_HELD_WINDOW: HeldWindow = { rows: [], total: 0 };
+
 /** What a window reads beside its period: further filter clauses, and the
  * server's order and group partition where the page cannot sort or group
  * the rows itself, as when "All periods" is read only in part. */
