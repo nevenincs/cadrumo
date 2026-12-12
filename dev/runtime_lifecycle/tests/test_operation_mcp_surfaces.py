@@ -476,9 +476,11 @@ def test_no_surface_lists_an_operation_that_is_not_registered() -> None:
 
 
 def test_the_read_only_local_list_is_every_registered_local_read() -> None:
-    """The list is derived from the recorded facts alone, and no local read is left off it."""
+    """The list is derived from the recorded facts alone, and no local read an automation may run is left off it."""
     expected = {
-        definition_id for definition_id in _definition_ids() if not _recorded_as_changing_or_reaching(definition_id)
+        definition_id
+        for definition_id in _agent_operation_ids()
+        if not _recorded_as_changing_or_reaching(definition_id)
     }
     assert _read_only_local_operations() == expected
 
