@@ -28,6 +28,7 @@ from ...domain.deadlines.effective_close import resolve_effective_filing_deadlin
 from ...domain.deadlines.errors import DeadlineValidationError, ProfileError
 from ...domain.user_profile.errors import UserProfileValidationError
 from ..overview.calendar_warnings import calendar_applicability_profile_keys_for_modelo
+from ..user_profile.profile_read_recorder import active_profile_read_recorder
 from ..user_profile.projections import record_to_path_values
 from .work_create_policy import (
     BLOCKING_APPLICABILITY_VERDICTS,
@@ -84,6 +85,11 @@ def declaration_targets(
     schema = operation.profile_schema()
     today = today_madrid()
     taxpayers: dict[date | None, TaxpayerProfile | None] = {}
+    # The projection reads the profile as of a date only through the facts in
+    # force then, so dates with the same facts in force share one projection. A
+    # recording read notes each date's projection, so it projects every date.
+    projected: dict[tuple[bool, ...], TaxpayerProfile | None] = {}
+    share_projections = active_profile_read_recorder() is None
     targets: list[DeclarationTarget] = []
     for modelo in sorted(operation.modelo_ids()):
         directory = operation.modelo_directory(modelo)
@@ -95,7 +101,10 @@ def declaration_targets(
                 period = Period.from_year_and_code(year, code)
                 as_of = work_profile_as_of(period, today=today)
                 if profile is not None and as_of not in taxpayers:
-                    taxpayers[as_of] = _taxpayer(profile, schema, period=period, today=today)
+                    in_force = _facts_in_force(profile, as_of)
+                    if not share_projections or in_force not in projected:
+                        projected[in_force] = _taxpayer(profile, schema, period=period, today=today)
+                    taxpayers[as_of] = projected[in_force]
                 taxpayer = taxpayers.get(as_of)
                 target = _target_for(modelo, directory, period, support=support, taxpayer=taxpayer, schema=schema)
                 if target is None:
@@ -173,6 +182,16 @@ def _target_for(
         return None
     requirements = () if taxpayer is None else _schedule_requirements(revision, taxpayer, period=period, schema=schema)
     return None if requirements is None else DeclarationTarget(modelo, period, requirements)
+
+
+def _facts_in_force(profile: UserProfileRecord, as_of: date | None) -> tuple[bool, ...]:
+    """Which of the profile's facts an ``as_of`` projection keeps: those whose inclusive window contains it."""
+    if as_of is None:
+        return ()
+    return tuple(
+        (fact.valid_from is None or fact.valid_from <= as_of) and (fact.valid_to is None or as_of <= fact.valid_to)
+        for fact in profile.facts
+    )
 
 
 def _taxpayer(

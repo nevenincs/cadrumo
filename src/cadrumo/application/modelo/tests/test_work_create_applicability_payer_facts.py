@@ -22,7 +22,13 @@ from ....core.period import Period
 from ....core.time.clock import frozen_clock
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
+from ....domain.user_profile.values import (
+    ProfileSetupState,
+    UserProfileFact,
+    UserProfileRecord,
+    create_user_profile_record,
+)
+from ...user_profile.profile_read_recorder import recording_profile_reads
 from ...user_profile.tests.payer_fact_record_support import (
     DECLARED_TAXPAYER_FACTS,
     PAYER_FACT_GATED_MODELOS,
@@ -66,11 +72,12 @@ def test_a_stated_no_refuses_work_creation(modelo: str, operation: PinnedAuthori
     assert refusal.modelo == modelo
 
 
-def test_work_surfaces_project_the_exact_historical_period(operation: PinnedAuthorityOperation) -> None:
+def _windowed_payer_record(operation: PinnedAuthorityOperation) -> UserProfileRecord:
+    """A payer fact that changes three times in the year before the horizon and again at the horizon."""
     current = operation.supported_filing_years().horizon
     past = current - 1
     path = "withholding.pays_professionals_with_retencion"
-    record = create_user_profile_record(
+    return create_user_profile_record(
         context=operation.profile_create_context(),
         profile_id=PROFILE_ID,
         setup_state=ProfileSetupState.COMPLETE,
@@ -84,6 +91,12 @@ def test_work_surfaces_project_the_exact_historical_period(operation: PinnedAuth
             UserProfileFact(path=path, value=False, valid_from=date(current, 1, 1)),
         ),
     )
+
+
+def test_work_surfaces_project_the_exact_historical_period(operation: PinnedAuthorityOperation) -> None:
+    current = operation.supported_filing_years().horizon
+    past = current - 1
+    record = _windowed_payer_record(operation)
     with frozen_clock(datetime(current, 2, 1, tzinfo=UTC)):
         targets = {(target.modelo, target.period): target for target in declaration_targets(operation, profile=record)}
         for modelo, year, code, blocked in (
@@ -103,3 +116,23 @@ def test_work_surfaces_project_the_exact_historical_period(operation: PinnedAuth
             assert (create_refusal is not None) is blocked
             assert (readiness_refusal is not None) is blocked
             assert (targets[modelo, period].not_applicable_reason is not None) is blocked
+
+
+def test_dates_with_the_same_facts_in_force_share_a_projection_without_changing_any_target(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Targets read with shared taxpayer projections equal those projected afresh for every date.
+
+    A recording read projects every date on its own, so it is the reference the
+    shared read must reproduce, across a fact that changes within a year.
+    """
+    record = _windowed_payer_record(operation)
+    with frozen_clock(datetime(operation.supported_filing_years().horizon, 2, 1, tzinfo=UTC)):
+        shared = declaration_targets(operation, profile=record)
+        with recording_profile_reads():
+            per_date = declaration_targets(operation, profile=record)
+
+    assert shared == per_date
+    assert [target.not_applicable_reason for target in shared] == [target.not_applicable_reason for target in per_date]
+    assert any(target.not_applicable_reason is not None for target in shared)
+    assert any(target.not_applicable_reason is None and target.modelo == "111" for target in shared)
