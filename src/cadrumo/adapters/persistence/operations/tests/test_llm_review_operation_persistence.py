@@ -26,6 +26,7 @@ from cadrumo.adapters.outbound.llm.tests.subprocess_classifier_support import Su
 from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
 from cadrumo.adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
 from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
+from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -235,6 +236,10 @@ def _case(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> Gene
         baseline = _movement("encrypted-reviewed-row", "121.00", row=1)
         other = _movement("encrypted-other-row", "64.00", row=2)
         repository.save(TransactionCatalogue.from_transactions((baseline, other)))
+        # Opening a profile brings its store to the keyed layout the ledger view reads.
+        profile.repository.adopt_row_layout()
+        BucketEventHistoryRepository(objects=profile.repository).adopt_stored_layout()
+        repository.adopt_stored_layout()
         acquisitions: list[PromptSpec] = []
 
         def classifier(spec: PromptSpec) -> SubprocessLLMClassifier:
