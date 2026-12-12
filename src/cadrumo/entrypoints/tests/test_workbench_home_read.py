@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sys
 from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import FrameType
 from typing import Final
 from uuid import UUID
 
@@ -30,6 +32,7 @@ from ...adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRe
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
+from ...application.modelo.profile_export_binding import resolve_export_identity
 from ...application.operations.composition import OperationComposedServices
 from ...application.operations.frontend_requests import (
     OperationObservationRequestV1,
@@ -385,3 +388,24 @@ def test_home_reads_the_stored_payer_fact_answers_and_shows_what_resolving_the_i
         record for record in caplog.records if record.name == answers_logger and "not current" in record.getMessage()
     ]
     assert _without_capture_instants(stored) == _without_capture_instants(resolved)
+
+
+def test_one_home_read_resolves_the_taxpayer_identity_once(world: _HomeWorld) -> None:
+    """The read door and its ledger ports share one calculation binding, so the profile is read for it once."""
+    resolved = resolve_export_identity.__code__
+    calls = 0
+    previous = sys.getprofile()
+
+    def observe(frame: FrameType, event: str, arg: object) -> None:
+        nonlocal calls
+        del arg
+        if event == "call" and frame.f_code is resolved:
+            calls += 1
+
+    sys.setprofile(observe)
+    try:
+        _direct_home(world)
+    finally:
+        sys.setprofile(previous)
+
+    assert calls == 1, calls

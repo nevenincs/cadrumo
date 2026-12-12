@@ -21,6 +21,7 @@ from ..domain.usage_ratios.model import UsageRatioProfile
 if TYPE_CHECKING:
     from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
     from ..application.ledger.evidence import PurchaseInvoiceEvidence
+    from .calculation_revision_composition import CalculationRevisionPersistenceBinding
 
 
 class _ActionEvidenceRecords:
@@ -61,8 +62,13 @@ def compose_ledger_action_ports(
     bucket_id: str,
     operation: PinnedAuthorityOperation,
     objects: SecureObjectRepository | None = None,
+    calculation_persistence: CalculationRevisionPersistenceBinding | None = None,
 ) -> LedgerActionPorts:
     """Build the complete explicit persistence bundle for ``bucket_id``.
+
+    ``calculation_persistence`` is the binding the caller already resolved for
+    this profile, store and operation; without it the profile record is read
+    again for the taxpayer identity.
 
     Parameter types: ``objects``
     (:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`).
@@ -81,11 +87,18 @@ def compose_ledger_action_ports(
 
     settings = load_settings()
     objects = objects if objects is not None else secure_object_repository_for_bucket(bucket_id, settings)
-    calculation_persistence = bind_calculation_revision_persistence_from_profile(
-        bucket_id=bucket_id,
-        objects=objects,
-        operation=operation,
-    )
+    if calculation_persistence is None:
+        calculation_persistence = bind_calculation_revision_persistence_from_profile(
+            bucket_id=bucket_id,
+            objects=objects,
+            operation=operation,
+        )
+    elif (
+        calculation_persistence.bucket_id != bucket_id
+        or calculation_persistence.objects is not objects
+        or calculation_persistence.operation is not operation
+    ):
+        raise ValueError("calculation persistence is bound to another profile, store or operation")
 
     def load_pinned_usage_ratios(
         *,

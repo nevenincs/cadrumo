@@ -161,7 +161,9 @@ def _secure_read_door(
     )
 
     def read_door() -> SecureProfileWorkbenchGenerationReadDoorV1:
-        ledger_action_ports = compose_ledger_action_ports(bucket_id=profile_id, operation=operation, objects=objects)
+        ledger_action_ports = compose_ledger_action_ports(
+            bucket_id=profile_id, operation=operation, objects=objects, calculation_persistence=calculation_binding
+        )
         return SecureProfileWorkbenchGenerationReadDoorV1(
             profile_id=profile_id,
             operation=operation,
