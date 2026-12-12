@@ -26,6 +26,7 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
     "cadrumo.adapters.persistence.storage.sql.secure_object_records": ("SecureObjectRecord", "SecureObjectRawRow"),
     "cadrumo.application.aggregation.source_mesh": ("CalculationSourceContext", "CalculationSourceResolution"),
     "cadrumo.application.filing.producer_snapshot": ("TaxpayerIdentityFacts", "PresenterIdentity"),
+    "cadrumo.application.modelo.declarations_workspace_contracts": ("DeclarationsWorkspaceProjectionV1",),
     "cadrumo.application.modelo.verification_projection": ("ModeloArgumentSnapshot",),
     "cadrumo.application.operations.error_detail": ("OperationErrorDetailV1",),
     "cadrumo.application.operations.frontend_projection": (
@@ -132,8 +133,10 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
     ),
     "cadrumo.domain.calculations.registry.facts.resolution": ("EventFactQuery", "ScalarFactQuery"),
     "cadrumo.domain.calculations.registry.profile_grounding": ("ProfileKeyGrounding",),
+    "cadrumo.domain.calculations.registry.schema": ("ModeloRevision",),
     "cadrumo.domain.calculations.registry.schema_deadlines": ("DeadlineWindowDefinition",),
-    "cadrumo.domain.calculations.registry.schema_references": ("TemporalSupportEnvelope",),
+    "cadrumo.domain.calculations.registry.schema_references": ("TemporalSupportEnvelope", "SourceReference"),
+    "cadrumo.domain.calculations.registry.schema_revision_members": ("ApplicabilityRuleDefinition",),
     "cadrumo.domain.calculations.registry.snapshot_globals": (
         "SupportedFilingYearsCatalogue",
         "SnapshotGlobalCatalogues",
@@ -156,9 +159,11 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
         "Schedule",
     ),
     "cadrumo.domain.invoices.catalogue": ("InvoiceCatalogue",),
+    "cadrumo.domain.modelos.calculation_revision": ("CalculationRevisionCatalogue",),
     "cadrumo.domain.modelos.filing_record": ("ModeloRecordCatalogue",),
     "cadrumo.domain.modelos.work_unit": ("WorkUnitCatalogue",),
     "cadrumo.domain.transactions.models": ("TransactionCatalogue",),
+    "cadrumo.domain.usage_ratios.model": ("UsageRatioProfile",),
     "cadrumo.domain.user_profile.setup_answers": ("SetupAnswers",),
     "cadrumo.domain.user_profile.values": ("UserProfileRecord",),
 }

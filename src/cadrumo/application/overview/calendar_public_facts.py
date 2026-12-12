@@ -6,8 +6,10 @@ first applicability judgement proves that the published rules and profile
 grounding were derived by this process's code: public facts and checks, shared
 per generation by their own loaders. A worker that
 is idle before sign-in prepares them through those same loaders, so the
-person's first calendar reads them instead of deriving them. Nothing here
-reads a profile.
+person's first calendar reads them instead of deriving them. The first Home
+read also selects, for every supported year, the revision each ledger-answered
+payer fact is counted under, and reads the profile category catalogue; those
+are prepared the same way. Nothing here reads a profile.
 """
 
 from __future__ import annotations
@@ -15,9 +17,11 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Final
 
+from ...domain.calculations.registry.applicability_payer_facts import resolve_payer_fact_catalogue
 from ...domain.calculations.registry.applicability_rule_publication import published_applicability_fragment
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.profile_grounding import build_profile_grounding_index
+from ...domain.categories.registry import CATEGORY_PROFILE_FACT_ID
 from ...domain.deadlines.engine import indexed_deadline_window_year
 from ...domain.deadlines.errors import DeadlineValidationError, NoDeadlineWindowsError
 from ...domain.deadlines.festivos import load_holiday_calendar
@@ -56,6 +60,21 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
                 load_holiday_calendar(year, operation=operation)
             except DeadlineValidationError:
                 continue
+        operation.governed_fact(CATEGORY_PROFILE_FACT_ID)
+        _prepare_payer_fact_source_revisions(operation)
+
+
+def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) -> None:
+    """Select each supported year's revision of every modelo a ledger-answered payer fact is counted under."""
+    for year in operation.supported_filing_years().years:
+        for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31)):
+            source = fact.ledger_source
+            if source is None:
+                continue
+            support = operation.modelo_directory(source.modelo).supported_filing_years
+            if support is not None and not support.admits_filing_year(year):
+                continue
+            operation.revision_for_context(source.modelo, filing_year=year, period=source.period)
 
 
 __all__ = ["prepare_calendar_public_facts"]

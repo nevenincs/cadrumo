@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
 from ....core.time.clock import today_madrid
 from ....domain.calculations.registry import profile_grounding
+from ....domain.calculations.registry.applicability_payer_facts import resolve_payer_fact_catalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority_artifact import AuthorityComponentQuery, AuthorityGenerationPin
+from ....domain.calculations.registry.authority_cache import RetainedAuthorityValue
+from ....domain.calculations.registry.authority_store import SQLiteAuthorityReader
+from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ....domain.categories.registry import CATEGORY_PROFILE_FACT_ID
 from ....domain.deadlines import engine, festivos
 from ..calendar import build_overview_calendar
 from ..calendar_models import OverviewCalendarRange
@@ -57,3 +63,34 @@ def test_a_calendar_after_preparation_equals_one_derived_from_nothing(operation:
     prepared = build_overview_calendar(taxpayer, calendar_range, operation=operation, today=today)
 
     assert prepared.model_dump(exclude={"generated_at"}) == derived.model_dump(exclude={"generated_at"})
+
+
+@pytest.mark.usefixtures("_cold_loaders")
+def test_preparing_decodes_the_payer_fact_source_revisions_and_category_catalogue_home_reads(
+    operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prepare_calendar_public_facts(operation, today=today_madrid())
+    decoded: list[AuthorityComponentQuery] = []
+    load_uncached = SQLiteAuthorityReader._load_uncached
+
+    def counted(
+        self: SQLiteAuthorityReader, query: AuthorityComponentQuery, *, pin: AuthorityGenerationPin
+    ) -> RetainedAuthorityValue[object]:
+        decoded.append(query)
+        return load_uncached(self, query, pin=pin)
+
+    monkeypatch.setattr(SQLiteAuthorityReader, "_load_uncached", counted)
+    selected = 0
+    with validating_governed_facts(operation):
+        operation.governed_fact(CATEGORY_PROFILE_FACT_ID)
+        for year in operation.supported_filing_years().years:
+            for fact in resolve_payer_fact_catalogue(effective_date=date(year, 12, 31)):
+                source = fact.ledger_source
+                support = None if source is None else operation.modelo_directory(source.modelo).supported_filing_years
+                if source is None or (support is not None and not support.admits_filing_year(year)):
+                    continue
+                operation.revision_for_context(source.modelo, filing_year=year, period=source.period)
+                selected += 1
+
+    assert selected
+    assert decoded == []
