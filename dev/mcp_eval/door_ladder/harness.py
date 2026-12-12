@@ -28,6 +28,7 @@ from typing import Any, Final
 from uuid import UUID
 
 import cadrumo
+from cadrumo_client.contracts.service_access import DoorBind
 from cadrumo_client.transport.door_admission import register_door
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_mcp.mcp.runtime_admission import (
@@ -379,10 +380,10 @@ class DesktopStandIn:
         """Return the port the stand-in's switch chooses."""
         return self._port
 
-    def set_switch(self, *, on: bool) -> None:
-        """Turn the switch on or off, loopback only on the stand-in's port, as the first profile's desktop person."""
+    def set_switch(self, *, on: bool, bind: DoorBind = DoorBind.THIS_COMPUTER_ONLY) -> None:
+        """Turn the switch on or off with ``bind`` on the stand-in's port, as the first profile's desktop person."""
         first, _ = self.profile_names
-        switched = self.person(first).set_switch(on=on, port=self._port)
+        switched = self.person(first).set_switch(on=on, port=self._port, bind=bind)
         if switched.on is not on:
             raise AcceptanceError("the switch act did not leave the switch as asked")
 

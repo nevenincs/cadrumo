@@ -8,6 +8,7 @@ of the profile in its detail.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import socket
 import time
@@ -21,18 +22,28 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import anyio
+import psutil
 from mcp.types.version import LATEST_MODERN_VERSION
 
+from cadrumo.application.user_profile.agent_client_configurations import door_url
 from cadrumo.application.user_profile.api_key_administration import (
     API_KEY_ADD_DEFINITION_ID,
     API_KEY_LIST_DEFINITION_ID,
 )
 from cadrumo.application.user_profile.door_switch_administration import DOOR_SWITCH_READ_DEFINITION_ID
+from cadrumo_client.contracts.service_access import DoorBind
 
 from .catalogue import Rung
 from .door_client import LEGACY_ERA, TOOLS_LIST, PlainAnswer, ProtocolEra, bearer, door_session, plain_post
 from .door_reads import execute, patch_and_read_back, questions, refusal_set, unlike_refusal
-from .evaluation import CheckOutcome, DriverMissingError, LadderCheckError, PartMissingError, RungCheck
+from .evaluation import (
+    CheckOutcome,
+    DriverMissingError,
+    LadderCheckError,
+    PartMissingError,
+    RunConditionError,
+    RungCheck,
+)
 from .harness import DesktopStandIn, DoorReading, StartedDoor, development_runtime
 from .parts import DOOR_HTTP, DOOR_PIPE, DOOR_REGISTRATION, KEY_ADD, KEY_SECRET_REPLY, SWITCH, Part, missing_parts
 from .product_facts import ProductFacts
@@ -52,6 +63,9 @@ STATUS_WITHHELD: Final = frozenset({"key", "key_id", "port", "bind", "switch"})
 
 STREAM_SECONDS: Final = 60.0
 """How long a call on a session whose door closed or whose key went may take to fail."""
+
+NO_NON_LOOPBACK_ADDRESS: Final = "host.non-loopback-address"
+"""The run condition of a host with no interface up that holds an address beyond loopback."""
 
 SURFACE_WORDS: Final = re.compile(r"(?i)\b(?:api[ _-]?keys?|switch|bind|port|console|terminal)\b")
 """Words no tool name, description or schema may carry."""
@@ -95,8 +109,8 @@ class StandIn(Protocol):
         """Register the spawned door with the runtime."""
         ...
 
-    def set_switch(self, *, on: bool) -> None:
-        """Turn the switch on or off."""
+    def set_switch(self, *, on: bool, bind: DoorBind = DoorBind.THIS_COMPUTER_ONLY) -> None:
+        """Turn the switch on or off with ``bind``."""
         ...
 
     @property
@@ -631,6 +645,64 @@ def _key_removed(run: DoorRun) -> RungCheck:
     return check
 
 
+def non_loopback_addresses() -> tuple[ipaddress.IPv4Address | ipaddress.IPv6Address, ...]:
+    """Return this host's own addresses beyond loopback on interfaces that are up, IPv4 first.
+
+    A link-local address needs its interface named to be reached, so it is left out, as a client
+    configuration naming the door could not use it either.
+    """
+    up = {name for name, stats in psutil.net_if_stats().items() if stats.isup}
+    found: set[ipaddress.IPv4Address | ipaddress.IPv6Address] = set()
+    for name, entries in psutil.net_if_addrs().items():
+        if name not in up:
+            continue
+        for entry in entries:
+            if entry.family not in {socket.AF_INET, socket.AF_INET6}:
+                continue
+            address = ipaddress.ip_address(entry.address.split("%", 1)[0])
+            if not (address.is_loopback or address.is_link_local or address.is_unspecified or address.is_multicast):
+                found.add(address)
+    return tuple(sorted(found, key=lambda address: (address.version, address.packed)))
+
+
+def _non_loopback(run: DoorRun) -> RungCheck:
+    def bound(door: _Door, bind: DoorBind) -> None:
+        door.stand_in.set_switch(on=True, bind=bind)
+        door.switched_on = True
+
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        addresses = non_loopback_addresses()
+        if not addresses:
+            raise RunConditionError(NO_NON_LOOPBACK_ADDRESS)
+        port = urlsplit(door.started.url).port
+        if port is None:
+            raise LadderCheckError("the door's URL names no port")
+        url = door_url(str(addresses[0]), port)
+        bound(door, DoorBind.ALL_INTERFACES)
+        sub_checks: dict[str, tuple[RungState, str]] = {}
+        try:
+            if not _until_accepts(url, True):
+                raise LadderCheckError("the door bound on all interfaces does not accept on this host's own address")
+            if "key-admitted" in reachable:
+                run.registered()
+                key = _key(run.keyed(), "a")
+                sub_checks["key-admitted"] = (
+                    (RungState.PASSED, "")
+                    if anyio.run(_serves, url, key)
+                    else (RungState.FAIL, "a key was not served on this host's own address")
+                )
+        finally:
+            bound(door, DoorBind.THIS_COMPUTER_ONLY)
+        if not _until_accepts(url, False):
+            raise LadderCheckError("the door bound to this computer only still accepts on this host's own address")
+        if not _until_accepts(door.started.url, True):
+            raise LadderCheckError("the door bound to this computer only does not accept on loopback")
+        return CheckOutcome(RungState.PASSED, sub_checks=sub_checks)
+
+    return check
+
+
 def _undriven(run: DoorRun, capability: str) -> RungCheck:
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
         run.provision(rung)
@@ -644,7 +716,6 @@ def door_checks(run: DoorRun) -> Mapping[str, RungCheck]:
     undriven: dict[str, str] = {
         "retire.key-expired": "a key with a one-minute expiry",
         "activity.recorded": "the activity projection read",
-        "reach.non-loopback": "the bind on all interfaces",
     }
     checks: dict[str, Callable[[Rung, frozenset[str]], CheckOutcome]] = {
         slug: _undriven(run, capability) for slug, capability in undriven.items()
@@ -666,4 +737,5 @@ def door_checks(run: DoorRun) -> Mapping[str, RungCheck]:
     checks["person-acts.refused"] = _person_acts(run)
     checks["retire.switch-off"] = _switch_off(run)
     checks["retire.key-removed"] = _key_removed(run)
+    checks["reach.non-loopback"] = _non_loopback(run)
     return checks

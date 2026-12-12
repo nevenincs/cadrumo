@@ -13,10 +13,12 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo_client.contracts.service_access import DoorBind
+from dev.mcp_eval.door_ladder import probe
 from dev.mcp_eval.door_ladder.catalogue import Rung, rung
 from dev.mcp_eval.door_ladder.evaluation import CheckOutcome, PartMissingError, evaluate_rung
 from dev.mcp_eval.door_ladder.harness import DoorReading, StartedDoor
-from dev.mcp_eval.door_ladder.probe import DoorRun, StandIn, door_checks
+from dev.mcp_eval.door_ladder.probe import NO_NON_LOOPBACK_ADDRESS, DoorRun, StandIn, door_checks
 from dev.mcp_eval.door_ladder.product_facts import ProductFacts
 from dev.mcp_eval.door_ladder.verdicts import RungState
 
@@ -56,7 +58,7 @@ class RecordingStandIn:
     def register_door(self, door: StartedDoor) -> None:
         self.acts.append("register")
 
-    def set_switch(self, *, on: bool) -> None:
+    def set_switch(self, *, on: bool, bind: DoorBind = DoorBind.THIS_COMPUTER_ONLY) -> None:
         self.acts.append(f"switch-{'on' if on else 'off'}")
 
     @property
@@ -121,3 +123,18 @@ def test_a_setup_act_the_product_lacks_is_a_missing_part_never_a_fail(tmp_path: 
         run.switched()
     assert switch.value.part == "runtime.switch"
     assert stand_in.acts == ["spawn"]
+
+
+def test_a_host_with_no_address_beyond_loopback_leaves_the_non_loopback_rung_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(probe, "non_loopback_addresses", tuple)
+    run, stand_in = _door_run(tmp_path, DOOR_AND_SWITCH)
+
+    verdict = evaluate_rung(
+        rung("reach.non-loopback"), DOOR_AND_SWITCH, frozenset(), door_checks(run)["reach.non-loopback"]
+    )
+
+    assert verdict.state is RungState.NOT_RUN
+    assert verdict.missing == (NO_NON_LOOPBACK_ADDRESS,)
+    assert stand_in.acts == ["spawn", "switch-on"]
