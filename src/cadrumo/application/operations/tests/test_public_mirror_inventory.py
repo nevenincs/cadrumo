@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Mapping
 from dataclasses import dataclass, is_dataclass
+from importlib import import_module
 from pathlib import Path
 from types import UnionType
 from typing import Union, get_args, get_origin
@@ -28,8 +29,10 @@ from cadrumo.application.modelo.workbench_projection import (
 )
 from cadrumo.application.operations.dataclass_fields import dataclass_type_hints
 from cadrumo.application.operations.public_mirror import PublicScalarValueV1, bare_annotation
+from cadrumo.application.workbench_generation_home_operation import HOME_CANONICAL_RESULT
 from cadrumo.application.workbench_generation_public_contracts import (
     PublicDeclarationSummary,
+    PublicHomeGenerationStateV1,
     PublicSearchGenerationStateV1,
     PublicWorkbenchGenerationV1,
 )
@@ -44,6 +47,7 @@ _ENROLLED: tuple[tuple[object, object], ...] = (
     (ModeloWorkFormLoadV1, PublicModeloWorkFormLoadV1),
     (ModeloFormExportOffer, PublicModeloFormExportOffer),
     (SpanishTaxIdFormat, PublicSpanishTaxIdFormat),
+    (HOME_CANONICAL_RESULT, PublicHomeGenerationStateV1),
 )
 _REVIEWED_OMISSIONS: Mapping[type, frozenset[str]] = {PublicSearchGenerationStateV1: frozenset({"projection"})}
 
@@ -149,14 +153,16 @@ def test_the_walk_reaches_the_nested_pairs_it_guards() -> None:
 
 
 def test_every_production_projection_root_is_enrolled() -> None:
-    enrolled = {(getattr(c, "__name__", ""), getattr(p, "__name__", "")) for c, p in _ENROLLED}
-    called: set[tuple[str, str]] = set()
-    for path in _APPLICATION_ROOT.parent.rglob("*.py"):
+    enrolled = {(id(canonical), id(public)) for canonical, public in _ENROLLED}
+    called: set[tuple[int, int]] = set()
+    package_root = _APPLICATION_ROOT.parent
+    for path in package_root.rglob("*.py"):
         if "tests" in path.parts or path.name == "public_mirror.py":
             continue
         source = path.read_text(encoding="utf-8")
         if "project_public_mirror(" not in source:
             continue
+        module = import_module(".".join((package_root.name, *path.relative_to(package_root).with_suffix("").parts)))
         for node in ast.walk(ast.parse(source)):
             if (
                 isinstance(node, ast.Call)
@@ -164,8 +170,9 @@ def test_every_production_projection_root_is_enrolled() -> None:
                 and node.func.id == "project_public_mirror"
             ):
                 canonical, public = node.args[1], node.args[2]
+                # Each root names module-level types, so the enrolment compares the types themselves.
                 assert isinstance(canonical, ast.Name) and isinstance(public, ast.Name)
-                called.add((canonical.id, public.id))
+                called.add((id(getattr(module, canonical.id)), id(getattr(module, public.id))))
     assert called == enrolled
 
 

@@ -61,6 +61,9 @@ from .workbench_generation_public_contracts import PublicHomeGenerationStateV1
 
 _PHASE = WORKBENCH_HOME_OPERATION_DEFINITION_ID + ".execute"
 
+#: The canonical Home state the generation's ``home`` projects from, as its public mirror's source.
+HOME_CANONICAL_RESULT = WorkbenchGenerationProjectionResultV1[HomeProjectionV1]
+
 type HomeGenerationState = WorkbenchGenerationProjectionResultV1[HomeProjectionV1]
 """Home's state as the generation carries it: availability, observed time, refusal and projection."""
 
@@ -106,13 +109,12 @@ type WorkbenchHomeReader = Callable[[OperationIdentity, WorkbenchHomeOperationRe
 
 def project_workbench_home(profile_id: UUID, home: HomeGenerationState) -> WorkbenchHomeOperationProjection:
     """Project one Home state publicly, as the generation projects its ``home``, and prove it restores unchanged."""
-    canonical = WorkbenchGenerationProjectionResultV1[HomeProjectionV1]
     served: Mapping[type[BaseModel], Callable[[BaseModel], BaseModel]] = {PreconditionVerdict: served_workbench_verdict}
-    public = project_public_mirror(home, canonical, PublicHomeGenerationStateV1, served=served)
+    public = project_public_mirror(home, HOME_CANONICAL_RESULT, PublicHomeGenerationStateV1, served=served)
     if not isinstance(public, PublicHomeGenerationStateV1):
         raise TypeError("Home public projection failed")
-    restored = restore_public_mirror(public, canonical, PublicHomeGenerationStateV1)
-    if project_public_mirror(restored, canonical, PublicHomeGenerationStateV1, served=served) != public:
+    restored = restore_public_mirror(public, HOME_CANONICAL_RESULT, PublicHomeGenerationStateV1)
+    if project_public_mirror(restored, HOME_CANONICAL_RESULT, PublicHomeGenerationStateV1, served=served) != public:
         raise ValueError("Home public projection changed canonical meaning")
     return WorkbenchHomeOperationProjection(profile_id=profile_id, home=public)
 
@@ -243,6 +245,7 @@ def resolve_workbench_home_access(
 
 
 __all__ = [
+    "HOME_CANONICAL_RESULT",
     "HomeGenerationState",
     "WorkbenchHomeExecutor",
     "WorkbenchHomeOperationProjection",
