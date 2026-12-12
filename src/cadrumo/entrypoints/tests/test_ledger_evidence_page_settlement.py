@@ -276,7 +276,7 @@ def test_a_record_whose_digest_its_stored_bytes_do_not_match_is_refused(
     assert isinstance(evidence, RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol)
     evidence.commit_if_revision(
         bucket_id=str(_PROFILE),
-        inserted=(record.model_copy(update={"source_sha256": "0" * 64}),),
+        replaced=(record.model_copy(update={"source_sha256": "0" * 64}),),
         expected_revision_id=evidence.mutation_revision(bucket_id=str(_PROFILE)),
         extra_writes=(),
     )
