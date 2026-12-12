@@ -68,7 +68,6 @@ from cadrumo_client.contracts.projection_pages import (
     project_encoded_page,
 )
 
-from ..application.door_switch import DoorSwitchStore
 from .operation_input_admission import submit_financial_input, submit_payload
 from .operation_progress_reporter import OperationProgressReporter
 from .operation_projection_documents import PagedDelivery, projection_document, projection_target
@@ -252,6 +251,8 @@ class ProfileWorkerOperationHost:
     def _compose(self) -> OperationComposedServices:
         from cadrumo.application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
         from cadrumo.entrypoints.operation_composition import compose_operation_dependencies
+
+        from ..application.door_switch import DoorSwitchStore
 
         # A form refresh after an export defers to the requests this worker serves, as the grounding warm-up does.
         capture_memory = WorkbenchCaptureMemoryOwner(deferred=grounding_deferred)

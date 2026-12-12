@@ -18,7 +18,6 @@ from .....core.paths import effective_storage_root
 from .....core.profile_publication import ProfilePublicationKindValue
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_location
-from .archive_snapshot_scratch import archive_snapshot_directory
 from .capsule_data import (
     read_password_envelope,
     read_password_envelope_fd,
@@ -1174,6 +1173,9 @@ def open_committed_profile_archive_database(
     root: Path | None = None,
 ) -> Generator[tuple[ProfileCustodyPasswordMaterial, BinaryIO, int]]:
     """Snapshot the canonical database under the same capsule anchor as its password material."""
+    # Only an archive export snapshots; a worker reaching readiness loads this module without that path.
+    from .archive_snapshot_scratch import archive_snapshot_directory
+
     # The snapshot is plaintext profile data, so it stays under the storage root, never in process temp.
     with archive_snapshot_directory(effective_storage_root(root)) as directory:
         target = directory / "snapshot.sqlite"
