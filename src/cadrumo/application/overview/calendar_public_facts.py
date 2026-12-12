@@ -1,8 +1,10 @@
 """Load the public registry facts a calendar of the coming months reads, before anyone asks for one.
 
 A calendar's first read in a process projects each covered year's deadline
-windows and loads its holiday calendars from the pinned authority: public
-facts, shared per generation pin and year by their own loaders. A worker that
+windows and loads its holiday calendars from the pinned authority, and its
+first applicability judgement proves that the published rules and profile
+grounding were derived by this process's code: public facts and checks, shared
+per generation by their own loaders. A worker that
 is idle before sign-in prepares them through those same loaders, so the
 person's first calendar reads them instead of deriving them. Nothing here
 reads a profile.
@@ -13,7 +15,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Final
 
+from ...domain.calculations.registry.applicability_rule_publication import published_applicability_fragment
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.profile_grounding import build_profile_grounding_index
 from ...domain.deadlines.engine import indexed_deadline_window_year
 from ...domain.deadlines.errors import DeadlineValidationError, NoDeadlineWindowsError
 from ...domain.deadlines.festivos import load_holiday_calendar
@@ -35,6 +39,9 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
     calendar_range = OverviewCalendarRange(from_date=today, to_date=today + _PREPARED_HORIZON)
     modelo_ids = operation.modelo_ids()
     support = operation.modelo_directory(modelo_ids[0]).supported_filing_years if modelo_ids else None
+    if modelo_ids:
+        published_applicability_fragment(operation, modelo_ids[0])
+    build_profile_grounding_index(operation)
     with validating_governed_facts(operation):
         for year in calendar_range.covered_years():
             if support is not None and not support.admits_filing_year(year):

@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 
 from ....core.time.clock import today_madrid
+from ....domain.calculations.registry import profile_grounding
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.deadlines import engine, festivos
 from ..calendar import build_overview_calendar
@@ -22,6 +23,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 def _cold_loaders(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(engine, "DEADLINE_WINDOW_INDEX", OrderedDict())
     monkeypatch.setattr(festivos, "_holiday_calendar_cache", OrderedDict())
+    monkeypatch.setattr(profile_grounding, "_grounding_index_cache", {})
 
 
 @pytest.mark.usefixtures("_cold_loaders")
@@ -39,6 +41,7 @@ def test_preparing_loads_each_covered_year_s_windows_and_holidays_for_the_pinned
     holidays = {year for pin, year in festivos._holiday_calendar_cache if pin == operation.pin()}
     assert set(supported) <= windows
     assert holidays
+    assert profile_grounding._grounding_index_cache, "the profile grounding index was left for the first read"
 
 
 @pytest.mark.usefixtures("_cold_loaders")
