@@ -286,7 +286,6 @@ class StorageCategory(StrEnum):
     RUNTIME_FIXED_CLOCK_MARKER = "runtime-fixed-clock-marker"
     # The door's switch: on or off, bind and port, one per root, holding no private data.
     RUNTIME_DOOR_SWITCH = "runtime-door-switch"
-    RUNTIME_DOOR_SWITCH_LOCK = "runtime-door-switch-lock"
 
     # ── Fixed layout: per-bucket ────────────────────────────────────────────
     BUCKET_DATABASE = "bucket.db"
