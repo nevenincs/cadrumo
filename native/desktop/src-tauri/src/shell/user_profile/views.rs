@@ -458,32 +458,29 @@ impl ProfileHost {
         notifications_summary(latest, shown)
     }
     /// The latest notifications capture and, where there is one, its shown
-    /// rows, for exactly `profile` or the signed-in one. It reads under the
-    /// serial lock within the read limit, and refuses an answer read while
-    /// the window's account changed underneath.
+    /// rows, for exactly `profile` or the signed-in one. Each read is
+    /// submitted under the serial lock within the read limit, and an answer
+    /// read while the window's account changed underneath is refused.
     pub(crate) async fn notifications_read(
         &self,
         profile: Option<&str>,
     ) -> Result<(Value, Option<Value>)> {
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(profile).await?;
             let profile = Self::profile_of(&person).await?;
             let latest = self
-                .run(
+                .read_run(
                     &person,
                     "live.notifications.latest",
                     json!({"profile_id":profile}),
-                    false,
                 )
                 .await?;
             let shown = match latest["snapshot_id"].as_str() {
                 Some(snapshot_id) => Some(
-                    self.run(
+                    self.read_run(
                         &person,
                         "live.notifications.show",
                         json!({"profile_id":profile, "snapshot_id":snapshot_id}),
-                        false,
                     )
                     .await?,
                 ),
@@ -500,12 +497,11 @@ impl ProfileHost {
     /// names another profile than the one held; so is a result that does.
     pub(super) async fn record_groups(&self, request: Value) -> Result<Value> {
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
             let profile = Self::profile_of(&person).await?;
             admit_record_groups_request(&request, &profile)?;
             let result = self
-                .run(&person, RECORD_GROUPS_DEFINITION, request, false)
+                .read_run(&person, RECORD_GROUPS_DEFINITION, request)
                 .await?;
             self.still_held(&person, &profile).await?;
             admit_record_groups_result(result, &profile)
@@ -521,16 +517,10 @@ impl ProfileHost {
             return Err(protocol());
         }
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
             let profile = Self::profile_of(&person).await?;
             let projection = self
-                .run(
-                    &person,
-                    HOME_DEFINITION,
-                    home_request(&profile, &language),
-                    false,
-                )
+                .read_run(&person, HOME_DEFINITION, home_request(&profile, &language))
                 .await?;
             self.still_held(&person, &profile).await?;
             home_state(projection, &profile)
@@ -555,15 +545,13 @@ impl ProfileHost {
         let query = admit_reference_query(&query)?;
         let limit = admit_reference_limit(limit)?;
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
             let profile = Self::profile_of(&person).await?;
             let answer = self
-                .run(
+                .read_run(
                     &person,
                     REFERENCE_DEFINITION,
                     reference_request(&profile, query, &language, limit),
-                    false,
                 )
                 .await?;
             self.still_held(&person, &profile).await?;
@@ -591,15 +579,13 @@ impl ProfileHost {
         let after = admit_operations_cursor(after)?;
         let filter = admit_operations_filter(filter)?;
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
             let profile = Self::profile_of(&person).await?;
             let page = self
-                .run(
+                .read_run(
                     &person,
                     OPERATIONS_DEFINITION,
                     operations_request(&profile, &language, limit, after.as_ref(), filter.as_ref()),
-                    false,
                 )
                 .await?;
             self.still_held(&person, &profile).await?;
@@ -619,15 +605,13 @@ impl ProfileHost {
         }
         admit_range(&from, &to)?;
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
             let profile = Self::profile_of(&person).await?;
             let projection = self
-                .run(
+                .read_run(
                     &person,
                     "overview.calendar",
                     calendar_request(&profile, &language, &from, &to),
-                    false,
                 )
                 .await?;
             self.still_held(&person, &profile).await?;

@@ -125,13 +125,17 @@ fn not_submitted(failure: Failure) -> Result<Settled> {
 
 /// Submits `payload` for the admitted `definition` and follows it to its
 /// terminal receipt. `secret`, for a definition that takes one, is moved into
-/// the runtime's secret frame and overwritten once sent.
+/// the runtime's secret frame and overwritten once sent. `serial`, the lock
+/// the submission is made under, is held to the end for a mutation and given
+/// up once a read is taken, so a read makes no other view wait; a read not
+/// settled in time is abandoned.
 async fn settle(
     events: &mut tokio::sync::broadcast::Receiver<PersonEvent>,
     person: &HeldPerson,
     definition: &str,
     payload: Value,
     secret: Option<&mut Zeroizing<String>>,
+    serial: Option<tokio::sync::MutexGuard<'_, ()>>,
 ) -> Result<Settled> {
     let (id, kind) = admitted(definition).ok_or_else(protocol)?;
     if secret.is_some() != (kind == Kind::SecretChange) {
@@ -145,6 +149,7 @@ async fn settle(
         }
         None => relay::submit(person, id, &subject, payload, mutation).await,
     };
+    let _serial = serial.filter(|_| mutation);
     let operation = match submitted {
         Ok(operation) => operation,
         Err(failure) => return not_submitted(failure),
@@ -160,8 +165,13 @@ async fn settle(
         relay::follow(events, &relayed, |_| false),
     )
     .await;
-    let Ok(Ok(p)) = followed else {
-        return lost(mutation);
+    let p = match followed {
+        Ok(Ok(p)) => p,
+        Err(_) if !mutation => {
+            relay::abandon(&relayed).await;
+            return lost(mutation);
+        }
+        _ => return lost(mutation),
     };
     if p["terminal_condition"] == "succeeded" {
         return match relay::result(&relayed).await {
@@ -207,9 +217,17 @@ async fn run(
     payload: Value,
     secret: Option<&mut Zeroizing<String>>,
 ) -> Result<Settled> {
-    let (_serial, person) = admit(host, profile).await?;
+    let (serial, person) = admit(host, profile).await?;
     let mut events = host.sign_in().person_events();
-    settle(&mut events, &person, definition, payload, secret).await
+    settle(
+        &mut events,
+        &person,
+        definition,
+        payload,
+        secret,
+        Some(serial),
+    )
+    .await
 }
 
 fn supported(language: &str) -> Result<()> {
@@ -808,7 +826,7 @@ async fn profile_aeat_access_certificate_register(
     profile: String,
     registration: Registration,
 ) -> Result<Outcome<SourceMutation>> {
-    let (_serial, person) = admit(&host, &profile).await?;
+    let (serial, person) = admit(&host, &profile).await?;
     let path = host
         .picked(&person, &registration.certificate, Purpose::Certificate)
         .await?;
@@ -822,6 +840,7 @@ async fn profile_aeat_access_certificate_register(
         admitted::SOURCE_REGISTER,
         payload,
         None,
+        Some(serial),
     )
     .await?;
     outcome(settled, true, |p| {

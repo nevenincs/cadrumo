@@ -153,11 +153,10 @@ async fn run(
     }
     tokio::time::timeout(READ_LIMIT, async {
         let person = held(host, profile).await?;
-        let projection = {
-            let _serial = host.serial().await;
-            host.run(&person, definition, payload, false).await
-        }
-        .map_err(|failure| failed(failure.code))?;
+        let projection = host
+            .read_run(&person, definition, payload)
+            .await
+            .map_err(|failure| failed(failure.code))?;
         if !answered(&projection) {
             return Err(protocol());
         }

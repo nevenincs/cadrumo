@@ -417,6 +417,21 @@ mod relayed {
     use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
     use super::*;
 
+    /// Submits as the host does and follows the operation to where it settles.
+    async fn submit_on(
+        operations: &Operations,
+        person: &HeldPerson,
+        identity: Value,
+        events: &mut tokio::sync::broadcast::Receiver<crate::agent::person::PersonEvent>,
+        definition: Definition,
+        payload: Wiped,
+        folders: Vec<String>,
+    ) -> Result<Outcome> {
+        let tracked =
+            submitted_on(operations, person, identity, definition, payload, folders).await?;
+        settle::settle(events, &tracked, person).await
+    }
+
     fn subject() -> String {
         relay::subject(PROFILE)
     }

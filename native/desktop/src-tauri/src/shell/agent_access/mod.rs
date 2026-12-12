@@ -99,6 +99,9 @@ async fn secret_result(
 /// Submits `payload` for `definition` and follows it to its terminal
 /// receipt. With `secret`, a succeeded act's result is read with the one
 /// secret reply it left; without it, by the relay's ordinary read.
+/// `serial`, the lock the submission is made under, is held to the end for a
+/// mutation and given up once a read is taken; a read not settled in time is
+/// abandoned.
 async fn settle(
     events: &mut tokio::sync::broadcast::Receiver<PersonEvent>,
     person: &HeldPerson,
@@ -106,9 +109,12 @@ async fn settle(
     payload: Value,
     mutation: bool,
     secret: bool,
+    serial: Option<tokio::sync::MutexGuard<'_, ()>>,
 ) -> Result<Settled> {
     let subject = relay::subject(&relay::profile_of(person).await?);
-    let operation = match relay::submit(person, definition, &subject, payload, mutation).await {
+    let submitted = relay::submit(person, definition, &subject, payload, mutation).await;
+    let _serial = serial.filter(|_| mutation);
+    let operation = match submitted {
         Ok(operation) => operation,
         Err(failure) => return not_submitted(definition, failure),
     };
@@ -132,7 +138,12 @@ async fn settle(
                 &format!("following it failed: {}", failure.code),
             );
         }
-        Err(_) => return lost(definition, mutation, "it did not settle in time"),
+        Err(_) => {
+            if !mutation {
+                relay::abandon(&relayed).await;
+            }
+            return lost(definition, mutation, "it did not settle in time");
+        }
     };
     if p["terminal_condition"] == "succeeded" {
         if secret {
@@ -193,7 +204,7 @@ async fn run(
     if !wire::is_uuid(profile) {
         return Err(invalid());
     }
-    let (_serial, person) = tokio::time::timeout(ADMISSION_LIMIT, async {
+    let (serial, person) = tokio::time::timeout(ADMISSION_LIMIT, async {
         let serial = host.serial().await;
         let person = host.person(Some(profile)).await?;
         Ok::<_, Failure>((serial, person))
@@ -201,7 +212,16 @@ async fn run(
     .await
     .map_err(|_| protocol())??;
     let mut events = host.sign_in().person_events();
-    settle(&mut events, &person, definition, payload, mutation, secret).await
+    settle(
+        &mut events,
+        &person,
+        definition,
+        payload,
+        mutation,
+        secret,
+        Some(serial),
+    )
+    .await
 }
 
 /// The answer to a read: its result, or the reason it has none.

@@ -633,8 +633,15 @@ pub(super) async fn settle(
         Ok(Ok(_)) => reached.unwrap_or(SettleEnd::Failed),
     };
     tracked.timed_settle(end, &trace, outcome_took, started.elapsed());
-    let settled =
-        settled.unwrap_or_else(|_| Err(failure(if mutation { "unknown" } else { "unavailable" })));
+    let settled = match settled {
+        Ok(settled) => settled,
+        Err(_) if mutation => Err(failure("unknown")),
+        Err(_) => {
+            // Nobody waits for the read's answer any more.
+            relay::abandon(&relayed).await;
+            Err(failure("unavailable"))
+        }
+    };
     let settled = settled.map_err(|failure| attributed(failure, tracked));
     tracked.record(&settled);
     settled

@@ -488,13 +488,10 @@ impl ProfileHost {
             return Err(protocol());
         }
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
             let profile = Self::profile_of(&person).await?;
             let request = draft.request(&profile, &language)?;
-            let page = self
-                .run(&person, "user-profile.view", request, false)
-                .await?;
+            let page = self.read_run(&person, "user-profile.view", request).await?;
             let asks = draft.accept(&profile, page)?;
             self.still_held(&person, &profile).await?;
             Ok(asks)
@@ -507,18 +504,12 @@ impl ProfileHost {
             return Err(protocol());
         }
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(None).await?;
             let profile = Self::profile_of(&person).await?;
             let mut family = Family::new(profile.clone());
             loop {
                 let page = self
-                    .run(
-                        &person,
-                        "user-profile.view",
-                        family.request(&language),
-                        false,
-                    )
+                    .read_run(&person, "user-profile.view", family.request(&language))
                     .await?;
                 if family.accept(page)? {
                     break;

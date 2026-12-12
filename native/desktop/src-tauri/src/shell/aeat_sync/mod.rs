@@ -18,6 +18,7 @@ mod rows;
 mod run;
 mod scope;
 
+use super::coalesced::Coalesced;
 use super::picked_files::Purpose;
 use super::relay::{self, Failure, Result, lock, protocol};
 use super::setup::{SetupHost, wire as setup_wire};
@@ -188,6 +189,11 @@ pub(crate) struct SyncHost {
     /// The scopes the window was served to choose from, by the keys the
     /// host minted.
     scope: Mutex<scope::Book>,
+    /// The status read, which the window repeats on every cue, one in flight
+    /// per session at a time.
+    status: Coalesced<Value, std::result::Result<Value, &'static str>>,
+    /// The notifications read, as the status read.
+    notifications: Coalesced<Value, std::result::Result<Option<Value>, &'static str>>,
 }
 impl Default for SyncHost {
     fn default() -> Self {
@@ -198,6 +204,8 @@ impl Default for SyncHost {
             sign_in: Mutex::new(None),
             rows: Mutex::new(rows::Book::default()),
             scope: Mutex::new(scope::Book::default()),
+            status: Coalesced::default(),
+            notifications: Coalesced::default(),
         }
     }
 }
@@ -216,6 +224,8 @@ impl SyncHost {
         }
         lock(&self.rows).clear();
         lock(&self.scope).clear();
+        self.status.clear();
+        self.notifications.clear();
     }
     /// The run of the session `identity` names. A run of another session is
     /// discarded: its person signed out or switched profile.
@@ -641,21 +651,30 @@ impl run::Driver for RelayDriver {
     }
 }
 
+/// The status of the session `person` holds. The window reads it again on
+/// every cue: a read asked for while one runs shares the one read begun after
+/// it.
 async fn read_status(host: &ProfileHost, person: &HeldPerson, profile: &str) -> Result<Value> {
-    host.run(
-        person,
-        "live.sync.status",
-        json!({ "profile_id": profile }),
-        false,
-    )
-    .await
-    .map_err(|failure| {
-        bare(if failure.code == "not_signed_in" {
-            "not_signed_in"
-        } else {
-            "unavailable"
+    let identity = relay::identity(person).await?;
+    host.aeat_sync()
+        .status
+        .read(identity, || async {
+            host.read_run(person, "live.sync.status", json!({ "profile_id": profile }))
+                .await
+                .map_err(|failure| closed_read_code(&failure))
         })
-    })
+        .await
+        .map_err(bare)
+}
+
+/// How a read's failure reads for the window: whether the account changed, or
+/// only that there is no answer.
+fn closed_read_code(failure: &Failure) -> &'static str {
+    if failure.code == "not_signed_in" {
+        "not_signed_in"
+    } else {
+        "unavailable"
+    }
 }
 
 /// One area as the overview shows it.
@@ -847,13 +866,10 @@ pub async fn aeat_sync_prepare(
     if admitted(admitted::READINESS).is_none() {
         return Err(bare("unavailable"));
     }
-    let ready = {
-        let _serial = host.serial().await;
-        censo::readiness(&host, &person, &profile)
-            .await
-            .map_err(|_| bare("unavailable"))?
-            .ready
-    };
+    let ready = censo::readiness_read(&host, &person, &profile)
+        .await
+        .map_err(|_| bare("unavailable"))?
+        .ready;
     let row = setup.browser_row(PREPARE_LIMIT).await;
     Ok(Prepared {
         browser: browser(row.as_ref()),
@@ -1596,16 +1612,18 @@ pub async fn aeat_sync_notifications(
     host: State<'_, Arc<ProfileHost>>,
     profile: String,
 ) -> Result<Vec<NotificationRow>> {
-    let (_, shown) = host
-        .notifications_read(Some(&profile))
+    let identity = relay::identity(&held(&host, &profile).await?).await?;
+    let shown = host
+        .aeat_sync()
+        .notifications
+        .read(identity, || async {
+            host.notifications_read(Some(&profile))
+                .await
+                .map(|(_, shown)| shown)
+                .map_err(|failure| closed_read_code(&failure))
+        })
         .await
-        .map_err(|failure| {
-            bare(if failure.code == "not_signed_in" {
-                "not_signed_in"
-            } else {
-                "unavailable"
-            })
-        })?;
+        .map_err(bare)?;
     match shown {
         Some(shown) => notification_rows(&shown),
         None => Ok(Vec::new()),

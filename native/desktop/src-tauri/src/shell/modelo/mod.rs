@@ -21,7 +21,7 @@ use super::picked_files::{self, Files, Pick, Picks, Purpose};
 use super::relay::{self, Failure, Result, Wiped, protocol};
 use super::settle::{self, Decision, Operations, Outcome, ReviewDocument, Tracked};
 use super::user_profile::ProfileHost;
-use crate::agent::person::{self, HeldPerson, PersonEvent};
+use crate::agent::person::{self, HeldPerson};
 use admitted::{Definition, Subject, admitted};
 use cadrumo_application::diagnostics::Diagnostics;
 use serde::Deserialize;
@@ -31,7 +31,6 @@ use tauri::{
     State,
     ipc::{InvokeBody, Request},
 };
-use tokio::sync::broadcast::Receiver;
 
 /// Bounds a whole read, including admission and queueing, beyond following.
 const READ_LIMIT: Duration = Duration::from_secs(140);
@@ -376,17 +375,18 @@ fn read_answer(
 }
 
 /// Submits an admitted request, already holding the profile's own fields,
-/// and follows it. `events` must be subscribed before this is called. The
-/// request's text is overwritten once it is sent, or when it is refused here.
-async fn submit_on(
+/// and tracks it for its caller to follow, holding the serial lock to the end
+/// only for a mutation. Subscribe the events the follow waits on before this
+/// is called. The request's text is overwritten once it is sent, or when it
+/// is refused here.
+async fn submitted_on(
     operations: &Operations,
     person: &HeldPerson,
     identity: Value,
-    events: &mut Receiver<PersonEvent>,
     definition: Definition,
     subject: String,
     request: Wiped,
-) -> Result<Outcome> {
+) -> Result<Tracked> {
     operations.room(&identity)?;
     let operation = relay::submit_wiping(person, request, definition.mutation()).await?;
     let tracked = operations.timed(Tracked::new(
@@ -397,7 +397,7 @@ async fn submit_on(
         Vec::new(),
     ));
     operations.track(tracked.clone());
-    settle::settle(events, &tracked, person).await
+    Ok(tracked)
 }
 
 /// Builds the plain submission for `payload`: the profile where the request
@@ -482,17 +482,19 @@ impl ModeloHost {
         let (request, subject) =
             plain_submission(definition, &profile, payload, work_unit.as_deref())?;
         let mut events = self.profile.sign_in().person_events();
-        let outcome = submit_on(
+        let tracked = submitted_on(
             &self.operations,
             &person,
             identity,
-            &mut events,
             definition,
             subject,
             request,
         )
         .await?;
-        serial.operation(outcome.operation_id());
+        serial.operation(&tracked.operation);
+        // A read is followed outside the lock, so it makes no other view wait.
+        let _serial = definition.mutation().then_some(serial);
+        let outcome = settle::settle(&mut events, &tracked, &person).await?;
         settle::still_held(&self.profile, &person, outcome, definition.mutation()).await
     }
     /// Submits an edit's amounts as the relay's financial operand.
@@ -505,17 +507,18 @@ impl ModeloHost {
         let (input, work_unit) = financial_body(body, &profile)?;
         let request = financial_submission(definition.id, &work_unit, input)?;
         let mut events = self.profile.sign_in().person_events();
-        let outcome = submit_on(
+        let tracked = submitted_on(
             &self.operations,
             &person,
             identity,
-            &mut events,
             definition,
             work_unit,
             request,
         )
         .await?;
-        serial.operation(outcome.operation_id());
+        serial.operation(&tracked.operation);
+        let _serial = definition.mutation().then_some(serial);
+        let outcome = settle::settle(&mut events, &tracked, &person).await?;
         settle::still_held(&self.profile, &person, outcome, definition.mutation()).await
     }
     /// Runs one of the workspace's named reads to its answer.
@@ -538,6 +541,8 @@ impl ModeloHost {
             let operation = relay::submit_wiping(&person, request, false).await?;
             serial.operation(&operation);
             serial.stage("submitted");
+            // The read is followed outside the lock, so it makes no other view wait.
+            drop(serial);
             // A named read is followed here, never by the window.
             let tracked = self.operations.timed(Tracked::new(
                 operation,
@@ -547,9 +552,7 @@ impl ModeloHost {
                 Vec::new(),
             ));
             let answered = settle::settle(&mut events, &tracked, &person).await?;
-            serial.stage("settled");
             settle::still_holding(&self.profile, &person).await?;
-            serial.stage("checked");
             match answered {
                 Outcome::Settled { result, .. } => {
                     let list = matches!(

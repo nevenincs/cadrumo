@@ -9,6 +9,7 @@ mod automation_picker;
 pub mod background_tasks;
 pub mod channel;
 mod clipboard;
+mod coalesced;
 mod external;
 #[cfg(test)]
 pub(crate) mod host_schema;

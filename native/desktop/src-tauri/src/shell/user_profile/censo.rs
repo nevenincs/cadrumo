@@ -99,13 +99,27 @@ pub(crate) async fn readiness(
     profile: &str,
 ) -> Result<Readiness> {
     let result = host
-        .run(
-            person,
-            "auth.local-read",
-            json!({"profile_id":profile,"kind":"sync_readiness"}),
-            false,
-        )
+        .run(person, READINESS, readiness_request(profile), false)
         .await?;
+    readiness_of(&result, profile)
+}
+/// [`readiness`] for a caller that holds no serial lock: the read holds it
+/// only until the runtime has taken it.
+pub(crate) async fn readiness_read(
+    host: &ProfileHost,
+    person: &HeldPerson,
+    profile: &str,
+) -> Result<Readiness> {
+    let result = host
+        .read_run(person, READINESS, readiness_request(profile))
+        .await?;
+    readiness_of(&result, profile)
+}
+const READINESS: &str = "auth.local-read";
+fn readiness_request(profile: &str) -> Value {
+    json!({"profile_id":profile,"kind":"sync_readiness"})
+}
+fn readiness_of(result: &Value, profile: &str) -> Result<Readiness> {
     if result["profile_id"] != profile || result["kind"] != "sync_readiness" {
         return Err(protocol());
     }
@@ -509,9 +523,8 @@ pub async fn profile_censo_readiness(
     host: State<'_, Arc<ProfileHost>>,
     profile: String,
 ) -> Result<Readiness> {
-    let _serial = host.operation.lock().await;
     let person = host.person(Some(&profile)).await?;
-    let answer = readiness(&host, &person, &profile).await?;
+    let answer = readiness_read(&host, &person, &profile).await?;
     let current = host.person(Some(&profile)).await?;
     let identity = lock(&person).identity.clone();
     if lock(&current).identity != identity {

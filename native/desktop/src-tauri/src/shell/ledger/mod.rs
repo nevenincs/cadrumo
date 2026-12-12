@@ -23,7 +23,7 @@ use super::picked_files::{self, Files, Kinds, Pick, Picks, Purpose};
 use super::relay::{self, Failure, Result, Wiped, lock, protocol};
 use super::settle::{self, Decision, Operations, Outcome, ReviewDocument, Serial, Tracked};
 use super::user_profile::ProfileHost;
-use crate::agent::person::{HeldPerson, PersonEvent};
+use crate::agent::person::HeldPerson;
 use admitted::{Definition, Subject, admitted};
 use cadrumo_application::diagnostics::Diagnostics;
 use serde::{Deserialize, Serialize};
@@ -36,7 +36,6 @@ use tauri::{
     State,
     ipc::{Channel, InvokeBody, Request},
 };
-use tokio::sync::broadcast::Receiver;
 
 /// Fields the host fills itself. The window never names a profile or a
 /// directory.
@@ -279,18 +278,18 @@ fn subject(definition: Definition, profile: &str, payload: &Map<String, Value>) 
 }
 
 /// Submits a payload the host already admitted, for the profile of the held
-/// session `identity` names, and follows it. `events` must be subscribed
-/// before this is called. The request's text is overwritten once it is sent,
-/// or when it is refused here.
-async fn submit_on(
+/// session `identity` names, and tracks it for its caller to follow, holding
+/// the serial lock to the end only for a mutation. Subscribe the events the
+/// follow waits on before this is called. The request's text is overwritten
+/// once it is sent, or when it is refused here.
+async fn submitted_on(
     operations: &Operations,
     person: &HeldPerson,
     identity: Value,
-    events: &mut Receiver<PersonEvent>,
     definition: Definition,
     mut payload: Wiped,
     folders: Vec<String>,
-) -> Result<Outcome> {
+) -> Result<Tracked> {
     let profile = identity["profile_id"]
         .as_str()
         .ok_or_else(protocol)?
@@ -313,7 +312,7 @@ async fn submit_on(
         folders,
     ));
     operations.track(tracked.clone());
-    settle::settle(events, &tracked, person).await
+    Ok(tracked)
 }
 
 /// Submits a background definition's payload, already admitted, for the
@@ -465,7 +464,7 @@ impl LedgerHost {
         if definition.background() {
             return self.start(definition, payload).await;
         }
-        let _serial = self.profile.serial().await;
+        let serial = self.profile.serial().await;
         let person = self.profile.person(None).await?;
         let identity = relay::identity(&person).await?;
         let folders = substitute(
@@ -478,16 +477,18 @@ impl LedgerHost {
                 .ok_or_else(|| failure("invalid"))?,
         )?;
         let mut events = self.profile.sign_in().person_events();
-        let outcome = submit_on(
+        let tracked = submitted_on(
             &self.operations,
             &person,
             identity,
-            &mut events,
             definition,
             payload,
             folders,
         )
         .await?;
+        // A read is followed outside the lock, so it makes no other view wait.
+        let _serial = definition.mutation().then_some(serial);
+        let outcome = settle::settle(&mut events, &tracked, &person).await?;
         settle::still_held(&self.profile, &person, outcome, definition.mutation()).await
     }
     /// Starts a background definition for the window's signed-in profile and

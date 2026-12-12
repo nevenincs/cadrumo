@@ -401,6 +401,27 @@ async fn next_cue(
     tokio::time::timeout(wait, cue).await.unwrap_or(Ok(false))
 }
 
+/// Asks the runtime to stop a read without effect that the window stopped
+/// waiting for, so its worker does not go on computing an answer nobody
+/// reads. Only a read its runtime says can be cancelled now is asked, at the
+/// revision just observed; a read that settled meanwhile, a refusal or a lost
+/// reply leaves nothing more to do. Never for a mutation: its outcome stays
+/// unknown, and nothing is sent for it again.
+pub(crate) async fn abandon(relayed: &Relayed<'_>) {
+    let Ok(p) = observe(relayed).await else {
+        return;
+    };
+    if p["lifecycle"] == "terminal" || p["cancellable_now"] != true {
+        return;
+    }
+    let _ = call(
+        relayed.person,
+        json!({"action":"operation_cancel", "operation_id":relayed.operation,
+            "expected_revision":p["revision"]}),
+    )
+    .await;
+}
+
 /// The longest sentence a refusal is relayed with.
 const REFUSAL_WORDS_LIMIT: usize = 1024;
 

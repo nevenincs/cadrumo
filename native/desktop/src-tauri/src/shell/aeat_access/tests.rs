@@ -384,6 +384,7 @@ mod relayed {
             definition,
             json!({"profile_id":PROFILE}),
             secret,
+            None,
         )
         .await
     }

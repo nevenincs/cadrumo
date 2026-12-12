@@ -112,14 +112,12 @@ impl ProfileHost {
             return Err(protocol());
         }
         tokio::time::timeout(PROFILE_READ_LIMIT, async {
-            let _serial = self.operation.lock().await;
             let person = self.person(Some(&profile)).await?;
             let projection = self
-                .run(
+                .read_run(
                     &person,
                     "user-profile.imputation-election.read",
                     json!({"profile_id":profile, "tax_year":tax_year, "output_language":language}),
-                    false,
                 )
                 .await?;
             self.still_held(&person, &profile).await?;

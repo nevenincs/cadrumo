@@ -524,6 +524,21 @@ mod relayed {
     use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
     use super::*;
 
+    /// Submits as the host does and follows the operation to where it settles.
+    async fn submit_on(
+        operations: &Operations,
+        person: &HeldPerson,
+        identity: Value,
+        events: &mut tokio::sync::broadcast::Receiver<crate::agent::person::PersonEvent>,
+        definition: Definition,
+        subject: String,
+        request: Wiped,
+    ) -> Result<Outcome> {
+        let tracked =
+            submitted_on(operations, person, identity, definition, subject, request).await?;
+        settle::settle(events, &tracked, person).await
+    }
+
     #[tokio::test]
     async fn a_profile_less_request_is_submitted_on_its_work_unit_and_settles() {
         let unit = hex('a');

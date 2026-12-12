@@ -242,8 +242,10 @@ impl ProfileHost {
     pub(crate) fn aeat_sync(&self) -> &super::aeat_sync::SyncHost {
         &self.aeat_sync
     }
-    /// Every profile operation, and each ledger operation, runs under this
-    /// one lock: they share the held person and its relay.
+    /// Every profile, ledger and Modelo submission is made under this one
+    /// lock, and a mutation holds it until it settles: a read never overtakes
+    /// a mutation still settling. A read gives it up once the runtime has
+    /// taken it, so no view waits for another view's read.
     pub(crate) async fn serial(&self) -> tokio::sync::MutexGuard<'_, ()> {
         self.operation.lock().await
     }
@@ -307,6 +309,26 @@ impl ProfileHost {
         )
         .await
     }
+    /// Submits `definition`, a read without effect, under the serial lock,
+    /// which it holds only until the runtime has taken the read, and follows
+    /// the read to its result outside the lock: a long read makes no other
+    /// view wait, while a read never overtakes a mutation still settling
+    /// under the lock. A read not settled in time is abandoned.
+    pub(crate) async fn read_run(
+        &self,
+        person: &HeldPerson,
+        definition: &str,
+        payload: Value,
+    ) -> Result<Value> {
+        let mut events = self.sign_in.person_events();
+        let subject = relay::subject(&relay::profile_of(person).await?);
+        let operation = {
+            let _serial = self.operation.lock().await;
+            relay::submit(person, definition, &subject, payload, false).await
+        }
+        .map_err(code_alone)?;
+        settle(&mut events, person, definition, subject, operation, false).await
+    }
     async fn read(&self, language: String) -> Result<Overview> {
         self.read_with_budget(language, PROFILE_READ_LIMIT).await
     }
@@ -319,7 +341,6 @@ impl ProfileHost {
         if !super::language::supported(&language) {
             return Err(protocol());
         }
-        let _serial = self.operation.lock().await;
         let person = self.person(None).await?;
         let profile = Self::identity(&person).await?["profile_id"]
             .as_str()
@@ -328,12 +349,7 @@ impl ProfileHost {
         let mut pages = Pages::new(profile.clone());
         loop {
             let result = self
-                .run(
-                    &person,
-                    "user-profile.view",
-                    pages.request(&language),
-                    false,
-                )
+                .read_run(&person, "user-profile.view", pages.request(&language))
                 .await?;
             if pages.accept(result)? {
                 break;
@@ -511,13 +527,36 @@ async fn settle(
     operation: String,
     mutation: bool,
 ) -> Result<Value> {
+    settle_within(
+        relay::SETTLE_LIMIT,
+        events,
+        person,
+        definition,
+        subject,
+        operation,
+        mutation,
+    )
+    .await
+}
+
+/// [`settle`] within `limit`. A read without effect still unsettled then is
+/// abandoned: nobody waits for its answer any more.
+async fn settle_within(
+    limit: Duration,
+    events: &mut tokio::sync::broadcast::Receiver<PersonEvent>,
+    person: &HeldPerson,
+    definition: &str,
+    subject: String,
+    operation: String,
+    mutation: bool,
+) -> Result<Value> {
     let relayed = relay::Relayed {
         person,
         operation: operation.clone(),
         definition,
         subject,
     };
-    let result = tokio::time::timeout(relay::SETTLE_LIMIT, async {
+    let result = tokio::time::timeout(limit, async {
         let p = relay::follow(events, &relayed, |_| false).await?;
         if p["terminal_condition"] != "succeeded" {
             let mut failed = Failure::new(wire::mutation_failure(&p));
@@ -541,14 +580,15 @@ async fn settle(
         })?;
         Ok(document["projection"].clone())
     })
-    .await
-    .unwrap_or_else(|_| {
-        Err(Failure::new(if mutation {
-            "unknown"
-        } else {
-            "unavailable"
-        }))
-    });
+    .await;
+    let result = match result {
+        Ok(settled) => settled,
+        Err(_) if mutation => Err(Failure::new("unknown")),
+        Err(_) => {
+            relay::abandon(&relayed).await;
+            Err(Failure::new("unavailable"))
+        }
+    };
     result.map_err(|mut failure| {
         if mutation && failure.code == "unavailable" {
             failure.code = "unknown";
@@ -2423,6 +2463,208 @@ mod tests {
             change(configured("clave_movil")).await.unwrap();
             let unread = change(configured("certificate")).await.unwrap_err();
             assert_eq!(unread.code, "saved_unread");
+        }
+
+        /// The relay's observation of operation `id` of `definition`.
+        fn observed_as(id: &str, definition: &str, lifecycle: &str, extra: Value) -> Value {
+            let mut reply = observed(definition, &subject(), lifecycle, extra);
+            reply["observation"]["projection"]["operation_id"] = json!(id);
+            reply
+        }
+        fn submitted(id: &str) -> Value {
+            json!({"kind":"operation_submitted","operation_id":id})
+        }
+        fn read_of(id: &str, definition: &str, projection: Value) -> Value {
+            json!({"kind":"operation_result","operation_id":id,"definition_id":definition,
+                "document":{"projection":projection}})
+        }
+        const SLOW: &str = "overview.calendar";
+        const QUICK: &str = "workbench.generation";
+        const SLOW_ID: &str = "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
+
+        #[tokio::test]
+        async fn a_second_views_read_is_submitted_and_settled_while_the_first_still_runs() {
+            let succeeded = json!({"terminal_condition":"succeeded"});
+            // The runtime sees the second view's read submitted and answered
+            // between the first read's two observations: had the first held
+            // the serial lock while it settled, the second's submission would
+            // come only after the first's result, and the holder would stop.
+            let held = holder(move |_| {
+                vec![
+                    step(
+                        "operation_submit",
+                        json!([["definition_id", SLOW]]),
+                        submitted(SLOW_ID),
+                        false,
+                    ),
+                    step(
+                        "operation_observe",
+                        json!([["operation_id", SLOW_ID]]),
+                        observed_as(SLOW_ID, SLOW, "running", json!({})),
+                        false,
+                    ),
+                    step(
+                        "operation_submit",
+                        json!([["definition_id", QUICK]]),
+                        submitted(OPERATION),
+                        false,
+                    ),
+                    step(
+                        "operation_observe",
+                        json!([["operation_id", OPERATION]]),
+                        observed_as(OPERATION, QUICK, "terminal", succeeded.clone()),
+                        false,
+                    ),
+                    step(
+                        "operation_result",
+                        json!([["operation_id", OPERATION]]),
+                        read_of(OPERATION, QUICK, json!({"view":"quick"})),
+                        false,
+                    ),
+                    step(
+                        "operation_observe",
+                        json!([["operation_id", SLOW_ID]]),
+                        observed_as(SLOW_ID, SLOW, "terminal", succeeded.clone()),
+                        false,
+                    ),
+                    step(
+                        "operation_result",
+                        json!([["operation_id", SLOW_ID]]),
+                        read_of(SLOW_ID, SLOW, json!({"view":"slow"})),
+                        false,
+                    ),
+                ]
+            });
+            let host = host();
+            let finished = Mutex::new(Vec::new());
+            let slow = async {
+                let read = host.read_run(&held.person, SLOW, json!({})).await;
+                lock(&finished).push(SLOW);
+                read
+            };
+            let quick = async {
+                // The first read is followed by now, waiting for its next look.
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let read = host.read_run(&held.person, QUICK, json!({})).await;
+                lock(&finished).push(QUICK);
+                read
+            };
+            let (slow, quick) = tokio::join!(slow, quick);
+            assert_eq!(slow.unwrap(), json!({"view":"slow"}));
+            assert_eq!(quick.unwrap(), json!({"view":"quick"}));
+            assert_eq!(*lock(&finished), [QUICK, SLOW]);
+            assert!(lock(&held.person).is_open());
+            host.close();
+        }
+
+        #[tokio::test]
+        async fn a_read_is_not_submitted_while_a_mutation_holds_the_serial_lock() {
+            let held = holder(|_| {
+                vec![
+                    step(
+                        "operation_submit",
+                        json!([["definition_id", QUICK]]),
+                        submitted(OPERATION),
+                        false,
+                    ),
+                    step(
+                        "operation_observe",
+                        json!([]),
+                        observed_as(
+                            OPERATION,
+                            QUICK,
+                            "terminal",
+                            json!({"terminal_condition":"succeeded"}),
+                        ),
+                        false,
+                    ),
+                    step(
+                        "operation_result",
+                        json!([]),
+                        read_of(OPERATION, QUICK, json!({})),
+                        false,
+                    ),
+                ]
+            });
+            let host = host();
+            // What a profile change holds from admission until it settles.
+            let mutation = host.operation.lock().await;
+            let read = host.read_run(&held.person, QUICK, json!({}));
+            tokio::pin!(read);
+            assert!(
+                tokio::time::timeout(Duration::from_millis(300), &mut read)
+                    .await
+                    .is_err(),
+                "a read was answered while a mutation held the lock"
+            );
+            drop(mutation);
+            assert_eq!(read.await.unwrap(), json!({}));
+            host.close();
+        }
+
+        /// A read without effect that stays running past `limit`, observed
+        /// once more when it is given up: `cancellable` says whether its
+        /// runtime can cancel it now. Answers the read's failure and whether
+        /// the session is still held, which it is not if anything unscripted
+        /// was sent.
+        async fn given_up(mutation: bool, cancellable: bool, abandoned: bool) -> (Failure, bool) {
+            let running = observed_as(
+                OPERATION,
+                QUICK,
+                "running",
+                json!({"revision":3, "cancellable_now":cancellable}),
+            );
+            let held = holder(move |_| {
+                let mut steps = vec![step("operation_observe", json!([]), running.clone(), false)];
+                if abandoned {
+                    steps.push(step("operation_observe", json!([]), running.clone(), false));
+                    if cancellable {
+                        steps.push(step(
+                            "operation_cancel",
+                            json!([["operation_id", OPERATION], ["expected_revision", 3]]),
+                            json!({"kind":"operation_cancel_requested","operation_id":OPERATION}),
+                            false,
+                        ));
+                    }
+                }
+                steps
+            });
+            let mut events = held.events.subscribe();
+            let failure = settle_within(
+                Duration::from_millis(100),
+                &mut events,
+                &held.person,
+                QUICK,
+                subject(),
+                OPERATION.into(),
+                mutation,
+            )
+            .await
+            .unwrap_err();
+            let open = lock(&held.person).is_open();
+            (failure, open)
+        }
+
+        #[tokio::test]
+        async fn a_read_not_settled_in_time_is_cancelled_where_its_runtime_can() {
+            let (failure, open) = given_up(false, true, true).await;
+            assert_eq!(failure.code, "unavailable");
+            assert_eq!(failure.operation_id.as_deref(), Some(OPERATION));
+            assert!(open, "the cancel was not the one scripted");
+            // A read its runtime cannot cancel now is only looked at.
+            let (failure, open) = given_up(false, false, true).await;
+            assert_eq!(failure.code, "unavailable");
+            assert!(
+                open,
+                "a cancel was sent for a read that cannot be cancelled"
+            );
+        }
+
+        #[tokio::test]
+        async fn a_mutation_not_settled_in_time_is_unknown_and_nothing_more_is_sent() {
+            let (failure, open) = given_up(true, true, false).await;
+            assert_eq!(failure.code, "unknown");
+            assert!(open, "something was sent for a mutation after its limit");
         }
 
         const DESCENDANTS: &str = "user-profile.descendants";
