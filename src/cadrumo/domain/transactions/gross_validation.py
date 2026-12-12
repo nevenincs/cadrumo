@@ -10,6 +10,7 @@ from types import MappingProxyType
 from typing import NoReturn
 
 from ...core.money.rounding import round_to_cents
+from ..calculations.registry.form_codes import form_for_role
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.iva_category_catalogue import registry_category_projection
 from ..iva.schema import InvoiceKind, IvaCategory
@@ -153,7 +154,7 @@ It names the request field ``{recargo_amount_field}`` that would carry the recar
 WITHHOLDING_ROUTE_LOCALE_KEY = "errors.error.ledger_withholding_route"
 """Where a withheld amount reaches a return, said after a refusal a declared withholding would settle.
 
-Every identifier is a placeholder filled from :data:`WITHHOLDING_ROUTE_CONTEXT`.
+Every identifier is a placeholder filled from :func:`withholding_route_context`.
 """
 
 GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD = "irpf_category"
@@ -177,7 +178,7 @@ RECARGO_AMOUNT_FIELD_CONTEXT_KEY = "recargo_amount_field"
 ROUTE_INVOICE_ADD_OPERATION_CONTEXT_KEY = "invoice_add_operation"
 """Context entry naming the operation that records the invoice a retención is declared on."""
 
-WITHHOLDING_ROUTE_CONTEXT: Mapping[str, str] = MappingProxyType(
+_WITHHOLDING_ROUTE_TOKENS: Mapping[str, str] = MappingProxyType(
     {
         ROUTE_INVOICE_ADD_OPERATION_CONTEXT_KEY: "ledger.invoice.add",
         "link_operation": "ledger.link",
@@ -185,16 +186,31 @@ WITHHOLDING_ROUTE_CONTEXT: Mapping[str, str] = MappingProxyType(
         "issued_kind": InvoiceKind.ISSUED.value,
         "received_kind": InvoiceKind.RECEIVED.value,
         "retention_field": "retention_amount",
-        "issued_invoice_modelos": "130, 100",
-        "received_invoice_modelos": "111, 115",
     }
 )
-"""The untranslated tokens of a retención's route to its return.
+"""The invoice is recorded through the invoice-add operation and joined to the movement through the link operation."""
 
-A retención on an issued invoice reaches Modelo 130 and 100, and one on a
-received invoice Modelo 111 and 115; the invoice is recorded through the
-invoice-add operation and joined to the movement through the link operation.
-"""
+_ISSUED_INVOICE_RETENTION_ROLES = ("renta.direct_instalment", "renta.annual")
+"""The returns a retención borne on an issued invoice is credited in: the instalment, then the annual return."""
+
+_RECEIVED_INVOICE_RETENTION_ROLES = ("withholding.work_periodic", "withholding.lease_periodic")
+"""The periodic returns a retención practised on a received invoice is paid in: professional services, then rent."""
+
+
+def withholding_route_context(*, authority: GovernedFactSource | None = None) -> Mapping[str, str]:
+    """Return the untranslated tokens of a retención's route to its return, its modelos read from the registry."""
+    return MappingProxyType(
+        {
+            **_WITHHOLDING_ROUTE_TOKENS,
+            "issued_invoice_modelos": ", ".join(
+                form_for_role(role, authority=authority) for role in _ISSUED_INVOICE_RETENTION_ROLES
+            ),
+            "received_invoice_modelos": ", ".join(
+                form_for_role(role, authority=authority) for role in _RECEIVED_INVOICE_RETENTION_ROLES
+            ),
+        }
+    )
+
 
 GROSS_REFUSAL_GUIDANCE_LOCALE_KEYS: Mapping[str, str] = MappingProxyType(
     {
@@ -276,7 +292,7 @@ def _raise_gross_mismatch(
             NET_PAID_PAIRS_CONTEXT_KEY: _net_paid_pairs(authority=None),
             "category_id_field": GROSS_CATEGORY_FIELD,
             "irpf_category_field": GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD,
-            **WITHHOLDING_ROUTE_CONTEXT,
+            **withholding_route_context(authority=None),
         }
     raise TransactionValidationError(translated_message=GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, context=context)
 
@@ -339,7 +355,7 @@ def _raise_needs_withholding_category(
             **_withholding_context(direction=direction, category_id=category_id),
             ACCEPTED_IRPF_CATEGORIES_CONTEXT_KEY: ", ".join(accepted),
             "irpf_category_field": GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD,
-            **WITHHOLDING_ROUTE_CONTEXT,
+            **withholding_route_context(authority=authority),
         },
     )
 

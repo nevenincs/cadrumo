@@ -16,8 +16,8 @@ from ....domain.transactions.enums import BusinessClassification, TransactionDir
 from ....domain.transactions.gross_validation import (
     GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY,
     GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
-    WITHHOLDING_ROUTE_CONTEXT,
     WITHHOLDING_ROUTE_LOCALE_KEY,
+    withholding_route_context,
 )
 from ....domain.transactions.models import Transaction
 from ...aggregation.tests.ledger_transaction_support import ledger_raw_transaction
@@ -115,16 +115,18 @@ def test_ledger_add_refusal_of_a_net_of_withholding_row_names_the_request_fields
 
     opening = tr(refusal_key, locale=language.value, reconstituted="1210.00", expected="1060.00")
     assert message.startswith(opening)
-    assert message.endswith(tr(WITHHOLDING_ROUTE_LOCALE_KEY, locale=language.value, **WITHHOLDING_ROUTE_CONTEXT))
+    assert message.endswith(tr(WITHHOLDING_ROUTE_LOCALE_KEY, locale=language.value, **withholding_route_context()))
     for token in (*named, "kind", "issued", "received", "retention_amount", "ledger.invoice.add", "ledger.link"):
         assert token in message
     assert "errors." not in message
 
 
+@pytest.mark.usefixtures("authority_operation")
 def test_the_route_tokens_a_refusal_carries_name_real_operations_and_request_fields() -> None:
     """The untranslated tokens of a retención's route resolve to the operations and fields that exist."""
     assert set(LedgerAddRequest.model_fields) >= {"category_id", "irpf_category", "recargo_amount"}
-    assert WITHHOLDING_ROUTE_CONTEXT["invoice_add_operation"] == INVOICE_ADD_OPERATION_DEFINITION_ID
-    assert WITHHOLDING_ROUTE_CONTEXT["link_operation"] == LEDGER_LINK_OPERATION_DEFINITION_ID
+    route = withholding_route_context()
+    assert route["invoice_add_operation"] == INVOICE_ADD_OPERATION_DEFINITION_ID
+    assert route["link_operation"] == LEDGER_LINK_OPERATION_DEFINITION_ID
     fields = InvoiceAddRequest.model_fields
-    assert {WITHHOLDING_ROUTE_CONTEXT["kind_field"], WITHHOLDING_ROUTE_CONTEXT["retention_field"]} <= set(fields)
+    assert {route["kind_field"], route["retention_field"]} <= set(fields)
