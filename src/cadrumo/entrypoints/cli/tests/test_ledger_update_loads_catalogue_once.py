@@ -1,8 +1,8 @@
-"""One ``aeat app ledger update`` decrypts the transaction catalogue once.
+"""One ``aeat app ledger update`` never decrypts the whole transaction catalogue.
 
-The verb resolves an id prefix and then replaces the row. Both read the same
-snapshot, so the command must not decrypt the whole bucket for each step. The
-count is taken on the real encrypted repository behind the real CLI.
+The verb resolves an id prefix through the id index and then replaces the one
+opened row, so neither step reads the bucket's other rows. The count is taken
+on the real encrypted repository behind the real CLI.
 """
 
 from __future__ import annotations
@@ -72,11 +72,11 @@ def catalogue_loads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 @pytest.mark.usefixtures("isolated_backend")
-def test_a_ledger_update_invocation_loads_the_catalogue_once(catalogue_loads: list[str]) -> None:
+def test_a_ledger_update_invocation_never_loads_the_whole_catalogue(catalogue_loads: list[str]) -> None:
     transaction_id = _add_row()
     catalogue_loads.clear()
 
     result = _invoke(["app", "ledger", "update", transaction_id[:12], "--group", "Cierre 2025"])
 
     assert result.exit_code == 0, result.output
-    assert len(catalogue_loads) == 1, catalogue_loads
+    assert catalogue_loads == [], catalogue_loads
