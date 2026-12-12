@@ -7084,6 +7084,9 @@
 "operation.definition.workbench.generation.description": "Gather this profile's data for the workbench.",
 "operation.definition.workbench.generation.name": "Prepare the workbench",
 "operation.definition.workbench.generation.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
+"operation.definition.workbench.home.description": "Gather this profile's data for Home.",
+"operation.definition.workbench.home.name": "Prepare Home",
+"operation.definition.workbench.home.request.model.OutputLanguage.summary": "Closed enumeration of CLI / API output language BCP-47 tags.\n\nThe four members match the locale catalogues committed under ``src/cadrumo/locales/``. Adding a new operator-facing language requires landing the catalogue first and then extending this enum so the loader-side gates remain in sync.",
 "operation.definition.workflow.resume.context.description": "Show where an interrupted guided task stopped.",
 "operation.definition.workflow.resume.context.name": "Resume a guided task",
 "operation.definition.workflow.resume.context.request.model.ModeloCalculationRevisionSelector.summary": "Closed selector set for calculation revisions under a work unit.",
@@ -10933,5 +10936,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo cannot confirm this request's outcome in this session. Further changes remain paused."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "3186ceae4cc7acd8fd169d748f94d0f9e643f0d85c04869085f703122176e788"
+"source_sha256": "c9a77011511794b826c5569fe07ad4cb3cabf4f05a08b35ff0e51118fc081c77"
 }

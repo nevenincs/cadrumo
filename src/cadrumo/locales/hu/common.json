@@ -7084,6 +7084,9 @@
 "operation.definition.workbench.generation.description": "Összegyűjti a profil adatait a munkaterülethez.",
 "operation.definition.workbench.generation.name": "Munkaterület előkészítése",
 "operation.definition.workbench.generation.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
+"operation.definition.workbench.home.description": "Összegyűjti a profil adatait a Kezdőlaphoz.",
+"operation.definition.workbench.home.name": "Kezdőlap előkészítése",
+"operation.definition.workbench.home.request.model.OutputLanguage.summary": "A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt felsorolás.\n\nA négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy a betöltő oldali ellenőrzések szinkronban maradjanak.",
 "operation.definition.workflow.resume.context.description": "Megmutatja, hol állt meg egy megszakadt lépésenkénti feladat.",
 "operation.definition.workflow.resume.context.name": "Lépésenkénti feladat folytatása",
 "operation.definition.workflow.resume.context.request.model.ModeloCalculationRevisionSelector.summary": "Zárt választókészlet egy munkaegység számítási revízióihoz.",
@@ -10933,5 +10936,5 @@
 "workspace.modelo.write_hold.unresolved": "A Cadrumo ebben a munkamenetben nem tudja megerősíteni a kérés eredményét. A további módosítások szünetelnek."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "d54be21c470366f825edf8e0b329e27c52eee8bf03729516c29a2f5e4021d72c"
+"source_sha256": "41315b64d08a1e1252a3f361b971a1a80f80ec11bad0c892d35aa7f5830b4e97"
 }

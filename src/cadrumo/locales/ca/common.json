@@ -7084,6 +7084,9 @@
 "operation.definition.workbench.generation.description": "Reuneix les dades d'aquest perfil per a l'àrea de treball.",
 "operation.definition.workbench.generation.name": "Preparar l'àrea de treball",
 "operation.definition.workbench.generation.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
+"operation.definition.workbench.home.description": "Reuneix les dades d'aquest perfil per a Inici.",
+"operation.definition.workbench.home.name": "Preparar Inici",
+"operation.definition.workbench.home.request.model.OutputLanguage.summary": "Enumeració tancada de les etiquetes BCP-47 de l'idioma de sortida de la CLI i l'API.\n\nEls quatre membres coincideixen amb els catàlegs d'idiomes inclosos a ``src/cadrumo/locales/``. Per afegir un idioma nou de cara a l'operador cal incorporar primer el catàleg i després ampliar aquesta enumeració, de manera que les comprovacions del carregador es mantinguin sincronitzades.",
 "operation.definition.workflow.resume.context.description": "Mostra on es va aturar una tasca guiada interrompuda.",
 "operation.definition.workflow.resume.context.name": "Reprendre una tasca guiada",
 "operation.definition.workflow.resume.context.request.model.ModeloCalculationRevisionSelector.summary": "Conjunt tancat de selectors per a les revisions de càlcul d'una unitat de treball.",
@@ -10933,5 +10936,5 @@
 "workspace.modelo.write_hold.unresolved": "Cadrumo no pot confirmar el resultat d'aquesta sol·licitud en aquesta sessió. Els canvis continuen en pausa."
 },
 "format": "cadrumo-locale-shard-v1",
-"source_sha256": "2d0c9989df28bccf70ef005dbab020796ce57192fb4c28e3b9c4caf6d2f44825"
+"source_sha256": "23a0b0268674dc72849ea30ce885d4f33874eed4549ecd66214a2da4feb1f32a"
 }

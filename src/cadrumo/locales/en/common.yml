@@ -12116,6 +12116,19 @@ operation:
                 Adding a new operator-facing language requires landing the catalogue
                 first and then extending this enum so the loader-side gates remain
                 in sync.'
+      home:
+        description: Gather this profile's data for Home.
+        name: Prepare Home
+        request:
+          model:
+            OutputLanguage:
+              summary: 'Closed enumeration of CLI / API output language BCP-47 tags.
+
+
+                The four members match the locale catalogues committed under ``src/cadrumo/locales/``.
+                Adding a new operator-facing language requires landing the catalogue
+                first and then extending this enum so the loader-side gates remain
+                in sync.'
     workflow:
       resume:
         context:

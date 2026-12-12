@@ -12481,6 +12481,20 @@ operation:
                 katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
                 a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
                 a betöltő oldali ellenőrzések szinkronban maradjanak.'
+      home:
+        description: Összegyűjti a profil adatait a Kezdőlaphoz.
+        name: Kezdőlap előkészítése
+        request:
+          model:
+            OutputLanguage:
+              summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
+                felsorolás.
+
+
+                A négy tag megegyezik a ``src/cadrumo/locales/`` alatt tárolt nyelvi
+                katalógusokkal. Új, az operátornak szánt nyelv hozzáadásához először
+                a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
+                a betöltő oldali ellenőrzések szinkronban maradjanak.'
     workflow:
       resume:
         context:
