@@ -26,6 +26,7 @@ from ...application.operations.frontend_requests import (
     OperationPublicPhaseEventV1,
 )
 from ...application.operations.models import OperationRequest
+from ...application.operations.person_act_declaration import OperationPersonAct
 from ...application.operations.registry import OperationRegistry
 from ...application.operations.subject_reference import expected_operation_subject
 from ...application.user_profile.access_errors import ProfileAccessRefusedError
@@ -104,11 +105,12 @@ def _submission_context(
         profile_id=profile_id,
         destination_id=_DESTINATION,
         action=AccessAction.SUBMIT,
-        # Subject validation must run on an admitted frontend. The Sede view
-        # needs the desktop window that displays and drives its browser stream.
+        # Subject validation must run on an admitted frontend. A desktop
+        # person's act, such as the Sede view or the key and door acts, is
+        # admitted only from the desktop window.
         frontend=(
             OperationFrontendProjection.DESKTOP
-            if definition_id == "live.sede.view"
+            if registry.lookup(definition_id).person_act is OperationPersonAct.DESKTOP_PERSONS
             else OperationFrontendProjection.CLI
         ),
         contract=registry.lookup_public_contract(definition_id),
