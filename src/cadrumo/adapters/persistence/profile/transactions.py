@@ -568,6 +568,7 @@ class TransactionCatalogueRepository:
         expected_revision_id: str | None,
     ) -> None:
         """Commit the catalogue diff, its index rows and ``extra_writes`` in one transaction."""
+        self._ensure_row_layout()
         writes, deletions, drops, update_index, written, removed_ids = self._reconcile(catalogue)
         assertions = () if expected_revision_id is None else (self._catalogue_revision_assertion(expected_revision_id),)
         self._apply_keeping_month_totals(

@@ -292,3 +292,13 @@ def test_writers_of_different_rows_in_one_month_all_commit_and_the_month_holds_t
     whole = transactions.month_totals()
     assert whole is not None
     assert whole.row_count == len(seeded) + writers
+
+
+def test_first_rows_saved_as_a_catalogue_are_counted_and_totalled_without_an_upgrade(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, _ = repositories(secure_objects)
+    rows = [actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(6)]
+    transactions.save(TransactionCatalogue.from_transactions(rows))
+    assert transactions.state_tally() is not None
+    _assert_objects_are_the_recomputation(transactions)

@@ -659,14 +659,18 @@ def test_status_reads_the_catalogue_once_and_reports_what_separate_full_reads_re
     seeded: _Seeded,
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
-    """A period's counts, money, readiness and preflight come from its own partition, read once."""
+    """A period's counts, money, readiness and preflight come from its own partition, read once.
+
+    The whole ledger's counts come from the plain tally and its money and
+    filing fingerprints from the encrypted month totals, so it decrypts no row.
+    """
     for period in (*(period for period in _PERIODS if period.has_date_span()), None):
         outcome, calls, reference = _paired(_status(period, authority_operation))
         assert outcome == reference
         assert outcome == _full_scan_status(period, authority_operation), f"status differs for {period}"
-        expected_reads = Counter(load=1) if period is None else Counter(partition_by_date_range=1)
+        expected_reads = Counter() if period is None else Counter(partition_by_date_range=1)
         assert calls - Counter(load_by_ids=calls["load_by_ids"]) == expected_reads, (
-            f"status for {period} must decrypt its snapshot exactly once"
+            f"status for {period} must decrypt its snapshot at most once"
         )
 
     q4 = _status(_Q4_2030, authority_operation)(_Observer(widen=False, repositories=[]))

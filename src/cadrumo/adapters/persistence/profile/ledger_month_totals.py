@@ -80,6 +80,10 @@ def _encode_month(bucket_id: str, month: str, entries: Mapping[str, MonthEntry])
             "bucket_id": bucket_id,
             "month": month,
             "field_set_version": CURRENT_FINGERPRINT_FIELD_SET_VERSION,
+            # The month's sums, so a summary reads them without one Decimal per row.
+            "income": str(sum((entry.income for entry in entries.values()), _ZERO)),
+            "expense": str(sum((entry.expense for entry in entries.values()), _ZERO)),
+            "unconverted": sum(int(entry.unconverted) for entry in entries.values()),
             "entries": {
                 transaction_id: [str(entry.income), str(entry.expense), int(entry.unconverted), entry.fingerprint]
                 for transaction_id, entry in sorted(entries.items())
@@ -124,6 +128,39 @@ def _decode_month(payload: bytes, *, bucket_id: str, month: str) -> dict[str, Mo
     return entries
 
 
+@dataclass(frozen=True, slots=True)
+class _MonthSummary:
+    income: Decimal
+    expense: Decimal
+    unconverted: int
+    fingerprints: dict[str, str]
+
+
+def _month_summary(payload: bytes, *, bucket_id: str, month: str) -> _MonthSummary:
+    """Return one month's stored sums and its rows' fingerprints, without decoding each row's amounts."""
+    try:
+        document = json.loads(payload)
+    except ValueError as exc:
+        raise _malformed() from exc
+    if not isinstance(document, dict) or document.get("bucket_id") != bucket_id or document.get("month") != month:
+        raise _malformed()
+    entries, income, expense, unconverted = (
+        document.get("entries"),
+        document.get("income"),
+        document.get("expense"),
+        document.get("unconverted"),
+    )
+    if not (isinstance(entries, dict) and isinstance(income, str) and isinstance(expense, str)):
+        raise _malformed()
+    if not isinstance(unconverted, int) or isinstance(unconverted, bool):
+        raise _malformed()
+    try:
+        fingerprints = {transaction_id: raw[3] for transaction_id, raw in entries.items()}
+        return _MonthSummary(Decimal(income), Decimal(expense), unconverted, fingerprints)
+    except (InvalidOperation, TypeError, KeyError, IndexError) as exc:
+        raise _malformed() from exc
+
+
 def _refuse_legacy(_object_keys: tuple[str, ...]) -> None:
     raise _malformed()
 
@@ -159,19 +196,19 @@ class LedgerMonthTotalsStore:
     def totals(self, months: Iterable[str]) -> tuple[MonthTotals, Mapping[str, int]]:
         """Return the totals of ``months`` and how many rows each month holds."""
         wanted = sorted(set(months))
-        stored = self._months(wanted)
+        keys = {month_object_key(self._bucket_id, month): month for month in wanted}
         income = expense = _ZERO
         unconverted = 0
         fingerprints: dict[str, str] = {}
-        held: dict[str, int] = {}
-        for month in wanted:
-            entries = stored[month].entries if month in stored else {}
-            held[month] = len(entries)
-            for transaction_id, entry in entries.items():
-                income += entry.income
-                expense += entry.expense
-                unconverted += int(entry.unconverted)
-                fingerprints[transaction_id] = entry.fingerprint
+        held = dict.fromkeys(wanted, 0)
+        for object_key, (payload, _revision_id) in self._load(tuple(keys)).items():
+            month = keys[object_key]
+            summary = _month_summary(payload, bucket_id=self._bucket_id, month=month)
+            income += summary.income
+            expense += summary.expense
+            unconverted += summary.unconverted
+            fingerprints.update(summary.fingerprints)
+            held[month] = len(summary.fingerprints)
         return (
             MonthTotals(
                 income=income,
