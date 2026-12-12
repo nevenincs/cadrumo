@@ -129,7 +129,11 @@ class AuthorityDatabaseCurrencyStatus(StrEnum):
     UNSUPPORTED_FORMAT = "unsupported_format"
     """The database is written in a format this runtime does not read; its identity is unknown."""
     DERIVATIONS_STALE = "derivations_stale"
-    """The legal sources are unchanged, but the published capture scope is absent or was derived by other code."""
+    """The legal sources are unchanged, but a published derivation is absent or was derived by other code.
+
+    The derivations are the capture scope, the profile grounding and the
+    declared applicability rules.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -406,11 +410,12 @@ def authority_database_currency(
 
     Nothing is compiled. Only the registry sources, the source evidence and the
     profile schema are read, so an edit to the compiler or to the development
-    environment never makes a generation stale. The one product-code input
-    is the capture scope's derivation closure: a generation of the live
-    sources that publishes no capture scope, or one derived by code this
-    process no longer runs, would leave every runtime reader deriving the
-    answers again, so it is reported as needing republication.
+    environment never makes a generation stale. The product-code inputs are
+    the derivation closures of the capture scope, the profile grounding and
+    the declared applicability rules: a
+    generation of the live sources that publishes either not at all, or as
+    derived by code this process no longer runs, would leave every runtime
+    reader deriving it again, so it is reported as needing republication.
     """
     roots = canonical_authoring_root_pair(registry_root, source_root)
     receipt = capture_receipt(*roots, profile_schema_path=profile_schema_path)
@@ -418,7 +423,11 @@ def authority_database_currency(
         reader = SQLiteAuthorityReader(descriptor_path)
         try:
             recorded_identity = reader.pin().logical_generation
-            publishes_capture_scope = reader.capture_scope() is not None
+            publishes_derivations = (
+                reader.capture_scope() is not None
+                and reader.profile_grounding() is not None
+                and reader.applicability_rules() is not None
+            )
         finally:
             reader.close()
     except AuthorityStoreFormatError as exc:
@@ -428,13 +437,16 @@ def authority_database_currency(
     except (AuthorityStoreError, OSError, ValueError) as exc:
         return _unknown_generation_currency(descriptor_path, AuthorityDatabaseCurrencyStatus.UNREADABLE, receipt, exc)
     current = recorded_identity == receipt.source_identity_digest
-    if current and not publishes_capture_scope:
+    if current and not publishes_derivations:
         return AuthorityDatabaseCurrency(
             descriptor_path=descriptor_path,
             status=AuthorityDatabaseCurrencyStatus.DERIVATIONS_STALE,
             candidate_identity_digest=receipt.source_identity_digest,
             recorded_identity_digest=recorded_identity,
-            detail="the indexed generation records the live legal sources but no capture scope this code derives",
+            detail=(
+                "the indexed generation records the live legal sources but no capture scope, "
+                "profile grounding or applicability rules this code derives"
+            ),
         )
     return AuthorityDatabaseCurrency(
         descriptor_path=descriptor_path,

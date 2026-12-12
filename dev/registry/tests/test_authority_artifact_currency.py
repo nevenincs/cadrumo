@@ -21,8 +21,10 @@ from typer.testing import CliRunner
 
 from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.applicability_rule_contract import APPLICABILITY_RULE_TABLES
 from cadrumo.domain.calculations.registry.authority_store import AuthorityDescriptor, SQLiteAuthorityReader
 from cadrumo.domain.calculations.registry.capture_scope_contract import CAPTURE_SCOPE_TABLES, derivation_digest
+from cadrumo.domain.calculations.registry.profile_grounding_contract import PROFILE_GROUNDING_TABLES
 from cadrumo.domain.calculations.registry.snapshot_proof import SNAPSHOT_PROOF_TABLES, ValidatorSource
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
@@ -134,6 +136,7 @@ def test_the_published_database_records_nothing_about_the_compiler_or_its_enviro
             row[0] for row in connection.execute("SELECT module FROM snapshot_proof_validator_sources")
         }
         derivation_modules = {row[0] for row in connection.execute("SELECT module FROM capture_scope_sources")}
+        grounding_modules = {row[0] for row in connection.execute("SELECT module FROM profile_grounding_sources")}
     finally:
         connection.close()
 
@@ -143,12 +146,16 @@ def test_the_published_database_records_nothing_about_the_compiler_or_its_enviro
         "dependencies",
         *SNAPSHOT_PROOF_TABLES,
         *CAPTURE_SCOPE_TABLES,
+        *PROFILE_GROUNDING_TABLES,
+        *APPLICABILITY_RULE_TABLES,
     }
     assert manifest_columns == {"singleton", "format", "logical_generation", "component_count"}
     assert validator_modules
     assert all(module == "cadrumo" or module.startswith("cadrumo.") for module in validator_modules)
     assert derivation_modules
     assert all(module == "cadrumo" or module.startswith("cadrumo.") for module in derivation_modules)
+    assert grounding_modules
+    assert all(module == "cadrumo" or module.startswith("cadrumo.") for module in grounding_modules)
 
 
 def test_unchanged_inputs_reproduce_the_same_source_identity(tmp_path: Path) -> None:
@@ -373,6 +380,81 @@ def test_a_capture_scope_derived_by_other_code_needs_republication(tmp_path: Pat
         (
             ("UPDATE capture_scope_sources SET sha256 = ? WHERE module = ?", (edited[0].sha256, edited[0].module)),
             ("UPDATE capture_scope_contract SET derivation_digest = ?", (derivation_digest(edited),)),
+        ),
+    )
+
+    currency = publication.currency()
+
+    assert currency.status is AuthorityDatabaseCurrencyStatus.DERIVATIONS_STALE
+    assert not currency.is_current
+
+
+def test_a_current_generation_without_its_profile_grounding_needs_republication(tmp_path: Path) -> None:
+    """A v7 database of the live sources is admitted, but runtime would invert every revision for the grounding."""
+    publication = _fresh_publication(tmp_path)
+    _rewrite_published_manifest(
+        publication.artifact_path,
+        (
+            *((f"DROP TABLE {table}", ()) for table in reversed(PROFILE_GROUNDING_TABLES)),
+            *((f"DROP TABLE {table}", ()) for table in reversed(APPLICABILITY_RULE_TABLES)),
+            ("UPDATE authority_manifest SET format = ?", ("cadrumo-authority-sqlite-v7",)),
+        ),
+    )
+
+    currency = publication.currency()
+
+    assert currency.status is AuthorityDatabaseCurrencyStatus.DERIVATIONS_STALE
+    assert currency.recorded_identity_digest == currency.candidate_identity_digest
+    assert not currency.is_current
+
+
+def test_a_profile_grounding_derived_by_other_code_needs_republication(tmp_path: Path) -> None:
+    publication = _fresh_publication(tmp_path)
+    descriptor = AuthorityDescriptor.read(publication.artifact_path)
+    connection = sqlite3.connect(publication.artifact_path.parent / descriptor.database)
+    try:
+        sources = tuple(
+            ValidatorSource(module, sha256)
+            for module, sha256 in connection.execute(
+                "SELECT module, sha256 FROM profile_grounding_sources ORDER BY module"
+            )
+        )
+    finally:
+        connection.close()
+    edited = (ValidatorSource(sources[0].module, sha256_hex(b"other derivation source")), *sources[1:])
+    _rewrite_published_manifest(
+        publication.artifact_path,
+        (
+            ("UPDATE profile_grounding_sources SET sha256 = ? WHERE module = ?", (edited[0].sha256, edited[0].module)),
+            ("UPDATE profile_grounding_contract SET derivation_digest = ?", (derivation_digest(edited),)),
+        ),
+    )
+
+    currency = publication.currency()
+
+    assert currency.status is AuthorityDatabaseCurrencyStatus.DERIVATIONS_STALE
+    assert not currency.is_current
+
+
+def test_applicability_rules_selected_by_other_code_need_republication(tmp_path: Path) -> None:
+    publication = _fresh_publication(tmp_path)
+    descriptor = AuthorityDescriptor.read(publication.artifact_path)
+    connection = sqlite3.connect(publication.artifact_path.parent / descriptor.database)
+    try:
+        sources = tuple(
+            ValidatorSource(module, sha256)
+            for module, sha256 in connection.execute(
+                "SELECT module, sha256 FROM applicability_rule_sources ORDER BY module"
+            )
+        )
+    finally:
+        connection.close()
+    edited = (ValidatorSource(sources[0].module, sha256_hex(b"other selection source")), *sources[1:])
+    _rewrite_published_manifest(
+        publication.artifact_path,
+        (
+            ("UPDATE applicability_rule_sources SET sha256 = ? WHERE module = ?", (edited[0].sha256, edited[0].module)),
+            ("UPDATE applicability_rule_contract SET derivation_digest = ?", (derivation_digest(edited),)),
         ),
     )
 

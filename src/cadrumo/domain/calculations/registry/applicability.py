@@ -315,9 +315,10 @@ def _declared_applicability_rule(
 ) -> ModeloApplicabilityRule | None:
     """Return the rule a pinned revision of ``modelo`` declares, or ``None`` when none does.
 
-    Reading the rule decodes whole revisions, the largest components a
-    generation holds, and a calendar asks for the same few modelos hundreds of
-    times. When ``operation`` is the governed-fact scope the rule is hydrated
+    A published generation answers the rule's fragment from a row; an earlier
+    one decodes whole revisions, the largest components a generation holds, and
+    a calendar asks for the same few modelos hundreds of times. When
+    ``operation`` is the governed-fact scope the rule is hydrated
     against, the hydrated rule is shared under that operation's generation
     incarnation; any other pairing hydrates afresh.
     """
@@ -340,13 +341,15 @@ def _hydrate_declared_applicability_rule(
     operation: PinnedAuthorityOperation,
     modelo: Modelo,
 ) -> ModeloApplicabilityRule | None:
+    from .applicability_rule_publication import declared_applicability_fragment, published_applicability_fragment
+
     if modelo.value not in operation.modelo_ids():
         return None
-    for metadata in operation.modelo_directory(modelo.value).revisions:
-        revision = operation.revision(modelo.value, metadata.id)
-        if revision.applicability:
-            return hydrate_applicability_rule(modelo, revision.applicability[0])
-    return None
+    answered, fragment = published_applicability_fragment(operation, modelo.value)
+    if not answered:
+        declared = declared_applicability_fragment(operation, modelo.value)
+        fragment = None if declared is None else declared[1]
+    return None if fragment is None else hydrate_applicability_rule(modelo, fragment)
 
 
 def _authority_revisions(authority: ValidatedRegistryAuthority, modelo: Modelo) -> Iterable[tuple[str, ModeloRevision]]:

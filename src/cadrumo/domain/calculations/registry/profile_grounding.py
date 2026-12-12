@@ -6,8 +6,9 @@ legal provisions. That grounding is never hand-authored — it is a projection
 over the validated registry: every ``source = "profile"``
 :class:`BindingDefinition` names the profile key(s) it consumes in its
 selector and carries its own ``legal_refs`` / ``source_refs``, so the index
-inverts that relation once per published authority generation and the
-flow reads it at flow-compile time.
+inverts that relation. Publication inverts it once per generation and
+records it in the published database; the flow reads it at flow-compile
+time.
 
 Only value-consuming selector members contribute (the scalar ``profile_key``
 and the composite ``profile_keys``). A ``required_when_profile_key`` gate
@@ -18,8 +19,9 @@ gated key's legal basis; it is deliberately excluded.
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping
+from types import MappingProxyType
+from typing import Final
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -27,10 +29,14 @@ from ....core.aggregation import BindingSourceKind
 from ....core.modelo import Modelo
 from ....core.models import STRICT_FROZEN_CONFIG
 from .authority import PinnedAuthorityOperation
+from .authority_store import SQLiteAuthorityReader, unretained_authority_loads
 from .binding_selector_utils import provider_member
+from .capture_scope_contract import CaptureScopeContract, derivation_digest
 from .errors import RegistryValidationError
 from .profile_bindings import ProfileProvider
+from .profile_grounding_contract import GroundingMembers, PublishedProfileGrounding
 from .schema import BindingDefinition
+from .snapshot_proof import module_source_closure
 
 
 def _runtime_object(value: object) -> object:
@@ -55,174 +61,74 @@ class ProfileKeyGrounding(BaseModel):
 
 
 _GROUNDING_INDEX_CACHE_MAXSIZE = 4
-# How often a deferred warm-up asks again whether it may continue.
-_DEFERRED_POLL_SECONDS = 0.05
-
-
-@dataclass(frozen=True, slots=True)
-class _Flight:
-    """One walk under way: ``done`` once it ends, ``joined`` once a read waits for it."""
-
-    done: threading.Event = field(default_factory=threading.Event)
-    joined: threading.Event = field(default_factory=threading.Event)
-
+_DERIVATION_ROOT: Final = __name__
+"""The module whose import closure publication records as the code that inverted the registry."""
 
 _grounding_index_cache: dict[str, Mapping[str, ProfileKeyGrounding]] = {}
-# The one walk under way per generation. A flight exists only while its owner
-# is computing, so a caller that waits on one waits on work already begun.
-_grounding_index_flights: dict[str, _Flight] = {}
 _grounding_index_cache_lock = threading.Lock()
 
 
 def build_profile_grounding_index(
     operation: PinnedAuthorityOperation,
 ) -> Mapping[str, ProfileKeyGrounding]:
-    """Invert every profile-sourced binding into a per-profile-key grounding map.
+    """Return every profile key's grounding: the modelos and provisions whose profile bindings consume it.
 
-    Walks every revision the operation's pinned generation publishes and each
-    revision's bindings; a key never consumed by any profile binding is simply
-    absent (the flow renders no legal zone for it — nothing is invented).
+    A key never consumed by any profile binding is simply absent (the flow
+    renders no legal zone for it: nothing is invented). The index of a
+    published generation is read from the rows publication recorded for it.
+    A database of an earlier format, one derived by code this process no
+    longer runs, or a reader that is not a published database is inverted
+    here, walking every revision the pinned generation publishes.
 
-    Memoised per published logical generation: this is a full registry-wide
-    walk, and the profile-preflight report path (blocking gate, ``config
-    profile preflight``, ``app modelo readiness``) can call it several times
-    per operator invocation. Every lease of the same generation yields the same
-    index, so the cache keys on the generation's logical identity in a small
-    FIFO-bounded dict: at most :data:`_GROUNDING_INDEX_CACHE_MAXSIZE` entries
-    are retained, evicting the oldest when a new generation is published into a
+    Memoised per published logical generation in a small FIFO-bounded dict:
+    at most :data:`_GROUNDING_INDEX_CACHE_MAXSIZE` entries are retained,
+    evicting the oldest when a new generation is published into a
     long-running process.
-
-    The walk is single-flight per generation: a caller that finds another
-    thread already walking the same generation waits for that walk instead of
-    repeating it, and computes the index itself if that walk fails or is
-    abandoned.
     """
     cache_key = operation.generation.logical_generation
-    while True:
-        claim = _claim_grounding_walk(cache_key)
-        if isinstance(claim, _CachedGrounding):
-            return claim.index
-        if isinstance(claim, _WalkUnderWay):
-            # A deferred warm-up stops deferring once a read waits for it. The
-            # owner ends its flight whether it cached, failed or was abandoned;
-            # without a cache entry this caller claims the next walk.
-            claim.flight.joined.set()
-            claim.flight.done.wait()
-            continue
-        # This walk polls no abandonment and never defers, so it returns an index or raises.
-        index = _walk_and_cache(operation, claim, abandoned=None, deferred=None)
-        if index is not None:
-            return index
-
-
-def warm_profile_grounding_index(
-    operation: PinnedAuthorityOperation,
-    *,
-    abandoned: Callable[[], bool],
-    deferred: Callable[[], bool] | None = None,
-) -> bool:
-    """Compute and cache the operation generation's index ahead of the first reader.
-
-    Never waits on another walk: when the index is already cached, or another
-    thread is already walking this generation, it returns at once. ``abandoned``
-    is polled between revisions; once it answers true the walk stops, nothing is
-    cached, and any reader that joined the walk computes the index itself.
-
-    ``deferred`` is also polled between revisions. While it answers true the
-    walk pauses before its next revision, so foreground work does not share the
-    interpreter with a registry-wide decode it is not waiting for. A read that
-    joins the walk ends the pause at once: that read waits for this walk, so
-    the walk never defers to the work that needs it.
-
-    Returns:
-        Whether this call computed and cached the index.
-    """
-    claim = _claim_grounding_walk(operation.generation.logical_generation)
-    if not isinstance(claim, _OwnedWalk):
-        return False
-    return _walk_and_cache(operation, claim, abandoned=abandoned, deferred=deferred) is not None
-
-
-@dataclass(frozen=True, slots=True)
-class _CachedGrounding:
-    index: Mapping[str, ProfileKeyGrounding]
-
-
-@dataclass(frozen=True, slots=True)
-class _WalkUnderWay:
-    flight: _Flight
-
-
-@dataclass(frozen=True, slots=True)
-class _OwnedWalk:
-    cache_key: str
-    flight: _Flight
-
-
-def _claim_grounding_walk(cache_key: str) -> _CachedGrounding | _WalkUnderWay | _OwnedWalk:
-    """Find the cached index, the walk under way, or claim the walk for the caller."""
     with _grounding_index_cache_lock:
         cached = _grounding_index_cache.get(cache_key)
-        if cached is not None:
-            return _CachedGrounding(cached)
-        flight = _grounding_index_flights.get(cache_key)
-        if flight is not None:
-            return _WalkUnderWay(flight)
-        flight = _Flight()
-        _grounding_index_flights[cache_key] = flight
-        return _OwnedWalk(cache_key, flight)
+    if cached is not None:
+        return cached
+    published = published_profile_grounding(operation)
+    if published is None:
+        index = _grounding_from_members(_invert_profile_bindings(operation))
+    else:
+        index = _grounding_from_members(published.members)
+    with _grounding_index_cache_lock:
+        _grounding_index_cache[cache_key] = index
+        while len(_grounding_index_cache) > _GROUNDING_INDEX_CACHE_MAXSIZE:
+            del _grounding_index_cache[next(iter(_grounding_index_cache))]
+    return index
 
 
-def _walk_and_cache(
-    operation: PinnedAuthorityOperation,
-    claim: _OwnedWalk,
-    *,
-    abandoned: Callable[[], bool] | None,
-    deferred: Callable[[], bool] | None,
-) -> Mapping[str, ProfileKeyGrounding] | None:
-    """Run the claimed walk, cache a completed index and always release the claim.
+def published_profile_grounding(operation: PinnedAuthorityOperation) -> PublishedProfileGrounding | None:
+    """Return the grounding the operation's admitted database publishes, when this process may use it.
 
-    Returns ``None``, caching nothing, when ``abandoned`` stopped the walk.
+    ``None`` for a reader that is not an admitted published database, a
+    database published without the grounding, or one whose derivation code
+    differs from this process's: the caller then inverts the registry.
     """
-    try:
-        pause = None if deferred is None else _deferral(deferred, claim.flight.joined)
-        index = _compute_profile_grounding_index(operation, abandoned=abandoned, pause=pause)
-        if index is None:
-            return None
-        with _grounding_index_cache_lock:
-            _grounding_index_cache[claim.cache_key] = index
-            while len(_grounding_index_cache) > _GROUNDING_INDEX_CACHE_MAXSIZE:
-                oldest_key = next(iter(_grounding_index_cache))
-                del _grounding_index_cache[oldest_key]
-        return index
-    finally:
-        with _grounding_index_cache_lock:
-            del _grounding_index_flights[claim.cache_key]
-        claim.flight.done.set()
+    reader = operation.reader
+    if not isinstance(reader, SQLiteAuthorityReader):
+        return None
+    reader.require_pin(operation.generation)
+    return reader.profile_grounding()
 
 
-def _deferral(deferred: Callable[[], bool], joined: threading.Event) -> Callable[[Callable[[], bool]], None]:
-    """Build the between-revision pause of a deferred walk; a joined read ends it."""
+def derive_profile_grounding(operation: PinnedAuthorityOperation) -> PublishedProfileGrounding:
+    """Invert the generation's profile bindings for publication, recording the code that did it.
 
-    def pause(abandoned: Callable[[], bool]) -> None:
-        while not joined.is_set() and not abandoned() and deferred():
-            joined.wait(_DEFERRED_POLL_SECONDS)
-
-    return pause
-
-
-def _never_abandoned() -> bool:
-    return False
-
-
-def _walk_abandoned(
-    abandoned: Callable[[], bool] | None,
-    pause: Callable[[Callable[[], bool]], None] | None,
-) -> bool:
-    """Wait at the revision boundary while ``pause`` holds, then report whether the walk was abandoned."""
-    if pause is not None:
-        pause(abandoned or _never_abandoned)
-    return abandoned is not None and abandoned()
+    Components loaded here are not retained in the shared budget, so the
+    walk does not hold the whole registry decoded.
+    """
+    with unretained_authority_loads(operation.reader):
+        members = _invert_profile_bindings(operation)
+    sources = module_source_closure((_DERIVATION_ROOT,))
+    return PublishedProfileGrounding(
+        contract=CaptureScopeContract(sources=sources, digest=derivation_digest(sources)),
+        members=members,
+    )
 
 
 def _fold_profile_bindings(
@@ -243,24 +149,12 @@ def _fold_profile_bindings(
             source_refs.setdefault(key, set()).update(binding.source_refs)
 
 
-def _compute_profile_grounding_index(
-    operation: PinnedAuthorityOperation,
-    *,
-    abandoned: Callable[[], bool] | None = None,
-    pause: Callable[[Callable[[], bool]], None] | None = None,
-) -> Mapping[str, ProfileKeyGrounding] | None:
-    """Perform the uncached registry walk :func:`build_profile_grounding_index` memoises.
-
-    Returns ``None`` once ``abandoned`` answers true between revisions.
-    ``pause`` runs before each revision and returns once the walk may go on.
-    """
+def _invert_profile_bindings(operation: PinnedAuthorityOperation) -> Mapping[str, GroundingMembers]:
+    """Walk every published revision's bindings into each profile key's sorted grounding members."""
     modelos: dict[str, set[str]] = {}
     legal_refs: dict[str, set[str]] = {}
     source_refs: dict[str, set[str]] = {}
-
     for modelo_id, revision_id in operation.revision_ids():
-        if _walk_abandoned(abandoned, pause):
-            return None
         _fold_profile_bindings(
             operation.revision(modelo_id, revision_id).bindings,
             modelo_id,
@@ -268,16 +162,29 @@ def _compute_profile_grounding_index(
             legal_refs=legal_refs,
             source_refs=source_refs,
         )
-
     return {
-        key: ProfileKeyGrounding(
-            profile_key=key,
-            modelos=tuple(Modelo(code) for code in sorted(modelos[key])),
+        key: GroundingMembers(
+            modelos=tuple(sorted(modelos[key])),
             legal_refs=tuple(sorted(legal_refs[key])),
             source_refs=tuple(sorted(source_refs[key])),
         )
         for key in sorted(modelos)
     }
+
+
+def _grounding_from_members(members: Mapping[str, GroundingMembers]) -> Mapping[str, ProfileKeyGrounding]:
+    # Every reader of a generation shares this index, so none may change it for the others.
+    return MappingProxyType(
+        {
+            key: ProfileKeyGrounding(
+                profile_key=key,
+                modelos=tuple(Modelo(code) for code in grounding.modelos),
+                legal_refs=grounding.legal_refs,
+                source_refs=grounding.source_refs,
+            )
+            for key, grounding in sorted(members.items())
+        }
+    )
 
 
 def binding_profile_keys(binding: BindingDefinition) -> tuple[str, ...]:
@@ -322,5 +229,6 @@ __all__ = [
     "ProfileKeyGrounding",
     "binding_profile_keys",
     "build_profile_grounding_index",
-    "warm_profile_grounding_index",
+    "derive_profile_grounding",
+    "published_profile_grounding",
 ]

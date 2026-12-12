@@ -9,13 +9,14 @@ tick (about 15.6 ms): a read making a few hundred such calls took seconds.
 
 The worker is real and separate: a served runtime launches it, two signed-in
 connections reach it over native IPC, and every read runs through the composed
-supervisor. The CPU-bound neighbour is the first ``modelo.readiness`` of a
-fresh worker, which builds the profile grounding index on demand; the trivial
+supervisor. The CPU-bound neighbour is the first overview calendar of a fresh
+worker, which judges every modelo's applicability and deadlines; the trivial
 read is ``ledger.prorrata.list`` of an empty register.
 
 The gate: the trivial read's median beside the neighbour stays within twice
 its median alone, plus a fixed allowance for one scheduling quantum. The first
-read after sign-in and the neighbour's own duration are printed as advisories.
+read after sign-in, into a worker that started with it and into one a watched
+sign-in prepared, and the neighbour's own duration are printed as advisories.
 """
 
 from __future__ import annotations
@@ -104,7 +105,7 @@ def _trivial_read(client: FrontendClient) -> float:
 
 
 def _calendar(client: FrontendClient) -> None:
-    """Read the calendar of a profile with no declared taxpayer model, which names its missing facts' grounding."""
+    """Read the calendar of a profile with no declared taxpayer model over the next quarter."""
     today = date.today()
     request = OverviewReadRequest(
         profile_id=client.profile_id,

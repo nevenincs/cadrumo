@@ -264,7 +264,6 @@ def test_an_admitted_person_composes_once_ahead_and_the_first_operation_joins_th
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(profile_grounding, "_grounding_index_cache", {})
-    monkeypatch.setattr(profile_grounding, "_grounding_index_flights", {})
     with isolated_shared_authority(tmp_path):
         host = _GatedHost()
 
@@ -292,7 +291,6 @@ def test_an_admitted_person_composes_once_ahead_and_the_first_operation_joins_th
     assert cast("_Services", services).adoptions == 1
     # Admission walks nothing registry-wide: the grounding index waits for the read that needs it.
     assert profile_grounding._grounding_index_cache == {}
-    assert profile_grounding._grounding_index_flights == {}
 
 
 def test_the_after_composition_hook_runs_once_with_the_services_and_never_for_a_failed_composition() -> None:

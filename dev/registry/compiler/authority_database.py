@@ -9,6 +9,11 @@ from tempfile import TemporaryDirectory
 
 from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import hash_file, sha256_hex
+from cadrumo.domain.calculations.registry.applicability_rule_contract import (
+    APPLICABILITY_RULE_DDL,
+    PublishedApplicabilityRules,
+)
+from cadrumo.domain.calculations.registry.applicability_rule_publication import derive_applicability_rules
 from cadrumo.domain.calculations.registry.authority import IndexedRegistryAuthority
 from cadrumo.domain.calculations.registry.authority_artifact import (
     AuthorityArtifact,
@@ -35,6 +40,14 @@ from cadrumo.domain.calculations.registry.authority_store import AUTHORITY_DATAB
 from cadrumo.domain.calculations.registry.capture_scope import derive_capture_scope
 from cadrumo.domain.calculations.registry.capture_scope_contract import CAPTURE_SCOPE_DDL, CaptureScopeSet
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.profile_grounding import derive_profile_grounding
+from cadrumo.domain.calculations.registry.profile_grounding_contract import (
+    LEGAL_REF_MEMBER,
+    MODELO_MEMBER,
+    PROFILE_GROUNDING_DDL,
+    SOURCE_REF_MEMBER,
+    PublishedProfileGrounding,
+)
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.snapshot_globals import SnapshotGlobalCatalogues
 from cadrumo.domain.calculations.registry.snapshot_proof import (
@@ -66,7 +79,8 @@ def build_authority_database(path: Path, artifact: AuthorityArtifact) -> Compile
     is taken. Every build proves: a declared cell that fails at or below its
     revision's declared grade raises ``SnapshotProofPublicationError`` and
     leaves nothing to publish. The capture scope is derived through the same
-    reader after the proofs and joins the database with them.
+    reader after the proofs and joins the database with them, and so are the
+    profile grounding index and each modelo's declared applicability rule.
     """
     if path.exists():
         raise RegistryValidationError(f"authority database staging path already exists: {path}")
@@ -97,13 +111,17 @@ def build_authority_database(path: Path, artifact: AuthorityArtifact) -> Compile
             )
         finally:
             connection.close()
-        proofs, capture_scope = _sweep_staged_database(path, artifact.identity_digest)
+        proofs, capture_scope, profile_grounding, applicability_rules = _sweep_staged_database(
+            path, artifact.identity_digest
+        )
         connection = sqlite3.connect(path)
         try:
             connection.execute("PRAGMA journal_mode = DELETE")
             connection.execute("PRAGMA synchronous = FULL")
             _insert_snapshot_proofs(connection, proofs)
             _insert_capture_scope(connection, capture_scope)
+            _insert_profile_grounding(connection, profile_grounding)
+            _insert_applicability_rules(connection, applicability_rules)
             connection.commit()
             _require_integrity(connection)
             connection.execute("VACUUM")
@@ -127,8 +145,13 @@ def _require_integrity(connection: sqlite3.Connection) -> None:
         raise RegistryValidationError(f"compiled authority database integrity_check failed: {integrity!r}")
 
 
-def _sweep_staged_database(path: Path, logical_generation: str) -> tuple[SnapshotProofSet, CaptureScopeSet]:
-    """Sweep the staged, still proofless database through the runtime reader for its proofs and capture scope.
+def _sweep_staged_database(
+    path: Path, logical_generation: str
+) -> tuple[SnapshotProofSet, CaptureScopeSet, PublishedProfileGrounding, PublishedApplicabilityRules]:
+    """Sweep the staged, still proofless database through the runtime reader for what publication derives from it.
+
+    That is its snapshot proofs, its capture scope, its profile grounding and
+    its declared applicability rules.
 
     The reader admits only a content-addressed file that a descriptor names,
     so for the sweep alone the staged file moves into a private directory
@@ -157,7 +180,12 @@ def _sweep_staged_database(path: Path, logical_generation: str) -> tuple[Snapsho
                 authority = IndexedRegistryAuthority(descriptor_path)
                 try:
                     with authority.operation() as operation:
-                        return prove_snapshot_selectors(operation), derive_capture_scope(operation)
+                        return (
+                            prove_snapshot_selectors(operation),
+                            derive_capture_scope(operation),
+                            derive_profile_grounding(operation),
+                            derive_applicability_rules(operation),
+                        )
                 finally:
                     authority.close()
         finally:
@@ -210,6 +238,51 @@ def _insert_capture_scope(connection: sqlite3.Connection, published: CaptureScop
         (
             (modelo, year, period, int(declares))
             for (modelo, year, period), declares in sorted(scope.previous_filing_reads.items())
+        ),
+    )
+
+
+def _insert_profile_grounding(connection: sqlite3.Connection, published: PublishedProfileGrounding) -> None:
+    connection.execute(
+        "INSERT INTO profile_grounding_contract(singleton, derivation_digest) VALUES (1, ?)",
+        (published.contract.digest,),
+    )
+    connection.executemany(
+        "INSERT INTO profile_grounding_sources(module, sha256) VALUES (?, ?)",
+        ((source.module, source.sha256) for source in published.contract.sources),
+    )
+    connection.executemany(
+        "INSERT INTO profile_grounding_keys(profile_key) VALUES (?)", ((key,) for key in sorted(published.members))
+    )
+    connection.executemany(
+        "INSERT INTO profile_grounding_members(profile_key, member_kind, member) VALUES (?, ?, ?)",
+        (
+            (key, kind, member)
+            for key, grounding in sorted(published.members.items())
+            for kind, members in (
+                (MODELO_MEMBER, grounding.modelos),
+                (LEGAL_REF_MEMBER, grounding.legal_refs),
+                (SOURCE_REF_MEMBER, grounding.source_refs),
+            )
+            for member in members
+        ),
+    )
+
+
+def _insert_applicability_rules(connection: sqlite3.Connection, published: PublishedApplicabilityRules) -> None:
+    connection.execute(
+        "INSERT INTO applicability_rule_contract(singleton, derivation_digest) VALUES (1, ?)",
+        (published.contract.digest,),
+    )
+    connection.executemany(
+        "INSERT INTO applicability_rule_sources(module, sha256) VALUES (?, ?)",
+        ((source.module, source.sha256) for source in published.contract.sources),
+    )
+    connection.executemany(
+        "INSERT INTO applicability_rules(modelo_id, revision_id, fragment) VALUES (?, ?, ?)",
+        (
+            (modelo, None, None) if declared is None else (modelo, declared.revision_id, declared.fragment_json)
+            for modelo, declared in sorted(published.fragments.items())
         ),
     )
 
@@ -521,7 +594,7 @@ def create_schema(connection: sqlite3.Connection) -> None:
         CREATE INDEX dependencies_target ON dependencies(dependency_kind, dependency_key);
         """
     )
-    for statement in (*SNAPSHOT_PROOF_DDL, *CAPTURE_SCOPE_DDL):
+    for statement in (*SNAPSHOT_PROOF_DDL, *CAPTURE_SCOPE_DDL, *PROFILE_GROUNDING_DDL, *APPLICABILITY_RULE_DDL):
         connection.execute(statement)
 
 

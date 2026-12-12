@@ -20,6 +20,11 @@ from ....core.errors.hierarchy import CadrumoError
 from ....core.file_change_time import file_change_time_ns
 from ....core.hashing import hash_file, reject_duplicate_json_members, reject_json_constant, sha256_hex
 from ....core.type_guards import is_str_keyed_dict
+from .applicability_rule_contract import (
+    APPLICABILITY_RULE_TABLES,
+    DeclaredApplicabilityFragment,
+    PublishedApplicabilityRules,
+)
 from .authority_artifact import (
     AuthorityComponentQuery,
     AuthorityGenerationPin,
@@ -38,6 +43,14 @@ from .capture_scope_contract import (
     CaptureScopeSet,
     runtime_derivation_matches,
 )
+from .profile_grounding_contract import (
+    LEGAL_REF_MEMBER,
+    MODELO_MEMBER,
+    PROFILE_GROUNDING_TABLES,
+    SOURCE_REF_MEMBER,
+    GroundingMembers,
+    PublishedProfileGrounding,
+)
 from .snapshot_proof import (
     SNAPSHOT_PROOF_TABLES,
     SnapshotCrossCheckProof,
@@ -50,13 +63,16 @@ _OLDEST_SQLITE_VERSION = (3, 37, 0)
 
 _MAX_CONNECTION_CHECKOUTS: Final = 4
 
-AUTHORITY_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v7"
-#: The preceding format: identical components and proofs, without the published capture scope.
+AUTHORITY_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v8"
+#: The preceding format: identical components, proofs and capture scope, without the published profile
+#: grounding and applicability rules.
+_GROUNDINGLESS_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v7"
+#: The format before it: identical components and proofs, without the published capture scope.
 _SCOPELESS_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v6"
 #: The format before it: identical components, its proofs bound to a run-date window, so read without proofs.
 _PROOFLESS_DATABASE_FORMAT: Final = "cadrumo-authority-sqlite-v5"
 _ADMITTED_DATABASE_FORMATS: Final = frozenset(
-    {_PROOFLESS_DATABASE_FORMAT, _SCOPELESS_DATABASE_FORMAT, AUTHORITY_DATABASE_FORMAT}
+    {_PROOFLESS_DATABASE_FORMAT, _SCOPELESS_DATABASE_FORMAT, _GROUNDINGLESS_DATABASE_FORMAT, AUTHORITY_DATABASE_FORMAT}
 )
 AUTHORITY_DESCRIPTOR_FORMAT: Final = "cadrumo-authority-descriptor-v1"
 #: The one file in an authority directory that selects its current database.
@@ -296,6 +312,9 @@ class SQLiteAuthorityReader:
         self._proof_contract: tuple[SnapshotProofContract | None] | None = None
         self._has_capture_scope = False
         self._capture_scope: tuple[CaptureScope | None] | None = None
+        self._has_profile_grounding = False
+        self._profile_grounding: tuple[PublishedProfileGrounding | None] | None = None
+        self._applicability_rules: tuple[PublishedApplicabilityRules | None] | None = None
         for _ in range(max_connections):
             connection = self._open_connection()
             self._all_connections.append(connection)
@@ -449,6 +468,133 @@ class SQLiteAuthorityReader:
         """
         self.verify_database_identity()
         return self._read_capture_scope() if self._has_capture_scope else None
+
+    def profile_grounding(self) -> PublishedProfileGrounding | None:
+        """Return the profile grounding this database publishes, when this process runs the code that derived it.
+
+        ``None`` for a database of an earlier format, or one whose recorded
+        derivation closure differs from this process's sources. The grounding
+        is read once per admitted database; identity is still verified on
+        every call.
+        """
+        self.verify_database_identity()
+        with self._state_lock:
+            if self._profile_grounding is not None:
+                return self._profile_grounding[0]
+        published = self.profile_grounding_record()
+        usable = published if published is not None and runtime_derivation_matches(published.contract) else None
+        with self._state_lock:
+            self._profile_grounding = (usable,)
+        return usable
+
+    def profile_grounding_record(self) -> PublishedProfileGrounding | None:
+        """Return the profile grounding and derivation contract as recorded, used or not.
+
+        ``None`` for an earlier format, or a database still being published
+        whose grounding is not yet written.
+        """
+        self.verify_database_identity()
+        if not self._has_profile_grounding:
+            return None
+        with self._checkout() as connection:
+            contract_row = connection.execute(
+                "SELECT derivation_digest FROM profile_grounding_contract WHERE singleton = 1"
+            ).fetchone()
+            source_rows = connection.execute(
+                "SELECT module, sha256 FROM profile_grounding_sources ORDER BY module"
+            ).fetchall()
+            key_rows = connection.execute(
+                "SELECT profile_key FROM profile_grounding_keys ORDER BY profile_key"
+            ).fetchall()
+            member_rows = connection.execute(
+                "SELECT profile_key, member_kind, member FROM profile_grounding_members "
+                "ORDER BY profile_key, member_kind, member"
+            ).fetchall()
+        self.verify_database_identity()
+        if contract_row is None:
+            return None
+        if not isinstance(contract_row[0], str) or not _SHA256_HEX.fullmatch(contract_row[0]):
+            raise AuthorityStoreCorruptionError("authority profile grounding has no valid derivation digest")
+        sources: list[ValidatorSource] = []
+        for module, sha256 in source_rows:
+            if not isinstance(module, str) or not isinstance(sha256, str) or _SHA256_HEX.fullmatch(sha256) is None:
+                raise AuthorityStoreCorruptionError("authority profile grounding derivation source is malformed")
+            sources.append(ValidatorSource(module, sha256))
+        members: dict[str, dict[str, list[str]]] = {
+            str(key): {MODELO_MEMBER: [], LEGAL_REF_MEMBER: [], SOURCE_REF_MEMBER: []} for (key,) in key_rows
+        }
+        for key, kind, member in member_rows:
+            members[str(key)][str(kind)].append(str(member))
+        if any(not kinds[MODELO_MEMBER] for kinds in members.values()):
+            raise AuthorityStoreCorruptionError("authority profile grounding names a key no modelo consumes")
+        return PublishedProfileGrounding(
+            contract=CaptureScopeContract(sources=tuple(sources), digest=contract_row[0]),
+            members={
+                key: GroundingMembers(
+                    modelos=tuple(kinds[MODELO_MEMBER]),
+                    legal_refs=tuple(kinds[LEGAL_REF_MEMBER]),
+                    source_refs=tuple(kinds[SOURCE_REF_MEMBER]),
+                )
+                for key, kinds in members.items()
+            },
+        )
+
+    def applicability_rules(self) -> PublishedApplicabilityRules | None:
+        """Return the applicability rules this database publishes, when this process runs the code that selected them.
+
+        ``None`` for a database of an earlier format, or one whose recorded
+        selection closure differs from this process's sources. The rules are
+        read once per admitted database; identity is still verified on every
+        call.
+        """
+        self.verify_database_identity()
+        with self._state_lock:
+            if self._applicability_rules is not None:
+                return self._applicability_rules[0]
+        published = self.applicability_rules_record()
+        usable = published if published is not None and runtime_derivation_matches(published.contract) else None
+        with self._state_lock:
+            self._applicability_rules = (usable,)
+        return usable
+
+    def applicability_rules_record(self) -> PublishedApplicabilityRules | None:
+        """Return the applicability rules and selection contract as recorded, used or not.
+
+        ``None`` for an earlier format, or a database still being published
+        whose rules are not yet written.
+        """
+        self.verify_database_identity()
+        if not self._has_profile_grounding:
+            return None
+        with self._checkout() as connection:
+            contract_row = connection.execute(
+                "SELECT derivation_digest FROM applicability_rule_contract WHERE singleton = 1"
+            ).fetchone()
+            source_rows = connection.execute(
+                "SELECT module, sha256 FROM applicability_rule_sources ORDER BY module"
+            ).fetchall()
+            rule_rows = connection.execute(
+                "SELECT modelo_id, revision_id, fragment FROM applicability_rules ORDER BY modelo_id"
+            ).fetchall()
+        self.verify_database_identity()
+        if contract_row is None:
+            return None
+        if not isinstance(contract_row[0], str) or not _SHA256_HEX.fullmatch(contract_row[0]):
+            raise AuthorityStoreCorruptionError("authority applicability rules have no valid derivation digest")
+        sources: list[ValidatorSource] = []
+        for module, sha256 in source_rows:
+            if not isinstance(module, str) or not isinstance(sha256, str) or _SHA256_HEX.fullmatch(sha256) is None:
+                raise AuthorityStoreCorruptionError("authority applicability rule derivation source is malformed")
+            sources.append(ValidatorSource(module, sha256))
+        return PublishedApplicabilityRules(
+            contract=CaptureScopeContract(sources=tuple(sources), digest=contract_row[0]),
+            fragments={
+                str(modelo): None
+                if revision is None
+                else DeclaredApplicabilityFragment(revision_id=str(revision), fragment_json=str(fragment))
+                for modelo, revision, fragment in rule_rows
+            },
+        )
 
     def _read_capture_scope(self) -> CaptureScopeSet | None:
         with self._checkout() as connection:
@@ -616,8 +762,16 @@ class SQLiteAuthorityReader:
                     f"{sorted(_ADMITTED_DATABASE_FORMATS)!r}; republish the authority",
                 )
             row = connection.execute("SELECT logical_generation FROM authority_manifest WHERE singleton = 1").fetchone()
-            has_proof_tables = format_row[0] in {_SCOPELESS_DATABASE_FORMAT, AUTHORITY_DATABASE_FORMAT}
-            has_capture_scope = format_row[0] == AUTHORITY_DATABASE_FORMAT
+            has_proof_tables = format_row[0] in {
+                _SCOPELESS_DATABASE_FORMAT,
+                _GROUNDINGLESS_DATABASE_FORMAT,
+                AUTHORITY_DATABASE_FORMAT,
+            }
+            has_capture_scope = format_row[0] in {_GROUNDINGLESS_DATABASE_FORMAT, AUTHORITY_DATABASE_FORMAT}
+            has_profile_grounding = format_row[0] == AUTHORITY_DATABASE_FORMAT
+            if has_profile_grounding:
+                _require_profile_grounding_tables(connection)
+                _require_applicability_rule_tables(connection)
             if has_capture_scope:
                 _require_capture_scope_tables(connection)
             if has_proof_tables:
@@ -626,6 +780,7 @@ class SQLiteAuthorityReader:
             raise AuthorityStoreCorruptionError("authority database manifest disagrees with its descriptor")
         self._has_proof_tables = has_proof_tables
         self._has_capture_scope = has_capture_scope
+        self._has_profile_grounding = has_profile_grounding
 
     def _read_database_identity(self) -> _DatabaseIdentity:
         """Prove the published database's whole digest, once per file object rather than once per process.
@@ -807,6 +962,37 @@ class GenerationAnswerMemo[K: Hashable, V]:
         """Forget every held answer."""
         with self._lock:
             self._answers.clear()
+
+
+def _require_applicability_rule_tables(connection: sqlite3.Connection) -> None:
+    present = {name for (name,) in connection.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").fetchall()}
+    missing = [table for table in APPLICABILITY_RULE_TABLES if table not in present]
+    if missing:
+        raise AuthorityStoreCorruptionError(f"authority database lacks its applicability rule tables {missing!r}")
+    (has_contract,) = connection.execute("SELECT EXISTS (SELECT 1 FROM applicability_rule_contract)").fetchone()
+    if has_contract:
+        return
+    (has_rows,) = connection.execute(
+        "SELECT EXISTS (SELECT 1 FROM applicability_rule_sources) OR EXISTS (SELECT 1 FROM applicability_rules)"
+    ).fetchone()
+    if has_rows:
+        raise AuthorityStoreCorruptionError("authority database records applicability rules without their contract")
+
+
+def _require_profile_grounding_tables(connection: sqlite3.Connection) -> None:
+    present = {name for (name,) in connection.execute("SELECT name FROM sqlite_schema WHERE type = 'table'").fetchall()}
+    missing = [table for table in PROFILE_GROUNDING_TABLES if table not in present]
+    if missing:
+        raise AuthorityStoreCorruptionError(f"authority database lacks its profile grounding tables {missing!r}")
+    (has_contract,) = connection.execute("SELECT EXISTS (SELECT 1 FROM profile_grounding_contract)").fetchone()
+    if has_contract:
+        return
+    (has_rows,) = connection.execute(
+        "SELECT EXISTS (SELECT 1 FROM profile_grounding_sources) OR EXISTS (SELECT 1 FROM profile_grounding_keys) "
+        "OR EXISTS (SELECT 1 FROM profile_grounding_members)"
+    ).fetchone()
+    if has_rows:
+        raise AuthorityStoreCorruptionError("authority database records a profile grounding without its contract")
 
 
 def _require_capture_scope_tables(connection: sqlite3.Connection) -> None:
