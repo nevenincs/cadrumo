@@ -10,10 +10,25 @@ to a moment nobody waits on.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from importlib import import_module
 
 from pydantic import BaseModel
+
+
+def named_models(models: Mapping[str, tuple[str, ...]]) -> Iterator[type[BaseModel]]:
+    """Yield each named model, keyed by defining module, in order.
+
+    Raises:
+        TypeError: A name does not name a Pydantic model in its module.
+    """
+    for module_name, names in models.items():
+        module = import_module(module_name)
+        for name in names:
+            model: object = getattr(module, name)
+            if not (isinstance(model, type) and issubclass(model, BaseModel)):
+                raise TypeError(f"{module_name}.{name} is not a Pydantic model")
+            yield model
 
 
 def build_deferred_models(models: Mapping[str, tuple[str, ...]]) -> int:
@@ -22,16 +37,11 @@ def build_deferred_models(models: Mapping[str, tuple[str, ...]]) -> int:
     Raises:
         TypeError: A name does not name a Pydantic model in its module.
     """
-    built = 0
-    for module_name, names in models.items():
-        module = import_module(module_name)
-        for name in names:
-            model = getattr(module, name)
-            if not (isinstance(model, type) and issubclass(model, BaseModel)):
-                raise TypeError(f"{module_name}.{name} is not a Pydantic model")
-            if not model.__pydantic_complete__ and model.model_rebuild(raise_errors=False):
-                built += 1
-    return built
+    return sum(
+        1
+        for model in named_models(models)
+        if not model.__pydantic_complete__ and model.model_rebuild(raise_errors=False) is True
+    )
 
 
-__all__ = ["build_deferred_models"]
+__all__ = ["build_deferred_models", "named_models"]

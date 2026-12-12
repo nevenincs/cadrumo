@@ -1,8 +1,11 @@
-"""The models a profile's first reads build: the operation journal, Home's overview and its calendar.
+"""The models a profile's first reads build, and the public schemas of the operations its views open with.
 
-Each was recorded as built inside the first status and calendar reads of a
-signed-in worker. A model missing here is built on first use as before; a
-renamed one fails :func:`prepare_first_read_models` and its test.
+:data:`FIRST_READ_MODELS` were recorded as built inside the first status and
+calendar reads of a signed-in worker. :data:`FIRST_VIEW_SCHEMA_MODELS` are the
+request and result models of every operation composed together with one the
+desktop submits on opening a view, whose schemas each such composition proves.
+A model missing here is built and proven on first use as before; a renamed one
+fails :func:`prepare_first_read_models` and its test.
 """
 
 from __future__ import annotations
@@ -10,7 +13,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final
 
-from ..core.deferred_models import build_deferred_models
+from ..application.operations.registry_schema_validation import strict_model_json_schema
+from ..core.deferred_models import build_deferred_models, named_models
 
 FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
     "cadrumo.adapters.persistence.operations.journal": ("OperationReplayRequest",),
@@ -161,9 +165,54 @@ FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
 """Each defining module and the models in it a profile's first reads build."""
 
 
+FIRST_VIEW_OPERATIONS: Final[tuple[str, ...]] = (
+    "workbench.home",
+    "ledger.list",
+    "ledger.status",
+    "ledger.entry-options",
+    "live.sync.status",
+    "overview.calendar",
+    "live.notifications.latest",
+    "user-profile.record-groups",
+)
+"""The operations the desktop submits as it opens Home, ledger, AEAT sync, calendar, notifications and records."""
+
+FIRST_VIEW_SCHEMA_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
+    "cadrumo.application.aeat_sync.status_operation": ("AeatSyncStatusRequest", "AeatSyncStatusResultV1"),
+    "cadrumo.application.ledger.entry_options_operation": (
+        "LedgerEntryOptionsRequest",
+        "LedgerEntryOptionsProjection",
+    ),
+    "cadrumo.application.ledger.list_operation": ("LedgerListRequest", "LedgerListProjection"),
+    "cadrumo.application.ledger.status_operation": ("LedgerStatusRequest", "LedgerStatusProjection"),
+    "cadrumo.application.live.notifications_read_operation": (
+        "NotificationsLatestRequest",
+        "NotificationsLatestPublicResultV1",
+        "NotificationsListRequest",
+        "NotificationsListPublicResultV1",
+        "NotificationsShowRequest",
+        "NotificationsShowPublicResultV1",
+    ),
+    "cadrumo.application.overview.read_request": ("OverviewReadRequest",),
+    "cadrumo.application.overview.read_result": ("OverviewReadProjection",),
+    "cadrumo.application.user_profile.record_group_contracts": (
+        "ProfileRecordGroupsRequest",
+        "ProfileRecordGroupsProjection",
+    ),
+    "cadrumo.application.workbench_generation_home_operation": (
+        "WorkbenchHomeOperationRequest",
+        "WorkbenchHomeOperationProjection",
+    ),
+}
+"""Each defining module and the schema models the groups of :data:`FIRST_VIEW_OPERATIONS` bind."""
+
+
 def prepare_first_read_models() -> int:
-    """Build the first reads' deferred models now; return how many were still deferred."""
-    return build_deferred_models(FIRST_READ_MODELS)
+    """Build the first reads' deferred models and prove the first views' schemas now; return how many were deferred."""
+    built = build_deferred_models(FIRST_READ_MODELS) + build_deferred_models(FIRST_VIEW_SCHEMA_MODELS)
+    for model in named_models(FIRST_VIEW_SCHEMA_MODELS):
+        strict_model_json_schema(model)
+    return built
 
 
-__all__ = ["FIRST_READ_MODELS", "prepare_first_read_models"]
+__all__ = ["FIRST_READ_MODELS", "FIRST_VIEW_OPERATIONS", "FIRST_VIEW_SCHEMA_MODELS", "prepare_first_read_models"]
