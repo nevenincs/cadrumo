@@ -535,14 +535,14 @@ _ROOT_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
     _location(
         StorageCategory.PROFILE_CUSTODY_TRANSACTION_JOURNAL,
         "profile-custody-transactions",
-        consumer_module="application/user_profile/custody_repository.py",
+        consumer_module="application/user_profile/custody_transaction_paths.py",
         lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
         grouping=StorageGrouping.STATE,
     ),
     _location(
         StorageCategory.PROFILE_CUSTODY_RECEIPT,
         "profile-custody-receipts",
-        consumer_module="application/user_profile/custody_repository.py",
+        consumer_module="application/user_profile/custody_transaction_paths.py",
         lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
         grouping=StorageGrouping.STATE,
     ),
