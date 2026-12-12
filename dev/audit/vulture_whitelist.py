@@ -4,10 +4,10 @@ Each entry below is a *required* parameter that vulture cannot see being
 read, because the parameter exists to satisfy a contract rather than to be
 consumed in the body:
 
-* ``http`` / ``num_retries`` — part of the ``google-api-python-client``
-  ``execute()`` keyword contract on the ``ExecutableRequest`` Protocol stub
+* ``num_retries`` — part of the ``google-api-python-client`` ``execute()``
+  keyword contract on the ``ExecutableRequest`` Protocol stub
   (:mod:`cadrumo.adapters.outbound.google.api`). The stub body is ``...``; the
-  names match the wire client's keyword arguments and cannot be renamed.
+  name matches the wire client's keyword argument and cannot be renamed.
 
 Each entry is kept only while vulture, run without this file, still reports
 its name; ``test_vulture_whitelist_is_not_stale`` enforces that, so a mirror
@@ -24,6 +24,6 @@ evidence for the names this lexical scan cannot distinguish.
 from __future__ import annotations
 
 
-def _execute(http: object, num_retries: object) -> tuple[object, object]:
+def _execute(num_retries: object) -> object:
     """Mirror ``ExecutableRequest.execute`` keyword contract."""
-    return http, num_retries
+    return num_retries
