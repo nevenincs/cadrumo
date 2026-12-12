@@ -285,9 +285,9 @@ def test_home_refuses_its_ledger_zone_rather_than_publishing_an_unmeasured_zero(
     is indistinguishable from whole truth once rendered.
     """
     from ..overview.home import HomeLedgerReadiness
-    from ..workbench_generation_home import home_ledger_readiness
+    from ..workbench_generation_home import home_ledger_counts, home_ledger_readiness
 
-    measured = _ledger_projection_with_statuses(LedgerWorkspaceStatus.READY)
+    measured = home_ledger_counts(_ledger_projection_with_statuses(LedgerWorkspaceStatus.READY))
     readiness = home_ledger_readiness(measured, 1)
     assert isinstance(readiness, HomeLedgerReadiness)
     assert (readiness.entries, readiness.to_fix, readiness.to_classify) == (2, 1, 2)
@@ -297,7 +297,7 @@ def test_home_refuses_its_ledger_zone_rather_than_publishing_an_unmeasured_zero(
         LedgerWorkspaceArea.CLASSIFICATION,
         LedgerWorkspaceArea.EVIDENCE,
     ):
-        partial = _ledger_projection_with_statuses(LedgerWorkspaceStatus.READY, unmeasured=area)
+        partial = home_ledger_counts(_ledger_projection_with_statuses(LedgerWorkspaceStatus.READY, unmeasured=area))
         assert home_ledger_readiness(partial, 1) is None, (
             f"an unmeasured {area.value} area still produced a readiness block, so Home renders a zero nobody measured"
         )
@@ -388,9 +388,9 @@ def test_home_offers_ledger_work_only_when_there_is_some_and_never_for_an_unmeas
     with no served-words entry renders the degraded generic line, so an
     action invented to fill the zone would arrive unreadable.
     """
-    from ..workbench_generation_home import home_ledger_actions
+    from ..workbench_generation_home import home_ledger_actions, home_ledger_counts
 
-    populated = _ledger_projection_with_statuses(LedgerWorkspaceStatus.NEEDS_ATTENTION)
+    populated = home_ledger_counts(_ledger_projection_with_statuses(LedgerWorkspaceStatus.NEEDS_ATTENTION))
     offered = home_ledger_actions(populated)
     assert offered is not None
     assert {item.reason_code for item in offered} == {
@@ -406,7 +406,9 @@ def test_home_offers_ledger_work_only_when_there_is_some_and_never_for_an_unmeas
         )
 
     for area in (LedgerWorkspaceArea.CLASSIFICATION, LedgerWorkspaceArea.EVIDENCE):
-        unmeasured = _ledger_projection_with_statuses(LedgerWorkspaceStatus.NEEDS_ATTENTION, unmeasured=area)
+        unmeasured = home_ledger_counts(
+            _ledger_projection_with_statuses(LedgerWorkspaceStatus.NEEDS_ATTENTION, unmeasured=area)
+        )
         assert home_ledger_actions(unmeasured) is None, (
             f"an unmeasured {area.value} area still produced an offer, so Home invites the "
             f"operator to work nobody measured"

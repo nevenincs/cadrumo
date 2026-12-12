@@ -24,7 +24,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date
 from threading import RLock
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from ...core.modelo import Modelo
 from ...core.period import Period
@@ -34,6 +34,7 @@ from ...domain.calculations.registry.applicability import (
 )
 from ...domain.calculations.registry.applicability_models import ModeloApplicabilityRule
 from ...domain.calculations.registry.applicability_payer_facts import payer_fact_profile_keys
+from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.iva_regime_vocabulary import iva_regime_simplificado_token
 from ...domain.deadlines.engine import DECLARED_YES_NO_PROFILE_FACTS
@@ -472,9 +473,31 @@ def calendar_applicability_profile_keys_for_modelo(
     so a fact an exclusion reads counts as well: it decides the modelo's
     verdict, which is what censo enrolment is judged against.
 
+    The answer is the registry's alone, so with no caller-supplied
+    ``revision_inventory`` it is derived once per published generation.
+
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
+    if revision_inventory is None:
+        return _APPLICABILITY_PROFILE_KEYS.answer(
+            operation.reader,
+            operation.generation,
+            modelo,
+            lambda: _derive_applicability_profile_keys(modelo, operation=operation, revision_inventory=None),
+        )
+    return _derive_applicability_profile_keys(modelo, operation=operation, revision_inventory=revision_inventory)
+
+
+_APPLICABILITY_PROFILE_KEYS: Final = GenerationAnswerMemo[str, tuple[str, ...]]()
+
+
+def _derive_applicability_profile_keys(
+    modelo: str,
+    *,
+    operation: PinnedAuthorityOperation,
+    revision_inventory: Iterable[tuple[str, ModeloRevision]] | None,
+) -> tuple[str, ...]:
     keys: set[str] = set()
     for rule in iter_modelo_applicability_rules(operation=operation):
         if rule.modelo != modelo:

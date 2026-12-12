@@ -22,7 +22,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
@@ -92,7 +92,7 @@ def secure_profile_home_input(
     observed_at: UtcInstant,
     account_session: HomeAccountSession,
     agenda_evidence_state: HomeZoneState,
-    ledger: LedgerWorkspaceProjectionV1 | None,
+    ledger: HomeLedgerCounts | None,
     declarations: HomeDeclarationRows | None,
     ledger_to_fix: int | None = None,
     blocked_revision_ids: frozenset[str] = frozenset(),
@@ -107,8 +107,9 @@ def secure_profile_home_input(
 
     The declarations, their next steps and the filing dates are the rows the
     declarations list shows, so Home names the same declarations, in the same
-    words and with the same deadlines, as that list. ``ledger_to_fix`` is the
-    ledger's own readiness count of movements to fix, ``None`` when it was not
+    words and with the same deadlines, as that list. ``ledger`` is the ledger's
+    own counts, ``None`` when no ledger store was read; ``ledger_to_fix`` is
+    its readiness count of movements to fix, ``None`` when it was not
     measured.
     """
 
@@ -184,40 +185,67 @@ def secure_profile_home_input(
 LEDGER_READINESS_UNMEASURED: Final = "workbench.home.ledger_readiness_unmeasured"
 """The ledger was read but its readiness check did not run, so no count of movements to fix is known."""
 
-_HOME_LEDGER_AREAS: Final = (
-    (LedgerWorkspaceArea.ENTRIES, "entries"),
-    (LedgerWorkspaceArea.CLASSIFICATION, "to_classify"),
-    (LedgerWorkspaceArea.EVIDENCE, "documents_to_review"),
-)
+
+@dataclass(frozen=True, slots=True)
+class HomeLedgerCounts:
+    """The ledger counts Home shows and offers work from; ``None`` where a count was not measured.
+
+    A count is an integer only when somebody looked: an unmeasured count is
+    ``None``, never the zero a genuinely empty ledger area reports.
+    """
+
+    entries: int | None
+    to_classify: int | None
+    documents_to_review: int | None
 
 
-def home_ledger_readiness(ledger: LedgerWorkspaceProjectionV1 | None, to_fix: int | None) -> HomeLedgerReadiness | None:
+def home_ledger_counts(ledger: LedgerWorkspaceProjectionV1 | None) -> HomeLedgerCounts | None:
+    """Home's counts as the Ledger workspace measured them, or nothing when no ledger was read.
+
+    An area the workspace lacks or reports UNMEASURED gives ``None``: its
+    `item_count` is a plain integer, so an unmeasured area reports the same
+    zero a finished one does.
+    """
+    if ledger is None:
+        return None
+    by_area = {state.area: state for state in ledger.areas}
+
+    def measured(area: LedgerWorkspaceArea) -> int | None:
+        state = by_area.get(area)
+        if state is None or state.status is LedgerWorkspaceStatus.UNMEASURED:
+            return None
+        return state.item_count
+
+    return HomeLedgerCounts(
+        entries=measured(LedgerWorkspaceArea.ENTRIES),
+        to_classify=measured(LedgerWorkspaceArea.CLASSIFICATION),
+        documents_to_review=measured(LedgerWorkspaceArea.EVIDENCE),
+    )
+
+
+def home_ledger_readiness(ledger: HomeLedgerCounts | None, to_fix: int | None) -> HomeLedgerReadiness | None:
     """Home's Ledger counts, or nothing when any of them was not measured.
 
     The counts are the ledger's own: its entries, the movements its readiness
     check finds something to fix in (``to_fix``), the movements still to
-    classify and the documents waiting for review. `item_count` is always an
-    integer, so a zero alone cannot be trusted: an area whose status is
-    UNMEASURED reports zero for "nobody looked", the same value a genuinely
-    empty area reports for "I looked and there was nothing". Home renders
-    these as bare numbers with no room to qualify them, so an unmeasured count
-    makes the whole readiness block refuse rather than publish a zero the
-    operator would read as a finding.
+    classify and the documents waiting for review. Home renders these as bare
+    numbers with no room to qualify them, so an unmeasured count makes the
+    whole readiness block refuse rather than publish a zero the operator would
+    read as a finding.
     """
-    if ledger is None or to_fix is None:
+    if (
+        ledger is None
+        or to_fix is None
+        or ledger.entries is None
+        or ledger.to_classify is None
+        or ledger.documents_to_review is None
+    ):
         return None
-    by_area = {state.area: state for state in ledger.areas}
-    counts: dict[str, int] = {}
-    for area, field in _HOME_LEDGER_AREAS:
-        state = by_area.get(area)
-        if state is None or state.status is LedgerWorkspaceStatus.UNMEASURED:
-            return None
-        counts[field] = state.item_count
     return HomeLedgerReadiness(
-        entries=counts["entries"],
+        entries=ledger.entries,
         to_fix=to_fix,
-        to_classify=counts["to_classify"],
-        documents_to_review=counts["documents_to_review"],
+        to_classify=ledger.to_classify,
+        documents_to_review=ledger.documents_to_review,
     )
 
 
@@ -352,9 +380,13 @@ def home_agenda(
     return tuple(entries.values())
 
 
-_HOME_LEDGER_ACTIONS: Final = (
-    (LedgerWorkspaceArea.CLASSIFICATION, "operator.ledger.classify", HOME_REASON_LEDGER_CLASSIFICATION_PENDING),
-    (LedgerWorkspaceArea.EVIDENCE, "operator.ledger.evidence.review.list", HOME_REASON_EVIDENCE_MISSING),
+_HOME_LEDGER_ACTIONS: Final[tuple[tuple[Callable[[HomeLedgerCounts], int | None], str, str], ...]] = (
+    (lambda counts: counts.to_classify, "operator.ledger.classify", HOME_REASON_LEDGER_CLASSIFICATION_PENDING),
+    (
+        lambda counts: counts.documents_to_review,
+        "operator.ledger.evidence.review.list",
+        HOME_REASON_EVIDENCE_MISSING,
+    ),
 )
 
 
@@ -463,24 +495,21 @@ def home_declaration_actions(
     return tuple(offered)
 
 
-def home_ledger_actions(ledger: LedgerWorkspaceProjectionV1 | None) -> tuple[HomeNextAction, ...] | None:
+def home_ledger_actions(ledger: HomeLedgerCounts | None) -> tuple[HomeNextAction, ...] | None:
     """Offer the Ledger work that is outstanding, or nothing when unmeasured.
 
-    An UNMEASURED area yields no action rather than an action for zero items:
-    `item_count` is a plain integer, so an unmeasured area reports the same
-    zero a finished one does, and offering "classify 0 entries" is worse than
-    offering nothing. The zone refuses as a whole under the same rule the
-    readiness block uses.
+    An unmeasured count yields no action rather than an action for zero
+    items: offering "classify 0 entries" is worse than offering nothing. The
+    zone refuses as a whole under the same rule the readiness block uses.
     """
     if ledger is None:
         return None
-    by_area = {state.area: state for state in ledger.areas}
     actions: list[HomeNextAction] = []
-    for area, action_id, reason_code in _HOME_LEDGER_ACTIONS:
-        state = by_area.get(area)
-        if state is None or state.status is LedgerWorkspaceStatus.UNMEASURED:
+    for counted, action_id, reason_code in _HOME_LEDGER_ACTIONS:
+        count = counted(ledger)
+        if count is None:
             return None
-        if state.item_count:
+        if count:
             actions.append(
                 HomeNextAction(
                     rank=len(actions),
@@ -526,6 +555,35 @@ def _source_admission(
     return _generation_admission(destination, WorkbenchDestinationAdmissionState.AVAILABLE)
 
 
+def build_workbench_home_source(
+    *,
+    observed_at: UtcInstant,
+    account_session: HomeAccountSession,
+    calendar_inputs: WorkbenchCalendarInputs,
+    ledger: HomeLedgerCounts | None,
+    ledger_to_fix: int | None,
+    declarations: DeclarationsWorkspaceProjectionV1 | None,
+    work_units: WorkUnitCatalogue,
+    verification: VerificationReportCatalogue | None,
+) -> WorkbenchGenerationSourceResultV1[HomeProjectionInput]:
+    """Assemble Home's source from what one capture read: the generation's Home and the Home read are this one."""
+    return WorkbenchGenerationSourceResultV1[HomeProjectionInput].available(
+        secure_profile_home_input(
+            observed_at=observed_at,
+            account_session=account_session,
+            agenda_evidence_state=calendar_inputs.agenda_evidence_state,
+            ledger=ledger,
+            ledger_to_fix=ledger_to_fix,
+            declarations=home_declaration_rows(
+                declarations, calendar_inputs.declarations_calendar, work_units, served_words_language()
+            ),
+            blocked_revision_ids=dependency_blocked_revisions(verification),
+            agenda_refusal=calendar_inputs.agenda_refusal,
+        ),
+        observed_at=observed_at,
+    )
+
+
 def build_workbench_generation_inputs(
     *,
     observed_at: UtcInstant,
@@ -543,20 +601,15 @@ def build_workbench_generation_inputs(
     """Assemble measured workspace projections into the canonical generation input."""
     return WorkbenchGenerationInputsV1(
         assembled_at=observed_at,
-        home=WorkbenchGenerationSourceResultV1[HomeProjectionInput].available(
-            secure_profile_home_input(
-                observed_at=observed_at,
-                account_session=account_session,
-                agenda_evidence_state=calendar_inputs.agenda_evidence_state,
-                ledger=ledger,
-                ledger_to_fix=ledger_to_fix,
-                declarations=home_declaration_rows(
-                    declarations, calendar_inputs.declarations_calendar, work_units, served_words_language()
-                ),
-                blocked_revision_ids=dependency_blocked_revisions(verification),
-                agenda_refusal=calendar_inputs.agenda_refusal,
-            ),
+        home=build_workbench_home_source(
             observed_at=observed_at,
+            account_session=account_session,
+            calendar_inputs=calendar_inputs,
+            ledger=home_ledger_counts(ledger),
+            ledger_to_fix=ledger_to_fix,
+            declarations=declarations,
+            work_units=work_units,
+            verification=verification,
         ),
         ledger=_source_result(
             ledger,

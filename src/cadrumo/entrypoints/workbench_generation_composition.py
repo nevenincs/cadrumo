@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     )
     from ..application.operations.registry import OperationPublicContractSetV1
     from ..application.overview.home import HomeAccountSession
+    from ..application.workbench_generation_home_operation import HomeGenerationState
     from ..core.authority_grade import RegistryAuthorityGrade
     from ..core.external_constants import OutputLanguage
     from ..core.period import Period
@@ -66,6 +67,40 @@ def compose_secure_workbench_generation_provider(
         # Ledger ports capture current evidence; keep them per generation.
         account_session_reader()
         return InstalledWorkbenchGenerationProviderV1(read_door())()
+
+    return capture
+
+
+def compose_secure_workbench_home_reader(
+    *,
+    profile_id: str,
+    operation: PinnedAuthorityOperation,
+    account_session_reader: Callable[[], HomeAccountSession],
+    capture_memory: WorkbenchCaptureMemory | None = None,
+) -> Callable[[], HomeGenerationState]:
+    """Bind one explicit profile and pinned authority to the read door's Home capture.
+
+    The caller owns authentication and the exact profile session, as for a
+    generation: a fresh session check precedes each capture. Home reads no
+    operation contracts, census or notification custody, which only AEAT Sync
+    shows. ``capture_memory`` is the memory the list-shaped reads of this
+    profile share, so a Home read reuses the legal calendar a declarations
+    list read computed from the same identities; ``None`` recomputes it.
+    """
+    from ..application.workbench_generation import project_home_state
+
+    account_session_reader()
+    read_door = _secure_read_door(
+        profile_id=profile_id,
+        operation=operation,
+        operation_contracts=None,
+        account_session_reader=account_session_reader,
+        capture_memory=capture_memory,
+    )
+
+    def capture() -> HomeGenerationState:
+        account_session_reader()
+        return project_home_state(read_door().read_home_source())
 
     return capture
 
@@ -371,6 +406,7 @@ def resolve_modelo_workspace_graded_snapshot(
 __all__ = [
     "MODELO_WORKSPACE_READ_ATTEMPTS",
     "compose_secure_workbench_generation_provider",
+    "compose_secure_workbench_home_reader",
     "modelo_workspace_projection_reader",
     "resolve_modelo_workspace_graded_snapshot",
     "resolve_modelo_workspace_static_inspection",

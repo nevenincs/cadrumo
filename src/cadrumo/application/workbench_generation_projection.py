@@ -221,7 +221,7 @@ def _rebuild_search(canonical: type[object], restored: dict[str, object], public
     restored["search"] = search
 
 
-def _served_verdict(verdict: BaseModel) -> BaseModel:
+def served_workbench_verdict(verdict: BaseModel) -> BaseModel:
     """Serve a verdict's action words in this worker's language as the generation leaves it."""
     if not isinstance(verdict, PreconditionVerdict):
         raise TypeError("workbench verdict serving received another model")
@@ -234,7 +234,7 @@ def _project(generation: WorkbenchGenerationV1) -> object:
         WorkbenchGenerationV1,
         PublicWorkbenchGenerationV1,
         omitted=_OMITTED,
-        served={PreconditionVerdict: _served_verdict},
+        served={PreconditionVerdict: served_workbench_verdict},
     )
 
 

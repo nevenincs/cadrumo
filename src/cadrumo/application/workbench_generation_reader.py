@@ -63,6 +63,7 @@ from ..domain.modelos.verification_report import (
 )
 from ..domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
 from ..domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
+from ..domain.transactions.enums import TransactionLifecycleState
 from ..domain.transactions.models import TransactionCatalogue
 from ..domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..domain.user_profile.values import UserProfileRecord
@@ -104,7 +105,7 @@ from .overview.evidence import (
     CalendarEvidenceProjection,
     CalendarEvidenceReadOutcome,
 )
-from .overview.home import HomeAccountSession
+from .overview.home import HomeAccountSession, HomeProjectionInput
 from .user_profile.censal_observation import CensalObservation
 from .user_profile.censal_readback import CensalHistoryRead, CensalHistoryReader
 from .user_profile.completeness import ACTIVITY_START_DATE_PATH, conditional_profile_missing_required
@@ -123,8 +124,9 @@ from .workbench_generation_calendar import (
 from .workbench_generation_contracts import (
     ProfileRecordReadRepositoryV1,
     WorkbenchGenerationInputsV1,
+    WorkbenchGenerationSourceResultV1,
 )
-from .workbench_generation_home import build_workbench_generation_inputs
+from .workbench_generation_home import HomeLedgerCounts, build_workbench_generation_inputs, build_workbench_home_source
 
 _LOGGER = get_logger(__name__)
 _CAPTURE_PHASE_EVENT: Final = "workbench_capture_phase"
@@ -539,6 +541,104 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 modelo=modelo,
                 work_units=capture.catalogues.work_units,
                 verification=capture.catalogues.verification,
+            ),
+        )
+
+    def read_home_source(self) -> WorkbenchGenerationSourceResultV1[HomeProjectionInput]:
+        """Capture only what Home shows, from the same sources and checks as a generation's Home.
+
+        Home is the generation's Home zone: the same declaration rows, agenda,
+        ledger counts, readiness count and actions. It reads none of what only
+        the other surfaces show -- the Ledger workspace rows, the Modelo
+        workspaces, AEAT Sync, its custody count and census -- and takes the
+        ledger counts from the catalogue the capture already decoded rather
+        than projecting the whole Ledger workspace.
+        """
+        with diagnostic_scope(), _capture_phase("home_inputs"):
+            return self._capture_home_source()
+
+    def _capture_home_source(self) -> WorkbenchGenerationSourceResultV1[HomeProjectionInput]:
+        account_session_reader = self.account_session_reader
+        if account_session_reader is None:
+            raise InternalInvariantError("a Home read needs the live account session")
+        _timed("account_session", account_session_reader)
+        capture = self._capture_declaration_sources()
+        ledger_ports = self.ledger_action_ports
+        sources = capture.ledger_sources
+        ledger = (
+            None
+            if ledger_ports is None or sources is None
+            else _timed(
+                "ledger_counts",
+                lambda: self._read_home_ledger_counts(
+                    sources[0], ports=ledger_ports, events=capture.catalogues.bucket_events
+                ),
+            )
+        )
+        ledger_to_fix = (
+            None
+            if ledger_ports is None or sources is None
+            else _timed("ledger_readiness", lambda: self._read_ledger_to_fix(sources, ports=ledger_ports))
+        )
+        account_session = _timed("account_session", account_session_reader)
+        if not self._capture_is_unchanged(
+            record=capture.catalogues.record,
+            work_units_revision=capture.catalogues.work_units_revision,
+            calculations_revision=capture.catalogues.calculations_revision,
+            filings_revision=capture.catalogues.filings_revision,
+            ledger_revision=capture.ledger_revision,
+            ledger_sources=capture.ledger_sources,
+            related_party_revision=capture.related_party_revision,
+            verification=capture.catalogues.verification,
+            bucket_events=capture.catalogues.bucket_events,
+            aeat_sync_reads=None,
+        ):
+            raise InternalInvariantError("secure Home read changed during capture")
+        return _timed(
+            "home_assembly",
+            lambda: build_workbench_home_source(
+                observed_at=capture.observed_at,
+                account_session=account_session,
+                calendar_inputs=capture.calendar_inputs,
+                ledger=ledger,
+                ledger_to_fix=ledger_to_fix,
+                declarations=capture.declarations,
+                work_units=capture.catalogues.work_units,
+                verification=capture.catalogues.verification,
+            ),
+        )
+
+    def _read_home_ledger_counts(
+        self,
+        transactions: TransactionCatalogue,
+        *,
+        ports: LedgerActionPorts,
+        events: BucketEventHistoryCatalogue | None,
+    ) -> HomeLedgerCounts:
+        """Count what Home shows of the ledger, as the Ledger workspace counts it, from the decoded catalogue.
+
+        Entries are every stored movement; to classify are the active ones the
+        review still has pending; documents to review are the evidence queue,
+        ``None`` when the ledger cannot measure it. ``events`` is the event log
+        the capture read, read here when no host bound it to the capture.
+        """
+        from .ledger.review_projection import ledger_transaction_review_status
+        from .ledger.workspace_reader import ledger_evidence_pending_review
+        from .review.filter import LedgerReviewStatus
+
+        rows = tuple(transactions.values())
+        return HomeLedgerCounts(
+            entries=len(rows),
+            to_classify=sum(
+                1
+                for row in rows
+                if row.lifecycle_state is TransactionLifecycleState.ACTIVE
+                and ledger_transaction_review_status(row) is LedgerReviewStatus.PENDING
+            ),
+            documents_to_review=ledger_evidence_pending_review(
+                bucket_id=self.profile_id,
+                ports=ports,
+                events=ports.bucket_event_repository.load() if events is None else events,
             ),
         )
 

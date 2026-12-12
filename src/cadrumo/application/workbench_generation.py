@@ -81,7 +81,7 @@ def assemble_workbench_generation(inputs: WorkbenchGenerationInputsV1) -> Workbe
     missing.  Search is assembled only when every required projection exists;
     otherwise its own result preserves the strongest truthful source refusal.
     """
-    home = _project_home(inputs.home)
+    home = project_home_state(inputs.home)
     ledger = _carry_projection(inputs.ledger)
     declarations = _carry_projection(inputs.declarations)
     declarations_calendar = _carry_projection(inputs.declarations_calendar)
@@ -116,9 +116,10 @@ def assemble_workbench_generation_from(read_door: WorkbenchGenerationReadDoorV1)
     return assemble_workbench_generation(read_door.read_workbench_generation_inputs())
 
 
-def _project_home(
+def project_home_state(
     source: WorkbenchGenerationSourceResultV1[HomeProjectionInput],
 ) -> WorkbenchGenerationProjectionResultV1[HomeProjectionV1]:
+    """Compose Home from its source and serve its words in this worker's language, keeping its state."""
     if source.value is None:
         return WorkbenchGenerationProjectionResultV1(
             availability=source.availability,
@@ -261,4 +262,5 @@ __all__ = [
     "assemble_workbench_generation",
     "assemble_workbench_generation_from",
     "assemble_workbench_generation_search",
+    "project_home_state",
 ]
