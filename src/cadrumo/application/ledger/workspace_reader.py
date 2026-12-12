@@ -94,13 +94,13 @@ def read_ledger_workspace_projection(
         invoices=invoice_catalogue,
         revisions=calculation_revisions,
         work_units=work_units,
-        evidence_pending_review=_evidence_pending_review(bucket_id=bucket_id, ports=ports, events=events),
+        evidence_pending_review=ledger_evidence_pending_review(bucket_id=bucket_id, ports=ports, events=events),
         last_import_count=_last_import_count(events),
         filing_staleness_reader=read_filing_staleness,
     )
 
 
-def _evidence_pending_review(
+def ledger_evidence_pending_review(
     *, bucket_id: str, ports: LedgerActionPorts, events: BucketEventHistoryCatalogue
 ) -> int | None:
     """Count evidence the operator still has to act on.
@@ -143,4 +143,4 @@ def _last_import_count(events: BucketEventHistoryCatalogue) -> int:
     return sum(1 for event in imported if event.payload.get("import_batch_id") == last_batch)
 
 
-__all__ = ["read_ledger_workspace_projection"]
+__all__ = ["ledger_evidence_pending_review", "read_ledger_workspace_projection"]
