@@ -1266,6 +1266,19 @@ TRANSACTION_PARTICIPATION_INDEX_NAMESPACE = SecureObjectNamespaceDefinition(
     # smoothed over.
     record_formats=("participation_index",),
 )
+LEDGER_MONTH_TOTALS_NAMESPACE = SecureObjectNamespaceDefinition(
+    key="ledger_month_totals",
+    namespace="cadrumo.domain.transactions.month_totals",
+    owner="cadrumo.domain.transactions",
+    sensitivity=SensitivityClass.FINANCIAL,
+    schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
+    # One object per calendar month of filing dates holding each row's business
+    # money contribution and filing fingerprint, written in the same transaction
+    # as the rows, and one marker recording that every stored row is held.
+    object_key_grammar="ledger-month:{bucket_id}:{month}; ledger-months-held:{bucket_id}",
+    scope=StorageNamespaceScope.BUCKET_LOCAL,
+    custody_disposition=StorageCustodyDisposition.DERIVED_REBUILDABLE,
+)
 DOMAIN_NAMESPACE_DEFINITIONS = (
     BUCKET_EVENT_HISTORY_NAMESPACE,
     SUBMISSION_RECORDS_NAMESPACE,
@@ -1280,6 +1293,7 @@ DOMAIN_NAMESPACE_DEFINITIONS = (
     MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,
     MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE,
     TRANSACTION_PARTICIPATION_INDEX_NAMESPACE,
+    LEDGER_MONTH_TOTALS_NAMESPACE,
 )
 #: Namespaces whose rows are readable only together. The calculation-revision
 #: catalogue refers to rendering-snapshot rows by digest and refuses to load

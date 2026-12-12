@@ -160,6 +160,7 @@ _EXPECTED_NAMESPACE_KEYS_IN_ORDER = (
     "modelo_calculation_revision_catalogue",
     "modelo_calculation_rendering_snapshot",
     "transaction_participation_index",
+    "ledger_month_totals",
 )
 
 
