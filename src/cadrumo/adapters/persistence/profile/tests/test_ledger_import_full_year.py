@@ -9,7 +9,7 @@ isolated profile. The statement is synthetic and larger than the earlier
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -45,7 +45,7 @@ from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.currency.service import CurrencyNormalizationService
-from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.transactions.import_fingerprints import StoredImportKeys
 from cadrumo.domain.transactions.own_accounts import OwnAccountRegister
 
 from ..buckets import BucketEventHistoryRepository
@@ -267,30 +267,35 @@ def test_a_row_stored_while_the_import_ran_refuses_the_import_and_survives(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The import writes the whole catalogue, so it commits only at the revision it read."""
+    """A batch row another writer stores after the import read its keys refuses the whole batch.
+
+    The other writer imports the same statement, so its rows carry the ids the
+    refused batch derives; the absent-row guard of the insert refuses them.
+    """
     statement = _statement(tmp_path / "year.csv", rows=5)
-    other = tmp_path / "other.csv"
-    other.write_text(
-        f"Fecha,Concepto,Importe\n01/02/{filing_year_envelope().horizon},Otra cuenta,-7.00\n", encoding="utf-8"
-    )
-    real_load = TransactionCatalogueRepository.load_revisioned
+    real_keys = TransactionCatalogueRepository.stored_import_keys
     interleaved: list[bool] = []
 
-    def load_then_another_writer(self: TransactionCatalogueRepository) -> tuple[TransactionCatalogue, str]:
-        loaded = real_load(self)
+    def keys_then_another_writer(
+        self: TransactionCatalogueRepository,
+        transaction_ids: Collection[str],
+        fingerprints: Collection[str],
+        day_keys: Collection[str],
+    ) -> StoredImportKeys:
+        keys = real_keys(self, transaction_ids, fingerprints, day_keys)
         if not interleaved:
             interleaved.append(True)
-            assert _import(secure_objects, operation, other).imported == 1
-        return loaded
+            assert _import(secure_objects, operation, statement).imported == 5
+        return keys
 
-    monkeypatch.setattr(TransactionCatalogueRepository, "load_revisioned", load_then_another_writer)
+    monkeypatch.setattr(TransactionCatalogueRepository, "stored_import_keys", keys_then_another_writer)
     effects: list[OperationEffect] = []
     with pytest.raises(LedgerPersistenceConflictError):
         _import(secure_objects, operation, statement, effects=effects)
     monkeypatch.undo()
 
     assert effects == [OperationEffect.UNKNOWN]
-    assert _stored_rows(secure_objects) == 1
+    assert _stored_rows(secure_objects) == 5
     retry = _import(secure_objects, operation, statement)
-    assert retry.imported == 5
-    assert _stored_rows(secure_objects) == 6
+    assert retry.imported == 0
+    assert _stored_rows(secure_objects) == 5

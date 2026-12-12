@@ -76,13 +76,13 @@ def test_import_preserves_foreign_currencies(invoke_cli: Callable[..., Result]) 
     assert {"EUR", "GBP", "USD"} <= currencies, currencies
 
 
-def test_each_imported_file_reads_the_ledger_once(
+def test_an_imported_file_never_reads_the_whole_ledger(
     monkeypatch: pytest.MonkeyPatch, invoke_cli: Callable[..., Result]
 ) -> None:
-    """The catalogue a source is checked against is the one it is written into.
+    """A source is checked against the stored keys of its own rows and adds only its own rows.
 
-    Import used to read the stored ledger twice per file -- once to diagnose the
-    source, once more to merge it -- decrypting and validating every row again.
+    Import used to read the stored ledger once or twice per file, decrypting and
+    validating every stored row, and then rewrote the whole catalogue.
     """
     import_ledger_corpus(invoke_cli=invoke_cli)
     loads: list[str] = []
@@ -99,4 +99,4 @@ def test_each_imported_file_reads_the_ledger_once(
     )
 
     assert result.exit_code == 0, result.output
-    assert len(loads) == 1
+    assert loads == []
