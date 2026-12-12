@@ -67,7 +67,7 @@ def test_invalid_cohort_never_reaches_payload_copy(tmp_path: Path, defect: str, 
     for name, requirement in bundled.items():
         versions[name] = next(iter(requirement.specifier)).version
     assert "httpx" in bundled and "websockets" not in bundled
-    assert {"playwright", "playwright-stealth", "pyee"} <= set(bundled)
+    assert {"playwright", "playwright-stealth"} <= set(bundled)
     assert {"reportlab", "google-api-python-client", "google-auth-oauthlib"} <= set(bundled)
     assert "ofxtools" not in bundled
     versions.update(_AGENT_ADDITIONS)

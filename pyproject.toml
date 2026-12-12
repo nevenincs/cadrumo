@@ -183,10 +183,8 @@ google = [
 ]
 # Live AEAT browser automation (the `cadrumo app live ...` sede sessions).
 browser = [
-  # <1.65: the driver-environment adapter subclasses Playwright's private
-  # pipe transport and connection, which Playwright replaced with a new
-  # out-of-process client in 1.65; the ceiling moves when that adapter is ported.
-  "playwright>=1.58.0,<1.65",
+  # Public API only; a version change also needs `just pin-browser-archives`.
+  "playwright>=1.66.0,<2",
   # Runtime browser evasion used by AEAT live browser sessions.
   "playwright-stealth>=2.0.3,<3",
 ]
@@ -535,7 +533,7 @@ dev = [
   "google-auth>=2.62.0,<3",
   "google-auth-oauthlib>=1.3.1,<2",
   "google-api-python-client>=2.195.0,<3",
-  "playwright>=1.58.0,<1.65",
+  "playwright>=1.66.0,<2",
   "playwright-stealth>=2.0.3,<3",
   "anthropic>=1.13.0,<2",
   "ofxtools>=1.1,<2",
