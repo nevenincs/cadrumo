@@ -8,8 +8,8 @@ per generation by their own loaders. A worker that
 is idle before sign-in prepares them through those same loaders, so the
 person's first calendar reads them instead of deriving them. The first Home
 read also selects, for every supported year, the revision each ledger-answered
-payer fact is counted under, and reads the profile category catalogue; those
-are prepared the same way. Nothing here reads a profile.
+payer fact is counted under, reads the profile category catalogue, and
+hydrates every modelo's applicability rule; those are prepared the same way. Nothing here reads a profile.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Final
 
+from ...domain.calculations.registry.applicability import modelo_requires_iva_regime
 from ...domain.calculations.registry.applicability_payer_facts import resolve_payer_fact_catalogue
 from ...domain.calculations.registry.applicability_rule_publication import published_applicability_fragment
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -62,6 +63,9 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
                 continue
         operation.governed_fact(CATEGORY_PROFILE_FACT_ID)
         _prepare_payer_fact_source_revisions(operation)
+        # Asking each modelo's rule a question hydrates and keeps the rule for the generation.
+        for modelo_id in modelo_ids:
+            modelo_requires_iva_regime(modelo_id, operation=operation)
 
 
 def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) -> None:

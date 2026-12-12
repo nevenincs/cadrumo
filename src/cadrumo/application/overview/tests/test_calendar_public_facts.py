@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import sys
 from collections import OrderedDict
 from datetime import date, timedelta
+from types import FrameType
 
 import pytest
 
 from ....core.time.clock import today_madrid
-from ....domain.calculations.registry import profile_grounding
+from ....domain.calculations.registry import applicability, profile_grounding
 from ....domain.calculations.registry.applicability_payer_facts import resolve_payer_fact_catalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.authority_artifact import AuthorityComponentQuery, AuthorityGenerationPin
@@ -94,3 +96,28 @@ def test_preparing_decodes_the_payer_fact_source_revisions_and_category_catalogu
 
     assert selected
     assert decoded == []
+
+
+@pytest.mark.usefixtures("_cold_loaders")
+def test_preparing_hydrates_every_modelo_s_applicability_rule(operation: PinnedAuthorityOperation) -> None:
+    prepare_calendar_public_facts(operation, today=today_madrid())
+    code = applicability._hydrate_declared_applicability_rule.__code__
+    hydrated = 0
+    previous = sys.getprofile()
+
+    def observe(frame: FrameType, event: str, arg: object) -> None:
+        nonlocal hydrated
+        del arg
+        if event == "call" and frame.f_code is code:
+            hydrated += 1
+
+    sys.setprofile(observe)
+    try:
+        with validating_governed_facts(operation):
+            for modelo_id in operation.modelo_ids():
+                applicability.modelo_requires_iva_regime(modelo_id, operation=operation)
+    finally:
+        sys.setprofile(previous)
+
+    assert operation.modelo_ids()
+    assert hydrated == 0
