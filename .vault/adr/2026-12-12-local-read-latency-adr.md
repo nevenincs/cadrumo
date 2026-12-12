@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:f909231e50fa399c6fe9becfe61f5ce2599bd5fc91eb43bd8e14563da1a89dea'
+body_hash: 'sha256:38003f79dc29d5e118ab1d6f5a4460837f0b493bc21544111e8c4e236a491199'
 related:
   - "[[2026-07-05-ledger-latency-budget-adr]]"
   - "[[2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr]]"
@@ -100,3 +100,12 @@ Authorized 2026-12-12 by the coordinator applying the operator's rulings of that
 
 - The first amendment's "per-row readiness outcomes stored as enumeration columns in the plain transaction index" was not built. Instead each period's readiness report is kept in one encrypted object in the `ledger_readiness_reports` namespace under the profile DEK, with only its issue codes and inputs stamp in the plain tables `ledger_readiness_period` and `ledger_readiness_issue`, and a `ledger_change` log written in each ledger write's own transaction (counter step and touched filing months). `2026-12-12-local-read-latency-plain-index-columns-adr` (amendment "readiness kept per period, as built") records the detail.
 - It is a custody record of the kind this record's first amendment allows: encrypted, rebuildable from the records, keyed by the authority's logical generation, the invoice and usage-ratio revisions, the profile record digest and the served language, and never served once an input changed or a counter step is unexplained; such a read runs the live check and logs why. Calculation and filing never read it.
+
+## Amendment 2026-12-12: stored answers prepared at sign-in; a cold Home says what is being prepared
+
+Authorized 2026-12-12 by the coordinator applying the operator's rulings of that day ("reads should be sub 0.5 seconds"; "a summary should be instant"); the operator may overrule it. It amends the clauses of the two amendments above under which a read that finds the stored payer-fact answers or the kept readiness outcomes not current resolves the invoices or runs the readiness check itself.
+
+- **Prepared before they are needed.** The worker runs the same canonical stored-answers refresh once the profile's key is held and its store is adopted or upgraded, as it runs after a settled write: in the background, one at a time, yielding to the requests being served. It covers every year the ledger holds movements in, so a profile that never had an outcome kept gets one.
+- **Where a session keeps that refresh, Home answers at once.** A Home read that finds a stored answer not current does not compute it: the refresh is started or is already running, the read logs why, and Home serves the typed `being_prepared` state for the count of movements to fix and for the payer-fact calendar items, with localized words. The counts that are current are served as they are; the tally always is. A stale or partial value is never shown as current, and the calendar built meanwhile is not kept.
+- **The desktop reads again when the answers are stored.** A refresh that stored answers reports the profile's records changed through the existing worker progress report, which the runtime publishes to the profile's sessions; Home, while a figure is being prepared, reads again on that notification.
+- **Where no refresh exists** (the CLI, tests, a read without capture memory) or the session's refresh failed, the live canonical check stays the fallback, as before. Unavailable, stale, unknown, being prepared and empty stay distinct states.

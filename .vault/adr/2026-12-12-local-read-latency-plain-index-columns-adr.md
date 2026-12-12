@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:f72322e8295563290b2178dd1fc6c62e3f7afd09823e6f822ccb433dedfa91f5'
+body_hash: 'sha256:bf2cbf8205c7461011dd78bfd13f5ed564608cfcadd2981e603f3d2bb5ed2195'
 related:
   - "[[2026-12-12-local-read-latency-adr]]"
   - "[[2026-07-05-ledger-latency-budget-adr]]"
@@ -110,3 +110,7 @@ Authorized 2026-12-12 by the coordinator applying the operator's rulings of that
 - **Fallback, logged.** Any input change or unexplained counter step serves the live canonical check instead; the read logs why and keeps the new report, never over state newer than it was computed from. After a settled write, the session's refresh rechecks only the kept periods that went stale.
 - **Who reads them.** Ledger status, preflight, the whole-ledger readiness view and Home's count of movements to fix. Tax calculation and filing never read them: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves.
 - A reader of the profile's files without the key learns, per checked period, how many movements were checked and which issue codes attach to which transaction or invoice ids.
+
+## Amendment 2026-12-12: kept outcomes prepared at sign-in, served as being prepared while stale
+
+Authorized 2026-12-12 by the coordinator applying the operator's rulings of that day ("reads should be sub 0.5 seconds"; "a summary should be instant"); the operator may overrule it. It amends "Fallback, logged" in the amendment above for a session that keeps the background stored-answers refresh: there a Home read that finds a kept period stale does not run the live check, but starts or joins the refresh, logs why and serves the count of movements to fix as `being_prepared`; the refresh runs at sign-in and after store adoption too, covering every year the tally holds movements in. Where no refresh exists or it failed, the live canonical check stays the fallback. `2026-12-12-local-read-latency-adr` (amendment "stored answers prepared at sign-in") records the whole decision.
