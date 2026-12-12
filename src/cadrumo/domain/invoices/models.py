@@ -63,6 +63,7 @@ from ..transactions.raw_transaction import RawProvenance, SourceFormat
 from . import normalization
 from .business_premises import BusinessPremisesLease, normalise_legacy_business_premises_lease
 from .enums import (
+    INVOICE_LEGAL_CLASSIFICATION_FACTS,
     IVA_RATE_SLOT_FACTS,
     InvoiceClass,
     InvoiceLegalMention,
@@ -139,8 +140,6 @@ IVA_CATEGORY_FACTS: tuple[str, ...] = ("iva-category-component-catalogue",)
 #: own catalogue and the IVA categories it names.
 SIMPLIFICADA_TAX_ID_FACTS: tuple[str, ...] = (SIMPLIFICADA_MANDATORY_TAX_ID_FACT_ID, *IVA_CATEGORY_FACTS)
 
-#: The governed fact the invoice-class and operation-date vocabulary resolves.
-INVOICE_LEGAL_CLASSIFICATION_FACTS: tuple[str, ...] = ("invoice-legal-classification-catalogue",)
 
 #: The governed facts the three rectification period windows resolve.
 RECTIFICATION_WINDOW_FACTS: tuple[str, ...] = (

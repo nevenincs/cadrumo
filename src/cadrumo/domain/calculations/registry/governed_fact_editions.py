@@ -30,11 +30,11 @@ anything else must not use it.
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections.abc import Iterable
+from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from threading import Lock
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, cast
 from weakref import ReferenceType, ref
 
 from .governed_fact_scope import CandidateFactAuthority, GovernedFactSource
@@ -176,4 +176,55 @@ def _nearest_edition_turns(windows: list[tuple[date, date | None]]) -> set[date]
     return turns
 
 
-__all__ = ["EditionSpan", "governed_fact_edition_span"]
+_ANSWERS_LIMIT: Final = 4096
+
+#: Public registry answers by generation and edition span, for the published
+#: authority alone: the same generation always holds the same facts, so an
+#: answer derived on one day of a span is the answer for every day of it.
+_ANSWERS: dict[Hashable, object] = {}
+_ANSWERS_LOCK = Lock()
+
+
+def answer_per_edition[T](
+    fact_ids: tuple[str, ...],
+    projection: Callable[..., T],
+    *args: Hashable,
+    effective_date: date | None,
+) -> T:
+    """Return ``projection(*args, effective_date=effective_date)``, computed once per edition span and generation.
+
+    The projection must read the date only through the governed facts
+    ``fact_ids`` names, from the authority in scope. Outside a published
+    authority's scope, or undated, it is computed on the date itself. A
+    refusal is never kept, so it is raised again on each read.
+    """
+    from .authority import PinnedAuthorityOperation
+    from .facts.resolution import dated_facts_read_below_support
+    from .governed_fact_scope import governed_facts_in_scope
+
+    authority = governed_facts_in_scope()
+    if effective_date is None or not isinstance(authority, PinnedAuthorityOperation):
+        return projection(*args, effective_date=effective_date)
+    span = governed_fact_edition_span(authority, fact_ids, effective_date)
+    if span is None:
+        return projection(*args, effective_date=effective_date)
+    key = (
+        authority.generation.logical_generation,
+        dated_facts_read_below_support(),
+        fact_ids,
+        projection,
+        args,
+        span.first,
+    )
+    with _ANSWERS_LOCK:
+        if key in _ANSWERS:
+            return cast("T", _ANSWERS[key])
+    answer = projection(*args, effective_date=span.first)
+    with _ANSWERS_LOCK:
+        if len(_ANSWERS) >= _ANSWERS_LIMIT:
+            _ANSWERS.pop(next(iter(_ANSWERS)))
+        _ANSWERS[key] = answer
+    return answer
+
+
+__all__ = ["EditionSpan", "answer_per_edition", "governed_fact_edition_span"]

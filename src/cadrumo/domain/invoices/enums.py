@@ -25,6 +25,7 @@ from ...core.registry_token import RegistryToken, StrictRegistryToken
 from ...core.time.clock import today_madrid
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ..calculations.registry.governed_fact_editions import answer_per_edition
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
     governed_facts_in_scope,
@@ -210,6 +211,10 @@ class IssuerMinoracionElection(StrictRegistryToken):
     __slots__ = ()
 
 
+#: The governed fact the invoice-class and operation-date vocabulary resolves.
+INVOICE_LEGAL_CLASSIFICATION_FACTS: tuple[str, ...] = ("invoice-legal-classification-catalogue",)
+
+
 def require_invoice_class(value: object, *, effective_date: date | None = None) -> InvoiceClass:
     """Resolve an invoice-class token through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import require_invoice_class
@@ -234,35 +239,50 @@ def invoice_class_ordinaria(*, effective_date: date | None = None) -> InvoiceCla
     """Return the registry-declared ordinary invoice-class token."""
     from ..calculations.registry.invoice_legal_classification import invoice_class_ordinaria
 
-    return invoice_class_ordinaria(effective_date=effective_date)
+    # Read once per edition span: thousands of invoices share a handful of editions.
+    return answer_per_edition(
+        INVOICE_LEGAL_CLASSIFICATION_FACTS, invoice_class_ordinaria, effective_date=effective_date
+    )
 
 
 def invoice_class_simplificada(*, effective_date: date | None = None) -> InvoiceClass:
     """Return the registry-declared simplified invoice-class token."""
     from ..calculations.registry.invoice_legal_classification import invoice_class_simplificada
 
-    return invoice_class_simplificada(effective_date=effective_date)
+    # Read once per edition span: thousands of invoices share a handful of editions.
+    return answer_per_edition(
+        INVOICE_LEGAL_CLASSIFICATION_FACTS, invoice_class_simplificada, effective_date=effective_date
+    )
 
 
 def invoice_class_rectificativa(*, effective_date: date | None = None) -> InvoiceClass:
     """Return the registry-declared corrective invoice-class token."""
     from ..calculations.registry.invoice_legal_classification import invoice_class_rectificativa
 
-    return invoice_class_rectificativa(effective_date=effective_date)
+    # Read once per edition span: thousands of invoices share a handful of editions.
+    return answer_per_edition(
+        INVOICE_LEGAL_CLASSIFICATION_FACTS, invoice_class_rectificativa, effective_date=effective_date
+    )
 
 
 def operation_performed_role(*, effective_date: date | None = None) -> InvoiceOperationDateRole:
     """Return the registry-declared performed-operation date role."""
     from ..calculations.registry.invoice_legal_classification import operation_performed_role
 
-    return operation_performed_role(effective_date=effective_date)
+    # Read once per edition span: thousands of invoices share a handful of editions.
+    return answer_per_edition(
+        INVOICE_LEGAL_CLASSIFICATION_FACTS, operation_performed_role, effective_date=effective_date
+    )
 
 
 def advance_payment_received_role(*, effective_date: date | None = None) -> InvoiceOperationDateRole:
     """Return the registry-declared advance-payment date role."""
     from ..calculations.registry.invoice_legal_classification import advance_payment_received_role
 
-    return advance_payment_received_role(effective_date=effective_date)
+    # Read once per edition span: thousands of invoices share a handful of editions.
+    return answer_per_edition(
+        INVOICE_LEGAL_CLASSIFICATION_FACTS, advance_payment_received_role, effective_date=effective_date
+    )
 
 
 def require_rectification_method(value: object, *, effective_date: date | None = None) -> RectificationMethod:

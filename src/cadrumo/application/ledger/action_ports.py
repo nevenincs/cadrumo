@@ -24,6 +24,7 @@ from .protocols import (
 )
 from .read_ports import FullyValidatedTransactionCatalogueReader, LedgerReadPorts
 from .rental_link_admission import RentalProfileFactsLoader
+from .state_counts import TransactionStateTallyReader
 from .usage_ratio_repository import UsageRatioProfileLoader
 
 if TYPE_CHECKING:
@@ -45,6 +46,9 @@ class LedgerActionPorts(LedgerReadPorts):
     #: production composition always supplies it; a read that requires it
     #: refuses rather than falling back to the ordinary read.
     fully_validated_transaction_reader: FullyValidatedTransactionCatalogueReader | None = None
+    #: Counts the stored rows by plain state without decrypting them. Without it,
+    #: or while its tally is incomplete, counts are taken from decoded rows.
+    state_tally_reader: TransactionStateTallyReader | None = None
     #: Reads the profile's facts to admit the lease or property a row names. A bundle
     #: without it admits no rental reference: every one is refused as unknown.
     rental_profile_facts: RentalProfileFactsLoader | None = None

@@ -1,0 +1,195 @@
+"""The store counts its ledger rows by plain state, and the count equals one over the decoded rows.
+
+Each encrypted transaction row has a plain tally row naming its lifecycle,
+review status, classification and direction tokens, written in the same
+transaction. These tests change real rows over real encrypted storage and
+compare the tally, for the whole ledger and for each month, with the count of
+the decoded rows; and check that a store built without the tally answers
+nothing until its one upgrade has read every row in.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import text
+
+from .....application.ledger import actions_manual
+from .....application.ledger.actions_lifecycle import archive_manual_transaction, stash_manual_transaction
+from .....application.ledger.manual_update import update_manual_transaction
+from .....application.ledger.models import ManualLedgerTransactionCommand
+from .....application.ledger.state_counts import read_ledger_entry_counts
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from .....domain.transactions.dates import transaction_filing_date
+from .....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
+from .....domain.transactions.state_tally import tallied_count, tally_transaction_states
+from ...storage.sql.secure_objects import SecureObjectRepository
+from ..transactions import TransactionCatalogueRepository
+from .ledger_action_create_support import ledger_ports_for_test
+from .ledger_action_persistence_support import BUCKET_ID, repositories
+
+pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+_SEEDED = 36
+_CLASSIFICATIONS = (
+    BusinessClassification.NOT_YET_PROCESSED,
+    BusinessClassification.PERSONAL,
+    BusinessClassification.BUSINESS,
+)
+
+
+def _year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _occurred() -> datetime:
+    return datetime(_year(), 12, 31, 8, 0, tzinfo=UTC)
+
+
+def _command(index: int, classification: BusinessClassification | None = None) -> ManualLedgerTransactionCommand:
+    return ManualLedgerTransactionCommand(
+        bucket_id=BUCKET_ID,
+        booked_date=date(_year(), 1, 1) + timedelta(days=index * 9),
+        amount=Decimal("12.00") + index,
+        direction=TransactionDirection.INCOMING if index % 2 == 0 else TransactionDirection.OUTGOING,
+        description=f"synthetic tally row {index}",
+        idempotency_key=f"tally-{index}",
+        business_classification=classification or _CLASSIFICATIONS[index % len(_CLASSIFICATIONS)],
+    )
+
+
+def _seed(repository: TransactionCatalogueRepository) -> list[str]:
+    rows = tuple(
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
+    )
+    repository.insert_with_secure_object_writes(rows, ())
+    return [row.transaction_id for row in rows]
+
+
+def _assert_tally_is_the_decoded_count(repository: TransactionCatalogueRepository) -> None:
+    decoded = repository.load()
+    assert repository.state_tally() == tally_transaction_states(decoded)
+    for month in range(1, 13):
+        start = date(_year(), month, 1)
+        end = (date(_year(), month + 1, 1) if month < 12 else date(_year() + 1, 1, 1)) - timedelta(days=1)
+        in_month = tuple(row for row in decoded.values() if start <= transaction_filing_date(row) <= end)
+        assert repository.state_tally(start, end) == tally_transaction_states(in_month), month
+
+
+def test_the_tally_counts_what_the_decoded_rows_count_through_every_kind_of_change(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, events = repositories(secure_objects)
+    seeded = _seed(transactions)
+    _assert_tally_is_the_decoded_count(transactions)
+
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID, objects=secure_objects, transaction_repository=transactions, bucket_event_repository=events
+    ) as ports:
+        # Reclassified: a pending row becomes reviewed.
+        update_manual_transaction(
+            transaction_id=seeded[0],
+            command=_command(0, BusinessClassification.BUSINESS),
+            ports=ports,
+            occurred_at=_occurred() + timedelta(hours=1),
+        )
+        archive_manual_transaction(
+            bucket_id=BUCKET_ID, transaction_id=seeded[3], actor="tally test", ports=ports, occurred_at=_occurred()
+        )
+        stash_manual_transaction(
+            bucket_id=BUCKET_ID, transaction_id=seeded[6], actor="tally test", ports=ports, occurred_at=_occurred()
+        )
+    removed = transactions.load_by_ids((seeded[9],)).transactions[seeded[9]]
+    transactions.remove_if_current_with_secure_object_writes(removed, ())
+
+    _assert_tally_is_the_decoded_count(transactions)
+    whole = transactions.state_tally()
+    assert whole is not None
+    assert tallied_count(whole) == _SEEDED - 1
+    assert tallied_count(whole, lifecycle_state=TransactionLifecycleState.ARCHIVED) == 1
+    assert tallied_count(whole, lifecycle_state=TransactionLifecycleState.STASHED) == 1
+
+
+def test_the_tally_rows_hold_only_state_tokens_and_dates(secure_objects: SecureObjectRepository) -> None:
+    transactions, _ = repositories(secure_objects)
+    _seed(transactions)
+    with secure_objects.engine.begin() as connection:
+        columns = [row[1] for row in connection.execute(text("PRAGMA table_info(ledger_transaction_tally)"))]
+        values = {
+            str(value)
+            for row in connection.execute(
+                text(
+                    "SELECT lifecycle_state, review_status, business_classification, direction"
+                    " FROM ledger_transaction_tally WHERE transaction_id != ''"
+                )
+            )
+            for value in row
+        }
+    assert columns == [
+        "id",
+        "bucket_id",
+        "transaction_id",
+        "filing_date",
+        "lifecycle_state",
+        "review_status",
+        "business_classification",
+        "direction",
+    ]
+    tokens = {
+        *(state.value for state in TransactionLifecycleState),
+        *(state.value for state in BusinessClassification),
+        *(state.value for state in TransactionDirection),
+        "pending",
+        "reviewed",
+        "skipped",
+        "excluded",
+    }
+    assert values <= tokens
+
+
+def test_a_store_without_the_tally_answers_nothing_until_its_upgrade_reads_every_row_in(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, _ = repositories(secure_objects)
+    _seed(transactions)
+    # A store built before the tally table existed holds no tally rows at all.
+    with secure_objects.engine.begin() as connection:
+        connection.execute(text("DELETE FROM ledger_transaction_tally"))
+
+    assert transactions.state_tally() is None
+    assert read_ledger_entry_counts(transactions) is None
+    transactions.adopt_stored_layout()
+    transactions.adopt_stored_layout()
+    with secure_objects.engine.begin() as connection:
+        rows = connection.execute(text("SELECT COUNT(*) FROM ledger_transaction_tally")).scalar_one()
+
+    assert rows == _SEEDED + 1
+    _assert_tally_is_the_decoded_count(transactions)
+
+
+def test_a_tally_missing_a_row_is_not_served_as_a_count(secure_objects: SecureObjectRepository) -> None:
+    transactions, _ = repositories(secure_objects)
+    seeded = _seed(transactions)
+    with secure_objects.engine.begin() as connection:
+        connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
+
+    assert transactions.state_tally() is None
+
+
+def test_home_entry_counts_come_from_the_tally(secure_objects: SecureObjectRepository) -> None:
+    transactions, _ = repositories(secure_objects)
+    _seed(transactions)
+    decoded = tally_transaction_states(transactions.load())
+
+    counts = read_ledger_entry_counts(transactions)
+
+    assert counts is not None
+    assert counts.entries == _SEEDED
+    assert counts.to_classify == tallied_count(
+        decoded, lifecycle_state=TransactionLifecycleState.ACTIVE, review_status="pending"
+    )
+    assert counts.to_classify > 0

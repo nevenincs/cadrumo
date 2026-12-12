@@ -40,6 +40,7 @@ from ....domain.transactions.models import (
     validate_stored_transaction_json,
 )
 from ....domain.transactions.repository import transaction_index_object_key, transaction_object_key
+from ....domain.transactions.state_tally import TransactionStateTally
 from ....domain.transactions.withheld_figures import figures_held_without_business, withhold_figures_without_business
 from ..storage.errors import (
     ClassificationError,
@@ -70,6 +71,7 @@ from .transaction_row_index import (
     bucket_holds_transactions,
     build_facet_index,
     build_lineage_index,
+    build_tally_index,
     day_counted_transaction_count,
     delete_index_rows,
     facet_date_page,
@@ -87,9 +89,12 @@ from .transaction_row_index import (
     lineage_index_built,
     mark_facets_built_while_unindexed,
     mark_lineage_built_while_unindexed,
+    mark_tally_built_while_unindexed,
     membership_digest,
     replace_index_rows,
     rewrite_bucket_index,
+    tally_counts,
+    tally_index_built,
     transaction_ids_for_provider_id,
 )
 from .transaction_row_writes import (
@@ -1225,6 +1230,26 @@ class TransactionCatalogueRepository:
         )
 
     @translating_transaction_storage_failures
+    def state_tally(self, start: date | None = None, end: date | None = None) -> TransactionStateTally | None:
+        """Count the stored rows by their plain states, filed in ``[start, end]`` when given, decrypting none.
+
+        Each key is a row's lifecycle, review status, classification and
+        direction tokens. ``None`` when the plain tally does not hold every
+        stored row (a store not yet upgraded), so the caller counts decoded
+        rows instead of a short tally.
+        """
+        self._require_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            if not bucket_holds_transactions(session, self._bucket_id):
+                return tally_counts(session, self._bucket_id)
+            if not tally_index_built(session, self._bucket_id):
+                return None
+            whole = tally_counts(session, self._bucket_id)
+            if sum(whole.values()) != indexed_transaction_count(session, self._bucket_id):
+                return None
+            return whole if start is None and end is None else tally_counts(session, self._bucket_id, start, end)
+
+    @translating_transaction_storage_failures
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         """Split this bucket's catalogue into an in-window half and an out-of-window remainder.
 
@@ -1547,6 +1572,7 @@ class TransactionCatalogueRepository:
                 self._mark_row_lookups_built(session)
             mark_lineage_built_while_unindexed(session, self._bucket_id)
             mark_facets_built_while_unindexed(session, self._bucket_id)
+            mark_tally_built_while_unindexed(session, self._bucket_id)
             self._seen_unindexed = False
 
     def _mark_row_lookups_built(self, session: Connection) -> None:
@@ -1579,6 +1605,7 @@ class TransactionCatalogueRepository:
         with self._objects.guarded_session_scope() as session:
             lineage_built = lineage_index_built(session, self._bucket_id)
             facets_built = facet_index_built(session, self._bucket_id)
+            tally_built = tally_index_built(session, self._bucket_id)
         # A row's lookups are stored together, so rows lacking either kind have both written again.
         lookups_built = all(
             self._objects.routed_values_many(
@@ -1590,13 +1617,18 @@ class TransactionCatalogueRepository:
                 ),
             ).values()
         )
-        if lineage_built and lookups_built and facets_built:
+        if lineage_built and lookups_built and facets_built and tally_built:
             return
         transactions = tuple(self._load_catalogue(authenticated=False).values())
         if not facets_built:
             self._objects.rebuild_routing(
                 _NAMESPACE,
                 lambda session: build_facet_index(session, self._bucket_id, transactions),
+            )
+        if not tally_built:
+            self._objects.rebuild_routing(
+                _NAMESPACE,
+                lambda session: build_tally_index(session, self._bucket_id, transactions),
             )
         if not lineage_built:
             self._objects.rebuild_routing(

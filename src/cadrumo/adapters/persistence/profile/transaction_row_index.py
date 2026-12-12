@@ -23,6 +23,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from ....core.hashing import sha256_hex
 from ....domain.transactions.facets import TransactionFacet, transaction_facets
 from ....domain.transactions.models import Transaction
+from ....domain.transactions.state_tally import TransactionStateKey, transaction_state_key
 from ..storage.crypto.encrypted_columns import HashedLookup
 from ..storage.sql.secure_object_writes import OBJECT_KEY_SELECT_CHUNK
 from ..storage.sql.tables import (
@@ -30,6 +31,7 @@ from ..storage.sql.tables import (
     ledger_transaction_facet_table,
     ledger_transaction_index_table,
     ledger_transaction_lineage_table,
+    ledger_transaction_tally_table,
 )
 from .transaction_date_projection import IndexedTransactionDates
 
@@ -44,6 +46,102 @@ _LINEAGE_BUILT = ""
 _FACETS = ledger_transaction_facet_table
 #: The facet row recording that a bucket's earlier rows have been read into the facet table.
 _FACETS_BUILT = ""
+_TALLY = ledger_transaction_tally_table
+#: The tally row recording that a bucket's earlier rows have been read into the tally table.
+_TALLY_BUILT = ""
+
+
+def _tally_rows(bucket_id: str, transactions: Iterable[Transaction]) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    for transaction in transactions:
+        rows.append(
+            {
+                "bucket_id": bucket_id,
+                "transaction_id": transaction.transaction_id,
+                "filing_date": IndexedTransactionDates.for_transaction(transaction).filing_date,
+                **transaction_state_key(transaction)._asdict(),
+            }
+        )
+    return rows
+
+
+def _tally_built_row(bucket_id: str) -> dict[str, object]:
+    return {
+        "bucket_id": bucket_id,
+        "transaction_id": _TALLY_BUILT,
+        "filing_date": date.min,
+        "lifecycle_state": "",
+        "review_status": "",
+        "business_classification": "",
+        "direction": "",
+    }
+
+
+def _insert_tally_rows(session: Connection, rows: list[dict[str, object]]) -> None:
+    if rows:
+        session.execute(sqlite_insert(_TALLY).on_conflict_do_nothing(), rows)
+
+
+def tally_index_built(session: Connection, bucket_id: str) -> bool:
+    """Return whether the bucket's rows written before the tally table existed have been read into it."""
+    built = select(_TALLY.c.id).where(_TALLY.c.bucket_id == bucket_id, _TALLY.c.transaction_id == _TALLY_BUILT)
+    return session.execute(built.limit(1)).first() is not None
+
+
+def build_tally_index(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+    """Record the tally rows of those of ``transactions`` the bucket still holds, and that they have been built.
+
+    The rows were read before this transaction began, so one removed since is
+    left out, and one written since already recorded its own row.
+    """
+    held = indexed_transaction_ids(session, bucket_id)
+    _insert_tally_rows(
+        session,
+        [
+            *_tally_rows(bucket_id, (row for row in transactions if row.transaction_id in held)),
+            _tally_built_row(bucket_id),
+        ],
+    )
+
+
+def mark_tally_built_while_unindexed(session: Connection, bucket_id: str) -> None:
+    """Record the tally as built when the bucket holds no rows yet: every row to come records its own."""
+    if not bucket_holds_transactions(session, bucket_id):
+        _insert_tally_rows(session, [_tally_built_row(bucket_id)])
+
+
+def tally_counts(
+    session: Connection, bucket_id: str, start: date | None = None, end: date | None = None
+) -> dict[TransactionStateKey, int]:
+    """Return how many stored rows carry each combination of states, filed in ``[start, end]`` when given.
+
+    One grouped count over the plain tally rows; nothing is decrypted.
+    """
+    scope = [_TALLY.c.bucket_id == bucket_id, _TALLY.c.transaction_id != _TALLY_BUILT]
+    if start is not None:
+        scope.append(_TALLY.c.filing_date >= start)
+    if end is not None:
+        scope.append(_TALLY.c.filing_date <= end)
+    grouped = (
+        select(
+            _TALLY.c.lifecycle_state,
+            _TALLY.c.review_status,
+            _TALLY.c.business_classification,
+            _TALLY.c.direction,
+            func.count(_TALLY.c.id),
+        )
+        .where(*scope)
+        .group_by(
+            _TALLY.c.lifecycle_state,
+            _TALLY.c.review_status,
+            _TALLY.c.business_classification,
+            _TALLY.c.direction,
+        )
+    )
+    return {
+        TransactionStateKey(str(lifecycle), str(review), str(classification), str(direction)): int(count)
+        for lifecycle, review, classification, direction, count in session.execute(grouped)
+    }
 
 
 def facet_lookup_plaintext(bucket_id: str, facet: TransactionFacet, value: str | None) -> str:
@@ -455,6 +553,12 @@ def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequ
                 _FACETS.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
             )
         )
+        session.execute(
+            delete(_TALLY).where(
+                _TALLY.c.bucket_id == bucket_id,
+                _TALLY.c.transaction_id.in_(transaction_ids[start : start + OBJECT_KEY_SELECT_CHUNK]),
+            )
+        )
     _adjust_day_counts(session, bucket_id, removed)
     return -sum(removed.values())
 
@@ -487,6 +591,7 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
         _adjust_day_counts(session, bucket_id, added)
         _insert_lineage_rows(session, _lineage_rows(bucket_id, indexed))
         _insert_facet_rows(session, _facet_rows(bucket_id, indexed))
+        _insert_tally_rows(session, _tally_rows(bucket_id, indexed))
 
 
 def replace_index_rows(
@@ -508,12 +613,14 @@ def rewrite_bucket_index(session: Connection, bucket_id: str, transactions: Sequ
     session.execute(delete(_DAYS).where(_DAYS.c.bucket_id == bucket_id))
     session.execute(delete(_LINEAGE).where(_LINEAGE.c.bucket_id == bucket_id))
     session.execute(delete(_FACETS).where(_FACETS.c.bucket_id == bucket_id))
+    session.execute(delete(_TALLY).where(_TALLY.c.bucket_id == bucket_id))
     insert_index_rows(session, bucket_id, transactions)
-    # Every row of the bucket was just indexed, so its lineage and facets are complete.
+    # Every row of the bucket was just indexed, so its lineage, facets and tally are complete.
     _insert_lineage_rows(
         session, [{"bucket_id": bucket_id, "superseded_transaction_id": _LINEAGE_BUILT, "transaction_id": ""}]
     )
     _insert_facet_rows(session, [_facets_built_row(bucket_id)])
+    _insert_tally_rows(session, [_tally_built_row(bucket_id)])
 
 
 def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool:
@@ -525,6 +632,7 @@ def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool
         and {entry.previous_transaction_id for entry in current.edit_lineage}
         == {entry.previous_transaction_id for entry in replacement.edit_lineage}
         and transaction_facets(current) == transaction_facets(replacement)
+        and transaction_state_key(current) == transaction_state_key(replacement)
     )
 
 

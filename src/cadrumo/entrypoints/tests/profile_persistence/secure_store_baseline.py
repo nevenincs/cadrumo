@@ -36,6 +36,7 @@ _TABLES = (
     "ledger_transaction_index",
     "ledger_transaction_lineage",
     "ledger_transaction_day_count",
+    "ledger_transaction_tally",
 )
 
 

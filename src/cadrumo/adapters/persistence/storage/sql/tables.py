@@ -240,6 +240,51 @@ Columns:
 - ``filing_date``: The transaction's ledger filing date, as the index holds it.
 """
 
+ledger_transaction_tally_table = Table(
+    "ledger_transaction_tally",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("transaction_id", String(64), nullable=False),
+    Column("filing_date", Date(), nullable=False),
+    Column("lifecycle_state", String(32), nullable=False),
+    Column("review_status", String(32), nullable=False),
+    Column("business_classification", String(32), nullable=False),
+    Column("direction", String(32), nullable=False),
+    UniqueConstraint(
+        "bucket_id",
+        "transaction_id",
+        name="uq_ledger_transaction_tally_identity",
+    ),
+    Index(
+        "ix_ledger_transaction_tally_bucket_date",
+        "bucket_id",
+        "filing_date",
+    ),
+)
+"""The plain states a ledger count groups stored transactions by, one row per transaction.
+
+Counting rows by lifecycle or review state must not decrypt them, so each
+stored transaction has one row here naming its states as their canonical enum
+tokens. It holds nothing else: no amount, text, counterparty, account or
+identifier beyond the transaction id the index already holds. It is
+maintained with ``ledger_transaction_index`` in the same transaction and can
+be rebuilt from the rows.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``transaction_id``: The stored transaction. The one row with the empty
+  string here records that the bucket's rows written before this table
+  existed have been read into it.
+- ``filing_date``: The transaction's ledger filing date, as the index holds it.
+- ``lifecycle_state``: The transaction's lifecycle state token.
+- ``review_status``: The transaction's review status token.
+- ``business_classification``: The transaction's classification token.
+- ``direction``: The transaction's direction token.
+"""
+
 ledger_transaction_day_count_table = Table(
     "ledger_transaction_day_count",
     metadata,

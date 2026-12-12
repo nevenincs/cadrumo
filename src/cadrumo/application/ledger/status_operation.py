@@ -38,6 +38,7 @@ from .preflight_operation import LedgerPreflightProjection
 from .read_access import resolve_ledger_request_read_access
 from .readiness_query import LedgerReadinessIssueV1, ledger_readiness_issues
 from .stale_filing_query import LedgerStaleFilingV1, read_stale_ledger_filings
+from .state_counts import ledger_state_tally
 
 LEDGER_STATUS_OPERATION_DEFINITION_ID = "ledger.status"
 
@@ -232,12 +233,19 @@ class LedgerStatusExecutor:
                 if period is not None
                 else None
             )
+            # The counts come from the store's plain tally when it holds every
+            # row; otherwise from the decoded snapshot, by the same rule.
             report = summarize_manual_transactions(
                 bucket_id=bucket_id,
                 period=period,
                 ports=ports,
                 catalogue=transactions if period is None else _filed_in_period(transactions, period),
                 preflight=preflight,
+                tally=(
+                    ledger_state_tally(ports.state_tally_reader, period)
+                    if ports.state_tally_reader is not None
+                    else None
+                ),
             )
             readiness = ledger_readiness_issues(preflight, transactions) if preflight is not None else ()
             work_units = repositories.work_unit.load()

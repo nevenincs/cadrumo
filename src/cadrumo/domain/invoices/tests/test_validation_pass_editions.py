@@ -28,6 +28,7 @@ from cadrumo.domain.calculations.registry.rectification_windows import resolve_r
 from cadrumo.domain.invoices import models as invoice_models
 from cadrumo.domain.invoices import payload_normalisation
 from cadrumo.domain.invoices.enums import (
+    INVOICE_LEGAL_CLASSIFICATION_FACTS,
     IVA_RATE_SLOT_FACTS,
     IvaRate,
     invoice_class_rectificativa,
@@ -67,14 +68,14 @@ def _cases() -> tuple[tuple[str, tuple[str, ...], Callable[..., object], tuple[o
         ),
         (
             "legal_classification",
-            invoice_models.INVOICE_LEGAL_CLASSIFICATION_FACTS,
+            INVOICE_LEGAL_CLASSIFICATION_FACTS,
             resolve_invoice_legal_classification_catalogue,
             (),
             True,
         ),
         (
             "rectificativa_class",
-            invoice_models.INVOICE_LEGAL_CLASSIFICATION_FACTS,
+            INVOICE_LEGAL_CLASSIFICATION_FACTS,
             invoice_class_rectificativa,
             (),
             True,
@@ -191,3 +192,27 @@ def test_a_dated_field_coercion_resolves_only_the_facts_it_names(
             )
             assert _RECORDED
             assert {query.fact_id for query in _RECORDED} <= set(facts)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "invoice_class_ordinaria",
+        "invoice_class_simplificada",
+        "invoice_class_rectificativa",
+        "operation_performed_role",
+        "advance_payment_received_role",
+    ],
+)
+def test_a_classification_word_kept_per_edition_is_the_registry_answer_of_each_day(
+    operation: PinnedAuthorityOperation, name: str
+) -> None:
+    from cadrumo.domain.calculations.registry import invoice_legal_classification
+    from cadrumo.domain.invoices import enums
+
+    kept = getattr(enums, name)
+    resolved = getattr(invoice_legal_classification, name)
+    for on in _checked_days(operation, enums.INVOICE_LEGAL_CLASSIFICATION_FACTS):
+        assert _outcome(lambda on=on: kept(effective_date=on)) == _outcome(lambda on=on: resolved(effective_date=on)), (
+            on
+        )

@@ -25,6 +25,7 @@ from ...domain.iva.schema import EUMemberState, IvaCategory
 from ...domain.transactions.classification_origin import classification_decided_by, figures_derived
 from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
 from ...domain.transactions.models import BucketTransactionRef, Transaction, TransactionCatalogue
+from ...domain.transactions.state_tally import TransactionStateTally, tallied_count, tally_transaction_states
 from ...domain.transactions.withheld_figures import withhold_figures_without_business
 from ..aggregation.currency_predicates import effective_eur_amount, is_non_eur_without_conversion
 from ..review.filter import LedgerReviewStatus
@@ -315,18 +316,6 @@ def _manual_transaction_snapshot(
     return catalogue
 
 
-def _review_status_counts(transactions: tuple[Transaction, ...]) -> dict[LedgerReviewStatus, int]:
-    """Count review statuses for active transactions in one snapshot.
-
-    Keyed from the enum itself, so every status a row can project to has a slot.
-    """
-    status_counts = dict.fromkeys(LedgerReviewStatus, 0)
-    for transaction in transactions:
-        if transaction.lifecycle_state is TransactionLifecycleState.ACTIVE:
-            status_counts[ledger_transaction_review_status(transaction)] += 1
-    return status_counts
-
-
 def _readiness_summary(
     *,
     bucket_id: str,
@@ -405,24 +394,6 @@ def _business_money_summary(
     return income_total, expense_total, unconverted_count
 
 
-def _count_lifecycle_state(
-    transactions: tuple[Transaction, ...],
-    state: TransactionLifecycleState,
-) -> int:
-    """Count rows carrying one lifecycle state in the snapshot."""
-    return sum(1 for transaction in transactions if transaction.lifecycle_state is state)
-
-
-def _lifecycle_counts(transactions: tuple[Transaction, ...]) -> tuple[int, int, int, int]:
-    """Return active, archived, stashed, and split counts in report order."""
-    return (
-        _count_lifecycle_state(transactions, TransactionLifecycleState.ACTIVE),
-        _count_lifecycle_state(transactions, TransactionLifecycleState.ARCHIVED),
-        _count_lifecycle_state(transactions, TransactionLifecycleState.STASHED),
-        _count_lifecycle_state(transactions, TransactionLifecycleState.SPLIT),
-    )
-
-
 class LedgerSummaryPeriodWithoutSpanError(CadrumoError):
     """A ledger summary was asked to scope its money totals to a period without dates.
 
@@ -452,6 +423,7 @@ def summarize_manual_transactions(
     ports: LedgerActionPorts,
     catalogue: TransactionCatalogue | None = None,
     preflight: LedgerPreflightReport | None = None,
+    tally: TransactionStateTally | None = None,
 ) -> LedgerStatusReport:
     """Return a read-only :class:`~cadrumo.application.ledger.models.LedgerStatusReport` for one bucket.
 
@@ -460,7 +432,9 @@ def summarize_manual_transactions(
     decrypted read and, if a write interleaved, would describe a different
     instant from the rows the caller is projecting beside it. The period's
     readiness preflight inspects the same snapshot, and ``preflight`` lets a
-    caller that already ran it on that snapshot reuse its report.
+    caller that already ran it on that snapshot reuse its report. ``tally``
+    is the store's plain count of the same rows by state; without it the
+    counts are taken from the decoded snapshot, by the same rule.
 
     A period without a calendar date span is refused with
     :class:`LedgerSummaryPeriodWithoutSpanError` before anything is read.
@@ -475,7 +449,7 @@ def summarize_manual_transactions(
         catalogue=catalogue,
     )
     transactions = tuple(snapshot.values())
-    status_counts = _review_status_counts(transactions)
+    counted = tally_transaction_states(transactions) if tally is None else tally
     checked, issue_count, ready = _readiness_summary(
         bucket_id=bucket_id,
         period=period,
@@ -490,20 +464,26 @@ def summarize_manual_transactions(
     # the year-end / readiness money picture the personas asked for. Gross EUR
     # (value_in_eur for foreign rows), not a registry calculation.
     income_total, expense_total, unconverted_count = _business_money_summary(transactions, period=period)
-    active_count, archived_count, stashed_count, split_count = _lifecycle_counts(transactions)
+
+    def active_in(review: LedgerReviewStatus) -> int:
+        return tallied_count(counted, lifecycle_state=TransactionLifecycleState.ACTIVE, review_status=review.value)
+
+    def in_state(state: TransactionLifecycleState) -> int:
+        return tallied_count(counted, lifecycle_state=state)
+
     return LedgerStatusReport(
         bucket_id=bucket_id,
         business_income_total=display_decimal(income_total),
         business_expense_total=display_decimal(expense_total),
         business_net_total=display_decimal(income_total - expense_total),
-        total_count=len(transactions),
-        active_count=active_count,
-        archived_count=archived_count,
-        stashed_count=stashed_count,
-        split_count=split_count,
-        pending_review_count=status_counts[LedgerReviewStatus.PENDING],
-        reviewed_count=status_counts[LedgerReviewStatus.REVIEWED],
-        skipped_count=status_counts[LedgerReviewStatus.SKIPPED],
+        total_count=tallied_count(counted),
+        active_count=in_state(TransactionLifecycleState.ACTIVE),
+        archived_count=in_state(TransactionLifecycleState.ARCHIVED),
+        stashed_count=in_state(TransactionLifecycleState.STASHED),
+        split_count=in_state(TransactionLifecycleState.SPLIT),
+        pending_review_count=active_in(LedgerReviewStatus.PENDING),
+        reviewed_count=active_in(LedgerReviewStatus.REVIEWED),
+        skipped_count=active_in(LedgerReviewStatus.SKIPPED),
         period=period,
         checked_transaction_count=checked,
         readiness_issue_count=issue_count,
