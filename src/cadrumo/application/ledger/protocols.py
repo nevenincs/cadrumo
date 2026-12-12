@@ -3,6 +3,9 @@
 Defines structural :class:`typing.Protocol` interfaces consumed by
 :mod:`cadrumo.application.ledger.actions_import` so that the application layer
 depends only on these protocol types, not on concrete adapter classes.
+
+Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
+:class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
 """
 
 from __future__ import annotations

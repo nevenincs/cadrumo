@@ -14,6 +14,9 @@ A store written before its records had rows still holds the one document
 under the bucket id. Reads refuse it until :meth:`KeyedRowStore.adopt_stored_layout`
 turns it into rows, once, when the profile is opened; the adoption commits
 only when the namespace then holds exactly a row for each record.
+
+Core types: :class:`~cadrumo.adapters.persistence.storage.envelope.contract.Envelope`,
+:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
 """
 
 from __future__ import annotations

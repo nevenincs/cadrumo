@@ -520,6 +520,8 @@ class InvoiceCatalogueRepository:
 
         For a caller that commits the change inside a batch of its own. The
         batch is refused when any invoice changed since that read.
+
+        Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
         """
         self._assert_catalogue_bucket(catalogue, direction="saved through")
         return self._diff(self._read_at(expected_revision_id), catalogue, expected_revision_id=expected_revision_id)

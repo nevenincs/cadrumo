@@ -1,6 +1,7 @@
 """Concrete encrypted readers for registered evidence follow-up operations.
 
-Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+Core types: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`,
+:class:`~cadrumo.adapters.persistence.profile.transactions.TransactionCatalogueRepository`.
 """
 
 from __future__ import annotations

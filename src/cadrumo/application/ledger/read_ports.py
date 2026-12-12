@@ -1,4 +1,8 @@
-"""Exact-profile repositories needed to select ledger rows and their history."""
+"""Exact-profile repositories needed to select ledger rows and their history.
+
+Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
+:class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+"""
 
 from __future__ import annotations
 

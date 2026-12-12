@@ -1170,7 +1170,11 @@ def save_transaction_catalogue_invoices_and_events(
     invoice_catalogue: InvoiceCatalogue,
     events: tuple[BucketEvent, ...],
 ) -> None:
-    """Save the ledger, the invoices changed from ``opened_invoices`` and the events as one unit."""
+    """Save the ledger, the invoices changed from ``opened_invoices`` and the events as one unit.
+
+    Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
+    :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+    """
     invoice_writes = invoice_repository.guarded_row_writes(
         tuple(opened_invoices.invoices.values()), tuple(invoice_catalogue.invoices.values())
     )

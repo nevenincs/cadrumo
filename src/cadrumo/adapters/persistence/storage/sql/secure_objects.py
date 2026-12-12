@@ -840,6 +840,8 @@ class SecureObjectRepository(SecureObjectWriteOperations):
     ) -> tuple[tuple[int, SecureObjectRecord], ...]:
         """Return at most ``limit`` rows of ``namespace``, newest first, each with its row id.
 
+        Each row must be of the :class:`~cadrumo.core.classification.policies.SensitivityClass` ``expected_class``.
+
         The rows are those stored before ``before_row_id``, or the newest when
         it is ``None``. A row keeps its id when it is rewritten, so the order is
         the order the rows were first stored in: a caller that pages by the id
@@ -925,6 +927,8 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         max_supported_version: int,
     ) -> tuple[tuple[int, SecureObjectRecord], ...]:
         """Return at most ``limit`` rows of ``namespace`` that ``lookup_key`` finds, newest route first, with route ids.
+
+        Each row must be of the :class:`~cadrumo.core.classification.policies.SensitivityClass` ``expected_class``.
 
         The rows are those whose route was stored before ``before_route_id``,
         or the newest when it is ``None``. A row keeps a route it is written

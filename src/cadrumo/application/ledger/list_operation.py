@@ -1,4 +1,8 @@
-"""Encrypted ledger selection under the exact profile and canonical filter scope."""
+"""Encrypted ledger selection under the exact profile and canonical filter scope.
+
+Core types: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`,
+:class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+"""
 
 from __future__ import annotations
 

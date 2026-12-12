@@ -1,4 +1,7 @@
-"""Bring the active profile's stored records to the current layout, once per profile opening."""
+"""Bring the active profile's stored records to the current layout, once per profile opening.
+
+Core type: :class:`~cadrumo.adapters.persistence.profile.transactions.TransactionCatalogueRepository`.
+"""
 
 from __future__ import annotations
 

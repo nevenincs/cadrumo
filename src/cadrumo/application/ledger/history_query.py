@@ -213,6 +213,8 @@ def read_whole_ledger_history(
 
     For a reader that needs the whole story of one row, such as the latest
     decision on it; its cost is that row's events, never the history's.
+
+    Core type: :class:`~cadrumo.domain.transactions.models.TransactionCatalogue`.
     """
     events: list[BucketEvent] = []
     page = query.model_copy(update={"before": None, "limit": _WHOLE_READ_PAGE})

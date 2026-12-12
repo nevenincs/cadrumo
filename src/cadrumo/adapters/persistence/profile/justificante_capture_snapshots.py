@@ -12,6 +12,9 @@ namespace's row count equals the sum of its lifecycle lookups' counts; a store
 whose rows arrived without them, carried in from another profile or written
 before they existed, is brought to that state once when the profile is opened,
 and refused by the reads until then.
+
+Core types: :class:`~cadrumo.adapters.persistence.storage.envelope.contract.Envelope`,
+:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
 """
 
 from __future__ import annotations
@@ -117,6 +120,12 @@ def page_active_justificante_captures(
     Only the page's captures are read; a superseded or discarded capture costs
     nothing.
 
+    Args:
+        objects: The profile's :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
+        bucket_id: The profile whose captures are paged.
+        before_route_id: The route id of the last capture already served, or ``None`` for the newest.
+        limit: The most captures to return.
+
     Raises:
         ProfileStoreNeedsUpgradeError: A capture has no lifecycle lookup yet.
     """
@@ -128,6 +137,10 @@ def page_active_justificante_captures(
 
 def active_justificante_capture_count(objects: SecureObjectRepository, bucket_id: str) -> int:
     """Return how many active captures are stored, from the maintained count of their lookup.
+
+    Args:
+        objects: The profile's :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
+        bucket_id: The profile whose captures are counted.
 
     Raises:
         ProfileStoreNeedsUpgradeError: A capture has no lifecycle lookup yet.
@@ -149,6 +162,10 @@ def adopt_justificante_lifecycle_routes(objects: SecureObjectRepository, bucket_
     The captures are rewritten unchanged with their lookups in one unit of
     work, then the counts must agree: every row routed, and the active lookup
     naming exactly the active captures by count and by digest of their ids.
+
+    Args:
+        objects: The profile's :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`.
+        bucket_id: The profile whose captures are adopted.
 
     Raises:
         ProfileStoreNeedsUpgradeError: The rewritten store does not agree.
