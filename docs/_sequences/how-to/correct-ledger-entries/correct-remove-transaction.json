@@ -212,7 +212,7 @@
           "code": "REFUSED_FINANCIAL_LEDGER_TRANSACTION_ID_PREFIX",
           "context": {
             "effect": "none",
-            "operation_id": "dcbc47ba34c0a92a81c9365de04f92790b40a09c0589113a15e22aa15efae9a9",
+            "operation_id": "6794cc8fdb949efc32594a4caefe240c9248aed96612d1db27c9c7439d1732d2",
             "reason": "REFUSED_FINANCIAL_LEDGER_TRANSACTION_ID_PREFIX",
             "refusal_code": "REFUSED_FINANCIAL_LEDGER_TRANSACTION_ID_PREFIX",
             "terminal_condition": "refused"

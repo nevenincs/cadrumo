@@ -47,9 +47,7 @@
         ],
         "result": {
           "bucket_id": "<bucket-id>",
-          "limit": null,
-          "offset": 0,
-          "rows": [
+          "items": [
             {
               "accrual_date": null,
               "amount": "1210",
@@ -219,9 +217,8 @@
               "value_in_eur": null
             }
           ],
-          "shown": 2,
-          "total": 2,
-          "truncated": false
+          "next_cursor": null,
+          "total": 2
         },
         "schema_version": "2",
         "status": "warning"

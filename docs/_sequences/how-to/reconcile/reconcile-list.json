@@ -25,9 +25,10 @@
         ],
         "result": {
           "bucket_id": "<bucket-id>",
+          "items": [],
+          "next_cursor": null,
           "operation": "modelo.reconcile.list",
-          "reconciliation_count": 0,
-          "reconciliations": [],
+          "total": 0,
           "work_unit_id": null
         },
         "schema_version": "2",

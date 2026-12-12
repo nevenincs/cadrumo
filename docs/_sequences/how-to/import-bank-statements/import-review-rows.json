@@ -100,7 +100,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "Bucket\t<profile-id>\nID\t21853f4f5ebb8a636d83ff9d60f410bb414634032df9a120a98691ca1e5c0e80\nEvent count\t1\n2026-04-01T09:00:00+00:00\tledger.transaction.imported\t57a8600b01ca7cf92b60a830dc8c9e45e6d8bee25cf4711bbb65ed94cf6dd568\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "Bucket\t<profile-id>\nID\t21853f4f5ebb8a636d83ff9d60f410bb414634032df9a120a98691ca1e5c0e80\n2026-04-01T09:00:00+00:00\tledger.transaction.imported\t57a8600b01ca7cf92b60a830dc8c9e45e6d8bee25cf4711bbb65ed94cf6dd568\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [

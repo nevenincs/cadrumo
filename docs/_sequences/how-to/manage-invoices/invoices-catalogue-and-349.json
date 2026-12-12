@@ -138,7 +138,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "bucket\t<profile-id>\ncount\t1\n5f6226984e838fa553b9647364c5e3199cb833d79c8932072b9a67bc39eabc17\tissued\tsha256:a9224776\tEU-CAT-001\t2026-02-10\t2000.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "bucket\t<profile-id>\n5f6226984e838fa553b9647364c5e3199cb833d79c8932072b9a67bc39eabc17\tissued\tsha256:a9224776\tEU-CAT-001\t2026-02-10\t2000.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [

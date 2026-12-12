@@ -310,9 +310,10 @@
           }
         ],
         "result": {
+          "items": [],
+          "next_cursor": null,
           "operation": "modelo.work.runs",
-          "run_count": 0,
-          "runs": []
+          "total": 0
         },
         "schema_version": "2",
         "status": "warning"

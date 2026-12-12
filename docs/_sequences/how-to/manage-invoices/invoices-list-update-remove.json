@@ -56,7 +56,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "bucket\t<profile-id>\ncount\t1\n938191c1690b0f9e3e70aeac53b1b727ecd4a5b515fe083f3827ef6169a21100\tissued\tsha256:7c580838\tFAC-2026-050\t2026-02-15\t1210.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "bucket\t<profile-id>\n938191c1690b0f9e3e70aeac53b1b727ecd4a5b515fe083f3827ef6169a21100\tissued\tsha256:7c580838\tFAC-2026-050\t2026-02-15\t1210.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -74,7 +74,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "bucket\t<profile-id>\ncount\t1\n938191c1690b0f9e3e70aeac53b1b727ecd4a5b515fe083f3827ef6169a21100\tissued\tsha256:7c580838\tFAC-2026-050\t2026-02-15\t1210.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "bucket\t<profile-id>\n938191c1690b0f9e3e70aeac53b1b727ecd4a5b515fe083f3827ef6169a21100\tissued\tsha256:7c580838\tFAC-2026-050\t2026-02-15\t1210.00\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
