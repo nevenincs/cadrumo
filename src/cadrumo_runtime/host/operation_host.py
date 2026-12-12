@@ -128,6 +128,33 @@ _COMPOSITION_MODULES = (
 )
 
 
+_RUNTIME_FIRST_READ_MODELS = {
+    "cadrumo_client.contracts.access_vocabulary": (
+        "OperationAccessRequest",
+        "OperationAccessPolicy",
+        "AccessScope",
+        "DisclosurePermission",
+    ),
+    "cadrumo_client.contracts.projection_pages": ("ProjectionPage",),
+    "cadrumo_runtime.contracts.profile_worker": (
+        "ProfileWorkerOperationContract",
+        "ProfileWorkerSubmission",
+        "ProfileWorkerOperationReceipt",
+        "ProfileWorkerObservation",
+        "ProfileWorkerProjectionPage",
+    ),
+    "cadrumo_runtime.contracts.worker_authorization": (
+        "WorkerAuthorizationRequest",
+        "WorkerAuthorityCheck",
+        "WorkerRetirementWatch",
+        "WorkerRetirementBeat",
+        "WorkerOperationsAdvanced",
+        "WorkerAuthorizationAcknowledgement",
+    ),
+}
+"""The runtime's and client's own contract models a person's first read builds, by defining module."""
+
+
 def _operation_modules(entries: Iterable[OperationContractManifestEntryV1]) -> tuple[str, ...]:
     """Name each registered operation's composition group and defining module once, in manifest order."""
     modules = dict.fromkeys(name for entry in entries for name in (f"cadrumo.{entry.group}", entry.module))
@@ -349,6 +376,8 @@ class ProfileWorkerOperationHost:
                     return
         if self._idle():
             self._prepare_public_calendar_facts()
+        if self._idle():
+            self._prepare_first_read_models()
 
     def _prepare_public_calendar_facts(self) -> None:
         """Load the public registry facts a person's first calendar reads, while nobody is waiting for it."""
@@ -363,6 +392,19 @@ class ProfileWorkerOperationHost:
             except Exception as error:
                 # The calendar that needs these facts derives them itself and reports any failure to its caller.
                 diagnostic_event(_log, "worker_public_calendar_facts_failed", fields=diagnostic_error_fields(error))
+
+    def _prepare_first_read_models(self) -> None:
+        """Build the models a person's first reads build, while nobody is waiting for them."""
+        from cadrumo.core.deferred_models import build_deferred_models
+        from cadrumo.entrypoints.first_read_models import prepare_first_read_models
+
+        with startup_phase(_log, "worker_first_read_models"):
+            try:
+                prepare_first_read_models()
+                build_deferred_models(_RUNTIME_FIRST_READ_MODELS)
+            except Exception as error:
+                # A model left deferred is built by the read that first needs it, as it always was.
+                diagnostic_event(_log, "worker_first_read_models_failed", fields=diagnostic_error_fields(error))
 
     def _idle(self) -> bool:
         """Whether no person has been admitted or has acted since this worker started."""

@@ -1,0 +1,169 @@
+"""The models a profile's first reads build: the operation journal, Home's overview and its calendar.
+
+Each was recorded as built inside the first status and calendar reads of a
+signed-in worker. A model missing here is built on first use as before; a
+renamed one fails :func:`prepare_first_read_models` and its test.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Final
+
+from ..core.deferred_models import build_deferred_models
+
+FIRST_READ_MODELS: Final[Mapping[str, tuple[str, ...]]] = {
+    "cadrumo.adapters.persistence.operations.journal": ("OperationReplayRequest",),
+    "cadrumo.adapters.persistence.operations.journal_validation": ("OperationJournalRecord",),
+    "cadrumo.adapters.persistence.storage.envelope.contract": ("Envelope",),
+    "cadrumo.adapters.persistence.storage.master_key.idle_timeout": ("IdleEvaluation",),
+    "cadrumo.adapters.persistence.storage.runtime": ("StorageRuntime",),
+    "cadrumo.adapters.persistence.storage.runtime_readiness": ("StorageRuntimeSession", "StorageRuntimeReadiness"),
+    "cadrumo.adapters.persistence.storage.sql.secure_object_records": ("SecureObjectRecord", "SecureObjectRawRow"),
+    "cadrumo.application.aggregation.source_mesh": ("CalculationSourceContext", "CalculationSourceResolution"),
+    "cadrumo.application.filing.producer_snapshot": ("TaxpayerIdentityFacts", "PresenterIdentity"),
+    "cadrumo.application.modelo.verification_projection": ("ModeloArgumentSnapshot",),
+    "cadrumo.application.operations.error_detail": ("OperationErrorDetailV1",),
+    "cadrumo.application.operations.frontend_projection": (
+        "OperationNoPendingInteractionV1",
+        "OperationPublicProjectionV1",
+    ),
+    "cadrumo.application.operations.frontend_requests": (
+        "OperationSubmissionReceiptV1",
+        "OperationPublicNoticeEventV1",
+        "OperationPublicPhaseEventV1",
+        "OperationPublicEventPageV1",
+        "OperationObservationSuccessV1",
+        "OperationPublicEffectEventV1",
+        "OperationPublicTerminalEventV1",
+        "OperationResultProjectionRequestV1",
+        "OperationResultProjectionSuccessV1",
+    ),
+    "cadrumo.application.operations.models": ("OperationIdentity", "OperationTerminalReceipt"),
+    "cadrumo.application.operations.persistence.events": (
+        "OperationNoticeEvent",
+        "OperationPhaseEvent",
+        "OperationEffectEvent",
+        "OperationTerminalEvent",
+    ),
+    "cadrumo.application.operations.persistence.journal": (
+        "OperationRecoveryInventoryDelta",
+        "OperationPersistedSnapshot",
+        "OperationProgressFoldInput",
+        "OperationObservationMaterialization",
+    ),
+    "cadrumo.application.operations.persistence.leases": (
+        "OperationOwnerLease",
+        "OperationLeaseResult",
+        "OperationLeaseObservation",
+    ),
+    "cadrumo.application.operations.persistence.replay": ("OperationReplayPage",),
+    "cadrumo.application.operations.provenance": ("OperationAdmissionProvenance",),
+    "cadrumo.application.operations.public_period": ("PublicPeriod",),
+    "cadrumo.application.operations.public_scalar": ("PublicNamedScalar",),
+    "cadrumo.application.operations.registry": ("OperationPublicDefinitionDescriptionV1",),
+    "cadrumo.application.operator_actions.models": ("DeclaredNextAction",),
+    "cadrumo.application.overview.calendar_envelope": ("OverviewCalendarSupport",),
+    "cadrumo.application.overview.calendar_models": (
+        "CalendarCompleteness",
+        "OverviewCalendarFilingEvidence",
+        "OverviewCalendarEntry",
+        "CalendarWarning",
+        "OverviewCalendar",
+    ),
+    "cadrumo.application.overview.coverage": ("ObligationCoverageReport", "AdvisedObligation"),
+    "cadrumo.application.overview.home": ("HomeZoneState",),
+    "cadrumo.application.overview.pipeline_projection": ("PipelineNextActionSnapshot",),
+    "cadrumo.application.overview.read_calendar_item_projection": (
+        "OverviewCalendarEntrySnapshot",
+        "OverviewRecoverySnapshot",
+        "OverviewRecoveryBandSnapshot",
+        "OverviewFilingEvidenceSnapshot",
+        "OverviewCalendarWarningSnapshot",
+        "OverviewSuppressedEntrySnapshot",
+        "OverviewCalendarEventSnapshot",
+    ),
+    "cadrumo.application.overview.read_calendar_projection": (
+        "OverviewCalendarSnapshot",
+        "OverviewAgendaSnapshot",
+        "OverviewBacklogSnapshot",
+    ),
+    "cadrumo.application.overview.read_payload": (
+        "OverviewStatusRead",
+        "OverviewCalendarRead",
+        "OverviewAgendaRead",
+        "OverviewBacklogRead",
+        "OverviewExplainRead",
+        "OverviewPrepareRead",
+    ),
+    "cadrumo.application.overview.read_projection": (
+        "OverviewStatusSnapshot",
+        "OverviewPeriodStatusSnapshot",
+        "OverviewDraftSnapshot",
+        "OverviewNoticeSnapshot",
+        "OverviewCalendarSurveySnapshot",
+        "OverviewLockedProfileSnapshot",
+        "OverviewExplainSnapshot",
+        "OverviewPrepareSnapshot",
+        "OverviewPrepareStepSnapshot",
+    ),
+    "cadrumo.application.overview.read_request": ("OverviewReadRequest",),
+    "cadrumo.application.overview.read_result": ("OverviewReadProjection", "OverviewReadResult"),
+    "cadrumo.application.wizard.models": (
+        "WizardCondition",
+        "WizardChoice",
+        "WizardVisibility",
+        "WizardQuestion",
+        "WizardSection",
+        "WizardFlow",
+    ),
+    "cadrumo.core.config_support": ("StorageRouteClassification",),
+    "cadrumo.core.json_contract": ("ResolvedActionReference",),
+    "cadrumo.core.secure_object_write": ("SecureObjectRoute", "SecureObjectWrite"),
+    "cadrumo.domain.buckets.event": ("BucketEventHistoryCatalogue",),
+    "cadrumo.domain.calculations.registry.applicability_models": (
+        "ModeloApplicability",
+        "ModeloApplicabilityRule",
+        "ModeloApplicabilityExclusion",
+    ),
+    "cadrumo.domain.calculations.registry.facts.resolution": ("EventFactQuery", "ScalarFactQuery"),
+    "cadrumo.domain.calculations.registry.profile_grounding": ("ProfileKeyGrounding",),
+    "cadrumo.domain.calculations.registry.schema_deadlines": ("DeadlineWindowDefinition",),
+    "cadrumo.domain.calculations.registry.schema_references": ("TemporalSupportEnvelope",),
+    "cadrumo.domain.calculations.registry.snapshot_globals": (
+        "SupportedFilingYearsCatalogue",
+        "SnapshotGlobalCatalogues",
+    ),
+    "cadrumo.domain.deadlines.domiciliation_cutoff": (
+        "UnavailablePaymentCutoff",
+        "AuthoredPaymentCutoff",
+        "DerivedPaymentCutoff",
+    ),
+    "cadrumo.domain.deadlines.festivos": ("Holiday", "HolidayCalendar", "DeadlineShift"),
+    "cadrumo.domain.deadlines.filing_window_projection": ("FilingWindowRuleEvidence", "ProjectedFilingWindow"),
+    "cadrumo.domain.deadlines.models": (
+        "ModeloIVAProfile",
+        "ModeloEnrollment",
+        "TaxpayerProfile",
+        "RecargoBand",
+        "Recovery",
+        "ModeloDeadline",
+        "UndeterminedObligation",
+        "Schedule",
+    ),
+    "cadrumo.domain.invoices.catalogue": ("InvoiceCatalogue",),
+    "cadrumo.domain.modelos.filing_record": ("ModeloRecordCatalogue",),
+    "cadrumo.domain.modelos.work_unit": ("WorkUnitCatalogue",),
+    "cadrumo.domain.transactions.models": ("TransactionCatalogue",),
+    "cadrumo.domain.user_profile.setup_answers": ("SetupAnswers",),
+    "cadrumo.domain.user_profile.values": ("UserProfileRecord",),
+}
+"""Each defining module and the models in it a profile's first reads build."""
+
+
+def prepare_first_read_models() -> int:
+    """Build the first reads' deferred models now; return how many were still deferred."""
+    return build_deferred_models(FIRST_READ_MODELS)
+
+
+__all__ = ["FIRST_READ_MODELS", "prepare_first_read_models"]
