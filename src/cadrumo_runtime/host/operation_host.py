@@ -89,6 +89,10 @@ if TYPE_CHECKING:
     from cadrumo.application.user_profile.passphrase_rotation import ProfilePassphraseRotationOutcome
     from cadrumo.application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
     from cadrumo.application.workbench_generation_contracts import WorkbenchGenerationV1
+    from cadrumo.application.workbench_generation_home_operation import (
+        HomeGenerationState,
+        WorkbenchHomeOperationRequest,
+    )
     from cadrumo.application.workbench_generation_operation import WorkbenchGenerationOperationRequest
     from cadrumo.core.operations import OperationFrontendProjection
     from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -271,6 +275,7 @@ class ProfileWorkerOperationHost:
                 automation_inventory_reader=self._automation_inventory,
                 automation_administration_factory=self._automation_administration,
                 workbench_generation_reader=self._workbench_generation,
+                workbench_home_reader=self._workbench_home,
                 profile_rotation_finalizer=self._finalize_password_rotation,
                 modelo_profile_resolver=self._modelo_profile,
                 execution_caller_reader=self._execution_caller,
@@ -493,6 +498,47 @@ class ProfileWorkerOperationHost:
             return await await_cancellation_complete(
                 asyncio.to_thread(capture), task_name="runtime-workbench-generation"
             )
+
+    async def _workbench_home(
+        self, identity: OperationIdentity, payload: WorkbenchHomeOperationRequest
+    ) -> HomeGenerationState:
+        """Retain native read authority through one exact-profile Home capture, as for a generation."""
+        from cadrumo.application.overview.home import HomeAccountSession, HomeSessionPosture
+        from cadrumo.application.workflow.profile_bucket_scan import read_profile_bucket_by_id
+        from cadrumo.entrypoints.workbench_generation_composition import compose_secure_workbench_home_reader
+
+        execution = self.execution
+        if execution is None or self.services is None or self.closed:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+
+        def account_session() -> HomeAccountSession:
+            execution.workbench_session(identity, payload)
+            profile = read_profile_bucket_by_id(str(payload.profile_id), root=self.custody.root)
+            if profile is None or profile.bucket_id != str(payload.profile_id):
+                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+            lease = execution.workbench_session(identity, payload)
+            return HomeAccountSession(
+                posture=HomeSessionPosture.ACTIVE, profile_label=profile.label, expires_at=lease.expires_at
+            )
+
+        capture_memory = self._capture_memory
+
+        def capture() -> HomeGenerationState:
+            with override_settings(cadrumo_output_language=payload.output_language.value):
+                reader = compose_secure_workbench_home_reader(
+                    profile_id=str(payload.profile_id),
+                    operation=self.pinned(),
+                    account_session_reader=account_session,
+                    capture_memory=None
+                    if capture_memory is None
+                    else capture_memory.for_profile(str(payload.profile_id)),
+                )
+                result = reader()
+                account_session()
+                return result
+
+        async with execution.guard(identity, AccessAction.START):
+            return await await_cancellation_complete(asyncio.to_thread(capture), task_name="runtime-workbench-home")
 
     def _automation_administration(
         self, identity: OperationIdentity, profile_id: UUID
@@ -812,20 +858,23 @@ class ProfileWorkerOperationHost:
         if task is None or task in self._output_tasks:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         self._output_tasks[task] = operation_id
-        from cadrumo.application.workbench_generation_identity import WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
+        from cadrumo.application.workbench_generation_identity import (
+            WORKBENCH_GENERATION_OPERATION_DEFINITION_ID,
+            WORKBENCH_HOME_OPERATION_DEFINITION_ID,
+        )
 
         from .worker_operation_binding import WorkerOperationBinding
 
         try:
             invocation = retained if retained is not None else await self._pinned_invocation(operation_id)
             binding = WorkerOperationBinding(session_id, frontend, invocation.request, invocation.provenance)
-            # The full-owner workbench projection is released only to the
-            # session that generated it; observing its lifecycle discloses
-            # operation metadata alone and stays caller-independent.
-            owner_only = (
-                action in _PRIVATE_RESULT_RELEASE_ACTIONS
-                and invocation.identity.definition_id == WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
-            )
+            # The full-owner workbench projection and Home are released only
+            # to the session that generated them; observing their lifecycle
+            # discloses operation metadata alone and stays caller-independent.
+            owner_only = action in _PRIVATE_RESULT_RELEASE_ACTIONS and invocation.identity.definition_id in {
+                WORKBENCH_GENERATION_OPERATION_DEFINITION_ID,
+                WORKBENCH_HOME_OPERATION_DEFINITION_ID,
+            }
             # An owner-only release is authorized here and not where its reply
             # is sent: a caller with no authority to read is refused as that,
             # before the ownership check can say it is not the owner.

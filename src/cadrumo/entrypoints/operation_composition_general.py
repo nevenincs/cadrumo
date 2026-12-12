@@ -189,6 +189,17 @@ def compose_workbench_generation_operation(inputs: OperationCompositionInputs) -
     return built((definition,), (build_workbench_generation_operation_registration(definition),))
 
 
+def compose_workbench_home_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the workbench Home operation."""
+    from ..application.workbench_generation_home_operation import (
+        build_workbench_home_operation_definition,
+        build_workbench_home_operation_registration,
+    )
+
+    definition = build_workbench_home_operation_definition(inputs.workbench_home_reader)
+    return built((definition,), (build_workbench_home_operation_registration(definition),))
+
+
 def compose_reference_corpus_search_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose reference corpus search operation."""
     from ..application.corpus_search.search_operation import (

@@ -84,6 +84,7 @@ if TYPE_CHECKING:
     from ..application.user_profile.door_switch_administration import DoorSwitchStoreFactory
     from ..application.user_profile.history_operation import ProfileHistoryReadPorts
     from ..application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
+    from ..application.workbench_generation_home_operation import WorkbenchHomeReader
     from ..application.workbench_generation_operation import WorkbenchGenerationReader
     from ..application.workflow.run_read_ports import WorkflowRunReadPortsFactory
     from ..core.identity_check_verdict import IdentityCheckVerdictValue
@@ -366,6 +367,7 @@ class OperationCompositionInputs:
     automation_administration_factory: AutomationAdministrationFactory | None = None
     automation_inventory_reader: AutomationInventoryReader | None = None
     workbench_generation_reader: WorkbenchGenerationReader | None = None
+    workbench_home_reader: WorkbenchHomeReader | None = None
     profile_rotation_finalizer: ProfileRotationFinalizer | None = None
     modelo_profile_resolver: ModeloWorkVerifyProfileResolver | None = None
     modelo_workbench_read_ports_factory: ModeloWorkbenchReadPortsFactory | None = None

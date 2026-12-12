@@ -78,6 +78,7 @@ if TYPE_CHECKING:
     )
     from ..application.user_profile.door_switch_administration import DoorSwitchStoreFactory
     from ..application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
+    from ..application.workbench_generation_home_operation import WorkbenchHomeReader
     from ..application.workbench_generation_operation import WorkbenchGenerationReader
     from ..application.workflow.run_read_ports import WorkflowRunReadPortsFactory
     from ..core.hex import Hex64Str
@@ -122,6 +123,7 @@ from .operation_composition_general import (
     compose_user_profile_recovery_revoke_operation,
     compose_user_profile_recovery_status_operation,
     compose_workbench_generation_operation,
+    compose_workbench_home_operation,
 )
 from .operation_composition_inputs import OperationCompositionInputs
 from .operation_composition_ledger import (
@@ -470,6 +472,7 @@ _OPERATION_COMPOSITION_GROUPS: Mapping[str, _GroupComposer] = {
     "application.user_profile.record_group_operation": compose_user_profile_record_group_operation,
     "application.user_profile.recovery_revoke_operation": compose_user_profile_recovery_revoke_operation,
     "application.user_profile.recovery_status_operation": compose_user_profile_recovery_status_operation,
+    "application.workbench_generation_home_operation": compose_workbench_home_operation,
     "application.workbench_generation_operation": compose_workbench_generation_operation,
     "application.workflow.resume_operation": compose_workflow_resume_operation,
     "application.workflow.run_read_operation": compose_workflow_run_read_operation,
@@ -556,6 +559,7 @@ def build_production_operation_registry(
     automation_administration_factory: AutomationAdministrationFactory | None = None,
     automation_inventory_reader: AutomationInventoryReader | None = None,
     workbench_generation_reader: WorkbenchGenerationReader | None = None,
+    workbench_home_reader: WorkbenchHomeReader | None = None,
     profile_rotation_finalizer: ProfileRotationFinalizer | None = None,
     modelo_profile_resolver: ModeloWorkVerifyProfileResolver | None = None,
     modelo_workbench_read_ports_factory: ModeloWorkbenchReadPortsFactory | None = None,
@@ -609,6 +613,7 @@ def build_production_operation_registry(
         automation_administration_factory=automation_administration_factory,
         automation_inventory_reader=automation_inventory_reader,
         workbench_generation_reader=workbench_generation_reader,
+        workbench_home_reader=workbench_home_reader,
         profile_rotation_finalizer=profile_rotation_finalizer,
         modelo_profile_resolver=modelo_profile_resolver,
         modelo_workbench_read_ports_factory=modelo_workbench_read_ports_factory,
@@ -684,6 +689,7 @@ def compose_operation_dependencies(
     automation_administration_factory: AutomationAdministrationFactory | None = None,
     automation_inventory_reader: AutomationInventoryReader | None = None,
     workbench_generation_reader: WorkbenchGenerationReader | None = None,
+    workbench_home_reader: WorkbenchHomeReader | None = None,
     profile_rotation_finalizer: ProfileRotationFinalizer | None = None,
     execution_authority: OperationExecutionAuthority | None = None,
     execution_authority_factory: Callable[[OperationRegistry], OperationExecutionAuthority] | None = None,
@@ -762,6 +768,7 @@ def compose_operation_dependencies(
         automation_administration_factory=automation_administration_factory,
         automation_inventory_reader=automation_inventory_reader,
         workbench_generation_reader=workbench_generation_reader,
+        workbench_home_reader=workbench_home_reader,
         profile_rotation_finalizer=profile_rotation_finalizer,
         modelo_profile_resolver=modelo_profile_resolver,
         execution_caller_reader=execution_caller_reader,

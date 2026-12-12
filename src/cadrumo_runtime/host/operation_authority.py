@@ -39,7 +39,10 @@ from cadrumo.application.user_profile.automation_operations import (
 )
 from cadrumo.application.user_profile.operation_access_policy import operation_scope_refusal
 from cadrumo.application.user_profile.passphrase_rotation import ProfilePassphraseRotationOutcome
-from cadrumo.application.workbench_generation_identity import WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
+from cadrumo.application.workbench_generation_identity import (
+    WORKBENCH_GENERATION_OPERATION_DEFINITION_ID,
+    WORKBENCH_HOME_OPERATION_DEFINITION_ID,
+)
 from cadrumo.core.async_cleanup import await_cancellation_complete
 from cadrumo.core.diagnostic_log import diagnostic_scope, diagnostic_timing_event
 from cadrumo.core.errors.hierarchy import CadrumoError
@@ -79,6 +82,7 @@ from .worker_operation_binding import WorkerOperationBinding
 from .worker_password_retirement import password_retirement_payload, preserves_password_profile
 
 if TYPE_CHECKING:
+    from cadrumo.application.workbench_generation_home_operation import WorkbenchHomeOperationRequest
     from cadrumo.application.workbench_generation_operation import WorkbenchGenerationOperationRequest
 
 _LOGGER = get_logger(__name__)
@@ -104,13 +108,16 @@ class ProfileWorkerOperationAuthority:
         self._held_requests: dict[asyncio.Task[object], WorkerAuthorityRequest] = {}
 
     def workbench_session(
-        self, identity: OperationIdentity, payload: WorkbenchGenerationOperationRequest
+        self,
+        identity: OperationIdentity,
+        payload: WorkbenchGenerationOperationRequest | WorkbenchHomeOperationRequest,
     ) -> AccessSession:
-        """Resolve the original human lease for this exact generation invocation."""
+        """Resolve the original human lease for this exact generation or Home invocation."""
         binding = self._bindings.get(identity.operation_id)
         if (
             binding is None
-            or identity.definition_id != WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
+            or identity.definition_id
+            not in {WORKBENCH_GENERATION_OPERATION_DEFINITION_ID, WORKBENCH_HOME_OPERATION_DEFINITION_ID}
             or binding.request.payload != payload
             or payload.profile_id != self.custody.identity.binding.profile_id
         ):
