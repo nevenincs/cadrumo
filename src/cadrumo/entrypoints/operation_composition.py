@@ -648,14 +648,22 @@ def build_manifest_operation_registry(
 def _refreshing_form_after_export(
     journal_committed: Callable[[OperationPersistedSnapshot], None] | None, capture_memory: WorkbenchCaptureMemoryOwner
 ) -> Callable[[OperationPersistedSnapshot], None]:
-    """Tell the host of each commit, and refresh the session's form once an export that wrote has settled."""
+    """Tell the host of each commit and refresh what a settled write left out of date.
+
+    The session's form is read again once an export that wrote has settled, and
+    the stored payer-fact answers are brought up to date once any operation that
+    wrote has settled.
+    """
     from ..application.modelo.workbench_form_read_memo import export_settled_with_effect
+    from ..core.operations import OperationEffect, OperationLifecycle
 
     def committed(snapshot: OperationPersistedSnapshot) -> None:
         if journal_committed is not None:
             journal_committed(snapshot)
         if export_settled_with_effect(snapshot):
             capture_memory.refresh_settled_form()
+        if snapshot.lifecycle is OperationLifecycle.TERMINAL and snapshot.effect is not OperationEffect.NONE:
+            capture_memory.refresh_settled_payer_facts()
 
     return committed
 

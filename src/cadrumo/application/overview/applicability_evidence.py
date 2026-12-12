@@ -37,19 +37,16 @@ from ...domain.calculations.registry.applicability_models import (
     LedgerPayerFactDerivation,
 )
 from ...domain.calculations.registry.applicability_payer_facts import (
-    PayerFactLedgerSource,
     PayerFactProjection,
     PayerFactRecordsSource,
     resolve_payer_fact_catalogue,
 )
-from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.ids import BindingId
-from ...domain.deadlines.errors import ProfileError
 from ...domain.deadlines.models import TaxpayerProfile
 from ..aggregation.m232_related_party_obligation import StatedRecordsDerivation, stated_records_derivation
 from ..aggregation.m232_related_party_repository import Modelo232RelatedPartyReader
-from ..aggregation.source_mesh import CalculationSourceContext, CalculationSourceResolution
+from ..aggregation.source_mesh import CalculationSourceResolution
 from ..invoices.source_resolver import InvoiceCatalogueSourceResolver
 from ..invoices.source_resolver_ports import (
     InvoiceSourceCatalogueReader,
@@ -59,6 +56,13 @@ from ..invoices.source_resolver_ports import (
 from ..modelo.work_profile import ModeloWorkProfile
 from ..user_profile.projections import projection_for_taxpayer
 from .modelo202_instalment import Modelo202InstalmentFactsReader
+from .payer_fact_answers import (
+    PayerFactAnswer,
+    StoredPayerFactAnswers,
+    answer_of_resolution,
+    derivation_of,
+    ledger_source_answer,
+)
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -167,6 +171,7 @@ def bind_filing_year_applicability_evidence(
     today: date,
     modelo_202_instalment_facts: Modelo202InstalmentFactsReader | None = None,
     related_party_records: Modelo232RelatedPartyReader | None = None,
+    stored_payer_fact_answers: StoredPayerFactAnswers | None = None,
 ) -> FilingYearApplicabilityEvidence:
     """Bind effective-dated profile projections and per-year ledger derivations to one read's stores.
 
@@ -184,6 +189,9 @@ def bind_filing_year_applicability_evidence(
         related_party_records: The reader of the Modelo 232 operations the
             taxpayer states, if the read is bound to that store. Without it the
             facts those statements answer stay undeclared.
+        stored_payer_fact_answers: The stored ledger answers, given only when
+            they are current for this read's invoices, profile and generation;
+            the ledger facts are then read off them instead of resolved.
 
     Returns:
         Evidence that derives each year on first use.
@@ -213,6 +221,9 @@ def bind_filing_year_applicability_evidence(
                 profile=source_profile,
                 related_party_records=related_party_records,
                 records_notes=records_notes,
+                stored_answers=(
+                    None if stored_payer_fact_answers is None else stored_payer_fact_answers.years.get(filing_year, {})
+                ),
             )
             measured["item_count"] = len(derived)
         return derived, records_notes
@@ -238,6 +249,7 @@ def derive_ledger_payer_facts(
     profile: ModeloWorkProfile | None = None,
     related_party_records: Modelo232RelatedPartyReader | None = None,
     records_notes: dict[str, str] | None = None,
+    stored_answers: Mapping[str, PayerFactAnswer] | None = None,
 ) -> dict[str, LedgerPayerFactDerivation]:
     """Derive what the invoice ledger shows about payer facts for one filing year.
 
@@ -261,6 +273,9 @@ def derive_ledger_payer_facts(
         records_notes: When given, receives the detail of each fact derived
             from the stated records, keyed by payer fact token, for a caller
             that shows the operator what the derivation rested on.
+        stored_answers: The year's stored ledger answers, by payer fact token,
+            current for this read; when given, the ledger facts are read off
+            them and no invoice is resolved.
 
     Returns:
         The derivation per payer fact token.
@@ -297,18 +312,21 @@ def derive_ledger_payer_facts(
             source = fact.ledger_source
             if source is None:
                 continue
-            derivation = _ledger_source_derivation(
-                fact,
-                source,
-                resolver,
-                bucket_id=bucket_id,
-                filing_year=filing_year,
-                operation=operation,
-                profile=profile,
-                year_ended=year_ended,
+            answer = (
+                ledger_source_answer(
+                    fact,
+                    source,
+                    resolver,
+                    bucket_id=bucket_id,
+                    filing_year=filing_year,
+                    operation=operation,
+                    profile=profile,
+                )
+                if stored_answers is None
+                else stored_answers.get(fact.token)
             )
-            if derivation is not None:
-                derived[fact.token] = derivation
+            if answer is not None:
+                derived[fact.token] = derivation_of(answer, year_ended=year_ended)
     return derived
 
 
@@ -336,55 +354,6 @@ def _derive_from_stated_records(
     derived[fact.token] = stated.derivation
     if records_notes is not None and stated.note is not None:
         records_notes[fact.token] = stated.note
-
-
-def _ledger_source_derivation(
-    fact: PayerFactProjection,
-    source: PayerFactLedgerSource,
-    resolver: InvoiceCatalogueSourceResolver,
-    *,
-    bucket_id: str,
-    filing_year: int,
-    operation: PinnedAuthorityOperation,
-    profile: ModeloWorkProfile | None,
-    year_ended: bool,
-) -> LedgerPayerFactDerivation | None:
-    """Derive a fact from its source modelo's resolved record count; ``None`` outside that modelo's supported years."""
-    support = operation.modelo_directory(source.modelo).supported_filing_years
-    if support is not None and not support.admits_filing_year(filing_year):
-        return None
-    revision = operation.revision_for_context(source.modelo, filing_year=filing_year, period=source.period)
-    if all(binding.id != source.record_count_binding for binding in revision.bindings):
-        raise RegistryValidationError(
-            f"payer fact {fact.token!r} ledger source names binding {source.record_count_binding!r}, which "
-            f"modelo {source.modelo.value!r} revision {revision.id!r} does not declare",
-        )
-    try:
-        resolution = resolver.resolve(
-            CalculationSourceContext(
-                bucket_id=bucket_id,
-                modelo=source.modelo.value,
-                filing_year=filing_year,
-                period=Period.from_year_and_code(filing_year, source.period),
-                revision=revision,
-                profile=profile,
-                operation=operation,
-            ),
-        )
-    except ProfileError:
-        # The source modelo's own calculation will not read a profile that leaves
-        # a question it depends on unanswered, so the ledger shows nothing yet; the
-        # profile answer still decides the fact, and the read names the question.
-        _LOGGER.info(
-            "ledger payer fact left unknown: its source modelo refuses the profile",
-            extra={"payer_fact": fact.token, "modelo": source.modelo.value, "filing_year": filing_year},
-        )
-        return LedgerPayerFactDerivation.UNKNOWN
-    return declared_record_count_derivation(
-        resolution,
-        record_count_binding=source.record_count_binding,
-        year_ended=year_ended,
-    )
 
 
 def _stated_records_derivation(
@@ -441,14 +410,9 @@ def declared_record_count_derivation(
     Returns:
         The three-state derivation.
     """
-    count = resolution.binding_values.get(record_count_binding)
-    if count is None:
-        return LedgerPayerFactDerivation.UNKNOWN
-    if count > 0:
-        return LedgerPayerFactDerivation.DERIVED_YES
-    if not year_ended or resolution.diagnostics or not resolution.provenance:
-        return LedgerPayerFactDerivation.UNKNOWN
-    return LedgerPayerFactDerivation.DERIVED_NO
+    return derivation_of(
+        answer_of_resolution(resolution, record_count_binding=record_count_binding), year_ended=year_ended
+    )
 
 
 __all__ = [

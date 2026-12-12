@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
+from contextvars import copy_context
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
@@ -31,7 +32,13 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
-from ..core.diagnostic_log import DiagnosticValue, diagnostic_phase, diagnostic_scope
+from ..core.diagnostic_log import (
+    DiagnosticValue,
+    diagnostic_error_fields,
+    diagnostic_event,
+    diagnostic_phase,
+    diagnostic_scope,
+)
 from ..core.errors.hierarchy import CadrumoError, InternalInvariantError
 from ..core.hashing import content_hash_hex
 from ..core.identifier_grammar import NamespacedId
@@ -105,6 +112,13 @@ from .overview.evidence import (
     CalendarEvidenceReadOutcome,
 )
 from .overview.home import HomeAccountSession, HomeProjectionInput
+from .overview.payer_fact_answers import (
+    PayerFactAnswerStore,
+    RevisionedInvoiceCatalogue,
+    StoredPayerFactAnswers,
+    current_payer_fact_answers,
+    refresh_payer_fact_answers,
+)
 from .user_profile.censal_observation import CensalObservation
 from .user_profile.censal_readback import CensalHistoryRead, CensalHistoryReader
 from .user_profile.completeness import ACTIVITY_START_DATE_PATH, conditional_profile_missing_required
@@ -128,6 +142,9 @@ from .workbench_generation_contracts import (
 from .workbench_generation_home import HomeLedgerCounts, build_workbench_generation_inputs, build_workbench_home_source
 
 _LOGGER = get_logger(__name__)
+# A refresh of the stored payer-fact answers waits this long after the last request, so a window's burst of reads
+# after a write goes first.
+_PAYER_FACT_REFRESH_QUIET_SECONDS: Final = 1.0
 _CAPTURE_PHASE_EVENT: Final = "workbench_capture_phase"
 _RELATED_PARTY_UNREADABLE: Final = "unreadable"
 """The Modelo 232 revision when the store cannot state one; a revision marker never takes this form."""
@@ -447,6 +464,8 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
     """Compares sealed revisions with the asset register; unbound, that comparison reads as unavailable."""
     filed_invoice_reader: Callable[[WorkUnitCatalogue], FiledInvoiceReader] | None = None
     """Compares sealed revisions with their invoices; unbound, that comparison reads as unavailable."""
+    payer_fact_answers: PayerFactAnswerStore | None = None
+    """The profile's stored ledger payer-fact answers; unbound, the calendar resolves the invoices on every read."""
     capture_memory: WorkbenchCaptureMemory | None = None
     calendar_aeat_reader: Callable[[], CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources]] | None = None
     """The session's reusable capture work; every capture recomputes everything without one."""
@@ -881,8 +900,63 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
                 invoice_source_ports=loaded_invoice_source_ports(None if ledger_sources is None else ledger_sources[1]),
                 memo=memo,
                 related_party_records=self.related_party_records if records_readable else None,
+                stored_payer_fact_answers=self._current_payer_fact_answers(
+                    record=record, ledger_revision=ledger_revision
+                ),
             ),
         )
+
+    def _current_payer_fact_answers(
+        self, *, record: UserProfileRecord, ledger_revision: tuple[str, str] | None
+    ) -> StoredPayerFactAnswers | None:
+        """Return the stored ledger payer-fact answers when they are current for this read, asking for a refresh if not.
+
+        Without a revision for the invoices the read cannot tell whether stored
+        answers match them, so it resolves the invoices as before.
+        """
+        store = self.payer_fact_answers
+        ports = self.ledger_action_ports
+        if store is None or ports is None or ledger_revision is None:
+            return None
+        invoices = ports.invoice_repository
+        memory = self.capture_memory
+        if memory is not None and isinstance(invoices, RevisionedInvoiceCatalogue):
+            # The refresh runs in this read's context, so it reads the same profile's settings and storage.
+            context = copy_context()
+            memory.keep_payer_fact_refresh(
+                lambda: context.run(self._refresh_payer_fact_answers, store, invoices, memory)
+            )
+        current = _timed(
+            "payer_fact_answers",
+            lambda: current_payer_fact_answers(
+                store, operation=self.operation, record=record, invoice_revision=ledger_revision[1]
+            ),
+        )
+        if current is None and memory is not None:
+            memory.refresh_payer_facts()
+        return current
+
+    def _refresh_payer_fact_answers(
+        self, store: PayerFactAnswerStore, invoices: RevisionedInvoiceCatalogue, memory: WorkbenchCaptureMemory
+    ) -> None:
+        """Store the ledger payer-fact answers for the current state, deferring to the requests being served."""
+        from ..domain.calculations.registry.governed_fact_scope import validating_governed_facts
+
+        def going_on() -> bool:
+            return memory.yield_to_requests(unless=lambda: False, quiet_for=_PAYER_FACT_REFRESH_QUIET_SECONDS)
+
+        try:
+            with validating_governed_facts(self.operation):
+                refresh_payer_fact_answers(
+                    store=store,
+                    invoices=invoices,
+                    load_record=lambda: self.profile_repository.load(self.profile_id),
+                    operation=self.operation,
+                    going_on=going_on,
+                )
+        except Exception as error:
+            # The next read resolves the invoices itself and reports any failure there.
+            diagnostic_event(_LOGGER, "payer_fact_answers_refresh_failed", fields=diagnostic_error_fields(error))
 
     def _capture_is_unchanged(
         self,

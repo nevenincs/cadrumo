@@ -23,8 +23,12 @@ every read and serves the kept form with that new baseline. It also keeps how
 to read that last served form again: once an export that wrote has settled,
 the session reads it again in the background under its new key, keeping the
 result only in this memory and only if nothing the form reads moved meanwhile.
-The owning composition clears this private session memory, and the refresh
-with it, on sign-out, lock, handover, expiry and shutdown.
+It keeps likewise how to bring the profile's stored payer-fact answers up to
+date: once any operation that wrote has settled, or a read found them not
+current, they are computed again in the background and stored encrypted with
+the invoices, never in this memory. The owning composition clears this
+private session memory, and both refreshes with it, on sign-out, lock,
+handover, expiry and shutdown.
 """
 
 from __future__ import annotations
@@ -276,6 +280,9 @@ class WorkbenchCaptureMemory:
         self.form_read: WorkbenchMemoSlot[WorkbenchFormReadKey, ModeloWorkbenchFormProjectionV1] = WorkbenchMemoSlot()
         self._refresh_lock = Lock()
         self._form_refresh: Callable[[], None] | None = None
+        self._payer_fact_refresh: Callable[[], None] | None = None
+        self._payer_fact_refresh_running = False
+        self._payer_fact_refresh_again = False
         self._closed = False
 
     def keep_form_refresh(self, refresh: Callable[[], None]) -> None:
@@ -283,6 +290,45 @@ class WorkbenchCaptureMemory:
         with self._refresh_lock:
             if not self._closed:
                 self._form_refresh = refresh
+
+    def keep_payer_fact_refresh(self, refresh: Callable[[], None]) -> None:
+        """Keep how to bring this session's stored payer-fact answers up to date, for :meth:`refresh_payer_facts`."""
+        with self._refresh_lock:
+            if not self._closed:
+                self._payer_fact_refresh = refresh
+
+    def refresh_payer_facts(self) -> Thread | None:
+        """Bring the stored payer-fact answers up to date in the background, once at a time.
+
+        A call while a refresh runs makes that refresh run once more when it
+        ends, so a write it did not see is not missed. Returns the started
+        thread, or ``None`` when one already runs, none is kept, or the
+        session has ended.
+        """
+        with self._refresh_lock:
+            refresh = None if self._closed else self._payer_fact_refresh
+            if refresh is None:
+                return None
+            if self._payer_fact_refresh_running:
+                self._payer_fact_refresh_again = True
+                return None
+            self._payer_fact_refresh_running = True
+
+        def run() -> None:
+            try:
+                while True:
+                    refresh()
+                    with self._refresh_lock:
+                        if not self._payer_fact_refresh_again or self._closed:
+                            return
+                        self._payer_fact_refresh_again = False
+            finally:
+                with self._refresh_lock:
+                    self._payer_fact_refresh_running = False
+
+        thread = Thread(target=run, name="payer-fact-answers-refresh", daemon=True)
+        thread.start()
+        return thread
 
     def yield_to_requests(self, *, unless: Callable[[], bool], quiet_for: float = 0.0) -> bool:
         """Wait while requests are being served, unless ``unless`` holds; answer whether a refresh may go on.
@@ -326,6 +372,7 @@ class WorkbenchCaptureMemory:
         with self._refresh_lock:
             self._closed = True
             self._form_refresh = None
+            self._payer_fact_refresh = None
         self._ended.set()
         self.calendar.close()
         self.census.close()
@@ -368,6 +415,12 @@ class WorkbenchCaptureMemoryOwner:
         with self._lock:
             held = self._held
         return None if held is None else held[1].refresh_form()
+
+    def refresh_settled_payer_facts(self) -> Thread | None:
+        """Bring the held session's stored payer-fact answers up to date after an operation wrote."""
+        with self._lock:
+            held = self._held
+        return None if held is None else held[1].refresh_payer_facts()
 
     def close(self) -> None:
         """Drop the held memory; the next read starts an empty one."""

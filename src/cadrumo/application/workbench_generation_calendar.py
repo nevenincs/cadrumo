@@ -65,6 +65,7 @@ from .overview.home import (
     HomeAvailability,
     HomeZoneState,
 )
+from .overview.payer_fact_answers import StoredPayerFactAnswers
 from .user_profile.projections import projection_for_taxpayer
 from .workbench_capture_memory import WorkbenchCalendarMemoKey, WorkbenchCalendarWork, WorkbenchCaptureMemory
 
@@ -224,6 +225,7 @@ def read_workbench_calendar_inputs(
     invoice_source_ports: InvoiceSourceResolverPorts,
     aeat_evidence: CalendarEvidenceReadOutcome[AeatCalendarEvidenceSources] | None = None,
     related_party_records: Modelo232RelatedPartyReader | None = None,
+    stored_payer_fact_answers: StoredPayerFactAnswers | None = None,
 ) -> WorkbenchCalendarInputs:
     """Project the taxpayer once and build every calendar-derived input from it.
 
@@ -236,7 +238,9 @@ def read_workbench_calendar_inputs(
     reads bind: the profile as of the year and the ledger's own derivations
     from ``invoice_source_ports``, and the related-party obligation fact from
     the stated Modelo 232 records in ``related_party_records``, so the workbench
-    and the CLI reach the same verdict for the same records.
+    and the CLI reach the same verdict for the same records. Stored ledger
+    answers, given only when current for this read, stand in for resolving
+    the invoices and decide the facts exactly as that resolution would.
 
     Parameter types: ``record`` (:class:`~cadrumo.domain.user_profile.values.UserProfileRecord`).
     """
@@ -275,6 +279,7 @@ def read_workbench_calendar_inputs(
             operation=operation,
             today=as_of,
             related_party_records=related_party_records,
+            stored_payer_fact_answers=stored_payer_fact_answers,
         ),
     )
     if not model_declared:

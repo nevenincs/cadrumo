@@ -26,6 +26,7 @@ import pytest
 from sqlalchemy import text
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ...adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRepository
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
@@ -39,6 +40,8 @@ from ...application.operations.frontend_requests import (
 from ...application.operations.models import OperationIdentity, OperationRequest
 from ...application.operations.registry import OperationRegistry
 from ...application.overview.home import HomeAccountSession, HomeSessionPosture
+from ...application.overview.payer_fact_answers import refresh_payer_fact_answers
+from ...application.user_profile.profile_record_repository import ProfileRecordRepository
 from ...application.user_profile.tests.persona_profile_facts import persona_profile_facts
 from ...application.workbench_generation_home_operation import (
     HomeGenerationState,
@@ -52,6 +55,7 @@ from ...core.config import load_settings, override_settings
 from ...core.external_constants import OutputLanguage
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import IvaRate, PaymentStatus
@@ -349,3 +353,35 @@ def test_home_counts_decoded_rows_while_the_stores_tally_is_incomplete(
     assert _without_capture_instants(decoded) == _without_capture_instants(tallied)
     assert any("decoded rows" in record.getMessage() for record in caplog.records)
     assert TransactionCatalogueRepository(bucket_id=bucket_id).state_tally() is not None
+
+
+def test_home_reads_the_stored_payer_fact_answers_and_shows_what_resolving_the_invoices_shows(
+    world: _HomeWorld, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Answers stored for the current invoices, profile and generation give the same Home as resolving the invoices."""
+    bucket_id = str(world.profile_id)
+    store = PayerFactAnswerRepository(secure_object_repository_for_bucket(bucket_id, load_settings()), bucket_id)
+    answers_logger = "cadrumo.application.overview.payer_fact_answers"
+    with caplog.at_level(logging.INFO, logger=answers_logger):
+        resolved = _direct_home(world)
+    assert any("not current" in record.getMessage() for record in caplog.records if record.name == answers_logger)
+
+    profiles = ProfileRecordRepository.for_current_session(
+        bucket_id, profile_decode_context=world.operation.profile_decode_context()
+    )
+    with validating_governed_facts(world.operation):
+        assert refresh_payer_fact_answers(
+            store=store,
+            invoices=InvoiceCatalogueRepository(bucket_id=bucket_id),
+            load_record=lambda: profiles.load(bucket_id),
+            operation=world.operation,
+        )
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger=answers_logger):
+        stored = _direct_home(world)
+
+    # A refresh another read of this module started may still report storing; none of this read's answers was stale.
+    assert not [
+        record for record in caplog.records if record.name == answers_logger and "not current" in record.getMessage()
+    ]
+    assert _without_capture_instants(stored) == _without_capture_instants(resolved)

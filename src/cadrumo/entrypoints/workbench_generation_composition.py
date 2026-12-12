@@ -141,6 +141,7 @@ def _secure_read_door(
     from ..adapters.persistence.profile.m232_related_party_records import Modelo232RelatedPartyStoreAdapter
     from ..adapters.persistence.profile.modelo_reconciliation import ModeloReconciliationRecordRepository
     from ..adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
+    from ..adapters.persistence.profile.payer_fact_answers import PayerFactAnswerRepository
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..application.modelo.filed_register_reader import filed_invoice_reader, filed_register_reader
     from ..application.user_profile.profile_record_repository import ProfileRecordRepository
@@ -207,6 +208,7 @@ def _secure_read_door(
             operation_contracts=operation_contracts,
             modelo_projection_reader=modelo_workspace_projection_reader(operation),
             calendar_aeat_reader=calendar_aeat_reader,
+            payer_fact_answers=PayerFactAnswerRepository(objects, profile_id),
             capture_memory=capture_memory,
         )
 

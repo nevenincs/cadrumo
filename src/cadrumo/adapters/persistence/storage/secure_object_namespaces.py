@@ -1279,6 +1279,19 @@ LEDGER_MONTH_TOTALS_NAMESPACE = SecureObjectNamespaceDefinition(
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.DERIVED_REBUILDABLE,
 )
+PAYER_FACT_ANSWERS_NAMESPACE = SecureObjectNamespaceDefinition(
+    key="payer_fact_answers",
+    namespace="cadrumo.domain.invoices.payer_fact_answers",
+    owner="cadrumo.domain.invoices",
+    sensitivity=SensitivityClass.FINANCIAL,
+    schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
+    # One object per profile holding what the invoice ledger answers about each
+    # payer fact for every supported filing year, with the invoice revision,
+    # profile digest and authority generation it was computed from.
+    object_key_grammar="payer-fact-answers:{bucket_id}",
+    scope=StorageNamespaceScope.BUCKET_LOCAL,
+    custody_disposition=StorageCustodyDisposition.DERIVED_REBUILDABLE,
+)
 DOMAIN_NAMESPACE_DEFINITIONS = (
     BUCKET_EVENT_HISTORY_NAMESPACE,
     SUBMISSION_RECORDS_NAMESPACE,
@@ -1294,6 +1307,7 @@ DOMAIN_NAMESPACE_DEFINITIONS = (
     MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE,
     TRANSACTION_PARTICIPATION_INDEX_NAMESPACE,
     LEDGER_MONTH_TOTALS_NAMESPACE,
+    PAYER_FACT_ANSWERS_NAMESPACE,
 )
 #: Namespaces whose rows are readable only together. The calculation-revision
 #: catalogue refers to rendering-snapshot rows by digest and refuses to load
