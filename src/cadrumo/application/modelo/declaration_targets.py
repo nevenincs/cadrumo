@@ -11,9 +11,11 @@ offered the same way, naming the unanswered facts its applicability reads.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass, field, replace
 from datetime import date
-from typing import TYPE_CHECKING
+from threading import Lock
+from typing import TYPE_CHECKING, Final
 
 from ...core.period import Period
 from ...core.time.clock import today_madrid
@@ -39,8 +41,8 @@ from .work_create_policy import (
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-    from ...domain.calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
-    from ...domain.calculations.registry.temporal import ModeloRevisionDirectory, RevisionSelectionMetadata
+    from ...domain.calculations.registry.authority_artifact import AuthorityGenerationPin
+    from ...domain.calculations.registry.temporal import RevisionSelectionMetadata
     from ...domain.deadlines.models import TaxpayerProfile
     from ...domain.user_profile.schema import ProfileSchemaDefinition
     from ...domain.user_profile.values import UserProfileRecord
@@ -64,6 +66,58 @@ class DeclarationTarget:
     not_applicable_reason: str | None = field(default=None, compare=False)
 
 
+@dataclass(frozen=True, slots=True)
+class AdmittedDeclarationCoordinate:
+    """One modelo period the envelope admits, with the revision that files it."""
+
+    modelo: str
+    period: Period
+    revision: RevisionSelectionMetadata
+
+
+#: Each generation's admitted coordinates, in offer order. They hold nothing of
+#: a taxpayer, yet each profile's first offer selected a revision for every
+#: modelo, envelope year and period again. Keyed by the generation's identity,
+#: bounded to a few generations.
+_ADMITTED_COORDINATES: OrderedDict[AuthorityGenerationPin, tuple[AdmittedDeclarationCoordinate, ...]] = OrderedDict()
+_ADMITTED_COORDINATES_LIMIT: Final = 4
+_ADMITTED_COORDINATES_LOCK: Final = Lock()
+
+
+def admitted_declaration_coordinates(operation: PinnedAuthorityOperation) -> tuple[AdmittedDeclarationCoordinate, ...]:
+    """Every modelo period the envelope admits under ``operation``, selected once per generation."""
+    key = operation.pin()
+    with _ADMITTED_COORDINATES_LOCK:
+        cached = _ADMITTED_COORDINATES.get(key)
+        if cached is not None:
+            _ADMITTED_COORDINATES.move_to_end(key)
+            return cached
+    support = operation.supported_filing_years()
+    coordinates: list[AdmittedDeclarationCoordinate] = []
+    for modelo in sorted(operation.modelo_ids()):
+        directory = operation.modelo_directory(modelo)
+        codes = sorted(
+            {str(window.period.code) for revision in directory.revisions for window in revision.deadline_windows}
+        )
+        for year in support.years:
+            for code in codes:
+                period = Period.from_year_and_code(year, code)
+                try:
+                    revision = select_revision_metadata(
+                        directory, filing_year=period.filing_year, period=period.registry_token, support=support
+                    )
+                except NoRevisionForPeriodError:
+                    continue
+                coordinates.append(AdmittedDeclarationCoordinate(modelo, period, revision))
+    selected = tuple(coordinates)
+    with _ADMITTED_COORDINATES_LOCK:
+        _ADMITTED_COORDINATES[key] = selected
+        _ADMITTED_COORDINATES.move_to_end(key)
+        while len(_ADMITTED_COORDINATES) > _ADMITTED_COORDINATES_LIMIT:
+            _ADMITTED_COORDINATES.popitem(last=False)
+    return selected
+
+
 def declaration_targets(
     operation: PinnedAuthorityOperation, *, profile: UserProfileRecord | None
 ) -> tuple[DeclarationTarget, ...]:
@@ -81,7 +135,6 @@ def declaration_targets(
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`,
     :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
     """
-    support = operation.supported_filing_years()
     schema = operation.profile_schema()
     today = today_madrid()
     taxpayers: dict[date | None, TaxpayerProfile | None] = {}
@@ -90,37 +143,40 @@ def declaration_targets(
     # recording read notes each date's projection, so it projects every date.
     projected: dict[tuple[bool, ...], TaxpayerProfile | None] = {}
     share_projections = active_profile_read_recorder() is None
+    # A revision files the same period token in every year it covers, so one taxpayer's answer is shared.
+    requirements: dict[tuple[int, str, int], tuple[str, ...] | None] = {}
     targets: list[DeclarationTarget] = []
-    for modelo in sorted(operation.modelo_ids()):
-        directory = operation.modelo_directory(modelo)
-        codes = sorted(
-            {str(window.period.code) for revision in directory.revisions for window in revision.deadline_windows}
-        )
-        for year in support.years:
-            for code in codes:
-                period = Period.from_year_and_code(year, code)
-                as_of = work_profile_as_of(period, today=today)
-                if profile is not None and as_of not in taxpayers:
-                    in_force = _facts_in_force(profile, as_of)
-                    if not share_projections or in_force not in projected:
-                        projected[in_force] = _taxpayer(profile, schema, period=period, today=today)
-                    taxpayers[as_of] = projected[in_force]
-                taxpayer = taxpayers.get(as_of)
-                target = _target_for(modelo, directory, period, support=support, taxpayer=taxpayer, schema=schema)
-                if target is None:
-                    continue
-                if taxpayer is not None and profile is not None:
-                    applicability = derive_work_applicability(taxpayer, modelo, period=period, operation=operation)
-                    if applicability.verdict in BLOCKING_APPLICABILITY_VERDICTS:
-                        target = replace(target, not_applicable_reason=applicability.reason)
-                    elif applicability.verdict is ApplicabilityVerdict.INCOMPLETE:
-                        target = _with_requirements(
-                            target,
-                            _unanswered_applicability_facts(
-                                modelo, profile=profile, as_of=as_of, schema=schema, operation=operation
-                            ),
-                        )
-                targets.append(target)
+    for coordinate in admitted_declaration_coordinates(operation):
+        modelo, period, revision = coordinate.modelo, coordinate.period, coordinate.revision
+        as_of = work_profile_as_of(period, today=today)
+        if profile is not None and as_of not in taxpayers:
+            in_force = _facts_in_force(profile, as_of)
+            if not share_projections or in_force not in projected:
+                projected[in_force] = _taxpayer(profile, schema, period=period, today=today)
+            taxpayers[as_of] = projected[in_force]
+        taxpayer = taxpayers.get(as_of)
+        if taxpayer is None:
+            target = DeclarationTarget(modelo, period)
+        else:
+            key = (id(revision), period.registry_token, id(taxpayer))
+            if key not in requirements:
+                requirements[key] = _schedule_requirements(revision, taxpayer, period=period, schema=schema)
+            needed = requirements[key]
+            if needed is None:
+                continue
+            target = DeclarationTarget(modelo, period, needed)
+        if taxpayer is not None and profile is not None:
+            applicability = derive_work_applicability(taxpayer, modelo, period=period, operation=operation)
+            if applicability.verdict in BLOCKING_APPLICABILITY_VERDICTS:
+                target = replace(target, not_applicable_reason=applicability.reason)
+            elif applicability.verdict is ApplicabilityVerdict.INCOMPLETE:
+                target = _with_requirements(
+                    target,
+                    _unanswered_applicability_facts(
+                        modelo, profile=profile, as_of=as_of, schema=schema, operation=operation
+                    ),
+                )
+        targets.append(target)
     return tuple(targets)
 
 
@@ -162,26 +218,6 @@ def _unanswered_applicability_facts(
         if "." in path and path not in values:
             paths.append(path)
     return tuple(dict.fromkeys(paths))
-
-
-def _target_for(
-    modelo: str,
-    directory: ModeloRevisionDirectory,
-    period: Period,
-    *,
-    support: SupportedFilingYearsCatalogue,
-    taxpayer: TaxpayerProfile | None,
-    schema: ProfileSchemaDefinition,
-) -> DeclarationTarget | None:
-    """The offered target for one modelo period, or ``None`` when no revision admits it or the schedule drops it."""
-    try:
-        revision = select_revision_metadata(
-            directory, filing_year=period.filing_year, period=period.registry_token, support=support
-        )
-    except NoRevisionForPeriodError:
-        return None
-    requirements = () if taxpayer is None else _schedule_requirements(revision, taxpayer, period=period, schema=schema)
-    return None if requirements is None else DeclarationTarget(modelo, period, requirements)
 
 
 def _facts_in_force(profile: UserProfileRecord, as_of: date | None) -> tuple[bool, ...]:

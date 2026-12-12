@@ -52,7 +52,7 @@ from .modelo.declarations_workspace_contracts import (
     DeclarationsWorkspaceZoneObservationV1,
 )
 from .overview.applicability_evidence import FilingYearApplicabilityEvidence, bind_filing_year_applicability_evidence
-from .overview.calendar import build_overview_calendar, local_work_unit_entries
+from .overview.calendar import CalendarJudgementShare, build_overview_calendar, local_work_unit_entries
 from .overview.calendar_models import OverviewCalendar, OverviewCalendarRange
 from .overview.evidence import (
     AeatCalendarEvidenceSources,
@@ -443,6 +443,8 @@ def _build_workbench_calendar_inputs(
         )
 
     def compute() -> WorkbenchCalendarWork:
+        # Both calendars are this taxpayer's on this day: the second judges nothing the first did.
+        share = CalendarJudgementShare()
         with _calendar_phase("calendar_schedule") as measured:
             schedule_calendar = build_overview_calendar(
                 taxpayer,
@@ -453,6 +455,7 @@ def _build_workbench_calendar_inputs(
                 operation=operation,
                 applicability_evidence=applicability_evidence,
                 include_started_periods=True,
+                share=share,
             )
             measured["item_count"] = len(schedule_calendar.entries)
         with _calendar_phase("calendar_with_filing_evidence") as measured:
@@ -469,6 +472,7 @@ def _build_workbench_calendar_inputs(
                 operation=operation,
                 applicability_evidence=applicability_evidence,
                 include_started_periods=True,
+                share=share,
             )
             measured["item_count"] = len(calendar.entries)
         return WorkbenchCalendarWork(schedule_calendar=schedule_calendar, calendar=calendar)

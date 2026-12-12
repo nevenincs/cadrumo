@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     """One projected window: modelo code, its owning revision's selection metadata, and the window."""
 
 from .domiciliation_cutoff import resolve_payment_cutoff
-from .effective_close import DEFAULT_DUE_SOON_DAYS, effective_filing_deadline
+from .effective_close import DEFAULT_DUE_SOON_DAYS, EffectiveFilingDeadline, effective_filing_deadline
 from .errors import (
     DeadlineValidationError,
     NoDeadlineWindowsError,
@@ -161,6 +161,98 @@ def indexed_deadline_window_year(
         while len(DEADLINE_WINDOW_INDEX) > DEADLINE_WINDOW_INDEX_LIMIT:
             DEADLINE_WINDOW_INDEX.popitem(last=False)
     return projected
+
+
+@dataclass(frozen=True, slots=True)
+class PublicWindowDeadline:
+    """What one window's deadline is for every taxpayer: its effective close, payment cutoff and legal-entity token.
+
+    ``payment_cutoff_on`` is ``None`` when the effective close is unknown, as
+    no cutoff is judged then.
+    """
+
+    effective: EffectiveFilingDeadline
+    payment_cutoff_on: date | None
+    legal_entity_token: EntityType
+
+
+#: Each window's public deadline facts, keyed by the generation, modelo and
+#: window they were read from. They hold nothing of a taxpayer, yet a calendar
+#: shifted every window's close over the holiday calendars and derived its
+#: payment cutoff again for each profile and each build: most of a calendar's
+#: time. Bounded to a few generations' windows of the years a calendar covers.
+PUBLIC_WINDOW_DEADLINES: OrderedDict[
+    tuple[AuthorityGenerationPin, str, DeadlineWindowDefinition],
+    PublicWindowDeadline,
+] = OrderedDict()
+PUBLIC_WINDOW_DEADLINES_LIMIT: Final = 8192
+_PUBLIC_WINDOW_DEADLINES_LOCK: Final = Lock()
+
+#: Each nominal close's business-day shift, keyed by the generation and modelo
+#: it was read under; the shift depends on nothing else.
+PUBLIC_EFFECTIVE_CLOSES: OrderedDict[tuple[AuthorityGenerationPin, str, date], EffectiveFilingDeadline] = OrderedDict()
+
+
+def public_effective_close(
+    nominal_closes_on: date, *, modelo: str, operation: PinnedAuthorityOperation
+) -> EffectiveFilingDeadline:
+    """Return :func:`effective_filing_deadline` of one nominal close, derived once per generation."""
+    key = (operation.pin(), modelo, nominal_closes_on)
+    with _PUBLIC_WINDOW_DEADLINES_LOCK:
+        cached = PUBLIC_EFFECTIVE_CLOSES.get(key)
+        if cached is not None:
+            PUBLIC_EFFECTIVE_CLOSES.move_to_end(key)
+            return cached
+    effective = effective_filing_deadline(nominal_closes_on, modelo=modelo, operation=operation)
+    with _PUBLIC_WINDOW_DEADLINES_LOCK:
+        PUBLIC_EFFECTIVE_CLOSES[key] = effective
+        PUBLIC_EFFECTIVE_CLOSES.move_to_end(key)
+        while len(PUBLIC_EFFECTIVE_CLOSES) > PUBLIC_WINDOW_DEADLINES_LIMIT:
+            PUBLIC_EFFECTIVE_CLOSES.popitem(last=False)
+    return effective
+
+
+def public_window_deadline(
+    modelo: str,
+    window: DeadlineWindowDefinition,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> PublicWindowDeadline:
+    """Return one window's public deadline facts under ``operation``, derived once per generation."""
+    from ..calculations.registry.governed_fact_scope import validating_governed_facts
+
+    key = (operation.pin(), modelo, window)
+    with _PUBLIC_WINDOW_DEADLINES_LOCK:
+        cached = PUBLIC_WINDOW_DEADLINES.get(key)
+        if cached is not None:
+            PUBLIC_WINDOW_DEADLINES.move_to_end(key)
+            return cached
+    with validating_governed_facts(operation):
+        effective = public_effective_close(window.closes_on, modelo=modelo, operation=operation)
+        derived = PublicWindowDeadline(
+            effective=effective,
+            # An unknown effective close judges nothing after the nominal date: no
+            # lateness, no recargo and no payment cutoff.
+            payment_cutoff_on=(
+                resolve_payment_cutoff(modelo, window, operation=operation).cutoff_on if effective.close_known else None
+            ),
+            legal_entity_token=entity_type_legal_entity_token(
+                effective_date=window.period.end_date if window.period.has_date_span() else window.closes_on,
+            ),
+        )
+    with _PUBLIC_WINDOW_DEADLINES_LOCK:
+        PUBLIC_WINDOW_DEADLINES[key] = derived
+        PUBLIC_WINDOW_DEADLINES.move_to_end(key)
+        while len(PUBLIC_WINDOW_DEADLINES) > PUBLIC_WINDOW_DEADLINES_LIMIT:
+            PUBLIC_WINDOW_DEADLINES.popitem(last=False)
+    return derived
+
+
+def prepare_public_window_deadlines(operation: PinnedAuthorityOperation, year: int) -> None:
+    """Derive the public deadline facts of every window of ``year``'s index, before any taxpayer asks."""
+    for modelo, _revision, window in indexed_deadline_window_year(operation, year).dated:
+        if window.resultado_scope is None and window.tipo_renta_scope is None:
+            public_window_deadline(modelo, window, operation=operation)
 
 
 def _window_owner(
@@ -479,6 +571,7 @@ class DeadlineEngine:
             return None
         if not self._window_conditions_admit(profile, window, admit_undecided=admit_undecided):
             return None
+        public = public_window_deadline(modelo, window, operation=operation)
         if window_outside_activity_period(
             period=window.period,
             entity_type=profile.entity_type,
@@ -486,16 +579,11 @@ class DeadlineEngine:
             closes_on=window.closes_on,
             activity_start_date=profile.activity_start_date,
             activity_end_date=profile.activity_end_date,
-            legal_entity_token=entity_type_legal_entity_token(
-                effective_date=window.period.end_date if window.period.has_date_span() else window.closes_on,
-            ),
+            legal_entity_token=public.legal_entity_token,
         ):
             return None
-        effective = effective_filing_deadline(window.closes_on, modelo=modelo, operation=operation)
+        effective = public.effective
         obligation_status = effective.posture_on(reference_today, due_soon_days=self.due_soon_days).status
-        # An unknown effective close judges nothing after the nominal date: no
-        # lateness, no recargo and no payment cutoff.
-        close_known = effective.close_known
         return ModeloDeadline(
             modelo=Modelo(modelo),
             period=window.period,
@@ -506,9 +594,7 @@ class DeadlineEngine:
             shift_reason=effective.shift_reason,
             shift_jurisdictions=effective.jurisdictions,
             shift_holiday_refs=effective.holiday_refs,
-            payment_cutoff_on=(
-                resolve_payment_cutoff(modelo, window, operation=operation).cutoff_on if close_known else None
-            ),
+            payment_cutoff_on=public.payment_cutoff_on,
             status=obligation_status,
             boe_references=window.legal_refs,
             recovery=_overdue_recovery_or_none(

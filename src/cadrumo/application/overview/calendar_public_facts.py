@@ -8,8 +8,10 @@ per generation by their own loaders. A worker that
 is idle before sign-in prepares them through those same loaders, so the
 person's first calendar reads them instead of deriving them. The first Home
 read also selects, for every supported year, the revision each ledger-answered
-payer fact is counted under, reads the profile category catalogue, and
-hydrates every modelo's applicability rule; those are prepared the same way. Nothing here reads a profile.
+payer fact is counted under, reads the profile category catalogue,
+hydrates every modelo's applicability rule and selects the revision of every
+period a new declaration may be started for; those are prepared the same way.
+Nothing here reads a profile.
 """
 
 from __future__ import annotations
@@ -23,9 +25,10 @@ from ...domain.calculations.registry.applicability_rule_publication import publi
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.profile_grounding import build_profile_grounding_index
 from ...domain.categories.registry import CATEGORY_PROFILE_FACT_ID
-from ...domain.deadlines.engine import indexed_deadline_window_year
+from ...domain.deadlines.engine import prepare_public_window_deadlines
 from ...domain.deadlines.errors import DeadlineValidationError, NoDeadlineWindowsError
 from ...domain.deadlines.festivos import load_holiday_calendar
+from ..modelo.declaration_targets import admitted_declaration_coordinates
 from .calendar_models import OverviewCalendarRange
 
 if TYPE_CHECKING:
@@ -36,7 +39,11 @@ _PREPARED_HORIZON: Final = timedelta(days=366)
 
 
 def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today: date) -> None:
-    """Project the deadline windows and load the holiday calendars of the years a calendar from ``today`` covers.
+    """Project the deadline windows of the years a calendar from ``today`` covers, with their public deadlines.
+
+    Each window's effective close, payment cutoff and holiday calendars are
+    derived here once for the generation; a calendar then judges only what
+    concerns its own taxpayer.
 
     A year the registry does not support, or has no windows or published
     holidays for, is skipped: the calendar that asks for it reports it itself.
@@ -48,12 +55,13 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
         published_applicability_fragment(operation, modelo_ids[0])
     build_profile_grounding_index(operation)
     with validating_governed_facts(operation):
-        for year in calendar_range.covered_years():
+        # Home's calendar starts with the last completed year, so it reads the year before that too.
+        for year in (calendar_range.from_date.year - 2, *calendar_range.covered_years()):
             if support is not None and not support.admits_filing_year(year):
                 continue
             try:
-                indexed_deadline_window_year(operation, year)
-            except NoDeadlineWindowsError:
+                prepare_public_window_deadlines(operation, year)
+            except (NoDeadlineWindowsError, DeadlineValidationError):
                 continue
         # A window of a covered year can close in the year after it.
         for year in (*calendar_range.covered_years(), calendar_range.to_date.year + 1):
@@ -66,6 +74,7 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
         # Asking each modelo's rule a question hydrates and keeps the rule for the generation.
         for modelo_id in modelo_ids:
             modelo_requires_iva_regime(modelo_id, operation=operation)
+        admitted_declaration_coordinates(operation)
 
 
 def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) -> None:

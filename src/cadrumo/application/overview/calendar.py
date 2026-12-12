@@ -34,6 +34,7 @@ See Also:
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -53,8 +54,8 @@ from ...domain.calculations.registry.applicability_models import (
     TaxpayerModelFact,
 )
 from ...domain.deadlines.domiciliation_cutoff import resolve_payment_cutoff
-from ...domain.deadlines.effective_close import EffectiveFilingDeadline, effective_filing_deadline
-from ...domain.deadlines.engine import DeadlineEngine, ScheduleProducer
+from ...domain.deadlines.effective_close import EffectiveFilingDeadline
+from ...domain.deadlines.engine import DeadlineEngine, ScheduleProducer, public_effective_close
 from ...domain.deadlines.errors import NoDeadlineWindowsError
 from ...domain.deadlines.festivos import DeadlineHolidayCoverage
 from ...domain.deadlines.models import (
@@ -100,7 +101,7 @@ from .calendar_warnings import (
     calendar_regime_incompatibility_warnings,
     calendar_unverified_justificante_warnings,
 )
-from .coverage import build_obligation_coverage
+from .coverage import ObligationCoverageReport, build_obligation_coverage
 from .modelo202_instalment import Modelo202InstalmentVerdict, modelo_202_instalment_verdict
 from .next_actions import declare_next_action
 from .suppressed_verdict_words import EXCLUDING_VERDICTS
@@ -138,11 +139,7 @@ def _window_intersects_range(
         return False
     if nominal_closes_on >= calendar_range.from_date:
         return True
-    deadline = effective_filing_deadline(
-        nominal_closes_on,
-        modelo=modelo,
-        operation=operation,
-    )
+    deadline = public_effective_close(nominal_closes_on, modelo=modelo, operation=operation)
     return deadline.closes_on >= calendar_range.from_date
 
 
@@ -347,7 +344,7 @@ def _calendar_entry_from_work_unit(
 ) -> OverviewCalendarEntry:
     resolution = registry_window_for_work_unit(unit, operation=operation)
     opens_on, closes_on = _work_unit_window_span(unit, resolution)
-    effective = effective_filing_deadline(closes_on, modelo=str(unit.modelo), operation=operation)
+    effective = public_effective_close(closes_on, modelo=str(unit.modelo), operation=operation)
     # An unknown close judges nothing past its nominal date, a payment cutoff included.
     payment_cutoff_on = (
         resolve_payment_cutoff(str(unit.modelo), resolution.window, operation=operation).cutoff_on
@@ -643,6 +640,22 @@ def calendar_entry_from_obligation(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class CalendarJudgementShare:
+    """The schedules and applicability verdicts calendars of one taxpayer may share.
+
+    A share is valid only among calendars built for the same profile,
+    applicability evidence, pinned operation and day: a read that builds the
+    same taxpayer's calendar twice, once to scope its filing evidence and once
+    with it, judges each year, each obligation and its coverage once.
+    ``schedules`` holds ``None`` for a year without deadline windows.
+    """
+
+    schedules: dict[int, Schedule | None] = field(default_factory=dict)
+    applicability: dict[tuple[str, Period], ModeloApplicability] = field(default_factory=dict)
+    coverage: dict[tuple[frozenset[str], frozenset[str]], ObligationCoverageReport] = field(default_factory=dict)
+
+
 def _schedules_for_calendar_range(
     profile: TaxpayerProfile,
     calendar_range: OverviewCalendarRange,
@@ -651,6 +664,7 @@ def _schedules_for_calendar_range(
     engine: ScheduleProducer | None,
     operation: PinnedAuthorityOperation,
     applicability_evidence: FilingYearApplicabilityEvidence | None,
+    share: CalendarJudgementShare | None = None,
 ) -> tuple[ScheduleProducer, list[Schedule], list[int]]:
     """Return the deadline engine, per-year schedules and unresolved years for ``calendar_range``.
 
@@ -678,14 +692,25 @@ def _schedules_for_calendar_range(
     for year in calendar_range.covered_years():
         if support is not None and not support.admits_filing_year(year):
             continue
+        if share is not None and year in share.schedules:
+            kept = share.schedules[year]
+            if kept is None:
+                unresolved_years.append(year)
+            else:
+                schedules.append(kept)
+            continue
+        schedule: Schedule | None = None
         try:
-            schedules.append(deadline_engine.compute(profile, year, today=today))
+            schedule = deadline_engine.compute(profile, year, today=today)
+            schedules.append(schedule)
         except NoDeadlineWindowsError as exc:
             _log.warning(
                 "overview calendar could not resolve deadline windows for a covered year",
                 extra={"year": year, "error_type": type(exc).__name__},
             )
             unresolved_years.append(year)
+        if share is not None:
+            share.schedules[year] = schedule
     return deadline_engine, schedules, unresolved_years
 
 
@@ -695,8 +720,27 @@ def _obligation_applicability(
     profile: TaxpayerProfile,
     applicability_evidence: FilingYearApplicabilityEvidence | None,
     operation: PinnedAuthorityOperation,
+    share: CalendarJudgementShare | None = None,
 ) -> ModeloApplicability:
     """Judge this filing period using its profile and the filing year's record evidence."""
+    key = (str(modelo), period)
+    if share is not None:
+        kept = share.applicability.get(key)
+        if kept is not None:
+            return kept
+    judged = _judged_obligation_applicability(modelo, period, profile, applicability_evidence, operation)
+    if share is not None:
+        share.applicability[key] = judged
+    return judged
+
+
+def _judged_obligation_applicability(
+    modelo: str,
+    period: Period,
+    profile: TaxpayerProfile,
+    applicability_evidence: FilingYearApplicabilityEvidence | None,
+    operation: PinnedAuthorityOperation,
+) -> ModeloApplicability:
     filing_year = period.filing_year
     reference_date = date(filing_year, 12, 31)
     if applicability_evidence is not None:
@@ -773,6 +817,7 @@ def _calendar_obligation_projection(
     censo_enrolment_states: dict[str, OverviewCensoEnrolmentState],
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
     started_by: date | None = None,
+    share: CalendarJudgementShare | None = None,
 ) -> tuple[
     OverviewCalendarEntry | None,
     SuppressedCalendarEntry | None,
@@ -796,7 +841,7 @@ def _calendar_obligation_projection(
         started_by=started_by,
     )
     applicability = _obligation_applicability(
-        obligation.modelo, obligation.period, profile, applicability_evidence, operation
+        obligation.modelo, obligation.period, profile, applicability_evidence, operation, share
     )
     disagreeing_modelo = (
         obligation.modelo if applicability.evidence_disagreement is not None and intersects_range else None
@@ -840,6 +885,7 @@ def _entries_and_suppressed_from_schedules(
     operation: PinnedAuthorityOperation,
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
     started_by: date | None = None,
+    share: CalendarJudgementShare | None = None,
 ) -> tuple[
     list[OverviewCalendarEntry],
     list[SuppressedCalendarEntry],
@@ -893,6 +939,7 @@ def _entries_and_suppressed_from_schedules(
                 censo_enrolment_states=censo_enrolment_states,
                 applicability_evidence=applicability_evidence,
                 started_by=started_by,
+                share=share,
             )
         )
         if entry is not None:
@@ -975,6 +1022,7 @@ def _undetermined_verdicts(
     *,
     operation: PinnedAuthorityOperation,
     applicability_evidence: FilingYearApplicabilityEvidence | None,
+    share: CalendarJudgementShare | None = None,
 ) -> dict[tuple[str, Period], ApplicabilityVerdict]:
     """Judge each undecided window's modelo on the facts of its filing period.
 
@@ -985,7 +1033,7 @@ def _undetermined_verdicts(
     for item in undetermined:
         key = (str(item.modelo), item.period)
         if key not in verdicts:
-            verdicts[key] = _obligation_applicability(*key, profile, applicability_evidence, operation).verdict
+            verdicts[key] = _obligation_applicability(*key, profile, applicability_evidence, operation, share).verdict
     return verdicts
 
 
@@ -1077,6 +1125,7 @@ def build_overview_calendar(
     live_censo_verified_profile_keys: tuple[str, ...] | None = None,
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
     include_started_periods: bool = False,
+    share: CalendarJudgementShare | None = None,
 ) -> OverviewCalendar:
     """Build a calendar over the inclusive range from already-loaded evidence.
 
@@ -1094,6 +1143,9 @@ def build_overview_calendar(
     ``include_started_periods`` it also keeps an obligation whose period had
     begun by ``today`` and reaches into the range, so the period in progress
     is listed with its deadline though its window opens after the range.
+
+    A ``share`` lets several calendars of the same taxpayer, evidence and day
+    judge each year's schedule and each obligation once.
 
     ``profile`` is a :class:`TaxpayerProfile`.
     """
@@ -1119,6 +1171,7 @@ def build_overview_calendar(
         engine=engine,
         operation=operation,
         applicability_evidence=applicability_evidence,
+        share=share,
     )
     due_soon_days = deadline_engine.due_soon_days
     (
@@ -1140,6 +1193,7 @@ def build_overview_calendar(
         operation=operation,
         applicability_evidence=applicability_evidence,
         started_by=started_by,
+        share=share,
     )
     entries.sort(
         key=lambda entry: (
@@ -1165,7 +1219,7 @@ def build_overview_calendar(
     completeness, warnings = build_completeness_and_warnings(raw_values, entries_tuple, operation=operation)
     all_undetermined = tuple(item for schedule in schedules for item in schedule.undetermined)
     undetermined_verdicts = _undetermined_verdicts(
-        all_undetermined, profile, operation=operation, applicability_evidence=applicability_evidence
+        all_undetermined, profile, operation=operation, applicability_evidence=applicability_evidence, share=share
     )
     owed_undetermined = _owed_undetermined(all_undetermined, undetermined_verdicts)
     undetermined = _owed_undetermined(
@@ -1200,13 +1254,19 @@ def build_overview_calendar(
     # Only a registry window the profile positively owes surfaces a modelo. A
     # declaration the filer started by hand answers nothing for the other
     # periods, so its modelo is still reconciled on the profile's own answers.
-    coverage = build_obligation_coverage(
-        profile,
-        coverage_surface_modelos,
-        today=today,
-        operation=operation,
-        undetermined_modelos={str(item.modelo) for item in owed_undetermined},
-    )
+    undetermined_modelos = frozenset(str(item.modelo) for item in owed_undetermined)
+    coverage_key = (frozenset(coverage_surface_modelos), undetermined_modelos)
+    coverage = None if share is None else share.coverage.get(coverage_key)
+    if coverage is None:
+        coverage = build_obligation_coverage(
+            profile,
+            coverage_surface_modelos,
+            today=today,
+            operation=operation,
+            undetermined_modelos=undetermined_modelos,
+        )
+        if share is not None:
+            share.coverage[coverage_key] = coverage
     return OverviewCalendar(
         range=calendar_range,
         evaluated_on=today,

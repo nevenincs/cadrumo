@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import sys
 from collections import OrderedDict
+from collections.abc import Callable
 from datetime import date, timedelta
 from types import FrameType
 
 import pytest
 
 from ....core.time.clock import today_madrid
-from ....domain.calculations.registry import applicability, profile_grounding
+from ....domain.calculations.registry import applicability, profile_grounding, temporal
 from ....domain.calculations.registry.applicability_payer_facts import resolve_payer_fact_catalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.authority_artifact import AuthorityComponentQuery, AuthorityGenerationPin
@@ -18,7 +19,8 @@ from ....domain.calculations.registry.authority_cache import RetainedAuthorityVa
 from ....domain.calculations.registry.authority_store import SQLiteAuthorityReader
 from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.categories.registry import CATEGORY_PROFILE_FACT_ID
-from ....domain.deadlines import engine, festivos
+from ....domain.deadlines import effective_close, engine, festivos
+from ...modelo import declaration_targets
 from ..calendar import build_overview_calendar
 from ..calendar_models import OverviewCalendarRange
 from ..calendar_public_facts import prepare_calendar_public_facts
@@ -30,6 +32,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 @pytest.fixture
 def _cold_loaders(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(engine, "DEADLINE_WINDOW_INDEX", OrderedDict())
+    monkeypatch.setattr(engine, "PUBLIC_WINDOW_DEADLINES", OrderedDict())
+    monkeypatch.setattr(engine, "PUBLIC_EFFECTIVE_CLOSES", OrderedDict())
+    monkeypatch.setattr(declaration_targets, "_ADMITTED_COORDINATES", OrderedDict())
     monkeypatch.setattr(festivos, "_holiday_calendar_cache", OrderedDict())
     monkeypatch.setattr(profile_grounding, "_grounding_index_cache", {})
 
@@ -60,6 +65,8 @@ def test_a_calendar_after_preparation_equals_one_derived_from_nothing(operation:
 
     derived = build_overview_calendar(taxpayer, calendar_range, operation=operation, today=today)
     engine.DEADLINE_WINDOW_INDEX.clear()
+    engine.PUBLIC_WINDOW_DEADLINES.clear()
+    engine.PUBLIC_EFFECTIVE_CLOSES.clear()
     festivos._holiday_calendar_cache.clear()
     prepare_calendar_public_facts(operation, today=today)
     prepared = build_overview_calendar(taxpayer, calendar_range, operation=operation, today=today)
@@ -121,3 +128,51 @@ def test_preparing_hydrates_every_modelo_s_applicability_rule(operation: PinnedA
 
     assert operation.modelo_ids()
     assert hydrated == 0
+
+
+def _calls_during(code: object, action: Callable[[], object]) -> int:
+    """Count the calls of the function with ``code`` that ``action`` makes on this thread."""
+    calls = 0
+    previous = sys.getprofile()
+
+    def observe(frame: FrameType, event: str, arg: object) -> None:
+        nonlocal calls
+        del arg
+        if event == "call" and frame.f_code is code:
+            calls += 1
+
+    sys.setprofile(observe)
+    try:
+        action()
+    finally:
+        sys.setprofile(previous)
+    return calls
+
+
+@pytest.mark.usefixtures("_cold_loaders")
+def test_a_calendar_after_preparation_shifts_no_window_close_over_the_holidays(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    today = today_madrid()
+    prepare_calendar_public_facts(operation, today=today)
+    calendar_range = OverviewCalendarRange(from_date=today, to_date=today + timedelta(days=90))
+
+    def build() -> object:
+        with validating_governed_facts(operation):
+            return build_overview_calendar(profile(), calendar_range, operation=operation, today=today)
+
+    assert _calls_during(effective_close.effective_filing_deadline.__code__, build) == 0
+    assert any(pin == operation.pin() for pin, _modelo, _window in engine.PUBLIC_WINDOW_DEADLINES)
+
+
+@pytest.mark.usefixtures("_cold_loaders")
+def test_preparing_selects_the_revision_of_every_period_a_declaration_may_be_started_for(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    prepare_calendar_public_facts(operation, today=today_madrid())
+
+    def offer() -> object:
+        with validating_governed_facts(operation):
+            return declaration_targets.declaration_targets(operation, profile=None)
+
+    assert _calls_during(temporal.select_revision_metadata.__code__, offer) == 0
