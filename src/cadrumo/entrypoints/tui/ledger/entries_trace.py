@@ -88,7 +88,7 @@ def track_lines(track: LedgerTrackProjection, words: ServedPeriodWords) -> tuple
 
 
 async def _whole_history[ProjectionT: (LedgerHistoryProjection, LedgerHistoryTypedProjection)](
-    read: Callable[[LedgerHistoryRequest], Awaitable[ProjectionT]], request: LedgerHistoryRequest
+    read_page: Callable[[LedgerHistoryRequest], Awaitable[ProjectionT]], request: LedgerHistoryRequest
 ) -> ProjectionT:
     """Read every page of one entry's history, newest recorded first, as one projection.
 
@@ -97,7 +97,7 @@ async def _whole_history[ProjectionT: (LedgerHistoryProjection, LedgerHistoryTyp
     served: list[ProjectionT] = []
 
     async def fetch(cursor: str | None) -> ProjectionT:
-        page = await read(request.model_copy(update={"limit": PAGE_LIMIT_MAX, "cursor": cursor}))
+        page = await read_page(request.model_copy(update={"limit": PAGE_LIMIT_MAX, "cursor": cursor}))
         served.append(page)
         return page
 
