@@ -102,6 +102,7 @@ from .transaction_row_index import (
     replace_index_rows,
     rewrite_bucket_index,
     tallied_filing_years,
+    tallied_row_count,
     tally_counts,
     tally_index_built,
     transaction_ids_for_provider_id,
@@ -1290,9 +1291,7 @@ class TransactionCatalogueRepository:
             return True
         if not tally_index_built(session, self._bucket_id):
             return False
-        return sum(tally_counts(session, self._bucket_id).values()) == indexed_transaction_count(
-            session, self._bucket_id
-        )
+        return tallied_row_count(session, self._bucket_id) == indexed_transaction_count(session, self._bucket_id)
 
     @translating_transaction_storage_failures
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:

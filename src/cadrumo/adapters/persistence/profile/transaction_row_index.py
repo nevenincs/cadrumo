@@ -36,7 +36,7 @@ from ..storage.sql.tables import (
 from .transaction_date_projection import IndexedTransactionDates
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
-    from sqlalchemy import Connection
+    from sqlalchemy import ColumnElement, Connection
 
 _INDEX = ledger_transaction_index_table
 _DAYS = ledger_transaction_day_count_table
@@ -110,14 +110,34 @@ def mark_tally_built_while_unindexed(session: Connection, bucket_id: str) -> Non
         _insert_tally_rows(session, [_tally_built_row(bucket_id)])
 
 
+def _whole_bucket(bucket_id: str) -> ColumnElement[bool]:
+    """Select every tally row of ``bucket_id`` by one pass over the table rather than through the date index.
+
+    Reached through ``(bucket_id, filing_date)`` each row is fetched from the
+    table one by one, several times slower than reading the table once, so the
+    comparison is on an expression of the column, which no index serves.
+    """
+    return (_TALLY.c.bucket_id + "") == bucket_id
+
+
+def tallied_row_count(session: Connection, bucket_id: str) -> int:
+    """Return how many tally rows ``bucket_id`` holds, from the identity index alone."""
+    counted = select(func.count()).where(_TALLY.c.bucket_id == bucket_id, _TALLY.c.transaction_id != _TALLY_BUILT)
+    return int(session.execute(counted).scalar_one())
+
+
 def tally_counts(
     session: Connection, bucket_id: str, start: date | None = None, end: date | None = None
 ) -> dict[TransactionStateKey, int]:
     """Return how many stored rows carry each combination of states, filed in ``[start, end]`` when given.
 
-    One grouped count over the plain tally rows; nothing is decrypted.
+    One grouped count over the plain tally rows; nothing is decrypted. The
+    whole ledger is counted in one pass over the table, a range through the
+    date index.
     """
-    scope = [_TALLY.c.bucket_id == bucket_id, _TALLY.c.transaction_id != _TALLY_BUILT]
+    whole = start is None and end is None
+    scope = [_whole_bucket(bucket_id) if whole else _TALLY.c.bucket_id == bucket_id]
+    scope.append(_TALLY.c.transaction_id != _TALLY_BUILT)
     if start is not None:
         scope.append(_TALLY.c.filing_date >= start)
     if end is not None:
@@ -447,7 +467,7 @@ def tallied_filing_years(session: Connection, bucket_id: str, *, lifecycle_state
     rows = session.execute(
         select(_TALLY.c.filing_date)
         .where(
-            _TALLY.c.bucket_id == bucket_id,
+            _whole_bucket(bucket_id),
             _TALLY.c.transaction_id != _TALLY_BUILT,
             _TALLY.c.lifecycle_state == lifecycle_state,
         )

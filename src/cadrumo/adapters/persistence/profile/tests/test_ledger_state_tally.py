@@ -10,11 +10,12 @@ nothing until its one upgrade has read every row in.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
 from .....application.ledger import actions_manual
 from .....application.ledger.actions_lifecycle import archive_manual_transaction, stash_manual_transaction
@@ -193,3 +194,85 @@ def test_home_entry_counts_come_from_the_tally(secure_objects: SecureObjectRepos
         decoded, lifecycle_state=TransactionLifecycleState.ACTIVE, review_status="pending"
     )
     assert counts.to_classify > 0
+
+
+def _seed_three_years(repository: TransactionCatalogueRepository) -> None:
+    """Seed active rows in the horizon year and the one before, and only archived rows in the year before that."""
+    rows = []
+    for back, count in ((0, 12), (1, 9), (2, 5)):
+        for index in range(count):
+            command = _command(100 * (back + 1) + index).model_copy(
+                update={"booked_date": date(_year() - back, 1 + index % 12, 1 + index)}
+            )
+            row = actions_manual.transaction_from_command(command, occurred_at=_occurred())
+            if back == 2:
+                row = row.model_copy(update={"lifecycle_state": TransactionLifecycleState.ARCHIVED})
+            rows.append(row)
+    repository.insert_with_secure_object_writes(tuple(rows), ())
+
+
+def test_the_whole_ledger_tally_and_its_active_years_equal_the_decoded_rows(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    transactions, _ = repositories(secure_objects)
+    _seed_three_years(transactions)
+    decoded = transactions.load()
+
+    assert transactions.state_tally() == tally_transaction_states(decoded)
+    active_years = tuple(
+        sorted(
+            {
+                transaction_filing_date(row).year
+                for row in decoded.values()
+                if row.lifecycle_state is TransactionLifecycleState.ACTIVE
+            }
+        )
+    )
+    assert active_years == (_year() - 1, _year())
+    assert transactions.tallied_filing_years(TransactionLifecycleState.ACTIVE) == active_years
+    assert transactions.tallied_filing_years(TransactionLifecycleState.ARCHIVED) == (_year() - 2,)
+
+
+def test_the_active_years_are_not_served_from_a_tally_missing_a_row(secure_objects: SecureObjectRepository) -> None:
+    transactions, _ = repositories(secure_objects)
+    seeded = _seed(transactions)
+    with secure_objects.engine.begin() as connection:
+        connection.execute(text("DELETE FROM ledger_transaction_tally WHERE transaction_id = :row"), {"row": seeded[0]})
+
+    assert transactions.tallied_filing_years(TransactionLifecycleState.ACTIVE) is None
+
+
+def test_whole_ledger_tally_reads_scan_the_table_and_a_month_reads_by_date(
+    secure_objects: SecureObjectRepository,
+) -> None:
+    """Whole-ledger reads must not go row by row through the date index; a month's read still narrows by date."""
+    transactions, _ = repositories(secure_objects)
+    _seed_three_years(transactions)
+    executed: list[tuple[str, tuple[object, ...]]] = []
+
+    def record(_conn: object, _cursor: object, statement: str, parameters: Sequence[object], *_rest: object) -> None:
+        if "ledger_transaction_tally" in statement and ("GROUP BY" in statement or "DISTINCT" in statement):
+            executed.append((statement, tuple(parameters)))
+
+    event.listen(secure_objects.engine, "before_cursor_execute", record)
+    try:
+        transactions.state_tally()
+        transactions.tallied_filing_years(TransactionLifecycleState.ACTIVE)
+        transactions.state_tally(date(_year(), 3, 1), date(_year(), 3, 31))
+    finally:
+        event.remove(secure_objects.engine, "before_cursor_execute", record)
+
+    assert len(executed) == 3, executed
+    whole = executed[:2]
+    month = executed[2]
+    # The comparison is on an expression of ``bucket_id``, whatever plan SQLite picks for it.
+    for statement, _ in whole:
+        assert "ledger_transaction_tally.bucket_id || " in statement, statement
+    assert "ledger_transaction_tally.bucket_id || " not in month[0]
+    with secure_objects.engine.connect() as connection:
+        plans = [
+            " ".join(str(row[-1]) for row in connection.exec_driver_sql(f"EXPLAIN QUERY PLAN {statement}", parameters))
+            for statement, parameters in executed
+        ]
+    assert all("ix_ledger_transaction_tally_bucket_date" not in plan for plan in plans[:2]), plans
+    assert "ix_ledger_transaction_tally_bucket_date" in plans[2], plans
