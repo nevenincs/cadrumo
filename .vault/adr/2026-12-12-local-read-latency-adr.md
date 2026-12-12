@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:75b50f477bb6fe9dab1f3104a5e2cdfc4a8470dea3679c63252c15b11ad9a103'
+body_hash: 'sha256:f909231e50fa399c6fe9becfe61f5ce2599bd5fc91eb43bd8e14563da1a89dea'
 related:
   - "[[2026-07-05-ledger-latency-budget-adr]]"
   - "[[2026-10-22-ledger-tui-doors-authenticated-stored-reads-adr]]"
@@ -93,3 +93,10 @@ Authorized 2026-12-12 by the coordinator as an application of the operator's two
 - **Keyed by what it was computed from.** The object records the authority's logical generation, a digest of the profile record and the invoice store's revision the catalogue was read at. A read uses it only while all three are current; otherwise it resolves the invoices live, logs why, and asks for a refresh. Every invoice write moves the revision in its own transaction, so answers stored before or during a write can never be read as current.
 - **Recomputed once per write operation, off the write path.** The answers are recomputed after any operation that wrote has settled and its result was released, and when a read finds them not current (a profile edit, a store adoption, another generation). The recompute yields to the requests being served, runs one at a time, and runs once more if a write arrives meanwhile. It covers every supported filing year, because a year's resolution also reads invoices of other years (the invoices its rectificativas name, the previous December's received invoices); the one catalogue decode dominates its cost either way. Invoice writes keep their latency; a bulk import computes once.
 - The object is a custody record of the kind the first amendment allows, not a cache: it is encrypted and authenticated like every secure object, rebuildable from the invoices, which stay authoritative, and never served for a state it was not computed from.
+
+## Amendment 2026-12-12: ledger readiness kept per period, as built
+
+Authorized 2026-12-12 by the coordinator applying the operator's rulings of that day ("PLAIN INDEX COLUMNS. index numbers are not sensitive information"; "a summary should be instant"; "Encrypted totals"); the operator may overrule it.
+
+- The first amendment's "per-row readiness outcomes stored as enumeration columns in the plain transaction index" was not built. Instead each period's readiness report is kept in one encrypted object in the `ledger_readiness_reports` namespace under the profile DEK, with only its issue codes and inputs stamp in the plain tables `ledger_readiness_period` and `ledger_readiness_issue`, and a `ledger_change` log written in each ledger write's own transaction (counter step and touched filing months). `2026-12-12-local-read-latency-plain-index-columns-adr` (amendment "readiness kept per period, as built") records the detail.
+- It is a custody record of the kind this record's first amendment allows: encrypted, rebuildable from the records, keyed by the authority's logical generation, the invoice and usage-ratio revisions, the profile record digest and the served language, and never served once an input changed or a counter step is unexplained; such a read runs the live check and logs why. Calculation and filing never read it.

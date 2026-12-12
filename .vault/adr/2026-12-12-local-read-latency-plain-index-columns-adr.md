@@ -5,7 +5,7 @@ tags:
 date: '2026-12-12'
 modified: '2026-12-12'
 body_schema: 'body-v2'
-body_hash: 'sha256:cdd1802d1c74997124afc45bfdb4e6e46f5cab9fe85ab45ecc2058d3e36628bb'
+body_hash: 'sha256:f72322e8295563290b2178dd1fc6c62e3f7afd09823e6f822ccb433dedfa91f5'
 related:
   - "[[2026-12-12-local-read-latency-adr]]"
   - "[[2026-07-05-ledger-latency-budget-adr]]"
@@ -98,3 +98,15 @@ Authorized 2026-12-12 by the coordinator applying the operator's rulings of that
 - **Readiness columns authorized.** This amendment is the further decision the Constraints require for the readiness columns. The plaintext transaction index may carry, per row, a readiness outcome enumeration and the finding codes of that outcome, each from a closed vocabulary. They are computed by the canonical ledger preflight after each write operation, and stamped with the authority logical generation, the revisions of the namespaces the preflight read, and the profile-fact digest. A read whose stamp differs from the current generation, revisions or digest treats the stored outcomes as stale, computes them live, and logs that fallback; it never presents a stale outcome as current.
 - **Who reads the stored outcomes.** Only status, the preflight counts and the selection of rows by finding read the stored outcomes. Tax calculation and filing never do: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves. The constraint "Tax calculation does not read classification from the index" stands and extends to readiness.
 - This amendment refines the first amendment of this record: "computed at write" means after each write operation by the canonical preflight, and the staleness key is the generation, namespace revisions and profile-fact digest named here.
+
+## Amendment 2026-12-12: readiness kept per period, as built
+
+Authorized 2026-12-12 by the coordinator applying the operator's rulings of that day, verbatim: "PLAIN INDEX COLUMNS. index numbers are not sensitive information"; "a summary should be instant"; "Encrypted totals". The operator may overrule it. It records what the readiness lever actually stores and replaces the per-row readiness columns of the two amendments above, which were not built.
+
+- **Kept per period, not per row.** The transaction index gains no readiness column. Each checked period's readiness report, as the canonical ledger readiness check served it, is kept in one encrypted object in a new namespace, `ledger_readiness_reports` (`ledger-readiness:{bucket_id}:{period}`, financial sensitivity, derived and rebuildable), under the profile DEK (`secure_object_namespaces.py` in `src/cadrumo/adapters/persistence/storage/`).
+- **Plain tables hold codes and the stamp only.** `ledger_readiness_period` holds, per period, the inputs stamp, the ledger change counter the check read at and how many movements it checked. `ledger_readiness_issue` holds, per issue in report order, its reason code, the transaction id or period anchor it is attached to and, for an invoice-side issue, the internal invoice id; these ids are the ones the plain transaction and invoice indexes already carry. No amount, text, statement reference, invoice number, counterparty or tax id enters either table (`tables.py` in `src/cadrumo/adapters/persistence/storage/sql/`).
+- **A change log written with every ledger write.** `ledger_change` records, in each transaction-store write's own transaction, the counter it reached, how many counter steps it took and the filing months it touched, or no months (every period) when its months cannot be told or a row it writes, replaces or removes names an invoice or is named by one (`ledger_readiness.py` in `src/cadrumo/adapters/persistence/profile/`).
+- **The key.** The inputs stamp is one digest of the authority's logical generation, the invoice and usage-ratio store revisions, a digest of the profile record and the served language (`readiness_outcomes.py` in `src/cadrumo/application/ledger/`). A kept report is current only while that digest matches and the change log explains every counter step since it was computed with none touching its period.
+- **Fallback, logged.** Any input change or unexplained counter step serves the live canonical check instead; the read logs why and keeps the new report, never over state newer than it was computed from. After a settled write, the session's refresh rechecks only the kept periods that went stale.
+- **Who reads them.** Ledger status, preflight, the whole-ledger readiness view and Home's count of movements to fix. Tax calculation and filing never read them: aggregation, calculation, verification and export still decode the records and apply the readiness rule themselves.
+- A reader of the profile's files without the key learns, per checked period, how many movements were checked and which issue codes attach to which transaction or invoice ids.
