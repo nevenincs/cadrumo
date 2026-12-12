@@ -36,12 +36,11 @@ import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Final
 
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository, invoice_object_key
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
@@ -56,19 +55,12 @@ FILING_YEAR = filing_year_envelope().horizon
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
 
-# The persistence contract is read from its canonical namespace definition,
-# not restated. A literal copy here would keep passing after
-# the real namespace, object key, or schema version moved, which would leave
-# these proofs mutating bytes nothing reads.
+# The persistence contract is read from its canonical owners, not restated. A
+# literal copy here would keep passing after the real namespace, row key, or
+# schema version moved, which would leave these proofs mutating bytes nothing
+# reads. Each invoice is stored as its own row, keyed by
+# :func:`invoice_object_key`.
 _INVOICE_NAMESPACE = INVOICE_CATALOGUE_NAMESPACE.namespace
-_INVOICE_OBJECT_KEY = INVOICE_CATALOGUE_NAMESPACE.default_object_key
-# These proofs address the catalogue by its declared default key. A namespace
-# without one would leave them mutating bytes nothing reads, which is exactly
-# the silent-no-op this module exists to rule out, so assert it rather than
-# letting the reads fail further down.
-if _INVOICE_OBJECT_KEY is None:  # pragma: no cover - namespace declares one
-    raise AssertionError("invoice catalogue namespace declares no default object key")
-_INVOICE_OBJECT_KEY_STR: Final[str] = _INVOICE_OBJECT_KEY
 _INVOICE_CATALOGUE_VERSION = INVOICE_CATALOGUE_NAMESPACE.schema_version
 
 _BASE = Decimal("1000.00")
@@ -138,7 +130,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...]) -> No
 
         record = profile.repository.load(
             _INVOICE_NAMESPACE,
-            _INVOICE_OBJECT_KEY_STR,
+            invoice_object_key(invoice.invoice_id),
             expected_class=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
             max_supported_version=_INVOICE_CATALOGUE_VERSION,
         )
@@ -150,7 +142,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...]) -> No
         assert loaded.invoices[invoice.invoice_id] == invoice
 
         envelope = json.loads(record.payload.decode("utf-8"))
-        stored = envelope["payload"]["invoices"][invoice.invoice_id]
+        stored = envelope["payload"]
         assert stored["retention_amount"] == str(_RETENCION), (
             "the fixture must serialise retention_amount for these proofs to mean anything"
         )
@@ -158,7 +150,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...]) -> No
         mutate(stored)
         profile.repository.save(
             namespace=_INVOICE_NAMESPACE,
-            object_key=_INVOICE_OBJECT_KEY_STR,
+            object_key=invoice_object_key(invoice.invoice_id),
             classification=record.classification,
             schema_version=record.schema_version,
             written_at=record.written_at,

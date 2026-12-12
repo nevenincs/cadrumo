@@ -38,7 +38,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository, invoice_object_key
 from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from cadrumo.core.aggregation import IntracomOperationType, TravelAgencyMediationType
 from cadrumo.core.classification.policies import SensitivityClass
@@ -69,12 +69,10 @@ FILING_YEAR = filing_year_envelope().horizon
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("governed_fact_scope")]
 
 # Mirrors the persistence contract declared in
-# ``adapters/persistence/profile/invoices.py`` (namespace, object key, and
-# envelope schema version). Duplicated here as plain literals rather than
-# imported, since those names are private to their owning adapter module and
-# this test lives in a different package.
+# ``adapters/persistence/profile/invoices.py`` (namespace and envelope schema
+# version). Each invoice is stored as its own row under the key
+# :func:`invoice_object_key` names.
 _INVOICE_NAMESPACE = "cadrumo.domain.invoices"
-_INVOICE_OBJECT_KEY = "catalogue"
 _INVOICE_CATALOGUE_VERSION = 1
 
 _HEX64_A = "a" * 64
@@ -266,19 +264,20 @@ def _assert_oss_union_scheme_fields(oss: Invoice) -> None:
 
 
 def _delete_stored_invoice_field(profile: TestRuntimeProfile, invoice_id: str, field: str) -> object:
-    """Remove ``field`` from one invoice inside the stored envelope and return the removed value."""
+    """Remove ``field`` from one invoice's stored row and return the removed value."""
+    object_key = invoice_object_key(invoice_id)
     record = profile.repository.load(
         _INVOICE_NAMESPACE,
-        _INVOICE_OBJECT_KEY,
+        object_key,
         expected_class=SensitivityClass.FINANCIAL,
         max_supported_version=_INVOICE_CATALOGUE_VERSION,
     )
     assert record is not None
     envelope = _json.loads(record.payload.decode("utf-8"))
-    removed = envelope["payload"]["invoices"][invoice_id].pop(field, None)
+    removed = envelope["payload"].pop(field, None)
     profile.repository.save(
         namespace=_INVOICE_NAMESPACE,
-        object_key=_INVOICE_OBJECT_KEY,
+        object_key=object_key,
         classification=record.classification,
         schema_version=record.schema_version,
         written_at=record.written_at,
