@@ -19,6 +19,7 @@ from .facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
+from .governed_fact_editions import answer_per_edition
 from .governed_fact_scope import (
     GovernedFactSource,
     cache_governed_projection,
@@ -338,6 +339,12 @@ def _scoped_catalogue(effective_date: date) -> IvaCategoryCatalogue:
     return _catalogue_from_entries(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None))
 
 
+def _edition_catalogue(*, effective_date: date, authority: GovernedFactSource | None = None) -> IvaCategoryCatalogue:
+    """Project the catalogue in scope on one day of an edition span; ``authority`` is the scope's own."""
+    del authority
+    return _scoped_catalogue(effective_date)
+
+
 def resolve_iva_category_catalogue(
     *,
     effective_date: date,
@@ -347,7 +354,8 @@ def resolve_iva_category_catalogue(
     coordinate = effective_date
     selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
     if selected is governed_facts_in_scope():
-        return _scoped_catalogue(coordinate)
+        # Read once per edition span: every invoice asks on its own devengo date.
+        return answer_per_edition((_FACT_ID,), _edition_catalogue, effective_date=coordinate)
     return _catalogue_from_entries(_ENTRIES_FACT.resolve_entries(selected, effective_date=coordinate))
 
 

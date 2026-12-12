@@ -17,7 +17,8 @@ from .facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
-from .governed_fact_scope import GovernedFactSource
+from .governed_fact_editions import answer_per_edition
+from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "third-party declaration role catalogue"
@@ -152,7 +153,18 @@ def resolve_third_party_declaration_role_catalogue(
     authority: GovernedFactSource | None = None,
 ) -> ThirdPartyDeclarationRoleCatalogue:
     """Resolve the dated third-party declaration-role vocabulary."""
+    if authority is None or authority is governed_facts_in_scope():
+        # Read once per edition span: every Modelo 347 invoice asks again.
+        return answer_per_edition((_FACT_ID,), _scoped_catalogue, effective_date=effective_date)
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
+
+
+def _scoped_catalogue(
+    *, effective_date: date | None, authority: GovernedFactSource | None = None
+) -> ThirdPartyDeclarationRoleCatalogue:
+    """Resolve the catalogue from the authority in scope; ``authority`` is the scope's own."""
+    del authority
+    return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None))
 
 
 def require_third_party_declaration_role(

@@ -30,6 +30,7 @@ from ....core.errors.hierarchy import CoreValidationError, pydantic_validation_b
 from .errors import RegistryValidationError
 from .facts.resolution import unique_mapping_tokens
 from .facts.string_mapping import MappingValueWhitespace, StringMappingFact, StringMappingPolicy
+from .governed_fact_editions import answer_per_edition
 from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from .schema_base import DateAxis
 
@@ -82,6 +83,21 @@ def resolve_form_codes(
     authority: GovernedFactSource | None = None,
 ) -> FormCodes:
     """Resolve one form-code fact from the explicit authority or the pinned scope."""
+    if authority is None or authority is governed_facts_in_scope():
+        # Read once per edition span: validators and per-record routing ask again for every row.
+        return answer_per_edition((fact_id,), _scoped_form_codes, fact_id, effective_date=effective_date)
+    return _form_codes(fact_id, effective_date=effective_date, authority=authority)
+
+
+def _scoped_form_codes(
+    fact_id: str, *, effective_date: date | None, authority: GovernedFactSource | None = None
+) -> FormCodes:
+    """Resolve one form-code fact from the authority in scope; ``authority`` is the scope's own."""
+    del authority
+    return _form_codes(fact_id, effective_date=effective_date, authority=None)
+
+
+def _form_codes(fact_id: str, *, effective_date: date | None, authority: GovernedFactSource | None) -> FormCodes:
     fact = StringMappingFact(
         fact_id=fact_id,
         date_axis=DateAxis.FILING_PERIOD,
