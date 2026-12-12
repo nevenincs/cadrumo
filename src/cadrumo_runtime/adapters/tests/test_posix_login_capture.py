@@ -53,6 +53,10 @@ class _KernelSocket:
     def fileno(self) -> int:
         return -1 if self.closed else 42
 
+    def shutdown(self, _how: int) -> None:
+        if self.closed:
+            raise OSError("closed")
+
     def close(self) -> None:
         self.closed = True
 
