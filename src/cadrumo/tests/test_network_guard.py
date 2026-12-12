@@ -10,19 +10,21 @@ which has nothing of the guard but that environment.
 from __future__ import annotations
 
 import os
+import socket
 import sys
 import textwrap
 from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import psutil
 import pytest
 from defusedxml import ElementTree
 
 from ..core.config import Settings
 from .aeat_literal_fixtures import SEDE_ROOT_URL_FIXTURE
 from .audited_process import ensure_text_completed_process, run_audited_process
-from .network_guard import GUARD, PROXY_URL_VARIABLE, is_loopback_host, network_guard_armed
+from .network_guard import GUARD, PROXY_URL_VARIABLE, is_loopback_host, is_this_host, network_guard_armed
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -251,6 +253,30 @@ def test_this_suite_runs_under_the_armed_guard() -> None:
     assert Settings().cadrumo_proxy_url == GUARD.proxy_url
     assert is_loopback_host("127.0.0.1")
     assert not is_loopback_host(_SEDE_HOST)
+
+
+def test_an_address_this_hosts_own_interfaces_hold_names_this_host_and_no_other_does() -> None:
+    """Each IPv4 address an interface that is up holds can be bound here, so a connection to it never leaves the host.
+
+    An address a down interface still lists cannot be bound, and names no host the guard admits.
+    """
+    up = {name for name, stats in psutil.net_if_stats().items() if stats.isup}
+    listed = [
+        (name in up, entry.address)
+        for name, entries in psutil.net_if_addrs().items()
+        for entry in entries
+        if entry.family == socket.AF_INET
+    ]
+    own = [address for is_up, address in listed if is_up]
+    for address in (address for is_up, address in listed if not is_up and address not in own):
+        assert not is_this_host(address)
+    assert own
+    for address in own:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind((address, 0))
+        assert is_this_host(address)
+    assert not is_this_host("192.0.2.1")
+    assert not is_this_host(_SEDE_HOST)
 
 
 def test_a_browser_navigation_to_the_sede_fails_the_test_naming_the_host(without_opt_in: Mapping[str, str]) -> None:
