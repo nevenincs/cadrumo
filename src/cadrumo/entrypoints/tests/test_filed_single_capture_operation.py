@@ -302,7 +302,7 @@ def test_supervisor_binds_single_capture_to_exact_profile_and_projects_guarded_a
             limit: int | None = None,
             effect_guard: FiledEffectGuard | None = None,
             on_session_write: SessionWriteReporter | None = None,
-            operation: PinnedAuthorityOperation | None = None,
+            operation: PinnedAuthorityOperation,
         ) -> FiledDataCaptureReport:
             assert effect_guard is not None
             assert on_session_write is not None

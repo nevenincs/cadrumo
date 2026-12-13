@@ -118,7 +118,7 @@ async def capture_filed_data(
     limit: int | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> FiledDataCaptureReport:
     """Capture filed-declaration artefacts and return a :class:`FiledDataCaptureReport`.
 
@@ -127,21 +127,6 @@ async def capture_filed_data(
     :class:`~ModeloRecord` ids, conflicts, and calculation
     observation keys produced from the captured AEAT rows.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return await capture_filed_data(
-                filed_data_port=filed_data_port,
-                modelo=modelo,
-                year=year,
-                output_root=output_root,
-                ports=ports,
-                period=period,
-                expediente_id=expediente_id,
-                limit=limit,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                operation=indexed_operation,
-            )
     accumulator = FiledCaptureAccumulator(operation=operation)
     bucket_id = require_active_bucket_id()
 
