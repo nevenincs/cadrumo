@@ -210,6 +210,7 @@ class _InMemoryIvaObservationPersistence:
         expediente_id: str | None,
         status: str | None,
         source_artefact_sha256: str | None,
+        operation: PinnedAuthorityOperation,
     ) -> IvaCompensationPeriodState:
         """Refuse instead of manufacturing a disposition-aware history state."""
         del observation_repository, history_repository, envelope, taxpayer_nif

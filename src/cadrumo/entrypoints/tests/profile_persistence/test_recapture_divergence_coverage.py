@@ -108,10 +108,10 @@ def test_a_recapture_divergence_is_producible_without_contacting_aeat(tmp_path: 
     with secure_backend(tmp_path):
         repository = CalculationObservationRepository()
         ports = filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path, calculation_repository=repository)
-        persist_filed_calculation_observation(
-            _observation(result=_ORIGINAL_RESULT),
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            persist_filed_calculation_observation(
+                _observation(result=_ORIGINAL_RESULT), ports=ports, operation=operation
+            )
         with bundled_indexed_authority().operation() as operation:
             notices = recapture_divergence_notices(
                 (_observation(result=_CORRECTED_RESULT),), repository=repository, operation=operation
@@ -127,7 +127,8 @@ def test_recapture_advisory_refuses_a_divergent_persisted_coordinate(tmp_path: P
     with secure_backend(tmp_path):
         repository = CalculationObservationRepository()
         ports = filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path, calculation_repository=repository)
-        persist_filed_calculation_observation(prior, ports=ports)
+        with bundled_indexed_authority().operation() as operation:
+            persist_filed_calculation_observation(prior, ports=ports, operation=operation)
         stored = repository.load_observation(prior.modelo, prior.period)
         assert stored is not None
         repository.save(stored.model_copy(update={"stamped_revision_id": "persisted-stale-revision"}))
@@ -159,10 +160,10 @@ def test_enrolment_reaches_fewer_units_than_absorption_raises_divergences(tmp_pa
     with secure_backend(tmp_path):
         repository = CalculationObservationRepository()
         ports = filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path, calculation_repository=repository)
-        persist_filed_calculation_observation(
-            _observation(result=_ORIGINAL_RESULT),
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            persist_filed_calculation_observation(
+                _observation(result=_ORIGINAL_RESULT), ports=ports, operation=operation
+            )
         corrected = _observation(result=_CORRECTED_RESULT)
 
         # One absorb per observation, so a two-observation sweep raises two
@@ -173,11 +174,10 @@ def test_enrolment_reaches_fewer_units_than_absorption_raises_divergences(tmp_pa
             )
         reached = 2
 
-        enrolled = finalize_filed_capture(
-            (corrected, corrected),
-            policy=FiledCaptureFailurePolicy.BEST_EFFORT,
-            ports=ports,
-        ).calculation_observation_keys
+        with bundled_indexed_authority().operation() as operation:
+            enrolled = finalize_filed_capture(
+                (corrected, corrected), policy=FiledCaptureFailurePolicy.BEST_EFFORT, ports=ports, operation=operation
+            ).calculation_observation_keys
 
     assert len(divergences) == reached, "each absorbed observation must contribute one advisory"
     # Assert the population is REAL before asserting a relation over it. Without

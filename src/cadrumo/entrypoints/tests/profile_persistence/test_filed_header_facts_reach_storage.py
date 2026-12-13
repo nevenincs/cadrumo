@@ -89,7 +89,7 @@ def test_captured_header_facts_are_readable_back_out_of_storage(tmp_path: Path) 
                 objects=profile.repository,
                 operation=operation,
             )
-            persist_filed_calculation_observation(observation, ports=ports)
+            persist_filed_calculation_observation(observation, ports=ports, operation=operation)
 
         stored = CalculationObservationRepository(
             bucket_id=profile.bucket_id, objects=profile.repository

@@ -311,6 +311,7 @@ class FiledIvaObservationPersistencePort(Protocol):
         expediente_id: str | None,
         status: str | None,
         source_artefact_sha256: str | None,
+        operation: PinnedAuthorityOperation,
     ) -> IvaCompensationPeriodState:
         """Atomically persist the calculation envelope and IVA history state."""
         ...

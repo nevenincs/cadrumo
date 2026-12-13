@@ -132,6 +132,7 @@ def persist_filed_calculation_observation(
     *,
     ports: FiledObservationPersistencePorts,
     justificante_csvs: tuple[str, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> str:
     """Promote one AEAT filed-declaration observation into calculation history.
 
@@ -192,6 +193,7 @@ def persist_filed_calculation_observation(
                 f"303:{observation.ejercicio}:{observation.period.registry_token}:{observation.expediente_id}"
             ),
             source_artefact_sha256=source_artefact_sha256,
+            operation=operation,
         )
     else:
         repo.save(payload)
@@ -482,7 +484,7 @@ def persistiva_compensation_history_observations_strict(
         if not _is_active_filed_observation(observation):
             continue
         try:
-            key = persist_filed_calculation_observation(observation, ports=ports)
+            key = persist_filed_calculation_observation(observation, ports=ports, operation=operation)
         except LiveApplicationError as exc:
             raise LiveApplicationError(
                 translated_message="application.live.filed_observations.errors.iva_history_promotion_failed",

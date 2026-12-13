@@ -393,8 +393,7 @@ def _persist_every_legitimate_row(
         ),
     )
     persist_filed_calculation_observation(
-        _aeat_captured_303_observation(operation=operation),
-        ports=ports,
+        _aeat_captured_303_observation(operation=operation), ports=ports, operation=operation
     )
 
 

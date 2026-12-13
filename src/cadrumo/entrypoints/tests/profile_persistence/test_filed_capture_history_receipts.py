@@ -167,10 +167,10 @@ def test_persisted_source_metadata_carries_the_register_request_type_signal(tmp_
     )
 
     with secure_backend(tmp_path):
-        persist_filed_calculation_observation(
-            observation,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            persist_filed_calculation_observation(
+                observation, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+            )
         loaded = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
     assert loaded is not None
@@ -196,16 +196,16 @@ def test_persisted_source_metadata_omits_an_absent_request_type_rather_than_writ
     missing = _filed_130_observation().model_copy(update={"metadata": {"observaciones": ""}})
 
     with secure_backend(tmp_path / "blank"):
-        persist_filed_calculation_observation(
-            blank,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            persist_filed_calculation_observation(
+                blank, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+            )
         blank_row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
     with secure_backend(tmp_path / "missing"):
-        persist_filed_calculation_observation(
-            missing,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            persist_filed_calculation_observation(
+                missing, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+            )
         missing_row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
     assert blank_row is not None
@@ -230,11 +230,13 @@ def test_the_request_type_signal_survives_a_strict_persistence_roundtrip(tmp_pat
         update={"metadata": {"tipo_solicitud": _SYNTHETIC_REQUEST_TYPE, "observaciones": "OBS"}},
     )
     with secure_backend(tmp_path):
-        persist_filed_calculation_observation(
-            observation,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-            justificante_csvs=("CSV13020261T",),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            persist_filed_calculation_observation(
+                observation,
+                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+                justificante_csvs=("CSV13020261T",),
+                operation=operation,
+            )
         first = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
         second = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
@@ -737,11 +739,13 @@ def test_discovery_driven_capture_stamps_the_same_official_source_kind(tmp_path:
     period = Period.from_year_and_code(2026, "1T")
 
     with secure_backend(tmp_path / "single"):
-        single_finalization = finalize_filed_capture(
-            (observation,),
-            policy=FiledCaptureFailurePolicy.FAIL_FAST,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "single"),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            single_finalization = finalize_filed_capture(
+                (observation,),
+                policy=FiledCaptureFailurePolicy.FAIL_FAST,
+                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "single"),
+                operation=operation,
+            )
         single_row = CalculationObservationRepository().load_observation("130", period)
 
     # A discovery-driven sweep reaches capture through the bulk grid, whose
@@ -749,11 +753,13 @@ def test_discovery_driven_capture_stamps_the_same_official_source_kind(tmp_path:
     # outcome of a history walk. That policy is the ONLY thing the discovery route
     # changes about finalization, which is why it is the arm under test.
     with secure_backend(tmp_path / "discovered"):
-        discovered_finalization = finalize_filed_capture(
-            (observation,),
-            policy=FiledCaptureFailurePolicy.BEST_EFFORT,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "discovered"),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            discovered_finalization = finalize_filed_capture(
+                (observation,),
+                policy=FiledCaptureFailurePolicy.BEST_EFFORT,
+                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "discovered"),
+                operation=operation,
+            )
         discovered_row = CalculationObservationRepository().load_observation("130", period)
 
     assert single_row is not None
@@ -784,11 +790,13 @@ def test_no_discovery_signal_token_reaches_the_observation_provenance(tmp_path: 
     from cadrumo.core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 
     with secure_backend(tmp_path):
-        finalize_filed_capture(
-            (_filed_130_observation(),),
-            policy=FiledCaptureFailurePolicy.BEST_EFFORT,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            finalize_filed_capture(
+                (_filed_130_observation(),),
+                policy=FiledCaptureFailurePolicy.BEST_EFFORT,
+                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+                operation=operation,
+            )
         row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
     assert row is not None

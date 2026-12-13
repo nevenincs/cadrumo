@@ -290,25 +290,25 @@ class IvaObservationPersistenceAdapter(FiledIvaObservationPersistencePort):
         expediente_id: str | None,
         status: str | None,
         source_artefact_sha256: str | None,
+        operation: PinnedAuthorityOperation,
     ) -> IvaCompensationPeriodState:
         """Atomically persist the calculation envelope and IVA history state."""
-        with bundled_indexed_authority().operation() as operation:
-            return _call_adapter(
-                "persist_iva_history",
-                lambda: persist_observation_envelope_and_iva_history(
-                    observation_repository=_calculation_repository(observation_repository),
-                    history_repository=_history_repository(history_repository),
-                    envelope=envelope,
-                    taxpayer_nif=taxpayer_nif,
-                    provenance=IvaCompensationStateProvenance.AEAT_CAPTURE,
-                    expediente_id=expediente_id,
-                    status=status,
-                    source_observation_key=source_observation_key,
-                    operation=operation,
-                    source_artefact_sha256=source_artefact_sha256,
-                ),
-                fallback_key="application.live.filed_observations.errors.iva_history_promotion_failed",
-            )
+        return _call_adapter(
+            "persist_iva_history",
+            lambda: persist_observation_envelope_and_iva_history(
+                observation_repository=_calculation_repository(observation_repository),
+                history_repository=_history_repository(history_repository),
+                envelope=envelope,
+                taxpayer_nif=taxpayer_nif,
+                provenance=IvaCompensationStateProvenance.AEAT_CAPTURE,
+                expediente_id=expediente_id,
+                status=status,
+                source_observation_key=source_observation_key,
+                operation=operation,
+                source_artefact_sha256=source_artefact_sha256,
+            ),
+            fallback_key="application.live.filed_observations.errors.iva_history_promotion_failed",
+        )
 
 
 class JustificanteRepositoryAdapter(JustificanteRepositoryProtocol):

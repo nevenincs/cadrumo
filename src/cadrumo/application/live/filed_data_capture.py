@@ -165,6 +165,7 @@ async def capture_filed_data(
             justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
             policy=FiledCaptureFailurePolicy.FAIL_FAST,
             ports=ports,
+            operation=operation,
         )
     else:
         async with effect_guard():
@@ -173,6 +174,7 @@ async def capture_filed_data(
                 justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
                 policy=FiledCaptureFailurePolicy.FAIL_FAST,
                 ports=ports,
+                operation=operation,
             )
     calculation_observation_keys = finalization.calculation_observation_keys
 
@@ -678,6 +680,7 @@ def _persisted_bulk_filed_capture_report(
     sync_run_repository: SyncRunRecordRepositoryProtocol,
     ports: FiledObservationPersistencePorts,
     pair_outcomes: Sequence[FiledCapturePairOutcome],
+    operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Finalize persisted observations, then record the completed sweep provenance."""
     finalization = finalize_filed_capture(
@@ -685,6 +688,7 @@ def _persisted_bulk_filed_capture_report(
         justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
         policy=FiledCaptureFailurePolicy.BEST_EFFORT,
         ports=ports,
+        operation=operation,
     )
     calculation_observation_keys = finalization.calculation_observation_keys
     failures.extend(finalization.failures)
@@ -775,6 +779,7 @@ async def _settle_bulk_filed_capture_report(
     ports: FiledObservationPersistencePorts,
     events: FiledHistoryEventSink | None,
     effect_guard: FiledEffectGuard | None,
+    operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Settle preview directly, or finalize and persist the completed-run evidence."""
     if dry_run:
@@ -807,6 +812,7 @@ async def _settle_bulk_filed_capture_report(
                 sync_run_repository=sync_run_repository,
                 ports=ports,
                 pair_outcomes=pair_outcomes,
+                operation=operation,
             )
     return _persisted_bulk_filed_capture_report(
         output_root=output_root,
@@ -819,6 +825,7 @@ async def _settle_bulk_filed_capture_report(
         sync_run_repository=sync_run_repository,
         ports=ports,
         pair_outcomes=pair_outcomes,
+        operation=operation,
     )
 
 
@@ -1013,6 +1020,7 @@ async def capture_filed_data_bulk(
         ports=ports,
         events=events,
         effect_guard=effect_guard,
+        operation=operation,
     )
 
 
@@ -1092,6 +1100,7 @@ async def capture_source_filed_data(
             justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
             policy=FiledCaptureFailurePolicy.FAIL_FAST,
             ports=ports,
+            operation=operation,
         )
     else:
         async with effect_guard():
@@ -1100,6 +1109,7 @@ async def capture_source_filed_data(
                 justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
                 policy=FiledCaptureFailurePolicy.FAIL_FAST,
                 ports=ports,
+                operation=operation,
             )
     calculation_observation_keys = finalization.calculation_observation_keys
 
