@@ -52,7 +52,7 @@ from ...core.secure_object_write import SecureObjectWrite
 from ...core.time.clock import now as clock_utc_now
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import BindingId
@@ -501,7 +501,7 @@ def amend_modelo_revision[CasillaKey](
     actor: str,
     ports: AmendmentActionPorts,
     clock: datetime | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     result_disposition: ResultDisposition | None = None,
     binding_overrides: Mapping[BindingId, str] | None = None,
 ) -> ModeloRecord:
@@ -515,22 +515,6 @@ def amend_modelo_revision[CasillaKey](
     pending prior filing is discarded; the new local envelope remains pending
     and never fabricates external acceptance.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return amend_modelo_revision(
-                from_filing_record_id=from_filing_record_id,
-                overrides=overrides,
-                amendment_kind=amendment_kind,
-                m303_rectificativa_motive=m303_rectificativa_motive,
-                detail_rows=detail_rows,
-                reason=reason,
-                actor=actor,
-                ports=ports,
-                clock=clock,
-                operation=indexed_operation,
-                result_disposition=result_disposition,
-                binding_overrides=binding_overrides,
-            )
     (
         filing_catalogue,
         in_force,

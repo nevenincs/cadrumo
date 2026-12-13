@@ -61,6 +61,7 @@ def test_amend_refuses_no_op_overrides(repos: Repos, *, operation: PinnedAuthori
             reason="duplicate filing attempt",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
     assert exc_info.value.translated_message == "errors.error.error_modelo_calculation_revision_state"
 
@@ -87,6 +88,7 @@ def test_amend_refuses_overrides_with_casilla_ids_not_in_registry(
             reason="fabricated casilla rejected",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
     assert exc_info.value.translated_message == "application.modelo.errors.amendment_unknown_casillas"
     assert exc_info.value.context is not None
@@ -125,6 +127,7 @@ def test_amend_refuses_printed_number_metadata_token(repos: Repos, *, operation:
             reason="printed number override rejected",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     assert exc_info.value.translated_message == "application.modelo.errors.amendment_unknown_casillas"
@@ -152,6 +155,7 @@ def test_amend_refuses_non_string_override_casilla_keys_without_coercion(
             reason="malformed casilla rejected",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
     assert exc_info.value.translated_message == "application.modelo.errors.amendment_unknown_casillas"
     assert exc_info.value.context is not None

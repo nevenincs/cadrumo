@@ -174,6 +174,7 @@ def test_live_capture_creates_exact_immediately_amendable_baseline(
                 bucket_id=_PROFILE_ID,
                 operation=_calculation_ports_110.operation,
             ),
+            operation=operation,
         )
     assert amended.amends_filing_record_id == filing.filing_record_id
 

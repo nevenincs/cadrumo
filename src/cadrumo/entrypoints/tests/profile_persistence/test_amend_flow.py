@@ -135,6 +135,7 @@ def test_amend_refuses_evidence_less_m303_external_baseline(
             reason="correction requires immutable filing evidence",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
 
@@ -205,6 +206,7 @@ def test_amend_refuses_without_external_evidence(repos: Repos, *, operation: Pin
             reason="under-reported turnover",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     # A refusal with a door, not a fault: importing the AEAT justificante for
@@ -254,6 +256,7 @@ def test_amend_refuses_when_baseline_already_superseded(repos: Repos, *, operati
             reason="late evidence",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
 
@@ -490,6 +493,7 @@ def test_amend_after_the_window_records_an_extemporanea_complementaria(
             reason="under-reported turnover discovered after the window closed",
             actor="operator-A",
             clock=filed_late,
+            operation=operation,
         )
 
     assert baseline.filing_timeliness is None, "the seeded external baseline decided no posture of its own"
@@ -545,6 +549,7 @@ def test_amend_member_scoped_filing_id_carries_member_nif(repos: Repos, *, opera
             reason="member A turnover correction",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     assert new_filing.member_nif == "A00010009"
@@ -610,6 +615,7 @@ def test_amend_member_scoped_filing_does_not_collide_with_single_filer_record(
             reason="member A turnover correction",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     assert new_filing.member_nif == "A00010009"

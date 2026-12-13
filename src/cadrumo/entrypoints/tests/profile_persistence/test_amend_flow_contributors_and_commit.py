@@ -213,6 +213,7 @@ def test_amendment_commits_its_catalogues_and_event_in_one_transaction(
             reason="under-reported turnover",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     assert recorder.commits_between_writes() == 0
@@ -242,6 +243,7 @@ def test_split_amendment_write_shape_commits_between_catalogues(
             reason="under-reported turnover",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
     revisions = cr_repo.load()
     filings = fr_repo.load()
@@ -279,6 +281,7 @@ def test_amendment_event_and_state_are_both_present_after_success(
             reason="under-reported turnover",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     refreshed = get_work_unit(
@@ -335,6 +338,7 @@ def test_amend_refuses_a_baseline_saved_with_a_scalar_row_field_input(
             reason="baseline stored a per-row value as a scalar",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     assert exc_info.value.translated_message == "errors.refused.refused_modelo_stored_row_field_input"
@@ -372,6 +376,7 @@ def test_amend_does_not_demand_row_field_casillas_as_scalars(
             reason="one more perceptor",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
 
     assert amended is not None

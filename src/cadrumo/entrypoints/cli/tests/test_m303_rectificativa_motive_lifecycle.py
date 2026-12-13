@@ -665,6 +665,7 @@ def test_public_amend_service_refuses_missing_motive_before_identity_with_real_p
                     filing_repository=filing_repo,
                     justificante_repository=justificante_repo,
                 ),
+                operation=operation,
             )
 
 

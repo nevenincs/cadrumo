@@ -330,6 +330,7 @@ def test_amending_a_figure_that_reaches_an_unrecorded_modality_refuses_and_names
             reason="the modality was not stated",
             actor="operator-A",
             clock=T2,
+            operation=operation,
         )
 
     assert raised.value.translated_message == "errors.calc.formula_recalculation_binding_unrecorded"
@@ -371,6 +372,7 @@ def test_import_then_amend_unlocks_amendment_path(repos: Repos, *, operation: Pi
             reason="under-reported revenue discovered in subsequent audit",
             actor="operator-A",
             clock=T2,
+            operation=operation,
         )
 
     assert amended.amends_filing_record_id == imported.filing_record_id
