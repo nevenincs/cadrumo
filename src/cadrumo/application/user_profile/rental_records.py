@@ -198,9 +198,9 @@ def refuse_incoherent_rental_row[RecordT](
 
 def _tenant_capacity(authority: PinnedAuthorityOperation) -> int:
     """Count the tenant identification slots the newest annual-return layout gives one property."""
-    directory = authority.modelo_directory(Modelo("100"))
-    newest = max(directory.revisions, key=lambda revision: revision.valid_from)
-    revision = authority.revision(directory.modelo_id, newest.id)
+    revision = authority.revision_for_context(
+        Modelo("100"), filing_year=authority.supported_filing_years().horizon, period="0A"
+    )
     return sum(1 for casilla in revision.casillas if casilla.semantic_role == _TENANT_SLOT_ROLE)
 
 

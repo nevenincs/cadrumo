@@ -174,8 +174,8 @@ def ledger_source_answer(
         RegistryValidationError: The source modelo's revision for the year does
             not declare the source's record-count binding.
     """
-    support = operation.modelo_directory(source.modelo).supported_filing_years
-    if support is not None and not support.admits_filing_year(filing_year):
+    support = operation.supported_filing_years()
+    if not support.admits_filing_year(filing_year):
         return None
     revision = operation.revision_for_context(source.modelo, filing_year=filing_year, period=source.period)
     if all(binding.id != source.record_count_binding for binding in revision.bindings):

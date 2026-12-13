@@ -53,7 +53,7 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
     """
     calendar_range = OverviewCalendarRange(from_date=today, to_date=today + _PREPARED_HORIZON)
     modelo_ids = operation.modelo_ids()
-    support = operation.modelo_directory(modelo_ids[0]).supported_filing_years if modelo_ids else None
+    support = operation.supported_filing_years() if modelo_ids else None
     if modelo_ids:
         published_applicability_fragment(operation, modelo_ids[0])
     build_profile_grounding_index(operation)
@@ -94,8 +94,8 @@ def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) ->
             source = fact.ledger_source or fact.records_source
             if source is None:
                 continue
-            support = operation.modelo_directory(source.modelo).supported_filing_years
-            if support is not None and not support.admits_filing_year(year):
+            support = operation.supported_filing_years()
+            if not support.admits_filing_year(year):
                 continue
             records = fact.records_source
             if records is None:

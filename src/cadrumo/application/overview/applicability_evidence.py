@@ -387,8 +387,8 @@ def _stated_records_derivation(
     period is not the calendar year is judged at that date too, because no
     fiscal-year-end field exists to read.
     """
-    support = operation.modelo_directory(source.modelo).supported_filing_years
-    if support is not None and not support.admits_filing_year(filing_year):
+    support = operation.supported_filing_years()
+    if not support.admits_filing_year(filing_year):
         return None
     # One store kind exists today; a new kind adds its own branch on ``source.kind`` here.
     stated = stated_records_derivation(
