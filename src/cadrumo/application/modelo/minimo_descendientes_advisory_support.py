@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Final, NamedTuple
 
 from ...core.casilla_id import CasillaId
 from ...core.casilla_value_absence import AbsentCasillaReading
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -175,12 +174,9 @@ def _registry_named_descendant_limit(scope: RegistryScope) -> int:
 def _family_fact_context(
     filing_year: int,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> FamilyFactResolutionContext:
     """Compose the advisory's explicit family fact coordinates."""
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _family_fact_context(filing_year, operation=indexed_operation)
     coordinate = date(filing_year, 12, 31)
     return FamilyFactResolutionContext(
         authority=operation,
