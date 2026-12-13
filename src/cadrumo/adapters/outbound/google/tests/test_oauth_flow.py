@@ -52,6 +52,7 @@ from .token_endpoint_server import token_endpoint
 
 if TYPE_CHECKING:
     from google_auth_oauthlib.flow import OAuthCredentials
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_outbound_adapter]
@@ -188,13 +189,14 @@ def test_local_server_error_classifier_wraps_unclassified_failures() -> None:
 
 def test_profile_record_guard_refuses_a_missing_profile_bucket_pointer(tmp_path: Path) -> None:
     with (
+        bundled_indexed_authority().operation() as operation,
         override_settings(
             cadrumo_active_profile="missing-profile",
             cadrumo_storage_root=tmp_path,
         ),
         pytest.raises(GoogleAuthProfileUnboundError) as raised,
     ):
-        require_resolvable_profile_record("missing-profile")
+        require_resolvable_profile_record("missing-profile", operation=operation)
 
     assert raised.value.context == {
         "profile": "missing-profile",
@@ -310,13 +312,14 @@ def test_login_flow_refuses_unavailable_profile_record_session_before_oauth_netw
         profile_id = profile.bucket_id
 
     with (
+        bundled_indexed_authority().operation() as operation,
         override_settings(
             cadrumo_storage_root=storage_root,
             cadrumo_active_profile=profile_id,
         ),
         pytest.raises(GoogleAuthProfileUnboundError) as raised,
     ):
-        run_login_flow(valid_oauth_client(), profile_id)
+        run_login_flow(valid_oauth_client(), profile_id, operation=operation)
 
     assert raised.value.context == {
         "profile": "1f54e86d-e8dd-4327-8651-cc6d9a44843c",
@@ -334,7 +337,8 @@ def test_login_flow_propagates_zero_row_profile_capsule_corruption_before_oauth_
         pytest.raises(ProfileRecordIntegrityError) as raised,
     ):
         reset_secure_object_store(profile.repository)
-        run_login_flow(valid_oauth_client(), profile.bucket_id)
+        with bundled_indexed_authority().operation() as operation:
+            run_login_flow(valid_oauth_client(), profile.bucket_id, operation=operation)
 
     assert str(raised.value) == "profile capsule must contain exactly one current record row; it holds 0"
     assert not isinstance(raised.value, GoogleAuthProfileUnboundError)
