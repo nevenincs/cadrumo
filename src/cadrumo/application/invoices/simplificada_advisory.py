@@ -71,7 +71,7 @@ class SimplificadaTaxIdAdvisory(StrEnum):
 
 def resolve_simplificada_tax_id_legal_refs(
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Return the legal references carried by the simplified-invoice fact.
 
@@ -90,10 +90,6 @@ def resolve_simplificada_tax_id_legal_refs(
     from ...domain.calculations.registry.errors import RegistryValidationError
     from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
     from ...domain.calculations.registry.schema_base import DateAxis
-
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return resolve_simplificada_tax_id_legal_refs(operation=indexed_operation)
 
     resolved = operation.resolve_governed_fact(
         MappingFactQuery(

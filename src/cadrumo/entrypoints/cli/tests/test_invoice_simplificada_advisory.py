@@ -22,6 +22,7 @@ import pytest
 
 from ....application.invoices.simplificada_advisory import SimplificadaTaxIdAdvisory
 from ....core.json_contract import NoticeSeverity
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.schema import InvoiceKind
@@ -70,7 +71,8 @@ def test_an_invoice_carrying_a_tax_id_is_never_advised() -> None:
     about, and answering that must not require resolving a profile -- otherwise
     every ordinary invoice pays for a storage read to be told nothing.
     """
-    assert simplificada_tax_id_notices(_invoice(counterparty_tax_id="12345678Z")) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert simplificada_tax_id_notices(_invoice(counterparty_tax_id="12345678Z"), operation=operation) == []
 
 
 def test_the_advisory_is_silent_when_no_profile_can_be_resolved() -> None:
@@ -82,7 +84,8 @@ def test_the_advisory_is_silent_when_no_profile_can_be_resolved() -> None:
     one. Running outside a profile context is the real shape of that: the
     builder returns nothing rather than guessing.
     """
-    assert simplificada_tax_id_notices(_invoice()) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert simplificada_tax_id_notices(_invoice(), operation=operation) == []
 
 
 def test_the_builder_consults_the_resolver_rather_than_reimplementing_it() -> None:

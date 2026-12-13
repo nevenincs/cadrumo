@@ -54,6 +54,7 @@ from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.enums import (
     InvoiceClass,
     InvoiceOperationDateRole,
@@ -104,6 +105,7 @@ from .operation_invoice_catalogue import (
 from .operation_invoice_intake import submit_invoice_import, submit_invoice_import_stream, submit_invoice_wizard
 from .page_options import page_more_line, read_cli_page
 from .period_parsing import optional_canonical_period
+from .state_projection_support import authority_operation
 
 
 def snapshot_invoice_payload(snapshot: CatalogueInvoiceSnapshot) -> CatalogueInvoiceRecordPayload:
@@ -223,7 +225,10 @@ def _euro_value_pending_notices(
 
 
 def simplificada_tax_id_notices(
-    invoice: Invoice | CatalogueInvoiceRecordPayload, *, required: bool | None = None
+    invoice: Invoice | CatalogueInvoiceRecordPayload,
+    *,
+    required: bool | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> list[Notice]:
     """Surface RD 1619/2012 art. 6.1.d case 3.º as an advisory, never a refusal.
 
@@ -250,7 +255,7 @@ def simplificada_tax_id_notices(
         required = resolve_simplificada_tax_id_advisory(invoice=invoice) is SimplificadaTaxIdAdvisory.REQUIRED
     if not required:
         return []
-    legal_refs = resolve_simplificada_tax_id_legal_refs()
+    legal_refs = resolve_simplificada_tax_id_legal_refs(operation=operation)
     return [
         Notice(
             severity=NoticeSeverity.WARNING,
@@ -448,7 +453,9 @@ def invoice_add(
             result=CatalogueInvoiceCreatePayload.model_validate(invoice.model_dump(mode="python")),
             lines=catalogue_invoice_lines(invoice),
             notices=[
-                *simplificada_tax_id_notices(invoice, required=added.simplificada_tax_id_advisory_required),
+                *simplificada_tax_id_notices(
+                    invoice, required=added.simplificada_tax_id_advisory_required, operation=authority_operation(ctx)
+                ),
                 *_euro_value_pending_notices(invoice, pending=added.euro_value_pending),
             ],
         )
