@@ -94,8 +94,8 @@ def _prepare_payer_fact_source_revisions(operation: PinnedAuthorityOperation) ->
             source = fact.ledger_source or fact.records_source
             if source is None:
                 continue
-            support = operation.modelo_directory(source.modelo).supported_filing_years
-            if support is not None and not support.admits_filing_year(year):
+            support = operation.supported_filing_years()
+            if not support.admits_filing_year(year):
                 continue
             records = fact.records_source
             if records is None:

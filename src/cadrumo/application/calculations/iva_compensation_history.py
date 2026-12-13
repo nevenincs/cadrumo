@@ -111,8 +111,8 @@ def require_decision_boundary_sources_current(
 
 
 def _m303_support_admits(filing_year: int, *, operation: PinnedAuthorityOperation) -> bool:
-    support = operation.modelo_directory(Modelo("303").value).supported_filing_years
-    return support is None or support.admits_filing_year(filing_year)
+    support = operation.supported_filing_years()
+    return support.admits_filing_year(filing_year)
 
 
 def is_stated_boundary_period(period: Period, *, operation: PinnedAuthorityOperation) -> bool:

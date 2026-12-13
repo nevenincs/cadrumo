@@ -76,8 +76,8 @@ def revision_carry_outcome(
     """
     try:
         directory = operation.modelo_directory(snapshot_ref.modelo)
-        support = directory.supported_filing_years
-        if support is not None and support.admits_filing_year(snapshot_ref.modelo_year):
+        support = operation.supported_filing_years()
+        if support.admits_filing_year(snapshot_ref.modelo_year):
             # Inside the supported span the stamp is what the work unit holds, so the
             # law revision is the one the same selection gives it, including the
             # nearest authored edition for a year no edition authors.
