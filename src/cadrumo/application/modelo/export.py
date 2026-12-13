@@ -939,6 +939,7 @@ def _prepare_modelo_export(
         work_unit_repository=export_ports.work_unit,
         filing_repository=export_ports.filing,
         justificante_repository=export_ports.justificante,
+        operation=operation,
     )
     require_exportable_revision_state(revision, work_unit=work_unit)
     # A grant seals the revision, but a profile edit is not held at the write, so

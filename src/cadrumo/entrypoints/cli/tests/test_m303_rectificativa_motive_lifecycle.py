@@ -794,6 +794,7 @@ def test_export_refuses_command_substitution_and_derives_persisted_receipt(
                 work_unit_repository=work_repo,
                 filing_repository=filing_repo,
                 justificante_repository=justificante_repo,
+                operation=operation,
             )
             == exact
         )
@@ -806,6 +807,7 @@ def test_export_refuses_command_substitution_and_derives_persisted_receipt(
                 work_unit_repository=work_repo,
                 filing_repository=filing_repo,
                 justificante_repository=justificante_repo,
+                operation=operation,
             )
             == exact
         )
@@ -830,6 +832,7 @@ def test_export_refuses_command_substitution_and_derives_persisted_receipt(
                     work_unit_repository=work_repo,
                     filing_repository=filing_repo,
                     justificante_repository=justificante_repo,
+                    operation=operation,
                 )
 
 
@@ -859,6 +862,7 @@ def test_export_amendment_gate_refuses_missing_injected_justificante_authority(
                 work_unit_repository=work_repo,
                 filing_repository=filing_repo,
                 justificante_repository=None,
+                operation=operation,
             )
 
         assert raised.value.context is not None
