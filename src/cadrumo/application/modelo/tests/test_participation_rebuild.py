@@ -17,7 +17,7 @@ from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.classification.policies import SensitivityClass
 from ....core.period import Period
 from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite, SecureObjectWriteUnit
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_repository import upsert_calculation_revision
 from ....domain.modelos.calculation_revision import (
@@ -465,7 +465,8 @@ def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
     )
     fr_repo.save(upsert_filing_record(fr_repo.load(), filing_record))
 
-    stats = rebuild_participation_index(ports=ports)
+    with bundled_indexed_authority().operation() as operation:
+        stats = rebuild_participation_index(ports=ports, operation=operation)
 
     index_filed = participation_repo.load(_TX_FILED)
     index_verified = participation_repo.load(_TX_VERIFIED)
@@ -499,14 +500,16 @@ def test_rebuild_includes_finalized_excludes_borrador_and_carries_filing_record(
 
 def test_rebuild_on_empty_catalogue_writes_nothing() -> None:
     """An empty revision catalogue rebuilds to zero participations."""
-    stats = rebuild_participation_index(
-        ports=ParticipationIndexRebuildPorts(
-            calculation_repository=_CalculationRepository(),
-            work_unit_repository=_WorkUnitRepository(),
-            filing_repository=_FilingRepository(),
-            participation_index_repository=_ParticipationIndexRepository(),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        stats = rebuild_participation_index(
+            ports=ParticipationIndexRebuildPorts(
+                calculation_repository=_CalculationRepository(),
+                work_unit_repository=_WorkUnitRepository(),
+                filing_repository=_FilingRepository(),
+                participation_index_repository=_ParticipationIndexRepository(),
+            ),
+            operation=operation,
+        )
 
     assert stats.revision_count == 0
     assert stats.transaction_count == 0
@@ -553,7 +556,8 @@ def test_rebuild_prunes_participation_absent_from_the_regenerated_catalogue() ->
     )
     assert participation_repo.exists(_TX_BORRADOR)
 
-    stats = rebuild_participation_index(ports=ports)
+    with bundled_indexed_authority().operation() as operation:
+        stats = rebuild_participation_index(ports=ports, operation=operation)
 
     pruned_exists = participation_repo.exists(_TX_BORRADOR)
     pruned_index = participation_repo.load(_TX_BORRADOR)
@@ -587,7 +591,8 @@ def test_rebuild_prunes_only_transactions_the_catalogue_dropped() -> None:
     # A stale object for a transaction no revision references any more.
     participation_repo.save(TransactionRevisionParticipationIndex(transaction_id=_TX_BORRADOR))
 
-    stats = rebuild_participation_index(ports=ports)
+    with bundled_indexed_authority().operation() as operation:
+        stats = rebuild_participation_index(ports=ports, operation=operation)
 
     kept_index = participation_repo.load(_TX_VERIFIED)
     dropped_exists = participation_repo.exists(_TX_BORRADOR)

@@ -110,7 +110,7 @@ def test_a_catalogue_saved_before_a_registry_field_existed_loads_with_its_saved_
         _seed_parent_work_unit(profile)
         _store_saved_payload(profile, payload)
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        loaded = reader.load_revisioned()[0] if revisioned else reader.load()
+        loaded = reader.load_revisioned(operation=authority_operation)[0] if revisioned else reader.load()
 
     assert set(loaded.revisions) == set(saved)
     for revision_id, revision in loaded.revisions.items():

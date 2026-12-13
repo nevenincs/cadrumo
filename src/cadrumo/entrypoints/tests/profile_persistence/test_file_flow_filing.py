@@ -172,7 +172,7 @@ def test_file_creates_filing_record_and_advances_pointers(
 
     def counted_load_revisioned(
         *,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[CalculationRevisionCatalogue, str]:
         reads.append("load_revisioned")
         if reject_final_read:

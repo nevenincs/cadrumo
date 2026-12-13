@@ -29,6 +29,7 @@ from pathlib import Path
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from .....domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...storage.errors import SecureObjectRevisionConflictError
@@ -56,7 +57,8 @@ def test_a_revisioned_read_reports_the_revision_it_was_read_at(tmp_path: Path) -
     unrevisioned, so no caller could have carried a guard even deliberately.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
-        catalogue, revision_id = _repository().load_revisioned()
+        with bundled_indexed_authority().operation() as operation:
+            catalogue, revision_id = _repository().load_revisioned(operation=operation)
 
         assert isinstance(catalogue, CalculationRevisionCatalogue)
         assert revision_id
@@ -72,7 +74,8 @@ def test_a_co_commit_carrying_a_stale_revision_is_refused(tmp_path: Path) -> Non
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
         repository = _repository()
-        _, stale_revision_id = repository.load_revisioned()
+        with bundled_indexed_authority().operation() as operation:
+            _, stale_revision_id = repository.load_revisioned(operation=operation)
 
         # A real intervening write by another holder of the same row.
         _repository().save(CalculationRevisionCatalogue())
@@ -93,7 +96,8 @@ def test_a_co_commit_carrying_the_current_revision_lands(tmp_path: Path) -> None
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
         repository = _repository()
-        _, revision_id = repository.load_revisioned()
+        with bundled_indexed_authority().operation() as operation:
+            _, revision_id = repository.load_revisioned(operation=operation)
 
         repository.save_with_secure_object_writes(
             CalculationRevisionCatalogue(),
