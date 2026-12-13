@@ -105,16 +105,17 @@ def _hold_preceding_return(year: int) -> None:
 
 def _finding(work: SeededOperatorWork) -> ModeloVerificationFinding | None:
     ports = work.ports
-    return incn_periodo_anterior_disagreement_finding(
-        work_unit=work.work_unit,
-        workflow_profile=active_taxpayer_profile(work.work_unit),
-        operation=work.operation,
-        observation_repository=ports.observation_repository,
-        iva_compensation_history_repository=ports.iva_compensation_history_repository,
-        calculation_repository=ports.calculation_repository,
-        work_unit_repository=ports.work_unit_repository,
-        filing_repository=ports.filing_repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return incn_periodo_anterior_disagreement_finding(
+            work_unit=work.work_unit,
+            workflow_profile=active_taxpayer_profile(work.work_unit, operation=operation),
+            operation=work.operation,
+            observation_repository=ports.observation_repository,
+            iva_compensation_history_repository=ports.iva_compensation_history_repository,
+            calculation_repository=ports.calculation_repository,
+            work_unit_repository=ports.work_unit_repository,
+            filing_repository=ports.filing_repository,
+        )
 
 
 def test_some_supported_year_reads_the_preceding_turnover() -> None:

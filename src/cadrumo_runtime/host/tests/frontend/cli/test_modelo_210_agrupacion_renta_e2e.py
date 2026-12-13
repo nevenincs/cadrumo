@@ -230,7 +230,7 @@ def test_annual_grouped_rentas_persist_without_becoming_a_second_arithmetic_path
             plazo_resolution = calculated_m210_plazo_resolution(
                 work_unit=work_unit,
                 revision=revision,
-                workflow_profile=active_taxpayer_profile(work_unit),
+                workflow_profile=active_taxpayer_profile(work_unit, operation=operation),
                 operation=operation,
             )
 

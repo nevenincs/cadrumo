@@ -154,7 +154,11 @@ def _validate_m303_simplified_filing_evidence(
                 {"snapshot_matches_scope_decision": False},
             ),
         )
-    taxpayer = active_taxpayer_profile(work_unit) if profile is None else taxpayer_profile_for_work(profile)
+    taxpayer = (
+        active_taxpayer_profile(work_unit, operation=operation)
+        if profile is None
+        else taxpayer_profile_for_work(profile)
+    )
     if regimen.scope_decision != m303_regimen_simplificado_scope_for_profile(taxpayer):
         raise M303FilingEvidenceError(
             precondition_failure=m303_filing_evidence_failure(

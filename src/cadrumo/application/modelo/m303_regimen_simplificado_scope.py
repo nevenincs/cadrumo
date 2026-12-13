@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ...core.operator_action_enums import ActionEvidenceProvenance
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
@@ -38,15 +39,12 @@ def m303_profile_readiness_failure(
     )
 
 
-def active_taxpayer_profile(work_unit: WorkUnit) -> TaxpayerProfile:
+def active_taxpayer_profile(work_unit: WorkUnit, *, operation: PinnedAuthorityOperation) -> TaxpayerProfile:
     """Load the work unit's active, setup-complete taxpayer profile, or raise."""
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-    with bundled_indexed_authority().operation() as operation:
-        profile = load_modelo_work_profile(
-            bucket_id=work_unit.bucket_id,
-            profile_decode_context=operation.profile_decode_context(),
-        )
+    profile = load_modelo_work_profile(
+        bucket_id=work_unit.bucket_id,
+        profile_decode_context=operation.profile_decode_context(),
+    )
     return taxpayer_profile_for_work(profile)
 
 
@@ -111,7 +109,9 @@ def m303_regimen_simplificado_scope_for_composition(
     )
 
 
-def m303_regimen_simplificado_annual_summary_applies(work_unit: WorkUnit) -> bool:
+def m303_regimen_simplificado_annual_summary_applies(
+    work_unit: WorkUnit, *, operation: PinnedAuthorityOperation
+) -> bool:
     """Return whether regimen simplificado reaches this work unit's taxpayer.
 
     The single derivation the Modelo 390 annual-summary guard, resolver, and
@@ -122,7 +122,9 @@ def m303_regimen_simplificado_annual_summary_applies(work_unit: WorkUnit) -> boo
     applies regimen simplificado only to sujetos pasivos meeting its three
     stated requirements.
     """
-    return m303_regimen_simplificado_annual_summary_applies_to_profile(active_taxpayer_profile(work_unit))
+    return m303_regimen_simplificado_annual_summary_applies_to_profile(
+        active_taxpayer_profile(work_unit, operation=operation)
+    )
 
 
 def m303_regimen_simplificado_annual_summary_applies_to_profile(profile: TaxpayerProfile) -> bool:

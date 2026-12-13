@@ -473,7 +473,7 @@ def _calculate_and_file_m303_quarter(secure_objects: SecureObjectRepository, *, 
             result_disposition=resolve_modelo_result_disposition(
                 work_unit=work_unit,
                 revision=revision,
-                workflow_profile=active_taxpayer_profile(work_unit),
+                workflow_profile=active_taxpayer_profile(work_unit, operation=operation),
                 period=work_unit.period,
                 operation=operation,
             ),

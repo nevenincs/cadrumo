@@ -202,13 +202,14 @@ def test_the_persisted_handoff_check_never_asks_a_filer_with_no_iva_composition_
         .work_units[result.revision.work_unit_id]
     )
     # The real judgement refuses this filer, so a check that asked it would refuse the Modelo 100.
-    with pytest.raises(ModeloProfileReadinessError):
-        m303_regimen_simplificado_annual_summary_applies(work_unit)
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ModeloProfileReadinessError):
+        m303_regimen_simplificado_annual_summary_applies(work_unit, operation=operation)
     asked: list[bool] = []
 
     def applies() -> bool:
         asked.append(True)
-        return m303_regimen_simplificado_annual_summary_applies(work_unit)
+        with bundled_indexed_authority().operation() as operation:
+            return m303_regimen_simplificado_annual_summary_applies(work_unit, operation=operation)
 
     with bundled_indexed_authority().operation() as operation:
         validate_m303_regimen_simplificado_annual_summary_target_revision(
