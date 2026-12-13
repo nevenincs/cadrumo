@@ -87,7 +87,8 @@ def _confidently_excluded(profile: TaxpayerProfile) -> set[str]:
     """Return the modelos the profile positively answers "no" for."""
     from cadrumo.application.overview.coverage import build_obligation_coverage
 
-    return set(build_obligation_coverage(profile, (), today=_TODAY).confidently_excluded)
+    with bundled_indexed_authority().operation() as operation:
+        return set(build_obligation_coverage(profile, (), today=_TODAY, operation=operation).confidently_excluded)
 
 
 def _autonomo(
@@ -121,7 +122,8 @@ def _autonomo(
 
 
 def test_the_year_span_runs_from_the_declared_activity_start_to_today() -> None:
-    grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY, operation=operation)
     assert grid.ejercicios == (2026, 2025, 2024)
     assert grid.activity_start_declared is True
 
@@ -129,24 +131,27 @@ def test_the_year_span_runs_from_the_declared_activity_start_to_today() -> None:
 def test_a_declared_activity_end_caps_the_span() -> None:
     # A taxpayer who ceased activity in 2025 is not expected to have filed for
     # 2026, and flagging 2026 as expected-but-not-found would be a false anomaly.
-    grid = expected_filed_declaration_grid(
-        _autonomo(activity_end_date=date(2025, 6, 30)),
-        today=_TODAY,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(
+            _autonomo(activity_end_date=date(2025, 6, 30)), today=_TODAY, operation=operation
+        )
     assert grid.ejercicios == (2025, 2024)
     assert grid.activity_end_declared is True
 
 
 def test_an_activity_end_after_today_does_not_extend_the_span_into_the_future() -> None:
-    grid = expected_filed_declaration_grid(
-        _autonomo(activity_end_date=date(2030, 1, 1)),
-        today=_TODAY,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(
+            _autonomo(activity_end_date=date(2030, 1, 1)), today=_TODAY, operation=operation
+        )
     assert grid.ejercicios == (2026, 2025, 2024)
 
 
 def test_an_activity_starting_this_year_yields_exactly_this_year() -> None:
-    grid = expected_filed_declaration_grid(_autonomo(activity_start_date=date(2026, 1, 15)), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(
+            _autonomo(activity_start_date=date(2026, 1, 15)), today=_TODAY, operation=operation
+        )
     assert grid.ejercicios == (2026,)
 
 
@@ -155,7 +160,8 @@ def test_no_declared_activity_start_says_cannot_say_rather_than_nothing_expected
     # "the profile never declared when activity began", which a consumer must
     # surface; reading it as "nothing expected" would silently leave only the
     # signal whose informativeness is unconfirmed.
-    grid = expected_filed_declaration_grid(_autonomo(activity_start_date=None), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(_autonomo(activity_start_date=None), today=_TODAY, operation=operation)
     assert grid.ejercicios == ()
     assert grid.pairs == ()
     assert grid.activity_start_declared is False
@@ -165,7 +171,8 @@ def test_no_declared_activity_start_says_cannot_say_rather_than_nothing_expected
 
 
 def test_the_modelo_axis_comes_from_the_profiles_own_applicability() -> None:
-    grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY, operation=operation)
     assert grid.modelos
     # An autónomo under estimación directa with IVA general is expected to touch
     # the IRPF annual return and the IVA autoliquidación.
@@ -177,7 +184,8 @@ def test_a_modelo_the_profile_positively_excludes_is_absent() -> None:
     # A natural person is not a sociedad, so the corporate-tax return must not be
     # nominated: the profile answers "no" for it, and an expectation the profile
     # never made would produce a false expected-but-not-found finding.
-    grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY, operation=operation)
     assert "200" not in grid.modelos
 
 
@@ -193,7 +201,7 @@ def test_every_nominated_modelo_is_one_the_registry_actually_models() -> None:
         # against it would pass vacuously and keep passing if the filter were deleted.
         from cadrumo.application.modelo.registry_discovery import registry_modelo_codes
 
-        grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY)
+        grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY, operation=_authority_operation_for_test)
         registry_codes = set(registry_modelo_codes(operation=_authority_operation_for_test))
         assert registry_codes
         assert set(grid.modelos) <= registry_codes
@@ -202,7 +210,8 @@ def test_every_nominated_modelo_is_one_the_registry_actually_models() -> None:
 def test_an_out_of_scope_modelo_is_absent() -> None:
     from cadrumo.domain.calculations.registry.modelo_obligation_scope import OUT_OF_SCOPE_OBLIGATIONS
 
-    grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        grid = expected_filed_declaration_grid(_autonomo(), today=_TODAY, operation=operation)
     out_of_scope = {str(code) for code in OUT_OF_SCOPE_OBLIGATIONS}
     assert out_of_scope
     assert not set(grid.modelos) & out_of_scope
@@ -215,17 +224,20 @@ def test_the_modelo_axis_differs_between_two_different_profiles() -> None:
     from cadrumo.domain.contribuyente.entity_type import EntityType
     from cadrumo.domain.deadlines.models import IVARegime
 
-    natural = expected_filed_declaration_grid(_autonomo(), today=_TODAY)
-    company = expected_filed_declaration_grid(
-        TaxpayerProfile(
-            tax_id="B00015016",
-            entity_type=EntityType.from_registry("legal_entity"),
-            irpf_income_categories=frozenset(),
-            iva_regime=IVARegime("GENERAL"),
-            activity_start_date=date(2024, 3, 1),
-        ),
-        today=_TODAY,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        natural = expected_filed_declaration_grid(_autonomo(), today=_TODAY, operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        company = expected_filed_declaration_grid(
+            TaxpayerProfile(
+                tax_id="B00015016",
+                entity_type=EntityType.from_registry("legal_entity"),
+                irpf_income_categories=frozenset(),
+                iva_regime=IVARegime("GENERAL"),
+                activity_start_date=date(2024, 3, 1),
+            ),
+            today=_TODAY,
+            operation=operation,
+        )
     assert set(natural.modelos) != set(company.modelos)
 
 
@@ -446,11 +458,10 @@ def test_an_offered_modelo_the_profile_excludes_reads_as_likely_universal() -> N
     excluded = _confidently_excluded(profile)
     assert excluded, "the profile excludes nothing, so this fixture cannot show an excluded modelo being offered"
 
-    reading = classify_register_scoping_signal(
-        profile,
-        _availability((next(iter(sorted(excluded))), (2025,))),
-        today=_TODAY,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        reading = classify_register_scoping_signal(
+            profile, _availability((next(iter(sorted(excluded))), (2025,))), today=_TODAY, operation=operation
+        )
     assert reading is RegisterScopingSignal.LIKELY_UNIVERSAL
 
 
@@ -486,7 +497,10 @@ def test_an_offered_set_avoiding_every_excluded_modelo_reads_as_likely_nif_scope
     offered = "303"
     assert offered not in excluded, "the fixture modelo is excluded, so this arm is testing the other branch"
 
-    reading = classify_register_scoping_signal(profile, _availability((offered, (2025,))), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        reading = classify_register_scoping_signal(
+            profile, _availability((offered, (2025,))), today=_TODAY, operation=operation
+        )
     assert reading is RegisterScopingSignal.LIKELY_NIF_SCOPED
 
 
@@ -497,7 +511,8 @@ def test_an_empty_offered_set_reads_as_inconclusive() -> None:
     available evidence says nothing either way, and collapsing that into
     "probably scoped" would manufacture confidence from an absent measurement.
     """
-    reading = classify_register_scoping_signal(_autonomo(), _availability(), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        reading = classify_register_scoping_signal(_autonomo(), _availability(), today=_TODAY, operation=operation)
     assert reading is RegisterScopingSignal.INCONCLUSIVE
 
 
@@ -532,12 +547,14 @@ def test_the_reading_does_not_change_the_walked_grid() -> None:
         ejercicios=(2025,),
         activity_start_declared=True,
     )
-    assert classify_register_scoping_signal(profile, universal_looking, today=_TODAY) is (
-        RegisterScopingSignal.LIKELY_UNIVERSAL
-    )
-    assert classify_register_scoping_signal(profile, scoped_looking, today=_TODAY) is (
-        RegisterScopingSignal.LIKELY_NIF_SCOPED
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert classify_register_scoping_signal(profile, universal_looking, today=_TODAY, operation=operation) is (
+            RegisterScopingSignal.LIKELY_UNIVERSAL
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert classify_register_scoping_signal(profile, scoped_looking, today=_TODAY, operation=operation) is (
+            RegisterScopingSignal.LIKELY_NIF_SCOPED
+        )
     # Both offered sets are unioned in identically regardless of the reading.
     for availability in (universal_looking, scoped_looking):
         report = filed_history_discovery_report(expected=expected, availability=availability)

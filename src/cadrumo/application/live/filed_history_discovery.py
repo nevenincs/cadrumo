@@ -293,7 +293,7 @@ def expected_filed_declaration_grid(
     profile: TaxpayerProfile,
     *,
     today: date,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ExpectedFiledDeclarationGrid:
     """Derive the taxpayer-specific candidate grid from the profile's declared facts.
 
@@ -431,7 +431,7 @@ def classify_register_scoping_signal(
     availability: FiledDeclarationAvailabilityReportProtocol,
     *,
     today: date,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> RegisterScopingSignal:
     """Say what the offered modelo set SUGGESTS about its own scoping, for free.
 

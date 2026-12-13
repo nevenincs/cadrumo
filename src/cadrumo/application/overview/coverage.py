@@ -178,7 +178,7 @@ def build_obligation_coverage(
     surfaced_modelos: Iterable[str],
     *,
     today: date,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     undetermined_modelos: Iterable[str] = (),
 ) -> ObligationCoverageReport:
     """Reconcile surfaced obligations against the full registry modelo set.
@@ -211,13 +211,6 @@ def build_obligation_coverage(
     Returns:
         The :class:`ObligationCoverageReport` partition.
     """
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-    if operation is None:
-        with bundled_indexed_authority().operation() as leased:
-            return _build_obligation_coverage(
-                profile, surfaced_modelos, today=today, operation=leased, undetermined_modelos=undetermined_modelos
-            )
     return _build_obligation_coverage(
         profile, surfaced_modelos, today=today, operation=operation, undetermined_modelos=undetermined_modelos
     )

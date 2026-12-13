@@ -149,6 +149,7 @@ def test_the_held_operation_decides_exactly_as_a_fresh_lease_does(operation: Pin
         {entry.modelo for entry in calendar.entries} | set(calendar.coverage.surfaced),
         today=_TODAY,
         undetermined_modelos=undetermined,
+        operation=operation,
     )
 
 

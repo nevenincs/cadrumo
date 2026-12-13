@@ -186,7 +186,7 @@ def test_a_real_built_report_satisfies_the_partition_invariant(*, operation: Pin
     proves the enforcement is not merely unreachable, running the real
     registry-backed build rather than a hand-built fixture.
     """
-    report = build_obligation_coverage(_paying_autonomo(), {"100", "303"}, today=_TODAY)
+    report = build_obligation_coverage(_paying_autonomo(), {"100", "303"}, today=_TODAY, operation=operation)
     _assert_total_partition(report, operation=operation)
 
 
@@ -197,13 +197,14 @@ def test_coverage_partitions_full_registry_set(
     """No registry modelo is silently absent from the coverage report."""
     profile = profile_factory()
     surfaced = {"100", "130", "303"}  # an illustrative surfaced subset
-    report = build_obligation_coverage(profile, surfaced, today=_TODAY)
+    report = build_obligation_coverage(profile, surfaced, today=_TODAY, operation=operation)
     _assert_total_partition(report, operation=operation)
 
 
 def test_out_of_scope_bucket_matches_central_declaration() -> None:
     """The out-of-scope bucket is exactly the central declaration."""
-    report = build_obligation_coverage(_paying_autonomo(), set(), today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        report = build_obligation_coverage(_paying_autonomo(), set(), today=_TODAY, operation=operation)
     assert set(report.out_of_scope) == {str(code) for code in OUT_OF_SCOPE_OBLIGATIONS}
 
 
@@ -243,7 +244,8 @@ def test_applicable_but_unsurfaced_modelo_is_advised_not_silently_absent() -> No
     M190 remains a useful seeded example for this diagnostic, even though the
     real calendar now surfaces it.
     """
-    report = build_obligation_coverage(_paying_autonomo(), {"111", "100", "303"}, today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        report = build_obligation_coverage(_paying_autonomo(), {"111", "100", "303"}, today=_TODAY, operation=operation)
     advised = {item.modelo: item.reason for item in report.advised}
     assert "190" in advised
     assert advised["190"] is CoverageAdviceReason.APPLICABLE_WINDOW_MISSING
@@ -259,7 +261,7 @@ def test_every_declared_unmodeled_obligation_surfaces_as_advised(*, operation: P
     `test_a_recognized_unmodeled_obligation_is_advised_not_invisible`, which
     exercises the same disposition over a non-empty declaration.
     """
-    report = build_obligation_coverage(_paying_autonomo(), {"100", "303"}, today=_TODAY)
+    report = build_obligation_coverage(_paying_autonomo(), {"100", "303"}, today=_TODAY, operation=operation)
     _assert_total_partition(report, operation=operation)
 
     registry_unmodeled_advised = {
@@ -287,7 +289,7 @@ def test_a_recognized_unmodeled_obligation_is_advised_not_invisible(*, operation
     unmodelled_code = str(Modelo("037"))
     surfaced_input = {"100", "303"}
 
-    baseline = build_obligation_coverage(_paying_autonomo(), surfaced_input, today=_TODAY)
+    baseline = build_obligation_coverage(_paying_autonomo(), surfaced_input, today=_TODAY, operation=operation)
     assert unmodelled_code not in _dispositions(baseline)
 
     declared = {Modelo("037"): "censo simplificada suprimida; reconocida sin definicion en el registro"}
@@ -295,7 +297,7 @@ def test_a_recognized_unmodeled_obligation_is_advised_not_invisible(*, operation
         "the builder no longer reads the module-level declaration this test rebinds"
     )
     with scoped_attribute(coverage, "UNMODELED_OBLIGATIONS", declared):
-        report = build_obligation_coverage(_paying_autonomo(), surfaced_input, today=_TODAY)
+        report = build_obligation_coverage(_paying_autonomo(), surfaced_input, today=_TODAY, operation=operation)
         _assert_total_partition(report, unmodeled=declared, operation=operation)
 
         advised = {item.modelo: item.reason for item in report.advised}
