@@ -63,7 +63,7 @@ from ....application.modelo.work_lifecycle import create_work_unit
 from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.calculations.registry.errors import RegistrySnapshotError
 from ....domain.calculations.registry.schema import ModeloRevision
@@ -231,13 +231,17 @@ def test_minoracion_advisory_refuses_a_divergent_persisted_coordinate(
     repository.save(stored.model_copy(update={"stamped_revision_id": "persisted-stale-revision"}))
     target_period = "2T"
 
-    with pytest.raises(RegistrySnapshotError, match="cannot be re-confirmed"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(RegistrySnapshotError, match="cannot be re-confirmed"),
+    ):
         collect_prior_payment_minoracion_not_captured_diagnostics(
             _m130_revision(target_period),
             modelo="130",
             period_token=target_period,
             filing_year=_YEAR,
             observation_repository=repository,
+            operation=operation,
         )
 
 
@@ -412,17 +416,19 @@ def test_three_t_degraded_carry_advisory_names_all_same_ejercicio_prior_quarters
     observation_repository = CalculationObservationRepository(objects=objects)
     _seed_prior_1t_m130_filing(observation_repository, minoracion=Decimal("0"))
 
-    diagnostics = collect_prior_payment_not_deducted_diagnostics(
-        _m130_revision(_THIRD_TRIMESTRE),
-        {
-            _M130_INGRESOS_CASILLA: Decimal("3000"),
-            _PRIOR_PAYMENT_CASILLA: Decimal("0"),
-        },
-        modelo="130",
-        period_token=_THIRD_TRIMESTRE,
-        filing_year=_YEAR,
-        observation_repository=observation_repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        diagnostics = collect_prior_payment_not_deducted_diagnostics(
+            _m130_revision(_THIRD_TRIMESTRE),
+            {
+                _M130_INGRESOS_CASILLA: Decimal("3000"),
+                _PRIOR_PAYMENT_CASILLA: Decimal("0"),
+            },
+            modelo="130",
+            period_token=_THIRD_TRIMESTRE,
+            filing_year=_YEAR,
+            observation_repository=observation_repository,
+            operation=operation,
+        )
 
     assert len(diagnostics) == 1
     advisory = diagnostics[0]

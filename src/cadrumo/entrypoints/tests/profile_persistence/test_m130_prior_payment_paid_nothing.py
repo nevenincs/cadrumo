@@ -27,6 +27,7 @@ from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_p
 from ....application.calculations.observations_repository import APP_FILING_SOURCE_KIND
 from ....application.modelo.prior_payment_advisory import collect_prior_payment_not_deducted_diagnostics
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from .observation_seeding_support import save_stamped_observation
@@ -80,14 +81,16 @@ def _present_first_quarter(repository: CalculationObservationRepository, year: i
 
 def _second_quarter_advisories(repository: CalculationObservationRepository, year: int) -> tuple[str, ...]:
     revision = published_authority_operation().snapshot("130", filing_year=year, period=_SECOND_QUARTER).revision
-    diagnostics = collect_prior_payment_not_deducted_diagnostics(
-        revision,
-        {_INGRESOS: Decimal("2000"), _PRIOR_PAYMENT: Decimal("0")},
-        modelo="130",
-        period_token=_SECOND_QUARTER,
-        filing_year=year,
-        observation_repository=repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        diagnostics = collect_prior_payment_not_deducted_diagnostics(
+            revision,
+            {_INGRESOS: Decimal("2000"), _PRIOR_PAYMENT: Decimal("0")},
+            modelo="130",
+            period_token=_SECOND_QUARTER,
+            filing_year=year,
+            observation_repository=repository,
+            operation=operation,
+        )
     return tuple(diagnostic.reason for diagnostic in diagnostics)
 
 
