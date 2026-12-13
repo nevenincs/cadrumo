@@ -123,7 +123,8 @@ def test_omitted_operation_is_opened_once_for_the_whole_build(
     monkeypatch.setattr(explain_module, "bundled_indexed_authority", counting)
     monkeypatch.setattr(authority_module, "bundled_indexed_authority", _refuse_second_authority)
 
-    result = build_overview_explain(profile(), modelo=_MODELO, year=_YEAR, today=_LATE_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(profile(), modelo=_MODELO, year=_YEAR, today=_LATE_TODAY, operation=operation)
 
     assert result.out_of_plazo_warning is not None
     assert len(opened) == 1
