@@ -190,20 +190,24 @@ def test_repository_backed_aggregation_loads_persisted_catalogues_and_emits_casi
     tx_repo.save(TransactionCatalogue.from_transactions((linked,)))
     invoice_repo.save(build_invoice_catalogue((invoice,)))
 
-    result = aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        ports=_renta_ports(
-            transaction_repository=TransactionCatalogueRepository(
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            ports=_renta_ports(
+                transaction_repository=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+                invoice_repository=InvoiceCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
-            invoice_repository=InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.casilla_values == {_M100_ASESORIA_CASILLA: invoice.base_total}
@@ -234,19 +238,21 @@ def test_repository_backed_aggregation_binds_default_invoice_repository_to_reque
         build_invoice_catalogue((invoice,)),
     )
 
-    result = aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        ports=_renta_ports(
-            transaction_repository=TransactionCatalogueRepository(
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            ports=_renta_ports(
+                transaction_repository=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.observations[0].invoice_id == invoice.invoice_id
@@ -375,20 +381,24 @@ def test_m100_expense_aggregation_uses_taxable_base_for_iva_bearing_business_exp
     tx_repo.save(TransactionCatalogue.from_transactions(transactions))
     InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
 
-    result = aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        ports=_renta_ports(
-            transaction_repository=TransactionCatalogueRepository(
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            ports=_renta_ports(
+                transaction_repository=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+                invoice_repository=InvoiceCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
-            invoice_repository=InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+            operation=operation,
+        )
 
     expected_taxable_base = office_base + software_base + marketing_base
     gross_cash = sum((transaction.raw.amount for transaction in transactions), Decimal("0"))
@@ -438,20 +448,24 @@ def test_m100_and_m130_expense_aggregations_reconcile_on_taxable_base_for_same_l
     tx_repo.save(TransactionCatalogue.from_transactions(transactions))
     InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects).save(InvoiceCatalogue())
 
-    m100_result = aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        ports=_renta_ports(
-            transaction_repository=TransactionCatalogueRepository(
+    with bundled_indexed_authority().operation() as operation:
+        m100_result = aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            ports=_renta_ports(
+                transaction_repository=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+                invoice_repository=InvoiceCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
-            invoice_repository=InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+            operation=operation,
+        )
     with bundled_indexed_authority().operation() as operation:
         m130_result = aggregate_renta_gasto_ledger_from_repositories(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
@@ -486,7 +500,10 @@ def test_repository_backed_aggregation_rejects_transaction_repository_bucket_mis
 ) -> None:
     repo = TransactionCatalogueRepository(bucket_id="other", objects=secure_objects)
 
-    with pytest.raises(AggregationValidationError, match="bucket"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match="bucket"),
+    ):
         aggregate_renta_ledger_expenses_from_repositories(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -500,6 +517,7 @@ def test_repository_backed_aggregation_rejects_transaction_repository_bucket_mis
             prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
+            operation=operation,
         )
 
 
@@ -509,7 +527,10 @@ def test_repository_backed_aggregation_rejects_invoice_repository_bucket_mismatc
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     invoice_repo = InvoiceCatalogueRepository(bucket_id="other", objects=secure_objects)
 
-    with pytest.raises(AggregationValidationError, match="invoice_bucket_mismatch"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match="invoice_bucket_mismatch"),
+    ):
         aggregate_renta_ledger_expenses_from_repositories(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -521,6 +542,7 @@ def test_repository_backed_aggregation_rejects_invoice_repository_bucket_mismatc
             prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
+            operation=operation,
         )
 
 
@@ -530,7 +552,10 @@ def test_repository_backed_aggregation_rejects_unbound_invoice_repository(
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     invoice_repo = InvoiceCatalogueRepository(objects=secure_objects)
 
-    with pytest.raises(AggregationValidationError, match="invoice_bucket_mismatch"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match="invoice_bucket_mismatch"),
+    ):
         aggregate_renta_ledger_expenses_from_repositories(
             bucket_id=SECURE_OBJECTS_BUCKET_ID,
             period=_ANNUAL_2025,
@@ -542,6 +567,7 @@ def test_repository_backed_aggregation_rejects_unbound_invoice_repository(
             prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
+            operation=operation,
         )
 
 
@@ -592,20 +618,24 @@ def test_repository_backed_aggregation_admits_a_transaction_whose_invoice_date_i
     tx_repo.save(TransactionCatalogue.from_transactions((linked,)))
     invoice_repo.save(build_invoice_catalogue((invoice,)))
 
-    result = aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        ports=_renta_ports(
-            transaction_repository=TransactionCatalogueRepository(
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            ports=_renta_ports(
+                transaction_repository=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+                invoice_repository=InvoiceCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
-            invoice_repository=InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+            operation=operation,
+        )
 
     assert len(result.observations) == 1
     assert result.observations[0].transaction_id == linked.transaction_id
@@ -629,20 +659,24 @@ def test_repository_backed_aggregation_reports_out_of_period_catalogue_transacti
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     tx_repo.save(TransactionCatalogue.from_transactions((in_year, out_of_year)))
 
-    result = aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        ports=_renta_ports(
-            transaction_repository=TransactionCatalogueRepository(
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            ports=_renta_ports(
+                transaction_repository=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+                invoice_repository=InvoiceCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
-            invoice_repository=InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+            operation=operation,
+        )
 
     assert {o.transaction_id for o in result.observations} == {in_year.transaction_id}
     assert len(result.issues) == 1
@@ -730,23 +764,25 @@ def test_repository_wrapper_residence_ccaa_is_byte_identical_while_override_empt
     )
 
     def _run(profile_record: UserProfileRecord | None) -> RentaLedgerExpenseAggregation:
-        return aggregate_renta_ledger_expenses_from_repositories(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID,
-            period=_ANNUAL_2025,
-            ports=_renta_ports(
-                transaction_repository=TransactionCatalogueRepository(
+        with bundled_indexed_authority().operation() as operation:
+            return aggregate_renta_ledger_expenses_from_repositories(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID,
+                period=_ANNUAL_2025,
+                ports=_renta_ports(
+                    transaction_repository=TransactionCatalogueRepository(
+                        bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                    ),
+                    invoice_repository=InvoiceCatalogueRepository(
+                        bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                    ),
+                ),
+                profile_year=2025,
+                profile_record=profile_record,
+                prorrata_register_repository=ProrrataRegisterRepository(
                     bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
                 ),
-                invoice_repository=InvoiceCatalogueRepository(
-                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-                ),
-            ),
-            profile_year=2025,
-            profile_record=profile_record,
-            prorrata_register_repository=ProrrataRegisterRepository(
-                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-            ),
-        )
+                operation=operation,
+            )
 
     with_madrid = _run(_profile_with_ccaa("madrid"))
     without_region = _run(_profile_with_ccaa(None))
@@ -784,24 +820,26 @@ def test_repository_wrapper_threads_profile_residence_into_region_override_selec
     }
 
     def _run(profile_record: UserProfileRecord | None) -> RentaLedgerExpenseAggregation:
-        return aggregate_renta_ledger_expenses_from_repositories(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID,
-            period=_ANNUAL_2025,
-            ports=_renta_ports(
-                transaction_repository=TransactionCatalogueRepository(
+        with bundled_indexed_authority().operation() as operation:
+            return aggregate_renta_ledger_expenses_from_repositories(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID,
+                period=_ANNUAL_2025,
+                ports=_renta_ports(
+                    transaction_repository=TransactionCatalogueRepository(
+                        bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                    ),
+                    invoice_repository=InvoiceCatalogueRepository(
+                        bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                    ),
+                ),
+                profile_year=2025,
+                profile_record=profile_record,
+                region_category_overrides=overrides,
+                prorrata_register_repository=ProrrataRegisterRepository(
                     bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
                 ),
-                invoice_repository=InvoiceCatalogueRepository(
-                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-                ),
-            ),
-            profile_year=2025,
-            profile_record=profile_record,
-            region_category_overrides=overrides,
-            prorrata_register_repository=ProrrataRegisterRepository(
-                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-            ),
-        )
+                operation=operation,
+            )
 
     matched = _run(_profile_with_ccaa("canarias"))
     assert matched.issues == ()

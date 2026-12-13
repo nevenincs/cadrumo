@@ -18,7 +18,7 @@ from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.i18n.translatable import Translatable as tr
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.profile import CategoryProfile
 from ....domain.categories.proportionality import (
     CategoryCitation,
@@ -118,13 +118,15 @@ def test_mixed_business_percentage_scales_transaction_only_expenses() -> None:
         purchase_invoice_evidence_id=None,
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((mixed,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((mixed,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.casilla_values == {_M100_GASTOS_FINANCIEROS_CASILLA: Decimal("50.0000")}
@@ -151,13 +153,15 @@ def test_archived_and_stashed_transactions_do_not_feed_renta_expense_aggregation
         lifecycle_state=TransactionLifecycleState.STASHED,
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((active, archived, stashed)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((active, archived, stashed)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert [observation.transaction_id for observation in result.observations] == [active.transaction_id]
@@ -174,13 +178,15 @@ def test_manual_transaction_tax_fields_feed_renta_observation_without_invoice_ca
         iva_amount=Decimal("21.00"),
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((manual,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((manual,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.observations[0].taxable_base == Decimal("100.00")
@@ -218,13 +224,15 @@ def test_a_purchase_in_an_amortizable_category_deducts_nothing_whatever_its_valu
         iva_amount=iva,
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((purchase,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((purchase,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert result.casilla_values == {}
@@ -246,13 +254,15 @@ def test_a_shared_use_line_or_vehicle_deducts_nothing_and_says_why(category_id: 
         business_pct=Decimal("0.50"),
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((shared,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((shared,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert result.casilla_values == {}
@@ -269,13 +279,15 @@ def test_an_exclusively_business_line_or_vehicle_deducts_in_full(category_id: st
         iva_amount=Decimal("21.00"),
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((business,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((business,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert [observation.deductible_amount for observation in result.observations] == [Decimal("100.00")]
@@ -298,13 +310,15 @@ def test_an_annual_cap_holds_across_the_rows_of_the_year() -> None:
         for month in (3, 9)
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions(premiums),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions(premiums),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.issues == ()
     by_date = sorted(result.observations, key=lambda observation: observation.filing_date)
@@ -316,13 +330,15 @@ def test_linked_invoice_issue_date_controls_period_filtering() -> None:
     invoice = _invoice(initial.transaction_id, issued_at=date(2024, 12, 31))
     linked = ledger_expense_transaction("row-outside", purchase_invoice_evidence_id=invoice.invoice_id)
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((linked,)),
-        build_invoice_catalogue((invoice,)),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((linked,)),
+            build_invoice_catalogue((invoice,)),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert result.issues[0].reason is RentaLedgerAggregationIssueReason.OUTSIDE_PERIOD
@@ -335,13 +351,15 @@ def test_multi_transaction_invoice_link_is_excluded_from_first_slice() -> None:
     invoice = _invoice(first.transaction_id, linked_transaction_ids=(first.transaction_id, second.transaction_id))
     linked = ledger_expense_transaction("row-partial-a", purchase_invoice_evidence_id=invoice.invoice_id)
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((linked,)),
-        build_invoice_catalogue((invoice,)),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((linked,)),
+            build_invoice_catalogue((invoice,)),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert (
@@ -355,13 +373,15 @@ def test_purchase_invoice_evidence_from_other_bucket_is_reported_as_issue() -> N
     invoice = _invoice(initial.transaction_id, bucket_id="other")
     linked = ledger_expense_transaction("row-cross-bucket", purchase_invoice_evidence_id=invoice.invoice_id)
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((linked,)),
-        build_invoice_catalogue((invoice,)),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((linked,)),
+            build_invoice_catalogue((invoice,)),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert result.issues[0].reason is RentaLedgerAggregationIssueReason.PURCHASE_INVOICE_EVIDENCE_BUCKET_MISMATCH
@@ -382,13 +402,15 @@ def test_linked_incoming_refund_becomes_negative_binding_value() -> None:
         direction=TransactionDirection.INCOMING,
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((refund,)),
-        build_invoice_catalogue((invoice,)),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((refund,)),
+            build_invoice_catalogue((invoice,)),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.observations[0].direction is RentaExpenseDirection.REFUND
@@ -431,13 +453,15 @@ def test_transaction_only_renta_expense_buckets_on_value_date_caja_basis() -> No
         purchase_invoice_evidence_id=None,
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((caja_in_year, caja_out_of_year)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((caja_in_year, caja_out_of_year)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     # Caja basis: only the row whose VALUE_DATE is in-year is aggregated, and the
     # observation's filing_date is that value_date (operation_date fallback).
@@ -459,13 +483,15 @@ def test_non_eur_transaction_is_reported_as_issue_before_fact_creation() -> None
         currency="USD",
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((usd_expense,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((usd_expense,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert result.issues[0].reason is RentaLedgerAggregationIssueReason.UNSUPPORTED_CURRENCY
@@ -481,13 +507,15 @@ def test_zero_business_amount_is_reported_as_invalid_fact_issue() -> None:
         purchase_invoice_evidence_id=None,
     )
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((zero_business,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((zero_business,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert result.issues[0].reason is RentaLedgerAggregationIssueReason.INVALID_LEDGER_FACT
@@ -539,17 +567,25 @@ def test_non_regional_category_profile_preserves_result_across_region() -> None:
     )
     catalogue = TransactionCatalogue.from_transactions((row,))
 
-    without_region = aggregate_renta_ledger_expenses(
-        catalogue, InvoiceCatalogue(), bucket_id=SECURE_OBJECTS_BUCKET_ID, period=_ANNUAL_2025, profile_year=2025
-    )
-    with_region = aggregate_renta_ledger_expenses(
-        catalogue,
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-        residence_ccaa=CCAA.MADRID,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        without_region = aggregate_renta_ledger_expenses(
+            catalogue,
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            operation=operation,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        with_region = aggregate_renta_ledger_expenses(
+            catalogue,
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            residence_ccaa=CCAA.MADRID,
+            operation=operation,
+        )
 
     assert with_region.observations == without_region.observations
     assert with_region.casilla_values == without_region.casilla_values
@@ -573,15 +609,17 @@ def test_region_override_selected_when_residence_matches() -> None:
         }
     }
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((row,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-        residence_ccaa=CCAA.CANARIAS,
-        region_category_overrides=overrides,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((row,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            residence_ccaa=CCAA.CANARIAS,
+            region_category_overrides=overrides,
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.observations[0].proportionality_kind == require_proportionality_kind("fixed_percentage")
@@ -601,15 +639,17 @@ def test_region_override_undeclared_residence_fails_closed() -> None:
         }
     }
 
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((row,)),
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_ANNUAL_2025,
-        profile_year=2025,
-        residence_ccaa=None,
-        region_category_overrides=overrides,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((row,)),
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_ANNUAL_2025,
+            profile_year=2025,
+            residence_ccaa=None,
+            region_category_overrides=overrides,
+            operation=operation,
+        )
 
     assert result.observations == ()
     assert result.issues[0].reason is RentaLedgerAggregationIssueReason.REGION_UNDECLARED_FOR_OVERRIDE

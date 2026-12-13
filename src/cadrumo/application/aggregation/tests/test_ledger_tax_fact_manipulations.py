@@ -160,7 +160,10 @@ def _deductible_total(*, classification: BusinessClassification, business_pct: D
     if business_pct is not None:
         payload["business_pct"] = business_pct
     catalogue = TransactionCatalogue.from_transactions((Transaction.model_validate(payload),))
-    result = aggregate_renta_ledger_expenses(catalogue, InvoiceCatalogue(), bucket_id="corpus", period=_ANNUAL_2025)
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            catalogue, InvoiceCatalogue(), bucket_id="corpus", period=_ANNUAL_2025, operation=operation
+        )
     return sum((o.deductible_amount for o in result.observations), start=Decimal("0"))
 
 

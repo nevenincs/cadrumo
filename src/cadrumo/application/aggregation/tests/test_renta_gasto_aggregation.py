@@ -475,13 +475,15 @@ def test_actividad_marked_row_accepted_by_m130_is_visibly_held_by_m100() -> None
             accept_activity_marker=True,
             operation=operation,
         )
-    annual = aggregate_renta_ledger_expenses(
-        catalogue,
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=renta_income_aggregation_period(2025, "0A"),
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        annual = aggregate_renta_ledger_expenses(
+            catalogue,
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=renta_income_aggregation_period(2025, "0A"),
+            profile_year=2025,
+            operation=operation,
+        )
 
     # The quarterly pago fraccionado accepts the row.
     assert {observation.transaction_id for observation in quarterly.observations} == {transaction.transaction_id}
@@ -520,13 +522,15 @@ def test_reviewed_business_row_is_accepted_by_both_projections() -> None:
             accept_activity_marker=True,
             operation=operation,
         )
-    annual = aggregate_renta_ledger_expenses(
-        catalogue,
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=renta_income_aggregation_period(2025, "0A"),
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        annual = aggregate_renta_ledger_expenses(
+            catalogue,
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=renta_income_aggregation_period(2025, "0A"),
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert {observation.transaction_id for observation in quarterly.observations} == {transaction.transaction_id}
     assert {observation.transaction_id for observation in annual.observations} == {transaction.transaction_id}
@@ -547,13 +551,15 @@ def test_unmarked_unclassified_row_still_reports_the_generic_state() -> None:
     )
     catalogue = TransactionCatalogue.from_transactions((transaction,))
 
-    annual = aggregate_renta_ledger_expenses(
-        catalogue,
-        InvoiceCatalogue(),
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=renta_income_aggregation_period(2025, "0A"),
-        profile_year=2025,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        annual = aggregate_renta_ledger_expenses(
+            catalogue,
+            InvoiceCatalogue(),
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=renta_income_aggregation_period(2025, "0A"),
+            profile_year=2025,
+            operation=operation,
+        )
 
     assert [issue.reason for issue in annual.issues] == [
         RentaLedgerAggregationIssueReason.UNCLASSIFIED_BUSINESS_STATE,

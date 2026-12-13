@@ -76,13 +76,15 @@ def _unlinked_expense() -> Transaction:
 
 
 def _annual(*rows: Transaction):
-    return aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions(rows),
-        InvoiceCatalogue(),
-        bucket_id=_BUCKET_ID,
-        period=renta_income_aggregation_period(_year(), "0A"),
-        profile_year=_year(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions(rows),
+            InvoiceCatalogue(),
+            bucket_id=_BUCKET_ID,
+            period=renta_income_aggregation_period(_year(), "0A"),
+            profile_year=_year(),
+            operation=operation,
+        )
 
 
 def _quarterly(*rows: Transaction):

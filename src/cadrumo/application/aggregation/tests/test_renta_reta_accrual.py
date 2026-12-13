@@ -101,14 +101,16 @@ def test_a_december_cuota_belongs_to_its_ejercicio_and_a_january_one_to_the_next
     december = _row("reta-diciembre", _RETA, date(YEAR, 12, 28))
     january = _row("reta-enero", _RETA, date(YEAR + 1, 1, 2))
 
-    annual = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions((december, january)),
-        build_invoice_catalogue(()),
-        bucket_id=BUCKET,
-        period=renta_income_aggregation_period(YEAR, "0A"),
-        profile_year=YEAR,
-        criteria=criteria(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        annual = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions((december, january)),
+            build_invoice_catalogue(()),
+            bucket_id=BUCKET,
+            period=renta_income_aggregation_period(YEAR, "0A"),
+            profile_year=YEAR,
+            criteria=criteria(),
+            operation=operation,
+        )
 
     assert [o.transaction_id for o in annual.observations] == [december.transaction_id]
     assert sum((o.deductible_amount for o in annual.observations), Decimal("0.00")) == _CUOTA

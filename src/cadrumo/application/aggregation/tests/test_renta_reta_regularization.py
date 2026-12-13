@@ -83,13 +83,15 @@ def _regularization(
 
 
 def _annual(rows: tuple[Transaction, ...], year: int) -> RentaLedgerExpenseAggregation:
-    return aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions(rows),
-        build_invoice_catalogue(()),
-        bucket_id=_BUCKET,
-        period=renta_income_aggregation_period(year, "0A"),
-        profile_year=year,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions(rows),
+            build_invoice_catalogue(()),
+            bucket_id=_BUCKET,
+            period=renta_income_aggregation_period(year, "0A"),
+            profile_year=year,
+            operation=operation,
+        )
 
 
 def _revision(year: int) -> ModeloRevision:

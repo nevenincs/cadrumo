@@ -126,14 +126,16 @@ def _invoiced_row(
 def _annual_total(
     rows: tuple[Transaction, ...], invoices: InvoiceCatalogue, *, criteria: ImputationCriteria
 ) -> Decimal:
-    result = aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions(rows),
-        invoices,
-        bucket_id=_BUCKET,
-        period=renta_income_aggregation_period(_DECLARED, "0A"),
-        profile_year=_DECLARED,
-        criteria=criteria,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions(rows),
+            invoices,
+            bucket_id=_BUCKET,
+            period=renta_income_aggregation_period(_DECLARED, "0A"),
+            profile_year=_DECLARED,
+            criteria=criteria,
+            operation=operation,
+        )
     assert result.issues == (), [(issue.reason, issue.detail) for issue in result.issues]
     assert len(result.observations) == len(rows)
     return sum((observation.deductible_amount for observation in result.observations), Decimal("0"))

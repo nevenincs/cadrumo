@@ -163,17 +163,19 @@ def test_repository_wrapper_exento_iva_regime_joins_the_full_iva_to_deductible_c
     )
 
     def _run(profile_record: UserProfileRecord | None) -> RentaLedgerExpenseAggregation:
-        return aggregate_renta_ledger_expenses_from_repositories(
-            bucket_id=_BUCKET_ID,
-            period=_ANNUAL_2025,
-            ports=_renta_ports(
-                transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-                invoice_repository=InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-            ),
-            profile_year=2025,
-            profile_record=profile_record,
-            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            return aggregate_renta_ledger_expenses_from_repositories(
+                bucket_id=_BUCKET_ID,
+                period=_ANNUAL_2025,
+                ports=_renta_ports(
+                    transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+                    invoice_repository=InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+                ),
+                profile_year=2025,
+                profile_record=profile_record,
+                prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+                operation=operation,
+            )
 
     exento = _run(
         _profile_with_iva_regime(
@@ -197,16 +199,18 @@ def test_repository_wrapper_exento_iva_regime_joins_the_full_iva_to_deductible_c
 
 
 def _aggregate_2025_expenses(secure_objects: SecureObjectRepository):
-    return aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=_BUCKET_ID,
-        period=_ANNUAL_2025,
-        ports=_renta_ports(
-            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-            invoice_repository=InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=_BUCKET_ID,
+            period=_ANNUAL_2025,
+            ports=_renta_ports(
+                transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+                invoice_repository=InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+            operation=operation,
+        )
 
 
 def test_repository_wrapper_general_prorrata_register_joins_the_non_deductible_share(
@@ -418,17 +422,19 @@ def test_repository_wrapper_uses_the_explicit_secondary_prorrata_store_while_pri
                 )
             )
 
-            result = aggregate_renta_ledger_expenses_from_repositories(
-                bucket_id=runtime.secondary.bucket_id,
-                period=_ANNUAL_2025,
-                ports=_renta_ports(
-                    transaction_repository=transaction_repository,
-                    invoice_repository=invoice_repository,
-                ),
-                profile_year=2025,
-                profile_record=_profile_with_iva_regime(),
-                prorrata_register_repository=secondary_prorrata_repository,
-            )
+            with bundled_indexed_authority().operation() as operation:
+                result = aggregate_renta_ledger_expenses_from_repositories(
+                    bucket_id=runtime.secondary.bucket_id,
+                    period=_ANNUAL_2025,
+                    ports=_renta_ports(
+                        transaction_repository=transaction_repository,
+                        invoice_repository=invoice_repository,
+                    ),
+                    profile_year=2025,
+                    profile_record=_profile_with_iva_regime(),
+                    prorrata_register_repository=secondary_prorrata_repository,
+                    operation=operation,
+                )
 
         assert primary_prorrata_repository.load().entries == ()
 
@@ -439,9 +445,13 @@ def test_repository_wrapper_uses_the_explicit_secondary_prorrata_store_while_pri
 
 def test_repository_wrapper_refuses_an_implicit_prorrata_repository() -> None:
     """No public Renta repository path can silently recreate a register store."""
-    with pytest.raises(TypeError, match="prorrata_register_repository"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(TypeError, match="prorrata_register_repository"),
+    ):
         cast(Any, aggregate_renta_ledger_expenses_from_repositories)(
             bucket_id=_BUCKET_ID,
             period=_ANNUAL_2025,
             ports=cast(Any, None),
+            operation=operation,
         )

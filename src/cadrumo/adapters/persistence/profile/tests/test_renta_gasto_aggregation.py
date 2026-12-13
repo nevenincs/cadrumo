@@ -400,19 +400,21 @@ def test_m130_and_m100_resolve_the_same_iva_deduction_ratio_for_the_same_ejercic
     assert m130_result.issues == ()
     assert m130_result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == Decimal("1063.00")
 
-    m100_result = aggregate_renta_ledger_expenses_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=Period.from_year_and_code(2025, "0A"),
-        ports=InvoiceCatalogueReadPorts(
-            invoice_reader=InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects),
-            transaction_reader=TransactionCatalogueRepository(
+    with bundled_indexed_authority().operation() as operation:
+        m100_result = aggregate_renta_ledger_expenses_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=Period.from_year_and_code(2025, "0A"),
+            ports=InvoiceCatalogueReadPorts(
+                invoice_reader=InvoiceCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects),
+                transaction_reader=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+            ),
+            profile_year=2025,
+            prorrata_register_repository=ProrrataRegisterRepository(
                 bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
             ),
-        ),
-        profile_year=2025,
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+            operation=operation,
+        )
     assert m100_result.issues == ()
     assert m100_result.observations[0].deductible_amount == Decimal("1063.00")
