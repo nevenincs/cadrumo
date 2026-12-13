@@ -85,7 +85,7 @@ class IvaRemoteStatePort(Protocol):
         output_root: Path,
         progress_context: dict[str, object] | None,
         effect_guard: FiledEffectGuard | None = None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> Awaitable[IvaCompensationHistoryCaptureReport]:
         """Capture IVA compensation history for the requested year range."""
         ...

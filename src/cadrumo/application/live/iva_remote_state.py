@@ -208,7 +208,7 @@ async def _capture_filed_history_surface(
     year_to: int,
     output_root: Path,
     effect_guard: FiledEffectGuard | None,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> tuple[IvaCompensationHistoryCaptureReport | None, BaseException | None]:
     progress: dict[str, object] = {
         "stage": "not_started",
@@ -218,26 +218,16 @@ async def _capture_filed_history_surface(
     }
     tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
     try:
-        if tracker is not None or authority_operation is not None:
-            capture = ports.capture_history(
-                auth_result.session,
-                settings=settings,
-                year_from=year_from,
-                year_to=year_to,
-                output_root=output_root / _IVA_REMOTE_STATE_FILED_HISTORY_DIRNAME,
-                progress_context=progress,
-                effect_guard=tracker.enter if tracker is not None else None,
-                authority_operation=authority_operation,
-            )
-        else:
-            capture = ports.capture_history(
-                auth_result.session,
-                settings=settings,
-                year_from=year_from,
-                year_to=year_to,
-                output_root=output_root / _IVA_REMOTE_STATE_FILED_HISTORY_DIRNAME,
-                progress_context=progress,
-            )
+        capture = ports.capture_history(
+            auth_result.session,
+            settings=settings,
+            year_from=year_from,
+            year_to=year_to,
+            output_root=output_root / _IVA_REMOTE_STATE_FILED_HISTORY_DIRNAME,
+            progress_context=progress,
+            effect_guard=tracker.enter if tracker is not None else None,
+            authority_operation=authority_operation,
+        )
         report = await await_live_iva_surface(
             capture,
             surface=LiveIvaReadSurface.FILED_HISTORY,

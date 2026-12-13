@@ -138,7 +138,7 @@ from ..core.period import Period
 from ..core.storage_taxonomy import StorageCategory
 from ..core.storage_taxonomy_locations import storage_path
 from ..core.time.clock import today_madrid
-from ..domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.iva_compensation.carry_forward import (
     IvaCompensationCarryForwardLot,
     IvaCompensationPeriodState,
@@ -563,7 +563,7 @@ class AppIvaRemoteStatePort:
         output_root: Path,
         progress_context: dict[str, object] | None,
         effect_guard: FiledEffectGuard | None = None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> IvaCompensationHistoryCaptureReport:
         """Capture and persist filed Modelo 303 history under optional write fences."""
         store = self._filed_observation_ports.observation_persistence
@@ -586,11 +586,7 @@ class AppIvaRemoteStatePort:
                 )
             return persisted
 
-        operation_scope = (
-            nullcontext(authority_operation)
-            if authority_operation is not None
-            else bundled_indexed_authority().operation()
-        )
+        operation_scope = nullcontext(authority_operation)
         with operation_scope as operation:
             async with (
                 shared_playwright(session) as playwright,
