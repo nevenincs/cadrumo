@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from .....core.hashing import sha256_hex
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....tests.inventory import FIXTURES_DIR
 from ..parser import parse_declaracion, parse_declaracion_bytes
@@ -62,12 +63,14 @@ def test_parsed_observation_stamps_the_standard_library_digest_of_its_source_byt
     pdf_bytes = pdf_path.read_bytes()
     specimen = specimen_period(pdf_path)
 
-    filing = parse_declaracion_bytes(
-        pdf_bytes,
-        modelo_override="130",
-        año_override=specimen.filing_year,
-        period_override=specimen.code,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion_bytes(
+            pdf_bytes,
+            modelo_override="130",
+            año_override=specimen.filing_year,
+            period_override=specimen.code,
+            operation=operation,
+        )
 
     assert filing.source_pdf_sha256 == hashlib.sha256(pdf_bytes).hexdigest()
 
@@ -112,23 +115,19 @@ def test_path_parser_reloads_equal_metadata_replacement_and_stamps_its_digest(tm
     fixed_ns = 1_700_000_000_000_000_000
     target_pdf.write_bytes(first_bytes)
     os.utime(target_pdf, ns=(fixed_ns, fixed_ns))
-    first = parse_declaracion(
-        target_pdf,
-        modelo_override="123",
-        año_override=exercise,
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        first = parse_declaracion(
+            target_pdf, modelo_override="123", año_override=exercise, period_override="1T", operation=operation
+        )
     original_stat = target_pdf.stat()
 
     target_pdf.write_bytes(second_bytes)
     os.utime(target_pdf, ns=(fixed_ns, fixed_ns))
     replacement_stat = target_pdf.stat()
-    replacement = parse_declaracion(
-        target_pdf,
-        modelo_override="123",
-        año_override=exercise,
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        replacement = parse_declaracion(
+            target_pdf, modelo_override="123", año_override=exercise, period_override="1T", operation=operation
+        )
 
     assert replacement_stat.st_size == original_stat.st_size
     assert replacement_stat.st_mtime_ns == original_stat.st_mtime_ns

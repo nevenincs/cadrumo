@@ -142,12 +142,7 @@ class ReconciliationEvidenceParserPort(Protocol):
         ...
 
     def parse_declaracion(
-        self,
-        source: Path,
-        *,
-        modelo: str,
-        filing_year: int,
-        period: str,
+        self, source: Path, *, modelo: str, filing_year: int, period: str, operation: PinnedAuthorityOperation
     ) -> ReconciliationDeclaracionObservation:
         """Parse one local declaración PDF against its addressed work unit."""
         ...
@@ -160,6 +155,7 @@ class ReconciliationEvidenceParserPort(Protocol):
         filing_year: int,
         period: str,
         registry_snapshot: RegistrySnapshot | None,
+        operation: PinnedAuthorityOperation,
     ) -> ReconciliationDeclaracionObservation:
         """Parse declaration bytes against a validated snapshot.
 

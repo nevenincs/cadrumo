@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_support import (
     MODELO_180_SYNTHETIC_FIXTURE,
@@ -41,12 +42,14 @@ def test_parser_extracts_modelo_180_synthetic_fixture_targets() -> None:
     HAP/1732/2014 record design for total perceptores, base total, and
     retenciones total labels.
     """
-    filing = parse_declaracion(
-        MODELO_180_SYNTHETIC_FIXTURE,
-        modelo_override="180",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="0A",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_180_SYNTHETIC_FIXTURE,
+            modelo_override="180",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="0A",
+            operation=operation,
+        )
 
     assert filing.modelo == "180"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "0A")

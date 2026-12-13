@@ -17,6 +17,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_m303_support import M303_CURRENT_PROFILE_CASILLAS
 from .parser_boundary_support import (
@@ -42,12 +43,14 @@ def test_parser_extracts_modelo_303_targets_from_synthetic_fixture() -> None:
     than here, because they carry no NIF and the parser rejects them at the
     identity step by design.
     """
-    filing = parse_declaracion(
-        MODELO_303_SYNTHETIC_FIXTURE,
-        modelo_override="303",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_303_SYNTHETIC_FIXTURE,
+            modelo_override="303",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="1T",
+            operation=operation,
+        )
 
     assert filing.modelo == "303"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "1T")

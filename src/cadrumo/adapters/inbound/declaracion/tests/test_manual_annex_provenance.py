@@ -36,6 +36,7 @@ import pdfplumber
 import pytest
 
 from .....core.directory_scan import scan_directory
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.inventory import FIXTURES_DIR
 from ..errors import DeclaracionParseError
 from ..parser import parse_declaracion
@@ -137,5 +138,5 @@ def test_specimen_yields_no_extractable_nif(pdf_path: Path) -> None:
     a facsimile has none to substitute. A specimen that DID yield a NIF would be
     a filing mis-filed here, and this assertion is what catches that.
     """
-    with pytest.raises(DeclaracionParseError):
-        parse_declaracion(pdf_path)
+    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
+        parse_declaracion(pdf_path, operation=operation)

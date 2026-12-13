@@ -355,21 +355,12 @@ class HandleVerifiedEvidenceParser(ReconciliationEvidenceParserPort):
 
     @override
     def parse_declaracion(
-        self,
-        source: Path,
-        *,
-        modelo: str,
-        filing_year: int,
-        period: str,
+        self, source: Path, *, modelo: str, filing_year: int, period: str, operation: PinnedAuthorityOperation
     ) -> ReconciliationDeclaracionObservation:
         """Parse the declaración from the bytes of its verified handle and bind their digest."""
         content = self._verified_bytes(source)
         observation = self._parser.parse_declaracion_bytes(
-            content,
-            modelo=modelo,
-            filing_year=filing_year,
-            period=period,
-            registry_snapshot=None,
+            content, modelo=modelo, filing_year=filing_year, period=period, registry_snapshot=None, operation=operation
         )
         self._bind_parsed_digest(content, observation.source_pdf_sha256)
         return observation
@@ -383,6 +374,7 @@ class HandleVerifiedEvidenceParser(ReconciliationEvidenceParserPort):
         filing_year: int,
         period: str,
         registry_snapshot: RegistrySnapshot | None,
+        operation: PinnedAuthorityOperation,
     ) -> ReconciliationDeclaracionObservation:
         """Parse bytes against a :class:`RegistrySnapshot` without naming a host path."""
         return self._parser.parse_declaracion_bytes(
@@ -391,6 +383,7 @@ class HandleVerifiedEvidenceParser(ReconciliationEvidenceParserPort):
             filing_year=filing_year,
             period=period,
             registry_snapshot=registry_snapshot,
+            operation=operation,
         )
 
     @override

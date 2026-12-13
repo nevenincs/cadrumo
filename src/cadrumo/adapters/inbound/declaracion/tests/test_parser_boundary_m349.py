@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_casillas import (
     M349_IMPORTE_OPERACIONES_CASILLA,
@@ -41,12 +42,14 @@ def test_parser_extracts_modelo_349_synthetic_fixture_targets() -> None:
     source labels so the named_label parser captures the trailing value token
     on each line.
     """
-    filing = parse_declaracion(
-        MODELO_349_SYNTHETIC_FIXTURE,
-        modelo_override="349",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_349_SYNTHETIC_FIXTURE,
+            modelo_override="349",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="1T",
+            operation=operation,
+        )
 
     assert filing.modelo == "349"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "1T")

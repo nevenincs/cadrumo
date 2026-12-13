@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import split_exercise_revisions
 from ..parser import parse_declaracion
 from .parser_boundary_support import (
@@ -24,12 +25,14 @@ _M131_EXERCISE = _M131_FIRST_DESIGN.valid_from.year
 
 def test_parser_extracts_modelo_115_synthetic_fixture_targets() -> None:
     """Round-trip the sanitized M115 synthetic fixture through the production parser."""
-    filing = parse_declaracion(
-        MODELO_115_SYNTHETIC_FIXTURE,
-        modelo_override="115",
-        año_override=_M115_PERIOD.filing_year,
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_115_SYNTHETIC_FIXTURE,
+            modelo_override="115",
+            año_override=_M115_PERIOD.filing_year,
+            period_override="1T",
+            operation=operation,
+        )
 
     assert filing.modelo == "115"
     assert filing.period == expected_period(_M115_PERIOD.filing_year, "1T")
@@ -43,13 +46,15 @@ def test_parser_extracts_modelo_115_synthetic_fixture_targets() -> None:
 
 def test_parser_extracts_modelo_131_casillas_from_synthetic_fixture() -> None:
     """Round-trip the M131 2026 synthetic fixture through the bbox_anchored profile."""
-    filing = parse_declaracion(
-        MODELO_131_SYNTHETIC_FIXTURE,
-        modelo_override="131",
-        año_override=_M131_EXERCISE,
-        template_revision_override=str(_M131_FIRST_DESIGN.id),
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_131_SYNTHETIC_FIXTURE,
+            modelo_override="131",
+            año_override=_M131_EXERCISE,
+            template_revision_override=str(_M131_FIRST_DESIGN.id),
+            period_override="1T",
+            operation=operation,
+        )
 
     assert filing.modelo == "131"
     assert filing.period == expected_period(_M131_EXERCISE, "1T")

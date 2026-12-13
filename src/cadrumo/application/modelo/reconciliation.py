@@ -498,6 +498,7 @@ def prepare_modelo_reconcile(
                 modelo=str(work_unit.modelo),
                 filing_year=work_unit.filing_year,
                 period=work_unit.period.registry_token,
+                operation=operation,
             )
         except ReconciliationDeclaracionParseError as exc:
             raise _evidence_invalid_refusal(

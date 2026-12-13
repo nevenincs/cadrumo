@@ -48,6 +48,7 @@ import pdfplumber
 import pytest
 
 from .....core.type_adapters import STR_KEYED_MAPPING_ADAPTER
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....tests.inventory import FIXTURES_DIR
 from ..detect import detect_template_revision
@@ -159,12 +160,13 @@ def test_english_render_below_the_supported_floor_is_refused() -> None:
         "the English anchor render is now inside the support envelope; parse it end to end instead"
     )
 
-    with pytest.raises(DeclaracionParseError):
+    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
         parse_declaracion(
             _fixture(modelo, stem),
             modelo_override=modelo,
             año_override=year,
             period_override=period,
+            operation=operation,
         )
 
 
@@ -177,12 +179,14 @@ def test_extract_tax_id_refuses_shape_only_identifiers_with_invalid_checksums(ta
 @pytest.mark.parametrize(("modelo", "stem", "year", "period"), _SPANISH_RENDERS)
 def test_spanish_render_receipts_keep_parsing(modelo: str, stem: str, year: int, period: str) -> None:
     """Accepting the English label must not disturb the Spanish render."""
-    observation = parse_declaracion(
-        _fixture(modelo, stem),
-        modelo_override=modelo,
-        año_override=year,
-        period_override=period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        observation = parse_declaracion(
+            _fixture(modelo, stem),
+            modelo_override=modelo,
+            año_override=year,
+            period_override=period,
+            operation=operation,
+        )
 
     assert observation.tax_id == declared_tax_id(modelo, stem)
     assert observation.modelo == modelo
@@ -194,12 +198,14 @@ def test_both_renders_yield_the_same_tax_id() -> None:
     spanish_modelo, spanish_stem, spanish_year, spanish_period = _SPANISH_RENDERS[0]
 
     english_tax_id = extract_tax_id(_parser_text(english_modelo, english_stem))
-    spanish = parse_declaracion(
-        _fixture(spanish_modelo, spanish_stem),
-        modelo_override=spanish_modelo,
-        año_override=spanish_year,
-        period_override=spanish_period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        spanish = parse_declaracion(
+            _fixture(spanish_modelo, spanish_stem),
+            modelo_override=spanish_modelo,
+            año_override=spanish_year,
+            period_override=spanish_period,
+            operation=operation,
+        )
 
     assert english_tax_id == spanish.tax_id
 
@@ -256,8 +262,8 @@ def test_english_render_without_overrides_is_refused_on_its_detected_year() -> N
     """
     modelo, stem, _year, period = _ENGLISH_RENDER
 
-    with pytest.raises(DeclaracionParseError):
-        parse_declaracion(_fixture(modelo, stem), period_override=period)
+    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
+        parse_declaracion(_fixture(modelo, stem), period_override=period, operation=operation)
 
 
 @pytest.mark.parametrize(

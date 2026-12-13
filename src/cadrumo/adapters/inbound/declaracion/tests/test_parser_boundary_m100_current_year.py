@@ -29,6 +29,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.inventory import FIXTURES_DIR
 from ..parser import parse_declaracion
 from .parser_boundary_m100_current_support import M100_CURRENT_YEAR_EXPECTED_CASILLAS
@@ -117,7 +118,10 @@ def test_parser_extracts_modelo_100_current_year_profile_targets_from_committed_
     pdf_path = FIXTURES_DIR / "justificantes" / "100" / f"{year}-0A.pdf"
     assert pdf_path.is_file(), f"missing committed M100 current-year fixture at {pdf_path}"
 
-    filing = parse_declaracion(pdf_path, modelo_override="100", año_override=year, period_override="0A")
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            pdf_path, modelo_override="100", año_override=year, period_override="0A", operation=operation
+        )
 
     assert filing.modelo == "100"
     assert filing.period == expected_period(year, "0A")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import revision_covering
 from .....tests.inventory import FIXTURES_DIR
 from ..errors import DeclaracionParseError
@@ -40,12 +41,10 @@ def test_parser_extracts_modelo_303_historical_template_profile_targets_from_cor
     expected = M303_HISTORICAL_EXPECTED[pdf_stem]
     pdf_path = FIXTURES_DIR / "justificantes" / "303" / f"{pdf_stem}.pdf"
 
-    filing = parse_declaracion(
-        pdf_path,
-        modelo_override="303",
-        año_override=year,
-        period_override=period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            pdf_path, modelo_override="303", año_override=year, period_override=period, operation=operation
+        )
 
     assert filing.modelo == "303"
     assert filing.period == expected_period(year, period)
@@ -81,5 +80,7 @@ def test_parser_refuses_modelo_303_historical_corpus_below_the_supported_floor(
     """A historical render for a year outside the support envelope is refused, never resolved."""
     pdf_path = FIXTURES_DIR / "justificantes" / "303" / f"{pdf_stem}.pdf"
 
-    with pytest.raises(DeclaracionParseError):
-        parse_declaracion(pdf_path, modelo_override="303", año_override=year, period_override=period)
+    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
+        parse_declaracion(
+            pdf_path, modelo_override="303", año_override=year, period_override=period, operation=operation
+        )

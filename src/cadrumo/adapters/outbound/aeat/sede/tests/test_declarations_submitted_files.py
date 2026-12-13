@@ -611,6 +611,7 @@ class TestDeclaracionPdfObservation:
                 snapshot=snapshot,
                 declaration=declaration,
                 body=declaration_pdf_payload(values, profile=profile),
+                operation=_authority_operation_for_test,
             )
 
             assert {item.casilla_id: Decimal(item.value) for item in observed} == values
@@ -634,6 +635,7 @@ class TestDeclaracionPdfObservation:
                     snapshot=snapshot,
                     declaration=declaration,
                     body=b"not a declaration PDF",
+                    operation=_authority_operation_for_test,
                 )
 
             err = exc_info.value
@@ -667,6 +669,7 @@ class TestDeclaracionPdfObservation:
                 snapshot=snapshot,
                 declaration=declaration,
                 body=declaration_pdf_payload(values, modelo="111", ejercicio=_M111_EJERCICIO, profile=profile),
+                operation=_authority_operation_for_test,
             )
 
             assert {item.casilla_id: Decimal(item.value) for item in observed} == values
