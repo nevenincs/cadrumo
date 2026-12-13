@@ -11,6 +11,7 @@ from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueReposi
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.invoices.bulk_import import import_invoices_from_rows, read_bulk_invoice_import_source
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.iva.schema import InvoiceKind
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
@@ -35,13 +36,15 @@ def test_import_invoices_from_rows_persists_through_create_catalogue_invoice(tmp
             f"{_CIF},Papeleria Sol SL,BULK-A-002,2026-05-02,50.00,10\n",
             tmp_path,
         )
-        result = import_invoices_from_rows(
-            rows,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.rows == 2
         assert result.created == 2
@@ -67,13 +70,15 @@ def test_bulk_import_provenance_survives_encrypted_catalogue_reopen(tmp_path: Pa
         )
         expected_provenance = source.rows[0].provenance
         assert expected_provenance is not None
-        result = import_invoices_from_rows(
-            source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.created == 1
         assert len(result.created_invoice_ids) == 1
@@ -96,22 +101,26 @@ def test_import_invoices_from_rows_reimport_is_idempotent_no_op(tmp_path: Path) 
             f"{_CIF},Papeleria Sol SL,BULK-B-001,2026-05-01,100.00,21\n",
             tmp_path,
         )
-        first = import_invoices_from_rows(
-            rows,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            first = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert first.created == 1
 
-        second = import_invoices_from_rows(
-            rows,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            second = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert second.created == 0
         assert second.skipped_duplicate == 1
         assert second.refused == ()
@@ -129,22 +138,26 @@ def test_identical_invoice_bytes_under_another_filename_do_not_create_a_second_r
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID)
         first_source = _csv_source(source_text, tmp_path)
-        first = import_invoices_from_rows(
-            first_source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            first = import_invoices_from_rows(
+                first_source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         second_path = tmp_path / "renamed.csv"
         second_path.write_text(source_text, encoding="utf-8")
-        second = import_invoices_from_rows(
-            read_bulk_invoice_import_source(second_path),
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            second = import_invoices_from_rows(
+                read_bulk_invoice_import_source(second_path),
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert first.created == 1
         assert second.created == 0
@@ -166,13 +179,15 @@ def test_a_declared_country_never_overrides_a_row_that_states_one(tmp_path: Path
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID)
         source = _csv_source(source_text, tmp_path)
-        result = import_invoices_from_rows(
-            source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="DE",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="DE",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.created == 2
         assert result.refused == ()

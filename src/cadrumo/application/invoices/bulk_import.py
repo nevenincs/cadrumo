@@ -64,7 +64,7 @@ from ...core.tabular import TabularSourceError, coerce_cell_text, normalize_tabu
 from ...core.time.clock import now
 from ...core.workbook import FORMULA_CELL_REFUSAL, WorkbookCell, first_formula_cell_column
 from ...core.xls_workbook import read_xls_workbook
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.invoice_legal_classification import (
@@ -1395,7 +1395,7 @@ def import_invoices_from_rows(
     kind: InvoiceKind,
     declared_country: str | None = None,
     ports: CatalogueCreationPorts,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     protected: bool = False,
 ) -> BulkInvoiceImportResult:
     """Create one catalogue :class:`Invoice` per valid row in *rows*.
@@ -1427,17 +1427,6 @@ def import_invoices_from_rows(
     Without ``operation`` the bundled published authority is leased once for
     the whole import, so every row is read and built under one generation.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return import_invoices_from_rows(
-                source,
-                bucket_id=bucket_id,
-                kind=kind,
-                declared_country=declared_country,
-                ports=ports,
-                operation=indexed_operation,
-                protected=protected,
-            )
     _assert_country_is_answerable(source.resolution, declared_country=declared_country, protected=protected)
     catalogue = ports.invoice_repository.load()
     existing_ids = set(catalogue.invoices)

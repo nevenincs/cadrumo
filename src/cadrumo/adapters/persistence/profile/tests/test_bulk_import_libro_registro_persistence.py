@@ -14,6 +14,7 @@ from cadrumo.application.invoices.bulk_import import import_invoices_from_rows, 
 from cadrumo.core.field_role import FieldRole
 from cadrumo.tests.inventory import FIXTURES_DIR
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.iva.schema import InvoiceKind
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
@@ -51,13 +52,17 @@ def test_the_libro_registro_imports_with_no_column_resolution_failure(tmp_path: 
     source = read_bulk_invoice_import_source(_LIBRO, mapper=_mapper)
     assert len(source.rows) == 8
 
-    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID),
+        bundled_indexed_authority().operation() as operation,
+    ):
         result = import_invoices_from_rows(
             source,
             bucket_id=_BUCKET_ID,
             kind=InvoiceKind.ISSUED,
             declared_country="ES",
             ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            operation=operation,
         )
 
     assert result.rows == 8
@@ -73,13 +78,15 @@ def test_the_retencion_amount_reaches_the_catalogue_invoice(tmp_path: Path) -> N
     source = read_bulk_invoice_import_source(_LIBRO, mapper=_mapper)
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
-        result = import_invoices_from_rows(
-            source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.ISSUED,
-            declared_country="ES",
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.ISSUED,
+                declared_country="ES",
+                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+                operation=operation,
+            )
         assert result.created == 4
         catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID).load()
 

@@ -19,6 +19,7 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.service import OPERATOR_DECLARED_RATE_SOURCE
@@ -293,12 +294,14 @@ def test_a_bulk_import_row_stating_a_rate_is_converted_and_a_euro_row_stating_on
     )
     ports = in_memory_catalogue_creation_ports()
 
-    result = import_invoices_from_rows(
-        read_bulk_invoice_import_source(source_path),
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        ports=ports,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = import_invoices_from_rows(
+            read_bulk_invoice_import_source(source_path),
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            ports=ports,
+            operation=operation,
+        )
 
     assert (result.created, result.skipped_duplicate) == (2, 0)
     assert [(failure.row_number, failure.field) for failure in result.refused] == [(4, "invoice")]
