@@ -588,7 +588,7 @@ def test_invalid_persisted_provider_fails_closed_across_snapshot_consumers() -> 
         assert readiness.available is False
         assert invalid_selector not in readiness.model_dump_json()
 
-    with pytest.raises(AuthLoginPreconditionError) as excinfo:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(AuthLoginPreconditionError) as excinfo:
         asyncio.run(
             login_operator_auth(
                 certificate_secret_backend_factory=build_certificate_secret_backend,
@@ -596,6 +596,7 @@ def test_invalid_persisted_provider_fails_closed_across_snapshot_consumers() -> 
                 guarded_read_context="",
                 operator_probe_ports=_OPERATOR_PROBE_PORTS,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                authority_operation=operation,
             ),
         )
 

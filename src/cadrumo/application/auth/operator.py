@@ -36,7 +36,6 @@ from typing import TYPE_CHECKING, TypedDict
 from ...core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from ...core.config import Settings, load_settings
 from ...core.time.clock import now
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ..auth_credentials import ActiveCertificateCredentials
 from .actions import update_auth
 from .catalogue import AuthProviderListing, get_auth_provider, list_auth_providers
@@ -615,7 +614,7 @@ async def login_operator_auth(
     settings: Settings | None = None,
     guarded_read_context: str | None = None,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> AuthLoginResult:
     """Acquire or verify a live AEAT session as :class:`AuthLoginResult`, and persist backend auth state.
 
@@ -703,11 +702,7 @@ async def login_operator_auth(
             repository = workflow_state_repository()
             assert_auth_recovery_not_in_progress(repository.load())
             with session_store().defer_writes() as staged:
-                operation_span = (
-                    nullcontext(authority_operation)
-                    if authority_operation is not None
-                    else bundled_indexed_authority().operation()
-                )
+                operation_span = nullcontext(authority_operation)
                 with operation_span as pinned_operation:
                     result = await ensure_authenticated_aeat_session(
                         resolved_settings,

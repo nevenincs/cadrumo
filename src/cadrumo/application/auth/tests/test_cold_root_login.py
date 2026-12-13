@@ -11,6 +11,7 @@ from cadrumo.application.tests.operator_scope_fakes import build_inward_operator
 
 from ....core.auth_provider import AuthProviderKind
 from ....core.config import override_settings
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....tests.certificates import CERTIFICATE_BUNDLE_INPUT, build_pkcs12_bundle
 from ...live.tests.unopened_live_ports import unopened_browser_session_factory
 from ...tests.operator_probe_fakes import fake_operator_probe_ports
@@ -56,7 +57,7 @@ def test_login_cold_root_preserves_unnamed_certificate_before_no_bucket_refusal(
             assert snapshot.certificate_credentials is not None
             assert snapshot.certificate_credentials.certificate_path == certificate_path
 
-        with pytest.raises(AuthConfigureNoActiveBucketError):
+        with bundled_indexed_authority().operation() as operation, pytest.raises(AuthConfigureNoActiveBucketError):
             asyncio.run(
                 login_operator_auth(
                     AuthProviderKind.CERTIFICATE.value,
@@ -66,5 +67,6 @@ def test_login_cold_root_preserves_unnamed_certificate_before_no_bucket_refusal(
                     guarded_read_context="",
                     operator_probe_ports=_OPERATOR_PROBE_PORTS,
                     operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    authority_operation=operation,
                 ),
             )
