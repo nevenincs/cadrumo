@@ -514,16 +514,12 @@ class AppIvaRemoteStatePort:
         *,
         operation: str,
         target_url: str | None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AuthenticatedAeatSessionResult:
         """Start the configured authentication flow."""
-        operation_scope = (
-            nullcontext(authority_operation)
-            if authority_operation is not None
-            else bundled_indexed_authority().operation()
-        )
+        operation_scope = nullcontext(authority_operation)
         with operation_scope as pinned_operation:
             return await ensure_live_authenticated_session(
                 settings,

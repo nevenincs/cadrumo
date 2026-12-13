@@ -68,7 +68,7 @@ class IvaRemoteStatePort(Protocol):
         *,
         operation: str,
         target_url: str | None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> Awaitable[AuthenticatedAeatSessionResult]:

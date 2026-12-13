@@ -174,26 +174,17 @@ async def _authenticate_remote_state(
     settings: Settings,
     effect_guard: FiledEffectGuard | None,
     on_session_write: SessionWriteReporter | None,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> _RemoteStateAuthentication:
     try:
-        if authority_operation is not None:
-            result = await ports.ensure_authenticated_session(
-                settings,
-                operation="live-iva-remote-state-read",
-                target_url=ports.wallet_target_url,
-                authority_operation=authority_operation,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
-        else:
-            result = await ports.ensure_authenticated_session(
-                settings,
-                operation="live-iva-remote-state-read",
-                target_url=ports.wallet_target_url,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
+        result = await ports.ensure_authenticated_session(
+            settings,
+            operation="live-iva-remote-state-read",
+            target_url=ports.wallet_target_url,
+            authority_operation=authority_operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+        )
     except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
         raise
     except (TimeoutError, CadrumoError, OSError) as error:
