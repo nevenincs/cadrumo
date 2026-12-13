@@ -818,7 +818,7 @@ def modelo_202_modality_for_record(
     work_unit: WorkUnit,
     record: UserProfileRecord | None,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Modelo202ModalitySummary | None:
     """Return the Modelo 202 modality summary for an already-loaded profile record.
 
@@ -829,10 +829,9 @@ def modelo_202_modality_for_record(
         return None
 
     from ...domain.calculations.registry.applicability_modelo202 import derive_modelo_202_modality
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
     from ..user_profile.projections import projection_for_taxpayer
 
-    with nullcontext(operation) if operation is not None else bundled_indexed_authority().operation() as authority:
+    with nullcontext(operation) as authority:
         profile = projection_for_taxpayer(record or {}, schema=authority.profile_schema())
         verdict = derive_modelo_202_modality(
             profile, effective_date=date(work_unit.filing_year, 12, 31), authority=authority
