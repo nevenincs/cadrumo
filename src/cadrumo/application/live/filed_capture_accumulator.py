@@ -185,7 +185,9 @@ class FiledCaptureAccumulator:
             for storage_ref in (artefact.storage_ref,)
             if storage_ref is not None
         )
-        enrollment = enroll_filed_justificante_evidence(observation, ports=ports, bucket_id=bucket_id)
+        enrollment = enroll_filed_justificante_evidence(
+            observation, ports=ports, bucket_id=bucket_id, operation=self.operation
+        )
         self.justificante_csvs.extend(enrollment.justificante_csvs)
         self.justificante_csvs_by_observation[filed_observation_identity_key(observation)] = (
             enrollment.justificante_csvs

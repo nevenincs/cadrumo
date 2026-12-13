@@ -119,6 +119,7 @@ def test_live_justificante_capture_persists_and_is_retrievable() -> None:
                     ),
                     registration_ports=build_justificante_registration_ports(operation),
                     verifier=build_justificante_authenticity_verifier(),
+                    authority_operation=operation,
                 ),
             )
         except LiveApplicationInputError as exc:

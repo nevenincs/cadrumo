@@ -290,9 +290,13 @@ def test_a_receipt_reaches_its_filing_even_though_its_identifier_is_not_the_regi
         observation = stored_130_justificante_observation(store, expediente_id=register_expediente_id)
         filing = seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         current = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -333,9 +337,13 @@ def test_a_receipt_is_refused_when_its_csv_is_not_the_csv_its_bytes_were_fetched
         observation = stored_130_justificante_observation(store, captured_csv="QQQQ7777WWWW3333")
         seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         current = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -380,9 +388,13 @@ def test_a_receipt_is_refused_when_no_csv_can_be_recovered_from_the_artefact_url
         )
         seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
     assert result.justificante_csvs == ()
     assert result.filing_record_ids == ()
@@ -429,9 +441,13 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
             expediente_id="202630300000412B",
             captured_csv=other_filing_csv,
         )
-        refused = enroll_filed_justificante_evidence(
-            wrong_filing, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            refused = enroll_filed_justificante_evidence(
+                wrong_filing,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         after_refusal = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -444,9 +460,13 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
         )
 
         right_filing = stored_303_justificante_observation(store)
-        accepted = enroll_filed_justificante_evidence(
-            right_filing, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            accepted = enroll_filed_justificante_evidence(
+                right_filing,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         after_acceptance = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -543,9 +563,13 @@ def test_each_unreached_justificante_outcome_reports_its_own_reason(tmp_path: Pa
             observation = mutate(store)
             seed_current_130_filing(bucket_id=bucket_id)
 
-            result = enroll_filed_justificante_evidence(
-                observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-            )
+            with bundled_indexed_authority().operation() as operation:
+                result = enroll_filed_justificante_evidence(
+                    observation,
+                    ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                    bucket_id=bucket_id,
+                    operation=operation,
+                )
 
             assert result.justificante_csvs == (), case_id
             assert len(result.notices) == 1, case_id
@@ -584,9 +608,13 @@ def test_an_enrollment_that_saves_evidence_raises_no_unreached_notice(tmp_path: 
         observation = stored_130_justificante_observation(store)
         seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
     assert result.justificante_csvs == (MODELO_130_FIXTURE_CSV,)
     assert result.notices == ()

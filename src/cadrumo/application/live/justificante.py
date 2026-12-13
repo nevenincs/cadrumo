@@ -736,7 +736,7 @@ def _require_capture_matches_filing_record(
     current: ModeloRecord,
     snapshot: JustificanteCaptureSnapshot,
     *,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> str:
     expected_tax_id = _expected_tax_id_for_filing_record(current, authority_operation=authority_operation)
     if not _justificante_matches_filing_record(
@@ -856,7 +856,7 @@ def register_capture_as_filing_evidence(
     *,
     snapshot: JustificanteCaptureSnapshot,
     ports: JustificanteRegistrationPorts,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ModeloRecord:
     """Confirm the period's filing with a persisted live capture of its receipt.
 
@@ -904,20 +904,14 @@ def register_capture_as_filing_evidence(
     )
 
 
-def _expected_tax_id_for_filing_record(
-    filing: ModeloRecord, *, authority_operation: PinnedAuthorityOperation | None = None
-) -> str:
+def _expected_tax_id_for_filing_record(filing: ModeloRecord, *, authority_operation: PinnedAuthorityOperation) -> str:
     if filing.member_nif is not None and filing.member_nif.strip():
         return tax_id_identity_token(filing.member_nif)
     from ...core.errors.hierarchy import CadrumoError
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
     from ..user_profile.access_errors import ProfileAccessRefusedError
     from ..user_profile.profile_record_repository import ProfileRecordRepository
     from ..user_profile.projections import record_to_values
 
-    if authority_operation is None:
-        with bundled_indexed_authority().operation() as operation:
-            return _expected_tax_id_for_filing_record(filing, authority_operation=operation)
     with nullcontext(authority_operation) as operation:
         try:
             profile_decode_context = operation.profile_decode_context()
@@ -989,7 +983,7 @@ def stamp_capture_evidence_if_filed(
     snapshot: JustificanteCaptureSnapshot,
     *,
     ports: JustificanteRegistrationPorts,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ModeloRecord | None:
     """Best-effort filing-evidence registration for an already persisted capture."""
     from ...domain.justificante.errors import JustificanteParseError
@@ -1101,7 +1095,7 @@ async def import_justificante_snapshot_outcome(
     service: JustificanteCaptureSnapshotService,
     registration_ports: JustificanteRegistrationPorts,
     effect_guard: FiledEffectGuard | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> JustificanteCaptureOutcome:
     """Store a held receipt with local provenance after validating its actual bytes.
 
@@ -1163,7 +1157,7 @@ async def capture_justificante_snapshot_outcome(
     verifier: JustificanteAuthenticityVerifierPort,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> JustificanteCaptureOutcome:
     """Capture a justificante and report the separate metadata and filing-evidence outcomes."""
     declarations = await read_port.declarations(

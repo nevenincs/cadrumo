@@ -50,6 +50,8 @@ from cadrumo.entrypoints.cli.tests.profile_persistence.justificante_reconcile_su
 )
 from cadrumo.tests.fixtures.justificantes.generate_base import FIXTURES, MODELO_111_2026_Q1_TOTAL_A_INGRESAR
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
+
 isolated_backend = active_profile_isolated_backend_fixture(profile_overrides={"identity.tax_id": "00000000T"})
 
 __all__ = ["isolated_backend"]
@@ -155,11 +157,16 @@ def test_a_receipt_without_comparable_totals_does_not_confirm_a_pending_filing()
         period="1T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is not None
     filing = _current_filing()
@@ -201,11 +208,16 @@ def test_stamp_keeps_existing_matching_aeat_evidence_without_rewriting_event() -
         period="1T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
-    ) as exc_info:
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
+        ) as exc_info,
+    ):
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert exc_info.value.context is not None
     assert exc_info.value.context["outcome"] == "unverifiable"
@@ -248,11 +260,16 @@ def test_stamp_refuses_to_overwrite_existing_different_aeat_evidence() -> None:
         period="1T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.evidence_overwrite_refused",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.evidence_overwrite_refused",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
@@ -282,11 +299,16 @@ def test_stamp_refuses_when_snapshot_csv_disagrees_with_parsed_receipt() -> None
         period="1T",
     ).model_copy(update={"csv": "DIFFERENTCSV12345"})
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.csv_mismatch",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.csv_mismatch",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     assert JustificanteRepository().load("DIFFERENTCSV12345") is None
@@ -326,11 +348,16 @@ def test_a_capture_whose_expediente_is_not_the_receipt_presentation_id_reaches_r
         "the expediente id was not actually changed, so nothing diverges here"
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is not None
     events = (
@@ -363,11 +390,14 @@ def test_the_capture_entry_carries_the_receipts_own_presentation_instant() -> No
     ports = _registration_ports()
     recording = replace(ports, filing_reconciliation=_RecordingReconciliation(ports.filing_reconciliation, observed))
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_unconfirmed",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=recording)
+        register_capture_as_filing_evidence(snapshot=snapshot, ports=recording, authority_operation=operation)
 
     assert len(observed) == 1
     presented_at = observed[0].register.presented_at
@@ -387,11 +417,16 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_modelo() -> Non
         period="1T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
@@ -426,13 +461,15 @@ def test_stamp_refuses_non_active_live_capture_snapshot() -> None:
         },
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.evidence_snapshot_not_active",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.evidence_snapshot_not_active",
+        ),
     ):
         register_capture_as_filing_evidence(
-            snapshot=superseded_snapshot,
-            ports=_registration_ports(),
+            snapshot=superseded_snapshot, ports=_registration_ports(), authority_operation=operation
         )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
@@ -462,11 +499,16 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_year() -> None:
         period="1T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
@@ -495,11 +537,16 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_filing_period() -> Non
         period="2T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
@@ -531,11 +578,16 @@ def test_stamp_refuses_when_parsed_receipt_does_not_match_profile_tax_id() -> No
         period="1T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_mismatch",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert JustificanteRepository().load("ABCD1234EFGH5678") is None
     filing = (
@@ -563,11 +615,16 @@ def test_stamp_refuses_when_no_current_filing_exists() -> None:
         period="1T",
     )
 
-    with pytest.raises(
-        LiveApplicationInputError,
-        match=r"application\.live\.justificante\.errors\.filing_record_missing",
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(
+            LiveApplicationInputError,
+            match=r"application\.live\.justificante\.errors\.filing_record_missing",
+        ),
     ):
-        register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+        register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
 
 def test_a_reconciling_capture_confirms_the_chain_and_keeps_the_presentation_instant() -> None:
@@ -607,7 +664,10 @@ def test_a_reconciling_capture_confirms_the_chain_and_keeps_the_presentation_ins
         csv=receipt.csv,
     )
 
-    confirmed = register_capture_as_filing_evidence(snapshot=snapshot, ports=_registration_ports())
+    with bundled_indexed_authority().operation() as operation:
+        confirmed = register_capture_as_filing_evidence(
+            snapshot=snapshot, ports=_registration_ports(), authority_operation=operation
+        )
 
     assert confirmed.filing_record_id == pending.filing_record_id
     assert confirmed.confirmation is AeatConfirmationState.CONFIRMADA

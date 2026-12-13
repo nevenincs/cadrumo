@@ -413,9 +413,13 @@ def test_filed_observation_capture_enrolls_matching_justificante_metadata(tmp_pa
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
         observation = stored_130_justificante_observation(store)
 
-        csvs = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        ).justificante_csvs
+        with bundled_indexed_authority().operation() as operation:
+            csvs = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            ).justificante_csvs
 
         assert csvs == ("ABCD1234EFGH5678",)
         loaded = JustificanteRepository().load("ABCD1234EFGH5678")
@@ -453,9 +457,13 @@ def test_a_committed_modelo_303_receipt_is_enrolled_from_the_register_path(tmp_p
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
         observation = stored_303_justificante_observation(store, expediente_id=expediente_id)
 
-        csvs = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        ).justificante_csvs
+        with bundled_indexed_authority().operation() as operation:
+            csvs = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            ).justificante_csvs
 
         assert csvs == (MODELO_303_FIXTURE_CSV,)
         loaded = JustificanteRepository().load(MODELO_303_FIXTURE_CSV)
@@ -493,9 +501,13 @@ def test_filed_observation_capture_refuses_invalid_justificante_metadata(
                 captured_csv=captured_csv,
             )
 
-            csvs = enroll_filed_justificante_evidence(
-                observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-            ).justificante_csvs
+            with bundled_indexed_authority().operation() as operation:
+                csvs = enroll_filed_justificante_evidence(
+                    observation,
+                    ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                    bucket_id=bucket_id,
+                    operation=operation,
+                ).justificante_csvs
 
             assert csvs == (), case_id
             assert JustificanteRepository().load(MODELO_130_FIXTURE_CSV) is None, case_id
@@ -514,9 +526,13 @@ def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_
         observation = stored_130_justificante_observation(store)
         filing = seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
         assert result.justificante_csvs == ("ABCD1234EFGH5678",)
         assert result.filing_record_ids == ()
@@ -565,9 +581,13 @@ def test_filed_observation_capture_keeps_existing_justificante_pdf_evidence_for_
         )
         events_before = BucketEventHistoryRepository().load()
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
         assert result.justificante_csvs == (MODELO_130_FIXTURE_CSV,)
         assert result.filing_record_ids == ()
@@ -614,9 +634,13 @@ def test_filed_observation_capture_keeps_existing_csv_register_evidence_for_same
         )
         events_before = BucketEventHistoryRepository().load()
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
         assert result.justificante_csvs == (MODELO_130_FIXTURE_CSV,)
         assert result.filing_record_ids == ()
@@ -660,9 +684,13 @@ def test_filed_observation_capture_leaves_a_different_confirmed_filing_untouched
             ),
         )
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
         assert result.filing_record_ids == ()
         assert result.conflicting_filing_record_ids == ()
@@ -697,9 +725,13 @@ def test_filed_observation_capture_does_not_stamp_current_filing_for_wrong_profi
         observation = stored_130_justificante_observation(store)
         seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
         assert result.justificante_csvs == ("ABCD1234EFGH5678",)
         assert result.filing_record_ids == ()

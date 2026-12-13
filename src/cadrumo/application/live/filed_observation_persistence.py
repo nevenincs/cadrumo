@@ -36,6 +36,7 @@ from ...core.logging import get_logger
 from ...core.modelo import Modelo
 from ...core.period import Period, PeriodKind
 from ...core.time.clock import madrid_wall_clock_to_utc
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.iva_compensation.carry_forward import iva_compensation_period_sort_key
 from ...domain.justificante.schema import Justificante
@@ -237,6 +238,7 @@ def enroll_filed_justificante_evidence(
     *,
     ports: FiledObservationPersistencePorts,
     bucket_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> FiledJustificanteEnrollmentResult:
     """Persist matching justificante metadata and reconcile the filing chain with it.
 
@@ -256,10 +258,7 @@ def enroll_filed_justificante_evidence(
 
     saved_csvs, notices, receipts = _persist_matching_justificante_receipts(observation, ports=ports)
     results = _reconcile_matching_justificante_receipts(
-        observation,
-        receipts=receipts,
-        bucket_id=bucket_id,
-        ports=ports,
+        observation, receipts=receipts, bucket_id=bucket_id, ports=ports, operation=operation
     )
     return _filed_justificante_enrollment_result(saved_csvs=saved_csvs, notices=notices, results=results)
 
@@ -300,10 +299,11 @@ def _reconcile_matching_justificante_receipts(
     receipts: list[tuple[Justificante, FiledObservationArtefactProtocol]],
     bucket_id: str,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> list[FilingReconciliationResult]:
     """Create filing-chain entries only for stored receipts under matching identity."""
     results: list[FilingReconciliationResult] = []
-    if receipts and _chain_identity_matches(observation, bucket_id=bucket_id, ports=ports):
+    if receipts and _chain_identity_matches(observation, bucket_id=bucket_id, ports=ports, operation=operation):
         for justificante, artefact in receipts:
             lexicals, casilla_values = _register_casillas(observation, receipt_csv=justificante.csv)
             results.append(
@@ -357,6 +357,7 @@ def _chain_identity_matches(
     *,
     bucket_id: str,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Return whether the period's in-force entry belongs to the authenticated taxpayer."""
     from .justificante import expected_tax_id_for_filing_record
@@ -370,7 +371,7 @@ def _chain_identity_matches(
     if current is None:
         return True
     try:
-        expected_tax_id = expected_tax_id_for_filing_record(current)
+        expected_tax_id = expected_tax_id_for_filing_record(current, authority_operation=operation)
     except LiveApplicationInputError:
         logger.warning(
             "filed observation: could not resolve profile tax identity for filing record %s",
