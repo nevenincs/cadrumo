@@ -57,6 +57,7 @@ from ...core.time.clock import now
 from ...domain.attachments.enums import AttachmentKind, AttachmentSource
 from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.notifications.sancion import SancionLiquidacion
 from .errors import (
     LiveApplicationInputError,
@@ -324,6 +325,7 @@ class NotificationDocumentService:
         bucket_id: str,
         row: NotificationRowProtocol,
         document: NotificationDocumentProtocol,
+        operation: PinnedAuthorityOperation,
     ) -> NotificationDocumentCustody:
         """Take custody of already-fetched document bytes and record the binding.
 
@@ -346,6 +348,7 @@ class NotificationDocumentService:
             row: The notification the document belongs to. Re-checked against
                 the legal guard before anything is written.
             document: The fetched bytes, held in memory.
+            operation: Generation-pinned authority operation.
 
         Returns:
             A :class:`NotificationDocumentCustody` carrying the persisted
@@ -421,7 +424,7 @@ class NotificationDocumentService:
             ),
         )
 
-        sancion, refusal = self._read_document(document)
+        sancion, refusal = self._read_document(document, operation=operation)
         record = NotificationDocumentRecord(
             certificado_id=row.certificado_id,
             bucket_id=bucket_id,
@@ -449,6 +452,7 @@ class NotificationDocumentService:
         session: object,
         row: NotificationRowProtocol,
         effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> NotificationDocumentCustody:
         """Fetch one already-read notification's document and take custody of it.
 
@@ -464,6 +468,7 @@ class NotificationDocumentService:
             row: The notification to fetch. Must be one AEAT already records as
                 read.
             effect_guard: Fresh authority fence held through encrypted local custody.
+            operation: Generation-pinned authority operation.
 
         Returns:
             The :class:`NotificationDocumentCustody` outcome. A second pull of
@@ -479,8 +484,8 @@ class NotificationDocumentService:
         document = await self._document_fetcher(session, row, settings=self._settings)
         if effect_guard is not None:
             async with effect_guard():
-                return self.persist_document(bucket_id=bucket_id, row=row, document=document)
-        return self.persist_document(bucket_id=bucket_id, row=row, document=document)
+                return self.persist_document(bucket_id=bucket_id, row=row, document=document, operation=operation)
+        return self.persist_document(bucket_id=bucket_id, row=row, document=document, operation=operation)
 
     def show(self, *, bucket_id: str, certificado_id: str) -> NotificationDocumentRecord:
         """Return the stored record for one certificado, or raise if none is stored."""
@@ -492,7 +497,7 @@ class NotificationDocumentService:
         return tuple(sorted(records, key=lambda record: record.fetched_at, reverse=True))
 
     def _read_document(
-        self, document: NotificationDocumentProtocol
+        self, document: NotificationDocumentProtocol, *, operation: PinnedAuthorityOperation
     ) -> tuple[SancionLiquidacion | None, NotificationParseRefusal | None]:
         """Read the document's text layer, returning either a record or a refusal.
 
@@ -506,7 +511,7 @@ class NotificationDocumentService:
         The extraction is in-memory: the bytes are never written to a path for
         a parser to open.
         """
-        sancion, refusal = self._document_reader.read(document)
+        sancion, refusal = self._document_reader.read(document, operation=operation)
         if refusal is not None:
             log.info(
                 "notification document reading refused: certificado=%s",

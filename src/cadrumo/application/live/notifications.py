@@ -363,7 +363,9 @@ async def pull_notification_document(
         on_session_write=on_session_write,
         operation="live-notification-document-pull",
     )
-    return await service.pull_document(bucket_id=bucket_id, session=session, row=row, effect_guard=effect_guard)
+    return await service.pull_document(
+        bucket_id=bucket_id, session=session, row=row, effect_guard=effect_guard, operation=authority_operation
+    )
 
 
 __all__ = [

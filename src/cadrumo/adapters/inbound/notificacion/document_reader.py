@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ....application.live.notification_ports import NotificationDocumentProtocol, NotificationParseRefusal
 from ....core.time.clock import today_madrid
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.notifications.sancion import SancionLiquidacion
 from ..pdf.page_text_extraction import extract_pages_text_from_bytes
 from .errors import NotificacionParseError, SancionArithmeticError, SancionParseError
@@ -31,8 +32,7 @@ class NotificationDocumentReader:
     """Extract and parse one fetched notification document without storage."""
 
     def read(
-        self,
-        document: NotificationDocumentProtocol,
+        self, document: NotificationDocumentProtocol, *, operation: PinnedAuthorityOperation
     ) -> tuple[SancionLiquidacion | None, NotificationParseRefusal | None]:
         """Return the complete reading, or the coded reason there is none."""
         try:
@@ -52,6 +52,7 @@ class NotificationDocumentReader:
                     certificado_id=str(document.certificado_id),
                     document_sha256=document.pdf_sha256,
                     effective_date=today_madrid(),
+                    authority=operation,
                 ),
                 None,
             )
