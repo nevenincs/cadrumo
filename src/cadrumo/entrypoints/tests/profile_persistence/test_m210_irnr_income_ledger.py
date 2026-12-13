@@ -315,15 +315,17 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
             event_repository=event_repository,
         )
 
-        before_mutation = aggregate_irnr_income_ledger_from_repositories(
-            bucket_id=_BUCKET_ID,
-            period=_PERIOD,
-            revision=revision,
-            modelo="210",
-            target_casilla_id="rendimientos_integros",
-            selected_official_tipo_renta_code="01",
-            transaction_repository=transaction_repository,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            before_mutation = aggregate_irnr_income_ledger_from_repositories(
+                bucket_id=_BUCKET_ID,
+                period=_PERIOD,
+                revision=revision,
+                modelo="210",
+                target_casilla_id="rendimientos_integros",
+                selected_official_tipo_renta_code="01",
+                transaction_repository=transaction_repository,
+                operation=operation,
+            )
         with ledger_ports_for_test(
             bucket_id=_BUCKET_ID,
             objects=runtime.repository,
@@ -339,15 +341,17 @@ def test_secure_store_keeps_explicit_classification_and_source_mutation_changes_
                 ports=ports,
                 occurred_at=_CLOCK,
             )
-        after_mutation = aggregate_irnr_income_ledger_from_repositories(
-            bucket_id=_BUCKET_ID,
-            period=_PERIOD,
-            revision=revision,
-            modelo="210",
-            target_casilla_id="rendimientos_integros",
-            selected_official_tipo_renta_code="01",
-            transaction_repository=transaction_repository,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            after_mutation = aggregate_irnr_income_ledger_from_repositories(
+                bucket_id=_BUCKET_ID,
+                period=_PERIOD,
+                revision=revision,
+                modelo="210",
+                target_casilla_id="rendimientos_integros",
+                selected_official_tipo_renta_code="01",
+                transaction_repository=transaction_repository,
+                operation=operation,
+            )
         persisted_foreign = transaction_repository.load().transactions[foreign_id]
 
     assert _gross_total(before_mutation) == Decimal("825.00")
