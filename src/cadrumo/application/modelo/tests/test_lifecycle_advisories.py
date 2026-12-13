@@ -160,7 +160,9 @@ def test_empty_handoff_is_explicit_and_mismatched_revision_refuses(operation: Pi
 def test_m210_window_reconstructs_canonical_renderer_facts(operation: PinnedAuthorityOperation) -> None:
     unit = _work_unit(operation, "210")
     revision = _revision(unit, values={"base_imponible": Decimal("900.00")}, tipo_renta_code="01")
-    expected = calculated_m210_plazo_resolution(work_unit=unit, revision=revision, workflow_profile=_profile())
+    expected = calculated_m210_plazo_resolution(
+        work_unit=unit, revision=revision, workflow_profile=_profile(), operation=operation
+    )
     assert expected is not None
 
     facts = build_modelo_lifecycle_advisories(

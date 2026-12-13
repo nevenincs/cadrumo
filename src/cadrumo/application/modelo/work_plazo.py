@@ -310,7 +310,7 @@ def calculated_m210_plazo_resolution(
     work_unit: WorkUnit,
     revision: CalculationRevision,
     workflow_profile: TaxpayerProfile,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> M210PlazoResolution | None:
     """Return the grounded post-calculation Modelo 210 plazo facts, if known.
 
@@ -383,13 +383,7 @@ def calculated_m210_plazo_resolution(
     }
     if tipo_renta_code is not None:
         context["tipo_renta_code"] = tipo_renta_code
-    if operation is None:
-        from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as bundled:
-            payment_cutoff_on = resolve_payment_cutoff(str(work_unit.modelo), window, operation=bundled).cutoff_on
-    else:
-        payment_cutoff_on = resolve_payment_cutoff(str(work_unit.modelo), window, operation=operation).cutoff_on
+    payment_cutoff_on = resolve_payment_cutoff(str(work_unit.modelo), window, operation=operation).cutoff_on
     if payment_cutoff_on is not None:
         context["payment_cutoff_on"] = payment_cutoff_on.isoformat()
 

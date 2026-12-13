@@ -10,6 +10,7 @@ import pytest
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.schema import ModeloRevision
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -177,12 +178,14 @@ def test_m123_result_disposition_uses_revision_specific_canonical_result_casilla
     revision = _verified_revision(work_unit, {result_casilla: Decimal("223.44")})
     profile = TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL"))
 
-    disposition = resolve_modelo_result_disposition(
-        work_unit=work_unit,
-        revision=revision,
-        workflow_profile=profile,
-        period=work_unit.period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        disposition = resolve_modelo_result_disposition(
+            work_unit=work_unit,
+            revision=revision,
+            workflow_profile=profile,
+            period=work_unit.period,
+            operation=operation,
+        )
 
     assert disposition is ResultDisposition.INGRESO
 
@@ -200,12 +203,13 @@ def test_resolve_modelo_result_disposition_rejects_printed_number_metadata_token
         {_M200_PRINTED_RESULT_NUMBER: Decimal("5000.00")},
     )
 
-    with pytest.raises(ModeloValidationError) as exc_info:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ModeloValidationError) as exc_info:
         resolve_modelo_result_disposition(
             work_unit=work_unit,
             revision=revision,
             workflow_profile=TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL")),
             period=work_unit.period,
+            operation=operation,
         )
 
     # The design prints the result number on the equity-statement sheets too, so the
@@ -229,12 +233,13 @@ def test_resolve_modelo_result_disposition_rejects_ambiguous_printed_number_meta
         {_M200_AMBIGUOUS_PRINTED_NUMBER: Decimal("5000.00")},
     )
 
-    with pytest.raises(ModeloValidationError) as exc_info:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ModeloValidationError) as exc_info:
         resolve_modelo_result_disposition(
             work_unit=work_unit,
             revision=revision,
             workflow_profile=TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL")),
             period=work_unit.period,
+            operation=operation,
         )
 
     candidates = _casillas_printing(

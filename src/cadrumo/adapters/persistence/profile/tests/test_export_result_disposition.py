@@ -21,6 +21,7 @@ from .....core.casilla_id import CasillaId
 from .....core.payment_election import PaymentElection
 from .....core.period import Period
 from .....core.refund_election import RefundElection
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.bindings import CasillaObservation
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from .....domain.deadlines.models import (
@@ -130,15 +131,17 @@ def _resolve_result_disposition(
 ) -> str | None:
     work_unit = _result_disposition_work_unit(modelo=modelo, period=period)
     revision = _result_disposition_revision(work_unit=work_unit, casilla_values=casilla_values)
-    disposition = resolve_modelo_result_disposition(
-        work_unit=work_unit,
-        revision=revision,
-        workflow_profile=profile,
-        period=period,
-        refund_election=refund_election,
-        payment_election=payment_election,
-        refund_account_country=refund_account_country,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        disposition = resolve_modelo_result_disposition(
+            work_unit=work_unit,
+            revision=revision,
+            workflow_profile=profile,
+            period=period,
+            refund_election=refund_election,
+            payment_election=payment_election,
+            refund_account_country=refund_account_country,
+            operation=operation,
+        )
     return None if disposition is None else disposition.value
 
 

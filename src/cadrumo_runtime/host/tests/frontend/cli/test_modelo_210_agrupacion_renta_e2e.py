@@ -226,11 +226,13 @@ def test_annual_grouped_rentas_persist_without_becoming_a_second_arithmetic_path
                 ports=_calculation_ports_147,
                 clock=_CLOCK,
             ).revision
-        plazo_resolution = calculated_m210_plazo_resolution(
-            work_unit=work_unit,
-            revision=revision,
-            workflow_profile=active_taxpayer_profile(work_unit),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            plazo_resolution = calculated_m210_plazo_resolution(
+                work_unit=work_unit,
+                revision=revision,
+                workflow_profile=active_taxpayer_profile(work_unit),
+                operation=operation,
+            )
 
     assert revision.detail_rows == rows
     assert revision.m210_official_tipo_renta_code == "01"

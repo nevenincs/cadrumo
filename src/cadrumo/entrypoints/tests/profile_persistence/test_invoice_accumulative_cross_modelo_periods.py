@@ -464,19 +464,21 @@ def _calculate_and_file_m303_quarter(secure_objects: SecureObjectRepository, *, 
     # through the production boundary against the seeded profile rather than
     # asserting one here: the disposition is a regulated determination and a
     # second derivation in a test would be a second authority on it.
-    persist_filed_revision_observation(
-        revision=revision,
-        work_unit=work_unit,
-        repository=CalculationObservationRepository(objects=secure_objects),
-        captured_at=_FILE_AT,
-        result_disposition=resolve_modelo_result_disposition(
-            work_unit=work_unit,
+    with bundled_indexed_authority().operation() as operation:
+        persist_filed_revision_observation(
             revision=revision,
-            workflow_profile=active_taxpayer_profile(work_unit),
-            period=work_unit.period,
-        ),
-        iva_compensation_history_repository=IvaCompensationHistoryRepository(),
-    )
+            work_unit=work_unit,
+            repository=CalculationObservationRepository(objects=secure_objects),
+            captured_at=_FILE_AT,
+            result_disposition=resolve_modelo_result_disposition(
+                work_unit=work_unit,
+                revision=revision,
+                workflow_profile=active_taxpayer_profile(work_unit),
+                period=work_unit.period,
+                operation=operation,
+            ),
+            iva_compensation_history_repository=IvaCompensationHistoryRepository(),
+        )
     return revision
 
 
