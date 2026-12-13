@@ -246,8 +246,7 @@ def registered_per_modelo_provider_modelos(
         contributor: [] for contributor in PerModeloAggregationContributor
     }
     for modelo_id in operation.modelo_ids():
-        directory = operation.modelo_directory(modelo_id)
-        revisions = tuple(operation.revision(modelo_id, metadata.id) for metadata in directory.revisions)
+        revisions = operation.revisions(modelo_id)
         if (provider := _provider_for_modelo_revisions(modelo_id, tuple(revisions))) is not None and provider:
             grouped[provider].append(modelo_id)
     return {contributor: tuple(sorted(modelos)) for contributor, modelos in grouped.items()}
@@ -278,8 +277,7 @@ def provider_for_modelo(
     is built only to name the supported set in a refusal.
     """
     if modelo == modelo.strip() and modelo in operation.modelo_ids():
-        directory = operation.modelo_directory(modelo)
-        revisions = tuple(operation.revision(modelo, metadata.id) for metadata in directory.revisions)
+        revisions = operation.revisions(modelo)
         if (provider := _provider_for_modelo_revisions(modelo, revisions)) is not None and provider:
             return provider
     supported = supported_per_modelo_modelos(operation=operation)

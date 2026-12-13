@@ -111,8 +111,8 @@ def _resolve_iva_registry_declarations(
     operation: PinnedAuthorityOperation,
 ) -> tuple[object, ...]:
     """Resolve the selected IVA model surfaces and governed fact catalogues."""
-    modelo_303 = operation.modelo_directory("303")
-    modelo_390 = operation.modelo_directory("390")
+    operation.require_modelo("303")
+    operation.require_modelo("390")
     fact_ids = (
         "iva-invoice-classification-catalogue",
         "iva-category-component-catalogue",
@@ -132,7 +132,7 @@ def _resolve_iva_registry_declarations(
     )
     if not all(isinstance(fact, ResolvedMappingFact) for fact in facts):
         raise TypeError("IVA applicability and catalogue declarations must resolve as mapping facts")
-    return (modelo_303, modelo_390, *facts)
+    return facts
 
 
 @dataclass(frozen=True, slots=True)

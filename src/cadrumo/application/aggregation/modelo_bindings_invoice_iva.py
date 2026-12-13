@@ -145,8 +145,8 @@ def _resolve_invoice_iva_registry_declarations(
     operation: PinnedAuthorityOperation,
 ) -> tuple[object, ...]:
     """Resolve the selected M303/M390 bindings and typed IVA mapping facts."""
-    modelo_303 = operation.modelo_directory("303")
-    modelo_390 = operation.modelo_directory("390")
+    operation.require_modelo("303")
+    operation.require_modelo("390")
     fact_ids = (
         "iva-invoice-classification-catalogue",
         "iva-category-component-catalogue",
@@ -164,7 +164,7 @@ def _resolve_invoice_iva_registry_declarations(
     )
     if not all(isinstance(fact, ResolvedMappingFact) for fact in facts):
         raise TypeError("IVA binding and applicability declarations must resolve as mapping facts")
-    return (modelo_303, modelo_390, *facts)
+    return facts
 
 
 def line_contributes_to_the_iva_screen(base_amount: Decimal, iva_amount: Decimal) -> bool:

@@ -186,8 +186,8 @@ def _modelo_reads_rental_reduction(modelo: str, *, operation: PinnedAuthorityOpe
         return False
     return any(
         provider.row_field == RentaInmuebleRowField.REDUCCION.value
-        for edition in operation.modelo_directory(modelo).revisions
-        for _binding, provider in renta_inmueble_columns(operation.revision(modelo, edition.id))
+        for revision in operation.revisions(modelo)
+        for _binding, provider in renta_inmueble_columns(revision)
     )
 
 
@@ -201,8 +201,8 @@ def _modelo_reads_ascendant_rows(modelo: str, *, operation: PinnedAuthorityOpera
         isinstance(binding.provider, ProfileProvider)
         and binding.provider.rows is not None
         and binding.provider.rows.object_path == RETIRED_ASCENDANT_DISABILITY_KEY_GROUP
-        for edition in operation.modelo_directory(modelo).revisions
-        for binding in operation.revision(modelo, edition.id).bindings
+        for revision in operation.revisions(modelo)
+        for binding in revision.bindings
     )
 
 
