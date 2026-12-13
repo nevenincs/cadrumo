@@ -14,7 +14,6 @@ from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 from cadrumo_client.contracts.contracts import RefusalError
 
 from ...core.async_cleanup import has_async_cleanup_failure
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.authority_store import GenerationAnswerMemo
 from ...domain.calculations.registry.capture_scope import (
     declares_filed_declarations_read_surface,
@@ -349,7 +348,7 @@ async def list_filed_data_bulk(
     year_from: int,
     year_to: int,
     modelos: tuple[str, ...] | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> BulkFiledDataListingReport:
@@ -359,8 +358,7 @@ async def list_filed_data_bulk(
         year_from: First filing year to query.
         year_to: Last filing year to query.
         modelos: Modelo codes to walk; every registry modelo when omitted.
-        operation: Caller-held generation-pinned authority operation; opened from
-            the indexed bundled authority when omitted.
+        operation: Generation-pinned authority operation.
         filed_data_port: Composed register acquisition capability. Its outer
             implementation owns session and browser lifecycles.
         effect_guard: Commit guard for encrypted session writes during authentication.
@@ -373,18 +371,6 @@ async def list_filed_data_bulk(
         raise LiveApplicationInputError(
             translated_message="live.errors.year_range_invalid",
         )
-
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return await list_filed_data_bulk(
-                filed_data_port=filed_data_port,
-                year_from=year_from,
-                year_to=year_to,
-                modelos=modelos,
-                operation=indexed_operation,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
     resolved_modelos = modelos if modelos is not None else operation.modelo_ids()
     rows: list[FiledDataListingRow] = []
     query_pairs, failures = plan_filed_capture_queries(

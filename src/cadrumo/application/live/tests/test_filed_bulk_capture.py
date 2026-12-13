@@ -562,14 +562,16 @@ def test_bulk_capture_accepts_limit_for_locally_bounded_unsupported_modelos(tmp_
 
 
 def test_bulk_listing_reports_registry_unsupported_modelos_as_local_boundaries() -> None:
-    report = asyncio.run(
-        list_filed_data_bulk(
-            filed_data_port=in_memory_filed_observation_test_bundle().filed_data_port,
-            year_from=2024,
-            year_to=2024,
-            modelos=("151", "721"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            list_filed_data_bulk(
+                filed_data_port=in_memory_filed_observation_test_bundle().filed_data_port,
+                year_from=2024,
+                year_to=2024,
+                modelos=("151", "721"),
+                operation=operation,
+            ),
+        )
 
     assert report.modelos == ("151", "721")
     assert report.row_count == 0
