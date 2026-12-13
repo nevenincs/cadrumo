@@ -491,7 +491,7 @@ class Borrador100SnapshotService(SnapshotService[Borrador100Snapshot, _Borrador1
         captured_at: datetime,
         source_url: str,
         binding_values: Mapping[BindingId, _BorradorValue],
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
         printed_observations: tuple[Borrador100PrintedObservation, ...] = (),
     ) -> Borrador100Snapshot:
         """Capture one document and return the snapshot it resolved to."""
@@ -513,7 +513,7 @@ class Borrador100SnapshotService(SnapshotService[Borrador100Snapshot, _Borrador1
         captured_at: datetime,
         source_url: str,
         binding_values: Mapping[BindingId, _BorradorValue],
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
         printed_observations: tuple[Borrador100PrintedObservation, ...] = (),
     ) -> Borrador100Capture:
         """Capture one document and report whether it was stored or resolved to a stored snapshot.
@@ -524,17 +524,6 @@ class Borrador100SnapshotService(SnapshotService[Borrador100Snapshot, _Borrador1
                 when a printed observation names a box the revision does not
                 identify or a box an admitted binding owns.
         """
-        if operation is None:
-            with bundled_indexed_authority().operation() as pinned:
-                return self.capture_with_outcome(
-                    filing_year=filing_year,
-                    period=period,
-                    captured_at=captured_at,
-                    source_url=source_url,
-                    binding_values=binding_values,
-                    operation=pinned,
-                    printed_observations=printed_observations,
-                )
         selected = operation.reading_snapshot(
             Modelo("100").value,
             filing_year=filing_year,

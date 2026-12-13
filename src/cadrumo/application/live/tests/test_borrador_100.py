@@ -173,13 +173,15 @@ def test_borrador_100_snapshot_service_captures_content_addressed_snapshot() -> 
     service = Borrador100SnapshotService(bucket_id=BUCKET_ID, repository=repository)
     values = {"renta-retencion-soportada-trabajo": Decimal("15.25")}
 
-    snapshot = service.capture(
-        filing_year=2025,
-        period=_PERIOD,
-        captured_at=_CAPTURED_AT,
-        source_url=_SOURCE,
-        binding_values=values,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        snapshot = service.capture(
+            filing_year=2025,
+            period=_PERIOD,
+            captured_at=_CAPTURED_AT,
+            source_url=_SOURCE,
+            binding_values=values,
+            operation=operation,
+        )
 
     assert snapshot.snapshot_id == derive_borrador_100_snapshot_id(
         filing_year=2025,
@@ -196,13 +198,15 @@ def test_borrador_100_snapshot_identity_ignores_the_capture_instant_and_follows_
     service = Borrador100SnapshotService(bucket_id=BUCKET_ID, repository=repository)
 
     def capture(*, hours: int, amount: str) -> Borrador100Snapshot:
-        return service.capture(
-            filing_year=2025,
-            period=_PERIOD,
-            captured_at=_CAPTURED_AT + timedelta(hours=hours),
-            source_url=_SOURCE,
-            binding_values={"renta-retencion-soportada-trabajo": Decimal(amount)},
-        )
+        with bundled_indexed_authority().operation() as operation:
+            return service.capture(
+                filing_year=2025,
+                period=_PERIOD,
+                captured_at=_CAPTURED_AT + timedelta(hours=hours),
+                source_url=_SOURCE,
+                binding_values={"renta-retencion-soportada-trabajo": Decimal(amount)},
+                operation=operation,
+            )
 
     first = capture(hours=0, amount="15.25")
     again = capture(hours=30, amount="15.25")
@@ -282,13 +286,14 @@ def test_borrador_capture_refuses_a_key_the_pinned_revision_does_not_admit_befor
     repository = InMemoryBorradorRepository(bucket_id=BUCKET_ID)
     service = Borrador100SnapshotService(bucket_id=BUCKET_ID, repository=repository)
 
-    with pytest.raises(LiveApplicationInputError) as refused:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(LiveApplicationInputError) as refused:
         service.capture(
             filing_year=2025,
             period=_PERIOD,
             captured_at=_CAPTURED_AT,
             source_url=_SOURCE,
             binding_values={"renta-retencion-soportada-trabajo": Decimal("1.00"), key: Decimal("15.25")},
+            operation=operation,
         )
 
     assert refused.value.translated_message == "application.live.borrador.errors.binding_keys_not_admitted"
@@ -300,13 +305,15 @@ def test_borrador_show_refuses_persisted_registry_revision_divergence() -> None:
     """The operator-facing show boundary never exposes stale binding values."""
     repository = InMemoryBorradorRepository(bucket_id=BUCKET_ID)
     service = Borrador100SnapshotService(bucket_id=BUCKET_ID, repository=repository)
-    snapshot = service.capture(
-        filing_year=2025,
-        period=_PERIOD,
-        captured_at=_CAPTURED_AT,
-        source_url=_SOURCE,
-        binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        snapshot = service.capture(
+            filing_year=2025,
+            period=_PERIOD,
+            captured_at=_CAPTURED_AT,
+            source_url=_SOURCE,
+            binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
+            operation=operation,
+        )
     repository.save(
         snapshot.model_copy(
             update={
@@ -330,13 +337,14 @@ def test_borrador_100_snapshot_service_rejects_non_binding_id_keys() -> None:
         repository=InMemoryBorradorRepository(bucket_id=BUCKET_ID),
     )
 
-    with pytest.raises(ValidationError, match="binding_values"):
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ValidationError, match="binding_values"):
         service.capture(
             filing_year=2025,
             period=_PERIOD,
             captured_at=_CAPTURED_AT,
             source_url=_SOURCE,
             binding_values={"Casilla 0500": Decimal("15.25")},
+            operation=operation,
         )
 
 
@@ -347,13 +355,15 @@ def test_borrador_100_snapshot_service_deduplicates_identical_captures() -> None
     )
 
     def capture() -> Borrador100Snapshot:
-        return service.capture(
-            filing_year=2025,
-            period=_PERIOD,
-            captured_at=_CAPTURED_AT,
-            source_url=_SOURCE,
-            binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
-        )
+        with bundled_indexed_authority().operation() as operation:
+            return service.capture(
+                filing_year=2025,
+                period=_PERIOD,
+                captured_at=_CAPTURED_AT,
+                source_url=_SOURCE,
+                binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
+                operation=operation,
+            )
 
     first = capture()
     second = capture()
@@ -365,20 +375,24 @@ def test_borrador_100_snapshot_service_deduplicates_identical_captures() -> None
 def test_borrador_100_snapshot_service_supersedes_prior_current_snapshot() -> None:
     repository = InMemoryBorradorRepository(bucket_id=BUCKET_ID)
     service = Borrador100SnapshotService(bucket_id=BUCKET_ID, repository=repository)
-    older = service.capture(
-        filing_year=2025,
-        period=_PERIOD,
-        captured_at=datetime(2026, 4, 3, 10, 0, tzinfo=UTC),
-        source_url=_SOURCE,
-        binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
-    )
-    newer = service.capture(
-        filing_year=2025,
-        period=_PERIOD,
-        captured_at=datetime(2026, 4, 4, 10, 0, tzinfo=UTC),
-        source_url=_SOURCE,
-        binding_values={"renta-retencion-soportada-trabajo": Decimal("16.25")},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        older = service.capture(
+            filing_year=2025,
+            period=_PERIOD,
+            captured_at=datetime(2026, 4, 3, 10, 0, tzinfo=UTC),
+            source_url=_SOURCE,
+            binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
+            operation=operation,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        newer = service.capture(
+            filing_year=2025,
+            period=_PERIOD,
+            captured_at=datetime(2026, 4, 4, 10, 0, tzinfo=UTC),
+            source_url=_SOURCE,
+            binding_values={"renta-retencion-soportada-trabajo": Decimal("16.25")},
+            operation=operation,
+        )
 
     assert repository.load(older.snapshot_id).state is SnapshotLifecycleState.SUPERSEDED
     assert repository.load(older.snapshot_id).superseded_by_snapshot_id == newer.snapshot_id
@@ -394,20 +408,24 @@ def test_borrador_100_snapshot_service_supersedes_prior_current_snapshot() -> No
 def test_borrador_100_snapshot_service_preserves_newer_current_for_out_of_order_capture() -> None:
     repository = InMemoryBorradorRepository(bucket_id=BUCKET_ID)
     service = Borrador100SnapshotService(bucket_id=BUCKET_ID, repository=repository)
-    newer = service.capture(
-        filing_year=2025,
-        period=_PERIOD,
-        captured_at=datetime(2026, 4, 4, 10, 0, tzinfo=UTC),
-        source_url=_SOURCE,
-        binding_values={"renta-retencion-soportada-trabajo": Decimal("16.25")},
-    )
-    older = service.capture(
-        filing_year=2025,
-        period=_PERIOD,
-        captured_at=datetime(2026, 4, 3, 10, 0, tzinfo=UTC),
-        source_url=_SOURCE,
-        binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        newer = service.capture(
+            filing_year=2025,
+            period=_PERIOD,
+            captured_at=datetime(2026, 4, 4, 10, 0, tzinfo=UTC),
+            source_url=_SOURCE,
+            binding_values={"renta-retencion-soportada-trabajo": Decimal("16.25")},
+            operation=operation,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        older = service.capture(
+            filing_year=2025,
+            period=_PERIOD,
+            captured_at=datetime(2026, 4, 3, 10, 0, tzinfo=UTC),
+            source_url=_SOURCE,
+            binding_values={"renta-retencion-soportada-trabajo": Decimal("15.25")},
+            operation=operation,
+        )
 
     assert repository.load(newer.snapshot_id).state is SnapshotLifecycleState.ACTIVE
     assert repository.load(older.snapshot_id).state is SnapshotLifecycleState.SUPERSEDED
