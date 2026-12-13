@@ -26,7 +26,7 @@ from cadrumo.domain.submission.models import ModeloDraftStatus
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.schema_input_kind import InputKind
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.temporal import select_revision
@@ -180,7 +180,8 @@ def test_revision_replay_inputs_include_calculated_informational_casillas() -> N
         casilla_values={_M390_EJERCICIO_CASILLA: Decimal(_M390_YEAR)},
     )
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert replay_inputs[_M390_EJERCICIO_CASILLA] == str(_M390_YEAR)
 
@@ -201,7 +202,8 @@ def test_revision_replay_never_turns_a_text_casilla_placeholder_into_zero_text()
         },
     )
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert replay_inputs[_M390_EJERCICIO_CASILLA] == str(_M390_YEAR)
     assert _M390_TIPO_DECLARACION_CASILLA not in replay_inputs
@@ -218,11 +220,15 @@ def test_revision_replay_preserves_a_stated_date_and_omits_an_absent_date_placeh
         casilla_values={signature_date: Decimal("0")},
     )
 
-    assert signature_date not in revision_filing_replay_inputs(revision=absent, work_unit=work_unit)
-    assert (
-        revision_filing_replay_inputs(revision=stated, work_unit=work_unit)[signature_date]
-        == date(_YEAR, 2, 1).isoformat()
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert signature_date not in revision_filing_replay_inputs(
+            revision=absent, work_unit=work_unit, operation=operation
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            revision_filing_replay_inputs(revision=stated, work_unit=work_unit, operation=operation)[signature_date]
+            == date(_YEAR, 2, 1).isoformat()
+        )
 
 
 def test_revision_replay_inputs_do_not_replay_required_manual_defaults() -> None:
@@ -236,7 +242,8 @@ def test_revision_replay_inputs_do_not_replay_required_manual_defaults() -> None
         casilla_values={manual_required.id: Decimal("0")},
     )
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert manual_required.id not in replay_inputs
 
@@ -254,11 +261,13 @@ def test_revision_replay_inputs_zero_not_applicable_m100_pagos_relations_for_sal
         iva_regime=IVARegime("GENERAL"),
     )
 
-    replay_inputs = revision_filing_replay_inputs(
-        revision=revision,
-        work_unit=work_unit,
-        workflow_profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(
+            revision=revision,
+            work_unit=work_unit,
+            workflow_profile=profile,
+            operation=operation,
+        )
 
     assert replay_inputs["renta-modelo-130-pagos-fraccionados"] == "123.45"
     assert replay_inputs["renta-modelo-131-pagos-fraccionados"] == "0"
@@ -275,11 +284,13 @@ def test_revision_replay_inputs_keep_applicable_m100_pagos_relation_unresolved()
         iva_regime=IVARegime("GENERAL"),
     )
 
-    replay_inputs = revision_filing_replay_inputs(
-        revision=revision,
-        work_unit=work_unit,
-        workflow_profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(
+            revision=revision,
+            work_unit=work_unit,
+            workflow_profile=profile,
+            operation=operation,
+        )
 
     assert "renta-modelo-130-pagos-fraccionados" not in replay_inputs
     assert replay_inputs["renta-modelo-131-pagos-fraccionados"] == "0"
@@ -352,7 +363,8 @@ def test_revision_replay_inputs_replay_the_payer_record_credit_a_calculation_sto
         casilla_values={_M100_RETENCIONES_TRABAJO_CASILLA: Decimal("4500.00")},
     )
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert replay_inputs[_M100_RETENCION_SOPORTADA_TRABAJO_BINDING] == "4500.00"
     assert _M100_RETENCIONES_TRABAJO_CASILLA not in replay_inputs
@@ -386,8 +398,10 @@ def test_revision_replay_inputs_never_turn_a_0596_figure_into_a_payer_record_cre
         },
     )
 
-    keyed_inputs = revision_filing_replay_inputs(revision=keyed, work_unit=work_unit)
-    verified_inputs = revision_filing_replay_inputs(revision=verified, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        keyed_inputs = revision_filing_replay_inputs(revision=keyed, work_unit=work_unit, operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        verified_inputs = revision_filing_replay_inputs(revision=verified, work_unit=work_unit, operation=operation)
 
     for replay_inputs in (keyed_inputs, verified_inputs):
         assert _M100_RETENCION_SOPORTADA_TRABAJO_BINDING not in replay_inputs
@@ -414,7 +428,8 @@ def test_revision_replay_inputs_replay_an_override_for_a_binding_the_registry_re
         casilla_values={_M100_RETENCIONES_TRABAJO_CASILLA: Decimal("4500.00")},
     )
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert replay_inputs[_M100_M111_RETENCIONES_BINDING] == "4500.00"
 
@@ -434,7 +449,8 @@ def test_revision_replay_inputs_strip_m349_country_prefix_from_export_nif_subfie
         ),
     )
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert replay_inputs["iva-349-operador-row-codigo-pais"] == {"1": "DE"}
     assert replay_inputs["iva-349-operador-row-nif"] == {"1": "123456789"}
@@ -458,7 +474,8 @@ def test_revision_replay_inputs_project_m349_rectification_row_bindings() -> Non
         ),
     )
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert replay_inputs["iva-349-rectificacion-row-codigo-pais"] == {"1": "DE"}
     assert replay_inputs["iva-349-rectificacion-row-nif"] == {"1": "123456789"}
@@ -482,7 +499,8 @@ def test_revision_replay_inputs_project_m720_row_binding_values_into_draft_rows(
     }
     revision = _revision(work_unit, row_binding_values=row_binding_values)
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
     draft = build_draft(
         modelo="720",
         period=work_unit.period,
@@ -571,7 +589,8 @@ def _replayed_annual_draft(
         row_binding_values=row_binding_values,
         casilla_values=expected_values,
     )
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
     draft = build_draft(
         modelo=modelo,
         period=work_unit.period,
@@ -918,7 +937,8 @@ def test_persisted_m232_rows_produce_no_replay_inputs_when_absent() -> None:
     work_unit = _work_unit(modelo="232", filing_year=_YEAR, period_code="0A")
     revision = _revision(work_unit)
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert not [key for key in replay_inputs if str(key).startswith("vinculada-")]
 
@@ -934,7 +954,8 @@ def test_persisted_m232_row_reaches_filing_replay() -> None:
     row = _m232_row(1)
     revision = _revision(work_unit, detail_rows=(row,))
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     assert replay_inputs["vinculada-1-nif"] == row.nif
     assert replay_inputs["vinculada-1-tipo-vinculacion"] == row.tipo_vinculacion
@@ -953,7 +974,8 @@ def test_persisted_m232_rows_fill_every_declared_row_slot() -> None:
     rows = tuple(_m232_row(index) for index in range(1, 6))
     revision = _revision(work_unit, detail_rows=rows)
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     for index, row in enumerate(rows, start=1):
         assert replay_inputs[f"vinculada-{index}-nif"] == row.nif
@@ -972,7 +994,8 @@ def test_m232_replay_keys_are_declared_casillas_of_the_resolved_revision() -> No
     resolved_revision = _resolved_revision(modelo="232", filing_year=_YEAR, period_code="0A")
     declared = {casilla.id for casilla in resolved_revision.casillas}
 
-    replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
 
     projected = {key for key in replay_inputs if str(key).startswith("vinculada-")}
     assert projected

@@ -389,7 +389,7 @@ def test_m202_calculation_revision_replays_to_draft_on_the_same_sanctioned_filin
     assert calculation_filing_date(work_unit.period) == expected_filing_date
     assert filing_period_date(work_unit.period) == expected_filing_date
 
-    replay_inputs = revision_filing_replay_inputs(revision=calculated, work_unit=work_unit)
+    replay_inputs = revision_filing_replay_inputs(revision=calculated, work_unit=work_unit, operation=operation)
     draft = build_draft(
         modelo=_M202,
         period=work_unit.period,
