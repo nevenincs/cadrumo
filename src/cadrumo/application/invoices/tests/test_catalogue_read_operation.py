@@ -21,7 +21,7 @@ from ....core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.iva.schema import InvoiceKind
 from ...exchange_rate_provider import exchange_rate_provider
 from ...operations import profile_guard
@@ -148,19 +148,21 @@ def _receipt(
 
 
 def _invoice_snapshot() -> CatalogueInvoiceSnapshot:
-    invoice = build_catalogue_invoice(
-        bucket_id=str(_PROFILE),
-        kind=InvoiceKind.RECEIVED,
-        invoice_number="2026-0142",
-        issued_at=date(2026, 4, 15),
-        counterparty_name="Synthetic supplier",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        taxable_base=Decimal("100.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=str(_PROFILE),
+            kind=InvoiceKind.RECEIVED,
+            invoice_number="2026-0142",
+            issued_at=date(2026, 4, 15),
+            counterparty_name="Synthetic supplier",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     return CatalogueInvoiceSnapshot.from_invoice(invoice, documents=InvoiceDocumentIndex.from_manifests(()))
 
 

@@ -60,6 +60,7 @@ from cadrumo.core.iva_category_resolution import IvaCategoryOutcome
 from cadrumo.domain.iva.schema import EUMemberState, IvaCategory, IvaRateKind
 from cadrumo.domain.iva.supply_nature import SupplyNature
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.iva.classification import CustomerTaxStatus, IvaInvoiceClassificationCriteria, TransactionKind
 from ....domain.iva.schema import InvoiceKind, IvaTerritorialScope
 from .clean_invoice_draft_support import clean_invoice_draft
@@ -232,19 +233,21 @@ def _establishment() -> ConfirmedEstablishment:
 
 
 def _invoice():
-    return build_catalogue_invoice(
-        bucket_id="20202020-2020-4202-8202-202020202020",
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="F-2026-0142",
-        issued_at=date(2026, 3, 10),
-        taxable_base=Decimal("137.25"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id="20202020-2020-4202-8202-202020202020",
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="F-2026-0142",
+            issued_at=date(2026, 3, 10),
+            taxable_base=Decimal("137.25"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
 
 
 def test_invoice_draft_projection_carries_all_fields_and_private_facturae_class() -> None:

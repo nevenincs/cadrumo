@@ -12,6 +12,7 @@ from cadrumo.application.invoices.catalogue_creation import build_catalogue_invo
 from cadrumo.domain.currency.service import ECB_RATE_SOURCE_ID
 from cadrumo.tests.ecb_stub import ecb_csv_fetch
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.iva.schema import InvoiceKind
 
@@ -30,19 +31,21 @@ def _rated_provider() -> EcbReferenceRateProvider:
 
 
 def _invoice(*, provider: EcbReferenceRateProvider):
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Überseehandel GmbH",
-        counterparty_tax_id="DE811907980",
-        counterparty_country="DE",
-        invoice_number="OS-2025-0031",
-        issued_at=_QUOTE_DATE,
-        taxable_base=_BASE,
-        iva_rate=None,
-        currency="USD",
-        rate_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Überseehandel GmbH",
+            counterparty_tax_id="DE811907980",
+            counterparty_country="DE",
+            invoice_number="OS-2025-0031",
+            issued_at=_QUOTE_DATE,
+            taxable_base=_BASE,
+            iva_rate=None,
+            currency="USD",
+            rate_provider=provider,
+            operation=operation,
+        )
 
 
 def test_a_rated_ecb_conversion_reaches_the_record_with_full_provenance() -> None:

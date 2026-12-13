@@ -23,6 +23,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.hashing import content_hash_hex
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
@@ -37,19 +38,21 @@ _COUNTERPARTY_CIF = "B00010157"
 
 
 def _invoice(invoice_number: str, *, taxable_base: Decimal, bucket_id: str = _RUNTIME_BUCKET_ID) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=bucket_id,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id=_COUNTERPARTY_CIF,
-        counterparty_country="ES",
-        invoice_number=invoice_number,
-        issued_at=date(2026, 3, 10),
-        taxable_base=taxable_base,
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=bucket_id,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id=_COUNTERPARTY_CIF,
+            counterparty_country="ES",
+            invoice_number=invoice_number,
+            issued_at=date(2026, 3, 10),
+            taxable_base=taxable_base,
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
 
 
 def test_invoice_catalogue_fingerprint_changes_when_an_invoice_changes() -> None:

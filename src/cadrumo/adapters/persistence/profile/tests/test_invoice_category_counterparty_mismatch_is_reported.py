@@ -50,6 +50,7 @@ from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueRead
 from .....core.aggregation import IntracomOperationType
 from .....core.period import Period
 from .....domain.bienes_inversion.register import BienesInversionIvaRegister
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import InvoiceKind, IvaCategory
 from .....domain.transactions.date_partition import LedgerDatePartition
@@ -89,23 +90,25 @@ def _persist_contradicted_supply(secure_objects: SecureObjectRepository) -> str:
     # A record stored before a Modelo 349 clave needed a counterparty in the Union: it is
     # admitted for a German acquirer and then read back as the Swiss one it was stored as,
     # which a hydrating read still accepts so the record can be corrected.
-    admitted = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Muenchen Handel GmbH",
-        counterparty_tax_id="DE123456789",
-        counterparty_country="DE",
-        invoice_number=f"FAC-{_YEAR}-CONTRADICTED",
-        issued_at=date(_YEAR, 2, 14),
-        taxable_base=_BASE,
-        iva_rate=Decimal("0"),
-        currency="EUR",
-        iva_category=IvaCategory("intra_community_supply"),
-        # Clave E: an ordinary entrega intracomunitaria. Stated because the
-        # category alone cannot separate E from the exempt-importation claves.
-        operation_type=IntracomOperationType.E,
-        rate_provider=recorded_ecb_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        admitted = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Muenchen Handel GmbH",
+            counterparty_tax_id="DE123456789",
+            counterparty_country="DE",
+            invoice_number=f"FAC-{_YEAR}-CONTRADICTED",
+            issued_at=date(_YEAR, 2, 14),
+            taxable_base=_BASE,
+            iva_rate=Decimal("0"),
+            currency="EUR",
+            iva_category=IvaCategory("intra_community_supply"),
+            # Clave E: an ordinary entrega intracomunitaria. Stated because the
+            # category alone cannot separate E from the exempt-importation claves.
+            operation_type=IntracomOperationType.E,
+            rate_provider=recorded_ecb_rate_provider(),
+            operation=operation,
+        )
     invoice = Invoice.model_validate(
         admitted.model_dump(exclude={"invoice_id"})
         | {
@@ -200,23 +203,25 @@ def test_a_supportable_supply_produces_no_advisory(secure_objects: SecureObjectR
     an advisory that fires on sound data is noise the operator learns to skip
     -- which is how the report stops being read before it is ever needed.
     """
-    invoice = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Lisboa Comercio Lda",
-        counterparty_tax_id="PT501442600",
-        counterparty_country="PT",
-        invoice_number=f"FAC-{_YEAR}-SOUND",
-        issued_at=date(_YEAR, 2, 14),
-        taxable_base=_BASE,
-        iva_rate=Decimal("0"),
-        currency="EUR",
-        iva_category=IvaCategory("intra_community_supply"),
-        # Clave E: an ordinary entrega intracomunitaria. Stated because the
-        # category alone cannot separate E from the exempt-importation claves.
-        operation_type=IntracomOperationType.E,
-        rate_provider=recorded_ecb_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Lisboa Comercio Lda",
+            counterparty_tax_id="PT501442600",
+            counterparty_country="PT",
+            invoice_number=f"FAC-{_YEAR}-SOUND",
+            issued_at=date(_YEAR, 2, 14),
+            taxable_base=_BASE,
+            iva_rate=Decimal("0"),
+            currency="EUR",
+            iva_category=IvaCategory("intra_community_supply"),
+            # Clave E: an ordinary entrega intracomunitaria. Stated because the
+            # category alone cannot separate E from the exempt-importation claves.
+            operation_type=IntracomOperationType.E,
+            rate_provider=recorded_ecb_rate_provider(),
+            operation=operation,
+        )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(
         build_invoice_catalogue((invoice,)),
     )

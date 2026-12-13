@@ -29,7 +29,7 @@ from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.ledger.preflight import preflight_ledger_tax_readiness
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.iva.schema import InvoiceKind
@@ -54,19 +54,21 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
 
 def _received(objects: SecureObjectRepository, number: str, issued_on: date) -> str:
     """Store a received invoice of base 1.000,00 and IVA 21 %: 1.210,00 in all."""
-    invoice = build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Proveedor Sintetico SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number=number,
-        issued_at=issued_on,
-        taxable_base=Decimal("1000.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Proveedor Sintetico SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number=number,
+            issued_at=issued_on,
+            taxable_base=Decimal("1000.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     held = repository.load()
     repository.save(InvoiceCatalogue.model_validate({"invoices": {**held.invoices, invoice.invoice_id: invoice}}))

@@ -27,6 +27,8 @@ from cadrumo.domain.transactions.enums import BusinessClassification, Transactio
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
+
 BUCKET_ID = "30330303-3030-4303-8303-303303303303"
 YEAR = 2025
 T0 = datetime(2025, 1, 10, 10, 0, tzinfo=UTC)
@@ -246,20 +248,22 @@ def persist_year_of_invoices(
     stored: StoredIvaByPeriod = {}
     catalogue_ports = build_catalogue_creation_ports(bucket_id=BUCKET_ID)
     for period, facts in facts_by_period.items():
-        purchase_invoice = build_catalogue_invoice(
-            bucket_id=BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            counterparty_name="Proveedor Taller SL",
-            counterparty_tax_id="B00010157",
-            counterparty_country="ES",
-            iva_category=IvaCategory("domestic_general"),
-            invoice_number=f"REC-{filing_year}-{period}",
-            issued_at=date(filing_year, _QUARTER_MONTH[period], 10),
-            taxable_base=facts["received_base"],
-            iva_rate=received_rate_percent,
-            currency="EUR",
-            rate_provider=catalogue_ports.rate_provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            purchase_invoice = build_catalogue_invoice(
+                bucket_id=BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                counterparty_name="Proveedor Taller SL",
+                counterparty_tax_id="B00010157",
+                counterparty_country="ES",
+                iva_category=IvaCategory("domestic_general"),
+                invoice_number=f"REC-{filing_year}-{period}",
+                issued_at=date(filing_year, _QUARTER_MONTH[period], 10),
+                taxable_base=facts["received_base"],
+                iva_rate=received_rate_percent,
+                currency="EUR",
+                rate_provider=catalogue_ports.rate_provider,
+                operation=operation,
+            )
         purchase_invoices.append(purchase_invoice)
         issued = iva_transaction(
             f"sale-{period}",
@@ -401,20 +405,22 @@ def seed_m303_period_cuotas(
         )
     if soportado and f"wallet-purchase-{year}-{quarter}" not in present:
         catalogue_ports = build_catalogue_creation_ports(bucket_id=work_unit.bucket_id)
-        purchase_invoice = build_catalogue_invoice(
-            bucket_id=work_unit.bucket_id,
-            kind=InvoiceKind.RECEIVED,
-            counterparty_name="Proveedor Taller SL",
-            counterparty_tax_id="B00010157",
-            counterparty_country="ES",
-            iva_category=IvaCategory("domestic_general"),
-            invoice_number=f"WALLET-REC-{year}-{quarter}",
-            issued_at=transaction_booked_date(quarter, filing_year=year),
-            taxable_base=_m303_period_cuota_base(soportado),
-            iva_rate=Decimal("21"),
-            currency="EUR",
-            rate_provider=catalogue_ports.rate_provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            purchase_invoice = build_catalogue_invoice(
+                bucket_id=work_unit.bucket_id,
+                kind=InvoiceKind.RECEIVED,
+                counterparty_name="Proveedor Taller SL",
+                counterparty_tax_id="B00010157",
+                counterparty_country="ES",
+                iva_category=IvaCategory("domestic_general"),
+                invoice_number=f"WALLET-REC-{year}-{quarter}",
+                issued_at=transaction_booked_date(quarter, filing_year=year),
+                taxable_base=_m303_period_cuota_base(soportado),
+                iva_rate=Decimal("21"),
+                currency="EUR",
+                rate_provider=catalogue_ports.rate_provider,
+                operation=operation,
+            )
         purchase = iva_transaction(
             f"wallet-purchase-{year}-{quarter}",
             direction=TransactionDirection.OUTGOING,

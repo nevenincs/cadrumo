@@ -29,7 +29,7 @@ from ....application.ledger.actions_manual import link_manual_transaction_invoic
 from ....application.ledger.manual_update import update_manual_transaction
 from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -79,19 +79,21 @@ def test_two_adds_a_link_and_an_unrelated_update_made_together_all_commit(
 ) -> None:
     """Four writers start together on one profile; each row ends as its own writer left it."""
     del operation
-    invoice = build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Cliente Sintetico SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="CONC-0001",
-        issued_at=_DAY,
-        taxable_base=Decimal("1000.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Cliente Sintetico SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="CONC-0001",
+            issued_at=_DAY,
+            taxable_base=Decimal("1000.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).insert_with_secure_object_writes((invoice,), ())
     linked_id = _add(objects, "cobro-enlazado")
     updated_id = _add(objects, "cobro-editado")

@@ -49,6 +49,7 @@ from ....application.modelo.work_form_models import ModeloFormField, ModeloWorkF
 from ....application.modelo.work_form_service import load_modelo_work_form
 from ....core.absence_attestation_family import AbsenceAttestationFamily
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tax_id_format import runtime_tax_id_format
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
@@ -141,21 +142,23 @@ def _keep_received_invoices(work: SeededOperatorWork, *numbers: str) -> None:
     catalogue = work.ports.invoice_repository.load()
     invoices = dict(catalogue.invoices)
     for day, number in enumerate(numbers, start=3):
-        invoice = build_catalogue_invoice(
-            bucket_id=bucket_id,
-            kind=InvoiceKind.RECEIVED,
-            counterparty_name="Proveedor SL",
-            counterparty_tax_id="B00015016",
-            counterparty_country="ES",
-            invoice_number=number,
-            issued_at=date(year, 2, day),
-            taxable_base=Decimal("120.00"),
-            iva_rate=Decimal("21"),
-            currency="EUR",
-            retention_amount=None,
-            iva_category=None,
-            rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            invoice = build_catalogue_invoice(
+                bucket_id=bucket_id,
+                kind=InvoiceKind.RECEIVED,
+                counterparty_name="Proveedor SL",
+                counterparty_tax_id="B00015016",
+                counterparty_country="ES",
+                invoice_number=number,
+                issued_at=date(year, 2, day),
+                taxable_base=Decimal("120.00"),
+                iva_rate=Decimal("21"),
+                currency="EUR",
+                retention_amount=None,
+                iva_category=None,
+                rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
+                operation=operation,
+            )
         invoices[invoice.invoice_id] = invoice
     work.ports.invoice_repository.save(catalogue.model_copy(update={"invoices": invoices}))
 

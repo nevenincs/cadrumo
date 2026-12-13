@@ -76,21 +76,23 @@ def _invoice(
     number: str = "US-0031",
     operation_date: date | None = None,
 ) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Überseehandel GmbH",
-        counterparty_tax_id="DE811907980",
-        counterparty_country="DE",
-        invoice_number=number,
-        issued_at=_issue_date(),
-        operation_date=operation_date,
-        taxable_base=_BASE,
-        iva_rate=None,
-        currency=currency,
-        declared_fx_rate=declared_fx_rate,
-        rate_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Überseehandel GmbH",
+            counterparty_tax_id="DE811907980",
+            counterparty_country="DE",
+            invoice_number=number,
+            issued_at=_issue_date(),
+            operation_date=operation_date,
+            taxable_base=_BASE,
+            iva_rate=None,
+            currency=currency,
+            declared_fx_rate=declared_fx_rate,
+            rate_provider=provider,
+            operation=operation,
+        )
 
 
 def test_a_declared_rate_converts_the_invoice_and_its_lines_and_names_the_operator() -> None:

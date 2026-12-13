@@ -63,6 +63,7 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.tests.ready_profile_support import seed_ready_profile
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from .ready_profile_taxpayer import ready_profile_tax_id
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -102,21 +103,23 @@ def secure_objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
 
 def _invoice(row: _Row) -> Invoice:
     kind, number, (month, day), name, tax_id, base = row
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=kind,
-        counterparty_name=name,
-        counterparty_tax_id=tax_id,
-        counterparty_country="ES",
-        invoice_number=number,
-        issued_at=date(_year(), month, day),
-        taxable_base=base,
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        retention_amount=None,
-        iva_category=IvaCategory("domestic_general"),
-        rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=kind,
+            counterparty_name=name,
+            counterparty_tax_id=tax_id,
+            counterparty_country="ES",
+            invoice_number=number,
+            issued_at=date(_year(), month, day),
+            taxable_base=base,
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            retention_amount=None,
+            iva_category=IvaCategory("domestic_general"),
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            operation=operation,
+        )
 
 
 def _movement(invoice: Invoice) -> Transaction:

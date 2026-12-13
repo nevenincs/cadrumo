@@ -175,6 +175,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
         iva_rate=Decimal("21"),
         currency="EUR",
         rate_provider=invoice_ports.rate_provider,
+        operation=operation,
     )
     invoices = InvoiceCatalogueRepository(objects=secure_objects)
     invoices.save(build_invoice_catalogue((*invoices.load().invoices.values(), issued)))

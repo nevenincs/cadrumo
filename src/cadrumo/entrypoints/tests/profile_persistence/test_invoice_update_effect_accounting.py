@@ -38,6 +38,7 @@ from ....application.operations.models import OperationIdentity, OperationReques
 from ....application.operations.owner import OperationExecutorContext
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....core.time.clock import now
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
 from ....domain.invoices.rule_findings import InvoiceRuleFindingCode, rule_finding_words_key
@@ -80,19 +81,21 @@ class _Context:
 
 
 def _stored_invoice(objects: SecureObjectRepository) -> Invoice:
-    invoice = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="F-0201",
-        issued_at=now().date() - timedelta(days=30),
-        taxable_base=Decimal("100.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="F-0201",
+            issued_at=now().date() - timedelta(days=30),
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(build_invoice_catalogue((invoice,)))
     return invoice
 

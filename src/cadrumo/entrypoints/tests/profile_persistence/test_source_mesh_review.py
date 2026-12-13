@@ -86,19 +86,21 @@ def _ready_draft(schema_provider: CasillaSchemaProvider) -> ModeloDraft:
 
 
 def _invoice(invoice_number: str, *, taxable_base: Decimal, bucket_id: str = _RUNTIME_BUCKET_ID) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=bucket_id,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id=_COUNTERPARTY_CIF,
-        counterparty_country="ES",
-        invoice_number=invoice_number,
-        issued_at=date(2026, 3, 10),
-        taxable_base=taxable_base,
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=recorded_ecb_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=bucket_id,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id=_COUNTERPARTY_CIF,
+            counterparty_country="ES",
+            invoice_number=invoice_number,
+            issued_at=date(2026, 3, 10),
+            taxable_base=taxable_base,
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=recorded_ecb_rate_provider(),
+            operation=operation,
+        )
 
 
 def test_approval_goes_stale_when_invoice_source_data_changes(

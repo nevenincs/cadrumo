@@ -39,7 +39,7 @@ from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import build_bucket_event
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.iva_category_catalogue import (
@@ -563,7 +563,7 @@ def build_catalogue_invoice(
     stated_iva_amount: Decimal | None = None,
     stated_grand_total: Decimal | None = None,
     rate_provider: CatalogueInvoiceRateProviderPort,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     """Return a strict rich :class:`Invoice` from operator-supplied fields.
 
@@ -640,51 +640,6 @@ def build_catalogue_invoice(
     product. ``stated_grand_total`` is the total it prints, which must be the sum
     the record keeps of its base, cuota and charges, or it is refused by name.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return build_catalogue_invoice(
-                bucket_id=bucket_id,
-                kind=kind,
-                counterparty_name=counterparty_name,
-                counterparty_tax_id=counterparty_tax_id,
-                counterparty_country=counterparty_country,
-                invoice_number=invoice_number,
-                issued_at=issued_at,
-                taxable_base=taxable_base,
-                iva_rate=iva_rate,
-                currency=currency,
-                payment_status=payment_status,
-                notes=notes,
-                iva_category=iva_category,
-                dispatch_member_state=dispatch_member_state,
-                operation_type=operation_type,
-                operation_date=operation_date,
-                retention_rate=retention_rate,
-                retention_amount=retention_amount,
-                invoice_class=invoice_class,
-                series=series,
-                rectifies_invoice_number=rectifies_invoice_number,
-                rectification_method=rectification_method,
-                rectification_cause=rectification_cause,
-                rectification_direction=rectification_direction,
-                document_received_on=document_received_on,
-                issuer_increase_election=issuer_increase_election,
-                issuer_minoracion_election=issuer_minoracion_election,
-                issuer_minoracion_regularisation_period=issuer_minoracion_regularisation_period,
-                recipient_increase_period=recipient_increase_period,
-                art_80_tres_obligations_attested=art_80_tres_obligations_attested,
-                exercised_deduction_period=exercised_deduction_period,
-                recargo_amount=recargo_amount,
-                suplido_amount=suplido_amount,
-                business_premises_lease=business_premises_lease,
-                lines=lines,
-                declared_fx_rate=declared_fx_rate,
-                stated_iva_amount=stated_iva_amount,
-                stated_grand_total=stated_grand_total,
-                rate_provider=rate_provider,
-                operation=indexed_operation,
-            )
-
     return _build_pinned_catalogue_invoice(
         bucket_id=bucket_id,
         kind=kind,

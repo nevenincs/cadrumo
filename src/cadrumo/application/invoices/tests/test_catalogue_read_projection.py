@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from ....domain.attachments.enums import AttachmentKind, AttachmentSource
 from ....domain.attachments.models import Attachment
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from ....domain.invoices.models import Invoice
 from ....domain.invoices.tests.payment_matching_support import build_movement
@@ -36,20 +37,22 @@ _EPOCH = datetime.fromtimestamp(0, UTC)
 
 
 def _invoice(*, kind: InvoiceKind = InvoiceKind.RECEIVED, lease: BusinessPremisesLease | None = None) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id="20202020-2020-4202-8202-202020202020",
-        kind=kind,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="2026-0142",
-        issued_at=date(2026, 3, 10),
-        taxable_base=Decimal("137.25"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        business_premises_lease=lease,
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id="20202020-2020-4202-8202-202020202020",
+            kind=kind,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="2026-0142",
+            issued_at=date(2026, 3, 10),
+            taxable_base=Decimal("137.25"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            business_premises_lease=lease,
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
 
 
 def _snapshot(

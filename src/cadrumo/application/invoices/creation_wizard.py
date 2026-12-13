@@ -738,7 +738,7 @@ def _build_wizard_invoice(
     operation_type: IntracomOperationType | None,
     notes: str,
     ports: CatalogueCreationPorts,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     try:
         # Derived once, before construction, so the built candidate and the
@@ -862,7 +862,7 @@ def create_invoice_via_wizard(
     exercised_deduction_period: str | None = None,
     art_80_tres_obligations_attested: bool | None = None,
     recargo_amount: str | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     actor: str = "cli",
 ) -> InvoiceWizardResult:
     """Validate every field, then create (or resolve) one catalogue invoice.

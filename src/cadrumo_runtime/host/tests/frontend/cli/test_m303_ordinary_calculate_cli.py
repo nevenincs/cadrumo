@@ -35,7 +35,7 @@ from cadrumo.application.user_profile.tests.profile_values import complete_profi
 from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
 from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
@@ -146,21 +146,23 @@ def _seed_ledger_and_wallet(bucket_id: str, *, purchase_deduction_fact_kind: str
     Returns the purchase's ledger id, so a refusal can be attributed to the row
     that caused it rather than to any row.
     """
-    purchase_invoice = build_catalogue_invoice(
-        bucket_id=bucket_id,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Proveedor de prueba SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number=f"REC-{_EXERCISE}-1T",
-        issued_at=date(_EXERCISE, 2, 15),
-        taxable_base=Decimal("50.00"),
-        iva_rate=Decimal("21"),
-        # An invoice without its IVA category counts under no regime and holds the period.
-        iva_category=IvaCategory("domestic_general"),
-        currency="EUR",
-        rate_provider=recorded_ecb_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        purchase_invoice = build_catalogue_invoice(
+            bucket_id=bucket_id,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Proveedor de prueba SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number=f"REC-{_EXERCISE}-1T",
+            issued_at=date(_EXERCISE, 2, 15),
+            taxable_base=Decimal("50.00"),
+            iva_rate=Decimal("21"),
+            # An invoice without its IVA category counts under no regime and holds the period.
+            iva_category=IvaCategory("domestic_general"),
+            currency="EUR",
+            rate_provider=recorded_ecb_rate_provider(),
+            operation=operation,
+        )
     sale = iva_transaction(
         f"ordinary-{_EXERCISE}-sale",
         direction=TransactionDirection.INCOMING,

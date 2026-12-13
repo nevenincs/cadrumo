@@ -59,7 +59,7 @@ _RATE_PLACEHOLDER = {"en": "<rate>", "es": "<tipo>", "ca": "<tipus>", "hu": "<á
 
 def _invoice(currency: str, invoice_number: str) -> Invoice:
     provider = _RATELESS_PROVIDER if currency == "USD" else recorded_ecb_rate_provider()
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         return build_catalogue_invoice(
             bucket_id=str(_PROFILE),
             kind=InvoiceKind.RECEIVED,
@@ -72,6 +72,7 @@ def _invoice(currency: str, invoice_number: str) -> Invoice:
             iva_rate=Decimal("21"),
             currency=currency,
             rate_provider=provider,
+            operation=operation,
         )
 
 

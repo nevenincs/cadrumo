@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
@@ -54,19 +55,21 @@ class _FailOnUseTransactionCatalogueReader:
 
 
 def _build(invoice_number: str) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id=_COUNTERPARTY_CIF,
-        counterparty_country="ES",
-        invoice_number=invoice_number,
-        issued_at=_ISSUED_AT,
-        taxable_base=Decimal("100.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id=_COUNTERPARTY_CIF,
+            counterparty_country="ES",
+            invoice_number=invoice_number,
+            issued_at=_ISSUED_AT,
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
 
 
 class _NoSealedRevisions:
@@ -159,20 +162,22 @@ def test_unrelated_invoice_update_preserves_the_nested_lease_and_stable_identity
         situacion_inmueble=SituacionInmueble.SPAIN_OTHER_THAN_BASQUE_NAVARRE,
         referencia_catastral="9872023VH5797S0001WX",
     )
-    built = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Inquilino local SL",
-        counterparty_tax_id=_COUNTERPARTY_CIF,
-        counterparty_country="ES",
-        invoice_number="LEASE-001",
-        issued_at=_ISSUED_AT,
-        taxable_base=Decimal("100.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        business_premises_lease=lease,
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        built = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Inquilino local SL",
+            counterparty_tax_id=_COUNTERPARTY_CIF,
+            counterparty_country="ES",
+            invoice_number="LEASE-001",
+            issued_at=_ISSUED_AT,
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            business_premises_lease=lease,
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     original = Invoice.model_validate({**built.model_dump(), "linked_transaction_ids": ("a" * 64,)})
     creation_ports = in_memory_catalogue_creation_ports()
     create_catalogue_invoice(invoice=original, ports=creation_ports)
@@ -335,21 +340,23 @@ def _build_printed(
     invoice_number: str, *, stated_iva_amount: Decimal | None = None, stated_grand_total: Decimal | None = None
 ) -> Invoice:
     """A received invoice of 11.12 at 21 %, whose rounded product is 2.34; the paper may state 2.33."""
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id=_COUNTERPARTY_CIF,
-        counterparty_country="ES",
-        invoice_number=invoice_number,
-        issued_at=_ISSUED_AT,
-        taxable_base=Decimal("11.12"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-        stated_iva_amount=stated_iva_amount,
-        stated_grand_total=stated_grand_total,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id=_COUNTERPARTY_CIF,
+            counterparty_country="ES",
+            invoice_number=invoice_number,
+            issued_at=_ISSUED_AT,
+            taxable_base=Decimal("11.12"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            stated_iva_amount=stated_iva_amount,
+            stated_grand_total=stated_grand_total,
+            operation=operation,
+        )
 
 
 def test_an_invoice_keeps_the_cuota_and_total_it_prints_within_a_cent_of_base_times_rate() -> None:

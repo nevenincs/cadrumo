@@ -728,6 +728,7 @@ def build_confirmed_invoice_candidate(
     notes: str,
     catalogue_creation_ports: CatalogueCreationPorts,
     preparation: InvoiceConfirmationPreparation,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     """Resolve operator/document fields and build the exact catalogue candidate."""
     draft = preparation.draft
@@ -812,6 +813,7 @@ def build_confirmed_invoice_candidate(
             suplido_amount=draft.suplidos_amount,
             lines=confirmed_lines,
             rate_provider=catalogue_creation_ports.rate_provider,
+            operation=operation,
         )
     except ValidationError as error:
         refusal = _retention_figure_refusal(error)
@@ -1118,6 +1120,7 @@ def prepare_invoice_confirmation_from_evidence(
         notes=notes,
         catalogue_creation_ports=catalogue_creation_ports,
         preparation=preparation,
+        operation=operation,
     )
     return PreparedInvoiceConfirmation(
         candidate=candidate,

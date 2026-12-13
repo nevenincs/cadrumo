@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.enums import IvaRate
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import InvoiceLine
@@ -32,20 +33,22 @@ def _line(*, description: str, subtotal: str, iva_amount: str, iva_rate: IvaRate
 
 
 def _build(*, lines: tuple[InvoiceLine, ...] | None = None, taxable_base: Decimal | None = None):
-    return build_catalogue_invoice(
-        bucket_id="20202020-0000-4000-8000-000000000000",
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="LINES-001",
-        issued_at=date(2026, 3, 10),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-        taxable_base=taxable_base,
-        iva_rate=None if lines is not None else Decimal("21"),
-        lines=lines,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id="20202020-0000-4000-8000-000000000000",
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="LINES-001",
+            issued_at=date(2026, 3, 10),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            taxable_base=taxable_base,
+            iva_rate=None if lines is not None else Decimal("21"),
+            lines=lines,
+            operation=operation,
+        )
 
 
 def test_structured_lines_derive_canonical_totals_and_preserve_order() -> None:

@@ -88,7 +88,7 @@ from ....domain.attachments.enums import AttachmentKind, AttachmentSource
 from ....domain.attachments.models import Attachment
 from ....domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from ....domain.buckets.event import BucketEventType
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus
@@ -124,19 +124,21 @@ def _invoice(
     base: str = "1000.00",
 ) -> Invoice:
     """Store an invoice of base 1.000,00 and IVA 21 %: 1.210,00 in all."""
-    built = build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=kind,
-        counterparty_name="Cliente Sintetico SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number=number,
-        issued_at=_ISSUED_ON,
-        taxable_base=Decimal(base),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        built = build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=kind,
+            counterparty_name="Cliente Sintetico SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number=number,
+            issued_at=_ISSUED_ON,
+            taxable_base=Decimal(base),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     invoice = built.model_copy(update={"payment_status": status})
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     held = repository.load()

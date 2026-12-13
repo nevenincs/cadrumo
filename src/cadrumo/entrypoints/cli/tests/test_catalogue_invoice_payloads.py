@@ -11,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 from ....adapters.outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from ....application.invoices.catalogue_creation import CatalogueInvoiceCreateResult, build_catalogue_invoice
 from ....application.invoices.catalogue_lifecycle import CatalogueInvoiceRemoveResult, CatalogueInvoiceUpdateResult
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ..command_schema import command_schema_types
@@ -53,19 +54,21 @@ class _InvoiceMutationContractComposition(BaseModel):
 
 
 def _canonical_invoice_payload() -> dict[str, object]:
-    invoice = build_catalogue_invoice(
-        bucket_id="bucket-001",
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="2026-STRICT-001",
-        issued_at=date(2026, 3, 10),
-        taxable_base=Decimal("100.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=recorded_ecb_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id="bucket-001",
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="2026-STRICT-001",
+            issued_at=date(2026, 3, 10),
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=recorded_ecb_rate_provider(),
+            operation=operation,
+        )
     return _invoice_record_payload(invoice)
 
 
