@@ -31,6 +31,7 @@ from ....core.config import load_settings
 from ....core.period import Period
 from ....core.storage_taxonomy import StorageCategory
 from ....core.storage_taxonomy_locations import storage_path
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....tests.live_gate import requires_live_enabled
 from ...live_state_composition import compose_live_state
 
@@ -62,14 +63,16 @@ def test_live_iva_wallet_capture_persists_reconciles_and_feeds_local_guard() -> 
         bucket_id=bucket_id,
         operation=published_authority_operation(),
     )
-    report = asyncio.run(
-        capture_iva_compensation_wallet(
-            ports=composition.iva_remote_state_port,
-            target_year=target_year,
-            target_period=target_filing_period,
-            output_root=composition.output_root,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_iva_compensation_wallet(
+                ports=composition.iva_remote_state_port,
+                target_year=target_year,
+                target_period=target_filing_period,
+                output_root=composition.output_root,
+                authority_operation=operation,
+            ),
+        )
     observation = FiledDeclaracionObservationStore(
         composition.output_root,
     ).load_iva_wallet_observation(Path(report.observation_path))

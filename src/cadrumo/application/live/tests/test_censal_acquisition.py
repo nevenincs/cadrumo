@@ -26,6 +26,7 @@ from cadrumo.application.user_profile.censal_observation import CensalObservatio
 from cadrumo.core.config import Settings
 
 from ....core.access_gate.errors import AeatLiveReadNotEnabledError
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ...auth.tests.certificate_secret_fakes import InMemoryCertificateSecretBackendFactory
 from ...tests.operator_scope_fakes import build_inward_operator_scope_ports_for_active_route
 from ..censo import (
@@ -77,7 +78,7 @@ def test_the_read_refuses_under_pytest_without_the_live_opt_in() -> None:
     open a browser session, which is exactly what the opt-in exists to
     prevent.
     """
-    with pytest.raises(AeatLiveReadNotEnabledError):
+    with bundled_indexed_authority().operation() as operation, pytest.raises(AeatLiveReadNotEnabledError):
         asyncio.run(
             pull_censal_datos(
                 certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
@@ -85,6 +86,7 @@ def test_the_read_refuses_under_pytest_without_the_live_opt_in() -> None:
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 censal_fetch_port=_unused_censal_fetch,
                 guarded_read_context="test_censal_acquisition",
+                authority_operation=operation,
             )
         )
 

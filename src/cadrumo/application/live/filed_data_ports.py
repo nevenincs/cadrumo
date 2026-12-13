@@ -190,6 +190,7 @@ class FiledDataCapturePort(Protocol):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FiledDeclarationAvailabilityReportProtocol:
         """Read the register's offered modelo/year options."""
         ...

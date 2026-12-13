@@ -74,7 +74,7 @@ async def discover_filed_history(
     filed_data_port: FiledDataCapturePort,
     profile: TaxpayerProfile | None = None,
     today: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> FiledHistoryDiscoveryReport:
@@ -117,7 +117,10 @@ async def discover_filed_history(
     from ...core.time.clock import today_madrid
 
     availability = await filed_data_port.discover_availability(
-        operation="live-expedientes-read", effect_guard=effect_guard, on_session_write=on_session_write
+        operation="live-expedientes-read",
+        effect_guard=effect_guard,
+        on_session_write=on_session_write,
+        authority_operation=operation,
     )
     resolved_today = today or today_madrid()
     expected = (

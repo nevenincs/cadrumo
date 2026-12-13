@@ -30,6 +30,7 @@ from cadrumo.core.config import Settings, override_settings
 from cadrumo.core.operations import OperationEffect
 from cadrumo.core.period import Period
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from .filed_observation_test_support import UnavailableIvaRemoteStatePort
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -139,13 +140,15 @@ async def _stage(
     guard = _Guard()
     if stage == "iva":
         port = _IvaPort(failure, local=local, guard=guard)
-        result = await capture_filed_history_iva_wallet(
-            iva_remote_state_port=port,
-            iva_wallet_target=_served_target,
-            resolved_today=_TODAY,
-            output_root=tmp_path,
-            effect_guard=guard,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = await capture_filed_history_iva_wallet(
+                iva_remote_state_port=port,
+                iva_wallet_target=_served_target,
+                resolved_today=_TODAY,
+                output_root=tmp_path,
+                effect_guard=guard,
+                operation=operation,
+            )
         assert port.captures == 1
     else:
         # Replace only external authentication; the stage, query and local
@@ -161,13 +164,17 @@ async def _stage(
             assert guard.active
             raise failure
 
-        with override_settings(cadrumo_active_profile=_PROFILE_ID):
+        with (
+            bundled_indexed_authority().operation() as operation,
+            override_settings(cadrumo_active_profile=_PROFILE_ID),
+        ):
             result = await capture_filed_history_notifications(
                 certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, object()),
                 browser_session_factory=cast(BrowserSessionFactoryPort, object()),
                 operator_scope_ports=cast(OperatorScopePorts, object()),
                 notifications_ports=NotificationsPorts(snapshot_query=query, snapshot_repository_factory=repository),
                 effect_guard=guard,
+                operation=operation,
             )
         assert query.calls == 1
     assert not guard.active
@@ -227,13 +234,14 @@ async def test_iva_failure_after_successful_local_write_propagates_exact_error(t
             raise failure
 
     port = _RereadFailurePort(failure, local=True, guard=guard)
-    with pytest.raises(OSError) as caught:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(OSError) as caught:
         await capture_filed_history_iva_wallet(
             iva_remote_state_port=port,
             iva_wallet_target=_served_target,
             resolved_today=_TODAY,
             output_root=tmp_path,
             effect_guard=guard,
+            operation=operation,
         )
     assert caught.value is failure
     assert mutations == ["persisted"]
@@ -297,13 +305,15 @@ async def test_iva_wallet_reads_the_served_target_declaration(tmp_path: Path) ->
     """The port asserts it receives exactly the served year and period, not a calendar default."""
     guard = _Guard()
     port = _IvaPort(OSError("synthetic remote failure after the target was taken"), local=False, guard=guard)
-    stage = await capture_filed_history_iva_wallet(
-        iva_remote_state_port=port,
-        iva_wallet_target=_served_target,
-        resolved_today=_TODAY,
-        output_root=tmp_path,
-        effect_guard=guard,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        stage = await capture_filed_history_iva_wallet(
+            iva_remote_state_port=port,
+            iva_wallet_target=_served_target,
+            resolved_today=_TODAY,
+            output_root=tmp_path,
+            effect_guard=guard,
+            operation=operation,
+        )
     assert port.captures == 1
     assert stage.status == "failed"
 
@@ -318,14 +328,16 @@ async def test_iva_wallet_is_skipped_without_asking_aeat_when_no_target_is_serve
     guard = _Guard()
     events = _Events()
     port = _IvaPort(OSError("AEAT must not be asked"), local=False, guard=guard)
-    stage = await capture_filed_history_iva_wallet(
-        iva_remote_state_port=port,
-        iva_wallet_target=unserved,
-        resolved_today=_TODAY,
-        output_root=tmp_path,
-        effect_guard=guard,
-        events=events,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        stage = await capture_filed_history_iva_wallet(
+            iva_remote_state_port=port,
+            iva_wallet_target=unserved,
+            resolved_today=_TODAY,
+            output_root=tmp_path,
+            effect_guard=guard,
+            events=events,
+            operation=operation,
+        )
     assert asked == [_TODAY]
     assert stage.status == IVA_WALLET_SKIPPED_NO_TARGET
     assert stage.failure is None and stage.divergence is None and not stage.blocked

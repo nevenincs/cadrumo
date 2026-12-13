@@ -287,6 +287,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ):
         """Read the register option lists through the application port."""
         session, settings = await call_adapter(
@@ -298,6 +299,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
                 operator_scope_ports=self._operator_scope_ports,
                 effect_guard=effect_guard,
                 on_session_write=on_session_write,
+                authority_operation=authority_operation,
             ),
         )
         try:
@@ -348,6 +350,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
                     operator_scope_ports=self._operator_scope_ports,
                     effect_guard=effect_guard,
                     on_session_write=on_session_write,
+                    authority_operation=indexed_operation,
                 ),
             )
             concrete_sink = _concrete_artefact_sink(artefact_sink)

@@ -97,6 +97,7 @@ class FiledHistoryDiscoveryPort(Protocol):
         today: date | None = None,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> FiledHistoryDiscoveryReport: ...
 
 
@@ -188,6 +189,7 @@ async def capture_filed_history_iva_wallet(
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
     events: FiledHistoryEventSink | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> _FiledHistoryIvaWalletStage:
     """Capture the independent IVA wallet stage, retaining its typed partial-failure boundary.
 
@@ -210,6 +212,7 @@ async def capture_filed_history_iva_wallet(
             output_root=output_root,
             effect_guard=tracker.enter if tracker is not None else None,
             on_session_write=on_session_write,
+            authority_operation=operation,
         )
     except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
         raise
@@ -247,6 +250,7 @@ async def capture_filed_history_notifications(
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
     events: FiledHistoryEventSink | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> _FiledHistoryNotificationsStage:
     """Capture notifications without allowing an independent failure to erase filed history."""
     tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
@@ -261,6 +265,7 @@ async def capture_filed_history_notifications(
             operator_scope_ports=operator_scope_ports,
             effect_guard=tracker.enter if tracker is not None else None,
             on_session_write=on_session_write,
+            authority_operation=operation,
         )
     except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
         raise
@@ -363,6 +368,7 @@ async def pull_filed_history(
         today=resolved_today,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
+        operation=operation,
     )
     walk_pairs = discovery.walk_pairs
     if not walk_pairs:
@@ -403,6 +409,7 @@ async def pull_filed_history(
                 effect_guard=effect_guard,
                 on_session_write=on_session_write,
                 events=events,
+                operation=operation,
             )
         else:
             iva_wallet = _FiledHistoryIvaWalletStage(status="not_attempted", divergence=None, blocked=False)
@@ -415,6 +422,7 @@ async def pull_filed_history(
             effect_guard=effect_guard,
             on_session_write=on_session_write,
             events=events,
+            operation=operation,
         )
     stage_failures = _onboarding_stage_failures(discovery, capture, iva_wallet, notifications)
 

@@ -185,6 +185,7 @@ class _DeterministicFiledHistoryDiscovery:
         today: date | None = None,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> FiledHistoryDiscoveryReport:
         del filed_data_port
         assert effect_guard is not None and on_session_write is not None
@@ -330,6 +331,7 @@ def _composition_discovery(
         today: date | None = None,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> FiledHistoryDiscoveryReport:
         del filed_data_port, profile, today, effect_guard, on_session_write
         return FiledHistoryDiscoveryReport(

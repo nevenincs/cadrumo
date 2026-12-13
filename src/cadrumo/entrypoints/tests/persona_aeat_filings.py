@@ -263,6 +263,7 @@ class RecordedAeatRegister:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FiledDeclarationAvailabilityReport:
         del operation, effect_guard, on_session_write
         years: dict[str, set[int]] = {}

@@ -465,13 +465,10 @@ def test_discovery_classifies_the_live_offered_options_at_its_owning_boundary() 
             assert operation == "live-expedientes-read"
             return availability
 
-    report = asyncio.run(
-        discover_filed_history(
-            filed_data_port=_DiscoveryPort(),
-            profile=profile,
-            today=_TODAY,
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            discover_filed_history(filed_data_port=_DiscoveryPort(), profile=profile, today=_TODAY, operation=operation)
         )
-    )
 
     assert report.scoping_signal is RegisterScopingSignal.LIKELY_UNIVERSAL
 

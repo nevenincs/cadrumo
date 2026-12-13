@@ -96,6 +96,7 @@ class _NeverOpenFiledDataPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FiledDeclarationAvailabilityReportProtocol:
         raise AssertionError("unsupported-only preview unexpectedly read register availability")
 

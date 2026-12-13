@@ -30,7 +30,7 @@ async def pull_censal_datos(
     operator_scope_ports: OperatorScopePorts,
     censal_fetch_port: CensalFetchPort,
     guarded_read_context: str | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> CensalObservation:

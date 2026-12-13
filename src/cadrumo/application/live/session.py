@@ -25,7 +25,7 @@ from ...core.access_gate.gate import AeatAccessGate
 from ...core.config import Settings, load_settings
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.operations import OperationEffect
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
 from ..auth.certificate_secret_backend import CertificateSecretBackendFactory
 from ..auth.operator_scope_ports import OperatorScopePorts
@@ -119,7 +119,7 @@ async def active_verified_session(
     target_url: str | None = None,
     operator_scope_ports: OperatorScopePorts,
     guarded_read_context: str | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: Callable[[], AbstractAsyncContextManager[None]] | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> tuple[AeatSession, Settings]:
@@ -135,9 +135,7 @@ async def active_verified_session(
     """
     settings = load_settings()
     AeatAccessGate(settings).require_live_read(guarded_read_context=guarded_read_context)
-    operation_scope = (
-        nullcontext(authority_operation) if authority_operation is not None else bundled_indexed_authority().operation()
-    )
+    operation_scope = nullcontext(authority_operation)
     with operation_scope as pinned_operation:
         result = await ensure_live_authenticated_session(
             settings,
