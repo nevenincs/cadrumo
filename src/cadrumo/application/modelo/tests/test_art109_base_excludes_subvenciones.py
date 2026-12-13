@@ -122,7 +122,8 @@ def _coverage(*rows: Transaction):
     catalogue = TransactionCatalogue.model_validate(
         {"transactions": {row.transaction_id: row for row in rows}},
     )
-    return derive_art109_activity_income_coverage(catalogue, period=_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        return derive_art109_activity_income_coverage(catalogue, period=_PERIOD, operation=operation)
 
 
 def _declared_concepts(fact_id: str) -> frozenset[ConceptoIngreso]:

@@ -31,7 +31,6 @@ from ...core.decimal.constants import ZERO
 from ...core.modelo import Modelo
 from ...core.period import Period
 from ...core.tipos_actividad import TipoActividad
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -162,7 +161,7 @@ def derive_art109_activity_income_coverage_for_work_unit(
     work_unit: WorkUnit,
     *,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Art109ActivityIncomeCoverage:
     """Derive the Art. 109 current-payment-period coverage fact for an M130 work unit.
 
@@ -181,13 +180,6 @@ def derive_art109_activity_income_coverage_for_work_unit(
     repository = transaction_repository
     if repository.bucket_id != work_unit.bucket_id:
         return _insufficient("repository_bucket_mismatch")
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return derive_art109_activity_income_coverage_for_work_unit(
-                work_unit,
-                transaction_repository=transaction_repository,
-                operation=indexed_operation,
-            )
     return derive_art109_activity_income_coverage(repository.load(), period=period, operation=operation)
 
 
@@ -195,7 +187,7 @@ def art_109_retained_income_threshold(
     *,
     filing_year: int,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Decimal:
     """Return the Art. 109 retained-income ratio selected for this filing.
 
@@ -218,13 +210,6 @@ def art_109_retained_income_threshold(
             threshold parameter. Refusing is correct: answering from a default
             would apply an ungrounded ratio to a real filing decision.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return art_109_retained_income_threshold(
-                filing_year=filing_year,
-                period=period,
-                operation=indexed_operation,
-            )
     parameter, _exempt_selector, _net_selector = _art109_registry_declarations(
         filing_year=filing_year,
         period=period,
@@ -237,7 +222,7 @@ def derive_art109_activity_income_coverage(
     catalogue: TransactionCatalogue,
     *,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Art109ActivityIncomeCoverage:
     """Derive Art. 109 current-period coverage from a transaction catalogue.
 
@@ -258,13 +243,6 @@ def derive_art109_activity_income_coverage(
     if not period.has_date_span():
         return _insufficient("period_without_date_span")
 
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return derive_art109_activity_income_coverage(
-                catalogue,
-                period=period,
-                operation=indexed_operation,
-            )
     parameter, exempt_selector, net_selector = _art109_registry_declarations(
         filing_year=period.filing_year,
         period=period,
