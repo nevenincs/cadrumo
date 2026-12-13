@@ -399,17 +399,20 @@ class TestThreshold720:
     def test_declarable_strict_above_50000(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="50000.01", asset_external_id="A1"),)
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        assert ForeignAssetClass.ACCOUNT in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT in declarable_asset_classes_720(result, operation=operation)
 
     def test_not_declarable_at_exactly_50000(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="50000.00", asset_external_id="A1"),)
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
 
     def test_not_declarable_below_threshold(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="49999.99", asset_external_id="A1"),)
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
 
     def test_security_and_insurance_share_valores_obligation_block_threshold(self) -> None:
         observations = (
@@ -435,15 +438,19 @@ class TestThreshold720:
 
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
 
-        assert declarable_asset_classes_720(result) == frozenset(
-            {
-                ForeignAssetClass.SECURITY,
-                ForeignAssetClass.INSURANCE,
-            },
-        )
-        assert ForeignAssetClass.SECURITY in declarable_asset_classes_720(result)
-        assert ForeignAssetClass.INSURANCE in declarable_asset_classes_720(result)
-        assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert declarable_asset_classes_720(result, operation=operation) == frozenset(
+                {
+                    ForeignAssetClass.SECURITY,
+                    ForeignAssetClass.INSURANCE,
+                },
+            )
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.SECURITY in declarable_asset_classes_720(result, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.INSURANCE in declarable_asset_classes_720(result, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
 
     def test_shared_obligation_block_threshold_stays_strict_at_exactly_50000(self) -> None:
         observations = (
@@ -463,9 +470,12 @@ class TestThreshold720:
 
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
 
-        assert declarable_asset_classes_720(result) == frozenset()
-        assert ForeignAssetClass.SECURITY not in declarable_asset_classes_720(result)
-        assert ForeignAssetClass.INSURANCE not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert declarable_asset_classes_720(result, operation=operation) == frozenset()
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.SECURITY not in declarable_asset_classes_720(result, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.INSURANCE not in declarable_asset_classes_720(result, operation=operation)
 
 
 class TestForeignAssetSourceResolver:
