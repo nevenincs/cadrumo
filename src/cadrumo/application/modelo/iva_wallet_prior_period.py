@@ -408,7 +408,7 @@ def prior_period_carry_evidence(
     payload = repository.load_observation(Modelo("303").value, source_period)
     if payload is None:
         declared = _operator_declared_carry_evidence(
-            history_repository.load_period(source_period),
+            history_repository.load_period(source_period, operation=operation),
             requirement=requirement,
             source_period=source_period,
             operation=operation,

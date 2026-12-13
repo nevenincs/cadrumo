@@ -282,11 +282,14 @@ def test_finalizer_does_not_disturb_the_separate_strict_iva_compensation_path(tm
         presented_at=datetime(2026, 4, 20, 10, 0, 0, tzinfo=UTC),
     )
     with secure_backend(tmp_path):
-        strict_keys = persistiva_compensation_history_observations_strict(
-            (observation,),
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
-        strict_history = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T"))
+        with bundled_indexed_authority().operation() as operation:
+            strict_keys = persistiva_compensation_history_observations_strict(
+                (observation,), ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+            )
+        with bundled_indexed_authority().operation() as operation:
+            strict_history = IvaCompensationHistoryRepository().load_period(
+                Period.from_year_and_code(2026, "1T"), operation=operation
+            )
 
     assert strict_keys == ("303:2026:1T",)
     assert strict_history is not None
@@ -365,23 +368,28 @@ def test_binding_prefill_uses_profile_secure_iva_compensation_history(tmp_path: 
 
 def test_iva_compensation_history_strict_persist_stores_latest_and_reloads(tmp_path: Path) -> None:
     with secure_backend(tmp_path):
-        keys = persistiva_compensation_history_observations_strict(
-            (
-                prior_303_observation(
-                    pending_compensation=Decimal("1.00"),
-                    expediente_id="200030300000004Z",
-                    presented_at=datetime(2026, 4, 19, 10, 0, 0, tzinfo=UTC),
+        with bundled_indexed_authority().operation() as operation:
+            keys = persistiva_compensation_history_observations_strict(
+                (
+                    prior_303_observation(
+                        pending_compensation=Decimal("1.00"),
+                        expediente_id="200030300000004Z",
+                        presented_at=datetime(2026, 4, 19, 10, 0, 0, tzinfo=UTC),
+                    ),
+                    prior_303_observation(
+                        pending_compensation=Decimal("2.00"),
+                        expediente_id="200030300000005Z",
+                        presented_at=datetime(2026, 4, 20, 10, 0, 0, tzinfo=UTC),
+                    ),
                 ),
-                prior_303_observation(
-                    pending_compensation=Decimal("2.00"),
-                    expediente_id="200030300000005Z",
-                    presented_at=datetime(2026, 4, 20, 10, 0, 0, tzinfo=UTC),
-                ),
-            ),
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+                operation=operation,
+            )
 
-        history = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T"))
+        with bundled_indexed_authority().operation() as operation:
+            history = IvaCompensationHistoryRepository().load_period(
+                Period.from_year_and_code(2026, "1T"), operation=operation
+            )
 
         assert keys == ("303:2026:1T",)
         assert history is not None
@@ -405,7 +413,13 @@ def test_direct_filed_observation_persist_refuses_non_alta_status(tmp_path: Path
             )
 
         assert CalculationObservationRepository().load_observation("303", Period.from_year_and_code(2026, "1T")) is None
-        assert IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T")) is None
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                IvaCompensationHistoryRepository().load_period(
+                    Period.from_year_and_code(2026, "1T"), operation=operation
+                )
+                is None
+            )
 
 
 def test_filed_observation_capture_enrolls_matching_justificante_metadata(tmp_path: Path) -> None:
@@ -853,7 +867,10 @@ def test_duplicate_period_capture_promotes_alta_over_later_non_alta_observation(
         ).calculation_observation_keys
 
         stored = repository.load_observation("303", Period.from_year_and_code(2026, "1T"))
-        history = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T"))
+        with bundled_indexed_authority().operation() as operation:
+            history = IvaCompensationHistoryRepository().load_period(
+                Period.from_year_and_code(2026, "1T"), operation=operation
+            )
 
         assert keys == ("303:2026:1T",)
         assert stored is not None
@@ -864,24 +881,29 @@ def test_duplicate_period_capture_promotes_alta_over_later_non_alta_observation(
 
 def test_iva_history_strict_persist_promotes_alta_over_later_non_alta_observation(tmp_path: Path) -> None:
     with secure_backend(tmp_path):
-        keys = persistiva_compensation_history_observations_strict(
-            (
-                prior_303_observation(
-                    expediente_id="200030300000014Z",
-                    pending_compensation=Decimal("1200.00"),
-                    presented_at=datetime(2026, 4, 20, 10, 0, 0, tzinfo=UTC),
+        with bundled_indexed_authority().operation() as operation:
+            keys = persistiva_compensation_history_observations_strict(
+                (
+                    prior_303_observation(
+                        expediente_id="200030300000014Z",
+                        pending_compensation=Decimal("1200.00"),
+                        presented_at=datetime(2026, 4, 20, 10, 0, 0, tzinfo=UTC),
+                    ),
+                    prior_303_observation(
+                        expediente_id="200030300000015Z",
+                        pending_compensation=Decimal("900.00"),
+                        status="BAJA",
+                        presented_at=datetime(2026, 4, 22, 10, 0, 0, tzinfo=UTC),
+                    ),
                 ),
-                prior_303_observation(
-                    expediente_id="200030300000015Z",
-                    pending_compensation=Decimal("900.00"),
-                    status="BAJA",
-                    presented_at=datetime(2026, 4, 22, 10, 0, 0, tzinfo=UTC),
-                ),
-            ),
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+                operation=operation,
+            )
 
-        history = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T"))
+        with bundled_indexed_authority().operation() as operation:
+            history = IvaCompensationHistoryRepository().load_period(
+                Period.from_year_and_code(2026, "1T"), operation=operation
+            )
 
         assert keys == ("303:2026:1T",)
         assert history is not None
@@ -891,20 +913,28 @@ def test_iva_history_strict_persist_promotes_alta_over_later_non_alta_observatio
 
 def test_iva_history_strict_persist_ignores_non_alta_only_period(tmp_path: Path) -> None:
     with secure_backend(tmp_path):
-        keys = persistiva_compensation_history_observations_strict(
-            (
-                prior_303_observation(
-                    expediente_id="200030300000016Z",
-                    pending_compensation=Decimal("900.00"),
-                    status="BAJA",
-                    presented_at=datetime(2026, 4, 22, 10, 0, 0, tzinfo=UTC),
+        with bundled_indexed_authority().operation() as operation:
+            keys = persistiva_compensation_history_observations_strict(
+                (
+                    prior_303_observation(
+                        expediente_id="200030300000016Z",
+                        pending_compensation=Decimal("900.00"),
+                        status="BAJA",
+                        presented_at=datetime(2026, 4, 22, 10, 0, 0, tzinfo=UTC),
+                    ),
                 ),
-            ),
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+                operation=operation,
+            )
 
         assert keys == ()
-        assert IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T")) is None
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                IvaCompensationHistoryRepository().load_period(
+                    Period.from_year_and_code(2026, "1T"), operation=operation
+                )
+                is None
+            )
         assert CalculationObservationRepository().load_observation("303", Period.from_year_and_code(2026, "1T")) is None
 
 
@@ -914,15 +944,20 @@ def test_iva_history_strict_persist_refuses_non_303_before_writing(tmp_path: Pat
     )
 
     with secure_backend(tmp_path):
-        with pytest.raises(LiveApplicationInputError) as error:
+        with bundled_indexed_authority().operation() as operation, pytest.raises(LiveApplicationInputError) as error:
             persistiva_compensation_history_observations_strict(
-                (non_303,),
-                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+                (non_303,), ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
             )
 
         assert error.value.translated_message == "live.errors.iva_history_modelo_303_only"
         assert error.value.context == {"modelo": "130"}
-        assert IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T")) is None
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                IvaCompensationHistoryRepository().load_period(
+                    Period.from_year_and_code(2026, "1T"), operation=operation
+                )
+                is None
+            )
 
 
 def test_duplicate_period_capture_promotes_latest_filing_to_calculation_history(tmp_path: Path) -> None:
@@ -975,7 +1010,10 @@ def test_filed_303_capture_persists_secure_iva_compensation_history(tmp_path: Pa
             ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
         )
 
-        history = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T"))
+        with bundled_indexed_authority().operation() as operation:
+            history = IvaCompensationHistoryRepository().load_period(
+                Period.from_year_and_code(2026, "1T"), operation=operation
+            )
 
         assert key == "303:2026:1T"
         assert history is not None
@@ -1025,7 +1063,10 @@ def test_filed_303_capture_accepts_canonical_compensation_casilla_ids(tmp_path: 
             ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
         )
 
-        history = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2026, "1T"))
+        with bundled_indexed_authority().operation() as operation:
+            history = IvaCompensationHistoryRepository().load_period(
+                Period.from_year_and_code(2026, "1T"), operation=operation
+            )
         stored = CalculationObservationRepository().load_observation("303", Period.from_year_and_code(2026, "1T"))
 
         assert key == "303:2026:1T"
@@ -1082,10 +1123,10 @@ def test_multiyear_303_submitted_file_parser_promotes_sanitized_iva_history(tmp_
             ),
         )
 
-        keys = persistiva_compensation_history_observations_strict(
-            observations,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            keys = persistiva_compensation_history_observations_strict(
+                observations, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+            )
         history = list_iva_compensation_history(
             ports=compose_live_state(
                 output_root=tmp_path,

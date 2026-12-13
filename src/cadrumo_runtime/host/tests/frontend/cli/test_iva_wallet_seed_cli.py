@@ -44,7 +44,7 @@ def test_seed_iva_compensation_persists_available_end_amount(tmp_path: Path) -> 
             )
 
             repo = IvaCompensationHistoryRepository()
-            loaded = repo.load_period(Period.from_year_and_code(2024, "4T"))
+            loaded = repo.load_period(Period.from_year_and_code(2024, "4T"), operation=_authority_operation_for_test)
 
         assert loaded is not None
         assert loaded.available_end_amount == Decimal("1200.00")
@@ -195,7 +195,7 @@ def test_cli_seed_verb_happy_path(tmp_path: Path, authority_operation: PinnedAut
 
         reauthenticate_native_profile(profile, authority_operation=authority_operation)
         repo = IvaCompensationHistoryRepository()
-        stored = repo.load_period(Period.from_year_and_code(2024, "4T"))
+        stored = repo.load_period(Period.from_year_and_code(2024, "4T"), operation=authority_operation)
 
     assert result.exit_code == 0, result.output
     payload = require_schema_envelope(result.output)
@@ -232,7 +232,9 @@ def test_cli_seed_verb_refuses_spanish_thousands_amount_and_persists_nothing(
             "--confirm",
         )
         reauthenticate_native_profile(profile, authority_operation=authority_operation)
-        stored = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2024, "4T"))
+        stored = IvaCompensationHistoryRepository().load_period(
+            Period.from_year_and_code(2024, "4T"), operation=authority_operation
+        )
 
     assert result.exit_code != 0, result.output
     assert not refused_for_want_of_an_operator(result), result.output
@@ -369,7 +371,9 @@ def test_cli_seed_verb_refuses_duplicate(tmp_path: Path, authority_operation: Pi
             "--confirm",
         )
         reauthenticate_native_profile(profile, authority_operation=authority_operation)
-        stored = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(2024, "4T"))
+        stored = IvaCompensationHistoryRepository().load_period(
+            Period.from_year_and_code(2024, "4T"), operation=authority_operation
+        )
 
     assert result.exit_code != 0
     assert stored is not None

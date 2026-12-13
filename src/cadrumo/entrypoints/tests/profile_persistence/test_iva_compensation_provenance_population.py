@@ -432,7 +432,7 @@ def _binding_prefill_census(*, operation: PinnedAuthorityOperation) -> _PathCens
     rows: list[IvaCompensationPeriodState] = []
     evidence: list[str] = []
     for target_year, target_period, source_period in _PREFILL_TARGETS:
-        state = history.load_period(source_period)
+        state = history.load_period(source_period, operation=operation)
         if state is None:
             evidence.append(
                 f"{target_year}/{target_period} <- {source_period.filing_year}/"
@@ -480,7 +480,7 @@ def _carry_ingress_census(*, operation: PinnedAuthorityOperation) -> _PathCensus
     rows: list[IvaCompensationPeriodState] = []
     evidence: list[str] = []
     for period in (_APP_FILING_PERIOD, _AEAT_CAPTURE_PERIOD):
-        persisted = history.load_period(period)
+        persisted = history.load_period(period, operation=operation)
         if persisted is None:
             evidence.append(f"{period.filing_year}/{period.registry_token}: NO INGRESS ROW PERSISTED")
             continue

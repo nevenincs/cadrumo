@@ -24,7 +24,7 @@ from ....application.calculations.iva_compensation_history_ports import (
 from ....core.classification.policies import SensitivityClass
 from ....core.period import Period
 from ....core.secure_object_write import SecureObjectWrite
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.iva_compensation.carry_forward import IvaCompensationPeriodState, iva_compensation_period_sort_key
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
 from ..storage.secure_object_namespaces import IVA_COMPENSATION_HISTORY_NAMESPACE
@@ -66,18 +66,17 @@ class IvaCompensationHistoryRepository(
         return self._objects
 
     @override
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Load one period and re-confirm its registry coordinate."""
-        return _call_storage("load", lambda: self._load_period(period))
+        return _call_storage("load", lambda: self._load_period(period, operation=operation))
 
-    def _load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def _load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         # A stored period validates its taxpayer identity against registry
         # vocabulary, so the decode itself needs the authority, not only the
         # coordinate check after it.
-        with bundled_indexed_authority().operation() as operation:
-            state = self.load(iva_compensation_period_key(period))
-            if state is not None:
-                require_iva_compensation_period_coordinates_current(state, operation=operation)
+        state = self.load(iva_compensation_period_key(period))
+        if state is not None:
+            require_iva_compensation_period_coordinates_current(state, operation=operation)
         return state
 
     @override

@@ -409,7 +409,9 @@ def test_remote_iva_evidence_roundtrips_through_profile_secure_sql(
         reloaded_wallet = FiledDeclaracionObservationStore(
             tmp_path / "remote-iva-evidence",
         ).load_iva_wallet_observation(wallet_ref)
-        reloaded_history = IvaCompensationHistoryRepository().load_period(Period.from_year_and_code(PRIOR_YEAR, "4T"))
+        reloaded_history = IvaCompensationHistoryRepository().load_period(
+            Period.from_year_and_code(PRIOR_YEAR, "4T"), operation=pinned
+        )
         reloaded_decision = IvaWalletDecisionRepository().load_decision(
             _TAXPAYER_REF,
             Period.from_year_and_code(FILING_YEAR, "1T"),

@@ -466,6 +466,7 @@ def persistiva_compensation_history_observations_strict(
     observations: tuple[FiledObservationProtocol, ...],
     *,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Persist latest Modelo 303 observations and verify each history row reloads."""
     for observation in observations:
@@ -487,7 +488,7 @@ def persistiva_compensation_history_observations_strict(
                 translated_message="application.live.filed_observations.errors.iva_history_promotion_failed",
                 context={"modelo": Modelo("303").value, "period": str(observation.period)},
             ) from exc
-        if history_repo.load_period(observation.period) is None:
+        if history_repo.load_period(observation.period, operation=operation) is None:
             raise LiveApplicationError(
                 translated_message="application.live.filed_observations.errors.iva_history_reload_missing",
                 context={"modelo": Modelo("303").value, "period": str(observation.period)},

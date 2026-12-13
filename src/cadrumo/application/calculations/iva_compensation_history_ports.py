@@ -6,6 +6,7 @@ from typing import Protocol
 
 from ...core.period import Period
 from ...core.secure_object_write import SecureObjectWrite
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from .errors import IvaCompensationModeloError
 from .observations_repository import CalculationObservationStorageProtocol
@@ -18,7 +19,7 @@ class IvaCompensationHistoryPersistenceError(IvaCompensationModeloError):
 class IvaCompensationHistoryRepositoryProtocol(Protocol):
     """Required bucket-bound capability for IVA compensation period states."""
 
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Load one period state, or return ``None`` when absent."""
         ...
 

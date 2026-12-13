@@ -188,7 +188,7 @@ def seed_iva_compensation_period(
     Raises ``IvaCompensationSeedConflictError`` if a state already exists for
     the specified period — seeding must not overwrite an existing record.
     """
-    existing = repository.load_period(period)
+    existing = repository.load_period(period, operation=operation)
     if existing is not None:
         raise IvaCompensationSeedConflictError(
             translated_message="application.calculations.iva_compensation.errors.seed_conflict",
@@ -251,7 +251,7 @@ def correct_iva_compensation_period(
     a ``correction-on-missing`` marker so the facade can surface the seed-first
     guidance.
     """
-    existing = repository.load_period(period)
+    existing = repository.load_period(period, operation=operation)
     if existing is None:
         raise IvaCompensationSeedConflictError(
             translated_message="application.calculations.iva_compensation.errors.correction_missing",

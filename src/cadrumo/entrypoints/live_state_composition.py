@@ -631,15 +631,13 @@ class AppIvaRemoteStatePort:
                         observations.append(observation)
             if effect_guard is None:
                 keys = persistiva_compensation_history_observations_strict(
-                    tuple(observations),
-                    ports=self._filed_observation_ports,
+                    tuple(observations), ports=self._filed_observation_ports, operation=authority_operation
                 )
                 reloaded = self.list_history(as_of_year=None)
             else:
                 async with effect_guard():
                     keys = persistiva_compensation_history_observations_strict(
-                        tuple(observations),
-                        ports=self._filed_observation_ports,
+                        tuple(observations), ports=self._filed_observation_ports, operation=authority_operation
                     )
                     reloaded = self.list_history(as_of_year=None)
         return IvaCompensationHistoryCaptureReport(

@@ -248,9 +248,11 @@ class IvaHistoryRepositoryAdapter(FiledIvaHistoryRepositoryPort):
         self._repository = repository
 
     @override
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Reload one persisted IVA history period."""
-        return _call_adapter("load_iva_history_period", lambda: self._repository.load_period(period))
+        return _call_adapter(
+            "load_iva_history_period", lambda: self._repository.load_period(period, operation=operation)
+        )
 
 
 def _calculation_repository(value: FiledCalculationObservationRepositoryPort) -> CalculationObservationRepository:

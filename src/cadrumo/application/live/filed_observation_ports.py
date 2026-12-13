@@ -292,7 +292,7 @@ class FiledCalculationObservationRepositoryPort(Protocol):
 class FiledIvaHistoryRepositoryPort(Protocol):
     """Read the persisted IVA history row after a M303 co-commit."""
 
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Load one persisted IVA compensation history period."""
         ...
 

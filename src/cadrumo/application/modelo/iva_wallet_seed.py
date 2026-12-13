@@ -308,7 +308,7 @@ def correct_iva_compensation_period_for_bucket(
         raise _missing_taxpayer_error(bucket_id=bucket_id, subject_leaf_key="modelo.iva_wallet.correct")
 
     history_repository = ports.iva_compensation_history_repository
-    existing = history_repository.load_period(period)
+    existing = history_repository.load_period(period, operation=operation)
     if existing is None:
         raise ModeloIvaWalletCorrectionNoRecordError(
             translated_message="application.modelo.iva_wallet.correct_no_record",

@@ -496,7 +496,7 @@ def test_local_filed_303_compensation_updates_wallet_balance_but_next_period_sti
             ).record
         assert filing.status is ModeloRecordStatus.VIGENTE
 
-        history = IvaCompensationHistoryRepository().load_period(filed_period)
+        history = IvaCompensationHistoryRepository().load_period(filed_period, operation=operation)
         assert history is not None
         assert history.taxpayer_nif == taxpayer_nif
         assert history.provenance is IvaCompensationStateProvenance.APP_FILING

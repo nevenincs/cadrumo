@@ -97,11 +97,10 @@ def test_captured_header_facts_are_readable_back_out_of_storage(tmp_path: Path) 
             "303",
             Period.from_year_and_code(observation.ejercicio, "1T"),
         )
-        history_state = IvaCompensationHistoryRepository(
-            bucket_id=profile.bucket_id, objects=profile.repository
-        ).load_period(
-            Period.from_year_and_code(observation.ejercicio, "1T"),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            history_state = IvaCompensationHistoryRepository(
+                bucket_id=profile.bucket_id, objects=profile.repository
+            ).load_period(Period.from_year_and_code(observation.ejercicio, "1T"), operation=operation)
 
         assert stored is not None, "nothing was persisted, so this proves nothing about the header channel"
         assert stored.source_headers == _FACTS, (

@@ -16,6 +16,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.iva_compensation.carry_forward import build_iva_compensation_carry_forward_report
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .iva_compensation_history_support import period_state
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -29,7 +30,8 @@ def test_iva_compensation_history_round_trips_a_period_bound_encrypted_payload(t
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_HISTORY_BUCKET_ID):
         repository = IvaCompensationHistoryRepository()
         repository.save_period(state)
-        loaded = repository.load_period(state.period)
+        with bundled_indexed_authority().operation() as operation:
+            loaded = repository.load_period(state.period, operation=operation)
         listed = repository.list_periods()
 
     assert loaded == state
@@ -75,8 +77,11 @@ def test_iva_compensation_history_refuses_a_period_payload_rekeyed_under_foreign
 
         # The adapter reports the application-owned persistence error; the
         # storage identity refusal it translates is carried as the cause.
-        with pytest.raises(IvaCompensationHistoryPersistenceError) as load_error:
-            repository.load_period(foreign_period)
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(IvaCompensationHistoryPersistenceError) as load_error,
+        ):
+            repository.load_period(foreign_period, operation=operation)
         with pytest.raises(IvaCompensationHistoryPersistenceError) as list_error:
             repository.list_periods()
 

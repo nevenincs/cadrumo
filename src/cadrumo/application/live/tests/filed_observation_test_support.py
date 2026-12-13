@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from ....core.observed_header_fact import ObservedHeaderFact
 from ....core.period import Period
 from ....domain.buckets.event import BucketEventHistoryCatalogue
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.justificante.schema import Justificante
 from ....domain.modelos.filing_kind_evidence import ObservedFilingKind
@@ -189,7 +190,7 @@ class _InMemoryCalculationRepository:
 class _InMemoryIvaHistoryRepository:
     """Keep no IVA history because this bundle does not provide M303 ingress."""
 
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Report that no IVA history is available in this application-only fake."""
         del period
         return None
