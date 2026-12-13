@@ -1043,6 +1043,7 @@ def test_handoff_digest_and_post_identity_stamp_refuse_tampering(*, operation: P
             _summary_casilla_ids()[8]: values["57"],
             _summary_casilla_ids()[9]: values["58"],
         },
+        operation=operation,
     )
     assert type(handoff).model_validate_json(handoff.model_dump_json()) == handoff
     tampered = handoff.model_dump(mode="python")

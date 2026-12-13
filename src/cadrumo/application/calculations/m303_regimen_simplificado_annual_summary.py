@@ -150,6 +150,7 @@ class M303RegimenSimplificadoAnnualSummarySourceResolver:
             target_filing_year=target.filing_year,
             target_period_code=target.period.registry_token,
             values=values,
+            operation=self._operation,
         )
         self._require_registry_coordinates_current(handoff)
         binding_values = {
