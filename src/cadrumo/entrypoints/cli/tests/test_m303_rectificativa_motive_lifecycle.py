@@ -123,7 +123,7 @@ def _snapshot() -> RegistrySnapshot:
 @lru_cache(maxsize=1)
 def _filing_evidence(*, operation: PinnedAuthorityOperation):
     snapshot = _snapshot()
-    record_design = m303_rectificativa_record_design_from_snapshot(snapshot)
+    record_design = m303_rectificativa_record_design_from_snapshot(snapshot, operation=operation)
     assert record_design is not None
     projection = snapshot.supplementary_ordenes[Modelo("303")].require_projection(
         ejercicio=2025,
@@ -665,6 +665,7 @@ def test_public_amend_service_refuses_missing_motive_before_identity_with_real_p
                     filing_repository=filing_repo,
                     justificante_repository=justificante_repo,
                 ),
+                operation=operation,
             )
 
 
@@ -685,7 +686,8 @@ def test_motive_capability_is_selected_only_from_exact_registry_evidence(
     expected_revision_id: str | None,
 ) -> None:
     snapshot = published_snapshot(Modelo("303").value, filing_year=filing_year, period=period)
-    record_design = m303_rectificativa_record_design_from_snapshot(snapshot)
+    with bundled_indexed_authority().operation() as operation:
+        record_design = m303_rectificativa_record_design_from_snapshot(snapshot, operation=operation)
     if expected_revision_id is None:
         assert record_design is None
         return

@@ -259,6 +259,7 @@ def _seed_clean_cross_period_sources_for_m130(
             observation_repository=observation_repository,
             expected_tax_id="X0001500M",
             clock=_T0,
+            operation=operation,
         )
         observation_repository.save(
             observation_repository.prepare_observation_envelope(

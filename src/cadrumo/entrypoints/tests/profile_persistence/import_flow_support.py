@@ -179,21 +179,23 @@ def import_external_filing(
 ) -> ModeloRecord:
     wu_repo, cr_repo, fr_repo, _, bv_repo = repos
     resolved_casilla_values = {IMPORT_INCOME_CASILLA: Decimal("1500")} if casilla_values is None else casilla_values
-    return import_external_filing_evidence(
-        work_unit_id=work_unit.work_unit_id,
-        casilla_values=resolved_casilla_values,
-        evidence_kind=evidence_kind,
-        evidence_reference_id=evidence_reference_id,
-        declared_kind=declared_kind,
-        actor=actor,
-        work_unit_repository=wu_repo,
-        calculation_repository=cr_repo,
-        filing_repository=fr_repo,
-        bucket_event_repository=bv_repo,
-        observation_repository=CalculationObservationRepository(),
-        expected_tax_id=expected_tax_id,
-        clock=clock,
-    ).filing_record
+    with bundled_indexed_authority().operation() as operation:
+        return import_external_filing_evidence(
+            work_unit_id=work_unit.work_unit_id,
+            casilla_values=resolved_casilla_values,
+            evidence_kind=evidence_kind,
+            evidence_reference_id=evidence_reference_id,
+            declared_kind=declared_kind,
+            actor=actor,
+            work_unit_repository=wu_repo,
+            calculation_repository=cr_repo,
+            filing_repository=fr_repo,
+            bucket_event_repository=bv_repo,
+            observation_repository=CalculationObservationRepository(),
+            expected_tax_id=expected_tax_id,
+            clock=clock,
+            operation=operation,
+        ).filing_record
 
 
 def drive_import_persists_filing(repos: Repos, *, operation: PinnedAuthorityOperation) -> _ImportOutcome:

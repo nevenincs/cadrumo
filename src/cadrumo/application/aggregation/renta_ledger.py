@@ -34,7 +34,7 @@ from ...core.i18n.translatable import Translatable as tr
 from ...core.modelo import Modelo
 from ...core.money.rounding import round_to_cents
 from ...core.period import Period, PeriodKind
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.iva_regime_vocabulary import (
     iva_regime_exento_token,
@@ -347,7 +347,7 @@ def resolve_iva_deduction_ratio(
     profile_record: UserProfileRecord | None = None,
     prorrata_register_repository: ProrrataRegisterRepositoryProtocol,
     profile_decode_context: ProfileDecodeContext | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Decimal | None:
     """Resolve the activity's IVA-deduction fraction for :attr:`RentaDeductibilityContext.iva_deduction_ratio`.
 
@@ -370,19 +370,8 @@ def resolve_iva_deduction_ratio(
         prorrata_register_repository: Canonical repository for the bucket's
             prorrata register. The caller owns its store selection so a
             non-active bucket cannot be shadowed by a process-global default.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return resolve_iva_deduction_ratio(
-                bucket_id=bucket_id,
-                ejercicio=ejercicio,
-                profile_record=profile_record,
-                prorrata_register_repository=prorrata_register_repository,
-                profile_decode_context=profile_decode_context,
-                operation=indexed_operation,
-            )
     source = _iva_deduction_source(
         bucket_id=bucket_id,
         ejercicio=ejercicio,
@@ -641,7 +630,7 @@ def aggregate_renta_ledger_expenses_from_repositories(
     region_category_overrides: Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]] | None = None,
     prorrata_register_repository: ProrrataRegisterRepositoryProtocol,
     profile_decode_context: ProfileDecodeContext | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     ownership_share: Decimal | None = None,
     register_owned_transaction_ids: frozenset[str] = frozenset(),
     criteria: ImputationCriteria | None = None,
@@ -668,25 +657,6 @@ def aggregate_renta_ledger_expenses_from_repositories(
 
     Returns a :class:`RentaLedgerExpenseAggregation`.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_renta_ledger_expenses_from_repositories(
-                bucket_id=bucket_id,
-                period=period,
-                ports=ports,
-                profile_year=profile_year,
-                usage_ratios=usage_ratios,
-                activity_key=activity_key,
-                modelo=modelo,
-                profile_record=profile_record,
-                region_category_overrides=region_category_overrides,
-                prorrata_register_repository=prorrata_register_repository,
-                profile_decode_context=profile_decode_context,
-                operation=indexed_operation,
-                ownership_share=ownership_share,
-                register_owned_transaction_ids=register_owned_transaction_ids,
-                criteria=criteria,
-            )
     if profile_decode_context is None:
         profile_decode_context = operation.profile_decode_context()
     # NOT pre-filtered by date range: a transaction's OWN
@@ -756,7 +726,7 @@ def aggregate_renta_ledger_expenses(
     definitive_prorrata_pending: bool = False,
     profile_record: UserProfileRecord | None = None,
     profile_decode_context: ProfileDecodeContext | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     ownership_share: Decimal | None = None,
     register_owned_transaction_ids: frozenset[str] = frozenset(),
     criteria: ImputationCriteria | None = None,
@@ -794,8 +764,7 @@ def aggregate_renta_ledger_expenses(
             its 500 and 1.500 euro limbs.
         profile_decode_context: Optional decode context from the caller-held
             authority operation when ``profile_record`` is supplied directly.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
         ownership_share: The taxpayer's ownership share of the partly affected
             dwelling, applied by the categories whose rule requires it.
         register_owned_transaction_ids: The ledger rows the activity-asset
@@ -807,28 +776,6 @@ def aggregate_renta_ledger_expenses(
     Returns a :class:`RentaLedgerExpenseAggregation` containing the accepted
     observations, exclusion issues, and binding-ready casilla totals.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_renta_ledger_expenses(
-                transactions,
-                invoices,
-                bucket_id=bucket_id,
-                period=period,
-                profile_year=profile_year,
-                usage_ratios=usage_ratios,
-                activity_key=activity_key,
-                modelo=modelo,
-                residence_ccaa=residence_ccaa,
-                region_category_overrides=region_category_overrides,
-                iva_deduction_ratio=iva_deduction_ratio,
-                definitive_prorrata_pending=definitive_prorrata_pending,
-                profile_record=profile_record,
-                profile_decode_context=profile_decode_context,
-                operation=indexed_operation,
-                ownership_share=ownership_share,
-                register_owned_transaction_ids=register_owned_transaction_ids,
-                criteria=criteria,
-            )
     if profile_decode_context is None:
         profile_decode_context = operation.profile_decode_context()
     resolved_period = resolve_annual_period(period)

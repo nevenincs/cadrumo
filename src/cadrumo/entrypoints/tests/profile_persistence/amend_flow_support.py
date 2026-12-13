@@ -423,6 +423,7 @@ def drive_amend_creates_complementaria(repos: Repos, *, operation: PinnedAuthori
             reason="under-reported turnover discovered in audit",
             actor="operator-A",
             clock=T4,
+            operation=operation,
         )
     return AmendOutcome(
         work_unit=work_unit,

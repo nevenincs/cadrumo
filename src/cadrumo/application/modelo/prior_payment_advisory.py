@@ -29,7 +29,6 @@ from typing import TYPE_CHECKING
 
 from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.casilla_value_absence import AbsentCasillaReading
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.casilla_membership import casillas_by_id
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
@@ -190,24 +189,13 @@ def collect_prior_payment_not_deducted_diagnostics(
     period_token: str,
     filing_year: int,
     observation_repository: CalculationObservationRepositoryProtocol,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return an advisory when a non-first trimestre deducts no prior payment despite a prior filing.
 
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return collect_prior_payment_not_deducted_diagnostics(
-                revision,
-                casilla_values,
-                modelo=modelo,
-                period_token=period_token,
-                filing_year=filing_year,
-                observation_repository=observation_repository,
-                operation=indexed_operation,
-            )
     declaration = selected_registry_declaration(
         revision,
         modelo=modelo,
@@ -256,23 +244,13 @@ def collect_prior_payment_minoracion_not_captured_diagnostics(
     period_token: str,
     filing_year: int,
     observation_repository: CalculationObservationRepositoryProtocol,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return an advisory when a carried prior filing declares no minoración entry.
 
     Core types:
     :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return collect_prior_payment_minoracion_not_captured_diagnostics(
-                revision,
-                modelo=modelo,
-                period_token=period_token,
-                filing_year=filing_year,
-                observation_repository=observation_repository,
-                operation=indexed_operation,
-            )
     declaration = selected_registry_declaration(
         revision,
         modelo=modelo,

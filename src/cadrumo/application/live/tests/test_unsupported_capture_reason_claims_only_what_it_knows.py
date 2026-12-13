@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import pytest
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.published_authority import published_modelo_ids
 from ..filed_capture_queries import filed_capture_unsupported_reason, plan_filed_capture_queries
 
@@ -47,12 +48,14 @@ def _modelos_declaring_no_read_surface() -> tuple[str, ...]:
     corpus coverage and says nothing about a read surface, so it would not
     exercise the wording this module gates.
     """
-    derived = sorted(
-        modelo_id
-        for modelo_id in published_modelo_ids()
-        if (reason := filed_capture_unsupported_reason(modelo=modelo_id, year=2024)) is not None
-        and "no revision" not in reason
-    )
+    with bundled_indexed_authority().operation() as operation:
+        derived = sorted(
+            modelo_id
+            for modelo_id in published_modelo_ids()
+            if (reason := filed_capture_unsupported_reason(modelo=modelo_id, year=2024, operation=operation))
+            is not None
+            and "no revision" not in reason
+        )
     assert derived, (
         "every registry modelo now declares a filed-declarations read surface, so this module "
         "asserts over an empty population and proves nothing -- retire it or re-scope it"
@@ -72,7 +75,8 @@ _AEAT_COVERAGE_CLAIMS = (
 
 def _unsupported_rows(modelo: str) -> tuple[str, ...]:
     """Return the planner's own refusal messages for one modelo."""
-    _, failures = plan_filed_capture_queries((modelo,), year_from=2024, year_to=2025)
+    with bundled_indexed_authority().operation() as operation:
+        _, failures = plan_filed_capture_queries((modelo,), year_from=2024, year_to=2025, operation=operation)
     return tuple(row.message for row in failures)
 
 
@@ -119,7 +123,8 @@ def test_a_declared_modelo_is_not_refused_at_all() -> None:
     Modelo 303 declares the read surface, so the planner must queue it rather than
     divert it, and no refusal message exists to inspect.
     """
-    pairs, failures = plan_filed_capture_queries(("303",), year_from=2024, year_to=2025)
+    with bundled_indexed_authority().operation() as operation:
+        pairs, failures = plan_filed_capture_queries(("303",), year_from=2024, year_to=2025, operation=operation)
 
     assert pairs, "modelo 303 declares the read surface and must be queued for capture"
     assert not [row for row in failures if "read surface" in row.message], (

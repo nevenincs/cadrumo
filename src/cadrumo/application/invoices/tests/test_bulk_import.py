@@ -33,6 +33,7 @@ from pydantic import ValidationError
 
 from ....core.hashing import sha256_hex
 from ....domain.buckets.event import BucketEvent
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
@@ -86,9 +87,15 @@ def test_import_invoices_from_rows_refuses_malformed_row_names_field(
             f"{_CIF},Papeleria Sol SL,BULK-C-002,not-a-date,50.00,10\n",
             tmp_path,
         )
-        result = import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.created == 1
         assert len(result.refused) == 1
@@ -105,9 +112,15 @@ def test_import_invoices_from_rows_refuses_unsupported_iva_rate(tmp_path: Path) 
             f"{_CIF},Papeleria Sol SL,BULK-D-001,2026-05-01,100.00,13\n",
             tmp_path,
         )
-        result = import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert result.created == 0
         assert len(result.refused) == 1
         assert result.refused[0].field == "invoice"
@@ -134,9 +147,15 @@ def test_import_refuses_the_spanish_thousands_amount_instead_of_reading_it_as_ce
             f"{_CIF},Papeleria Sol SL,BULK-ES-001,2026-05-01,1.234,21\n",
             tmp_path,
         )
-        result = import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.created == 0
         assert len(result.refused) == 1
@@ -165,9 +184,15 @@ def test_import_refuses_every_spanish_amount_grammar(taxable_base: str, tmp_path
             f'{_CIF},Papeleria Sol SL,BULK-ES-002,2026-05-01,"{taxable_base}",21\n',
             tmp_path,
         )
-        result = import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.created == 0
         assert [failure.field for failure in result.refused] == ["taxable_base"]
@@ -189,9 +214,15 @@ def test_the_amount_refusal_teaches_the_grammar_it_wants(tmp_path: Path) -> None
             f"{_CIF},Papeleria Sol SL,BULK-ES-005,2026-05-01,1.234,21\n",
             tmp_path,
         )
-        result = import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         reason = result.refused[0].reason
         assert "1234.56" in reason, "the refusal must show a correctly-written amount"
@@ -212,9 +243,15 @@ def test_import_still_accepts_the_canonical_euro_amount(tmp_path: Path) -> None:
             f"{_CIF},Papeleria Sol SL,BULK-ES-003,2026-05-01,1234.56,21\n",
             tmp_path,
         )
-        result = import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.refused == ()
         assert result.created == 1
@@ -242,13 +279,15 @@ def test_bulk_import_attaches_canonical_source_provenance_to_accepted_invoice(
     assert source_provenance.source_row_index == 2
 
     with _in_memory_ports() as ports:
-        result = import_invoices_from_rows(
-            source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert result.created == 1
         invoice = next(iter(ports.invoice_repository.load().invoices.values()))
 
@@ -284,13 +323,15 @@ def test_bulk_import_without_source_identity_keeps_manual_invoice_provenance_emp
     )
 
     with _in_memory_ports() as ports:
-        result = import_invoices_from_rows(
-            source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert result.created == 1
         invoice = next(iter(ports.invoice_repository.load().invoices.values()))
 
@@ -318,9 +359,15 @@ def test_import_keeps_an_already_numeric_workbook_cell_unjudged(tmp_path: Path) 
 
     with _in_memory_ports() as ports:
         rows = read_bulk_invoice_import_source(xlsx_path)
-        result = import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                rows,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.refused == ()
         assert result.created == 1
@@ -420,9 +467,16 @@ def test_protected_workbook_applies_same_dates_amounts_and_duplicate_identity(tm
     assert [row.values for row in source.rows] == [row.values for row in file_source.rows]
 
     with _in_memory_ports() as ports:
-        result = import_invoices_from_rows(
-            source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports, protected=True
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                protected=True,
+                operation=operation,
+            )
         assert result.created == 1
         assert [(row.row_number, row.field) for row in result.refused] == [
             (3, "invoice_date"),
@@ -430,9 +484,15 @@ def test_protected_workbook_applies_same_dates_amounts_and_duplicate_identity(tm
             (5, "invoice_date"),
         ]
         assert "SYNTHETIC-PRIVATE-DATE" not in result.model_dump_json()
-        file_result = import_invoices_from_rows(
-            file_source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            file_result = import_invoices_from_rows(
+                file_source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert file_result.created == 0
         assert file_result.skipped_duplicate == 1
 
@@ -465,9 +525,16 @@ def test_protected_workbook_continues_after_a_concurrent_duplicate(monkeypatch: 
 
     monkeypatch.setattr(ports.audit_commit, "add_with_event", interleave_commit)
 
-    result = import_invoices_from_rows(
-        source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports, protected=True
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = import_invoices_from_rows(
+            source,
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            declared_country="ES",
+            ports=ports,
+            protected=True,
+            operation=operation,
+        )
     invoices = {
         invoice.invoice_number: invoice.invoice_id for invoice in ports.invoice_repository.load().invoices.values()
     }
@@ -475,9 +542,16 @@ def test_protected_workbook_continues_after_a_concurrent_duplicate(monkeypatch: 
     assert [(row.row_number, row.field) for row in result.refused] == [(4, "invoice_date")]
     assert result.created_invoice_ids == (invoices["RACE-FIRST"], invoices["RACE-LAST"])
 
-    repeated = import_invoices_from_rows(
-        source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports, protected=True
-    )
+    with bundled_indexed_authority().operation() as operation:
+        repeated = import_invoices_from_rows(
+            source,
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            declared_country="ES",
+            ports=ports,
+            protected=True,
+            operation=operation,
+        )
     assert (repeated.rows, repeated.created, repeated.skipped_duplicate) == (5, 0, 4)
     assert repeated.created_invoice_ids == () and repeated.refused == result.refused
     events = tuple(ports.event_repository.load().events.values())
@@ -570,9 +644,15 @@ def test_an_unrecognised_column_is_reported_and_the_file_still_imports(tmp_path:
     assert "bogus" not in source.rows[0].values
 
     with _in_memory_ports() as ports:
-        result = import_invoices_from_rows(
-            source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert result.created == 1
         assert result.refused == ()
 
@@ -705,8 +785,13 @@ def test_import_refuses_a_file_that_can_state_no_country_at_all(tmp_path: Path) 
     with _in_memory_ports() as ports:
         source = _csv_source(_EXPORT_WITHOUT_COUNTRY_COLUMN, tmp_path)
 
-        with pytest.raises(InvoiceValidationError, match="country"):
-            import_invoices_from_rows(source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, ports=ports)
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(InvoiceValidationError, match="country"),
+        ):
+            import_invoices_from_rows(
+                source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, ports=ports, operation=operation
+            )
 
 
 @pytest.mark.usefixtures("authority_operation")
@@ -720,13 +805,15 @@ def test_a_declared_country_lets_a_book_without_the_column_import(tmp_path: Path
     with _in_memory_ports() as ports:
         source = _csv_source(_EXPORT_WITHOUT_COUNTRY_COLUMN, tmp_path)
 
-        result = import_invoices_from_rows(
-            source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
 
         assert result.created == 1
         assert result.refused == ()
@@ -743,7 +830,10 @@ def test_a_blank_country_cell_refuses_only_its_own_row(tmp_path: Path) -> None:
     with _in_memory_ports() as ports:
         source = _csv_source(_EXPORT_WITH_COUNTRY_COLUMN_ONE_BLANK, tmp_path)
 
-        result = import_invoices_from_rows(source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, ports=ports)
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, ports=ports, operation=operation
+            )
 
         assert result.created == 1
         assert [(f.row_number, f.field) for f in result.refused] == [(3, "country_code")]
@@ -787,13 +877,15 @@ def test_an_xls_book_reads_and_imports_like_the_same_xlsx_book(
     assert provenance.source_row_index == 2
     assert provenance.source_format is SourceFormat.XLS
     with _in_memory_ports() as ports:
-        result = import_invoices_from_rows(
-            xls_source,
-            bucket_id=_BUCKET_ID,
-            kind=InvoiceKind.RECEIVED,
-            declared_country="ES",
-            ports=ports,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = import_invoices_from_rows(
+                xls_source,
+                bucket_id=_BUCKET_ID,
+                kind=InvoiceKind.RECEIVED,
+                declared_country="ES",
+                ports=ports,
+                operation=operation,
+            )
         assert result.created == 1
         invoice = next(iter(ports.invoice_repository.load().invoices.values()))
     assert invoice.provenance == provenance
@@ -841,9 +933,14 @@ def _retention_rate_row(rate: str, tmp_path: Path):
         f"{_CIF},Papeleria Sol SL,BULK-R-001,2026-05-01,100.00,21,1.00,{rate}\n",
         tmp_path,
     )
-    with _in_memory_ports() as ports:
+    with _in_memory_ports() as ports, bundled_indexed_authority().operation() as operation:
         return import_invoices_from_rows(
-            rows, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
+            rows,
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            declared_country="ES",
+            ports=ports,
+            operation=operation,
         )
 
 

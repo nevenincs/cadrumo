@@ -31,6 +31,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.resources.bundled_data import bundled_path
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     resolve_ledger_renta_gastos_estimacion_directa_aggregation_binding_values,
 )
@@ -82,13 +83,15 @@ def _regularization(
 
 
 def _annual(rows: tuple[Transaction, ...], year: int) -> RentaLedgerExpenseAggregation:
-    return aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions(rows),
-        build_invoice_catalogue(()),
-        bucket_id=_BUCKET,
-        period=renta_income_aggregation_period(year, "0A"),
-        profile_year=year,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions(rows),
+            build_invoice_catalogue(()),
+            bucket_id=_BUCKET,
+            period=renta_income_aggregation_period(year, "0A"),
+            profile_year=year,
+            operation=operation,
+        )
 
 
 def _revision(year: int) -> ModeloRevision:
@@ -211,14 +214,16 @@ def test_a_regularisation_refund_lowers_the_pago_fraccionado_expenses_and_is_no_
     catalogue = TransactionCatalogue.from_transactions((*ordinary, refunded))
     period = renta_income_aggregation_period(year, "2T")
 
-    expenses = aggregate_renta_gasto_ledger(
-        catalogue,
-        bucket_id=_BUCKET,
-        period=period,
-        modelo="130",
-        target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
-        accept_activity_marker=True,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        expenses = aggregate_renta_gasto_ledger(
+            catalogue,
+            bucket_id=_BUCKET,
+            period=period,
+            modelo="130",
+            target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
+            accept_activity_marker=True,
+            operation=operation,
+        )
     income = aggregate_renta_income_ledger(
         catalogue,
         bucket_id=_BUCKET,

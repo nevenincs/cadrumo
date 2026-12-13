@@ -59,6 +59,7 @@ from cadrumo.application.aggregation.renta_ledger_models import RentaLedgerAggre
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ledger_renta_gastos_estimacion_directa_bindings import (
     resolve_ledger_renta_gastos_estimacion_directa_aggregation_binding_values,
 )
@@ -188,13 +189,15 @@ def _aggregated(*, suministros_category: SpendingCategory = _SUMINISTROS_CATEGOR
 
 
 def _aggregate(rows: Sequence[Transaction]):
-    return aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions(tuple(rows)),
-        InvoiceCatalogue(),
-        bucket_id=_BUCKET,
-        period=_PERIOD,
-        modelo="100",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions(tuple(rows)),
+            InvoiceCatalogue(),
+            bucket_id=_BUCKET,
+            period=_PERIOD,
+            modelo="100",
+            operation=operation,
+        )
 
 
 def _resolved(**kwargs) -> dict[str, Decimal]:

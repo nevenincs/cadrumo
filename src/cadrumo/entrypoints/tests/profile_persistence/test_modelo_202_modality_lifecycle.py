@@ -236,6 +236,7 @@ def _seed_prior_m200_evidence(*, bucket_id: str, operation: PinnedAuthorityOpera
         observation_repository=CalculationObservationRepository(),
         expected_tax_id=_TAX_ID,
         clock=_CLOCK,
+        operation=operation,
     )
     CalculationObservationRepository().save(
         CalculationObservationRepository().prepare_observation_envelope(

@@ -32,8 +32,8 @@ def _first_motive_edition() -> datetime:
 
 def _admitted_design_presented_at(instant: datetime) -> object:
     snapshot = published_snapshot("303", filing_year=filing_year_envelope().horizon, period="1T")
-    with frozen_clock(instant):
-        return m303_rectificativa_record_design_from_snapshot(snapshot)
+    with frozen_clock(instant), bundled_indexed_authority().operation() as operation:
+        return m303_rectificativa_record_design_from_snapshot(snapshot, operation=operation)
 
 
 def test_a_return_presented_before_the_motive_edition_has_no_admitted_design() -> None:

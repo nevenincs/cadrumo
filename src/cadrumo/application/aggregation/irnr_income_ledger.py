@@ -30,7 +30,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.prose_elision import IssueDetail
 from ...core.unit_proportion import UnitProportion
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import require_form_width
 from ...domain.calculations.registry.irnr_ledger_bindings import ledger_irnr_income_source_jurisdictions
 from ...domain.calculations.registry.schema import ModeloRevision
@@ -146,7 +146,7 @@ def aggregate_irnr_income_ledger_from_repositories(
     target_casilla_id: CasillaId,
     selected_official_tipo_renta_code: str,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> IrnrIncomeLedgerAggregation:
     """Load an injected secure transaction catalogue and aggregate one selected M210 code.
 
@@ -159,18 +159,6 @@ def aggregate_irnr_income_ledger_from_repositories(
     dates.  Full-catalogue callers retain the per-row ``OUTSIDE_PERIOD`` issues
     instead.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_irnr_income_ledger_from_repositories(
-                bucket_id=bucket_id,
-                period=period,
-                revision=revision,
-                modelo=modelo,
-                target_casilla_id=target_casilla_id,
-                selected_official_tipo_renta_code=selected_official_tipo_renta_code,
-                transaction_repository=transaction_repository,
-                operation=indexed_operation,
-            )
     repository = transaction_repository
     if repository.bucket_id != bucket_id:
         raise AggregationValidationError(
@@ -215,7 +203,7 @@ def aggregate_irnr_income_ledger(
     modelo: str,
     target_casilla_id: CasillaId,
     selected_official_tipo_renta_code: str,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> IrnrIncomeLedgerAggregation:
     """Aggregate selected-code, incoming, registry-admitted IRNR income.
 
@@ -230,19 +218,6 @@ def aggregate_irnr_income_ledger(
     the official code while leaving registry formula evaluation as the one
     arithmetic path after the gross-income binding has been resolved.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_irnr_income_ledger(
-                transactions,
-                bucket_id=bucket_id,
-                period=period,
-                revision=revision,
-                modelo=modelo,
-                target_casilla_id=target_casilla_id,
-                selected_official_tipo_renta_code=selected_official_tipo_renta_code,
-                operation=indexed_operation,
-            )
-
     if not period.has_date_span():
         raise AggregationPeriodError(
             tr("aggregation.renta_ledger.errors.unsupported_period"),

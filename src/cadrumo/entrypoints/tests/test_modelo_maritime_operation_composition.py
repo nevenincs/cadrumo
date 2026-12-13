@@ -26,16 +26,8 @@ _PROFILE = UUID("70707070-7070-4507-8507-070707070707")
 def test_existing_profile_service_uses_retained_pin_and_preserves_retmar_requirement(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
-    monkeypatch: pytest.MonkeyPatch,
     registered: bool,
 ) -> None:
-    from ...application.modelo import maritime_preview
-
-    # A retained operation must prevent the service's fallback authority door.
-    def fallback() -> None:
-        pytest.fail("maritime service must retain the worker's publication pin")
-
-    monkeypatch.setattr(maritime_preview, "bundled_indexed_authority", fallback)
     with isolated_profile_storage_root(tmp_path=tmp_path), open_test_profile_session(str(_PROFILE)):
         register_minimal_profile(
             profile_id=str(_PROFILE),

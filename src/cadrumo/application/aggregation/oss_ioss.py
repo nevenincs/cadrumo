@@ -49,7 +49,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import CENT, round_to_cents
 from ...core.period import Period, PeriodError, PeriodKind, quarter_code
 from ...domain.calculations.record_row_membership import ClosedRecordRowSet, RecordRowMembership
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.ledger_oss_bindings import (
@@ -195,7 +195,7 @@ def _applied_rate(
 def validate_oss_ioss_observation(
     candidate: OssIossLedgerCandidate,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> OssIossLedgerObservation:
     """Validate ``candidate`` and return the registry-ready observation.
 
@@ -207,8 +207,7 @@ def validate_oss_ioss_observation(
 
     Args:
         candidate: The substrate-classified ledger line to validate.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         A registry-ready :class:`OssIossLedgerObservation` carrying
@@ -221,9 +220,6 @@ def validate_oss_ioss_observation(
             one-cent tolerance.
         IvaRateNotFoundError: When it differs from a rate the table only projects.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return validate_oss_ioss_observation(candidate, operation=indexed_operation)
     regime = require_oss_ioss_regime(
         candidate.regime,
         effective_date=candidate.transaction_date,
@@ -338,22 +334,18 @@ def _refuse_consignments_over_ceiling(
 def validate_oss_ioss_observations(
     candidates: Iterable[OssIossLedgerCandidate],
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[OssIossLedgerObservation, ...]:
     """Validate every candidate; raise on the first failure.
 
     Args:
         candidates: The substrate-classified ledger lines to validate.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         A tuple of registry-ready
         :class:`OssIossLedgerObservation` records in input order.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return validate_oss_ioss_observations(candidates, operation=indexed_operation)
     observations = tuple(validate_oss_ioss_observation(candidate, operation=operation) for candidate in candidates)
     _refuse_consignments_over_ceiling(observations, operation=operation)
     return observations
@@ -363,7 +355,7 @@ def aggregate_oss_ioss_bindings(
     revision: ModeloRevision,
     candidates: Sequence[OssIossLedgerCandidate],
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> dict[BindingId, Decimal]:
     """Validate candidates then resolve every ``ledger_oss_aggregation`` binding.
 
@@ -381,16 +373,12 @@ def aggregate_oss_ioss_bindings(
         revision: The Modelo 369 :class:`ModeloRevision` whose
             ``ledger_oss_aggregation`` bindings should be resolved.
         candidates: Substrate-classified ledger lines for the period.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         A mapping from each binding id on the revision to its
         aggregated Decimal value.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_oss_ioss_bindings(revision, candidates, operation=indexed_operation)
     observations = validate_oss_ioss_observations(candidates, operation=operation)
     return resolve_ledger_oss_aggregation_binding_values(
         revision, observations_at_row_level(observations, operation=operation)

@@ -93,12 +93,9 @@ def _filed_capture_revisions_for_year(
 def _registered_modelo_revisions(
     modelo: str,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloRevision, ...] | None:
     """Load the explicitly enumerated revisions for one registry modelo."""
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _registered_modelo_revisions(modelo, operation=indexed_operation)
     try:
         revisions = operation.revisions(modelo)
     except (RegistrySnapshotError, ValueError):
@@ -131,12 +128,9 @@ def filed_capture_unsupported_reason(
     *,
     modelo: str,
     year: int,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> str | None:
     """Explain why the registry does not authorize this register query."""
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return filed_capture_unsupported_reason(modelo=modelo, year=year, operation=indexed_operation)
     envelope = operation.supported_filing_years()
     if not envelope.admits_filing_year(year):
         return (
@@ -194,7 +188,7 @@ def plan_filed_capture_queries(
     *,
     year_from: int,
     year_to: int,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[list[tuple[str, int]], list[FiledDataCaptureFailureRow]]:
     """Plan the ``(modelo, year)`` pairs a bulk filed-data walk should query.
 
@@ -212,11 +206,6 @@ def plan_filed_capture_queries(
         LiveApplicationInputError: When the range reaches a year outside the
             registry's supported filing years; nothing is planned or walked.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return plan_filed_capture_queries(
-                resolved_modelos, year_from=year_from, year_to=year_to, operation=indexed_operation
-            )
     require_filed_years_supported(year_from=year_from, year_to=year_to, operation=operation)
     return plan_filed_capture_pair_queries(
         tuple((code, year) for code in resolved_modelos for year in range(year_to, year_from - 1, -1)),
@@ -227,16 +216,13 @@ def plan_filed_capture_queries(
 def plan_filed_capture_pair_queries(
     pairs: Sequence[tuple[str, int]],
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[list[tuple[str, int]], list[FiledDataCaptureFailureRow]]:
     """Split exact ``(modelo, year)`` pairs into queryable pairs and unsupported failure rows.
 
     Keeps the given order and plans nothing beyond the given pairs, so a caller
     holding a ragged grid is not widened to its bounding rectangle.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return plan_filed_capture_pair_queries(pairs, operation=indexed_operation)
     query_pairs: list[tuple[str, int]] = []
     failures: list[FiledDataCaptureFailureRow] = []
     for code, year in pairs:

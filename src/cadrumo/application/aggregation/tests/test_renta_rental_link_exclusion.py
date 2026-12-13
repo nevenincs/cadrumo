@@ -76,24 +76,28 @@ def _unlinked_expense() -> Transaction:
 
 
 def _annual(*rows: Transaction):
-    return aggregate_renta_ledger_expenses(
-        TransactionCatalogue.from_transactions(rows),
-        InvoiceCatalogue(),
-        bucket_id=_BUCKET_ID,
-        period=renta_income_aggregation_period(_year(), "0A"),
-        profile_year=_year(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_ledger_expenses(
+            TransactionCatalogue.from_transactions(rows),
+            InvoiceCatalogue(),
+            bucket_id=_BUCKET_ID,
+            period=renta_income_aggregation_period(_year(), "0A"),
+            profile_year=_year(),
+            operation=operation,
+        )
 
 
 def _quarterly(*rows: Transaction):
-    return aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions(rows),
-        bucket_id=_BUCKET_ID,
-        period=renta_income_aggregation_period(_year(), "1T"),
-        modelo="130",
-        target_casilla_id=_GASTOS_CASILLA,
-        accept_activity_marker=True,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_gasto_ledger(
+            TransactionCatalogue.from_transactions(rows),
+            bucket_id=_BUCKET_ID,
+            period=renta_income_aggregation_period(_year(), "1T"),
+            modelo="130",
+            target_casilla_id=_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            operation=operation,
+        )
 
 
 def test_a_linked_expense_is_absent_from_the_annual_activity_expenses_and_an_unlinked_one_is_not() -> None:

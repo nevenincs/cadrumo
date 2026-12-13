@@ -293,6 +293,7 @@ def test_rectificativa_kind_refused_for_pre_boundary_period(
             reason="illegal rectificativa for a pre-boundary period",
             actor="operator-A",
             clock=_T4,
+            operation=operation,
         )
     assert exc_info.value.context is not None
     assert exc_info.value.context.get("requested_kind") == "rectificativa"
@@ -324,6 +325,7 @@ def test_complementaria_permitted_for_pre_boundary_liability_increase(
             result_disposition=_correction_disposition(Decimal("150.00"), Period.from_year_and_code(2024, "2T")),
             actor="operator-A",
             clock=_T4,
+            operation=operation,
         )
     assert record.amends_filing_record_id == baseline.filing_record_id
     assert record.declaration_kind is FilingDeclarationKind.COMPLEMENTARIA
@@ -355,6 +357,7 @@ def test_complementaria_refused_for_pre_boundary_liability_decrease(
             reason="illegal liability-decreasing complementaria",
             actor="operator-A",
             clock=_T4,
+            operation=operation,
         )
     assert exc_info.value.context is not None
     assert Decimal(str(exc_info.value.context.get("baseline_result"))) == Decimal("100")
@@ -387,6 +390,7 @@ def test_complementaria_kind_refused_for_post_boundary_period(
             reason="illegal complementaria for a post-boundary period",
             actor="operator-A",
             clock=_T4,
+            operation=operation,
         )
     accepted = (
         str(exc_info.value.context.get("accepted_kinds"))
@@ -422,6 +426,7 @@ def test_rectificativa_kind_permits_liability_decrease_post_boundary(
             result_disposition=_correction_disposition(Decimal("40.00"), Period.from_year_and_code(2024, "3T")),
             actor="operator-A",
             clock=_T4,
+            operation=operation,
         )
     assert record.amends_filing_record_id == baseline.filing_record_id
     assert record.declaration_kind is FilingDeclarationKind.RECTIFICATIVA
@@ -447,6 +452,7 @@ def test_sustitutiva_kind_permitted_at_every_period(repos: _Repos, *, operation:
             result_disposition=_correction_disposition(Decimal("40.00"), Period.from_year_and_code(2024, "2T")),
             actor="operator-A",
             clock=_T4,
+            operation=operation,
         )
     assert record.amends_filing_record_id == baseline.filing_record_id
     assert record.declaration_kind is FilingDeclarationKind.SUSTITUTIVA
@@ -475,6 +481,7 @@ def test_an_amendment_cannot_be_filed_as_the_original(repos: _Repos, *, operatio
             result_disposition=_correction_disposition(Decimal("150.00"), Period.from_year_and_code(2024, "2T")),
             actor="operator-A",
             clock=_T4,
+            operation=operation,
         )
     assert exc_info.value.context is not None
     assert exc_info.value.context.get("requested_kind") == "original"

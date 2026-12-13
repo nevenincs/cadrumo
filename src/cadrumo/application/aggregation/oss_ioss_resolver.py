@@ -15,7 +15,7 @@ from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.hashing import content_hash_hex
 from ...core.i18n.translatable import Translatable as tr
 from ...core.period import Period
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.ledger_oss_bindings import (
@@ -344,7 +344,7 @@ def aggregate_oss_ioss_from_repositories(
     *,
     period: Period,
     ports: InvoiceCatalogueReadPorts,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> dict[BindingId, Decimal]:
     """Resolve Modelo 369 OSS/IOSS bindings from the live invoice catalogue.
 
@@ -353,17 +353,8 @@ def aggregate_oss_ioss_from_repositories(
         period: Filing period whose date span filters issued invoices.
         ports: Required application-owned catalogue read capabilities for the
             composed profile bucket.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_oss_ioss_from_repositories(
-                revision,
-                period=period,
-                ports=ports,
-                operation=indexed_operation,
-            )
     return aggregate_oss_ioss_bindings(
         revision,
         oss_ioss_candidates_from_repositories(period=period, ports=ports),

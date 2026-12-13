@@ -323,19 +323,21 @@ def import_official_quarter_observation(
         captured_at=FILE_AT,
         tax_id=TAX_ID,
     )
-    import_filing_evidence_for_test(
-        work_unit_id=work_unit.work_unit_id,
-        casilla_values=casilla_values,
-        evidence_kind=ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF,
-        evidence_reference_id=evidence_reference_id,
-        actor="aeat-import-test",
-        work_unit_repository=wu_repo,
-        calculation_repository=cr_repo,
-        filing_repository=filing_repo,
-        bucket_event_repository=bucket_events,
-        expected_tax_id=TAX_ID,
-        clock=FILE_AT,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        import_filing_evidence_for_test(
+            work_unit_id=work_unit.work_unit_id,
+            casilla_values=casilla_values,
+            evidence_kind=ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF,
+            evidence_reference_id=evidence_reference_id,
+            actor="aeat-import-test",
+            work_unit_repository=wu_repo,
+            calculation_repository=cr_repo,
+            filing_repository=filing_repo,
+            bucket_event_repository=bucket_events,
+            expected_tax_id=TAX_ID,
+            clock=FILE_AT,
+            operation=operation,
+        )
     observation_repo.save(
         observation_repo.prepare_observation_envelope(
             RegistryModeloObservation(

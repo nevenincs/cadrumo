@@ -35,6 +35,7 @@ from cadrumo.domain.calculations.registry.tests.published_authority import publi
 
 from ....core.directory_scan import scan_directory
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.ledger_oss_bindings import OssIossLedgerObservation
 from ....domain.calculations.registry.manual_input_selector import ManualInputProvider
@@ -281,7 +282,8 @@ def test_validation_accepts_candidate_matching_destination_de_general_rate() -> 
         base=Decimal("100"),
         iva=Decimal("19"),
     )
-    observation = validate_oss_ioss_observation(candidate)
+    with bundled_indexed_authority().operation() as operation:
+        observation = validate_oss_ioss_observation(candidate, operation=operation)
     assert isinstance(observation, OssIossLedgerObservation)
     assert observation.ledger_id == candidate.ledger_id
     assert observation.base_amount == Decimal("100")
@@ -300,7 +302,8 @@ def test_validation_accepts_candidate_matching_destination_fr_general_rate() -> 
         base=Decimal("100"),
         iva=Decimal("20"),
     )
-    observation = validate_oss_ioss_observation(candidate)
+    with bundled_indexed_authority().operation() as operation:
+        observation = validate_oss_ioss_observation(candidate, operation=operation)
     assert observation.destination_member_state == EUMemberState.from_registry("fr")
     assert observation.iva_amount == Decimal("20")
 
@@ -317,13 +320,16 @@ def _projected_de_candidate(iva: Decimal) -> OssIossLedgerCandidate:
 
 
 def test_validation_accepts_a_figure_matching_the_projected_destination_rate() -> None:
-    assert validate_oss_ioss_observation(_projected_de_candidate(Decimal("19"))).iva_amount == Decimal("19")
+    with bundled_indexed_authority().operation() as operation:
+        assert validate_oss_ioss_observation(
+            _projected_de_candidate(Decimal("19")), operation=operation
+        ).iva_amount == Decimal("19")
 
 
 def test_a_figure_differing_from_the_projected_destination_rate_is_a_coverage_gap() -> None:
     """16 EUR is not refuted by a rate that is only projected, so it stays a refusal on the registry's reach."""
-    with pytest.raises(IvaRateNotFoundError) as refused:
-        validate_oss_ioss_observation(_projected_de_candidate(Decimal("16")))
+    with bundled_indexed_authority().operation() as operation, pytest.raises(IvaRateNotFoundError) as refused:
+        validate_oss_ioss_observation(_projected_de_candidate(Decimal("16")), operation=operation)
     assert refused.value.context is not None
     assert refused.value.context["rate_registry_covers_date"] is False
 
@@ -340,8 +346,11 @@ def test_validation_rejects_candidate_with_iva_off_by_six_euros_on_destination_d
         base=Decimal("100"),
         iva=Decimal("25"),
     )
-    with pytest.raises(AggregationValidationError, match=r"iva|rate|tolerance|drift"):
-        validate_oss_ioss_observation(candidate)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match=r"iva|rate|tolerance|drift"),
+    ):
+        validate_oss_ioss_observation(candidate, operation=operation)
 
 
 def test_validation_rejects_zero_iva_when_destination_rate_is_non_zero() -> None:
@@ -356,8 +365,11 @@ def test_validation_rejects_zero_iva_when_destination_rate_is_non_zero() -> None
         base=Decimal("100"),
         iva=Decimal("0"),
     )
-    with pytest.raises(AggregationValidationError, match=r"iva|zero|rate|drift|tolerance"):
-        validate_oss_ioss_observation(candidate)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match=r"iva|zero|rate|drift|tolerance"),
+    ):
+        validate_oss_ioss_observation(candidate, operation=operation)
 
 
 def test_validation_accepts_one_cent_rounding_drift() -> None:
@@ -372,7 +384,8 @@ def test_validation_accepts_one_cent_rounding_drift() -> None:
         base=Decimal("100"),
         iva=Decimal("19.01"),
     )
-    observation = validate_oss_ioss_observation(candidate)
+    with bundled_indexed_authority().operation() as operation:
+        observation = validate_oss_ioss_observation(candidate, operation=operation)
     assert observation.iva_amount == Decimal("19.01")
 
 
@@ -386,8 +399,11 @@ def test_validation_rejects_beyond_tolerance_drift() -> None:
         base=Decimal("100"),
         iva=Decimal("19.02"),
     )
-    with pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"):
-        validate_oss_ioss_observation(candidate)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"),
+    ):
+        validate_oss_ioss_observation(candidate, operation=operation)
 
 
 def test_validation_attaches_diagnostic_context_to_the_error() -> None:
@@ -403,8 +419,11 @@ def test_validation_attaches_diagnostic_context_to_the_error() -> None:
         base=Decimal("100"),
         iva=Decimal("25"),
     )
-    with pytest.raises(AggregationValidationError, match=r"oss_ioss|mismatches|destination_rate") as exc_info:
-        validate_oss_ioss_observation(candidate)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match=r"oss_ioss|mismatches|destination_rate") as exc_info,
+    ):
+        validate_oss_ioss_observation(candidate, operation=operation)
     context = exc_info.value.context
     assert context is not None
     assert context["ledger_id"] == "line-bad-iva"
@@ -427,8 +446,11 @@ def test_validation_refuses_a_supply_date_outside_the_supported_filing_years() -
         base=Decimal("100"),
         iva=Decimal("19"),
     )
-    with pytest.raises(RegistryValidationError, match="1900 falls outside the supported filing years"):
-        validate_oss_ioss_observation(candidate)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(RegistryValidationError, match="1900 falls outside the supported filing years"),
+    ):
+        validate_oss_ioss_observation(candidate, operation=operation)
 
 
 # ---------------------------------------------------------------------------
@@ -445,7 +467,8 @@ def test_batch_validation_returns_observations_in_input_order() -> None:
         _candidate(ledger_id="b", iva=Decimal("19")),
         _candidate(ledger_id="c", iva=Decimal("19")),
     ]
-    observations = validate_oss_ioss_observations(candidates)
+    with bundled_indexed_authority().operation() as operation:
+        observations = validate_oss_ioss_observations(candidates, operation=operation)
     assert tuple(o.ledger_id for o in observations) == ("a", "b", "c")
 
 
@@ -458,8 +481,11 @@ def test_batch_validation_raises_on_first_offending_candidate() -> None:
         _candidate(ledger_id="b", iva=Decimal("99")),  # bad
         _candidate(ledger_id="c", iva=Decimal("19")),
     ]
-    with pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"):
-        validate_oss_ioss_observations(candidates)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"),
+    ):
+        validate_oss_ioss_observations(candidates, operation=operation)
 
 
 # ---------------------------------------------------------------------------
@@ -477,7 +503,8 @@ def test_aggregator_routes_validated_observations_to_the_registry() -> None:
         _candidate(ledger_id="a", base=Decimal("100"), iva=Decimal("19")),
         _candidate(ledger_id="b", base=Decimal("200"), iva=Decimal("38")),
     ]
-    result = aggregate_oss_ioss_bindings(revision, candidates)
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
     # Both candidates must contribute to the DE-services binding's
     # aggregate. Inclusion is pinned by requiring the aggregate to
     # exceed the larger single-candidate value.
@@ -498,8 +525,11 @@ def test_aggregator_rejects_when_any_candidate_fails_rate_validation() -> None:
         _candidate(ledger_id="a", base=Decimal("100"), iva=Decimal("19")),
         _candidate(ledger_id="b", base=Decimal("200"), iva=Decimal("99")),  # bad
     ]
-    with pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"):
-        aggregate_oss_ioss_bindings(revision, candidates)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(AggregationValidationError, match=r"iva|tolerance|drift|exceed"),
+    ):
+        aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
 
 
 def test_aggregator_returns_zero_when_no_candidates_match_a_binding() -> None:
@@ -519,7 +549,8 @@ def test_aggregator_returns_zero_when_no_candidates_match_a_binding() -> None:
             iva=Decimal("22"),  # IT general = 22 %
         ),
     ]
-    result = aggregate_oss_ioss_bindings(revision, candidates)
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
     assert result["modelo-369-union-de-services-21pct"] == Decimal("0")
 
 
@@ -601,8 +632,9 @@ def test_a_consignment_is_the_sum_of_its_invoice_lines_against_the_ceiling() -> 
             transaction_kind=TransactionKind("ioss_distance_sale_low_value"),
         )
 
-    assert len(validate_oss_ioss_observations([line("invoice-a:1"), line("invoice-b:1")])) == 2
-    with pytest.raises(AggregationValidationError) as refused:
-        validate_oss_ioss_observations([line("invoice-a:1"), line("invoice-a:2")])
+    with bundled_indexed_authority().operation() as operation:
+        assert len(validate_oss_ioss_observations([line("invoice-a:1"), line("invoice-b:1")], operation=operation)) == 2
+    with bundled_indexed_authority().operation() as operation, pytest.raises(AggregationValidationError) as refused:
+        validate_oss_ioss_observations([line("invoice-a:1"), line("invoice-a:2")], operation=operation)
     assert refused.value.context is not None
     assert refused.value.context["consignment_value_eur"] == "200"

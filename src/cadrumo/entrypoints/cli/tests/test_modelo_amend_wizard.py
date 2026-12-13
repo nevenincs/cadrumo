@@ -386,6 +386,7 @@ def _import_external_m303_baseline(
             filing_repository=ports.filing_repository,
             observation_repository=ports.observation_repository,
             source_headers=source_headers,
+            operation=operation,
         ).filing_record
     return record.filing_record_id
 

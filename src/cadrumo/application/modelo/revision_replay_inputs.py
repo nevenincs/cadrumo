@@ -31,7 +31,6 @@ from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import InternalInvariantError
 from ...domain.calculations.registry.applicability import derive_modelo_applicability
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, revision_bindings_by_id
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -87,7 +86,7 @@ def revision_filing_replay_inputs(
     revision: CalculationRevision,
     work_unit: WorkUnit,
     workflow_profile: TaxpayerProfile | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloInputs:
     """Return replayable filing inputs for one :class:`CalculationRevision`.
 
@@ -100,14 +99,6 @@ def revision_filing_replay_inputs(
     See also :class:`TaxpayerProfile` for the optional profile applicability
     context used by relation-zero synthesis. No engine formulas are rerun here.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return revision_filing_replay_inputs(
-                revision=revision,
-                work_unit=work_unit,
-                workflow_profile=workflow_profile,
-                operation=indexed_operation,
-            )
     snapshot = _snapshot_for_work_unit(work_unit, operation=operation)
     bound_binding_replay_inputs = _bound_binding_replay_inputs(
         revision=revision,

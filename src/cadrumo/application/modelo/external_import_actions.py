@@ -56,7 +56,6 @@ from ...core.observed_header_fact import ObservedHeaderFact
 from ...core.period import Period
 from ...core.time.clock import madrid_wall_clock_to_utc, now
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import (
@@ -766,7 +765,7 @@ def import_external_filing_evidence[CasillaKey](
     expected_tax_id: str | None = None,
     clock: datetime | None = None,
     source_headers: tuple[ObservedHeaderFact, ...] = (),
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ExternalFilingImportResult:
     """Reconcile an externally filed return with its period's filing chain.
 
@@ -791,28 +790,6 @@ def import_external_filing_evidence[CasillaKey](
         ExternalModeloImportError: The evidence cannot be bound to the work
             unit, or the import cannot be reconciled with the chain.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return import_external_filing_evidence(
-                work_unit_id=work_unit_id,
-                casilla_values=casilla_values,
-                source_lexical_values_by_casilla_id=source_lexical_values_by_casilla_id,
-                evidence_kind=evidence_kind,
-                evidence_reference_id=evidence_reference_id,
-                filing_instance_evidence=filing_instance_evidence,
-                declared_kind=declared_kind,
-                actor=actor,
-                work_unit_repository=work_unit_repository,
-                calculation_repository=calculation_repository,
-                filing_repository=filing_repository,
-                bucket_event_repository=bucket_event_repository,
-                justificante_repository=justificante_repository,
-                observation_repository=observation_repository,
-                expected_tax_id=expected_tax_id,
-                clock=clock,
-                source_headers=source_headers,
-                operation=indexed_operation,
-            )
     from .filing_chain_reconciliation import (
         AeatRegisterEntry,
         reconcile_aeat_register_entry,

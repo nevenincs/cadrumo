@@ -219,6 +219,7 @@ def _amend(baseline: _Baseline, *, clock: datetime) -> ModeloRecord:
             actor="operator-A",
             binding_overrides=_UNRECORDED_BINDINGS,
             clock=clock,
+            operation=operation,
         )
 
 

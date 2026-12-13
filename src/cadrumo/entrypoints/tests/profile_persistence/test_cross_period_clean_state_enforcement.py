@@ -865,6 +865,7 @@ def test_file_modelo_390_passes_clean_state_with_imported_bound_justificantes(
                     observation_repository=observations,
                     expected_tax_id="X0001500M",
                     clock=_CLOCK,
+                    operation=operation,
                 )
             observations.save(
                 observations.prepare_observation_envelope(

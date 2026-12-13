@@ -59,6 +59,8 @@ from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.tests.persona_identities import identity_catalogue
 from cadrumo.tests.write_unit_recorder import WriteUnitRecorder
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
+
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _PROFILE_ID = "13a00000-0000-4000-8000-0000000000a1"
@@ -128,20 +130,22 @@ def _seed_work_unit(fixture: _Fixture, *, operation: PinnedAuthorityOperation) -
 
 
 def _import(fixture: _Fixture, work_unit: WorkUnit):
-    return import_external_filing_evidence(
-        work_unit_id=work_unit.work_unit_id,
-        casilla_values={_INCOME_CASILLA: Decimal("1500"), _EXPENSE_CASILLA: Decimal("300")},
-        evidence_kind=ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF,
-        evidence_reference_id=_EVIDENCE_REFERENCE,
-        actor="aeat-import",
-        work_unit_repository=fixture.work_units,
-        calculation_repository=fixture.calculations,
-        filing_repository=fixture.filings,
-        bucket_event_repository=fixture.events,
-        observation_repository=CalculationObservationRepository(),
-        expected_tax_id=_TAX_ID,
-        clock=_T1,
-    ).filing_record
+    with bundled_indexed_authority().operation() as operation:
+        return import_external_filing_evidence(
+            work_unit_id=work_unit.work_unit_id,
+            casilla_values={_INCOME_CASILLA: Decimal("1500"), _EXPENSE_CASILLA: Decimal("300")},
+            evidence_kind=ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF,
+            evidence_reference_id=_EVIDENCE_REFERENCE,
+            actor="aeat-import",
+            work_unit_repository=fixture.work_units,
+            calculation_repository=fixture.calculations,
+            filing_repository=fixture.filings,
+            bucket_event_repository=fixture.events,
+            observation_repository=CalculationObservationRepository(),
+            expected_tax_id=_TAX_ID,
+            clock=_T1,
+            operation=operation,
+        ).filing_record
 
 
 def test_external_import_commits_state_and_event_in_one_transaction(

@@ -146,6 +146,7 @@ def seed_clean_cross_period_sources(
                     if source_modelo == "303"
                     else None
                 ),
+                operation=operation,
             )
             filing_catalogue = filing_repository.load()
         observation_repository.save(
