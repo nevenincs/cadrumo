@@ -197,7 +197,7 @@ def profile_grounding_index_for_operation(operation: PinnedAuthorityOperation):
 
     CLI refusal rendering needs the same legal/source unions as profile
     preflight, but the indexed authority intentionally has no whole-model
-    object graph. Walking the bounded revision-id inventory keeps that
+    object graph. Walking each modelo's revisions through the pinned operation keeps that
     projection generation-pinned while avoiding a legacy eager authority.
     """
     from ...core.aggregation import BindingSourceKind
@@ -207,15 +207,15 @@ def profile_grounding_index_for_operation(operation: PinnedAuthorityOperation):
     modelos: dict[str, set[str]] = {}
     legal_refs: dict[str, set[str]] = {}
     source_refs: dict[str, set[str]] = {}
-    for modelo_id, revision_id in operation.revision_ids():
-        revision = operation.revision(modelo_id, revision_id)
-        for binding in revision.bindings:
-            if getattr(binding.source, "value", binding.source) != BindingSourceKind.PROFILE.value:
-                continue
-            for key in binding_profile_keys(binding):
-                modelos.setdefault(key, set()).add(modelo_id)
-                legal_refs.setdefault(key, set()).update(binding.legal_refs)
-                source_refs.setdefault(key, set()).update(binding.source_refs)
+    for modelo_id in operation.modelo_ids():
+        for revision in operation.revisions(modelo_id):
+            for binding in revision.bindings:
+                if getattr(binding.source, "value", binding.source) != BindingSourceKind.PROFILE.value:
+                    continue
+                for key in binding_profile_keys(binding):
+                    modelos.setdefault(key, set()).add(modelo_id)
+                    legal_refs.setdefault(key, set()).update(binding.legal_refs)
+                    source_refs.setdefault(key, set()).update(binding.source_refs)
     return {
         key: ProfileKeyGrounding(
             profile_key=key,

@@ -100,8 +100,7 @@ def _registered_modelo_revisions(
         with bundled_indexed_authority().operation() as indexed_operation:
             return _registered_modelo_revisions(modelo, operation=indexed_operation)
     try:
-        directory = operation.modelo_directory(modelo)
-        revisions = tuple(operation.revision(modelo, metadata.id) for metadata in directory.revisions)
+        revisions = operation.revisions(modelo)
     except (RegistrySnapshotError, ValueError):
         return None
     return revisions or None

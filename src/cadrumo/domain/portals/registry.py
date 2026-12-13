@@ -301,8 +301,7 @@ def _registry_portal_bindings_for_modelo(
             # A modelo the registry does not carry binds no portal; that is an
             # answer, not a registry integrity failure.
             return frozenset[Portal]()
-        directory = operation.modelo_directory(str(code))
-        revisions = tuple((str(code), operation.revision(str(code), metadata.id)) for metadata in directory.revisions)
+        revisions = tuple((str(code), revision) for revision in operation.revisions(str(code)))
         for modelo_id, revision in revisions:
             for link in revision.application_links:
                 if link.surface != "portal":
