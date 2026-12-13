@@ -24,6 +24,7 @@ from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueRead
 from .....core.casilla_id import validated_casilla_id
 from .....core.period import Period
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.categories.spending_category import SpendingCategory
 from .....domain.prorrata_register.register import ProrrataRegisterEntry
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -327,15 +328,17 @@ def test_a_quarter_keeps_the_provisional_prorrata_it_is_liquidated_at(
     """Modelo 130 runs on the provisional percentage, 1000 + 210 x 0,20 = 1042, settled or not."""
     _save_priced_row_with_prorrata(secure_objects, provisional="80", definitive="60")
 
-    result = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=_BUCKET_ID,
-        period=Period.from_year_and_code(2025, "2T"),
-        modelo="130",
-        target_casilla_id=validated_casilla_id("02"),
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=_BUCKET_ID,
+            period=Period.from_year_and_code(2025, "2T"),
+            modelo="130",
+            target_casilla_id=validated_casilla_id("02"),
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+            operation=operation,
+        )
 
     assert result.issues == (), [(issue.reason, issue.detail) for issue in result.issues]
     assert result.observations[0].deductible_amount == Decimal("1042.00")

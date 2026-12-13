@@ -22,6 +22,7 @@ from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_reg
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ....domain.calculations.registry.ledger_renta_gastos_pago_fraccionado_bindings import (
     resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values,
@@ -58,16 +59,18 @@ def _row(name: str, category: SpendingCategory, charged: date, amount: Decimal =
 
 def _quarter(rows: tuple[Transaction, ...], code: str) -> RentaGastoLedgerAggregation:
     assert criteria().usable(YEAR) is ActivityImputationCriterion.DEVENGO
-    return aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions(rows),
-        bucket_id=BUCKET,
-        period=renta_income_aggregation_period(YEAR, code),
-        modelo="130",
-        target_casilla_id=validated_casilla_id("02", surface="the Modelo 130 expense box"),
-        accept_activity_marker=True,
-        invoices=build_invoice_catalogue(()),
-        criteria=criteria(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_gasto_ledger(
+            TransactionCatalogue.from_transactions(rows),
+            bucket_id=BUCKET,
+            period=renta_income_aggregation_period(YEAR, code),
+            modelo="130",
+            target_casilla_id=validated_casilla_id("02", surface="the Modelo 130 expense box"),
+            accept_activity_marker=True,
+            invoices=build_invoice_catalogue(()),
+            criteria=criteria(),
+            operation=operation,
+        )
 
 
 def _total(result: RentaGastoLedgerAggregation) -> Decimal:
@@ -147,14 +150,16 @@ def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_it
     assert outside, "the registry names no category outside the IVA taxable event"
 
     for iva_category in sorted(outside):
-        result = aggregate_renta_gasto_ledger(
-            TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=iva_category),)),
-            bucket_id=BUCKET,
-            period=renta_income_aggregation_period(year, "1T"),
-            modelo="130",
-            target_casilla_id=prior_expenses.id,
-            accept_activity_marker=True,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_renta_gasto_ledger(
+                TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=iva_category),)),
+                bucket_id=BUCKET,
+                period=renta_income_aggregation_period(year, "1T"),
+                modelo="130",
+                target_casilla_id=prior_expenses.id,
+                accept_activity_marker=True,
+                operation=operation,
+            )
 
         assert result.issues == (), iva_category
         resolved = resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values(
@@ -171,14 +176,16 @@ def test_a_cuota_with_no_iva_situation_takes_the_one_of_its_category(year: int) 
     Seguridad Social cuota is not the consideration for a supply (LIVA art.
     4.Uno). Hand figure: one cuota of 250,00 in the first quarter.
     """
-    result = aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),)),
-        bucket_id=BUCKET,
-        period=renta_income_aggregation_period(year, "1T"),
-        modelo="130",
-        target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
-        accept_activity_marker=True,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_gasto_ledger(
+            TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),)),
+            bucket_id=BUCKET,
+            period=renta_income_aggregation_period(year, "1T"),
+            modelo="130",
+            target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
+            accept_activity_marker=True,
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert _total(result) == _CUOTA
@@ -194,14 +201,16 @@ def test_an_expense_with_no_iva_situation_asks_for_its_base_or_its_iva_situation
         booked_date=date(year, 2, 28),
         value_date=date(year, 2, 28),
     )
-    result = aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions((row,)),
-        bucket_id=BUCKET,
-        period=renta_income_aggregation_period(year, "1T"),
-        modelo="130",
-        target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
-        accept_activity_marker=True,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_gasto_ledger(
+            TransactionCatalogue.from_transactions((row,)),
+            bucket_id=BUCKET,
+            period=renta_income_aggregation_period(year, "1T"),
+            modelo="130",
+            target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
+            accept_activity_marker=True,
+            operation=operation,
+        )
 
     assert result.observations == ()
     (issue,) = result.issues

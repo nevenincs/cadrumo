@@ -23,7 +23,7 @@ import pytest
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus
@@ -244,16 +244,18 @@ def test_the_modelo_130_expense_path_counts_a_meal_on_its_own_day_under_cash() -
         "meal-b", category=_DIETA, amount="40.00", issued=meal_day, banked=date(_DECLARED, 3, 12), number="B-1"
     )
 
-    result = aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions((first, second)),
-        bucket_id=_BUCKET,
-        period=renta_income_aggregation_period(_DECLARED, "1T"),
-        modelo="130",
-        target_casilla_id=validated_casilla_id("02", surface="the Modelo 130 expense box"),
-        accept_activity_marker=True,
-        invoices=build_invoice_catalogue((first_invoice, second_invoice)),
-        criteria=_criteria(ActivityImputationCriterion.COBROS_Y_PAGOS),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_gasto_ledger(
+            TransactionCatalogue.from_transactions((first, second)),
+            bucket_id=_BUCKET,
+            period=renta_income_aggregation_period(_DECLARED, "1T"),
+            modelo="130",
+            target_casilla_id=validated_casilla_id("02", surface="the Modelo 130 expense box"),
+            accept_activity_marker=True,
+            invoices=build_invoice_catalogue((first_invoice, second_invoice)),
+            criteria=_criteria(ActivityImputationCriterion.COBROS_Y_PAGOS),
+            operation=operation,
+        )
 
     assert result.issues == (), [(issue.reason, issue.detail) for issue in result.issues]
     total = sum((row.deductible_amount for row in result.observations), Decimal("0"))

@@ -74,6 +74,7 @@ from cadrumo.domain.user_profile.values import (
 )
 from cadrumo.tests.aeat_literal_fixtures import RENTA_REGIMEN_CITATION_URL_FIXTURE
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.iva.schema import InvoiceKind
 
 SECURE_OBJECTS_BUCKET_ID = "78804f92-b6f7-4daf-9ddf-a8ce3829dbb1"
@@ -451,19 +452,21 @@ def test_m100_and_m130_expense_aggregations_reconcile_on_taxable_base_for_same_l
             bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
         ),
     )
-    m130_result = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2025,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        m130_result = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2025,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
 
     expected_taxable_base = sum(bases, Decimal("0"))
     gross_cash = sum((transaction.raw.amount for transaction in transactions), Decimal("0"))

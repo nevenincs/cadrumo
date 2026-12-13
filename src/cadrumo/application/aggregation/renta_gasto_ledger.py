@@ -68,7 +68,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...core.prose_elision import IssueDetail
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.spending_category import SpendingCategory
 from ...domain.contribuyente.ccaa import CCAA
@@ -270,7 +270,7 @@ def aggregate_renta_gasto_ledger_from_repositories(
     usage_ratios: Mapping[SpendingCategory, Decimal] | None = None,
     profile_record: UserProfileRecord | None = None,
     prorrata_register_repository: ProrrataRegisterRepositoryProtocol,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     ownership_share: Decimal | None = None,
     register_owned_transaction_ids: frozenset[str] = frozenset(),
     criteria: ImputationCriteria | None = None,
@@ -292,24 +292,6 @@ def aggregate_renta_gasto_ledger_from_repositories(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_renta_gasto_ledger_from_repositories(
-                bucket_id=bucket_id,
-                period=period,
-                modelo=modelo,
-                target_casilla_id=target_casilla_id,
-                accept_activity_marker=accept_activity_marker,
-                transaction_repository=transaction_repository,
-                usage_ratios=usage_ratios,
-                profile_record=profile_record,
-                prorrata_register_repository=prorrata_register_repository,
-                operation=indexed_operation,
-                ownership_share=ownership_share,
-                register_owned_transaction_ids=register_owned_transaction_ids,
-                criteria=criteria,
-                invoices=invoices,
-            )
     repository = transaction_repository
     if repository.bucket_id != bucket_id:
         raise AggregationValidationError(
@@ -391,7 +373,7 @@ def aggregate_renta_gasto_ledger(
     region_category_overrides: Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]] | None = None,
     profile_record: UserProfileRecord | None = None,
     profile_decode_context: ProfileDecodeContext | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     ownership_share: Decimal | None = None,
     register_owned_transaction_ids: frozenset[str] = frozenset(),
     criteria: ImputationCriteria | None = None,
@@ -424,8 +406,7 @@ def aggregate_renta_gasto_ledger(
             when ``None``.
         profile_decode_context: Optional decode context from the caller-held
             authority operation.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
         ownership_share: The taxpayer's ownership share of the partly affected
             dwelling, applied by the categories whose rule requires it.
         register_owned_transaction_ids: The ledger rows the activity-asset
@@ -442,27 +423,6 @@ def aggregate_renta_gasto_ledger(
 
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_renta_gasto_ledger(
-                transactions,
-                bucket_id=bucket_id,
-                period=period,
-                modelo=modelo,
-                target_casilla_id=target_casilla_id,
-                accept_activity_marker=accept_activity_marker,
-                iva_deduction_ratio=iva_deduction_ratio,
-                usage_ratios=usage_ratios,
-                residence_ccaa=residence_ccaa,
-                region_category_overrides=region_category_overrides,
-                profile_record=profile_record,
-                profile_decode_context=profile_decode_context,
-                operation=indexed_operation,
-                ownership_share=ownership_share,
-                register_owned_transaction_ids=register_owned_transaction_ids,
-                criteria=criteria,
-                invoices=invoices,
-            )
     window = cumulative_year_to_date_window(period)
     rules = resolve_category_deduction_rules(
         bucket_id=bucket_id,

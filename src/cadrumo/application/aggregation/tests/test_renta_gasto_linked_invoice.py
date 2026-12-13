@@ -23,6 +23,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import newest_
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.casilla_id import validated_casilla_id
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus
@@ -121,16 +122,18 @@ def _first_quarter_expense(row: Transaction, invoices: InvoiceCatalogue) -> Deci
 
 
 def _first_quarter(row: Transaction, invoices: InvoiceCatalogue) -> RentaGastoLedgerAggregation:
-    return aggregate_renta_gasto_ledger(
-        TransactionCatalogue.from_transactions((row,)),
-        bucket_id=BUCKET,
-        period=renta_income_aggregation_period(YEAR, "1T"),
-        modelo="130",
-        target_casilla_id=validated_casilla_id("02", surface="the Modelo 130 expense box"),
-        accept_activity_marker=True,
-        invoices=invoices,
-        criteria=criteria(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_gasto_ledger(
+            TransactionCatalogue.from_transactions((row,)),
+            bucket_id=BUCKET,
+            period=renta_income_aggregation_period(YEAR, "1T"),
+            modelo="130",
+            target_casilla_id=validated_casilla_id("02", surface="the Modelo 130 expense box"),
+            accept_activity_marker=True,
+            invoices=invoices,
+            criteria=criteria(),
+            operation=operation,
+        )
 
 
 def test_a_row_linked_by_invoice_id_accrues_on_its_invoice_date_in_the_modelo_130_expense_box() -> None:

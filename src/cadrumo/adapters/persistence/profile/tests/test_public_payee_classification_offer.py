@@ -209,6 +209,7 @@ def test_an_imported_tgss_debit_is_offered_its_classification_and_accepting_it_r
         modelo="130",
         target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
         accept_activity_marker=True,
+        operation=operation,
     )
     assert quarter.issues == ()
     assert sum((o.deductible_amount for o in quarter.observations), Decimal("0.00")) == _CUOTA

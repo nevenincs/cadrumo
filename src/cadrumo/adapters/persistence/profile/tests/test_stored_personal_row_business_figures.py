@@ -27,7 +27,7 @@ from .....application.aggregation.tests.renta_gasto_aggregation_support import g
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.period import Period
 from .....domain.bienes_inversion.register import BienesInversionIvaRegister
-from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.transactions.classification_effects import fields_refused_by_classification
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -185,15 +185,17 @@ def test_a_copied_personal_row_with_a_business_figure_is_refused_before_any_byte
 
 
 def _m130_expenses(objects: SecureObjectRepository):
-    return aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=_BUCKET_ID,
-        period=_Q1,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS,
-        accept_activity_marker=True,
-        transaction_repository=_repository(objects),
-        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=_BUCKET_ID,
+            period=_Q1,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS,
+            accept_activity_marker=True,
+            transaction_repository=_repository(objects),
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=objects),
+            operation=operation,
+        )
 
 
 def test_a_stored_personal_row_contributes_no_quarterly_expense(objects: SecureObjectRepository) -> None:

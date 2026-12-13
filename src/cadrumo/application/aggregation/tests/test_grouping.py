@@ -16,6 +16,7 @@ from ....core.aggregation import (
 from ....core.casilla_id import validated_casilla_id
 from ....core.modelo import Modelo
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.transactions.models import TransactionCatalogue
 from ..errors import AggregationPeriodError
@@ -413,14 +414,16 @@ def test_cumulative_year_to_date_window_is_the_one_the_m130_halves_share() -> No
         activity_category_matcher=m130_activity_category_matcher,
         employment_category_matcher=m130_employment_category_matcher,
     )
-    gasto = aggregate_renta_gasto_ledger(
-        empty,
-        bucket_id="b",
-        period=period,
-        modelo=M130_MODELO,
-        target_casilla_id=M130_GASTOS_CASILLA,
-        accept_activity_marker=M130_ACCEPT_ACTIVITY_MARKER,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        gasto = aggregate_renta_gasto_ledger(
+            empty,
+            bucket_id="b",
+            period=period,
+            modelo=M130_MODELO,
+            target_casilla_id=M130_GASTOS_CASILLA,
+            accept_activity_marker=M130_ACCEPT_ACTIVITY_MARKER,
+            operation=operation,
+        )
 
     assert income.period == window.period
     assert gasto.period == window.period

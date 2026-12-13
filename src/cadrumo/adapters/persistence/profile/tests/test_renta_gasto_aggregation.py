@@ -30,6 +30,7 @@ from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueRead
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.period import Period
 from .....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.prorrata_register.register import ProrrataRegisterEntry
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.models import TransactionCatalogue
@@ -112,19 +113,21 @@ def test_repository_backed_aggregation_emits_casilla_02_sum(
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     tx_repo.save(TransactionCatalogue.from_transactions((q1_a, q1_b, q2_only)))
 
-    result_q1 = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result_q1 = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
     assert result_q1.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == sum(
         (q1_a_base, q1_b_base),
         Decimal("0"),
@@ -136,19 +139,21 @@ def test_repository_backed_aggregation_emits_casilla_02_sum(
     assert result_q1.out_of_window_summary.min_filing_date == date(2025, 5, 10)
     assert result_q1.out_of_window_summary.max_filing_date == date(2025, 5, 10)
 
-    result_q2 = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q2_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result_q2 = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q2_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
     expected_q2 = sum((q1_a_base, q1_b_base, q2_base), Decimal("0"))
     assert result_q2.out_of_window_summary is None
     assert result_q2.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == expected_q2
@@ -168,19 +173,21 @@ def test_repository_backed_aggregation_summarizes_previously_silent_out_of_windo
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     tx_repo.save(TransactionCatalogue.from_transactions((in_window, wrong_direction_out_of_window)))
 
-    result = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
 
     assert {o.transaction_id for o in result.observations} == {in_window.transaction_id}
     assert result.issues == ()
@@ -206,27 +213,31 @@ def test_repository_backed_aggregation_partition_matches_full_scan(
     tx_repo = TransactionCatalogueRepository(bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects)
     tx_repo.save(catalogue)
 
-    partitioned = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
-    full_scan = aggregate_renta_gasto_ledger(
-        catalogue,
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        partitioned = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        full_scan = aggregate_renta_gasto_ledger(
+            catalogue,
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            operation=operation,
+        )
 
     assert set(partitioned.observations) == set(full_scan.observations)
     assert partitioned.casilla_aggregation.casilla_values == full_scan.casilla_aggregation.casilla_values
@@ -268,20 +279,22 @@ def test_repository_wrapper_exento_iva_regime_joins_the_full_iva_to_the_quarterl
     )
 
     def _run(profile_record: UserProfileRecord | None) -> Decimal:
-        result = aggregate_renta_gasto_ledger_from_repositories(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID,
-            period=_Q1_2024,
-            modelo="130",
-            target_casilla_id=_M130_GASTOS_CASILLA,
-            accept_activity_marker=True,
-            transaction_repository=TransactionCatalogueRepository(
-                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-            ),
-            profile_record=profile_record,
-            prorrata_register_repository=ProrrataRegisterRepository(
-                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_renta_gasto_ledger_from_repositories(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID,
+                period=_Q1_2024,
+                modelo="130",
+                target_casilla_id=_M130_GASTOS_CASILLA,
+                accept_activity_marker=True,
+                transaction_repository=TransactionCatalogueRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+                profile_record=profile_record,
+                prorrata_register_repository=ProrrataRegisterRepository(
+                    bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+                ),
+                operation=operation,
+            )
         assert result.issues == ()
         return result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA]
 
@@ -308,19 +321,21 @@ def test_repository_wrapper_general_prorrata_register_joins_the_non_deductible_s
     _save_priced_gasto_row(secure_objects, "row-prorrata")
     _save_general_prorrata_entry(secure_objects)
 
-    result = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == Decimal("1063.00")
@@ -340,19 +355,21 @@ def test_repository_wrapper_ninguna_prorrata_regime_is_byte_identical_to_absent_
         ),
     )
 
-    result = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
 
     assert result.issues == ()
     assert result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == Decimal("1000.00")
@@ -365,19 +382,21 @@ def test_m130_and_m100_resolve_the_same_iva_deduction_ratio_for_the_same_ejercic
     _save_priced_gasto_row(secure_objects, "row-shared")
     _save_general_prorrata_entry(secure_objects)
 
-    m130_result = aggregate_renta_gasto_ledger_from_repositories(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        period=_Q1_2024,
-        modelo="130",
-        target_casilla_id=_M130_GASTOS_CASILLA,
-        accept_activity_marker=True,
-        transaction_repository=TransactionCatalogueRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        m130_result = aggregate_renta_gasto_ledger_from_repositories(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            period=_Q1_2024,
+            modelo="130",
+            target_casilla_id=_M130_GASTOS_CASILLA,
+            accept_activity_marker=True,
+            transaction_repository=TransactionCatalogueRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
+            ),
+            operation=operation,
+        )
     assert m130_result.issues == ()
     assert m130_result.casilla_aggregation.casilla_values[_M130_GASTOS_CASILLA] == Decimal("1063.00")
 
