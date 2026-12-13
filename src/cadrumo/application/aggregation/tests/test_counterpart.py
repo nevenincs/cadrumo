@@ -110,7 +110,8 @@ class TestAggregate349:
             _obs(nif="DE1", op_kind="entrega_intracomunitaria_bienes", base="10000", country="DE", source_id="t1"),
             _obs(nif="DE1", op_kind="entregas_y_prestaciones", base="5000", country="DE", source_id="t2"),
         )
-        result = aggregate_counterpart_349(observations, period=_P_2025_Q1)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_349(observations, period=_P_2025_Q1, operation=operation)
         assert result.modelo == "349"
         assert len(result.rollups) == 1
         assert result.rollups[0].operation_kind == "entrega_intracomunitaria_bienes"
@@ -120,7 +121,8 @@ class TestAggregate349:
             _obs(nif="DE1", op_kind="entrega_intracomunitaria_bienes", base="10000", country="DE", source_id="t1"),
             _obs(nif="FR1", op_kind="entrega_intracomunitaria_bienes", base="5000", country="FR", source_id="t2"),
         )
-        result = aggregate_counterpart_349(observations, period=_P_2025_Q1)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_349(observations, period=_P_2025_Q1, operation=operation)
         de1 = next(r for r in result.rollups if r.counterparty_nif == "DE1")
         fr1 = next(r for r in result.rollups if r.counterparty_nif == "FR1")
         assert de1.counterparty_country == "DE"
@@ -146,7 +148,8 @@ class TestAggregate349:
             ),
         )
 
-        result = aggregate_counterpart_349(observations, period=_P_2025_Q1)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_349(observations, period=_P_2025_Q1, operation=operation)
 
         assert {rollup.source_kind for rollup in result.rollups} == {
             BindingSourceKind.COLLECTIBLE_INVOICE,

@@ -30,6 +30,7 @@ from pydantic import ValidationError
 
 from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..counterpart import (
     CounterpartObservation,
@@ -96,10 +97,10 @@ def test_the_349_nif_iva_check_is_what_the_default_was_suppressing() -> None:
     This asserts the two branches diverge, so the refusal above is protecting a
     real consequence rather than a hypothetical one.
     """
-    foreign = aggregate_counterpart_349(
-        (_observation(counterparty_country="DE", nif_iva_verified=False),),
-        period=_PERIOD,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        foreign = aggregate_counterpart_349(
+            (_observation(counterparty_country="DE", nif_iva_verified=False),), period=_PERIOD, operation=operation
+        )
     (foreign_rollup,) = foreign.rollups
 
     assert foreign_rollup.requires_nif_iva_check is True
@@ -107,17 +108,19 @@ def test_the_349_nif_iva_check_is_what_the_default_was_suppressing() -> None:
         "an unverified NIF-IVA on an intra-community counterparty must not read as ready"
     )
 
-    domestic = aggregate_counterpart_349(
-        (
-            _observation(
-                counterparty_nif="12345678Z",
-                counterparty_country="ES",
-                nif_iva_verified=False,
-                groi_verified=True,
+    with bundled_indexed_authority().operation() as operation:
+        domestic = aggregate_counterpart_349(
+            (
+                _observation(
+                    counterparty_nif="12345678Z",
+                    counterparty_country="ES",
+                    nif_iva_verified=False,
+                    groi_verified=True,
+                ),
             ),
-        ),
-        period=_PERIOD,
-    )
+            period=_PERIOD,
+            operation=operation,
+        )
     (domestic_rollup,) = domestic.rollups
 
     assert domestic_rollup.requires_nif_iva_check is False, (
@@ -128,10 +131,10 @@ def test_the_349_nif_iva_check_is_what_the_default_was_suppressing() -> None:
 
 def test_a_stated_country_still_flows_through_untouched() -> None:
     """The control: this must refuse absence, not make the field harder to use."""
-    aggregation = aggregate_counterpart_349(
-        (_observation(counterparty_country="FR"),),
-        period=_PERIOD,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        aggregation = aggregate_counterpart_349(
+            (_observation(counterparty_country="FR"),), period=_PERIOD, operation=operation
+        )
     (rollup,) = aggregation.rollups
 
     assert rollup.counterparty_country == "FR"
