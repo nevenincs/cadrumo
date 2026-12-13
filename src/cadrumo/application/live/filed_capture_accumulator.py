@@ -95,7 +95,7 @@ class FiledCaptureAccumulator:
     ordering is preserved verbatim so report values stay byte-identical.
     """
 
-    operation: PinnedAuthorityOperation | None = None
+    operation: PinnedAuthorityOperation
     observation_paths: list[str] = field(default_factory=list)
     observation_ids: list[str] = field(default_factory=list)
     artefact_refs: list[str] = field(default_factory=list)

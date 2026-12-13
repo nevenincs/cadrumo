@@ -714,7 +714,10 @@ def test_recapture_divergence_notices_absorbs_a_within_tolerance_change_end_to_e
             ),
         )
 
-        notices = recapture_divergence_notices((_filed_130_observation_for_tests(),), repository=repo)
+        with bundled_indexed_authority().operation() as operation:
+            notices = recapture_divergence_notices(
+                (_filed_130_observation_for_tests(),), repository=repo, operation=operation
+            )
 
     assert notices == ()
 
@@ -758,7 +761,10 @@ def test_recapture_divergence_notices_fires_beyond_tolerance_end_to_end(tmp_path
             ),
         )
 
-        notices = recapture_divergence_notices((_filed_130_observation_for_tests(),), repository=repo)
+        with bundled_indexed_authority().operation() as operation:
+            notices = recapture_divergence_notices(
+                (_filed_130_observation_for_tests(),), repository=repo, operation=operation
+            )
 
     assert len(notices) == 1
     context = notices[0].context

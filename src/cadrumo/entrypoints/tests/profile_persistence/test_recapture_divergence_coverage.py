@@ -48,6 +48,7 @@ from cadrumo.application.live.filed_observation_persistence import persist_filed
 from cadrumo.application.storage.sync_runs.records import SyncRunCoverage
 from cadrumo.domain.calculations.registry.errors import RegistrySnapshotError
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from .filed_capture_history_ports_support import filed_ports
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -111,10 +112,10 @@ def test_a_recapture_divergence_is_producible_without_contacting_aeat(tmp_path: 
             _observation(result=_ORIGINAL_RESULT),
             ports=ports,
         )
-        notices = recapture_divergence_notices(
-            (_observation(result=_CORRECTED_RESULT),),
-            repository=repository,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            notices = recapture_divergence_notices(
+                (_observation(result=_CORRECTED_RESULT),), repository=repository, operation=operation
+            )
 
     assert len(notices) == 1, "a corrected filing must raise exactly one recapture advisory"
     assert notices[0].code == "live.filed.pull_all.recapture_divergence"
@@ -131,8 +132,13 @@ def test_recapture_advisory_refuses_a_divergent_persisted_coordinate(tmp_path: P
         assert stored is not None
         repository.save(stored.model_copy(update={"stamped_revision_id": "persisted-stale-revision"}))
 
-        with pytest.raises(RegistrySnapshotError, match="cannot be re-confirmed"):
-            recapture_divergence_notices((_observation(result=_CORRECTED_RESULT),), repository=repository)
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(RegistrySnapshotError, match="cannot be re-confirmed"),
+        ):
+            recapture_divergence_notices(
+                (_observation(result=_CORRECTED_RESULT),), repository=repository, operation=operation
+            )
 
 
 def test_enrolment_reaches_fewer_units_than_absorption_raises_divergences(tmp_path: Path) -> None:
@@ -161,7 +167,10 @@ def test_enrolment_reaches_fewer_units_than_absorption_raises_divergences(tmp_pa
 
         # One absorb per observation, so a two-observation sweep raises two
         # advisories against the same stored prior.
-        divergences = recapture_divergence_notices((corrected, corrected), repository=repository)
+        with bundled_indexed_authority().operation() as operation:
+            divergences = recapture_divergence_notices(
+                (corrected, corrected), repository=repository, operation=operation
+            )
         reached = 2
 
         enrolled = finalize_filed_capture(
