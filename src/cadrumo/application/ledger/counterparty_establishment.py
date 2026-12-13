@@ -64,6 +64,7 @@ from ...core.hashing import sha256_hex
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import now, today_madrid
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ine_provincia_catalogue import is_ine_provincia_code
 from ...domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind, DeclaredPartyNameRendering
 from ...domain.iva.classification import require_iva_territorial_scope
@@ -610,6 +611,7 @@ def record_counterparty_provincia(
     country_code: str | None = None,
     asserted_at: datetime | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> ConfirmedCounterpartyFacts:
     """State the province of a counterparty's domicilio fiscal, keeping every other answer.
 
@@ -622,10 +624,7 @@ def record_counterparty_provincia(
         ConfirmedCounterpartyFactsInputError: When the identifier does not
             verify, or the INE catalogue declares no such provincia.
     """
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-    with bundled_indexed_authority().operation() as operation:
-        known = is_ine_provincia_code(provincia_code, authority=operation)
+    known = is_ine_provincia_code(provincia_code, authority=operation)
     if not known:
         raise ConfirmedCounterpartyFactsInputError(
             translated_message="errors.refused.refused_ledger_counterparty_provincia_input",

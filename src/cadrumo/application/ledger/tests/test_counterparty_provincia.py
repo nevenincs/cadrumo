@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.ine_provincia_catalogue import ine_provincia_names
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.iva.schema import IvaTerritorialScope
 from ..counterparty_establishment import (
     ConfirmedCounterpartyFacts,
@@ -62,14 +63,16 @@ def test_the_catalogue_names_every_province_and_autonomous_city_by_its_ine_code(
 def test_a_provincia_is_remembered_for_the_counterparty_without_any_territory(
     repository: CounterpartyEstablishmentRepositoryProtocol,
 ) -> None:
-    recorded = record_counterparty_provincia(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        provincia_code="08",
-        asserted_by="operator",
-        asserted_at=_ASSERTED_AT,
-        repository=repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        recorded = record_counterparty_provincia(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            provincia_code="08",
+            asserted_by="operator",
+            asserted_at=_ASSERTED_AT,
+            repository=repository,
+            operation=operation,
+        )
 
     assert recorded.provincia_code == "08"
     assert _stored(repository) == recorded
@@ -82,13 +85,17 @@ def test_a_provincia_is_remembered_for_the_counterparty_without_any_territory(
 def test_a_code_the_catalogue_does_not_declare_is_refused(
     repository: CounterpartyEstablishmentRepositoryProtocol, code: str
 ) -> None:
-    with pytest.raises(ConfirmedCounterpartyFactsInputError) as refused:
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(ConfirmedCounterpartyFactsInputError) as refused,
+    ):
         record_counterparty_provincia(
             bucket_id=_BUCKET_ID,
             tax_identifier=_SUPPLIER_CIF,
             provincia_code=code,
             asserted_by="operator",
             repository=repository,
+            operation=operation,
         )
 
     assert refused.value.translated_message == "errors.refused.refused_ledger_counterparty_provincia_input"
@@ -108,20 +115,24 @@ def test_a_provincia_keeps_the_confirmed_territory_and_a_new_one_corrects_it(
         repository=repository,
     )
 
-    first = record_counterparty_provincia(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        provincia_code="35",
-        asserted_by="operator",
-        repository=repository,
-    )
-    corrected = record_counterparty_provincia(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        provincia_code="38",
-        asserted_by="operator",
-        repository=repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        first = record_counterparty_provincia(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            provincia_code="35",
+            asserted_by="operator",
+            repository=repository,
+            operation=operation,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        corrected = record_counterparty_provincia(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            provincia_code="38",
+            asserted_by="operator",
+            repository=repository,
+            operation=operation,
+        )
 
     assert first.territorial_scope == canarias
     assert first.provincia_code == "35"
@@ -134,13 +145,15 @@ def test_a_provincia_keeps_the_confirmed_territory_and_a_new_one_corrects_it(
 def test_an_establishment_confirmation_keeps_a_stated_provincia(
     repository: CounterpartyEstablishmentRepositoryProtocol,
 ) -> None:
-    record_counterparty_provincia(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        provincia_code="28",
-        asserted_by="operator",
-        repository=repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        record_counterparty_provincia(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            provincia_code="28",
+            asserted_by="operator",
+            repository=repository,
+            operation=operation,
+        )
 
     confirmed = record_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,

@@ -135,13 +135,15 @@ def test_a_provincia_stated_for_the_counterparty_fills_its_record_and_leaves_onl
     secure_objects: SecureObjectRepository,
 ) -> None:
     stated, unstated = _SPANISH_DECLARADOS
-    record_counterparty_provincia(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=stated,
-        provincia_code="08",
-        asserted_by="operator",
-        repository=CounterpartyEstablishmentRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        record_counterparty_provincia(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=stated,
+            provincia_code="08",
+            asserted_by="operator",
+            repository=CounterpartyEstablishmentRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+            operation=operation,
+        )
 
     form, revision = _calculated_form(secure_objects)
 

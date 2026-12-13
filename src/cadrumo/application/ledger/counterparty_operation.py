@@ -524,6 +524,7 @@ def _provincia_counterparty_action(
         asserted_by=payload.asserted_by or "",
         country_code=payload.country_code,
         repository=repository,
+        operation=context.authority_operation,
     )
     return LedgerCounterpartyResult(
         profile_id=payload.profile_id,
