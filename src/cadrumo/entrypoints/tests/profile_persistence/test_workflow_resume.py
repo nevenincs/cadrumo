@@ -126,12 +126,14 @@ def _resolve_modelo_workflow_run_for_resume(
     *,
     bucket_id: str = _BUCKET_ID,
 ) -> WorkflowResumeSelection:
-    return resolve_modelo_workflow_run_for_resume(
-        target,
-        catalogue=WorkUnitCatalogueRepository(bucket_id=bucket_id).load(),
-        bucket_id=bucket_id,
-        runs=_workflow_runs(bucket_id),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return resolve_modelo_workflow_run_for_resume(
+            target,
+            catalogue=WorkUnitCatalogueRepository(bucket_id=bucket_id).load(),
+            bucket_id=bucket_id,
+            runs=_workflow_runs(bucket_id),
+            operation=operation,
+        )
 
 
 def _ready_profile_facts() -> tuple[UserProfileFact, ...]:
@@ -727,7 +729,8 @@ def test_visible_modelo_resume_target_resolves_single_workflow_run(tmp_path: Pat
         period=Period.from_year_and_code(2026, "1T"),
         revision_id="2019-y-siguientes",
     )
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     run = _aborted_result(
         run_id="1" * 16,
         reason=WorkflowAbortReason.SITE_UNAVAILABLE,
@@ -763,7 +766,8 @@ def test_visible_modelo_resume_target_refuses_ambiguous_workflow_runs(tmp_path: 
         period=Period.from_year_and_code(2026, "1T"),
         revision_id="2019-y-siguientes",
     )
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     earlier = _aborted_result(
         run_id="2" * 16,
         reason=WorkflowAbortReason.SITE_UNAVAILABLE,
@@ -796,7 +800,8 @@ def test_exact_modelo_work_target_resolves_latest_run_for_period(tmp_path: Path)
         period=Period.from_year_and_code(2026, "1T"),
         revision_id="2019-y-siguientes",
     )
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     earlier = _aborted_result(
         run_id="4" * 16,
         reason=WorkflowAbortReason.SITE_UNAVAILABLE,
@@ -828,7 +833,8 @@ def test_unified_resume_target_resolves_visible_modelo_target_with_projection(tm
         period=Period.from_year_and_code(2026, "1T"),
         revision_id="2019-y-siguientes",
     )
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     run = _aborted_result(
         run_id="6" * 16,
         reason=WorkflowAbortReason.SITE_UNAVAILABLE,
@@ -860,7 +866,8 @@ def test_unified_resume_target_resolves_work_unit_id_to_latest_run(tmp_path: Pat
         period=Period.from_year_and_code(2026, "1T"),
         revision_id="2019-y-siguientes",
     )
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     _save_run(
         _aborted_result(
             run_id="7" * 16,
@@ -892,7 +899,8 @@ def test_unified_resume_target_routes_revision_selector_through_modelo_addressin
         revision_id="2019-y-siguientes",
     )
     calculation_revision_id = _seed_current_revision(work_unit.work_unit_id)
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     run = _aborted_result(
         run_id="9" * 16,
         reason=WorkflowAbortReason.SITE_UNAVAILABLE,
@@ -923,7 +931,8 @@ def test_unified_resume_target_refuses_ambiguous_visible_modelo_runs_with_work_g
         period=Period.from_year_and_code(2026, "1T"),
         revision_id="2019-y-siguientes",
     )
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     earlier = _aborted_result(
         run_id="a" * 16,
         reason=WorkflowAbortReason.SITE_UNAVAILABLE,

@@ -12,7 +12,7 @@ from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from ....core.period import Period
 from ....domain.calculations.registry.applicability import derive_modelo_applicability
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.irpf_regimes import irpf_special_regime_impatriado_window_years
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.calculations.registry.tests.published_authority import (
@@ -143,7 +143,10 @@ def test_calendar_gives_annual_work_below_the_supported_floor_its_own_year_only(
     assert supported_years is not None
 
     for filing_year in (supported_years.floor - 1, FOUR_DIGIT_YEAR_FIRST):
-        answer = registry_window_for_work_unit(_annual_work_unit(modelo="100", filing_year=filing_year))
+        with bundled_indexed_authority().operation() as operation:
+            answer = registry_window_for_work_unit(
+                _annual_work_unit(modelo="100", filing_year=filing_year), operation=operation
+            )
 
         assert answer is None or isinstance(answer, AuthoredFilingWindow)
         assert answer is None or answer.window.filing_year == filing_year

@@ -113,7 +113,7 @@ class WorkflowResumeExecutor:
     def _capture(self, payload: WorkflowResumeRequest, operation: PinnedAuthorityOperation) -> WorkflowResumeOutcome:
         runs, ports = self._capture_authorities(payload, operation)
         expected, visible_period = self._capture_periods(payload)
-        selected = self._resolve_capture_target(payload, expected, visible_period, ports, runs)
+        selected = self._resolve_capture_target(payload, expected, visible_period, ports, runs, operation=operation)
         if isinstance(selected, WorkflowResumeAmbiguity):
             return selected
         return self._capture_selected_outcome(payload, expected, selected)
@@ -159,6 +159,8 @@ class WorkflowResumeExecutor:
         visible_period: Period | None,
         ports: CalculationActionPorts,
         runs: WorkflowRunReadPorts,
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> WorkflowResumeSelection | WorkflowResumeAmbiguity:
         try:
             selected = resolve_modelo_workflow_resume_target(
@@ -172,6 +174,7 @@ class WorkflowResumeExecutor:
                 selector=payload.selector,
                 ports=ports,
                 runs=runs.runs,
+                operation=operation,
             )
         except WorkflowResumeRunAmbiguousError as exc:
             if not self._ambiguity_matches_request(payload, expected, exc):

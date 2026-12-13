@@ -600,7 +600,8 @@ def _target_filing_records(
 
 
 def _canonical_work_unit_period(work_unit: WorkUnit) -> Period:
-    return workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        return workflow_period_for_work_unit(work_unit, operation=operation)
 
 
 @dataclass

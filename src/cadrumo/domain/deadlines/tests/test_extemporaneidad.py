@@ -22,7 +22,7 @@ import pytest
 from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
-from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...calculations.registry.errors import RegistrySnapshotError
 from ...calculations.registry.tests.authored_editions import (
     filing_year_envelope,
@@ -135,7 +135,8 @@ def test_resolve_filing_window_returns_the_m130_first_quarter_date(year: int) ->
     windows registered in the canonical TOML.  The resolver
     must return a non-None date for the Q1 window.
     """
-    resolution = resolve_filing_window("130", year, Period.from_year_and_code(year, "1T"))
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolve_filing_window("130", year, Period.from_year_and_code(year, "1T"), authority=operation)
     window = None if resolution is None else resolution.dated_window
     assert window is not None
     closes_on = window.closes_on
@@ -156,20 +157,27 @@ def test_resolve_filing_window_refuses_an_unknown_modelo() -> None:
     that caller no deadline, and the extemporaneidad computed from it would drop
     the recargo silently.
     """
-    with pytest.raises(RegistrySnapshotError, match=r"modelo '999' is not present in the calculation registry"):
-        resolve_filing_window("999", _YEAR, Period.from_year_and_code(_YEAR, "1T"))
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(RegistrySnapshotError, match=r"modelo '999' is not present in the calculation registry"),
+    ):
+        resolve_filing_window("999", _YEAR, Period.from_year_and_code(_YEAR, "1T"), authority=operation)
 
 
 def test_resolve_filing_window_wrong_period_returns_none() -> None:
     """A period not registered for this modelo+year returns None."""
-    result = resolve_filing_window("130", _YEAR, Period.from_year_and_code(_YEAR, "1P"))
+    with bundled_indexed_authority().operation() as operation:
+        result = resolve_filing_window("130", _YEAR, Period.from_year_and_code(_YEAR, "1P"), authority=operation)
     assert result is None
 
 
 @pytest.mark.parametrize("filing_year", supported_authored_exercises("100"))
 def test_resolve_filing_window_annual_period(filing_year: int) -> None:
     """M100 annual period '0A' resolves to a date in the correct year."""
-    resolution = resolve_filing_window("100", filing_year, Period.from_year_and_code(filing_year, "0A"))
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolve_filing_window(
+            "100", filing_year, Period.from_year_and_code(filing_year, "0A"), authority=operation
+        )
     window = None if resolution is None else resolution.dated_window
     assert window is not None
     closes_on = window.closes_on
@@ -213,7 +221,10 @@ def test_resolve_filing_window_below_the_supported_floor_answers_its_own_year_on
     supported_years = published_supported_filing_years()
     assert supported_years is not None
     for filing_year in (supported_years.floor - 1, FOUR_DIGIT_YEAR_FIRST):
-        answer = resolve_filing_window("100", filing_year, Period.from_year_and_code(filing_year, "0A"))
+        with bundled_indexed_authority().operation() as operation:
+            answer = resolve_filing_window(
+                "100", filing_year, Period.from_year_and_code(filing_year, "0A"), authority=operation
+            )
         assert answer is None or isinstance(answer, AuthoredFilingWindow)
         assert answer is None or answer.window.filing_year == filing_year
 
@@ -233,7 +244,8 @@ _M210_JANUARY_YEARS = newest_authored_editions("210", 3)[:-1]
 def test_resolve_filing_window_m210_declares_no_quarter_window(quarter: str) -> None:
     """M210 quarter tokens have no window: none is fabricated from the old trimestral plazo."""
     year = _M210_JANUARY_YEARS[-1]
-    assert resolve_filing_window("210", year, Period.from_year_and_code(year, quarter)) is None
+    with bundled_indexed_authority().operation() as operation:
+        assert resolve_filing_window("210", year, Period.from_year_and_code(year, quarter), authority=operation) is None
 
 
 @pytest.mark.parametrize("year", _M210_JANUARY_YEARS)
@@ -244,13 +256,15 @@ def test_resolve_filing_window_m210_arrendamiento_a_ingresar_closes_on_20_januar
     2024 devengos. The April window of Orden HAC/623/2026 applies only from the newest
     authored edition's devengos, so every earlier supported year keeps the January plazo.
     """
-    resolution = resolve_filing_window(
-        "210",
-        year,
-        Period.from_year_and_code(year, "0A"),
-        resultado=ResultDisposition.INGRESO,
-        tipo_renta_code="01",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolve_filing_window(
+            "210",
+            year,
+            Period.from_year_and_code(year, "0A"),
+            resultado=ResultDisposition.INGRESO,
+            tipo_renta_code="01",
+            authority=operation,
+        )
     window = None if resolution is None else resolution.dated_window
     assert window is not None
     assert (window.opens_on, window.closes_on) == (date(year + 1, 1, 1), date(year + 1, 1, 20))
@@ -263,7 +277,8 @@ def test_resolve_filing_window_m210_annual_0a_without_resultado_returns_none() -
     returns None rather than silently picking one of the scoped windows.
     """
     year = _M210_JANUARY_YEARS[-1]
-    result = resolve_filing_window("210", year, Period.from_year_and_code(year, "0A"))
+    with bundled_indexed_authority().operation() as operation:
+        result = resolve_filing_window("210", year, Period.from_year_and_code(year, "0A"), authority=operation)
     assert result is None
 
 
@@ -272,7 +287,10 @@ def test_resolve_filing_window_far_beyond_the_horizon_is_a_typed_projection() ->
     supported_years = published_supported_filing_years()
     assert supported_years is not None
     far_ahead = supported_years.horizon + (FOUR_DIGIT_YEAR_LAST - supported_years.horizon) // 2
-    answer = resolve_filing_window("303", far_ahead, Period.from_year_and_code(far_ahead, "1T"))
+    with bundled_indexed_authority().operation() as operation:
+        answer = resolve_filing_window(
+            "303", far_ahead, Period.from_year_and_code(far_ahead, "1T"), authority=operation
+        )
     assert isinstance(answer, ProjectedFilingWindow)
     assert answer.period.filing_year == far_ahead
     assert answer.holiday_coverage is DeadlineHolidayCoverage.CALENDAR_UNAVAILABLE
@@ -281,4 +299,5 @@ def test_resolve_filing_window_far_beyond_the_horizon_is_a_typed_projection() ->
 
 def test_resolve_filing_window_on_the_last_writable_year_is_an_answer_not_a_crash() -> None:
     period = Period.from_year_and_code(FOUR_DIGIT_YEAR_LAST, "4T")
-    assert resolve_filing_window("303", FOUR_DIGIT_YEAR_LAST, period) is None
+    with bundled_indexed_authority().operation() as operation:
+        assert resolve_filing_window("303", FOUR_DIGIT_YEAR_LAST, period, authority=operation) is None

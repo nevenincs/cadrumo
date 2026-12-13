@@ -10,6 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from ....core.period import Period
 from ....core.result_disposition import ResultDisposition
+from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from ...calculations.registry.schema_deadlines import DeadlineWindowDefinition
 from ...calculations.registry.temporal import RevisionSelectionMetadata
@@ -242,11 +243,10 @@ def test_strict_result_disposition_boundary_refuses_a_raw_code_string() -> None:
 
 
 def test_public_resolver_refuses_invalid_tipo_renta_code_before_authority_lookup() -> None:
-    with pytest.raises(DeadlineValidationError, match="canonical official"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(DeadlineValidationError, match="canonical official"),
+    ):
         resolve_filing_window(
-            "210",
-            _YEAR,
-            _PERIOD,
-            resultado=ResultDisposition.INGRESO,
-            tipo_renta_code="99",
+            "210", _YEAR, _PERIOD, resultado=ResultDisposition.INGRESO, tipo_renta_code="99", authority=operation
         )

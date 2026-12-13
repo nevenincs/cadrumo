@@ -39,7 +39,7 @@ def resolve_filing_window(
     *,
     resultado: ResultDisposition | None = None,
     tipo_renta_code: str | None = None,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> FilingWindowResolution | None:
     """Return the deadline window resolution for a modelo+year+period, or ``None``.
 
@@ -89,7 +89,7 @@ def resolve_filing_window(
         period: The typed filing period to match.
         resultado: Optional canonical post-calculation result disposition.
         tipo_renta_code: Optional official two-digit Modelo 210 tipo-renta code.
-        authority: Optional generation-pinned authority operation.
+        authority: Generation-pinned authority operation.
 
     Returns:
         The authored or projected resolution, or ``None``
@@ -102,21 +102,8 @@ def resolve_filing_window(
         DeadlineValidationError: More than one window matches the atomic request
             coordinate. Ambiguous registry authority is never treated as absence.
     """
-    selected_authority = authority
-    if selected_authority is None:
-        from ..calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as operation:
-            return _resolve_filing_window_with_operation(
-                operation,
-                modelo=modelo,
-                filing_year=filing_year,
-                period=period,
-                resultado=resultado,
-                tipo_renta_code=tipo_renta_code,
-            )
     return _resolve_filing_window_with_operation(
-        selected_authority,
+        authority,
         modelo=modelo,
         filing_year=filing_year,
         period=period,

@@ -362,7 +362,10 @@ def test_iva_ledger_exempt_regime_membership_matches_contract(regime_token: str,
 def test_workflow_period_resolves_quarterfrom_registry_deadline_shape(modelo: str) -> None:
     work_unit = _minimal_work_unit(modelo=modelo, period="1T", filing_year=_FILING_YEAR)
 
-    assert workflow_period_for_work_unit(work_unit) == Period.from_year_and_code(_FILING_YEAR, "1T")
+    with bundled_indexed_authority().operation() as operation:
+        assert workflow_period_for_work_unit(work_unit, operation=operation) == Period.from_year_and_code(
+            _FILING_YEAR, "1T"
+        )
 
 
 @pytest.mark.parametrize(
@@ -376,7 +379,8 @@ def test_workflow_period_resolves_quarterfrom_registry_deadline_shape(modelo: st
 def test_workflow_period_does_not_reinterpret_nonquarter_periods(period: str) -> None:
     work_unit = _minimal_work_unit(modelo="369", period=period, filing_year=_FILING_YEAR)
 
-    assert workflow_period_for_work_unit(work_unit) == work_unit.period
+    with bundled_indexed_authority().operation() as operation:
+        assert workflow_period_for_work_unit(work_unit, operation=operation) == work_unit.period
 
 
 # ---------------------------------------------------------------------------
