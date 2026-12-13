@@ -106,7 +106,8 @@ def _import_external_filing_source(source: ExternalFilingBaselineSource, **kwarg
 def _import_external_filing_evidence(**kwargs: Any) -> Any:
     """Compose the observation capability required by evidence import."""
     kwargs.setdefault("observation_repository", CalculationObservationRepository())
-    return import_external_filing_evidence(**kwargs).filing_record
+    with bundled_indexed_authority().operation() as operation:
+        return import_external_filing_evidence(**kwargs, operation=operation).filing_record
 
 
 def _get_calculation_revision(calculation_revision_id: str, **kwargs: Any) -> Any:

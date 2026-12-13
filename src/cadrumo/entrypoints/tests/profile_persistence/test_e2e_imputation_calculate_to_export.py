@@ -225,19 +225,21 @@ def _seed_official_prior_year_m100(objects: SecureObjectRepository) -> None:
         captured_at=FILE_AT,
         tax_id=TAX_ID,
     )
-    import_filing_evidence_for_test(
-        work_unit_id=unit.work_unit_id,
-        casilla_values=casilla_values,
-        evidence_kind=ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF,
-        evidence_reference_id=reference,
-        actor="imputation-e2e",
-        work_unit_repository=units,
-        calculation_repository=CalculationRevisionCatalogueRepository(objects=objects),
-        filing_repository=ModeloRecordCatalogueRepository(objects=objects),
-        bucket_event_repository=events,
-        expected_tax_id=TAX_ID,
-        clock=FILE_AT,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        import_filing_evidence_for_test(
+            work_unit_id=unit.work_unit_id,
+            casilla_values=casilla_values,
+            evidence_kind=ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF,
+            evidence_reference_id=reference,
+            actor="imputation-e2e",
+            work_unit_repository=units,
+            calculation_repository=CalculationRevisionCatalogueRepository(objects=objects),
+            filing_repository=ModeloRecordCatalogueRepository(objects=objects),
+            bucket_event_repository=events,
+            expected_tax_id=TAX_ID,
+            clock=FILE_AT,
+            operation=operation,
+        )
     repository = CalculationObservationRepository(objects=objects)
     repository.save(
         repository.prepare_observation_envelope(

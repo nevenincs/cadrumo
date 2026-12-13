@@ -141,7 +141,8 @@ def _verify_modelo_revision(calculation_revision_id: str, **kwargs: Any) -> Any:
 
 def _import_external_filing_evidence(**kwargs: Any) -> Any:
     kwargs.setdefault("observation_repository", CalculationObservationRepository())
-    return import_external_filing_evidence(**kwargs)
+    with bundled_indexed_authority().operation() as operation:
+        return import_external_filing_evidence(**kwargs, operation=operation)
 
 
 def _resolve_bindings_from_local_store(snapshot: Any, **kwargs: Any) -> Any:

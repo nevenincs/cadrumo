@@ -526,6 +526,7 @@ def _seed_source_period_filing(
         ),
         observation_repository=observation_repository,
         clock=_CLOCK,
+        operation=operation,
     )
 
 

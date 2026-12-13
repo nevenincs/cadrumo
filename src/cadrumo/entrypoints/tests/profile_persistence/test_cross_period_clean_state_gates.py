@@ -395,6 +395,7 @@ def _seed_303_cross_period_sources(
                 observation_repository=observation_repository,
                 expected_tax_id="X0001500M",
                 clock=_CLOCK,
+                operation=operation,
             )
         observation_repository.save(
             observation_repository.prepare_observation_envelope(

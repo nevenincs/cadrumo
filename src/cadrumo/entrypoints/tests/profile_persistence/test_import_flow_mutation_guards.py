@@ -101,7 +101,7 @@ def test_import_refuses_unknown_work_unit(repos: Repos) -> None:
     """A work_unit_id absent from the catalogue is rejected."""
 
     wu_repo, cr_repo, fr_repo, _, bv_repo = repos
-    with pytest.raises(WorkUnitNotFoundError):
+    with bundled_indexed_authority().operation() as operation, pytest.raises(WorkUnitNotFoundError):
         import_external_filing_evidence(
             work_unit_id="0" * 64,
             casilla_values={IMPORT_INCOME_CASILLA: Decimal("1500")},
@@ -113,6 +113,7 @@ def test_import_refuses_unknown_work_unit(repos: Repos) -> None:
             bucket_event_repository=bv_repo,
             observation_repository=CalculationObservationRepository(),
             clock=T1,
+            operation=operation,
         )
 
 
@@ -145,6 +146,7 @@ def test_external_import_refuses_m303_without_complete_filing_evidence(
             bucket_event_repository=bv_repo,
             observation_repository=CalculationObservationRepository(),
             clock=T1,
+            operation=operation,
         )
 
     assert len(cr_repo.load()) == 0
@@ -252,7 +254,7 @@ def test_import_refuses_a_work_unit_outside_the_repository_bucket(tmp_path: Path
         # Provisioning the runtime profile records its own bucket event.
         events_before = bv_repo.load().events
 
-        with pytest.raises(WorkUnitNotFoundError):
+        with bundled_indexed_authority().operation() as operation, pytest.raises(WorkUnitNotFoundError):
             import_external_filing_evidence(
                 work_unit_id=foreign.work_unit_id,
                 casilla_values={_GUARD_INCOME_CASILLA: Decimal("1500")},
@@ -265,6 +267,7 @@ def test_import_refuses_a_work_unit_outside_the_repository_bucket(tmp_path: Path
                 observation_repository=CalculationObservationRepository(),
                 expected_tax_id="X0001500M",
                 clock=_GUARD_CLOCK,
+                operation=operation,
             )
 
         # Nothing advanced, nothing filed, nothing recorded for bucket B.

@@ -154,6 +154,7 @@ def seeded_modelo_filing_record(profile_id: UUID, *, operation: PinnedAuthorityO
         observation_repository=CalculationObservationRepository(),
         expected_tax_id=SEEDED_SOURCE_TAX_ID,
         clock=evidence_clock,
+        operation=operation,
     ).filing_record
     return str(record.filing_record_id), str(casilla_id)
 
