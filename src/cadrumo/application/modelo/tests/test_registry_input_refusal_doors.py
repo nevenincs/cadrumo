@@ -14,6 +14,7 @@ import pytest
 from ....core.casilla_id import validated_casilla_id
 from ....core.operator_action_enums import ActionArgumentStatus, ActionConditionality, NoRecoveryOutcome
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryFailureCondition, RegistryValidationError
 from ....domain.calculations.registry.tests.authored_editions import authored_revisions_where, newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -49,12 +50,13 @@ def _bindings(verdict: PreconditionVerdict) -> dict[str, object]:
 
 def test_an_undeclared_override_casilla_opens_the_listing_of_its_declaration() -> None:
     """Operator input: the amendment knows its declaration, so the listing is addressed and immediate."""
-    with pytest.raises(AmendmentOverrideCasillaError) as refusal:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(AmendmentOverrideCasillaError) as refusal:
         reject_unknown_override_casillas(
             modelo="180",
             filing_year=_M180_YEAR,
             period=_M180_PERIOD,
             overrides={"no-such-casilla": Decimal("1")},
+            operation=operation,
         )
 
     verdict = _verdict(refusal.value)
@@ -67,12 +69,14 @@ def test_an_undeclared_override_casilla_opens_the_listing_of_its_declaration() -
 
 def test_a_declared_override_casilla_passes_without_a_refusal() -> None:
     """Detector teeth: the refusal keys on undeclared ids, not on every override."""
-    accepted = reject_unknown_override_casillas(
-        modelo="180",
-        filing_year=_M180_YEAR,
-        period=_M180_PERIOD,
-        overrides={"decl.total-perceptores": Decimal("1")},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        accepted = reject_unknown_override_casillas(
+            modelo="180",
+            filing_year=_M180_YEAR,
+            period=_M180_PERIOD,
+            overrides={"decl.total-perceptores": Decimal("1")},
+            operation=operation,
+        )
 
     assert set(accepted) == {"decl.total-perceptores"}
 
@@ -112,12 +116,13 @@ def test_an_empty_text_casilla_value_opens_the_value_edit() -> None:
 
 def test_an_unresolvable_declaration_is_terminal_because_no_action_publishes_authority() -> None:
     """Authority: a modelo the registry does not resolve leaves the amendment nothing to check against."""
-    with pytest.raises(AmendmentOverrideCasillaError) as refusal:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(AmendmentOverrideCasillaError) as refusal:
         reject_unknown_override_casillas(
             modelo="999",
             filing_year=_M180_YEAR,
             period=_M180_PERIOD,
             overrides={"decl.total-perceptores": Decimal("1")},
+            operation=operation,
         )
 
     verdict = _verdict(refusal.value)

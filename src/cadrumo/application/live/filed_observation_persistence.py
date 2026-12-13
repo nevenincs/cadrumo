@@ -305,7 +305,9 @@ def _reconcile_matching_justificante_receipts(
     results: list[FilingReconciliationResult] = []
     if receipts and _chain_identity_matches(observation, bucket_id=bucket_id, ports=ports, operation=operation):
         for justificante, artefact in receipts:
-            lexicals, casilla_values = _register_casillas(observation, receipt_csv=justificante.csv)
+            lexicals, casilla_values = _register_casillas(
+                observation, receipt_csv=justificante.csv, operation=operation
+            )
             results.append(
                 ports.filing_reconciliation.reconcile(
                     _register_entry(
@@ -383,9 +385,7 @@ def _chain_identity_matches(
 
 
 def _register_casillas(
-    observation: FiledObservationProtocol,
-    *,
-    receipt_csv: str,
+    observation: FiledObservationProtocol, *, receipt_csv: str, operation: PinnedAuthorityOperation
 ) -> tuple[dict[CasillaId, str] | None, dict[CasillaId, Decimal] | None]:
     """Return the complete numeric content AEAT holds for the presentation, when the capture carries it.
 
@@ -419,7 +419,7 @@ def _register_casillas(
         casilla_lexicals=lexicals,
     )
     try:
-        return external_filing_source_casillas(source)
+        return external_filing_source_casillas(source, operation=operation)
     except ExternalModeloImportError as exc:
         raise LiveApplicationError(
             translated_message=exc.translated_message,

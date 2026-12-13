@@ -91,7 +91,8 @@ def read_filed_record_source(
             tax_id=tax_id,
             casilla_lexicals=lexicals,
             registry_revision_id=work_unit.revision_id,
-        )
+        ),
+        operation=operation,
     )
     return FiledRecordSource(casilla_values=casilla_values, source_lexicals=source_lexicals, headers=())
 

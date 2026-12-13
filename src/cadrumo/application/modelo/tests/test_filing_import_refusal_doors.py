@@ -149,7 +149,8 @@ def _refusal_of(call: object) -> ExternalModeloImportError:
 def test_a_source_value_the_operator_can_state_again_opens_the_import_naming_the_evidence_it_holds(
     lexicals: dict[str, str],
 ) -> None:
-    error = _refusal_of(lambda: external_filing_source_casillas(_source(lexicals)))
+    with bundled_indexed_authority().operation() as operation:
+        error = _refusal_of(lambda: external_filing_source_casillas(_source(lexicals), operation=operation))
 
     _assert_import_door(error, resolved={"evidence_kind"}, missing={"work_unit_id"})
     bound = {b.argument_name: b.value for b in _verdict(error).argument_bindings}
@@ -159,7 +160,10 @@ def test_a_source_value_the_operator_can_state_again_opens_the_import_naming_the
 
 def test_a_source_the_application_built_inconsistently_is_terminal() -> None:
     other_year = Period.from_year_and_code(_YEAR - 1, "1T")
-    error = _refusal_of(lambda: external_filing_source_casillas(_source({"0001": "1"}, period=other_year)))
+    with bundled_indexed_authority().operation() as operation:
+        error = _refusal_of(
+            lambda: external_filing_source_casillas(_source({"0001": "1"}, period=other_year), operation=operation)
+        )
     _assert_no_action(error, NoRecoveryOutcome.TERMINAL)
 
 
@@ -169,11 +173,16 @@ def test_an_import_against_an_absent_authority_is_terminal(monkeypatch: pytest.M
         raise FileNotFoundError(2, "No such file or directory", "authority.current.json")
 
     monkeypatch.setattr(registry_helpers, "_normalise_registry_casilla_inputs", absent_authority)
-    error = _refusal_of(
-        lambda: registry_helpers.reject_unknown_import_casillas(
-            modelo=form_for_role("iva.periodic"), filing_year=_YEAR, period=_PERIOD, casilla_values={}
+    with bundled_indexed_authority().operation() as operation:
+        error = _refusal_of(
+            lambda: registry_helpers.reject_unknown_import_casillas(
+                modelo=form_for_role("iva.periodic"),
+                filing_year=_YEAR,
+                period=_PERIOD,
+                casilla_values={},
+                operation=operation,
+            )
         )
-    )
     _assert_no_action(error, NoRecoveryOutcome.TERMINAL)
 
 
@@ -309,7 +318,8 @@ def test_a_303_filing_without_its_result_disposition_is_terminal() -> None:
 
 @pytest.mark.parametrize("locale", ["es", "ca", "en", "hu"])
 def test_a_refusal_keeps_its_served_words(locale: str) -> None:
-    error = _refusal_of(lambda: external_filing_source_casillas(_source({})))
+    with bundled_indexed_authority().operation() as operation:
+        error = _refusal_of(lambda: external_filing_source_casillas(_source({}), operation=operation))
 
     message = resolve_error_message(error, locale=locale)
     assert message

@@ -33,7 +33,6 @@ from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.period import Period
 from ...domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
-    bundled_indexed_authority,
 )
 from ...domain.calculations.registry.casilla_membership import (
     casilla_noncanonical_reference_targets,
@@ -139,7 +138,7 @@ def _resolve_registry_snapshot(
     modelo: str,
     filing_year: int,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     grade: RegistryAuthorityGrade | None = None,
 ) -> RegistrySnapshot:
     """Resolve the law-selected registry snapshot for one filing target at ``grade``.
@@ -148,15 +147,6 @@ def _resolve_registry_snapshot(
     reports would read it: filing grade for an authored year, calculation grade
     for a year carried across from another edition.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _resolve_registry_snapshot(
-                modelo=modelo,
-                filing_year=filing_year,
-                period=period,
-                operation=indexed_operation,
-                grade=grade,
-            )
     if grade is None:
         return operation.reading_snapshot(modelo, filing_year=filing_year, period=period.registry_token)
     return operation.snapshot(modelo, filing_year=filing_year, period=period.registry_token, grade=grade)
@@ -169,7 +159,7 @@ def _normalise_registry_casilla_inputs[CasillaKey](
     period: Period,
     casilla_values: Mapping[CasillaKey, Decimal],
     surface: str,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> _ResolvedRegistryCasillaInputs:
     """Resolve a snapshot and classify a casilla map against its declared ids.
 
@@ -209,7 +199,7 @@ def reject_incomplete_amendment_casillas(
     filing_year: int,
     period: Period,
     casilla_values: Mapping[CasillaId, Decimal],
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Mirror the verify-modelo-revision required-manual gate on amend.
 
@@ -502,7 +492,7 @@ def reject_unknown_override_casillas[CasillaKey](
     filing_year: int,
     period: Period,
     overrides: Mapping[CasillaKey, Decimal],
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> dict[CasillaId, Decimal]:
     """Refuse amendment override casillas outside the resolved revision.
 
@@ -595,7 +585,7 @@ def reject_unknown_import_casillas[CasillaKey](
     filing_year: int,
     period: Period,
     casilla_values: Mapping[CasillaKey, Decimal],
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[RegistrySnapshot, dict[CasillaId, Decimal]]:
     """Validate imported casilla ids and return the resolved registry snapshot.
 
@@ -678,7 +668,7 @@ def required_input_casilla_ids_for_revision(
     modelo: str,
     filing_year: int,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[CasillaId, ...], tuple[CasillaId, ...]] | None:
     """Resolve required manual and replayable input casilla ids for a revision.
 

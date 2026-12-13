@@ -10,6 +10,7 @@ import pytest
 from ....core.config import override_settings
 from ....core.period import Period
 from ....domain.calculations.registry import authority as authority_module
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.errors import AuthorityDescriptorUnavailableError
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..registry_helpers import absent_authority_file, reject_unknown_override_casillas
@@ -34,6 +35,7 @@ def test_override_guard_reports_the_absent_authority_rather_than_a_missing_root(
     unpublished_authority_root: Path,
 ) -> None:
     with (
+        bundled_indexed_authority().operation() as operation,
         override_settings(cadrumo_authority_root=unpublished_authority_root),
         pytest.raises(AuthorityDescriptorUnavailableError) as refusal,
     ):
@@ -42,6 +44,7 @@ def test_override_guard_reports_the_absent_authority_rather_than_a_missing_root(
             filing_year=filing_year_envelope().horizon,
             period=Period.from_year_and_code(filing_year_envelope().horizon, "1T"),
             overrides={"01": Decimal("1")},
+            operation=operation,
         )
     error = refusal.value
     assert error.authority_root_configured is True

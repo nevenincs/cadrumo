@@ -66,7 +66,7 @@ def _import_external_filing_source(source: ExternalFilingBaselineSource, **kwarg
     clock = kwargs.pop("clock", None)
     bucket_id = kwargs.pop("bucket_id")
     operation = kwargs.pop("operation", None)
-    lexical_values, decimal_values = external_filing_source_casillas(source)
+    lexical_values, decimal_values = external_filing_source_casillas(source, operation=operation)
 
     def _record(operation: PinnedAuthorityOperation) -> Any:
         work_unit = resolve_external_filing_work_unit(
