@@ -34,7 +34,6 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
 from ...core.parsing.utils import parse_bool
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.renta.maritime_exemption import (
     MaritimeWorkerFacts,
     ProfileCompletenessError,
@@ -182,7 +181,7 @@ def preview_maritime_exemption_for_active_profile(
     annual_salary: Decimal | None,
     qualifying_days: int | None,
     gross_navigation_income: Decimal | None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     filing_year: int | None = None,
 ) -> ModeloMaritimeExemptionPreview:
     """Resolve the active profile maritime exemption preview.
@@ -221,15 +220,6 @@ def preview_maritime_exemption_for_active_profile(
         :class:`cadrumo.application.calculations.maritime_exemption_service.MaritimeExemptionResult`:
             Typed observation carrier stored on the preview.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return preview_maritime_exemption_for_active_profile(
-                annual_salary=annual_salary,
-                qualifying_days=qualifying_days,
-                gross_navigation_income=gross_navigation_income,
-                operation=indexed_operation,
-                filing_year=filing_year,
-            )
     facts = maritime_facts_from_active_profile()
     resolved_on = None if filing_year is None else date(filing_year, 12, 31)
     try:
