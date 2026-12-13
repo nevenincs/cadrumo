@@ -522,6 +522,7 @@ def test_same_year_locally_filed_upstream_admitted_with_advisory(
         calculation_repository=cr_repo,
         verification_repository=VerificationReportCatalogueRepository(objects=bv_repo.secure_object_repository),
         justificante_repository=JustificanteRepository(objects=bv_repo.secure_object_repository),
+        operation=operation,
     )
     assert verdict is not None
     same_year = [
@@ -1066,6 +1067,7 @@ def test_first_filer_same_year_chain_is_fully_reachable(
         verification_repository=VerificationReportCatalogueRepository(objects=bv_repo.secure_object_repository),
         justificante_repository=JustificanteRepository(objects=bv_repo.secure_object_repository),
         activity_start_date=date(2026, 1, 1),
+        operation=operation,
     )
     assert verdict is not None
     # The cross-year M100/2025 minoración dep is suppressed (pre-activity).

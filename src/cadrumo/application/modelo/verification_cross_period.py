@@ -24,7 +24,6 @@ from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.applicability import derive_modelo_applicability
 from ...domain.calculations.registry.applicability_modelo202 import Modelo202Modality
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -147,7 +146,7 @@ def cross_period_clean_state_verdict_for_work_unit(
     m111_no_retenciones_periods: frozenset[tuple[int, str]] | None = None,
     operator_value_attestations: Mapping[str, OperatorAttestedValue] | None = None,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     transaction_repository: TransactionCatalogueRepositoryProtocol | None = None,
     target_casilla_values: Mapping[CasillaId, Decimal] | None = None,
 ) -> CrossPeriodCleanStateVerdict | None:
@@ -169,33 +168,6 @@ def cross_period_clean_state_verdict_for_work_unit(
     Core types:
     :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return cross_period_clean_state_verdict_for_work_unit(
-                work_unit,
-                observation_repository=observation_repository,
-                filing_repository=filing_repository,
-                calculation_repository=calculation_repository,
-                verification_repository=verification_repository,
-                justificante_repository=justificante_repository,
-                calculation_catalogue=calculation_catalogue,
-                filing_catalogue=filing_catalogue,
-                verification_catalogue=verification_catalogue,
-                expected_member_sets=expected_member_sets,
-                taxpayer_tax_id=taxpayer_tax_id,
-                activity_start_date=activity_start_date,
-                modelo_202_modality=modelo_202_modality,
-                taxpayer_files_economic_activity=taxpayer_files_economic_activity,
-                not_applicable_source_modelos=not_applicable_source_modelos,
-                workflow_profile=workflow_profile,
-                zero_value_previous_filing_binding_ids=zero_value_previous_filing_binding_ids,
-                m111_no_retenciones_periods=m111_no_retenciones_periods,
-                operator_value_attestations=operator_value_attestations,
-                work_unit_repository=work_unit_repository,
-                operation=indexed_operation,
-                transaction_repository=transaction_repository,
-                target_casilla_values=target_casilla_values,
-            )
     try:
         snapshot = operation.snapshot(
             work_unit.modelo,
@@ -1250,7 +1222,7 @@ def require_cross_period_clean_state(
     workflow_profile: TaxpayerProfile | None = None,
     target_revision: CalculationRevision | None = None,
     subject_leaf_key: str = "modelo.work.verify",
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
 ) -> None:
     """Refuse the action while a registry-declared prior period is not cleanly evidenced.
