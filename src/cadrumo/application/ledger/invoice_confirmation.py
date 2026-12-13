@@ -749,7 +749,7 @@ def build_confirmed_invoice_candidate(
     )
     if resolved_counterparty_tax_id is None:
         refuse_an_absent_confirmed_field(field="counterparty_tax_id")
-    refuse_a_counterparty_that_is_the_filer(resolved_counterparty_tax_id)
+    refuse_a_counterparty_that_is_the_filer(resolved_counterparty_tax_id, operation=operation)
     resolved_invoice_number = operator_value_or_reading(invoice_number, draft.invoice_number)
     if resolved_invoice_number is None:
         refuse_an_absent_confirmed_field(field="invoice_number")
