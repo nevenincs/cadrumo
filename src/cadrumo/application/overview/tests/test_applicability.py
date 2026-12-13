@@ -43,7 +43,7 @@ from ....domain.calculations.registry.applicability import (
 )
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ....domain.calculations.registry.applicability_routes import TaxRoute
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryFailureClassification, RegistryFailureCondition
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.contribuyente.renta_codes import FiscalResidency
@@ -267,7 +267,7 @@ def _an_unruled_modelo(operation: PinnedAuthorityOperation) -> str:
     rationale, not any particular modelo, so the subject is selected from what
     the engine actually reports and cannot go stale the same way.
     """
-    ruled = {rule.modelo for rule in iter_modelo_applicability_rules()}
+    ruled = {rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)}
     unruled = sorted(modelo_id for modelo_id in operation.modelo_ids() if modelo_id not in ruled)
     assert unruled, (
         "every modelo now carries an applicability rule, so the un-ruled rationale is "
@@ -457,9 +457,10 @@ def test_no_seed_not_applicable_reason_asserts_excluded_taxpayer_type() -> None:
         "Una persona física tributa",
         "Una entidad jurídica tributa",
     )
-    for rule in iter_modelo_applicability_rules():
-        for phrase in forbidden:
-            assert phrase not in rule.not_applicable_reason, rule.modelo
+    with bundled_indexed_authority().operation() as operation:
+        for rule in iter_modelo_applicability_rules(operation=operation):
+            for phrase in forbidden:
+                assert phrase not in rule.not_applicable_reason, rule.modelo
 
 
 # ---------------------------------------------------------------------
@@ -859,7 +860,7 @@ def test_seed_legal_refs_resolve_against_the_registry(authority_operation: Pinne
         (_attribution_entity(), "200"),
     ):
         seed_refs.update(derive_modelo_applicability(profile, modelo, reference_date=latest_period_end()).legal_refs)
-    for rule in iter_modelo_applicability_rules():
+    for rule in iter_modelo_applicability_rules(operation=authority_operation):
         seed_refs.update(rule.legal_refs)
     assert seed_refs, "seed table carries no legal_refs"
 

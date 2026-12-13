@@ -29,6 +29,7 @@ from cadrumo.domain.calculations.registry.applicability_payer_facts import (
     resolve_payer_fact_catalogue,
 )
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority as CompiledAuthority
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.facts.payloads import MappingFactEntry
 from cadrumo.domain.calculations.registry.facts.resolution import (
@@ -138,7 +139,12 @@ on every enrolment still leaves the fact unanswered until this is stated too.
 
 
 def _rule_not_applicable_reason(modelo: str) -> str:
-    return next(rule.not_applicable_reason for rule in iter_modelo_applicability_rules() if rule.modelo == modelo)
+    with bundled_indexed_authority().operation() as operation:
+        return next(
+            rule.not_applicable_reason
+            for rule in iter_modelo_applicability_rules(operation=operation)
+            if rule.modelo == modelo
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")

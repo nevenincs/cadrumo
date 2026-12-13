@@ -407,7 +407,7 @@ def _modelo_applicability_rule(
 
 def iter_modelo_applicability_rules(
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloApplicabilityRule, ...]:
     """Return every registry-declared :class:`ModeloApplicabilityRule`.
 
@@ -421,11 +421,6 @@ def iter_modelo_applicability_rules(
     lease per modelo re-verified the published database for each of them and
     could read two modelos from two generations.
     """
-    if operation is None:
-        from .authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as leased:
-            return _applicability_rules(_known_modelos(leased), operation=leased)
     return _applicability_rules(_known_modelos(operation), operation=operation)
 
 

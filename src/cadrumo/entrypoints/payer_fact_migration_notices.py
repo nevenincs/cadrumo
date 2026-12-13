@@ -171,7 +171,7 @@ def payer_fact_gated_modelos(path: str, *, operation: PinnedAuthorityOperation) 
     schema = operation.profile_decode_context().schema
     return frozenset(
         str(rule.modelo)
-        for rule in iter_modelo_applicability_rules()
+        for rule in iter_modelo_applicability_rules(operation=operation)
         for fact in rule.gating_payer_facts
         if any(schema.path_for_model_selector(key) == path for key in payer_fact_profile_keys(fact))
     )

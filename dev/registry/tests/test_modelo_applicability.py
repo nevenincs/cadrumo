@@ -24,6 +24,7 @@ from cadrumo.domain.calculations.registry.applicability_models import (
     ModeloApplicability,
     ModeloApplicabilityRule,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
 from cadrumo.domain.calculations.registry.irpf_regimes import (
@@ -119,7 +120,8 @@ def test_seed_modelo_applicability_rules_are_registry_owned() -> None:
     }
     assert authored, "no modelo authors an applicability rule, so this assertion would be vacuous"
 
-    exposed = {rule.modelo for rule in iter_modelo_applicability_rules()}
+    with bundled_indexed_authority().operation() as operation:
+        exposed = {rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)}
 
     assert exposed == authored, {
         "authored_but_not_exposed": sorted(authored - exposed),
@@ -134,12 +136,13 @@ def test_seed_modelo_applicability_legal_refs_resolve_in_registry() -> None:
     registered_legal_ids = set(compiled_bundled_authority().catalogues.legal)
     assert registered_legal_ids
 
-    for rule in iter_modelo_applicability_rules():
-        assert rule.legal_refs, rule.modelo
-        unresolved = sorted(ref for ref in rule.legal_refs if ref not in registered_legal_ids)
-        assert not unresolved, f"{rule.modelo} unresolved legal_refs: {unresolved}"
-        for ref in rule.legal_refs:
-            assert ":" in ref, f"{rule.modelo} legal_ref is not scoped: {ref!r}"
+    with bundled_indexed_authority().operation() as operation:
+        for rule in iter_modelo_applicability_rules(operation=operation):
+            assert rule.legal_refs, rule.modelo
+            unresolved = sorted(ref for ref in rule.legal_refs if ref not in registered_legal_ids)
+            assert not unresolved, f"{rule.modelo} unresolved legal_refs: {unresolved}"
+            for ref in rule.legal_refs:
+                assert ":" in ref, f"{rule.modelo} legal_ref is not scoped: {ref!r}"
 
 
 def test_applicability_models_reject_blank_reasons_and_legal_refs() -> None:

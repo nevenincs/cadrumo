@@ -19,7 +19,11 @@ from ....domain.calculations.registry.applicability import (
     derive_modelo_applicability,
     iter_modelo_applicability_rules,
 )
-from ....domain.calculations.registry.authority import IndexedRegistryAuthority, PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import (
+    IndexedRegistryAuthority,
+    PinnedAuthorityOperation,
+    bundled_indexed_authority,
+)
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, latest_period_end
 from ....domain.contribuyente.entity_type import EntityType
 from ....domain.deadlines.models import (
@@ -112,7 +116,8 @@ def test_a_calendar_does_not_lease_the_authority_per_obligation(operation: Pinne
 def test_the_counter_detects_a_lease_per_applicability_decision(operation: PinnedAuthorityOperation) -> None:
     del operation  # scopes the profile's tax-id vocabulary; the decisions below deliberately take none
     profile = _autonomo()
-    modelos = tuple(sorted(rule.modelo for rule in iter_modelo_applicability_rules()))[:5]
+    with bundled_indexed_authority().operation() as operation:
+        modelos = tuple(sorted(rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)))[:5]
 
     leases = _leases_during(
         lambda: [
@@ -156,7 +161,8 @@ def test_the_held_operation_decides_exactly_as_a_fresh_lease_does(operation: Pin
 def test_the_rule_table_is_read_under_one_lease() -> None:
     """TEETH: resolving the applicability table must not lease the authority per modelo."""
     rules: list[object] = []
-    leases = _leases_during(lambda: rules.extend(iter_modelo_applicability_rules()))
+    with bundled_indexed_authority().operation() as operation:
+        leases = _leases_during(lambda: rules.extend(iter_modelo_applicability_rules(operation=operation)))
 
     assert len(rules) > 1
     assert leases == 1

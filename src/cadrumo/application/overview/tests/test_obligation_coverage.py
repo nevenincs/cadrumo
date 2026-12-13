@@ -227,7 +227,8 @@ def test_out_of_scope_cannot_silence_a_positively_decidable_obligation() -> None
     out-of-scope escape hatch. This gate makes misuse of the hatch a hard failure
     rather than a silent under-scoping.
     """
-    ruled = {rule.modelo for rule in iter_modelo_applicability_rules()}
+    with bundled_indexed_authority().operation() as operation:
+        ruled = {rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)}
     for modelo in OUT_OF_SCOPE_OBLIGATIONS:
         assert str(modelo) not in ruled, (
             f"out-of-scope modelo {modelo} has a seed applicability rule; "
