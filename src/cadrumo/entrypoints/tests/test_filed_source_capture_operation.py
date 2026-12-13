@@ -422,7 +422,7 @@ def test_supervisor_binds_source_capture_to_exact_profile_and_projects_reconcili
             ports: FiledObservationPersistencePorts,
             effect_guard: FiledEffectGuard | None = None,
             on_session_write: SessionWriteReporter | None = None,
-            operation: PinnedAuthorityOperation | None = None,
+            operation: PinnedAuthorityOperation,
         ) -> SourceFiledDataCaptureReport:
             assert effect_guard is not None
             assert on_session_write is not None

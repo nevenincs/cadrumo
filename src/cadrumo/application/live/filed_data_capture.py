@@ -47,7 +47,6 @@ from ...core.errors.hierarchy import InternalInvariantError
 from ...core.period import Period
 from ...core.sync_surface import SyncSurface
 from ...core.time.clock import now
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ..storage.sync_runs.persist import record_sync_run
 from ..storage.sync_runs.records import (
     SyncRunRecordRepositoryProtocol,
@@ -1027,7 +1026,7 @@ async def capture_source_filed_data(
     ports: FiledObservationPersistencePorts,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> SourceFiledDataCaptureReport:
     """Capture source observations and return a :class:`SourceFiledDataCaptureReport`.
 
@@ -1035,19 +1034,6 @@ async def capture_source_filed_data(
     Caller-controlled registry and source roots are deliberately not accepted:
     live evidence capture must use the same validated legal snapshot as filing.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return await capture_source_filed_data(
-                filed_data_port=filed_data_port,
-                modelo=modelo,
-                year=year,
-                period=period,
-                output_root=output_root,
-                ports=ports,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                operation=indexed_operation,
-            )
     revision = operation.snapshot(
         modelo,
         filing_year=year,
