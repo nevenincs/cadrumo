@@ -381,7 +381,7 @@ def aggregate_counterpart_347(
     observations: tuple[CounterpartObservation, ...],
     *,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> CounterpartAggregation:
     """Aggregate Modelo 347 (operaciones con terceros, annual).
 
@@ -391,9 +391,6 @@ def aggregate_counterpart_347(
 
     Returns a :class:`CounterpartAggregation`.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_counterpart_347(observations, period=period, operation=indexed_operation)
     return _aggregate_for_modelo(
         observations,
         modelo=Modelo("347").value,
