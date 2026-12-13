@@ -20,6 +20,7 @@ from ...core.post_filing_event import (
     classify_post_filing_event_kind,
     post_filing_event_is_actionable,
 )
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
 from ..calculations.observations_repository import ObservationSourceKind
 from ..modelo.work_form_wording import period_words
@@ -165,6 +166,7 @@ def calendar_events_from_notification_snapshots(
     *,
     as_of: date,
     expected_tax_id: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[OverviewCalendarEvent, ...]:
     """Project persisted AEAT notifications into message events.
 
@@ -182,6 +184,7 @@ def calendar_events_from_notification_snapshots(
         as_of: Date the Ley 39/2015 art. 43.2 window is evaluated against.
             Required and threaded from the caller, never defaulted to today.
         expected_tax_id: Taxpayer identity rows must match, when known.
+        operation: Generation-pinned authority operation.
 
     Returns:
         A tuple of :class:`OverviewCalendarEvent` message observations inside
@@ -202,7 +205,9 @@ def calendar_events_from_notification_snapshots(
                 allow_missing_row_identity=snapshot_identity is not None,
             ):
                 continue
-            event = _calendar_event_from_notification(snapshot, row, calendar_range=calendar_range, as_of=as_of)
+            event = _calendar_event_from_notification(
+                snapshot, row, calendar_range=calendar_range, as_of=as_of, operation=operation
+            )
             if event is not None:
                 events.append(event)
     return dedupe_calendar_events(events)
@@ -214,6 +219,7 @@ def _calendar_event_from_notification(
     *,
     calendar_range: OverviewCalendarRange,
     as_of: date,
+    operation: PinnedAuthorityOperation,
 ) -> OverviewCalendarEvent | None:
     """Assemble one in-range notification row into its message observation."""
     event_date = row.fecha_notificacion or row.fecha_emision
@@ -227,20 +233,18 @@ def _calendar_event_from_notification(
     # parameter is selected at this outer application composition boundary.
     # An undelivered row has no submission coordinate, so ``as_of`` is the
     # explicit projection coordinate for the state that does not consume it.
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
 
-    with bundled_indexed_authority().operation() as operation:
-        facts = DeadlineFactResolutionContext(
-            authority=operation,
-            filing_period=as_of,
-            submission_date=row.fecha_notificacion or as_of,
-        )
-        estado_servicio = resolve_notificacion_estado_servicio(
-            fecha_notificacion=row.fecha_notificacion,
-            leida=row.leida,
-            as_of=as_of,
-            tacit_rejection_natural_days=facts.integer("dehu-tacit-rejection-natural-days"),
-        )
+    facts = DeadlineFactResolutionContext(
+        authority=operation,
+        filing_period=as_of,
+        submission_date=row.fecha_notificacion or as_of,
+    )
+    estado_servicio = resolve_notificacion_estado_servicio(
+        fecha_notificacion=row.fecha_notificacion,
+        leida=row.leida,
+        as_of=as_of,
+        tacit_rejection_natural_days=facts.integer("dehu-tacit-rejection-natural-days"),
+    )
     return OverviewCalendarEvent(
         event_type=OverviewCalendarEventType.MESSAGE,
         post_filing_kind=post_filing_kind,
@@ -345,6 +349,7 @@ def build_overview_calendar_events(
     justificante_capture_snapshots: tuple[JustificanteCaptureSnapshot, ...] = (),
     justificantes: tuple[Justificante, ...] = (),
     expected_tax_id: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[OverviewCalendarEvent, ...]:
     """Build observed events from persisted live-read snapshots.
 
@@ -364,6 +369,7 @@ def build_overview_calendar_events(
         justificante_capture_snapshots: Persisted justificante captures.
         justificantes: Loaded justificante metadata for capture verification.
         expected_tax_id: Taxpayer identity rows must match, when known.
+        operation: Generation-pinned authority operation.
     """
     events = [
         *calendar_events_from_expedientes_snapshots(
@@ -372,10 +378,7 @@ def build_overview_calendar_events(
             expected_tax_id=expected_tax_id,
         ),
         *calendar_events_from_notification_snapshots(
-            notification_snapshots,
-            calendar_range,
-            as_of=as_of,
-            expected_tax_id=expected_tax_id,
+            notification_snapshots, calendar_range, as_of=as_of, expected_tax_id=expected_tax_id, operation=operation
         ),
         *calendar_events_from_justificante_capture_snapshots(
             justificante_capture_snapshots,

@@ -181,6 +181,7 @@ def test_build_overview_calendar_accepts_observed_events(
                 persisted_at=datetime(_YEAR, 3, 13, 10, 5, tzinfo=UTC),
             ),
         ),
+        operation=authority_operation,
     )
 
     calendar = build_overview_calendar(

@@ -412,6 +412,7 @@ class _OverviewReadPorts:
                 as_of=today,
                 expected_tax_id=expected_tax_id,
                 expedientes_ports=build_expedientes_ports(bucket_id=self.bucket_id),
+                operation=operation,
             )
             modelo_events, modelo_notice = local_modelo_record_calendar_events(
                 self.bucket_id, rng, expected_tax_id=expected_tax_id

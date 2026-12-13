@@ -15,6 +15,7 @@ import pytest
 
 from ....core.notificacion_estado_servicio import NotificacionEstadoServicio
 from ....core.post_filing_event import ACTIONABLE_POST_FILING_EVENT_KINDS, PostFilingEventKind
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...live.notification_ports import RemoteNotification
 from ...live.notifications import PersistedNotificationsSnapshot
@@ -56,11 +57,10 @@ def _snapshot(*, leida: bool | None, fecha_notificacion: date | None = PUESTA_A_
 
 
 def _project_one(*, leida: bool | None, as_of: date, fecha_notificacion: date | None = PUESTA_A_DISPOSICION):
-    events = calendar_events_from_notification_snapshots(
-        (_snapshot(leida=leida, fecha_notificacion=fecha_notificacion),),
-        _RANGE,
-        as_of=as_of,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots(
+            (_snapshot(leida=leida, fecha_notificacion=fecha_notificacion),), _RANGE, as_of=as_of, operation=operation
+        )
     assert len(events) == 1
     return events[0]
 
@@ -170,11 +170,10 @@ def test_an_actionable_kind_stays_actionable_regardless_of_service_state() -> No
     """
     snapshot = _snapshot(leida=True)
     row = snapshot.rows[0].model_copy(update={"concepto": "Requerimiento de documentación relativa al IVA"})
-    events = calendar_events_from_notification_snapshots(
-        (snapshot.model_copy(update={"rows": (row,)}),),
-        _RANGE,
-        as_of=date(_YEAR, 3, 13),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots(
+            (snapshot.model_copy(update={"rows": (row,)}),), _RANGE, as_of=date(_YEAR, 3, 13), operation=operation
+        )
 
     assert len(events) == 1
     assert events[0].post_filing_kind is PostFilingEventKind.REQUERIMIENTO
