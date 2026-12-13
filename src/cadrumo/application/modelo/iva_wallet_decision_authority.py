@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING, Final, Protocol
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.period import Period
 from ...core.type_guards import is_object_collection
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.schema import RegistrySnapshot
@@ -159,16 +158,9 @@ def registry_snapshot_for_work_unit(
     work_unit: WorkUnit,
     *,
     subject_leaf_key: str,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> RegistrySnapshot:
     """Resolve the registry snapshot attached to ``work_unit``."""
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return registry_snapshot_for_work_unit(
-                work_unit,
-                subject_leaf_key=subject_leaf_key,
-                operation=indexed_operation,
-            )
     try:
         return operation.snapshot(
             str(work_unit.modelo),
