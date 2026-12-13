@@ -35,9 +35,11 @@ from ...core.operations import (
     OperationEffect,
     profile_operation_subject,
 )
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .common import no_active_profile_refusal
 from .modelo_behavior_support import work_address_for_cli
 from .modelo_cli_support import selector_bad_parameter, validate_calculation_revision_id
+from .state_projection_support import authority_operation
 
 #: Annual verification checks the stored quarterly chain and workflow gates.
 #: Like calculation, it can outlast a transport exchange without being stuck.
@@ -100,7 +102,17 @@ def select_modelo_work_revision_for_cli(
         validate_calculation_revision_id(calculation_revision_id) if calculation_revision_id is not None else None
     )
     request = _work_revision_request(
-        client.profile_id, validated_id, work_unit_id, modelo, year, period, revision, bucket_id, selector, default_for
+        client.profile_id,
+        validated_id,
+        work_unit_id,
+        modelo,
+        year,
+        period,
+        revision,
+        bucket_id,
+        selector,
+        default_for,
+        operation=authority_operation(ctx),
     )
     completed = read_modelo_work_revision(client, request, timeout=timeout)
     projection = completed.projection
@@ -195,6 +207,8 @@ def _work_revision_request(
     bucket_id: str | None,
     selector: ModeloCalculationRevisionSelector,
     default_for: ModeloCalculationRevisionDefault | None,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkRevisionRequest:
     """Resolve the same complete work address before constructing its registered selection."""
     has_work_address = any(value is not None for value in (work_unit_id, modelo, year, period, revision))
@@ -207,6 +221,7 @@ def _work_revision_request(
                 period=period,
                 revision=revision,
                 bucket_id=bucket_id,
+                operation=operation,
             )
         except ModeloWorkAddressNotFoundError as error:
             raise selector_bad_parameter(error) from error

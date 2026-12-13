@@ -41,6 +41,7 @@ def work_address_for_cli(
     period: str | None,
     revision: str | None,
     bucket_id: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkAddress:
     """Build the Modelo work address from the operator's CLI selectors."""
     exact_id = validate_work_unit_selector(work_unit_id) if work_unit_id is not None else None
@@ -53,6 +54,7 @@ def work_address_for_cli(
             period=typed_period,
             registry_revision_id=revision,
             bucket_id=bucket_id,
+            operation=operation,
         )
     except ModeloWorkPeriodTokenError as exc:
         raise bad_parameter_from_localized_context(exc) from exc

@@ -116,13 +116,14 @@ def test_a_revision_id_without_the_explicit_selector_is_a_terminal_caller_defect
 def test_a_period_the_modelo_does_not_declare_opens_the_description_of_that_modelo() -> None:
     """The description states the periods the declaration accepts."""
     year = filing_year_envelope().horizon
-    with pytest.raises(ModeloWorkPeriodTokenError) as refusal:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ModeloWorkPeriodTokenError) as refusal:
         modelo_work_address_from_operator_target(
             work_unit_id=None,
             modelo="303",
             year=year,
             period=Period.from_year_and_code(year, "0A"),
             registry_revision_id=None,
+            operation=operation,
         )
     verdict = _verdict(refusal.value)
     assert _action(verdict) == "operator.modelo.describe"
@@ -131,21 +132,22 @@ def test_a_period_the_modelo_does_not_declare_opens_the_description_of_that_mode
 
 def test_a_period_of_another_year_opens_the_description_of_that_modelo() -> None:
     year = filing_year_envelope().horizon
-    with pytest.raises(ModeloWorkPeriodTokenError) as refusal:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ModeloWorkPeriodTokenError) as refusal:
         modelo_work_address_from_operator_target(
             work_unit_id=None,
             modelo="130",
             year=year - 1,
             period=Period.from_year_and_code(year, "1T"),
             registry_revision_id=None,
+            operation=operation,
         )
     assert _action(_verdict(refusal.value)) == "operator.modelo.describe"
 
 
 def test_an_address_naming_nothing_opens_the_work_list() -> None:
-    with pytest.raises(ModeloWorkAddressNotFoundError) as refusal:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ModeloWorkAddressNotFoundError) as refusal:
         modelo_work_address_from_operator_target(
-            work_unit_id=None, modelo=None, year=None, period=None, registry_revision_id=None
+            work_unit_id=None, modelo=None, year=None, period=None, registry_revision_id=None, operation=operation
         )
     assert _action(_verdict(refusal.value)) == "operator.modelo.work.list"
 

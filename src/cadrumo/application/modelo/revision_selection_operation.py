@@ -281,6 +281,8 @@ def _pick_revision(
     calculations: CalculationRevisionCatalogue,
     bundle: VerificationRepositoryBundle,
     operation: OperationExecutorContext,
+    *,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ModeloCalculationRevisionSelection:
     selected_id = payload.calculation_revision_id
     if selected_id is not None and selected_id == unit.work_unit_id and calculations.get(selected_id) is None:
@@ -307,6 +309,7 @@ def _pick_revision(
             default_for=payload.default_for,
             catalogue=bundle.work_unit.load(),
             resolved_bucket_id=str(payload.profile_id),
+            operation=authority_operation,
         )
         if recovery is error:
             raise
@@ -318,12 +321,16 @@ def _pick_revision(
 
 
 def _capture(
-    payload: ModeloWorkRevisionRequest, bundle: VerificationRepositoryBundle, operation: OperationExecutorContext
+    payload: ModeloWorkRevisionRequest,
+    bundle: VerificationRepositoryBundle,
+    operation: OperationExecutorContext,
+    *,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ModeloWorkRevisionProjection:
     unit, calculations = _unit_and_catalogue(payload, bundle, operation=operation.authority_operation)
     if calculations is None:
         calculations = bundle.calculation.load(operation=operation.authority_operation)
-    selection = _pick_revision(payload, unit, calculations, bundle, operation)
+    selection = _pick_revision(payload, unit, calculations, bundle, operation, authority_operation=authority_operation)
     revision = selection.revision
     if payload.default_for in {"verify", "file"}:
         require_revision_parent_active(
@@ -388,6 +395,7 @@ class ModeloWorkRevisionExecutor:
                 payload,
                 self._factory(str(payload.profile_id), operation=context.authority_operation),
                 context,
+                authority_operation=context.authority_operation,
             ),
             task_name="modelo-revision-read",
         )
