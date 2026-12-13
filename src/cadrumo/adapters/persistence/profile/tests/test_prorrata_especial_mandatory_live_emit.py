@@ -460,6 +460,7 @@ def test_fires_through_live_calculate_fan_out(tmp_path: Path, *, operation: Pinn
             bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
             invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+            operation=operation,
         )
 
     obligation = [d for d in diagnostics if d.reason == "prorrata_especial_obligatoria"]

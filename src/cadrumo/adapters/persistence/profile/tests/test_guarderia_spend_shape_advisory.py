@@ -43,6 +43,7 @@ from .....application.modelo.tests.advisory_diagnostic_assertions import operato
 from .....application.modelo.tests.advisory_diagnostic_repositories import advisory_diagnostic_repositories
 from .....core.casilla_id import CasillaId
 from .....core.modelo import Modelo
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.contribuyente.descendant import DescendantInfo
 from .....domain.contribuyente.descendant_facts import descendant_facts_from_list
@@ -103,19 +104,21 @@ def _collect(
     period_token: str = _ANNUAL_PERIOD,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     repositories = advisory_diagnostic_repositories(bucket_id=_BUCKET_ID)
-    diagnostics = collect_bucket_aggregation_advisory_diagnostics(
-        _revision(modelo, period_token),
-        {_GUARDERIA_CASILLA: Decimal("0")},
-        modelo=modelo,
-        bucket_id=_BUCKET_ID,
-        period_token=period_token,
-        filing_year=_FILING_YEAR,
-        observation_repository=repositories.observation,
-        prorrata_register_repository=repositories.prorrata_register,
-        bienes_inversion_repository=repositories.bienes_inversion,
-        transaction_repository=repositories.transactions,
-        invoice_reader=repositories.invoices,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        diagnostics = collect_bucket_aggregation_advisory_diagnostics(
+            _revision(modelo, period_token),
+            {_GUARDERIA_CASILLA: Decimal("0")},
+            modelo=modelo,
+            bucket_id=_BUCKET_ID,
+            period_token=period_token,
+            filing_year=_FILING_YEAR,
+            observation_repository=repositories.observation,
+            prorrata_register_repository=repositories.prorrata_register,
+            bienes_inversion_repository=repositories.bienes_inversion,
+            transaction_repository=repositories.transactions,
+            invoice_reader=repositories.invoices,
+            operation=operation,
+        )
     return tuple(diagnostic for diagnostic in diagnostics if diagnostic.source_kind in _SHAPE_COLLECTOR_KINDS)
 
 
@@ -164,19 +167,21 @@ def test_it_reaches_the_operator_through_the_coordinator() -> None:
     _write(DescendantInfo(birth_date=_TURNS_THREE, gastos_guarderia_euros=2400))
 
     repositories = advisory_diagnostic_repositories(bucket_id=_BUCKET_ID)
-    diagnostics = collect_bucket_aggregation_advisory_diagnostics(
-        _revision(),
-        {_GUARDERIA_CASILLA: Decimal("0")},
-        modelo=Modelo("100").value,
-        bucket_id=_BUCKET_ID,
-        period_token=_ANNUAL_PERIOD,
-        filing_year=_FILING_YEAR,
-        observation_repository=repositories.observation,
-        prorrata_register_repository=repositories.prorrata_register,
-        bienes_inversion_repository=repositories.bienes_inversion,
-        transaction_repository=repositories.transactions,
-        invoice_reader=repositories.invoices,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        diagnostics = collect_bucket_aggregation_advisory_diagnostics(
+            _revision(),
+            {_GUARDERIA_CASILLA: Decimal("0")},
+            modelo=Modelo("100").value,
+            bucket_id=_BUCKET_ID,
+            period_token=_ANNUAL_PERIOD,
+            filing_year=_FILING_YEAR,
+            observation_repository=repositories.observation,
+            prorrata_register_repository=repositories.prorrata_register,
+            bienes_inversion_repository=repositories.bienes_inversion,
+            transaction_repository=repositories.transactions,
+            invoice_reader=repositories.invoices,
+            operation=operation,
+        )
 
     assert _KIND in {d.source_kind for d in diagnostics}
 

@@ -27,6 +27,7 @@ import pytest
 from ....core.aggregation import BindingAggregation, BindingAggregationOp
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.modelo import Modelo
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ....domain.calculations.registry.schema_references import PeriodSelector
 from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
@@ -127,19 +128,21 @@ def _split_revision() -> ModeloRevision:
 def _coordinator_diagnostics(values: dict[CasillaId, Decimal]) -> tuple[CalculationSourceDiagnostic, ...]:
     """Every advisory the COORDINATOR raises, not the collector called directly."""
     repositories = advisory_diagnostic_repositories(bucket_id=_BUCKET_ID)
-    return collect_bucket_aggregation_advisory_diagnostics(
-        _split_revision(),
-        values,
-        modelo=Modelo("390").value,
-        period_token=_ANNUAL_PERIOD,
-        filing_year=_FILING_YEAR,
-        bucket_id=_BUCKET_ID,
-        observation_repository=repositories.observation,
-        prorrata_register_repository=repositories.prorrata_register,
-        bienes_inversion_repository=repositories.bienes_inversion,
-        transaction_repository=repositories.transactions,
-        invoice_reader=repositories.invoices,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return collect_bucket_aggregation_advisory_diagnostics(
+            _split_revision(),
+            values,
+            modelo=Modelo("390").value,
+            period_token=_ANNUAL_PERIOD,
+            filing_year=_FILING_YEAR,
+            bucket_id=_BUCKET_ID,
+            observation_repository=repositories.observation,
+            prorrata_register_repository=repositories.prorrata_register,
+            bienes_inversion_repository=repositories.bienes_inversion,
+            transaction_repository=repositories.transactions,
+            invoice_reader=repositories.invoices,
+            operation=operation,
+        )
 
 
 def test_the_advisory_names_the_unaccounted_amount_and_its_tier() -> None:
