@@ -134,12 +134,14 @@ def test_wallet_capture_backend_persists_reloads_reconciles_and_hides_storage_id
             captured_at=_CAPTURED_AT,
         )
 
-        report = persist_and_reconcile_iva_compensation_wallet(
-            observation,
-            output_root=tmp_path / "wallet-evidence",
-            repository=observation_repo,
-            decided_at=_CAPTURED_AT,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            report = persist_and_reconcile_iva_compensation_wallet(
+                observation,
+                output_root=tmp_path / "wallet-evidence",
+                repository=observation_repo,
+                decided_at=_CAPTURED_AT,
+                authority_operation=operation,
+            )
 
         reloaded_wallet = FiledDeclaracionObservationStore(tmp_path / "wallet-evidence").load_iva_wallet_observation(
             Path(report.observation_path),
@@ -196,6 +198,7 @@ def test_wallet_reconciliation_uses_runtime_bound_repository_for_decision_persis
             repository=observation_repo,
             decision_repository=decision_repo,
             decided_at=_CAPTURED_AT,
+            authority_operation=pinned,
         )
 
         assert report.divergence == "match"

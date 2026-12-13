@@ -677,7 +677,7 @@ class AppIvaRemoteStatePort:
         output_root: Path | None,
         progress_context: dict[str, object] | None,
         effect_guard: FiledEffectGuard | None = None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> IvaWalletCaptureReport:
         """Capture, persist, and reconcile one IVA wallet observation."""
         if progress_context is not None:
@@ -720,7 +720,7 @@ def persist_and_reconcile_iva_compensation_wallet(
     repository: CalculationObservationRepository | None = None,
     decision_repository: IvaWalletDecisionRepository | None = None,
     decided_at: datetime | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> IvaWalletCaptureReport:
     """Persist, reload, reconcile, and project one wallet observation.
 
@@ -752,9 +752,7 @@ def persist_and_reconcile_iva_compensation_wallet(
         )
     from ..application.calculations.binding_prefill import extract_modelo_303_local_iva_compensation_recurrence
 
-    operation_scope = (
-        nullcontext(authority_operation) if authority_operation is not None else bundled_indexed_authority().operation()
-    )
+    operation_scope = nullcontext(authority_operation)
     with operation_scope as operation:
         resolved_decision_repository = decision_repository or IvaWalletDecisionRepository(
             objects=resolved_repository.secure_object_repository,

@@ -745,6 +745,7 @@ def test_remote_state_capture_refuses_without_active_profile(
                 year_to=FILING_YEAR,
                 target_year=FILING_YEAR,
                 target_period=_TARGET_2T,
+                authority_operation=operation,
             )
 
         asyncio.run(run())
