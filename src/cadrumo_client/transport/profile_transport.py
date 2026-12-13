@@ -31,7 +31,14 @@ from ..contracts.profile_access import (
     ProfileLoginStatusQuery,
     ProfileStatus,
 )
-from ..contracts.profile_selection import ActiveProfileReply, ActiveProfileRequest, LoginTargetReply, LoginTargetRequest
+from ..contracts.profile_selection import (
+    ActiveProfileReply,
+    ActiveProfileRequest,
+    LoginTargetReply,
+    LoginTargetRequest,
+    ProfileListingReply,
+    ProfileListingRequest,
+)
 from ..contracts.session_events import ConnectionEvent, ProfileLoginChanged
 from ..contracts.sign_in import SignInStatusReply, SignInStatusRequest
 from .frame_io import write_document
@@ -151,6 +158,15 @@ class ProfileTransport(ProfileOperationsTransport):
         """Ask which profile the operator's text names, through a correlated, credential-free exchange."""
         result = self._sessionless(request, request.request_id, deadline=deadline)
         if not isinstance(result, LoginTargetReply | AccessRefusal):
+            raise RefusalError(RefusalCode.INVALID_FRAME)
+        return result
+
+    def profile_listing(
+        self, request: ProfileListingRequest, *, deadline: float
+    ) -> ProfileListingReply | AccessRefusal:
+        """Ask which profiles this computer holds, through a correlated, credential-free exchange."""
+        result = self._sessionless(request, request.request_id, deadline=deadline)
+        if not isinstance(result, ProfileListingReply | AccessRefusal):
             raise RefusalError(RefusalCode.INVALID_FRAME)
         return result
 

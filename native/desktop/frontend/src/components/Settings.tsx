@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useEscapeLayer } from "@/components/ui/escapeLayers";
+import { taskWindowsOffered } from "@/components/ui/task-window";
 import type { SettingsNavigation as Navigation } from "../shell/settingsNavigation";
 import {
   useSettingsSnapshot,
@@ -38,6 +39,10 @@ export function Settings({
   confirmation?: ReactNode;
 }) {
   const t = useStrings();
+  // Settings is a window beside the main one, never a modal over it (see
+  // `Dialog`'s `free`): the main window keeps working, and both render from
+  // the same state.
+  const free = taskWindowsOffered();
   const headingId = useId();
   const state = useSettingsSnapshot(navigation);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
@@ -131,6 +136,9 @@ export function Settings({
     if (!state.isOpen || !slot || !state.takeFocus) return;
     const fresh = previousVisit.current !== state.visit;
     previousVisit.current = state.visit;
+    // Asked for again from the main window: bring the open window forward.
+    const view = taskView.current;
+    if (free && view && view !== window && !view.closed) view.focus();
     if (!state.location.item) {
       if (fresh && selectedId === "appearance") search.current?.focus();
       else heading.current?.focus();
@@ -143,9 +151,11 @@ export function Settings({
     state.takeFocus,
     selectedId,
     slot,
+    free,
   ]);
   return (
     <Dialog
+      free
       open={state.isOpen}
       onOpenChange={(open) => {
         if (!open) close();

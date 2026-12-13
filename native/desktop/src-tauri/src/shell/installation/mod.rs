@@ -23,6 +23,7 @@ use cadrumo_application::{
 };
 use serde::Serialize;
 use std::{
+    collections::HashMap,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -81,6 +82,10 @@ pub struct Installation {
     bootstrap: Result<ChildConfiguration>,
     children: Arc<Children>,
     pending: Mutex<Option<exchange::Handover>>,
+    /// The catalogue served in each language. It is fixed by the installed
+    /// image, so it is read once: opening a window never starts the command
+    /// line. Held across the read so two askers share one.
+    served: Mutex<HashMap<String, serde_json::Value>>,
 }
 
 impl Installation {
@@ -94,6 +99,7 @@ impl Installation {
             cli,
             children: sign_in.children.clone(),
             pending: Mutex::new(None),
+            served: Mutex::new(HashMap::new()),
         }
     }
 
@@ -101,11 +107,22 @@ impl Installation {
         &self,
         language: Option<&str>,
     ) -> std::result::Result<serde_json::Value, wire::CommandFailure> {
+        let mut served = self
+            .served
+            .lock()
+            .map_err(|_| failure(ErrorCode::LockPoisoned))?;
+        let key = language.unwrap_or_default();
+        if let Some(catalogue) = served.get(key) {
+            return Ok(catalogue.clone());
+        }
         let mut command = self.cli.as_ref().map_err(Clone::clone)?.command();
         command.args(request::catalogue_arguments(language));
         let output = self.children.read(CATALOGUE, command)?;
         match wire::decode("installation.catalogue", &output)? {
-            wire::Outcome::Success { result, .. } => Ok(result),
+            wire::Outcome::Success { result, .. } => {
+                served.insert(key.to_owned(), result.clone());
+                Ok(result)
+            }
             wire::Outcome::Refused { refusal } => Err(wire::CommandFailure::Refused(refusal)),
         }
     }

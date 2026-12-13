@@ -18,9 +18,19 @@ const layers: Layer[] = [];
 
 function pressed(event: KeyboardEvent) {
   if (event.key !== "Escape" || event.isComposing) return;
+  // Only a layer in the window the key was pressed in: a free task window
+  // beside this one is not over what the person is working in.
+  const target = event.target as Partial<Node> | null;
+  const pressedIn =
+    target?.ownerDocument ??
+    (target?.nodeType === 9 ? (target as Document) : null);
   const top = [...layers]
     .reverse()
-    .find(({ mark }) => mark.parentElement?.dataset.state !== "closed");
+    .find(
+      ({ mark }) =>
+        mark.parentElement?.dataset.state !== "closed" &&
+        (!pressedIn || mark.ownerDocument === pressedIn),
+    );
   if (top?.escape(event)) {
     event.preventDefault();
     event.stopPropagation();

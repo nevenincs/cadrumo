@@ -8,8 +8,9 @@ import { label } from "../support/strings";
 // A dialog the person works in opens as a window of its own, owned by the
 // window it was opened over: the desktop host makes it a native window, and
 // with `windows=native-close` the scenario host simulates that capability
-// with a browser popup. The main window takes no input meanwhile, and
-// a transient surface stays inside the window it opened in.
+// with a browser popup. The main window takes no input meanwhile, unless the
+// window is a free one such as Settings, and a transient surface stays
+// inside the window it opened in.
 
 const NATIVE = "latency=0&bar=off&windows=native-close";
 const SETTINGS_OPEN = '[data-rail="settings"]';
@@ -283,10 +284,13 @@ test("losing access to a displayed task document releases its owner", async ({
       });
     };
   });
-  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
-  const opener = target.locator(SETTINGS_OPEN);
+  await openFiled130(target);
+  const opener = target
+    .locator(".declarations-workspace")
+    .getByRole("button", { name: label("workspace.modelo.correction.title") })
+    .first();
   const view = await taskWindow(target, () => opener.click());
-  const name = label("desktop.settings.title");
+  const name = label("workspace.modelo.correction.title");
   await expect(view.getByRole("dialog", { name })).toBeVisible();
   expect(await held(target)).toBe(true);
 
@@ -296,8 +300,11 @@ test("losing access to a displayed task document releases its owner", async ({
   await expect(inline).toBeVisible();
   await closed;
   expect(await held(target)).toBe(false);
-  await inline.locator(CORNER_CLOSE).click();
-  await expect(opener).toBeFocused();
+  await inline
+    .getByRole("button", { name: label("workspace.modelo.editor.cancel") })
+    .click();
+  await expect(inline).toHaveCount(0);
+  expect(await held(target)).toBe(false);
 });
 
 test("a refused child opens and closes inside its Settings window", async ({
@@ -306,7 +313,7 @@ test("a refused child opens and closes inside its Settings window", async ({
   await target.addInitScript(() => {
     const open = window.open.bind(window);
     window.open = (url, ...args) => {
-      if (url === "about:blank#provider-sign-in")
+      if (String(url).startsWith("about:blank#provider-sign-in;"))
         throw new DOMException("Popup denied", "NotAllowedError");
       return open(url, ...args);
     };
@@ -337,7 +344,8 @@ test("a refused child opens and closes inside its Settings window", async ({
   await expect(signIn).toBeVisible();
   await expect(signIn).toContainText(provider.display_name);
   await expect(target.getByRole("dialog")).toHaveCount(0);
-  expect(await held(target)).toBe(true);
+  // Settings is a free window: the main window keeps working beside it.
+  expect(await held(target)).toBe(false);
   expect(await held(view)).toBe(false);
   await signIn
     .getByRole("button", { name: label("desktop.providers.sign_in_close") })

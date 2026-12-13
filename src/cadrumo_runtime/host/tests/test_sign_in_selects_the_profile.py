@@ -19,7 +19,12 @@ from cadrumo.core.bucket_pointer import pointer_path, read_pointer_selection
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
 from cadrumo_client.contracts.profile_access import ProfileLogin, ProfileStatus
-from cadrumo_client.contracts.profile_selection import ActiveProfileReply, ActiveProfileRequest
+from cadrumo_client.contracts.profile_selection import (
+    ActiveProfileReply,
+    ActiveProfileRequest,
+    ProfileListingReply,
+    ProfileListingRequest,
+)
 from cadrumo_client.contracts.sign_in import SignInPresence
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.installation import installation
@@ -80,12 +85,18 @@ def test_a_person_sign_in_selects_its_profile_in_the_runtime(tmp_path: Path) -> 
                 before = connection.active_profile(
                     ActiveProfileRequest(request_id=uuid4()), deadline=exchange_deadline()
                 )
+                listed_before = connection.profile_listing(
+                    ProfileListingRequest(request_id=uuid4()), deadline=exchange_deadline()
+                )
                 per_command = login(connection, profile_id, "password", PROFILE_INPUT.encode())
                 unmoved = read_pointer_selection(root)
                 admitted = _sign_in(connect_verified(endpoint), profile_id)
                 written = read_pointer_selection(root)
                 after = connection.active_profile(
                     ActiveProfileRequest(request_id=uuid4()), deadline=exchange_deadline()
+                )
+                listed_after = connection.profile_listing(
+                    ProfileListingRequest(request_id=uuid4()), deadline=exchange_deadline()
                 )
             finally:
                 connection.close()
@@ -98,3 +109,11 @@ def test_a_person_sign_in_selects_its_profile_in_the_runtime(tmp_path: Path) -> 
     # The runtime wrote the selection as it admitted the person's sign-in.
     assert written.bucket_id == str(profile_id)
     assert after.selected_profile_id == profile_id
+    # The runtime lists the profiles itself, before any sign-in and after it,
+    # marking the selected one: a window needs no process to show them.
+    assert isinstance(listed_before, ProfileListingReply) and isinstance(listed_after, ProfileListingReply)
+    assert listed_before.complete and listed_after.complete
+    assert len(listed_before.profiles) == len(listed_after.profiles) == 1
+    assert not listed_before.profiles[0].active
+    assert listed_after.profiles[0].active
+    assert listed_after.profiles[0].name == listed_before.profiles[0].name

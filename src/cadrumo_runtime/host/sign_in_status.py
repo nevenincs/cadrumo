@@ -17,6 +17,7 @@ from cadrumo.adapters.persistence.storage.custody.sign_in_generation import Sign
 from cadrumo.adapters.persistence.storage.errors import StorageError
 from cadrumo.adapters.persistence.storage.profile_persistence_composition import composed_profile_persistence_ports
 from cadrumo.application.user_profile.access_contracts import OsLoginContext, ProfileAccessBinding
+from cadrumo.application.user_profile.profile_summary import ProfileListing, profile_listing
 from cadrumo.application.workflow.errors import ProfileLabelAmbiguousError
 from cadrumo.application.workflow.profile_bucket_models import ProfileBucketPointer
 from cadrumo.application.workflow.profile_bucket_scan import resolve_profile_bucket
@@ -120,6 +121,16 @@ def observe_active_profile(
     )
     signed_in = profile_id if status.presence is SignInPresence.PRESENT else None
     return profile_id, signed_in, status.presence
+
+
+def observe_profile_listing(*, root: Path) -> ProfileListing:
+    """Observe the profiles under ``root`` and the selected one, as ``config profile list`` does.
+
+    The request's connection thread inherits no composition, so the profile
+    persistence it reads is bound for the length of the read.
+    """
+    with composed_profile_persistence_ports():
+        return profile_listing(root=root)
 
 
 def resolve_login_target(*, root: Path, name: str) -> ProfileBucketPointer | None:

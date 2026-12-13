@@ -54,9 +54,9 @@ test("gear, Show Settings and direct Agent entry open one named destination and 
   let view = await opened(page, () => gear(page).click());
   await expect(search(view)).toBeFocused();
   await expect(page.locator(".settings")).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.inert)).toBe(true);
-  // Reactivation uses the existing owner API while browser owner input is held.
-  await gear(page).evaluate((node) => (node as HTMLButtonElement).click());
+  // Settings is a window beside the main one: the main window keeps working.
+  expect(await page.evaluate(() => document.body.inert)).toBe(false);
+  await gear(page).click();
   await expect.poll(() => page.context().pages().length).toBe(2);
   await expect(
     view.locator('[data-settings-section="appearance"]'),

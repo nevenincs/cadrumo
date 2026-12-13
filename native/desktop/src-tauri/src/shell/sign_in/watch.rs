@@ -469,12 +469,24 @@ fn ended_by<E>(
     matches!(live(previous), Ok(false)).then_some(SignInEnd::ProfileRemoved)
 }
 
-/// The selected profile, its label and its stored sign-in, each asked of the
-/// runtime, which also cues this connection on every later change.
+/// The selected profile, its label, its stored sign-in and the profiles on
+/// this computer, each asked of the runtime, which also cues this connection
+/// on every later change.
 fn observe(
     connection: &cadrumo_application::runtime_client::connection::Connection,
 ) -> std::result::Result<Observed, cadrumo_application::runtime_client::refusal::Refusal> {
     let deadline = cadrumo_application::runtime_client::timeout::TimeoutWait::new().deadline();
+    log::debug!("sign-in watch listing profiles");
+    let listing = connection.profile_listing(deadline)?;
+    let profiles = super::wire::profile_list(
+        listing
+            .profiles
+            .into_iter()
+            .map(|(name, active)| super::wire::Profile { name, active })
+            .collect(),
+        listing.complete,
+    )
+    .ok();
     log::debug!("sign-in watch reading active profile");
     let active = connection.active_profile(true, deadline)?;
     log::debug!("sign-in watch active profile read");
@@ -491,7 +503,7 @@ fn observe(
                 refusal: None,
             },
             profile_id: None,
-            profiles: None,
+            profiles,
         });
     };
     log::debug!("sign-in watch reading login target");
@@ -513,7 +525,7 @@ fn observe(
             refusal: None,
         },
         profile_id: Some(profile_id),
-        profiles: None,
+        profiles,
     })
 }
 

@@ -129,7 +129,7 @@ export function EntryOverview({
   const acted = useRef(false);
   const chipsLabel = useId();
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog free open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         windowName="ledger-entry"
         ref={content}

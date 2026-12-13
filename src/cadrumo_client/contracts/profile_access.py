@@ -51,7 +51,14 @@ from .extension_records import ExtensionRecordReply, ExtensionRecordRequest
 from .installation_requests import InstallationActRequest, InstallationReply, InstallationReplyTransfer
 from .model_runs import ModelRunCompleted, ModelRunCompleteRequest, ModelRunFetched, ModelRunFetchRequest
 from .operation_access import OperationReply, OperationRequest
-from .profile_selection import ActiveProfileReply, ActiveProfileRequest, LoginTargetReply, LoginTargetRequest
+from .profile_selection import (
+    ActiveProfileReply,
+    ActiveProfileRequest,
+    LoginTargetReply,
+    LoginTargetRequest,
+    ProfileListingReply,
+    ProfileListingRequest,
+)
 from .service_access import (
     ApplicationAttach,
     ApplicationAttached,
@@ -181,6 +188,7 @@ class Request(
             | SignInStatusRequest
             | ActiveProfileRequest
             | LoginTargetRequest
+            | ProfileListingRequest
             | SessionRequest
             | ProfileDisclosurePageRequest
             | AttendanceAsk
@@ -383,6 +391,7 @@ class Reply(
             | SignInStatusReply
             | ActiveProfileReply
             | LoginTargetReply
+            | ProfileListingReply
             | ProfileStatus
             | ProfileStatusTransfer
             | ProfileDisclosurePage

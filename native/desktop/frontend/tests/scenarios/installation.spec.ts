@@ -104,7 +104,11 @@ test("Advanced exposes direct data actions and keeps destructive actions in Dang
   await expect(
     page.getByText(label("desktop.settings.danger_warning")),
   ).toBeVisible();
-  expect(await calls(page)).toEqual(["installation.catalogue"]);
+  // The window reads the catalogue as it starts and Settings reads it again;
+  // the host serves both from one read.
+  expect(new Set(await calls(page))).toEqual(
+    new Set(["installation.catalogue"]),
+  );
 });
 
 test("archive verification explains what it checks and reports the format verdict", async ({

@@ -126,11 +126,11 @@ function followTitle(target: Document): () => void {
   return () => watch.disconnect();
 }
 
-/** The immediate owner takes no input while its task window is open. */
+/** The immediate owner of a blocking task window takes no input while it is
+ * open. */
 const heldOwners = new Map<HTMLElement, { count: number; wasInert: boolean }>();
 function holdOwner(owner: HTMLElement): () => void {
   const held = heldOwners.get(owner) ?? { count: 0, wasInert: owner.inert };
-  if (heldOwners.size === 0) followFocus(true);
   heldOwners.set(owner, held);
   held.count += 1;
   owner.inert = true;
@@ -139,17 +139,28 @@ function holdOwner(owner: HTMLElement): () => void {
     if (held.count > 0) return;
     heldOwners.delete(owner);
     owner.inert = held.wasInert;
-    if (heldOwners.size === 0) followFocus(false);
+  };
+}
+
+/** Adds a task window's document, newest last, and takes it away again. */
+function addDocument(added: Document): () => void {
+  if (documents.length === 0) followFocus(true);
+  documents.push(added);
+  return () => {
+    const at = documents.indexOf(added);
+    if (at >= 0) documents.splice(at, 1);
+    if (documents.length === 0) followFocus(false);
   };
 }
 
 /**
  * While a task window is open this document reports, as its focused
- * element, the one focused in the newest task window. The foundation's focus
- * and roving-focus code compares against this document's focus wherever it
- * runs; without this an arrow key in a radio group or menu inside a task
- * window would pass over every item to the last. This document takes no
- * input meanwhile, so its own focus has nothing to say.
+ * element, the one focused in the newest task window that has the focus.
+ * The foundation's focus and roving-focus code compares against this
+ * document's focus wherever it runs; without this an arrow key in a radio
+ * group or menu inside a task window would pass over every item to the last.
+ * While no task window has the focus, as when the person works in this
+ * window beside a free one, its own focus stands.
  */
 function followFocus(follow: boolean) {
   if (!follow) {
@@ -164,9 +175,11 @@ function followFocus(follow: boolean) {
     configurable: true,
     get() {
       const mine = own?.get?.call(document) as Element | null;
-      const top = documents.at(-1);
-      const theirs = top?.activeElement;
-      return theirs && theirs !== top.body ? theirs : mine;
+      for (const open of [...documents].reverse()) {
+        const theirs = open.hasFocus() ? open.activeElement : null;
+        if (theirs && theirs !== open.body) return theirs;
+      }
+      return mine;
     },
   });
 }
@@ -238,20 +251,35 @@ const parked = new Set<{
   timer: number;
 }>();
 
+/** The request for a task window: its name, the task window it opens over
+ * when it is not the main one, and `free` when its owner keeps working. */
+function requestUrl(name: string, owner: HTMLElement, blocking: boolean) {
+  const over = owner === document.body ? undefined : owner.dataset.taskWindow;
+  return [
+    `about:blank#${name}`,
+    ...(over ? [`owner=${over}`] : []),
+    ...(blocking ? [] : ["free"]),
+  ].join(";");
+}
+
 /**
  * Renders `children` into a native window named `name` while mounted, and
  * `inline` instead where the host refuses the window. The person closing the
  * window calls `onClose`; a surface that stays open gets its window back.
+ * A blocking window (the default) holds its owner while it is open; one that
+ * is not leaves the owner working beside it.
  */
 function TaskWindow({
   name,
   width,
+  blocking = true,
   onClose,
   inline,
   children,
 }: {
   name: string;
   width: string;
+  blocking?: boolean;
   onClose: () => void;
   inline: (returnFocus: ReturnFocus) => React.ReactNode;
   children: (
@@ -308,7 +336,7 @@ function TaskWindow({
     let view: Window | null = kept?.view ?? null;
     try {
       view ??= window.open(
-        `about:blank#${name}`,
+        requestUrl(name, owner, blocking),
         // No target name: a window still closing is never reused.
         "_blank",
         `popup,width=${w},height=${h},left=${left},top=${top}`,
@@ -331,8 +359,6 @@ function TaskWindow({
     let retry: number | undefined;
     let retired = false;
     const detach = () => {
-      const at = mounted ? documents.indexOf(mounted.document) : -1;
-      if (at >= 0) documents.splice(at, 1);
       mounted = null;
       while (undo.length) {
         try {
@@ -357,8 +383,8 @@ function TaskWindow({
         undo.push(mirror(next));
         undo.push(followTitle(next));
         undo.push(escapeWithin(target));
-        release ??= holdOwner(owner);
-        documents.push(next);
+        if (blocking) release ??= holdOwner(owner);
+        undo.push(addDocument(next));
         shown = true;
         setPresentation({ view: target, body, hasNativeClose });
         return true;
@@ -417,7 +443,7 @@ function TaskWindow({
       };
       parked.add(entry);
     };
-  }, [name, owner, width, attempt]);
+  }, [name, owner, width, blocking, attempt]);
   React.useEffect(() => {
     if (!opened) return;
     // The popup may disappear before the passive effect or frame runs.

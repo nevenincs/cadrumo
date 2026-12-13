@@ -71,6 +71,8 @@ from cadrumo_client.contracts.profile_selection import (
     ActiveProfileRequest,
     LoginTargetReply,
     LoginTargetRequest,
+    ProfileListingReply,
+    ProfileListingRequest,
 )
 from cadrumo_client.contracts.service_access import (
     ApplicationAttach,
@@ -106,6 +108,7 @@ type _ProfileConnectionRequest = (
     | SignInStatusRequest
     | ActiveProfileRequest
     | LoginTargetRequest
+    | ProfileListingRequest
     | SessionRequest
     | ProfileDisclosurePageRequest
     | AttendanceAsk
@@ -339,6 +342,7 @@ class RuntimeConnectionHandling:
         | SignInStatusReply
         | ActiveProfileReply
         | LoginTargetReply
+        | ProfileListingReply
         | HumanSignedOut
         | AttendancePending
         | AttendanceInventory
@@ -376,6 +380,7 @@ class RuntimeConnectionHandling:
             | SignInStatusRequest
             | ActiveProfileRequest
             | LoginTargetRequest
+            | ProfileListingRequest
             | AttendanceAsk
             | AttendanceDecide,
         ):

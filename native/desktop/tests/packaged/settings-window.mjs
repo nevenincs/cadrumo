@@ -120,7 +120,7 @@ export async function settingsWindowChecks({
           await view.locator('[data-slot="dialog-corner-close"]').count(),
           0,
         );
-        assert(await session.shell(() => document.body.inert));
+        assert(!(await session.shell(() => document.body.inert)));
         assert.equal(await view.title(), words["desktop.settings.title"]);
         const windows = await waitFor(
           async () => {
@@ -136,7 +136,7 @@ export async function settingsWindowChecks({
         child = windows[0].hwnd;
         owner = windows[0].owner;
         const own = await metadata(input, hostPid, owner);
-        assert(own.style & 0x08000000, "native Settings owner is not disabled");
+        assert(!(own.style & 0x08000000), "native Settings owner is disabled");
         const native = await waitFor(
           async () => {
             const state = await metadata(input, hostPid, child);
@@ -201,7 +201,7 @@ export async function settingsWindowChecks({
         return {
           verdict: PASS,
           detail:
-            "one task-settings document and Win32-owned foreground child; owner disabled, search focused, real styles and token-sized client",
+            "one task-settings document and Win32-owned foreground child; owner enabled, search focused, real styles and token-sized client",
           data: { geometry, native },
         };
       },
@@ -296,7 +296,7 @@ export async function settingsWindowChecks({
         );
         assert.equal(windows.length, 1);
         child = windows[0].hwnd;
-        assert((await metadata(input, hostPid, owner)).style & 0x08000000);
+        assert(!((await metadata(input, hostPid, owner)).style & 0x08000000));
         return {
           verdict: PASS,
           detail:

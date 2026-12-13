@@ -41,6 +41,16 @@ pub struct ActiveProfile {
     pub presence: String,
 }
 
+/// The profiles on this computer, by label, as the runtime listed them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProfileListing {
+    /// Each profile's label and whether it is the selected one.
+    pub profiles: Vec<(String, bool)>,
+    /// False when the store could not be read coherently: the rows are then
+    /// no evidence of which profiles exist.
+    pub complete: bool,
+}
+
 /// A session the runtime admitted on this connection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Admitted {
@@ -235,6 +245,41 @@ impl Connection {
             signed_in_profile_id: text(&reply, "signed_in_profile_id").map(str::to_owned),
             presence: text(&reply, "presence").unwrap_or("unknown").to_owned(),
         })
+    }
+
+    /// The profiles on this computer, by label, with the selected one marked.
+    /// Credential-free, and answered by the runtime itself: no process starts.
+    pub fn profile_listing(&self, deadline: Instant) -> Result<ProfileListing, Refusal> {
+        let reply = self.exchange(
+            &json!({"action": "profile_listing", "request_id": request_id()}),
+            deadline,
+        )?;
+        if text(&reply, "kind") != Some("profile_listing") {
+            return Err(self.fail(Refusal::InvalidFrame));
+        }
+        let complete = reply
+            .get("complete")
+            .and_then(Value::as_bool)
+            .ok_or_else(|| self.fail(Refusal::InvalidFrame))?;
+        let rows = reply
+            .get("profiles")
+            .and_then(Value::as_array)
+            .ok_or_else(|| self.fail(Refusal::InvalidFrame))?;
+        let mut profiles = Vec::with_capacity(rows.len());
+        for row in rows {
+            let name = row.get("name").and_then(Value::as_str);
+            let active = row.get("active").and_then(Value::as_bool);
+            match (name, active) {
+                (Some(name), Some(active)) if !name.is_empty() => {
+                    profiles.push((name.to_owned(), active));
+                }
+                _ => return Err(self.fail(Refusal::InvalidFrame)),
+            }
+        }
+        if profiles.iter().filter(|(_, active)| *active).count() > 1 {
+            return Err(self.fail(Refusal::InvalidFrame));
+        }
+        Ok(ProfileListing { profiles, complete })
     }
 
     /// The profile `name` resolves to, by identifier or exact label, with its

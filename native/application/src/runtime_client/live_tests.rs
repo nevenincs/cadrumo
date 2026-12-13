@@ -133,6 +133,17 @@ fn a_window_signs_in_reads_its_session_and_signs_out_natively() {
             .unwrap()
             .is_none()
     );
+    let listing = watcher.profile_listing(soon()).unwrap();
+    assert!(listing.complete);
+    assert_eq!(
+        listing
+            .profiles
+            .iter()
+            .filter(|(name, active)| *active && *name == label)
+            .count(),
+        1,
+        "the listing names the selected profile by its label"
+    );
     let active = watcher.active_profile(true, soon()).unwrap();
     assert_eq!(
         active.selected_profile_id.as_deref(),

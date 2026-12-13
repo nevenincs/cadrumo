@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { failureCode } from "../errors";
 import type { Action } from "./actions";
 import type { Host } from "./host";
@@ -40,6 +40,18 @@ export function useAdvancedActions({
       ? settings.location.section
       : null;
   const visit = showDeveloper ? -1 : settings.isOpen ? settings.visit : null;
+  // The host reads the installation catalogue once per language and keeps
+  // it; asking once here, as the window starts, means opening Settings never
+  // waits for that read.
+  const installationPort = host.installation ?? null;
+  const warmed = useRef<unknown>(null);
+  useEffect(() => {
+    if (!installationPort || warmed.current === installationPort) return;
+    warmed.current = installationPort;
+    installationPort.catalogue(locale).catch(() => {
+      // Settings asks again when shown, and says so if it still fails.
+    });
+  }, [installationPort, locale]);
   const installation = useInstallation(
     host.installation ?? null,
     locale,

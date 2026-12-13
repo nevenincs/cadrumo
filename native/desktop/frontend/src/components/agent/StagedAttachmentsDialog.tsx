@@ -35,6 +35,7 @@ export function StagedAttachmentsDialog({
   );
   return (
     <Dialog
+      free
       open
       onOpenChange={(open) => {
         if (!open) onClose();

@@ -128,6 +128,7 @@ export function ManageProfiles({
   };
   return (
     <Dialog
+      free
       open
       onOpenChange={(open) => {
         if (!open && !busy) onClose();

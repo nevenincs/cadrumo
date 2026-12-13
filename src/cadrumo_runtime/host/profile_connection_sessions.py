@@ -55,6 +55,9 @@ from cadrumo_client.contracts.profile_selection import (
     ActiveProfileRequest,
     LoginTargetReply,
     LoginTargetRequest,
+    ProfileListingEntry,
+    ProfileListingReply,
+    ProfileListingRequest,
 )
 from cadrumo_client.contracts.sign_in import HumanSignedOut, SignInPresence, SignInStatusReply, SignInStatusRequest
 from cadrumo_client.contracts.transport import ConnectionContext
@@ -63,7 +66,7 @@ from ..application.session_authority_contracts import HumanAdmissionControl
 from .profile_connection import ProfileConnection
 from .profile_host import RuntimeProfileHost
 from .profile_session_reading import issued_key_can_admit, login_completed
-from .sign_in_status import observe_active_profile, observe_sign_in, resolve_login_target
+from .sign_in_status import observe_active_profile, observe_profile_listing, observe_sign_in, resolve_login_target
 from .sign_in_sweep import revoke_other_saved_sign_ins
 
 if TYPE_CHECKING:
@@ -523,12 +526,14 @@ class ProfileConnectionSessionMixin:
         self: RuntimeProfileConnections,
         context: ConnectionContext,
         channel: ByteChannel,
-        request: ActiveProfileRequest | LoginTargetRequest,
-    ) -> ActiveProfileReply | LoginTargetReply:
+        request: ActiveProfileRequest | LoginTargetRequest | ProfileListingRequest,
+    ) -> ActiveProfileReply | LoginTargetReply | ProfileListingReply:
         """Answer which profile is selected or named, on a connection that holds no session and gains none."""
         login = self._capture(channel).observe(credential_facilities=Availability.UNAVAILABLE)
         if login.os_owner_id != context.peer.os_owner_id:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="profile_selection_owner_mismatch")
+        if isinstance(request, ProfileListingRequest):
+            return self._profile_listing(context, request)
         if isinstance(request, LoginTargetRequest):
             target = resolve_login_target(root=self.root, name=request.name)
             return LoginTargetReply(
@@ -551,6 +556,28 @@ class ProfileConnectionSessionMixin:
             selected_profile_id=selected,
             signed_in_profile_id=signed_in,
             presence=presence,
+        )
+
+    def _profile_listing(
+        self: RuntimeProfileConnections, context: ConnectionContext, request: ProfileListingRequest
+    ) -> ProfileListingReply:
+        """List the profiles by label, as ``config profile list`` does, without starting any process."""
+        listing = observe_profile_listing(root=self.root)
+        rows = listing.result().profiles if listing.inventory.recognized else ()
+        return ProfileListingReply(
+            request_id=request.request_id,
+            runtime_boot_id=self.boot,
+            connection_id=context.connection_id,
+            profiles=tuple(
+                ProfileListingEntry(
+                    name=row.name,
+                    active=row.active,
+                    publication_unconfirmed=row.publication_unconfirmed,
+                    creation_unresolved=row.creation_unresolved,
+                )
+                for row in rows
+            ),
+            complete=listing.inventory.recognized,
         )
 
     def _sign_in_query(
@@ -641,6 +668,7 @@ class ProfileConnectionSessionMixin:
         | SignInStatusRequest
         | ActiveProfileRequest
         | LoginTargetRequest
+        | ProfileListingRequest
         | AttendanceAsk
         | AttendanceDecide,
     ) -> (
@@ -651,6 +679,7 @@ class ProfileConnectionSessionMixin:
         | SignInStatusReply
         | ActiveProfileReply
         | LoginTargetReply
+        | ProfileListingReply
         | HumanSignedOut
         | AttendancePending
         | AttendanceInventory
@@ -664,7 +693,7 @@ class ProfileConnectionSessionMixin:
             self._require_session_request(context, channel, request)
             if isinstance(request, SignInStatusRequest):
                 return self._sign_in_query(context, channel, request)
-            if isinstance(request, ActiveProfileRequest | LoginTargetRequest):
+            if isinstance(request, ActiveProfileRequest | LoginTargetRequest | ProfileListingRequest):
                 return self._profile_selection(context, channel, request)
             result = self._dispatch_profile_request(context, channel, request)
             if not isinstance(result, AccessDenied):

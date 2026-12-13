@@ -43,6 +43,8 @@ from cadrumo_client.contracts.profile_selection import (
     ActiveProfileRequest,
     LoginTargetReply,
     LoginTargetRequest,
+    ProfileListingReply,
+    ProfileListingRequest,
 )
 from cadrumo_client.contracts.service_access import (
     ApplicationAttach,
@@ -114,6 +116,7 @@ class ProfileHandler(Protocol):
         | SignInStatusRequest
         | ActiveProfileRequest
         | LoginTargetRequest
+        | ProfileListingRequest
         | AttendanceAsk
         | AttendanceDecide,
     ) -> (
@@ -124,6 +127,7 @@ class ProfileHandler(Protocol):
         | SignInStatusReply
         | ActiveProfileReply
         | LoginTargetReply
+        | ProfileListingReply
         | HumanSignedOut
         | AttendancePending
         | AttendanceInventory

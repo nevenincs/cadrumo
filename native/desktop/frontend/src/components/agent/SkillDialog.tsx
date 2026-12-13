@@ -236,7 +236,7 @@ export function SkillDialog({
   const description =
     read.kind === "review" ? read.skill.description : undefined;
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog free open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         windowName="agent-skill"
         closeLabel={t("desktop.agent.skill_close")}

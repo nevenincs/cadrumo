@@ -14,8 +14,32 @@ import {
   widthToken,
 } from "@/components/ui/task-window";
 
-function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+/** Whether the dialog opens as a free window: one beside the window it was
+ * opened from, which keeps working, rather than a modal over it. */
+const FreeWindow = React.createContext(false);
+
+/**
+ * `free` is for a window the person goes to or reads, such as Settings or
+ * About, and not for one that asks something the window under it waits on.
+ * Where the host offers task windows it opens beside its owner, which keeps
+ * working; it never holds the window and nothing outside dismisses it. Where
+ * it does not, it is the usual modal.
+ */
+function Dialog({
+  free = false,
+  modal,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root> & { free?: boolean }) {
+  const windowed = free && taskWindowsOffered();
+  return (
+    <FreeWindow.Provider value={windowed}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        modal={windowed ? false : modal}
+        {...props}
+      />
+    </FreeWindow.Provider>
+  );
 }
 
 function DialogTrigger(
@@ -81,6 +105,8 @@ const WINDOW_FILL =
  * window owned by this one, named `windowName` (the host remembers where each
  * name was placed) and as wide as its width class. `presentation="layer"` keeps a
  * transient surface, a confirmation or a palette, inside the window.
+ * A `free` dialog (see `Dialog`) opens a window that leaves the one under
+ * it working; its surface neither holds the window nor is modal.
  */
 function DialogContent({
   className,
@@ -104,6 +130,9 @@ function DialogContent({
   /** The task window's name, lowercase words joined by hyphens. */
   windowName?: string;
 }) {
+  const free = React.useContext(FreeWindow);
+  const blocking = !free;
+  const holds = modalLayer && blocking;
   const { ref: layer } = useEscapeLayer();
   const closer = React.useRef<HTMLButtonElement | null>(null);
   const [surface, setSurface] = React.useState<HTMLDivElement | null>(null);
@@ -162,7 +191,7 @@ function DialogContent({
     <DialogPrimitive.Content
       ref={holdSurface}
       data-slot="dialog-content"
-      data-modal-layer={modalLayer ? "" : undefined}
+      data-modal-layer={holds ? "" : undefined}
       // Tall content scrolls inside: what takes focus is brought into view.
       onFocusCapture={(event) => {
         onFocusCapture?.(event);
@@ -183,6 +212,12 @@ function DialogContent({
         windowed && "overflow-y-auto",
       )}
       {...props}
+      // Work in the window beside a free one does not dismiss it: its own
+      // close does, or Escape.
+      onInteractOutside={(event) => {
+        props.onInteractOutside?.(event);
+        if (free) event.preventDefault();
+      }}
       {...((windowed ||
         (container && container.ownerDocument !== document)) && {
         onOpenAutoFocus: focusOnOpen(props.onOpenAutoFocus),
@@ -196,7 +231,7 @@ function DialogContent({
     >
       {children}
       <DialogPrimitive.Close ref={layer} hidden tabIndex={-1} />
-      {closeLabel && !(modalLayer && hasNativeClose) && (
+      {closeLabel && !((modalLayer || !blocking) && hasNativeClose) && (
         <DialogPrimitive.Close asChild>
           <IconButton
             label={closeLabel}
@@ -225,6 +260,7 @@ function DialogContent({
       <TaskWindow
         name={windowName ?? width}
         width={width}
+        blocking={blocking}
         onClose={() => closer.current?.click()}
         inline={(returnFocus) => (
           <>

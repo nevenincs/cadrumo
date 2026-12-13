@@ -1,6 +1,6 @@
 """Which profile a frontend means: the runtime's answers to questions asked before any profile session.
 
-Both requests are answered on a verified connection that holds no session.
+These requests are answered on a verified connection that holds no session.
 They open no worker, read no keychain and grant nothing: a frontend still signs
 in by presenting a proof, attending a held sign-in or configuring a key. The
 runtime reads the selection and the profiles it serves, so no frontend reads
@@ -72,6 +72,52 @@ class LoginTargetRequest(BaseModel):
     action: Literal["login_target"] = "login_target"
     request_id: UUID
     name: ProfileTargetText
+
+
+class ProfileListingRequest(BaseModel):
+    """Ask which profiles this computer holds, by label, and which one is selected."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    action: Literal["profile_listing"] = "profile_listing"
+    request_id: UUID
+
+
+class ProfileListingEntry(BaseModel):
+    """One profile as the runtime listed it: its label and whether it is the selected one.
+
+    ``publication_unconfirmed`` says the disk has not yet confirmed the
+    profile's save is durable; ``creation_unresolved`` says the creation that
+    saved it never finished, which signing in finishes.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    name: ProfileLabel
+    active: bool
+    publication_unconfirmed: bool = False
+    creation_unresolved: bool = False
+
+
+class ProfileListingReply(BaseModel):
+    """The profiles on this computer, as ``config profile list`` lists them, observed once.
+
+    ``complete`` is false when the store could not be read coherently: the
+    entries are then no evidence of which profiles exist, and an empty list
+    never reads as a store without profiles.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    kind: Literal["profile_listing"] = "profile_listing"
+    request_id: UUID
+    runtime_boot_id: UUID
+    connection_id: UUID
+    profiles: tuple[ProfileListingEntry, ...]
+    complete: bool
+
+    @model_validator(mode="after")
+    def _one_selected(self) -> ProfileListingReply:
+        if sum(entry.active for entry in self.profiles) > 1:
+            raise ValueError("at most one listed profile is the selected one")
+        return self
 
 
 class LoginTargetReply(BaseModel):

@@ -181,14 +181,16 @@ export class Session {
   }
 
   async waitTaskWindow(name, timeout = 15000) {
+    // The request may add what it asks for after `;`: its owner, `free`.
     const url = `about:blank#${name}`;
+    const named = (address) => address === url || address.startsWith(`${url};`);
     const cdp = await this.browser.newBrowserCDPSession();
     try {
       await waitFor(
         async () => {
           const { targetInfos } = await cdp.send("Target.getTargets");
           const matches = targetInfos.filter(
-            (target) => target.type === "page" && target.url === url,
+            (target) => target.type === "page" && named(target.url),
           );
           if (matches.length > 1)
             throw new Error(`More than one ${name} task window`);
@@ -215,7 +217,7 @@ export class Session {
           const candidate = observer
             .contexts()
             .flatMap((context) => context.pages())
-            .find((page) => page.url() === url && !page.isClosed());
+            .find((page) => named(page.url()) && !page.isClosed());
           return (await candidate?.evaluate(
             (name) => document.body?.dataset.taskWindow === name,
             name,

@@ -67,6 +67,8 @@ from cadrumo_client.contracts.profile_selection import (
     ActiveProfileRequest,
     LoginTargetReply,
     LoginTargetRequest,
+    ProfileListingReply,
+    ProfileListingRequest,
 )
 from cadrumo_client.contracts.sign_in import HumanSignedOut, SignInStatus, SignInStatusReply, SignInStatusRequest
 from cadrumo_client.contracts.transport import ConnectionContext
@@ -114,6 +116,7 @@ class RecordingProfileConnections(RuntimeProfileConnections):
         | SignInStatusRequest
         | ActiveProfileRequest
         | LoginTargetRequest
+        | ProfileListingRequest
         | AttendanceAsk
         | AttendanceDecide,
     ) -> (
@@ -124,6 +127,7 @@ class RecordingProfileConnections(RuntimeProfileConnections):
         | SignInStatusReply
         | ActiveProfileReply
         | LoginTargetReply
+        | ProfileListingReply
         | HumanSignedOut
         | AttendancePending
         | AttendanceInventory
