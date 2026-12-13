@@ -254,7 +254,8 @@ def test_m369_oss_resolver_folds_real_candidates_at_mesh_boundary() -> None:
             ),
         )
         # Cross-check the registry aggregation wrapper agrees with the resolver.
-        aggregated = aggregate_oss_ioss_bindings(revision, candidates)
+        with bundled_indexed_authority().operation() as operation:
+            aggregated = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
     assert resolution.binding_values[_M369_DE_SERVICES_BINDING] == Decimal("19.00")
     assert resolution.binding_values[_M369_FR_SERVICES_BINDING] == Decimal("40.00")
     assert resolution.binding_values[_M369_DE_GOODS_BINDING] == Decimal("57.00")

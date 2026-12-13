@@ -12,6 +12,7 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
 from ....core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.models import Invoice
 from ....domain.iva.classification import TransactionKind
 from ....domain.iva.oss import OssIossRegime
@@ -635,7 +636,8 @@ def test_oss_source_mesh_resolver_matches_candidate_binding_aggregation() -> Non
         ),
     )
 
-    aggregated = aggregate_oss_ioss_bindings(revision, candidates)
+    with bundled_indexed_authority().operation() as operation:
+        aggregated = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
     resolution = OssIossLedgerSourceResolver(
         ports=empty_catalogue_read_ports(),
         candidates=candidates,
