@@ -153,8 +153,8 @@ def test_related_party_rows_beyond_the_declared_capacity_are_the_operators_decis
         for index in range(64)
     )
 
-    with pytest.raises(RegistryValidationError) as refusal:
-        m232_related_party_row_casilla_values(rows)
+    with bundled_indexed_authority().operation() as operation, pytest.raises(RegistryValidationError) as refusal:
+        m232_related_party_row_casilla_values(rows, operation=operation)
 
     verdict = _verdict(refusal.value)
     assert verdict.failed_condition_id == RegistryFailureCondition.ROWS_WITHIN_DECLARED_CAPACITY.value

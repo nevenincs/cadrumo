@@ -15,7 +15,7 @@ from typing import Final
 
 from ...core.casilla_id import CasillaId
 from ...core.time.clock import today_madrid
-from ..calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.facts.resolution import (
     MappingFactQuery,
@@ -70,7 +70,7 @@ def _row_capacity(entries: Mapping[str, str], slot_ids: tuple[str, ...]) -> int:
 def m232_related_party_row_casilla_values(
     rows: tuple[Modelo232VinculadaRow, ...],
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> dict[CasillaId, str | Decimal]:
     """Materialise related-party rows using selected registry declarations.
 
@@ -80,8 +80,7 @@ def m232_related_party_row_casilla_values(
 
     Args:
         rows: Related-party rows in declaration order; row ``n`` fills slot ``n``.
-        operation: Existing generation-pinned authority operation. When omitted,
-            one indexed operation is opened at this composition boundary.
+        operation: Existing generation-pinned authority operation.
 
     Returns:
         Mapping of casilla id to its scalar value, ordered by row then field --
@@ -91,9 +90,6 @@ def m232_related_party_row_casilla_values(
         RegistryValidationError: If ``rows`` exceed the declared capacity, or the
             mapping declares a field or casilla the selected revision lacks.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return m232_related_party_row_casilla_values(rows, operation=indexed_operation)
     resolved = _resolve_m232_registry_declarations(effective_date=today_madrid(), operation=operation)
     entries = {str(entry.key): str(entry.value) for entry in resolved.payload.entries}
     slot_ids = unique_mapping_tokens(entries, "row.slot_ids", subject=_SUBJECT)
