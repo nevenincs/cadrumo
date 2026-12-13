@@ -53,7 +53,7 @@ def prepare_calendar_public_facts(operation: PinnedAuthorityOperation, *, today:
     """
     calendar_range = OverviewCalendarRange(from_date=today, to_date=today + _PREPARED_HORIZON)
     modelo_ids = operation.modelo_ids()
-    support = operation.modelo_directory(modelo_ids[0]).supported_filing_years if modelo_ids else None
+    support = operation.supported_filing_years() if modelo_ids else None
     if modelo_ids:
         published_applicability_fragment(operation, modelo_ids[0])
     build_profile_grounding_index(operation)
