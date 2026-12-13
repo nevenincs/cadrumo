@@ -562,6 +562,26 @@ class PinnedAuthorityOperation:
             raise RegistryValidationError("modelo revision component decoded to an unexpected type")
         return value
 
+    def revisions(self, modelo_id: str | Modelo) -> tuple[ModeloRevision, ...]:
+        """Load every revision of one modelo, in its directory's order.
+
+        Questions asked across a modelo's editions read what they need from
+        these revisions instead of listing and loading revisions themselves.
+        """
+        directory = self.modelo_directory(modelo_id)
+        return tuple(self.revision(directory.modelo_id, str(metadata.id)) for metadata in directory.revisions)
+
+    def require_modelo(self, modelo_id: str | Modelo) -> str:
+        """Return the normalized id of a modelo this generation registers, refusing any other.
+
+        Raises:
+            RegistrySnapshotError: The generation registers no such modelo.
+        """
+        normalized = Modelo(modelo_id).value
+        if normalized not in self.modelo_ids():
+            raise RegistrySnapshotError.for_modelo_not_registered(modelo_id=normalized)
+        return normalized
+
     def revision_with_export_layouts(self, modelo_id: str | Modelo, revision_id: str) -> ModeloRevision:
         """Compose one revision with only its separately addressed export layouts."""
         normalized = Modelo(modelo_id).value
