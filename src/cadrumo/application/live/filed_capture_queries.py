@@ -307,7 +307,7 @@ async def list_filed_data(
     modelo: str,
     year_from: int,
     year_to: int,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> FiledDataListingReport:
@@ -317,23 +317,13 @@ async def list_filed_data(
             translated_message="live.errors.year_range_invalid",
         )
 
-    if authority_operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            require_filed_years_supported(year_from=year_from, year_to=year_to, operation=indexed_operation)
-    else:
-        require_filed_years_supported(year_from=year_from, year_to=year_to, operation=authority_operation)
+    require_filed_years_supported(year_from=year_from, year_to=year_to, operation=authority_operation)
     rows: list[FiledDataListingRow] = []
-    register_scope = (
-        filed_data_port.open_register(
-            operation="live-expedientes-read",
-            authority_operation=authority_operation,
-            effect_guard=effect_guard,
-            on_session_write=on_session_write,
-        )
-        if authority_operation is not None
-        else filed_data_port.open_register(
-            operation="live-expedientes-read", effect_guard=effect_guard, on_session_write=on_session_write
-        )
+    register_scope = filed_data_port.open_register(
+        operation="live-expedientes-read",
+        authority_operation=authority_operation,
+        effect_guard=effect_guard,
+        on_session_write=on_session_write,
     )
     async with register_scope as register:
         for year in range(year_to, year_from - 1, -1):
