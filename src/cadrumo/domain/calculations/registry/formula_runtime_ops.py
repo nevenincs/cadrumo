@@ -569,7 +569,7 @@ def read_parameter(
     parameter_id: str,
     *,
     date_context: Mapping[str, date],
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Decimal:
     """Read a registry parameter through :class:`ValidatedRegistryAuthority`.
 
@@ -581,18 +581,6 @@ def read_parameter(
     When no operation is supplied, the helper leases one indexed authority
     generation for the point lookup; it never traverses a whole authority graph.
     """
-    if operation is None:
-        from .authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return read_parameter(
-                modelo_id,
-                revision_id,
-                parameter_id,
-                date_context=date_context,
-                operation=indexed_operation,
-            )
-
     try:
         revision = operation.revision(modelo_id, revision_id)
     except RegistrySnapshotError as exc:

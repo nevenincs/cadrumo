@@ -14,6 +14,7 @@ from decimal import Decimal
 
 import pytest
 
+from ..authority import bundled_indexed_authority
 from ..errors import RegistryValidationError
 from ..formula_runtime_ops import read_parameter
 from .authored_editions import (
@@ -46,12 +47,14 @@ def test_read_parameter_returns_a_decimal_for_a_registered_modelo_100_parameter(
     so the registry resolves it as Decimal("0.05"). A mis-declared or mis-parsed rate
     must break this test.
     """
-    value = read_parameter(
-        "100",
-        str(revision_covering("100", exercise).id),
-        _EDS_RATE,
-        date_context={"filing_period": date(exercise, 12, 31)},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        value = read_parameter(
+            "100",
+            str(revision_covering("100", exercise).id),
+            _EDS_RATE,
+            date_context={"filing_period": date(exercise, 12, 31)},
+            operation=operation,
+        )
     assert isinstance(value, Decimal)
     # The registry stores the raw percent figure (5); the `percent` formula op divides by 100.
     # TOML: value = "5", unit = "percent", legal: rd-439-2007:art-30 / orden-hac-277-2026:art-3.
@@ -68,12 +71,14 @@ def test_read_parameter_returns_the_da56_temporary_rate() -> None:
     tax period. This guard prevents the current 5% rate from being flattened
     across all historical revisions.
     """
-    value = read_parameter(
-        "100",
-        str(_DA56_TEMPORARY_RATE_EXERCISE),
-        "renta-estimacion-directa-simplificada-gastos-dificil-justificacion-rate",
-        date_context={"filing_period": date(_DA56_TEMPORARY_RATE_EXERCISE, 12, 31)},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        value = read_parameter(
+            "100",
+            str(_DA56_TEMPORARY_RATE_EXERCISE),
+            "renta-estimacion-directa-simplificada-gastos-dificil-justificacion-rate",
+            date_context={"filing_period": date(_DA56_TEMPORARY_RATE_EXERCISE, 12, 31)},
+            operation=operation,
+        )
     assert isinstance(value, Decimal)
     assert value == Decimal("7"), (
         f"Expected the {_DA56_TEMPORARY_RATE_EXERCISE} DA 56 gastos-difícil-justificación rate stored as "
@@ -83,40 +88,54 @@ def test_read_parameter_returns_the_da56_temporary_rate() -> None:
 
 def test_read_parameter_reads_the_bundled_authority() -> None:
     """A public parameter read resolves an actual bundled, law-selected value."""
-    value = read_parameter(
-        "100",
-        _NEWEST_REVISION,
-        _EDS_RATE,
-        date_context={"filing_period": date(_NEWEST_EXERCISE, 12, 31)},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        value = read_parameter(
+            "100",
+            _NEWEST_REVISION,
+            _EDS_RATE,
+            date_context={"filing_period": date(_NEWEST_EXERCISE, 12, 31)},
+            operation=operation,
+        )
     assert isinstance(value, Decimal)
 
 
 def test_read_parameter_raises_for_unknown_modelo() -> None:
-    with pytest.raises(RegistryValidationError, match="modelo '999' is not registered"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(RegistryValidationError, match="modelo '999' is not registered"),
+    ):
         read_parameter(
             "999",
             _NEWEST_REVISION,
             "any-parameter-id",
             date_context={"filing_period": date(_NEWEST_EXERCISE, 12, 31)},
+            operation=operation,
         )
 
 
 def test_read_parameter_raises_for_unknown_revision() -> None:
-    with pytest.raises(RegistryValidationError, match="no revision 'no-such-revision'"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(RegistryValidationError, match="no revision 'no-such-revision'"),
+    ):
         read_parameter(
             "100",
             "no-such-revision",
             "any-parameter-id",
             date_context={"filing_period": date(filing_year_envelope().floor - 1, 12, 31)},
+            operation=operation,
         )
 
 
 def test_read_parameter_raises_for_unknown_parameter_id() -> None:
-    with pytest.raises(RegistryValidationError, match="parameter 'does-not-exist'"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(RegistryValidationError, match="parameter 'does-not-exist'"),
+    ):
         read_parameter(
             "100",
             _NEWEST_REVISION,
             "does-not-exist",
             date_context={"filing_period": date(_NEWEST_EXERCISE, 12, 31)},
+            operation=operation,
         )
