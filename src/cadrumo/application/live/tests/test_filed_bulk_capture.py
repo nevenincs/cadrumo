@@ -494,17 +494,19 @@ def test_bulk_report_counts_successes_and_failures_explicitly() -> None:
 
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_bulk_capture_reports_registry_unsupported_modelos_as_local_boundaries(tmp_path: Path, dry_run: bool) -> None:
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            year_from=2024,
-            year_to=2024,
-            output_root=tmp_path,
-            ports=(bundle := in_memory_filed_observation_test_bundle()).ports,
-            filed_data_port=bundle.filed_data_port,
-            modelos=("151", "721"),
-            dry_run=dry_run,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                year_from=2024,
+                year_to=2024,
+                output_root=tmp_path,
+                ports=(bundle := in_memory_filed_observation_test_bundle()).ports,
+                filed_data_port=bundle.filed_data_port,
+                modelos=("151", "721"),
+                dry_run=dry_run,
+                operation=operation,
+            ),
+        )
 
     assert report.modelos == ("151", "721")
     assert report.captured_count == 0
@@ -527,32 +529,36 @@ def test_bulk_capture_report_exposes_its_evidence_notices_channel(tmp_path: Path
     nothing, so an empty channel is the correct answer here and a populated expectation
     would be manufactured from a capture that never happened.
     """
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            year_from=2024,
-            year_to=2024,
-            output_root=tmp_path,
-            ports=(bundle := in_memory_filed_observation_test_bundle()).ports,
-            filed_data_port=bundle.filed_data_port,
-            modelos=("151",),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                year_from=2024,
+                year_to=2024,
+                output_root=tmp_path,
+                ports=(bundle := in_memory_filed_observation_test_bundle()).ports,
+                filed_data_port=bundle.filed_data_port,
+                modelos=("151",),
+                operation=operation,
+            ),
+        )
 
     assert report.evidence_notices == ()
 
 
 def test_bulk_capture_accepts_limit_for_locally_bounded_unsupported_modelos(tmp_path: Path) -> None:
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            year_from=2024,
-            year_to=2024,
-            output_root=tmp_path,
-            ports=(bundle := in_memory_filed_observation_test_bundle()).ports,
-            filed_data_port=bundle.filed_data_port,
-            modelos=("151",),
-            limit=10,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                year_from=2024,
+                year_to=2024,
+                output_root=tmp_path,
+                ports=(bundle := in_memory_filed_observation_test_bundle()).ports,
+                filed_data_port=bundle.filed_data_port,
+                modelos=("151",),
+                limit=10,
+                operation=operation,
+            ),
+        )
 
     assert report.modelos == ("151",)
     assert report.captured_count == 0
@@ -783,19 +789,21 @@ def test_bulk_pair_accounting_distinguishes_preview_rows_and_unattempted_cap(
     register = _AccountingRegister({("100", 2025): (_annual_declaration(2025, "1"), _annual_declaration(2025, "2"))})
     repository = _AccountingRunRepository()
     bundle = in_memory_filed_observation_test_bundle()
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            filed_data_port=cast(FiledDataCapturePort, register),
-            ports=bundle.ports,
-            year_from=2024,
-            year_to=2025,
-            modelos=("100",),
-            output_root=tmp_path,
-            limit=1,
-            dry_run=dry_run,
-            sync_run_repository=repository,
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=bundle.ports,
+                year_from=2024,
+                year_to=2025,
+                modelos=("100",),
+                output_root=tmp_path,
+                limit=1,
+                dry_run=dry_run,
+                sync_run_repository=repository,
+                operation=operation,
+            )
         )
-    )
     report.require_consistent()
     assert register.walks == [("100", 2025)]
     assert register.captures == ["12345678901234567891"]
@@ -843,17 +851,19 @@ def test_bulk_pair_accounting_preserves_same_period_and_failed_capture_counts(
     )
     repository = _AccountingRunRepository()
     bundle = in_memory_filed_observation_test_bundle()
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            filed_data_port=cast(FiledDataCapturePort, register),
-            ports=bundle.ports,
-            year_from=2025,
-            year_to=2025,
-            modelos=("100",),
-            output_root=tmp_path,
-            sync_run_repository=repository,
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=bundle.ports,
+                year_from=2025,
+                year_to=2025,
+                modelos=("100",),
+                output_root=tmp_path,
+                sync_run_repository=repository,
+                operation=operation,
+            )
         )
-    )
     report.require_consistent()
     (pair,) = report.pair_outcomes
     assert pair.walk_attempted and pair.walk_completed
@@ -890,17 +900,19 @@ def test_bulk_pair_accounting_keeps_planning_refusals_and_failed_walks_distinct(
 
     monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
     register = _AccountingRegister({}, fail_walk=True)
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            filed_data_port=cast(FiledDataCapturePort, register),
-            ports=in_memory_filed_observation_test_bundle().ports,
-            year_from=2025,
-            year_to=2025,
-            modelos=("151", "100"),
-            output_root=tmp_path,
-            dry_run=True,
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                year_from=2025,
+                year_to=2025,
+                modelos=("151", "100"),
+                output_root=tmp_path,
+                dry_run=True,
+                operation=operation,
+            )
         )
-    )
     report.require_consistent()
     local, remote = report.pair_outcomes
     assert (local.modelo, remote.modelo) == ("151", "100")
@@ -916,7 +928,7 @@ def test_bulk_pair_accounting_keeps_planning_refusals_and_failed_walks_distinct(
 def test_bulk_capture_refuses_duplicate_coordinates_before_register_contact(tmp_path: Path) -> None:
     """Repeated caller coordinates must be refused rather than overwritten in the accounting join."""
     register = _AccountingRegister({})
-    with pytest.raises(ValueError, match="unique modelo/year"):
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ValueError, match="unique modelo/year"):
         asyncio.run(
             capture_filed_data_bulk(
                 filed_data_port=cast(FiledDataCapturePort, register),
@@ -926,6 +938,7 @@ def test_bulk_capture_refuses_duplicate_coordinates_before_register_contact(tmp_
                 modelos=("100", "100"),
                 output_root=tmp_path,
                 dry_run=True,
+                operation=operation,
             )
         )
     assert register.opened == 0
@@ -950,16 +963,18 @@ def test_exact_pair_capture_reads_only_the_nominated_pairs_in_walk_order(
     year = grid[0][1]
     register = _AccountingRegister({("100", year - 1): (_annual_declaration(year - 1, "1"),)})
     repository = _AccountingRunRepository()
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            filed_data_port=cast(FiledDataCapturePort, register),
-            ports=in_memory_filed_observation_test_bundle().ports,
-            pairs=grid,
-            output_root=tmp_path,
-            dry_run=dry_run,
-            sync_run_repository=repository,
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                pairs=grid,
+                output_root=tmp_path,
+                dry_run=dry_run,
+                sync_run_repository=repository,
+                operation=operation,
+            )
         )
-    )
     report.require_consistent()
     assert register.walks == list(grid)
     assert register.opened == 1
@@ -988,15 +1003,17 @@ def test_exact_pair_capture_reports_a_refusal_on_each_nominated_pair(
     monkeypatch.setattr(capture_module, "require_active_bucket_id", lambda: "11111111-1111-4111-8111-111111111111")
     grid = _ragged_grid()
     register = _AccountingRegister({}, fail_walk=True)
-    report = asyncio.run(
-        capture_filed_data_bulk(
-            filed_data_port=cast(FiledDataCapturePort, register),
-            ports=in_memory_filed_observation_test_bundle().ports,
-            pairs=grid,
-            output_root=tmp_path,
-            dry_run=True,
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_filed_data_bulk(
+                filed_data_port=cast(FiledDataCapturePort, register),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                pairs=grid,
+                output_root=tmp_path,
+                dry_run=True,
+                operation=operation,
+            )
         )
-    )
     report.require_consistent()
     assert register.walks == list(grid)
     assert [(failure.modelo, failure.year) for failure in report.failures] == list(grid)
@@ -1028,7 +1045,10 @@ def test_exact_pair_capture_refuses_duplicate_or_empty_pairs(tmp_path: Path) -> 
     register = _AccountingRegister({})
     grid = _ragged_grid()
     for pairs in ((grid[0], grid[0]), ()):
-        with pytest.raises(ValueError, match=r"unique modelo/year|at least one"):
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(ValueError, match=r"unique modelo/year|at least one"),
+        ):
             asyncio.run(
                 capture_filed_data_bulk(
                     filed_data_port=cast(FiledDataCapturePort, register),
@@ -1036,6 +1056,7 @@ def test_exact_pair_capture_refuses_duplicate_or_empty_pairs(tmp_path: Path) -> 
                     pairs=pairs,
                     output_root=tmp_path,
                     dry_run=True,
+                    operation=operation,
                 )
             )
     assert register.opened == 0
@@ -1066,21 +1087,23 @@ def test_pull_filed_history_walks_only_what_discovery_nominated(
     async def discover(**_kwargs: object) -> FiledHistoryDiscoveryReport:
         return discovery
 
-    run = asyncio.run(
-        pull_filed_history(
-            certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, _UNREACHED_PORT),
-            browser_session_factory=cast(BrowserSessionFactoryPort, _UNREACHED_PORT),
-            operator_scope_ports=cast(OperatorScopePorts, _UNREACHED_PORT),
-            filed_data_port=cast(FiledDataCapturePort, register),
-            iva_remote_state_port=cast(IvaRemoteStatePort, _UNREACHED_PORT),
-            notifications_ports=cast(NotificationsPorts, _UNREACHED_PORT),
-            ports=in_memory_filed_observation_test_bundle().ports,
-            output_root=tmp_path,
-            iva_wallet_target=_unreached_wallet_target,
-            dry_run=True,
-            discover=discover,
+    with bundled_indexed_authority().operation() as operation:
+        run = asyncio.run(
+            pull_filed_history(
+                certificate_secret_backend_factory=cast(CertificateSecretBackendFactory, _UNREACHED_PORT),
+                browser_session_factory=cast(BrowserSessionFactoryPort, _UNREACHED_PORT),
+                operator_scope_ports=cast(OperatorScopePorts, _UNREACHED_PORT),
+                filed_data_port=cast(FiledDataCapturePort, register),
+                iva_remote_state_port=cast(IvaRemoteStatePort, _UNREACHED_PORT),
+                notifications_ports=cast(NotificationsPorts, _UNREACHED_PORT),
+                ports=in_memory_filed_observation_test_bundle().ports,
+                output_root=tmp_path,
+                iva_wallet_target=_unreached_wallet_target,
+                dry_run=True,
+                discover=discover,
+                operation=operation,
+            )
         )
-    )
     assert register.walks == list(grid)
     assert [(pair.modelo, pair.ejercicio) for pair in run.pairs] == list(grid)
     assert all(pair.walk_completed and not pair.refused for pair in run.pairs)

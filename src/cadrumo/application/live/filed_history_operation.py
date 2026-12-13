@@ -225,25 +225,31 @@ class FiledHistoryComposition(Protocol):
         ...
 
 
-type FiledHistoryPull = Callable[
-    [
-        FiledHistoryOperationRequest,
-        TaxpayerProfile | None,
-        SyncRunRecordRepositoryProtocol,
-        OperationEventEmitter,
-        FiledObservationPersistencePorts,
-        FiledDataCapturePort,
-        IvaRemoteStatePort,
-        NotificationsPorts,
-        CertificateSecretBackendFactory,
-        BrowserSessionFactoryPort,
-        OperatorScopePorts,
-        FiledEffectGuard,
-        SessionWriteReporter,
-        FiledHistoryWalletTarget,
-    ],
-    Awaitable[FiledHistoryOnboardingRun],
-]
+class FiledHistoryPull(Protocol):
+    """Pull one profile's filed history under the operation's held authority pin."""
+
+    def __call__(
+        self,
+        payload: FiledHistoryOperationRequest,
+        profile: TaxpayerProfile | None,
+        repository: SyncRunRecordRepositoryProtocol,
+        events: OperationEventEmitter,
+        ports: FiledObservationPersistencePorts,
+        filed_data_port: FiledDataCapturePort,
+        iva_remote_state_port: IvaRemoteStatePort,
+        notifications_ports: NotificationsPorts,
+        certificate_secret_backend_factory: CertificateSecretBackendFactory,
+        browser_session_factory: BrowserSessionFactoryPort,
+        operator_scope_ports: OperatorScopePorts,
+        effect_guard: FiledEffectGuard,
+        on_session_write: SessionWriteReporter,
+        iva_wallet_target: FiledHistoryWalletTarget,
+        /,
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> Awaitable[FiledHistoryOnboardingRun]:
+        """Run every filed-history stage."""
+        ...
 
 
 type FiledHistoryProfileResolver = Callable[[PinnedAuthorityOperation], TaxpayerProfile | None]
@@ -298,6 +304,8 @@ async def _pull_recorded_filed_history(
     effect_guard: FiledEffectGuard,
     on_session_write: SessionWriteReporter,
     iva_wallet_target: FiledHistoryWalletTarget,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> FiledHistoryOnboardingRun:
     """Delegate every domain stage and write to the existing composition."""
     return await pull_filed_history(
@@ -318,6 +326,7 @@ async def _pull_recorded_filed_history(
         events=events,
         effect_guard=effect_guard,
         on_session_write=on_session_write,
+        operation=operation,
     )
 
 
@@ -550,6 +559,7 @@ class FiledHistoryOperationExecutor:
                 context.cancellation.irreversible_section,
                 session_receipt,
                 wallet_target,
+                operation=authority_operation,
             )
         await context.events.phase(FILED_HISTORY_PHASE_RESULT)
         await context.events.phase(FILED_HISTORY_PHASE_CLEANUP)

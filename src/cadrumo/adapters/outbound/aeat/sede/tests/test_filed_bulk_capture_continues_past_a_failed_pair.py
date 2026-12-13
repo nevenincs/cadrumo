@@ -56,6 +56,7 @@ import pytest
 from ......application.live.filed_data_capture import capture_filed_data_bulk
 from ......application.live.remote_state_models import BulkFiledDataCaptureReport
 from ......application.live.tests.filed_observation_test_support import in_memory_filed_observation_test_bundle
+from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.tests.authored_editions import supported_authored_exercises
 from .....persistence.profile.sync_runs import SyncRunRecordRepository
 from .....persistence.storage.tests.secure_sql import isolated_runtime_profile
@@ -90,15 +91,17 @@ def _capture(output_root: Path) -> BulkFiledDataCaptureReport:
     async def _run() -> BulkFiledDataCaptureReport:
         async with open_routed_declarations_register(documents, ver_click_timeout_ms=1500) as (register, routed):
             bundle = in_memory_filed_observation_test_bundle()
-            report = await capture_filed_data_bulk(
-                year_from=_YEAR_FROM,
-                year_to=_YEAR_TO,
-                output_root=output_root,
-                ports=bundle.ports,
-                modelos=(_MODELO,),
-                filed_data_port=RoutedFiledDataCapturePort(register),
-                sync_run_repository=SyncRunRecordRepository(),
-            )
+            with bundled_indexed_authority().operation() as operation:
+                report = await capture_filed_data_bulk(
+                    year_from=_YEAR_FROM,
+                    year_to=_YEAR_TO,
+                    output_root=output_root,
+                    ports=bundle.ports,
+                    modelos=(_MODELO,),
+                    filed_data_port=RoutedFiledDataCapturePort(register),
+                    sync_run_repository=SyncRunRecordRepository(),
+                    operation=operation,
+                )
             assert not routed.pending
             return report
 

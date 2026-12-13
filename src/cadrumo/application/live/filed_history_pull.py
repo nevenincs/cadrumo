@@ -19,6 +19,7 @@ from cadrumo_client.contracts.contracts import RefusalError
 from ...core.async_cleanup import has_async_cleanup_failure
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.errors.hierarchy import InternalInvariantError
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..auth.operator_scope_ports import OperatorScopePorts
 from ..storage.sync_runs.records import (
     SyncRunRecordRepositoryProtocol,
@@ -152,6 +153,7 @@ async def _capture_discovered_filed_history(
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
     events: FiledHistoryEventSink | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Capture exactly the nominated pairs, in discovery's walk order."""
     return await capture_filed_data_bulk(
@@ -165,6 +167,7 @@ async def _capture_discovered_filed_history(
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         events=events,
+        operation=operation,
     )
 
 
@@ -297,6 +300,7 @@ async def pull_filed_history(
     events: FiledHistoryEventSink | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> FiledHistoryOnboardingRun:
     """Sequence discovery, bulk filed capture, IVA wallet and notificaciones.
 
@@ -344,6 +348,7 @@ async def pull_filed_history(
             identifiers, safe unit counters, and stable refusal scopes.
         effect_guard: Optional authorization fence around each local persisted effect.
         on_session_write: Record provider session writes from each authenticated stage.
+        operation: Generation-pinned authority operation.
 
     Returns:
         The composed :class:`FiledHistoryOnboardingRun`.
@@ -381,6 +386,7 @@ async def pull_filed_history(
         effect_guard=effect_guard,
         on_session_write=on_session_write,
         events=events,
+        operation=operation,
     )
     pairs = filed_history_pair_outcomes(discovery, capture)
     if dry_run:

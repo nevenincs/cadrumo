@@ -905,7 +905,7 @@ async def capture_filed_data_bulk(
     events: FiledHistoryEventSink | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Capture filed declarations across a year range and return a :class:`BulkFiledDataCaptureReport`.
 
@@ -937,8 +937,7 @@ async def capture_filed_data_bulk(
         sync_run_repository: Persistence port for the completed-run provenance
             record. Required for a non-preview capture that reaches a supported
             query pair; the outer entrypoint composes the concrete adapter.
-        operation: Caller-held generation-pinned authority operation; opened from
-            the indexed bundled authority when omitted.
+        operation: Generation-pinned authority operation.
         events: Optional operation event emitter. The composed filed-history
             pull supplies it to publish phase, safe unit-count, and refusal-scope
             facts at the canonical workflow boundaries.
@@ -949,25 +948,6 @@ async def capture_filed_data_bulk(
         raise LiveApplicationInputError(
             translated_message="live.errors.year_range_invalid",
         )
-
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return await capture_filed_data_bulk(
-                filed_data_port=filed_data_port,
-                year_from=year_from,
-                year_to=year_to,
-                output_root=output_root,
-                ports=ports,
-                modelos=modelos,
-                pairs=pairs,
-                limit=limit,
-                dry_run=dry_run,
-                sync_run_repository=sync_run_repository,
-                events=events,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                operation=indexed_operation,
-            )
     resolved_modelos, year_from, year_to = _bulk_capture_scope(
         year_from=year_from,
         year_to=year_to,
