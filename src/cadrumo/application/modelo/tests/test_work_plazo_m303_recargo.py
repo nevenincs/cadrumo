@@ -106,7 +106,9 @@ def test_late_m303_quarter_surfaces_unassessed_rate_preview() -> None:
             reference_today = closes_on + timedelta(days=40)
             work_unit = _work_unit_for(quarter, filing_year)
 
-            summary = modelo_work_deadline_posture(work_unit, reference_on=reference_today)
+            summary = modelo_work_deadline_posture(
+                work_unit, reference_on=reference_today, operation=_authority_operation_for_test
+            )
 
             assert summary is not None, case_id
             assert summary.closes_on == closes_on, case_id
@@ -153,7 +155,8 @@ def test_in_time_m303_quarter_is_silent() -> None:
         reference_today = closes_on - timedelta(days=5)
         work_unit = _work_unit_for(quarter, filing_year)
 
-        summary = modelo_work_deadline_posture(work_unit, reference_on=reference_today)
+        with bundled_indexed_authority().operation() as operation:
+            summary = modelo_work_deadline_posture(work_unit, reference_on=reference_today, operation=operation)
 
         assert summary is not None, case_id
         assert summary.closes_on == closes_on, case_id

@@ -8,6 +8,7 @@ import pytest
 
 from ....core.config import override_settings
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -99,7 +100,8 @@ def test_work_unit_text_lines_render_human_state_label_but_payload_keeps_token()
     unit = _work_unit()
 
     with override_settings(cadrumo_output_language="en"):
-        lines = work_unit_lines(unit)
+        with bundled_indexed_authority().operation() as operation:
+            lines = work_unit_lines(unit, operation=operation)
         list_lines = work_unit_list_lines((unit,), include_discarded=False)
 
     assert f"state\t{CalculationRevisionState.BORRADOR.value}" not in lines
@@ -113,8 +115,8 @@ def test_filed_work_unit_text_state_uses_profile_language_without_changing_paylo
     revision = _verified_revision()
     unit = _work_unit(filed_revision_id=revision.calculation_revision_id)
 
-    with override_settings(cadrumo_output_language="hu"):
-        lines = work_unit_lines(unit)
+    with bundled_indexed_authority().operation() as operation, override_settings(cadrumo_output_language="hu"):
+        lines = work_unit_lines(unit, operation=operation)
 
     assert "state\tBenyújtottként rögzítve" in lines
     assert f"state\t{CalculationRevisionState.PRESENTADO.value}" not in lines

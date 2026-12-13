@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
@@ -58,7 +59,8 @@ def test_m100_tax_year_work_unit_resolves_its_following_campaign_deadline(
         updated_at=created_at,
     )
 
-    posture = modelo_work_deadline_posture(work_unit, reference_on=opens_on)
+    with bundled_indexed_authority().operation() as operation:
+        posture = modelo_work_deadline_posture(work_unit, reference_on=opens_on, operation=operation)
 
     assert posture is not None
     assert posture.closes_on == closes_on

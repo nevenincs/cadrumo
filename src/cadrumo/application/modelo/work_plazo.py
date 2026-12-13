@@ -37,7 +37,7 @@ from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.clock import today_madrid
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.deadlines.effective_close import resolve_effective_filing_deadline
 from ...domain.deadlines.festivos import DeadlineHolidayCoverage
@@ -175,7 +175,7 @@ def modelo_work_deadline_posture(
     work_unit: WorkUnit,
     *,
     reference_on: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkDeadlinePosture | None:
     """Return voluntary-deadline posture and rate-only preview, if known.
 
@@ -237,7 +237,7 @@ def modelo_deadline_posture(
     filing_year: int,
     period: Period,
     reference_on: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkDeadlinePosture | None:
     """Return the voluntary-deadline posture of one filing coordinate, if known.
 
@@ -250,7 +250,7 @@ def modelo_deadline_posture(
     from ...domain.deadlines.recargo import build_recovery_for_overdue
 
     resolved_reference_on = reference_on or today_madrid()
-    with nullcontext(operation) if operation is not None else bundled_indexed_authority().operation() as pinned:
+    with nullcontext(operation) as pinned:
         deadline = resolve_effective_filing_deadline(
             modelo,
             filing_year,

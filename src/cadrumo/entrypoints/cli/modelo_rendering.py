@@ -33,6 +33,7 @@ from ...application.modelo.work_plazo import (
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import output_language, tr
 from ...core.json_contract import Notice, NoticeSeverity, ResolvedPreconditionAction
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.filing_record import ModeloRecord
@@ -427,7 +428,9 @@ def work_unit_payload(unit: WorkUnit) -> WorkUnitPayload:
     )
 
 
-def work_unit_lines(unit: WorkUnit, *, include_bucket_id: bool = True) -> list[str]:
+def work_unit_lines(
+    unit: WorkUnit, *, include_bucket_id: bool = True, operation: PinnedAuthorityOperation
+) -> list[str]:
     """Render a work unit as tab-separated key and value lines."""
     lines = [
         f"work_unit_id\t{unit.work_unit_id}",
@@ -456,7 +459,7 @@ def work_unit_lines(unit: WorkUnit, *, include_bucket_id: bool = True) -> list[s
         lines.append(f"discard_reason\t{unit.discard_reason}")
     if unit.causante_ccaa is not None:
         lines.append(f"causante_ccaa\t{unit.causante_ccaa.value}")
-    lines.extend(work_unit_plazo_lines(unit))
+    lines.extend(work_unit_plazo_lines(unit, operation=operation))
     return lines
 
 
@@ -488,9 +491,9 @@ def work_unit_list_lines(units: Sequence[WorkUnit], *, include_discarded: bool) 
     return lines
 
 
-def work_unit_plazo_lines(unit: WorkUnit) -> list[str]:
+def work_unit_plazo_lines(unit: WorkUnit, *, operation: PinnedAuthorityOperation) -> list[str]:
     """Render deadline posture and unassessed preview lines for the work unit."""
-    return work_plazo_lines_from_posture(modelo_work_deadline_posture(unit))
+    return work_plazo_lines_from_posture(modelo_work_deadline_posture(unit, operation=operation))
 
 
 def work_plazo_lines_from_posture(posture: ModeloWorkDeadlinePosture | None) -> list[str]:
