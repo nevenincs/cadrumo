@@ -334,7 +334,7 @@ def test_revision_replay_inputs_reuse_the_callers_pinned_operation_for_relation_
         modelo_arg: str,
         *,
         reference_date: date,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> object:
         observed_operations.append(operation)
         return original(profile_arg, modelo_arg, reference_date=reference_date, operation=operation)

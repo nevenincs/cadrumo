@@ -523,7 +523,7 @@ def derive_modelo_applicability(
     *,
     reference_date: date,
     authority: ValidatedRegistryAuthority | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     ledger_payer_facts: Mapping[str, LedgerPayerFactDerivation] = NO_LEDGER_PAYER_FACTS,
     records_derivation_notes: Mapping[str, str] = NO_RECORDS_DERIVATION_NOTES,
     verdicts: MutableMapping[tuple[str, bool], ModeloApplicability] | None = None,
@@ -605,7 +605,7 @@ def _derived_modelo_applicability(
     reference_date: date,
     beckham_window_active: bool,
     authority: ValidatedRegistryAuthority | None,
-    operation: PinnedAuthorityOperation | None,
+    operation: PinnedAuthorityOperation,
     ledger_payer_facts: Mapping[str, LedgerPayerFactDerivation],
     records_derivation_notes: Mapping[str, str],
 ) -> ModeloApplicability:

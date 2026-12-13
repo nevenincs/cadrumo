@@ -6,6 +6,7 @@ import pytest
 
 from ....domain.calculations.registry.applicability import derive_modelo_applicability
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.contribuyente.entity_type import EntityType, LegalEntityForm
 from ....domain.contribuyente.renta_codes import FiscalResidency
@@ -55,11 +56,13 @@ def _legal_entity_with_iva_group_role(
 
 
 def test_modelo_322_applies_to_iva_group_member_role() -> None:
-    result = derive_modelo_applicability(
-        _legal_entity_with_iva_group_role(group_member=True),
-        "322",
-        reference_date=latest_period_end(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            _legal_entity_with_iva_group_role(group_member=True),
+            "322",
+            reference_date=latest_period_end(),
+            operation=operation,
+        )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
     assert result.legal_refs == (
@@ -70,11 +73,13 @@ def test_modelo_322_applies_to_iva_group_member_role() -> None:
 
 
 def test_modelo_353_applies_to_iva_group_dominant_entity_role() -> None:
-    result = derive_modelo_applicability(
-        _legal_entity_with_iva_group_role(group_dominant=True),
-        "353",
-        reference_date=latest_period_end(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            _legal_entity_with_iva_group_role(group_dominant=True),
+            "353",
+            reference_date=latest_period_end(),
+            operation=operation,
+        )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
     assert result.legal_refs == (
@@ -87,24 +92,28 @@ def test_modelo_353_applies_to_iva_group_dominant_entity_role() -> None:
 def test_iva_group_member_role_does_not_imply_dominant_entity_role() -> None:
     profile = _legal_entity_with_iva_group_role(group_member=True)
 
-    assert (
-        derive_modelo_applicability(profile, "322", reference_date=latest_period_end()).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
-    assert (
-        derive_modelo_applicability(profile, "353", reference_date=latest_period_end()).verdict
-        is ApplicabilityVerdict.INCOMPLETE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(profile, "322", reference_date=latest_period_end(), operation=operation).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(profile, "353", reference_date=latest_period_end(), operation=operation).verdict
+            is ApplicabilityVerdict.INCOMPLETE
+        )
 
 
 def test_iva_group_roles_are_incomplete_when_no_role_fact_is_declared() -> None:
     profile = _legal_entity_with_iva_group_role()
 
-    assert (
-        derive_modelo_applicability(profile, "322", reference_date=latest_period_end()).verdict
-        is ApplicabilityVerdict.INCOMPLETE
-    )
-    assert (
-        derive_modelo_applicability(profile, "353", reference_date=latest_period_end()).verdict
-        is ApplicabilityVerdict.INCOMPLETE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(profile, "322", reference_date=latest_period_end(), operation=operation).verdict
+            is ApplicabilityVerdict.INCOMPLETE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(profile, "353", reference_date=latest_period_end(), operation=operation).verdict
+            is ApplicabilityVerdict.INCOMPLETE
+        )

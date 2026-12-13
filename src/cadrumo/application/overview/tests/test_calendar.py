@@ -303,7 +303,9 @@ def test_calendar_preserves_every_applicable_engine_row_for_all_supported_years(
                 obligation.status,
             )
             for obligation in schedule.obligations
-            if derive_modelo_applicability(profile, obligation.modelo, reference_date=latest_period_end()).verdict
+            if derive_modelo_applicability(
+                profile, obligation.modelo, reference_date=latest_period_end(), operation=authority_operation
+            ).verdict
             is ApplicabilityVerdict.APPLICABLE
         )
         actual = tuple(

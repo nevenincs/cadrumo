@@ -114,7 +114,7 @@ def test_an_omitted_pin_still_answers_from_the_bundled_generation(
     """
     rule = _cuota_bearing_rule(operation)
 
-    result = rule.evaluate(_attribution_entity_profile())
+    result = rule.evaluate(_attribution_entity_profile(), operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH
     assert result.reason == registry_applicability_reason("attribution_pass_through.reason", operation=operation)

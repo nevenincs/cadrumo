@@ -24,6 +24,7 @@ from cadrumo.domain.calculations.registry.applicability_models import (
     ModeloApplicabilityRule,
 )
 from cadrumo.domain.calculations.registry.applicability_payer_facts import PayerFactProjection, resolve_payer_fact
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
@@ -130,7 +131,10 @@ def _persona(categories: tuple[str, ...], iva_regime: str, **facts: object) -> T
 
 
 def _m347(profile: TaxpayerProfile) -> ModeloApplicability:
-    return derive_modelo_applicability(profile, "347", reference_date=_TODAY, authority=compiled_bundled_authority())
+    with bundled_indexed_authority().operation() as operation:
+        return derive_modelo_applicability(
+            profile, "347", reference_date=_TODAY, authority=compiled_bundled_authority(), operation=operation
+        )
 
 
 def _m347_rule() -> ModeloApplicabilityRule:
@@ -229,10 +233,14 @@ def test_a_holding_exclusion_overrides_a_declared_yes_and_an_unanswered_one_neve
     )
     base = {"third_party_transactions_above_347_threshold": True}
 
-    excluded = rule.evaluate(_sociedad(**base, bienes_extranjero_above_threshold=True))
-    undetermined = rule.evaluate(_sociedad(**base))
-    declared_no = rule.evaluate(_sociedad(**base, bienes_extranjero_above_threshold=False))
-    ruled_out = rule.evaluate(_sociedad(third_party_transactions_above_347_threshold=False))
+    with bundled_indexed_authority().operation() as operation:
+        excluded = rule.evaluate(_sociedad(**base, bienes_extranjero_above_threshold=True), operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        undetermined = rule.evaluate(_sociedad(**base), operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        declared_no = rule.evaluate(_sociedad(**base, bienes_extranjero_above_threshold=False), operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        ruled_out = rule.evaluate(_sociedad(third_party_transactions_above_347_threshold=False), operation=operation)
 
     assert (excluded.verdict, excluded.reason) == (ApplicabilityVerdict.NOT_APPLICABLE, "excluded")
     assert undetermined.verdict is ApplicabilityVerdict.INCOMPLETE
@@ -247,8 +255,12 @@ def test_an_exclusion_on_an_unanswered_income_category_set_is_undetermined() -> 
         _fragment(_exclusion(entity_types=("natural_person",), lacking_income_categories=("actividad_economica",))),
     )
 
-    undeclared = rule.evaluate(_persona((), "GENERAL", third_party_transactions_above_347_threshold=True))
-    legal_entity = rule.evaluate(_sociedad(third_party_transactions_above_347_threshold=True))
+    with bundled_indexed_authority().operation() as operation:
+        undeclared = rule.evaluate(
+            _persona((), "GENERAL", third_party_transactions_above_347_threshold=True), operation=operation
+        )
+    with bundled_indexed_authority().operation() as operation:
+        legal_entity = rule.evaluate(_sociedad(third_party_transactions_above_347_threshold=True), operation=operation)
 
     assert undeclared.verdict is ApplicabilityVerdict.INCOMPLETE
     assert legal_entity.verdict is ApplicabilityVerdict.APPLICABLE
@@ -380,7 +392,10 @@ _ART109_FACT = "art109_activity_income_withholding_ge_70pct"
 
 
 def _m130(profile: TaxpayerProfile) -> ModeloApplicability:
-    return derive_modelo_applicability(profile, "130", reference_date=_TODAY, authority=compiled_bundled_authority())
+    with bundled_indexed_authority().operation() as operation:
+        return derive_modelo_applicability(
+            profile, "130", reference_date=_TODAY, authority=compiled_bundled_authority(), operation=operation
+        )
 
 
 def _autonomo(**facts: object) -> TaxpayerProfile:
@@ -465,7 +480,10 @@ _RETENEDOR_PAYER_FACTS: dict[str, dict[str, object]] = {
 def test_a_natural_person_without_activity_is_not_a_retenedor(modelo: str) -> None:
     profile = _persona(("capital_inmobiliario",), "NO_APLICA", **_RETENEDOR_PAYER_FACTS[modelo])
 
-    result = derive_modelo_applicability(profile, modelo, reference_date=_TODAY, authority=compiled_bundled_authority())
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            profile, modelo, reference_date=_TODAY, authority=compiled_bundled_authority(), operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert _ART_76 in result.legal_refs
@@ -476,18 +494,23 @@ def test_a_natural_person_without_activity_is_not_a_retenedor(modelo: str) -> No
 def test_a_natural_person_with_activity_that_pays_withheld_income_is_a_retenedor(modelo: str) -> None:
     profile = _persona(("actividad_economica",), "GENERAL", iva=_iva(), **_RETENEDOR_PAYER_FACTS[modelo])
 
-    result = derive_modelo_applicability(profile, modelo, reference_date=_TODAY, authority=compiled_bundled_authority())
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            profile, modelo, reference_date=_TODAY, authority=compiled_bundled_authority(), operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
 
 
 @pytest.mark.parametrize("modelo", sorted(_RETENEDOR_PAYER_FACTS))
 def test_a_legal_entity_that_pays_withheld_income_stays_a_retenedor(modelo: str) -> None:
-    result = derive_modelo_applicability(
-        _sociedad(**_RETENEDOR_PAYER_FACTS[modelo]),
-        modelo,
-        reference_date=_TODAY,
-        authority=compiled_bundled_authority(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            _sociedad(**_RETENEDOR_PAYER_FACTS[modelo]),
+            modelo,
+            reference_date=_TODAY,
+            authority=compiled_bundled_authority(),
+            operation=operation,
+        )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE

@@ -15,6 +15,7 @@ from ....core.modelo import Modelo
 from ....core.period import Period
 from ...calculations.registry.applicability import derive_modelo_applicability
 from ...calculations.registry.applicability_models import ApplicabilityVerdict
+from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.irpf_income_categories import require_irpf_income_category
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...calculations.registry.tests.published_authority import PublishedGovernedFactSource
@@ -53,10 +54,13 @@ def test_a_declared_quarter_opens_exactly_its_own_window() -> None:
     )
 
     assert _m136_periods(profile, _YEAR) == [Period.from_year_and_code(_YEAR, "1T")]
-    assert (
-        derive_modelo_applicability(profile, "136", reference_date=date(_TODAY.year, 12, 31)).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                profile, "136", reference_date=date(_TODAY.year, 12, 31), operation=operation
+            ).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
 
 
 def test_a_wrong_quarter_opens_no_row_for_the_undeclared_quarter() -> None:
@@ -85,7 +89,10 @@ def test_yes_without_quarters_opens_no_row_and_stays_incomplete() -> None:
     profile = _profile(premio_loteria_gravamen_especial_sin_retencion=True)
 
     assert _m136_periods(profile, _YEAR) == []
-    result = derive_modelo_applicability(profile, "136", reference_date=date(_TODAY.year, 12, 31))
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            profile, "136", reference_date=date(_TODAY.year, 12, 31), operation=operation
+        )
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "Periodos sin declarar" in result.reason
 
@@ -94,20 +101,26 @@ def test_no_is_not_applicable_and_opens_no_row() -> None:
     profile = _profile(premio_loteria_gravamen_especial_sin_retencion=False)
 
     assert _m136_periods(profile, _YEAR) == []
-    assert (
-        derive_modelo_applicability(profile, "136", reference_date=date(_TODAY.year, 12, 31)).verdict
-        is ApplicabilityVerdict.NOT_APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                profile, "136", reference_date=date(_TODAY.year, 12, 31), operation=operation
+            ).verdict
+            is ApplicabilityVerdict.NOT_APPLICABLE
+        )
 
 
 def test_an_unanswered_profile_is_incomplete_and_opens_no_row() -> None:
     profile = _profile()
 
     assert _m136_periods(profile, _YEAR) == []
-    assert (
-        derive_modelo_applicability(profile, "136", reference_date=date(_TODAY.year, 12, 31)).verdict
-        is ApplicabilityVerdict.INCOMPLETE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                profile, "136", reference_date=date(_TODAY.year, 12, 31), operation=operation
+            ).verdict
+            is ApplicabilityVerdict.INCOMPLETE
+        )
 
 
 @pytest.mark.parametrize("year", PublishedGovernedFactSource().supported_filing_years().years)

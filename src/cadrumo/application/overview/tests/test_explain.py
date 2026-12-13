@@ -258,7 +258,8 @@ def test_explain_applicable_flag_matches_derived_verdict() -> None:
     profile = calendar_autonomo_profile()
     with bundled_indexed_authority().operation() as operation:
         result = build_overview_explain(profile, modelo="303", year=2026, operation=operation)
-    derived = derive_modelo_applicability(profile, "303", reference_date=latest_period_end())
+    with bundled_indexed_authority().operation() as operation:
+        derived = derive_modelo_applicability(profile, "303", reference_date=latest_period_end(), operation=operation)
 
     assert result.applicable == derived.applicable
     assert result.verdict is derived.verdict

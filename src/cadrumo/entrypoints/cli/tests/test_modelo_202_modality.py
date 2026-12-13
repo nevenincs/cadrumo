@@ -48,7 +48,7 @@ from ....domain.calculations.registry.applicability_modelo202 import (
     resolve_modelo_202_art_40_3_incn_threshold,
 )
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.errors import RegistryFailureCondition
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, latest_period_end
 from ....domain.contribuyente.entity_type import EntityType
@@ -201,7 +201,8 @@ def test_sl_with_declared_incn_is_applicable_for_modelo_202() -> None:
     from ....domain.calculations.registry.applicability import derive_modelo_applicability
 
     profile = _sl_profile(incn=_INCN_ABOVE_THRESHOLD)
-    verdict = derive_modelo_applicability(profile, "202", reference_date=latest_period_end())
+    with bundled_indexed_authority().operation() as operation:
+        verdict = derive_modelo_applicability(profile, "202", reference_date=latest_period_end(), operation=operation)
 
     assert verdict.verdict is ApplicabilityVerdict.APPLICABLE
 
@@ -216,7 +217,8 @@ def test_natural_person_is_not_applicable_for_modelo_202() -> None:
     from ....domain.calculations.registry.applicability import derive_modelo_applicability
 
     profile = _natural_person_profile()
-    verdict = derive_modelo_applicability(profile, "202", reference_date=latest_period_end())
+    with bundled_indexed_authority().operation() as operation:
+        verdict = derive_modelo_applicability(profile, "202", reference_date=latest_period_end(), operation=operation)
 
     assert verdict.verdict is not ApplicabilityVerdict.APPLICABLE
 
@@ -231,7 +233,8 @@ def test_attribution_entity_is_not_applicable_for_modelo_202() -> None:
     from ....domain.calculations.registry.applicability import derive_modelo_applicability
 
     profile = _attribution_entity_profile()
-    verdict = derive_modelo_applicability(profile, "202", reference_date=latest_period_end())
+    with bundled_indexed_authority().operation() as operation:
+        verdict = derive_modelo_applicability(profile, "202", reference_date=latest_period_end(), operation=operation)
 
     assert verdict.verdict is not ApplicabilityVerdict.APPLICABLE
 

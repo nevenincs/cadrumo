@@ -119,11 +119,15 @@ def test_the_counter_detects_a_lease_per_applicability_decision(operation: Pinne
     with bundled_indexed_authority().operation() as operation:
         modelos = tuple(sorted(rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)))[:5]
 
-    leases = _leases_during(
-        lambda: [
-            derive_modelo_applicability(profile, modelo, reference_date=date(_TODAY.year, 12, 31)) for modelo in modelos
-        ]
-    )
+    with bundled_indexed_authority().operation() as operation:
+        leases = _leases_during(
+            lambda: [
+                derive_modelo_applicability(
+                    profile, modelo, reference_date=date(_TODAY.year, 12, 31), operation=operation
+                )
+                for modelo in modelos
+            ]
+        )
 
     assert len(modelos) == 5
     assert leases >= len(modelos), "an unpinned decision must show up as its own lease"
@@ -137,11 +141,14 @@ def test_the_held_operation_decides_exactly_as_a_fresh_lease_does(operation: Pin
     assert decided
     for modelo in sorted(decided):
         held = derive_modelo_applicability(profile, modelo, operation=operation, reference_date=latest_period_end())
-        leased = derive_modelo_applicability(profile, modelo, reference_date=latest_period_end())
+        leased = derive_modelo_applicability(profile, modelo, reference_date=latest_period_end(), operation=operation)
         assert held == leased, modelo
     for row in calendar.suppressed_entries:
         assert (
-            row.verdict == derive_modelo_applicability(profile, row.modelo, reference_date=latest_period_end()).verdict
+            row.verdict
+            == derive_modelo_applicability(
+                profile, row.modelo, reference_date=latest_period_end(), operation=operation
+            ).verdict
         )
     # A window an unanswered fact leaves undecided is the calendar's input to
     # coverage, not something a fresh lease re-derives; it is passed through so

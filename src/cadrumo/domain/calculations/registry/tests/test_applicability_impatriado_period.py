@@ -17,6 +17,7 @@ from cadrumo.domain.deadlines.models import IrpfSpecialRegime, IVARegime, Taxpay
 
 from ..applicability import derive_modelo_applicability
 from ..applicability_models import ApplicabilityVerdict
+from ..authority import bundled_indexed_authority
 from ..irpf_regimes import irpf_special_regime_impatriado_window_years
 from .authored_editions import filing_year_envelope
 
@@ -46,8 +47,14 @@ def test_a_return_inside_the_window_routes_to_the_impatriado_modelo() -> None:
     profile = _impatriado_profile(start_year)
 
     for year in (start_year, last_year_inside):
-        impatriado = derive_modelo_applicability(profile, _IMPATRIADO_RETURN_MODELO, reference_date=_period_end(year))
-        ordinary = derive_modelo_applicability(profile, _ORDINARY_RETURN_MODELO, reference_date=_period_end(year))
+        with bundled_indexed_authority().operation() as operation:
+            impatriado = derive_modelo_applicability(
+                profile, _IMPATRIADO_RETURN_MODELO, reference_date=_period_end(year), operation=operation
+            )
+        with bundled_indexed_authority().operation() as operation:
+            ordinary = derive_modelo_applicability(
+                profile, _ORDINARY_RETURN_MODELO, reference_date=_period_end(year), operation=operation
+            )
 
         assert impatriado.verdict is ApplicabilityVerdict.APPLICABLE, year
         assert ordinary.verdict is ApplicabilityVerdict.NOT_APPLICABLE, year
@@ -58,21 +65,18 @@ def test_a_return_after_the_window_is_not_routed_to_the_impatriado_modelo() -> N
     first_year_after = start_year + irpf_special_regime_impatriado_window_years()
     profile = _impatriado_profile(start_year)
 
-    impatriado = derive_modelo_applicability(
-        profile,
-        _IMPATRIADO_RETURN_MODELO,
-        reference_date=_period_end(first_year_after),
-    )
-    ordinary = derive_modelo_applicability(
-        profile,
-        _ORDINARY_RETURN_MODELO,
-        reference_date=_period_end(first_year_after),
-    )
-    inside_ordinary = derive_modelo_applicability(
-        profile,
-        _ORDINARY_RETURN_MODELO,
-        reference_date=_period_end(start_year),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        impatriado = derive_modelo_applicability(
+            profile, _IMPATRIADO_RETURN_MODELO, reference_date=_period_end(first_year_after), operation=operation
+        )
+    with bundled_indexed_authority().operation() as operation:
+        ordinary = derive_modelo_applicability(
+            profile, _ORDINARY_RETURN_MODELO, reference_date=_period_end(first_year_after), operation=operation
+        )
+    with bundled_indexed_authority().operation() as operation:
+        inside_ordinary = derive_modelo_applicability(
+            profile, _ORDINARY_RETURN_MODELO, reference_date=_period_end(start_year), operation=operation
+        )
 
     assert impatriado.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert ordinary.verdict is not ApplicabilityVerdict.NOT_APPLICABLE
@@ -83,11 +87,10 @@ def test_a_return_before_the_election_year_is_outside_the_window() -> None:
     start_year = filing_year_envelope().floor + 1
     profile = _impatriado_profile(start_year)
 
-    result = derive_modelo_applicability(
-        profile,
-        _IMPATRIADO_RETURN_MODELO,
-        reference_date=_period_end(start_year - 1),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            profile, _IMPATRIADO_RETURN_MODELO, reference_date=_period_end(start_year - 1), operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
 

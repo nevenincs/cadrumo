@@ -471,7 +471,7 @@ class ModeloApplicabilityRule(BaseModel):
     def _entity_type_result(
         self,
         profile: TaxpayerProfile,
-        operation: PinnedAuthorityOperation | None,
+        operation: PinnedAuthorityOperation,
     ) -> ModeloApplicability | None:
         if profile.entity_type in self.applicable_entity_types:
             return None
@@ -686,7 +686,7 @@ class ModeloApplicabilityRule(BaseModel):
     def _positive_rule_gates_result(
         self,
         profile: TaxpayerProfile,
-        operation: PinnedAuthorityOperation | None,
+        operation: PinnedAuthorityOperation,
     ) -> ModeloApplicability | None:
         """Resolve the entity, residency, IVA, and natural-person gates in order."""
         if profile.entity_type is None:
@@ -705,7 +705,7 @@ class ModeloApplicabilityRule(BaseModel):
         *,
         ledger_payer_facts: Mapping[str, LedgerPayerFactDerivation] = NO_LEDGER_PAYER_FACTS,
         records_derivation_notes: Mapping[str, str] = NO_RECORDS_DERIVATION_NOTES,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ModeloApplicability:
         """Derive the :class:`ModeloApplicability` for ``profile``.
 
@@ -725,12 +725,8 @@ class ModeloApplicabilityRule(BaseModel):
             records_derivation_notes: The detail behind a derivation read from
                 the taxpayer's stated records, keyed by payer fact token; it is
                 appended to the reason of a verdict those records decided.
-            operation: The caller's pinned authority operation, used for the
-                one verdict reason this rule resolves from the registry, the
-                attribution pass-through answer. Leaving it ``None`` makes
-                that resolution lease a fresh bundled authority of its own,
-                so a caller that holds a pin passes it to keep the whole
-                verdict on one generation.
+            operation: The caller's pinned authority operation, used for the one verdict reason this
+                rule resolves from the registry, the attribution pass-through answer.
         """
         if (result := self._positive_rule_gates_result(profile, operation)) is not None:
             return result
@@ -787,14 +783,8 @@ _APPLICABILITY_VERDICT_REASON_FACT = StringMappingFact(
 )
 
 
-def registry_applicability_reason(key: str, *, operation: PinnedAuthorityOperation | None = None) -> str:
+def registry_applicability_reason(key: str, *, operation: PinnedAuthorityOperation) -> str:
     """Resolve an operator-facing verdict reason from the authored catalogue."""
-    if operation is None:
-        from .authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return registry_applicability_reason(key, operation=indexed_operation)
-
     # A reason read holds no date: it takes the editions inside the support
     # envelope, never the run date.
     entries = _APPLICABILITY_VERDICT_REASON_FACT.resolve_support_envelope_entries(operation)
