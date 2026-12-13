@@ -35,7 +35,7 @@ from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
 from ...core.external_constants import OutputLanguage
 from ...core.period import Period
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.iva.m303_settlement import is_m303_annual_settlement_period
@@ -120,7 +120,7 @@ def collect_prorrata_regularizacion_diagnostics(
     invoice_reader: InvoiceCatalogueReader,
     bienes_inversion_repository: BienesInversionIvaRegisterRepositoryProtocol,
     bucket_id: str | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return the annual prorrata advisories for one Modelo 303 calculation.
 
@@ -159,7 +159,7 @@ def collect_prorrata_regularizacion_diagnostics(
     if modelo != form_for_role("iva.periodic"):
         return ()
 
-    with nullcontext(operation) if operation is not None else bundled_indexed_authority().operation() as authority:
+    with nullcontext(operation) as authority:
         try:
             rollup = _annual_volume_rollup(
                 revision,

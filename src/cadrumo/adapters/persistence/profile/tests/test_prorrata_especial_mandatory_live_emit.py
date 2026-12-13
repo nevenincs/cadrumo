@@ -51,7 +51,7 @@ from .....core.prorrata_register import (
     ProrrataRegisterRegime,
     SectorDiferenciadoLetra,
 )
-from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from .....domain.iva.prorrata import InputClassification
 from .....domain.prorrata_register.register import ProrrataRegisterEntry, SectorDefinition
@@ -168,18 +168,20 @@ def _declare(
 
 
 def _collect(period_token: str = _SETTLEMENT_PERIOD) -> tuple[CalculationSourceDiagnostic, ...]:
-    return collect_prorrata_regularizacion_diagnostics(
-        _revision(),
-        {},
-        modelo=Modelo("303").value,
-        period_token=period_token,
-        filing_year=_EJERCICIO,
-        bucket_id=_BUCKET,
-        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
-        transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
-        invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
-        bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return collect_prorrata_regularizacion_diagnostics(
+            _revision(),
+            {},
+            modelo=Modelo("303").value,
+            period_token=period_token,
+            filing_year=_EJERCICIO,
+            bucket_id=_BUCKET,
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
+            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
+            invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+            bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
+            operation=operation,
+        )
 
 
 def _especial_diagnostics(diagnostics: tuple[CalculationSourceDiagnostic, ...]) -> list[CalculationSourceDiagnostic]:

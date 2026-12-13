@@ -112,17 +112,19 @@ _SETTLEMENT_VALUES = {
 
 def _collect_settlement_diagnostics():
     """Collect the settlement-period diagnostics for an 80 percent definitive ratio over 100000 of volume."""
-    return collect_prorrata_regularizacion_diagnostics(
-        _revision(),
-        _SETTLEMENT_VALUES,
-        modelo=Modelo("303").value,
-        period_token=_SETTLEMENT_PERIOD_CODE,
-        filing_year=_YEAR,
-        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
-        transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
-        invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
-        bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return collect_prorrata_regularizacion_diagnostics(
+            _revision(),
+            _SETTLEMENT_VALUES,
+            modelo=Modelo("303").value,
+            period_token=_SETTLEMENT_PERIOD_CODE,
+            filing_year=_YEAR,
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
+            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
+            invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+            bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
+            operation=operation,
+        )
 
 
 def test_settlement_collector_does_not_recompute_the_regularisation(tmp_path: Path) -> None:
@@ -183,17 +185,19 @@ def test_no_advisory_when_no_sin_derecho_operations(tmp_path: Path) -> None:
             _PORCENTAJE_ID: Decimal("100"),
             _CUOTA_DEDUCIBLE_TOTAL_ID: Decimal("20000.00"),
         }
-        diagnostics = collect_prorrata_regularizacion_diagnostics(
-            _revision(),
-            casilla_values,
-            modelo=Modelo("303").value,
-            period_token=_SETTLEMENT_PERIOD_CODE,
-            filing_year=_YEAR,
-            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
-            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
-            invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
-            bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            diagnostics = collect_prorrata_regularizacion_diagnostics(
+                _revision(),
+                casilla_values,
+                modelo=Modelo("303").value,
+                period_token=_SETTLEMENT_PERIOD_CODE,
+                filing_year=_YEAR,
+                prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
+                transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
+                invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+                bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
+                operation=operation,
+            )
 
     assert diagnostics == ()
 
@@ -207,17 +211,19 @@ def test_no_advisory_on_mid_year_quarter(tmp_path: Path) -> None:
             _PORCENTAJE_ID: Decimal("80"),
             _CUOTA_DEDUCIBLE_TOTAL_ID: Decimal("20000.00"),
         }
-        diagnostics = collect_prorrata_regularizacion_diagnostics(
-            _revision(),
-            casilla_values,
-            modelo=Modelo("303").value,
-            period_token=_FIRST_PERIOD_CODE,
-            filing_year=_YEAR,
-            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
-            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
-            invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
-            bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            diagnostics = collect_prorrata_regularizacion_diagnostics(
+                _revision(),
+                casilla_values,
+                modelo=Modelo("303").value,
+                period_token=_FIRST_PERIOD_CODE,
+                filing_year=_YEAR,
+                prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
+                transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
+                invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+                bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
+                operation=operation,
+            )
 
     assert diagnostics == ()
 
@@ -238,18 +244,20 @@ def test_mid_year_active_prorrata_without_provisional_emits_missing_carry(tmp_pa
             ),
         )
 
-        diagnostics = collect_prorrata_regularizacion_diagnostics(
-            _revision(period="1T"),
-            {},
-            modelo=Modelo("303").value,
-            period_token=_FIRST_PERIOD_CODE,
-            filing_year=_YEAR,
-            bucket_id=_BUCKET,
-            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
-            transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
-            invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
-            bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            diagnostics = collect_prorrata_regularizacion_diagnostics(
+                _revision(period="1T"),
+                {},
+                modelo=Modelo("303").value,
+                period_token=_FIRST_PERIOD_CODE,
+                filing_year=_YEAR,
+                bucket_id=_BUCKET,
+                prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET),
+                transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
+                invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
+                bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
+                operation=operation,
+            )
 
     assert len(diagnostics) == 1
     diagnostic = diagnostics[0]
@@ -269,7 +277,10 @@ def test_mid_year_active_prorrata_without_provisional_emits_missing_carry(tmp_pa
 
 def test_no_advisory_for_non_m303_modelo(tmp_path: Path) -> None:
     """Only Modelo 303 declares the prorrata semantic roles; every other modelo is silent."""
-    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET),
+    ):
         diagnostics = collect_prorrata_regularizacion_diagnostics(
             _revision(),
             {},
@@ -280,6 +291,7 @@ def test_no_advisory_for_non_m303_modelo(tmp_path: Path) -> None:
             transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET),
             invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET),
             bienes_inversion_repository=BienesInversionIvaRegisterRepository(bucket_id=_BUCKET),
+            operation=operation,
         )
 
     assert diagnostics == ()
