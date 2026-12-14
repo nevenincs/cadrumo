@@ -36,7 +36,9 @@ from ...domain.bienes_inversion.register import (
 from ...domain.bienes_inversion.regularizacion_parameters import (
     BienesInversionRegularizacionParameters,
 )
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_fit_validator, form_for_role, form_width_validator
+from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ...domain.deadlines.models import ChargeAccount, ModeloIVAProfile, RefundAccount, TaxpayerProfile
 from ...domain.iva.refund_eligibility import is_last_filing_period_of_year
 from ...domain.modelos.calculation_revision_amendment import (
@@ -799,10 +801,14 @@ def _validate_modelo_303_snapshot(snapshot: FilingProducerSnapshot) -> None:
         raise ValueError("modelo 303 requires the canonical ModeloIVAProfile")
     if snapshot.m303_filing_facts is None:
         raise ValueError("modelo 303 requires complete M303FilingFacts")
+    authority = require_governed_fact_authority(None, subject="M303 filing snapshot validation")
+    if not isinstance(authority, PinnedAuthorityOperation):
+        raise ValueError("M303 filing snapshot validation requires a published generation-pinned authority")
     amendment = snapshot.amendment_evidence
     motive_applicable = m303_rectificativa_motive_is_applicable(
         registry_revision_id=snapshot.m303_filing_facts.regimen_simplificado.regimen_snapshot.orden.registry_revision_id,
         record_design=snapshot.m303_filing_facts.regimen_simplificado.regimen_snapshot.record_design,
+        operation=authority,
     )
     has_rectificativa = amendment is not None and amendment.is_rectificativa
     has_motive = amendment is not None and amendment.m303_rectificativa_motive is not None

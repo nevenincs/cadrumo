@@ -689,10 +689,10 @@ def test_motive_capability_is_selected_only_from_exact_registry_evidence(
     filing_year: int,
     period: str,
     expected_revision_id: str | None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     snapshot = published_snapshot(Modelo("303").value, filing_year=filing_year, period=period)
-    with bundled_indexed_authority().operation() as operation:
-        record_design = m303_rectificativa_record_design_from_snapshot(snapshot, operation=operation)
+    record_design = m303_rectificativa_record_design_from_snapshot(snapshot, operation=operation)
     if expected_revision_id is None:
         assert record_design is None
         return
@@ -701,6 +701,7 @@ def test_motive_capability_is_selected_only_from_exact_registry_evidence(
     assert m303_rectificativa_motive_is_applicable(
         registry_revision_id=snapshot.revision.id,
         record_design=record_design,
+        operation=operation,
     )
 
 
@@ -721,6 +722,7 @@ def test_motive_capability_refuses_source_digest_and_epoch_inference(
     assert not m303_rectificativa_motive_is_applicable(
         registry_revision_id="2025",
         record_design=mutated,
+        operation=operation,
     )
 
 
@@ -734,6 +736,7 @@ def test_a_revision_whose_design_carries_no_motive_is_not_applicable_rather_than
     assert not m303_rectificativa_motive_is_applicable(
         registry_revision_id="2024-hasta-08-y-2t",
         record_design=record_design,
+        operation=operation,
     )
 
 

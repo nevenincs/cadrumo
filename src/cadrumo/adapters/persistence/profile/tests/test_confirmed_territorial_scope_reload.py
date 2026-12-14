@@ -22,7 +22,7 @@ from cadrumo.adapters.persistence.tests.runtime_profile_fixture import bucket_sc
 from cadrumo.application.ledger.counterparty_establishment import ConfirmedCounterpartyFacts
 from cadrumo.application.ledger.counterparty_establishment_ports import CounterpartyEstablishmentPersistenceError
 from cadrumo.core.classification.policies import SensitivityClass
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from .....domain.calculations.registry.eu_member_state_catalogue import require_eu_member_state
@@ -44,15 +44,14 @@ def secure_objects(runtime_profile: TestRuntimeProfile) -> SecureObjectRepositor
     return runtime_profile.repository
 
 
-def _confirmed_fact() -> ConfirmedCounterpartyFacts:
-    with bundled_indexed_authority().operation() as operation:
-        return ConfirmedCounterpartyFacts.create(
-            tax_identifier="B00015016",
-            territorial_scope=IvaTerritorialScope.from_registry("es_ceuta_melilla"),
-            asserted_by="operator@example.test",
-            asserted_at=datetime(2026, 4, 17, 11, 5, tzinfo=UTC),
-            operation=operation,
-        )
+def _confirmed_fact(*, operation: PinnedAuthorityOperation) -> ConfirmedCounterpartyFacts:
+    return ConfirmedCounterpartyFacts.create(
+        tax_identifier="B00015016",
+        territorial_scope=IvaTerritorialScope.from_registry("es_ceuta_melilla"),
+        asserted_by="operator@example.test",
+        asserted_at=datetime(2026, 4, 17, 11, 5, tzinfo=UTC),
+        operation=operation,
+    )
 
 
 def _rewrite_scope(secure_objects: SecureObjectRepository, key: str, scope: str) -> None:
@@ -75,8 +74,10 @@ def _rewrite_scope(secure_objects: SecureObjectRepository, key: str, scope: str)
     )
 
 
-def test_reloaded_scope_is_the_registry_projected_token(secure_objects: SecureObjectRepository) -> None:
-    original = _confirmed_fact()
+def test_reloaded_scope_is_the_registry_projected_token(
+    secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    original = _confirmed_fact(operation=operation)
     CounterpartyEstablishmentRepository(objects=secure_objects).save(original)
 
     loaded = CounterpartyEstablishmentRepository(objects=secure_objects).load(original.counterparty_key)
@@ -89,8 +90,9 @@ def test_reloaded_scope_is_the_registry_projected_token(secure_objects: SecureOb
 
 def test_stored_scope_outside_the_registry_vocabulary_is_refused_at_load(
     secure_objects: SecureObjectRepository,
+    operation: PinnedAuthorityOperation,
 ) -> None:
-    original = _confirmed_fact()
+    original = _confirmed_fact(operation=operation)
     repository = CounterpartyEstablishmentRepository(objects=secure_objects)
     repository.save(original)
 

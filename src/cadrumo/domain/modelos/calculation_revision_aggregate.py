@@ -15,7 +15,9 @@ from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
+from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.form_codes import form_for_role
+from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ..calculations.registry.schema import RegistrySnapshot
 from ..calculations.registry.schema_references import SourceReference
 from ..justificante.schema import Justificante
@@ -237,9 +239,17 @@ def _require_rectificativa_motive(
     record_design: SourceReference,
 ) -> M303RectificativaMotive:
     """Validate and return the persisted motive for the exact M303 design."""
+    authority = require_governed_fact_authority(None, subject="M303 rectificativa revision validation")
+    if not isinstance(authority, PinnedAuthorityOperation):
+        raise ModeloValidationError(
+            "M303 rectificativa validation requires a published generation-pinned authority",
+            no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+            record=ModeloValidatedRecord.CALCULATION_REVISION,
+        )
     applicable = m303_rectificativa_motive_is_applicable(
         registry_revision_id=work_unit.revision_id,
         record_design=record_design,
+        operation=authority,
     )
     motive = identity.m303_rectificativa_motive
     if not applicable:
