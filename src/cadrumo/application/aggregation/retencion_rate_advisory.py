@@ -92,11 +92,15 @@ from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from enum import Enum, auto
-from functools import cache
 from typing import TYPE_CHECKING, Final
 
 from ...core.aggregation import LedgerWithholdingDerivation
 from ...core.money.rounding import CENT
+from ...domain.calculations.registry.governed_fact_boundary import cache_for_authority
+from ...domain.calculations.registry.governed_fact_scope import (
+    GovernedFactSource,
+    require_governed_fact_authority,
+)
 from ...domain.calculations.registry.ids import LegalRefId
 from ...domain.transactions.retencion_facts import (
     administrador_retencion_legal_refs,
@@ -175,25 +179,39 @@ def conforms_to_fixed_rate(base: Decimal, amount: Decimal, rate: Decimal) -> boo
     return abs(amount - expected) <= CENT
 
 
-@cache
-def art95_refs(*, effective_date: date) -> tuple[LegalRefId, ...]:
-    """Return the governed activity-rate grounding, resolved once per process.
+@cache_for_authority(maxsize=64)
+def _cached_art95_refs(authority: GovernedFactSource, *, effective_date: date) -> tuple[LegalRefId, ...]:
+    """Return the governed activity-rate grounding for ``authority`` and ``effective_date``."""
+    return tuple(rirpf_art95_retencion_legal_refs(effective_date=effective_date, authority=authority))
+
+
+def art95_refs(
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> tuple[LegalRefId, ...]:
+    """Return the governed activity-rate grounding, partitioned by authority generation.
 
     Cached because every diagnostic in this module cites the same set, and the
     grounding is read from the registry: re-resolving it per observation would
     make a disclosure cost a registry load on a path that runs per row.
     """
-    return tuple(rirpf_art95_retencion_legal_refs(effective_date=effective_date))
+    selected = require_governed_fact_authority(authority, subject="RIRPF art. 95 legal refs")
+    return _cached_art95_refs(selected, effective_date=effective_date)
 
 
-def administrador_refs(*, effective_date: date) -> tuple[LegalRefId, ...]:
+def administrador_refs(
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> tuple[LegalRefId, ...]:
     """Return the administrator-rate grounding, resolved once per process.
 
     Same rationale as :func:`art95_refs`: every administrador diagnostic in
     this module cites the same set, so resolving it once per process keeps a
     disclosure from costing a registry load per row.
     """
-    return tuple(administrador_retencion_legal_refs(effective_date=effective_date))
+    return tuple(administrador_retencion_legal_refs(effective_date=effective_date, authority=authority))
 
 
 def administrador_retencion_rate_advisory_observations(
@@ -301,7 +319,11 @@ def _declared_activity_hint(profile: TaxpayerProfile) -> bool | None:
     return None
 
 
-def _profile_regime_hint(profile: TaxpayerProfile) -> bool | None:
+def _profile_regime_hint(
+    profile: TaxpayerProfile,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> bool | None:
     """Resolve the profile's weaker regime and prior-year activity signals."""
     from ...domain.calculations.registry.irpf_regimes import (
         irpf_estimation_regime_directa_normal_token,
@@ -310,16 +332,17 @@ def _profile_regime_hint(profile: TaxpayerProfile) -> bool | None:
     )
     from ...domain.calculations.registry.iva_regime_vocabulary import iva_regime_reagp_token
 
-    if profile.iva_regime == iva_regime_reagp_token():
+    selected = require_governed_fact_authority(authority, subject="profile regime hint")
+    if profile.iva_regime == iva_regime_reagp_token(authority=selected):
         return True
-    if profile.irpf_estimation_regime == irpf_estimation_regime_objetiva_token():
+    if profile.irpf_estimation_regime == irpf_estimation_regime_objetiva_token(authority=selected):
         return True
     agri_gross = profile.objective_estimation_prior_year_agri_livestock_forest_gross_eur
     if agri_gross is not None and agri_gross > Decimal("0"):
         return True
     if profile.irpf_estimation_regime in {
-        irpf_estimation_regime_directa_normal_token(),
-        irpf_estimation_regime_directa_simplificada_token(),
+        irpf_estimation_regime_directa_normal_token(authority=selected),
+        irpf_estimation_regime_directa_simplificada_token(authority=selected),
     }:
         return False
     return None
@@ -435,6 +458,7 @@ def _sectoral_rate_diagnostic(
     sectoral_hint: bool | None,
     resolver_id: str | None,
     effective_date: date,
+    authority: GovernedFactSource | None = None,
 ) -> CalculationSourceDiagnostic:
     """Build the weaker advisory for a sectoral-only rate product."""
     return CalculationSourceDiagnostic(
@@ -448,7 +472,7 @@ def _sectoral_rate_diagnostic(
             matched=", ".join(str(rate) for rate in sorted(matched)),
             sectoral_hint=sectoral_hint,
         ),
-        legal_refs=art95_refs(effective_date=effective_date),
+        legal_refs=art95_refs(effective_date=effective_date, authority=authority),
         remedy=(
             "Confirm with the payer whether this was retención or a fee, then record "
             "the true figure by classifying that transaction in the ledger."
@@ -463,6 +487,7 @@ def _unmatched_rate_diagnostic(
     rendered_rates: str,
     resolver_id: str | None,
     effective_date: date,
+    authority: GovernedFactSource | None = None,
 ) -> CalculationSourceDiagnostic:
     """Build the strong advisory for a shortfall matching no grounded rate."""
     amount = observation.withheld_amount
@@ -477,7 +502,7 @@ def _unmatched_rate_diagnostic(
             f"shortfall may be a bank fee, a discount, or a disputed amount rather than tax "
             f"withheld on your behalf."
         ),
-        legal_refs=art95_refs(effective_date=effective_date),
+        legal_refs=art95_refs(effective_date=effective_date, authority=authority),
         remedy=(
             "Claiming a pago a cuenta nobody withheld over-declares it. Confirm the shortfall "
             "with the payer, then record the true figure by classifying that transaction in "
@@ -493,6 +518,7 @@ def inferred_actividad_retencion_rate_advisory_observations(
     profile_decode_context: ProfileDecodeContext | None = None,
     resolver_id: str | None = None,
     profile: ModeloWorkProfile | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return advisories for inferred retención against governed activity rates.
 
@@ -534,6 +560,8 @@ def inferred_actividad_retencion_rate_advisory_observations(
             could-not-be-checked wording; it never suppresses a diagnostic.
         profile: The bucket's profile when the calculation already loaded it;
             when omitted, the wording reads it from ``bucket_id``.
+        authority: Explicit governed-fact authority used to resolve rate sets,
+            legal references, and profile regime hints.
 
     Per row rather than aggregated, unlike the ungrounded-substrate advisory: the
     firing set is meant to be small and the actionable unit is one transaction
@@ -546,8 +574,8 @@ def inferred_actividad_retencion_rate_advisory_observations(
     diagnostics: list[CalculationSourceDiagnostic] = []
     for observation in observations:
         effective_date = observation.filing_date
-        rates = statutory_activity_retencion_rates(effective_date=effective_date)
-        professional = professional_activity_retencion_rates(effective_date=effective_date)
+        rates = statutory_activity_retencion_rates(effective_date=effective_date, authority=authority)
+        professional = professional_activity_retencion_rates(effective_date=effective_date, authority=authority)
         rendered_rates = ", ".join(str(rate) for rate in sorted(rates))
         assessment = _inferred_rate_matches(observation, rates=rates, professional=professional)
         if assessment is None:
@@ -572,6 +600,7 @@ def inferred_actividad_retencion_rate_advisory_observations(
                     sectoral_hint=sectoral_hint,
                     resolver_id=resolver_id,
                     effective_date=effective_date,
+                    authority=authority,
                 ),
             )
             continue
@@ -582,6 +611,7 @@ def inferred_actividad_retencion_rate_advisory_observations(
                 rendered_rates=rendered_rates,
                 resolver_id=resolver_id,
                 effective_date=effective_date,
+                authority=authority,
             ),
         )
     return tuple(diagnostics)

@@ -12,10 +12,9 @@ from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from functools import partial
-from typing import Annotated, Literal
+from typing import Literal, Self
 
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from ...core.aggregation import BindingSourceKind
 from ...core.errors.hierarchy import CadrumoError
@@ -23,7 +22,16 @@ from ...core.filing_year import FilingYear, FourDigitYear
 from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.form_codes import form_for_role, form_role_validator, resolve_form_codes
+from ...domain.calculations.registry.form_codes import (
+    differs_from_role_for,
+    form_for_role,
+    resolve_form_codes,
+)
+from ...domain.calculations.registry.governed_fact_boundary import (
+    create_governed_model,
+    require_explicit_authority,
+)
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ...domain.calculations.registry.withholding_party_rows import PENDING_PERCEPTOR_NAME, PENDING_PERCEPTOR_NIF
 from .retenciones import Modelo193CapitalDetail, RetencionObservation
@@ -32,9 +40,11 @@ _PENDING_FLAG_ROLE = "payee_pendiente_flag"
 _ANNUAL_PERIOD = "0A"
 
 
-def _pending_flag() -> str:
+def _pending_flag(*, authority: GovernedFactSource) -> str:
     """Return the mark the Modelo 193 record design prints for a pending payment."""
-    return resolve_form_codes("modelo-190-193-withholding-binding-catalogue").code("modelo.193.pendiente.flag")
+    return resolve_form_codes("modelo-190-193-withholding-binding-catalogue", authority=authority).code(
+        "modelo.193.pendiente.flag"
+    )
 
 
 def modelo_193_pending_disclosure_years(operation: PinnedAuthorityOperation) -> frozenset[int]:
@@ -72,6 +82,15 @@ class Modelo193PhaseAmountField(StrEnum):
     """Retenciones e ingresos a cuenta."""
 
 
+def modelo_193_settled_amount_advisory_defaults(authority: GovernedFactSource) -> dict[str, object]:
+    """Return governed default modelo fields for :class:`Modelo193SettledAmountAuthorityAdvisory`."""
+    selected = require_explicit_authority(authority, subject="modelo_193_settled_amount_advisory_defaults")
+    return {
+        "modelo": form_for_role("withholding.capital_annual", authority=selected),
+        "source_modelo": form_for_role("withholding.capital_periodic", authority=selected),
+    }
+
+
 class Modelo193SettledAmountAuthorityAdvisory(BaseModel):
     """The payment-year record's amounts rest on the literal design, not on a settled authority.
 
@@ -85,18 +104,14 @@ class Modelo193SettledAmountAuthorityAdvisory(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     reason: Literal["m193_settled_row_amounts_unresolved_authority"] = "m193_settled_row_amounts_unresolved_authority"
-    modelo: Annotated[str, AfterValidator(form_role_validator("withholding.capital_annual"))] = Field(
-        default_factory=partial(form_for_role, "withholding.capital_annual")
-    )
+    modelo: str = Field(min_length=1)
     filing_year: FilingYear
     accrual_year: FourDigitYear
     affected_fields: tuple[Modelo193PhaseAmountField, ...] = (
         Modelo193PhaseAmountField.BASE_RETENCIONES,
         Modelo193PhaseAmountField.RETENCION_PRACTICADA,
     )
-    source_modelo: Annotated[str, AfterValidator(form_role_validator("withholding.capital_periodic"))] = Field(
-        default_factory=partial(form_for_role, "withholding.capital_periodic")
-    )
+    source_modelo: str = Field(min_length=1)
     """The periodic modelo whose captured capital allocation the row derives from."""
     source_kind: BindingSourceKind
     """The captured allocation's own source family."""
@@ -107,6 +122,15 @@ class Modelo193SettledAmountAuthorityAdvisory(BaseModel):
             raise ValueError("Modelo 193 settled-row advisory belongs to a later payment year")
         if self.affected_fields != tuple(Modelo193PhaseAmountField):
             raise ValueError("Modelo 193 settled-row advisory must name both amount fields")
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-role identifiers against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo193SettledAmountAuthorityAdvisory")
+        if differs_from_role_for(self.modelo, "withholding.capital_annual", authority=selected):
+            raise ValueError(f"modelo {self.modelo!r} does not match role 'withholding.capital_annual'")
+        if differs_from_role_for(self.source_modelo, "withholding.capital_periodic", authority=selected):
+            raise ValueError(f"source_modelo {self.source_modelo!r} does not match role 'withholding.capital_periodic'")
         return self
 
 
@@ -147,6 +171,15 @@ class Modelo193PhaseRow(BaseModel):
             _validate_settled_phase_row(self)
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate the pending disclosure flag against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo193PhaseRow")
+        if self.phase is Modelo193DisclosurePhase.PENDING and self.annual_detail.pendiente_flag != _pending_flag(
+            authority=selected
+        ):
+            raise ValueError("Modelo 193 pending disclosure must use the prescribed recipient values")
+        return self
+
 
 def _validate_pending_phase_row(row: Modelo193PhaseRow) -> None:
     _validate_phase_allocation(row)
@@ -157,7 +190,7 @@ def _validate_pending_phase_row(row: Modelo193PhaseRow) -> None:
         detail.perceptor_tax_id != PENDING_PERCEPTOR_NIF
         or detail.representative_tax_id != PENDING_PERCEPTOR_NIF
         or detail.perceptor_legal_name != PENDING_PERCEPTOR_NAME
-        or detail.pendiente_flag != _pending_flag()
+        or detail.pendiente_flag is None
         or detail.accrual_year is not None
     ):
         raise ValueError("Modelo 193 pending disclosure must use the prescribed recipient values")
@@ -201,6 +234,7 @@ def materialize_modelo_193_disclosure_phases(
     *,
     filing_year: int,
     pending_disclosure_years: frozenset[int],
+    authority: GovernedFactSource | None = None,
 ) -> tuple[Modelo193PhaseRow, ...]:
     """Derive active pending and later-settlement disclosure rows.
 
@@ -212,6 +246,7 @@ def materialize_modelo_193_disclosure_phases(
     a second row to Modelo 123; a later settlement is a disclosure phase of the
     same allocation.
     """
+    selected = require_governed_fact_authority(authority, subject="materialize_modelo_193_disclosure_phases")
     rows: list[Modelo193PhaseRow] = []
     seen_allocations: set[tuple[str, str, str]] = set()
     for observation in observations:
@@ -224,7 +259,13 @@ def materialize_modelo_193_disclosure_phases(
         allocation_key = _active_allocation_key(observation, capital)
         _remember_unique_allocation(allocation_key, seen_allocations)
         _validate_active_evidence(observation, capital, recognized_on)
-        row = _row_for_filing_year(observation, capital, filing_year=filing_year, recognized_on=recognized_on)
+        row = _row_for_filing_year(
+            observation,
+            capital,
+            filing_year=filing_year,
+            recognized_on=recognized_on,
+            authority=selected,
+        )
         if row is not None:
             rows.append(row)
     return tuple(sorted(rows, key=_phase_sort_key))
@@ -251,13 +292,14 @@ def _row_for_filing_year(
     *,
     filing_year: int,
     recognized_on: date,
+    authority: GovernedFactSource,
 ) -> Modelo193PhaseRow | None:
     settlement = capital.settlement_event
     if filing_year == recognized_on.year:
         if settlement is None or settlement.occurred_on.year > recognized_on.year:
-            return _pending_row(observation, capital, recognized_on)
+            return _pending_row(observation, capital, recognized_on, authority=authority)
     elif settlement is not None and filing_year == settlement.occurred_on.year:
-        return _settled_prior_accrual_row(observation, capital, recognized_on)
+        return _settled_prior_accrual_row(observation, capital, recognized_on, authority=authority)
     return None
 
 
@@ -302,6 +344,8 @@ def _pending_row(
     observation: RetencionObservation,
     capital: Modelo193CapitalDetail,
     recognized_on: date,
+    *,
+    authority: GovernedFactSource,
 ) -> Modelo193PhaseRow:
     """Build the prescribed 2025 PENDING representation without exposing the holder."""
     actual = capital.pending_payment.actual_recipient_detail
@@ -313,12 +357,14 @@ def _pending_row(
             "country_code": None,
             "province_code": None,
             "perceptor_mediador_flag": None,
-            "pendiente_flag": _pending_flag(),
+            "pendiente_flag": _pending_flag(authority=authority),
             "accrual_year": None,
             "transaction_date": recognized_on,
         }
     )
-    return Modelo193PhaseRow(
+    return create_governed_model(
+        Modelo193PhaseRow,
+        authority=authority,
         phase=Modelo193DisclosurePhase.PENDING,
         filing_year=recognized_on.year,
         original_accrual_year=recognized_on.year,
@@ -337,6 +383,8 @@ def _settled_prior_accrual_row(
     observation: RetencionObservation,
     capital: Modelo193CapitalDetail,
     recognized_on: date,
+    *,
+    authority: GovernedFactSource,
 ) -> Modelo193PhaseRow:
     """Build the actual-recipient payment-year phase from the same allocation."""
     settlement = capital.settlement_event
@@ -349,7 +397,17 @@ def _settled_prior_accrual_row(
             "transaction_date": settlement.occurred_on,
         }
     )
-    return Modelo193PhaseRow(
+    advisory = create_governed_model(
+        Modelo193SettledAmountAuthorityAdvisory,
+        authority=authority,
+        defaults=modelo_193_settled_amount_advisory_defaults,
+        filing_year=settlement.occurred_on.year,
+        accrual_year=recognized_on.year,
+        source_kind=observation.source_kind,
+    )
+    return create_governed_model(
+        Modelo193PhaseRow,
+        authority=authority,
         phase=Modelo193DisclosurePhase.SETTLED_PRIOR_ACCRUAL,
         filing_year=settlement.occurred_on.year,
         original_accrual_year=recognized_on.year,
@@ -362,11 +420,7 @@ def _settled_prior_accrual_row(
         taxable_base=observation.taxable_base,
         retencion_amount=observation.retencion_amount,
         annual_detail=detail,
-        amount_authority_advisory=Modelo193SettledAmountAuthorityAdvisory(
-            filing_year=settlement.occurred_on.year,
-            accrual_year=recognized_on.year,
-            source_kind=observation.source_kind,
-        ),
+        amount_authority_advisory=advisory,
     )
 
 

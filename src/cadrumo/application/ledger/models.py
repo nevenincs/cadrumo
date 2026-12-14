@@ -17,8 +17,6 @@ from pydantic import (
     model_validator,
 )
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
 from ...core.concepto_capital_mobiliario import ConceptoCapitalMobiliario
 from ...core.decimal.grammar import is_non_negative_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
@@ -47,6 +45,8 @@ from ...core.period import Period
 from ...core.prorrata_exclusions import Art104TresExclusion
 from ...core.text_bounds import NonEmptyStr
 from ...domain.buckets.event import BUCKET_ACTOR_LABEL_MAX_LENGTH
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_deduction_catalogue import require_iva_deduction_fact_kind
 from ...domain.calculations.registry.prorrata_exclusions import require_art104_tres_exclusion
 from ...domain.calculations.registry.prorrata_vocabulary import require_input_classification
@@ -179,30 +179,57 @@ class ManualLedgerTransactionInput(_LedgerCountryCodeModel):
     @classmethod
     @pydantic_validation_boundary
     def _require_registry_art104_tres_exclusion(cls, value: object) -> object:
-        """Accept only exclusion tokens declared by the published facts authority."""
-        if value is None:
-            return None
-        return require_art104_tres_exclusion(value)
+        """Structurally parse exclusion tokens without reading ambient authority."""
+        if value is None or isinstance(value, Art104TresExclusion):
+            return value
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("Art104TresExclusion token must be a non-empty string")
+            return Art104TresExclusion(stripped)
+        return value
 
     @field_validator("deduction_fact_kind", mode="before", check_fields=False)
     @classmethod
     @pydantic_validation_boundary
     def _require_registry_deduction_fact_kind(cls, value: object) -> object:
-        """Accept only deduction-kind tokens declared by fact 0085."""
+        """Structurally parse deduction-kind tokens without reading ambient authority."""
         if value is None or isinstance(value, IvaDeductionFactKind):
             return value
-        return require_iva_deduction_fact_kind(
-            value, authority=require_governed_fact_authority(None, subject="require iva deduction fact kind")
-        )
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("IvaDeductionFactKind token must be a non-empty string")
+            return IvaDeductionFactKind.from_registry(stripped)
+        return value
 
     @field_validator("input_classification", mode="before", check_fields=False)
     @classmethod
     @pydantic_validation_boundary
     def _require_registry_input_classification(cls, value: object) -> object:
-        """Accept only input-use tokens declared by fact 0116."""
+        """Structurally parse input-use tokens without reading ambient authority."""
         if value is None or isinstance(value, InputClassification):
             return value
-        return require_input_classification(value)
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("InputClassification token must be a non-empty string")
+            return InputClassification.from_registry(stripped)
+        return value
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate governed IVA exclusion, deduction kind, and input classification against ``authority``."""
+        selected = require_explicit_authority(authority, subject=type(self).__name__)
+        exclusion = getattr(self, "art_104_tres_exclusion", None)
+        if exclusion is not None:
+            require_art104_tres_exclusion(exclusion, authority=selected)
+        deduction = getattr(self, "deduction_fact_kind", None)
+        if deduction is not None:
+            require_iva_deduction_fact_kind(deduction, authority=selected)
+        classification = getattr(self, "input_classification", None)
+        if classification is not None:
+            require_input_classification(classification, authority=selected)
+        return self
 
 
 class ManualLedgerTransactionCommand(ManualLedgerTransactionInput):

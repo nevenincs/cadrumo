@@ -21,9 +21,9 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field, InstanceOf, NonNegativeInt, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, Field, InstanceOf, NonNegativeInt, field_validator, model_validator
 
 from ...core.aggregation import (
     COUNTERPART_SOURCE_KIND_ORDER,
@@ -42,7 +42,8 @@ from ...core.period import Period
 from ...core.spanish_postcode import SPANISH_MUNICIPALITY_CODE_PATTERN, SpanishPostcode, SpanishProvinceCode
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
-from ...domain.calculations.registry.form_codes import form_codes_in_scope, form_for_role, require_form_fit
+from ...domain.calculations.registry.form_codes import form_for_role, require_form_fit_for, resolve_form_codes
+from ...domain.calculations.registry.governed_fact_boundary import create_governed_model, require_explicit_authority
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.calculations.registry.withholding_bindings import WithholdingObservation
@@ -95,7 +96,7 @@ class Modelo180StructuredAddress(BaseModel):
             raise CoreValidationError("the municipality code must start with the province code")
         return self
 
-    @field_validator(
+    _FORM_FIT_FIELDS = (
         "municipality",
         "locality",
         "street_type",
@@ -110,10 +111,13 @@ class Modelo180StructuredAddress(BaseModel):
         "door",
         "complement",
     )
-    @classmethod
-    @pydantic_validation_boundary
-    def _fits_the_declared_field(cls, value: str, info: ValidationInfo) -> str | None:
-        return require_form_fit(value, f"m180.address.{info.field_name}")
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-coded address field widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo180StructuredAddress")
+        for field_name in self._FORM_FIT_FIELDS:
+            require_form_fit_for(getattr(self, field_name), f"m180.address.{field_name}", authority=selected)
+        return self
 
 
 _M180_FORM_CODES_FACT = "modelo-180-perceptor-form-codes"
@@ -123,10 +127,10 @@ def _modelo180_sign(taxable_base: Decimal) -> Literal["positive", "reimbursement
     return "reimbursement" if taxable_base < 0 else "positive"
 
 
-def _require_m180_percentage(value: Decimal) -> Decimal:
+def _require_m180_percentage(value: Decimal, *, authority: GovernedFactSource) -> Decimal:
     """Refuse a percentage above the maximum the Modelo 180 record design can carry."""
-    codes = form_codes_in_scope(_M180_FORM_CODES_FACT)
-    if codes is not None and value > Decimal(codes.code("withholding_percentage.maximum")):
+    codes = resolve_form_codes(_M180_FORM_CODES_FACT, authority=authority)
+    if value > Decimal(codes.code("withholding_percentage.maximum")):
         raise ValueError("withholding percentage exceeds the Modelo 180 record design")
     return value
 
@@ -153,16 +157,15 @@ class Modelo180PropertyEvidence(BaseModel):
     withholding_percentage: Decimal = Field(ge=Decimal("0"), decimal_places=2)
     representative_nif: TaxIdIdentityToken | None = Field(default=None, min_length=1, max_length=16)
 
-    @model_validator(mode="after")
-    def _conditional_property_identity(self) -> Modelo180PropertyEvidence:
-        codes = form_codes_in_scope(_M180_FORM_CODES_FACT)
-        if codes is None:
-            return self
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate situation, modality, cadastral reference, and percentage against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo180PropertyEvidence")
+        codes = resolve_form_codes(_M180_FORM_CODES_FACT, authority=selected)
         if self.situation not in codes.codes("situation.codes"):
             raise ValueError("situation is not a code the Modelo 180 record design declares")
         if self.modality not in codes.codes("modality.codes"):
             raise ValueError("modality is not a code the Modelo 180 record design declares")
-        _require_m180_percentage(self.withholding_percentage)
+        _require_m180_percentage(self.withholding_percentage, authority=selected)
         if self.situation in codes.codes("situation.with_cadastral_reference"):
             if self.cadastral_reference is None:
                 raise ValueError("this situation requires a cadastral reference")
@@ -200,13 +203,13 @@ class Modelo193PendingPaymentEvidence(BaseModel):
     nonpayment_cause: Modelo193NonpaymentCause
     actual_recipient_detail: WithholdingObservation
 
-    @field_validator("perception_key")
-    @classmethod
-    def _declared_pending_key(cls, value: str) -> str:
-        catalogue = form_codes_in_scope("modelo-190-193-withholding-binding-catalogue")
-        if catalogue is not None and value not in catalogue.codes("identification_block_claves"):
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``perception_key`` against the Modelo 190/193 withholding catalogue."""
+        selected = require_explicit_authority(authority, subject="Modelo193PendingPaymentEvidence")
+        catalogue = resolve_form_codes("modelo-190-193-withholding-binding-catalogue", authority=selected)
+        if self.perception_key not in catalogue.codes("identification_block_claves"):
             raise ValueError("this perception key has no pending-payment treatment in the record design")
-        return value
+        return self
 
     @model_validator(mode="after")
     def _is_a_supported_unpaid_perception(self) -> Modelo193PendingPaymentEvidence:
@@ -320,10 +323,11 @@ class Modelo180Type2Row(BaseModel):
     retencion_amount: Decimal = Field(ge=Decimal("0"))
     withholding_percentage: Decimal = Field(ge=Decimal("0"), decimal_places=2)
 
-    @field_validator("withholding_percentage")
-    @classmethod
-    def _percentage_within_design(cls, value: Decimal) -> Decimal:
-        return _require_m180_percentage(value)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``withholding_percentage`` against the Modelo 180 record design."""
+        selected = require_explicit_authority(authority, subject="Modelo180Type2Row")
+        _require_m180_percentage(self.withholding_percentage, authority=selected)
+        return self
 
     @property
     def sign(self) -> Literal["positive", "reimbursement"]:
@@ -356,7 +360,12 @@ class RetencionesAggregation(BaseModel):
         _validate_rollup_totals(self)
         _validate_perceptor_count(self)
         _validate_type2_record_count(self)
-        _validate_type2_rows_match_modelo(self)
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate Modelo 180 type-2 row ownership against ``authority``."""
+        selected = require_explicit_authority(authority, subject="RetencionesAggregation")
+        _validate_type2_rows_match_modelo(self, authority=selected)
         return self
 
 
@@ -384,8 +393,12 @@ def _validate_type2_record_count(aggregation: RetencionesAggregation) -> None:
         raise ValueError("type2_record_count must equal the canonical emitted row count")
 
 
-def _validate_type2_rows_match_modelo(aggregation: RetencionesAggregation) -> None:
-    lease_annual = form_for_role("withholding.lease_annual")
+def _validate_type2_rows_match_modelo(
+    aggregation: RetencionesAggregation,
+    *,
+    authority: GovernedFactSource,
+) -> None:
+    lease_annual = form_for_role("withholding.lease_annual", authority=authority)
     if aggregation.modelo != lease_annual and aggregation.type2_rows:
         raise ValueError("Modelo 180 type-2 rows cannot belong to another modelo")
     if aggregation.modelo != lease_annual or not aggregation.type2_rows:
@@ -586,7 +599,9 @@ def _aggregate_for_modelo(
             ),
         )
     perceptors = {row.perceptor_nif for row in rollups}
-    return RetencionesAggregation(
+    return create_governed_model(
+        RetencionesAggregation,
+        authority=operation,
         modelo=modelo,
         period=period,
         rollups=tuple(rollups),
@@ -666,7 +681,9 @@ def aggregate_retenciones_180(
     )
     filtered = _filtered_modelo180_observations(observations, period=period, operation=operation)
     type2_rows = _modelo180_type2_rows(filtered, filing_year=period.filing_year)
-    return RetencionesAggregation(
+    return create_governed_model(
+        RetencionesAggregation,
+        authority=operation,
         modelo=aggregation.modelo,
         period=aggregation.period,
         rollups=aggregation.rollups,

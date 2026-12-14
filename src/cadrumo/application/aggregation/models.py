@@ -28,8 +28,9 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.i18n.translatable import Translatable as tr
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.categories.spending_category import SpendingCategory
-from ...domain.categories.spending_category_catalogue import require_spending_category
 from .errors import AggregationValidationError
 
 
@@ -38,13 +39,16 @@ def _coerce_spending_category(value: object) -> object:
 
     Strict pydantic refuses str→Enum coercion by default. Wrapping the
     field with a ``BeforeValidator`` keeps registry/JSON payloads (which
-    carry the enum's ``.value`` string) loadable without weakening
-    strict-mode for every other field on the model.
+    carry the enum's ``.value`` string) loadable without reading ambient
+    registry authority during structural construction.
     """
     if value is None or isinstance(value, SpendingCategory):
         return value
     if isinstance(value, str):
-        return require_spending_category(value)
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("SpendingCategory token must be a non-empty string")
+        return SpendingCategory.from_registry(stripped)
     return value
 
 
@@ -80,6 +84,13 @@ class CasillaProvenance(BaseModel):
     def _freeze_transaction_ids(cls, value: Sequence[str]) -> tuple[str, ...]:
         """Freeze ``value`` into an immutable tuple."""
         return tuple(value)
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate any declared spending category against ``authority``."""
+        selected = require_explicit_authority(authority, subject="CasillaProvenance")
+        if self.category_id is not None:
+            self.category_id.validate_governed_facts(selected)
+        return self
 
 
 class CasillaAggregation(BaseModel):

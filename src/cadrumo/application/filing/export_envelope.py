@@ -8,6 +8,7 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -21,6 +22,8 @@ from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONF
 from ...core.period import Period
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...domain.calculations.registry.form_codes import resolve_form_codes
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.ids import RecordId
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_exports import (
@@ -173,7 +176,7 @@ def _validate_envelope_filing_producer(
         raise ValueError("filing-envelope producer taxpayer must match the approved draft subject")
 
 
-def envelope_period_token(period: Period) -> str:
+def envelope_period_token(period: Period, *, authority: GovernedFactSource | None = None) -> str:
     """Return the two-character ``PP`` token the envelope grammar prints for ``period``.
 
     A filing period whose registry token is two characters prints itself. Every
@@ -187,7 +190,8 @@ def envelope_period_token(period: Period) -> str:
     token = period.registry_token
     #: The envelope grammar prints the filing period as the fixed ``PP`` span of its
     #: record identifier ``<T{modelo}0{AAAA}{PP}0000>``, in the prefix and the relative closer.
-    extent = resolve_form_codes(_FORM_ROW_CODES_FACT).integer("aeat.envelope.period_extent")
+    selected = require_governed_fact_authority(authority, subject="envelope_period_token")
+    extent = resolve_form_codes(_FORM_ROW_CODES_FACT, authority=selected).integer("aeat.envelope.period_extent")
     if len(token) != extent:
         raise FilingExportDesignIntegrityError(
             f"filing period {period!s} has no {extent}-character envelope representation",
@@ -197,11 +201,16 @@ def envelope_period_token(period: Period) -> str:
     return token
 
 
-def _declared_envelope_period_token(period: Period, *, envelope: FilingEnvelopeDefinition | None) -> str:
+def _declared_envelope_period_token(
+    period: Period,
+    *,
+    envelope: FilingEnvelopeDefinition | None,
+    authority: GovernedFactSource | None = None,
+) -> str:
     """Interpret a scheme-qualified quarter only under an envelope that declares printing it bare."""
     scheme_quarter = period.scheme_quarter
     if scheme_quarter is None:
-        return envelope_period_token(period)
+        return envelope_period_token(period, authority=authority)
     if envelope is None or envelope.scheme_period_form != "bare_quarter":
         raise FilingExportDesignIntegrityError(
             "a scheme quarter requires an envelope that declares its bare quarter",
@@ -210,13 +219,22 @@ def _declared_envelope_period_token(period: Period, *, envelope: FilingEnvelopeD
     return scheme_quarter.value
 
 
-def envelope_closer_bytes(*, modelo: Modelo, period: Period, envelope: FilingEnvelopeDefinition | None = None) -> bytes:
+def envelope_closer_bytes(
+    *,
+    modelo: Modelo,
+    period: Period,
+    envelope: FilingEnvelopeDefinition | None = None,
+    authority: GovernedFactSource | None = None,
+) -> bytes:
     """Derive the declared relative closing identifier."""
     discriminant = _ENVELOPE_GRAMMAR_LITERALS[FilingEnvelopePrefixRole.DISCRIMINANT]
     record_type = _ENVELOPE_GRAMMAR_LITERALS[FilingEnvelopePrefixRole.RECORD_TYPE]
-    period_token = _declared_envelope_period_token(period, envelope=envelope)
+    period_token = _declared_envelope_period_token(period, envelope=envelope, authority=authority)
     closer = f"</T{modelo.value}{discriminant}{period.filing_year:04d}{period_token}{record_type}".encode("ascii")
-    if len(closer) != (extent := resolve_form_codes(_FORM_ROW_CODES_FACT).integer("aeat.envelope.closer_extent")):
+    selected = require_governed_fact_authority(authority, subject="envelope_closer_bytes")
+    if len(closer) != (
+        extent := resolve_form_codes(_FORM_ROW_CODES_FACT, authority=selected).integer("aeat.envelope.closer_extent")
+    ):
         raise FilingExportDesignIntegrityError(
             f"filing-envelope closer must render to the declared {extent}-byte extent",
             translated_message="errors.integrity.filing_export_envelope_closer_extent",
@@ -265,8 +283,6 @@ class FilingEnvelopeRenderResult(BaseModel):
             raise ValueError(
                 f"filing-envelope prefix must retain its declared {self.envelope.prefix_extent}-byte extent"
             )
-        if self.closer != envelope_closer_bytes(modelo=self.modelo, period=self.period, envelope=self.envelope):
-            raise ValueError("filing-envelope closer must be derived from the selected modelo and filing period")
         expected_terminator = b"\r\n" if self.envelope.record_terminator == "crlf" else b""
         if self.terminator != expected_terminator:
             raise ValueError("filing-envelope terminator must match the source-declared record marker")
@@ -279,6 +295,18 @@ class FilingEnvelopeRenderResult(BaseModel):
             raise ValueError("filing-envelope payload digest must be derived from emitted bytes")
         if self.total_length != len(self.payload):
             raise ValueError("filing-envelope total must be derived from emitted bytes")
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate envelope closer derivation against ``authority``."""
+        selected = require_explicit_authority(authority, subject="FilingEnvelopeRenderResult")
+        if self.closer != envelope_closer_bytes(
+            modelo=self.modelo,
+            period=self.period,
+            envelope=self.envelope,
+            authority=selected,
+        ):
+            raise ValueError("filing-envelope closer must be derived from the selected modelo and filing period")
         return self
 
 

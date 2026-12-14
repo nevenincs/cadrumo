@@ -74,36 +74,40 @@ def modelo_for_income_kind(income_kind: WithholdingIncomeKind) -> str | None:
     return _routing().under("income_kind").get(income_kind.value)
 
 
-def _modelos_for(kinds: frozenset[WithholdingIncomeKind]) -> frozenset[str]:
-    routes = _routing().under("income_kind")
+def _modelos_for(
+    kinds: frozenset[WithholdingIncomeKind],
+    *,
+    authority: GovernedFactSource | None = None,
+) -> frozenset[str]:
+    routes = _routing(authority).under("income_kind")
     return frozenset(routes[kind.value] for kind in kinds)
 
 
-def ledger_payment_modelos() -> frozenset[str]:
+def ledger_payment_modelos(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
     """Return the periodic modelos a ledger payment can evidence."""
-    return _modelos_for(LEDGER_PAID_INCOME_KINDS)
+    return _modelos_for(LEDGER_PAID_INCOME_KINDS, authority=authority)
 
 
-def invoice_evidence_modelos() -> frozenset[str]:
+def invoice_evidence_modelos(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
     """Return the periodic modelos a received invoice can evidence."""
-    return _modelos_for(INVOICE_EVIDENCED_INCOME_KINDS)
+    return _modelos_for(INVOICE_EVIDENCED_INCOME_KINDS, authority=authority)
 
 
-def require_invoice_evidence_modelo(value: str) -> str:
-    """Return ``value`` unless the scope's routing says a received invoice cannot evidence it.
-
-    The wire models validate with this, and a client reading a result holds no authority.
-    """
+def require_invoice_evidence_modelo(value: str, *, authority: GovernedFactSource | None = None) -> str:
+    """Return ``value`` unless the authority's routing says a received invoice cannot evidence it."""
+    if authority is not None:
+        if value not in invoice_evidence_modelos(authority=authority):
+            raise ValueError(f"a received invoice evidences no withholding on modelo {value!r}")
+        return value
     if form_codes_in_scope(_ROUTING_FACT) is not None and value not in invoice_evidence_modelos():
         raise ValueError(f"a received invoice evidences no withholding on modelo {value!r}")
     return value
 
 
-def refuses_ledger_payment_evidence(modelo: str) -> bool:
-    """Report whether the scope's routing says a ledger payment cannot evidence ``modelo``.
-
-    A model validator reads this; a client outside every scope has nothing to decide.
-    """
+def refuses_ledger_payment_evidence(modelo: str, *, authority: GovernedFactSource | None = None) -> bool:
+    """Report whether the authority's routing says a ledger payment cannot evidence ``modelo``."""
+    if authority is not None:
+        return modelo not in ledger_payment_modelos(authority=authority)
     return form_codes_in_scope(_ROUTING_FACT) is not None and modelo not in ledger_payment_modelos()
 
 

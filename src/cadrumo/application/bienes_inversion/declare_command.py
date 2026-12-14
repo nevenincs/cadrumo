@@ -16,10 +16,11 @@ adapter maps it to its own message; a different frontend maps it differently.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Self
 
-from pydantic import BaseModel, NonNegativeInt, field_validator
+from pydantic import BaseModel, NonNegativeInt
 
-from ...core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
+from ...core.errors.hierarchy import CadrumoError
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.bienes_inversion.register import (
     BienesInversionIvaRegister,
@@ -27,6 +28,12 @@ from ...domain.bienes_inversion.register import (
     BienInversionIvaRecord,
 )
 from ...domain.bienes_inversion.vocabulary import BienInversionDisposalRegime, BienInversionKind
+from ...domain.calculations.registry.bienes_inversion_catalogue import (
+    require_bien_inversion_disposal_regime,
+    require_bien_inversion_kind,
+)
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from .service import BienesInversionRegisterService
 
 
@@ -62,25 +69,14 @@ class BienInversionDeclarationCommand(BaseModel):
     disposal_year: NonNegativeInt | None = None
     disposal_regime: BienInversionDisposalRegime | None = None
 
-    @field_validator("kind", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _kind_from_registry(cls, value: object) -> BienInversionKind:
-        from ...domain.calculations.registry.bienes_inversion_catalogue import require_bien_inversion_kind
-
-        return require_bien_inversion_kind(value)
-
-    @field_validator("disposal_regime", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _disposal_regime_from_registry(cls, value: object) -> BienInversionDisposalRegime | None:
-        if value is None:
-            return None
-        from ...domain.calculations.registry.bienes_inversion_catalogue import (
-            require_bien_inversion_disposal_regime,
-        )
-
-        return require_bien_inversion_disposal_regime(value)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate capital-good kind and disposal regime against ``authority``."""
+        selected = require_explicit_authority(authority, subject="BienInversionDeclarationCommand")
+        with validating_governed_facts(selected):
+            require_bien_inversion_kind(self.kind.value)
+            if self.disposal_regime is not None:
+                require_bien_inversion_disposal_regime(self.disposal_regime.value)
+        return self
 
 
 class BienInversionDeclarationResultV1(BaseModel):

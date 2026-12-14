@@ -128,9 +128,12 @@ def _screen_observation(authority: IvaLedgerObservation) -> IvaLedgerObservation
 
 
 def _sectorised(*, sector_regime: str, sector_percentage: str) -> IvaLedgerProrrataApportionment:
+    from ....domain.calculations.registry.prorrata_register_catalogue import general_prorrata_register_regime
+
     return IvaLedgerProrrataApportionment(
         percentage=Decimal("50"),
         provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
+        regime=general_prorrata_register_regime(authority=_pinned_operation()),
         sector_apportionments=(
             IvaLedgerSectorApportionment(
                 sector_id="comercio",

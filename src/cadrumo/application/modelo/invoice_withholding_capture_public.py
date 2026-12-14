@@ -9,14 +9,19 @@ from __future__ import annotations
 from datetime import date
 from typing import Self
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.filing_year import FourDigitYear
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.spanish_postcode import SpanishProvinceCode
-from ...domain.calculations.registry.form_codes import exceeds_form_bound, require_form_fit, require_form_width
+from ...domain.calculations.registry.form_codes import (
+    exceeds_form_bound_for,
+    require_form_fit_for,
+    require_form_width_for,
+)
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..aggregation.invoice_retencion import InvoiceWithholdingEvidenceRequest
 from ..aggregation.retenciones import Modelo180StructuredAddress, Modelo193NonpaymentCause
 from ..aggregation.service import PerModeloAggregationCommand
@@ -143,48 +148,25 @@ class PublicAnnualRecipientDetail(BaseModel):
         """Project every canonical annual-recipient field into the public graph."""
         return cls.model_validate(public_value(value), strict=True)
 
-    @field_validator("subclave")
-    @classmethod
-    @pydantic_validation_boundary
-    def _subclave_fits_the_declared_field(cls, value: str | None) -> str | None:
-        return require_form_fit(value, "withholding.subclave_max")
-
-    @field_validator("province_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _province_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "withholding.province_digits")
-
-    @field_validator("naturaleza")
-    @classmethod
-    @pydantic_validation_boundary
-    def _naturaleza_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "withholding.naturaleza_digits")
-
-    @field_validator("fecha_inicio_prestamo", "fecha_vencimiento_prestamo", "fecha_devengo")
-    @classmethod
-    @pydantic_validation_boundary
-    def _date_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "withholding.date_digits")
-
-    @field_validator("numero_orden")
-    @classmethod
-    @pydantic_validation_boundary
-    def _orden_is_within_the_declared_ceiling(cls, value: int | None) -> int | None:
-        if value is not None and exceeds_form_bound(value, "withholding.numero_orden_max"):
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-coded field widths and bounds against ``authority``."""
+        selected = require_explicit_authority(authority, subject="PublicAnnualRecipientDetail")
+        require_form_fit_for(self.subclave, "withholding.subclave_max", authority=selected)
+        require_form_width_for(self.province_code, "withholding.province_digits", authority=selected)
+        require_form_width_for(self.naturaleza, "withholding.naturaleza_digits", authority=selected)
+        for date_value in (self.fecha_inicio_prestamo, self.fecha_vencimiento_prestamo, self.fecha_devengo):
+            require_form_width_for(date_value, "withholding.date_digits", authority=selected)
+        if self.numero_orden is not None and exceeds_form_bound_for(
+            self.numero_orden, "withholding.numero_orden_max", authority=selected
+        ):
             raise ModeloCalculateDetailRowsError(
                 "the order number is above the ceiling the form declares",
                 translated_message="application.modelo.errors.withholding_order_number_above_form_ceiling",
-                context={"order_number": str(value)},
+                context={"order_number": str(self.numero_orden)},
                 precondition_verdict=calculate_detail_rows_verdict("withholding_order_number_above_form_ceiling"),
             )
-        return value
-
-    @field_validator("codigo_emisor")
-    @classmethod
-    @pydantic_validation_boundary
-    def _emisor_fits_the_declared_field(cls, value: str | None) -> str | None:
-        return require_form_fit(value, "withholding.codigo_emisor_max")
+        require_form_fit_for(self.codigo_emisor, "withholding.codigo_emisor_max", authority=selected)
+        return self
 
 
 class PublicModelo180Address(Modelo180StructuredAddress):
@@ -278,11 +260,11 @@ class PublicInvoiceWithholdingCommand(BaseModel):
     modelo: str
     period: PublicPeriod
 
-    @field_validator("modelo")
-    @classmethod
-    @pydantic_validation_boundary
-    def _require_invoice_evidence_modelo(cls, value: str) -> str:
-        return require_invoice_evidence_modelo(value)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``modelo`` as an invoice-evidenced withholding modelo against ``authority``."""
+        selected = require_explicit_authority(authority, subject="PublicInvoiceWithholdingCommand")
+        require_invoice_evidence_modelo(self.modelo, authority=selected)
+        return self
 
     @classmethod
     def from_domain(cls, value: PerModeloAggregationCommand) -> Self:
