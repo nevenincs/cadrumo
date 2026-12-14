@@ -272,7 +272,7 @@ def _calculated_lines(
     period = Period.from_year_and_code(year, _QUARTER)
     decision = _opening_balance(period, year) if modelo == "303" else None
     if decision is not None:
-        IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+        IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
     snapshot = published_authority_operation().snapshot(modelo, filing_year=year, period=_QUARTER)
     unit = create_work_unit(
         bucket_id=_BUCKET,

@@ -179,77 +179,80 @@ def _load_usage_ratios_for_test(*, bucket_id: str) -> UsageRatioProfile:
         return load_usage_ratios(bucket_id=bucket_id, operation=operation)
 
 
-_RUNTIME_DEFAULT_REFUSAL_CASES: tuple[tuple[str, Callable[[], object]], ...] = (
-    ("workflow_state", lambda: WorkflowStateRepository().load()),
-    ("workflow_runs", lambda: WorkflowRunRepository().list()),
-    ("bucket_events", lambda: BucketEventHistoryRepository().load()),
-    (
-        "auth_diagnostics",
-        lambda: list_auth_diagnostics(persistence=build_auth_diagnostic_persistence()),
-    ),
-    (
-        "auth_apoderado",
-        lambda: build_apoderado_config_repository(bucket_id=BUCKET_A_ID, settings=load_settings()),
-    ),
-    ("auth_session", lambda: session_store.load(Path("/profile/active/aeat-session"))),
-    ("google_oauth_token", lambda: google_session_store.load_token("operator-google")),
-    ("google_oauth_metadata", lambda: google_session_store.load_metadata("operator-google")),
-    ("google_drive_config", lambda: google_session_store.load_drive_config("operator-google")),
-    ("llm_cache_stats", lambda: LLMCache(root_dir=Path("runtime-cache")).stats()),
-    ("llm_usage_load", lambda: UsageRecorder(root_dir=Path("runtime-usage")).load_records()),
-    ("llm_run_telemetry", lambda: LLMRunRecorder(root_dir=Path("runtime-run-record")).load_records()),
-    ("llm_consent_ledger", lambda: EvidenceConsentLedger().load_entries()),
-    (
-        "sede_artefact",
-        lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_artefact(
-            "secure-object:financial:" + "a" * 64,
+with bundled_indexed_authority().operation() as operation:
+    _RUNTIME_DEFAULT_REFUSAL_CASES: tuple[tuple[str, Callable[[], object]], ...] = (
+        ("workflow_state", lambda: WorkflowStateRepository().load()),
+        ("workflow_runs", lambda: WorkflowRunRepository().list()),
+        ("bucket_events", lambda: BucketEventHistoryRepository().load()),
+        (
+            "auth_diagnostics",
+            lambda: list_auth_diagnostics(persistence=build_auth_diagnostic_persistence()),
         ),
-    ),
-    (
-        "sede_observation",
-        lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_observation(Path("observation")),
-    ),
-    ("attachment", lambda: AttachmentStore().read_bytes("a" * 64)),
-    ("transactions", lambda: TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
-    ("invoices", lambda: InvoiceCatalogueRepository().load()),
-    ("filing_drafts", lambda: ModeloDraftRepository(bucket_id=BUCKET_A_ID).load("d" * 64)),
-    ("submission", lambda: SubmissionRepository().list_submission_ids()),
-    ("justificante", lambda: tuple(sorted(JustificanteRepository().iter_ids()))),
-    (
-        "filing_history",
-        lambda: ModeloHistoryRepository(
-            ports=FilingHistoryPorts(
-                repository=FilingHistoryRepositoryAdapter(objects=secure_object_repository_for_bucket(BUCKET_A_ID)),
-                bucket_id=BUCKET_A_ID,
+        (
+            "auth_apoderado",
+            lambda: build_apoderado_config_repository(bucket_id=BUCKET_A_ID, settings=load_settings()),
+        ),
+        ("auth_session", lambda: session_store.load(Path("/profile/active/aeat-session"))),
+        ("google_oauth_token", lambda: google_session_store.load_token("operator-google")),
+        ("google_oauth_metadata", lambda: google_session_store.load_metadata("operator-google")),
+        ("google_drive_config", lambda: google_session_store.load_drive_config("operator-google")),
+        ("llm_cache_stats", lambda: LLMCache(root_dir=Path("runtime-cache")).stats()),
+        ("llm_usage_load", lambda: UsageRecorder(root_dir=Path("runtime-usage")).load_records()),
+        ("llm_run_telemetry", lambda: LLMRunRecorder(root_dir=Path("runtime-run-record")).load_records()),
+        ("llm_consent_ledger", lambda: EvidenceConsentLedger().load_entries()),
+        (
+            "sede_artefact",
+            lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_artefact(
+                "secure-object:financial:" + "a" * 64,
             ),
-        ).list_modelos(),
-    ),
-    ("modelo_work_units", lambda: WorkUnitCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
-    ("modelo_calculation_revisions", lambda: CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
-    ("modelo_filing_records", lambda: ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
-    ("modelo_verification_reports", lambda: VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
-    (
-        "calculation_observations",
-        lambda: CalculationObservationRepository(bucket_id=BUCKET_A_ID).load_observation(
-            "303",
-            Period.from_year_and_code(2026, "1T"),
         ),
-    ),
-    ("iva_wallet_decisions", lambda: IvaWalletDecisionRepository().list_decisions()),
-    (
-        "iva_wallet_decision_history",
-        lambda: load_decision_history(
-            IvaWalletDecisionRepository(), WALLET_SUBJECT_ID, Period.from_year_and_code(2026, "2T")
+        (
+            "sede_observation",
+            lambda: FiledDeclaracionObservationStore(Path("sede-cache")).load_observation(Path("observation")),
         ),
-    ),
-    ("iva_compensation_history", lambda: _load_iva_compensation_history_for_test(bucket_id=BUCKET_A_ID)),
-    ("usage_ratios", lambda: _load_usage_ratios_for_test(bucket_id=BUCKET_A_ID)),
-    (
-        "borrador_100_snapshot",
-        lambda: build_borrador_100_snapshot_repository(bucket_id=BUCKET_A_ID).list_snapshots(),
-    ),
-    ("profile_inventory", lambda: InventoryLedgerRepository().load()),
-)
+        ("attachment", lambda: AttachmentStore().read_bytes("a" * 64)),
+        ("transactions", lambda: TransactionCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        ("invoices", lambda: InvoiceCatalogueRepository().load()),
+        ("filing_drafts", lambda: ModeloDraftRepository(bucket_id=BUCKET_A_ID).load("d" * 64)),
+        ("submission", lambda: SubmissionRepository().list_submission_ids()),
+        ("justificante", lambda: tuple(sorted(JustificanteRepository().iter_ids()))),
+        (
+            "filing_history",
+            lambda: ModeloHistoryRepository(
+                ports=FilingHistoryPorts(
+                    repository=FilingHistoryRepositoryAdapter(objects=secure_object_repository_for_bucket(BUCKET_A_ID)),
+                    bucket_id=BUCKET_A_ID,
+                ),
+            ).list_modelos(),
+        ),
+        ("modelo_work_units", lambda: WorkUnitCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        ("modelo_calculation_revisions", lambda: CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        ("modelo_filing_records", lambda: ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        ("modelo_verification_reports", lambda: VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        (
+            "calculation_observations",
+            lambda: CalculationObservationRepository(bucket_id=BUCKET_A_ID).load_observation(
+                "303",
+                Period.from_year_and_code(2026, "1T"),
+            ),
+        ),
+        ("iva_wallet_decisions", lambda: IvaWalletDecisionRepository(operation=operation).list_decisions()),
+        (
+            "iva_wallet_decision_history",
+            lambda: load_decision_history(
+                IvaWalletDecisionRepository(operation=operation),
+                WALLET_SUBJECT_ID,
+                Period.from_year_and_code(2026, "2T"),
+            ),
+        ),
+        ("iva_compensation_history", lambda: _load_iva_compensation_history_for_test(bucket_id=BUCKET_A_ID)),
+        ("usage_ratios", lambda: _load_usage_ratios_for_test(bucket_id=BUCKET_A_ID)),
+        (
+            "borrador_100_snapshot",
+            lambda: build_borrador_100_snapshot_repository(bucket_id=BUCKET_A_ID).list_snapshots(),
+        ),
+        ("profile_inventory", lambda: InventoryLedgerRepository().load()),
+    )
 
 
 def test_current_runtime_defaults_refuse_missing_session(tmp_path: Path) -> None:
@@ -583,7 +586,8 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
                 operation=operation,
             )
         CalculationObservationRepository(bucket_id=BUCKET_A_ID).save(envelope_a)
-        IvaWalletDecisionRepository().save_decision(decision_a)
+        with bundled_indexed_authority().operation() as operation:
+            IvaWalletDecisionRepository(operation=operation).save_decision(decision_a)
         IvaCompensationHistoryRepository(bucket_id=BUCKET_A_ID).save_period(iva_state(BUCKET_A_ID))
         save_usage_ratios_with_secure_object_writes(usage_a, (), bucket_id=BUCKET_A_ID)
 
@@ -604,13 +608,17 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
             )
             is None
         )
-        assert IvaWalletDecisionRepository().list_decisions() == ()
-        assert (
-            load_decision_history(
-                IvaWalletDecisionRepository(), WALLET_SUBJECT_ID, Period.from_year_and_code(2026, "2T")
+        with bundled_indexed_authority().operation() as operation:
+            assert IvaWalletDecisionRepository(operation=operation).list_decisions() == ()
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                load_decision_history(
+                    IvaWalletDecisionRepository(operation=operation),
+                    WALLET_SUBJECT_ID,
+                    Period.from_year_and_code(2026, "2T"),
+                )
+                == ()
             )
-            == ()
-        )
         with bundled_indexed_authority().operation() as operation:
             assert IvaCompensationHistoryRepository(bucket_id=BUCKET_B_ID).list_periods(operation=operation) == ()
         assert _load_usage_ratios_for_test(bucket_id=BUCKET_B_ID) == UsageRatioProfile()
@@ -634,7 +642,8 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
                     operation=operation,
                 )
             )
-        IvaWalletDecisionRepository().save_decision(decision_b)
+        with bundled_indexed_authority().operation() as operation:
+            IvaWalletDecisionRepository(operation=operation).save_decision(decision_b)
         IvaCompensationHistoryRepository(bucket_id=BUCKET_B_ID).save_period(iva_state(BUCKET_B_ID))
         save_usage_ratios_with_secure_object_writes(usage_b, (), bucket_id=BUCKET_B_ID)
 
@@ -649,7 +658,8 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
             "303",
             Period.from_year_and_code(2026, "1T"),
         )
-        wallet_repo = IvaWalletDecisionRepository()
+        with bundled_indexed_authority().operation() as operation:
+            wallet_repo = IvaWalletDecisionRepository(operation=operation)
         decisions = wallet_repo.list_decisions()
         decision_history = load_decision_history(wallet_repo, WALLET_SUBJECT_ID, Period.from_year_and_code(2026, "2T"))
         with bundled_indexed_authority().operation() as operation:

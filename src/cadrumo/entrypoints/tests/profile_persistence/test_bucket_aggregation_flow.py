@@ -285,7 +285,7 @@ def test_calculate_modelo_revision_from_bucket_aggregation_uses_bucket_transacti
     tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing)))
 
     wallet_decision = _wallet_decision(period="1T", selected_amount=Decimal("0.00"))
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(wallet_decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(wallet_decision)
 
     with _calculation_ports() as ports:
         revision = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
@@ -482,7 +482,7 @@ def test_modelo_303_bucket_aggregation_traces_positive_negative_zero_and_compens
     )
     tx_repo.save(TransactionCatalogue.from_transactions(ledger_rows))
 
-    wallet_decision_repo = IvaWalletDecisionRepository(objects=secure_objects)
+    wallet_decision_repo = IvaWalletDecisionRepository(objects=secure_objects, operation=operation)
     _baseline_303_bindings = {
         "modelo-303-compensacion-pendiente-anteriores": Decimal("0.00"),
         "modelo-303-autoconsumo-promotor-base": Decimal("0.00"),
@@ -706,7 +706,7 @@ def test_first_period_empty_ledger_m303_calculates_zero_sin_actividad(
 
     # The IVA wallet authority recorded a non-blocking first-period zero decision,
     # so prior compensation was grounded rather than silently assumed.
-    decision = IvaWalletDecisionRepository(objects=secure_objects).load_decision(
+    decision = IvaWalletDecisionRepository(objects=secure_objects, operation=operation).load_decision(
         persona_tax_id("alta.titular"),
         Period.from_year_and_code(2026, "1T"),
     )

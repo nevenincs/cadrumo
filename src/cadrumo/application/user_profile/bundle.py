@@ -101,6 +101,7 @@ def serialize_profile_bundle(
         bucket_id=bucket_id,
         custody_profile=normalize_storage_custody_profile(custody_profile),
         profile_decode_context=profile_decode_context,
+        operation=authority_operation,
     )
 
     # The profile record validates only against its pinned schema, so the

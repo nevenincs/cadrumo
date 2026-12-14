@@ -217,7 +217,7 @@ def _file_negative_2t_period(*, redeme_enrolled: bool, period: str = _REFUND_PER
             taxpayer_nif=_TAX_ID,
             wallet=None,
             repository=CalculationObservationRepository(),
-            decision_repository=IvaWalletDecisionRepository(),
+            decision_repository=IvaWalletDecisionRepository(operation=operation),
             decided_at=_DECIDED_AT,
             treat_absent_recurrence_as_first_period=True,
             local_recurrence=None,

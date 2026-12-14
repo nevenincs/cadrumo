@@ -17,6 +17,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 )
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
     published_snapshot,
@@ -99,26 +100,27 @@ def _m303_work_id() -> str:
 
 
 def _store_zero_prior_compensation(runtime_profile: TestRuntimeProfile) -> None:
-    IvaWalletDecisionRepository(objects=runtime_profile.repository).save_decision(
-        IvaCompensationReconciliationDecision(
-            taxpayer_nif="12345678Z",
-            target_year=2025,
-            target_period=Period.from_year_and_code(2025, "1T"),
-            target_registry_snapshot_ref=published_snapshot("303", filing_year=2025, period="1T").snapshot_ref,
-            source_registry_snapshot_refs=(),
-            selected_authority="aeat_wallet",
-            selected_amount=Decimal("0.00"),
-            wallet_amount=Decimal("0.00"),
-            local_recurrence_amount=None,
-            override_amount=None,
-            divergence="match",
-            blocked=False,
-            stale_wallet=False,
-            reason_identity="aeat_wallet_validated",
-            wallet_captured_at=_DECIDED_AT,
-            decided_at=_DECIDED_AT,
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(objects=runtime_profile.repository, operation=operation).save_decision(
+            IvaCompensationReconciliationDecision(
+                taxpayer_nif="12345678Z",
+                target_year=2025,
+                target_period=Period.from_year_and_code(2025, "1T"),
+                target_registry_snapshot_ref=published_snapshot("303", filing_year=2025, period="1T").snapshot_ref,
+                source_registry_snapshot_refs=(),
+                selected_authority="aeat_wallet",
+                selected_amount=Decimal("0.00"),
+                wallet_amount=Decimal("0.00"),
+                local_recurrence_amount=None,
+                override_amount=None,
+                divergence="match",
+                blocked=False,
+                stale_wallet=False,
+                reason_identity="aeat_wallet_validated",
+                wallet_captured_at=_DECIDED_AT,
+                decided_at=_DECIDED_AT,
+            )
         )
-    )
 
 
 def _calculate(work_unit_id: str):

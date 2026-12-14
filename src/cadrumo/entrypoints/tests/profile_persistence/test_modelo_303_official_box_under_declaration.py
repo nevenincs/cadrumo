@@ -308,7 +308,7 @@ def _seeded_calculation(
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
     event_repo = BucketEventHistoryRepository(objects=secure_objects)
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(_wallet_decision())
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(_wallet_decision())
 
     sale = _iva_transaction(
         "general-sale",
@@ -418,7 +418,7 @@ def test_calculate_rejects_caller_override_of_projected_box(
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
     event_repo = BucketEventHistoryRepository(objects=secure_objects)
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(_wallet_decision())
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(_wallet_decision())
 
     sale = _iva_transaction(
         "general-sale",

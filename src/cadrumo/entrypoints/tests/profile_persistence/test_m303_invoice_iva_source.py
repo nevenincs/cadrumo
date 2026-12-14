@@ -350,7 +350,7 @@ def _seed_linked_quarter(
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     decision = _wallet_decision(operation)
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
 
     invoices = InvoiceCatalogue()
     transactions = TransactionCatalogue()

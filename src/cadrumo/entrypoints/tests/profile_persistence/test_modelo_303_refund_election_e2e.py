@@ -187,7 +187,8 @@ def _file_modelo_revision(
 
 
 def _reconcile_modelo_303_iva_compensation(snapshot: Any, **kwargs: Any) -> Any:
-    kwargs.setdefault("decision_repository", IvaWalletDecisionRepository())
+    with bundled_indexed_authority().operation() as operation:
+        kwargs.setdefault("decision_repository", IvaWalletDecisionRepository(operation=operation))
     with bundled_indexed_authority().operation() as operation:
         return reconcile_modelo_303_iva_compensation(snapshot, operation=operation, **kwargs)
 

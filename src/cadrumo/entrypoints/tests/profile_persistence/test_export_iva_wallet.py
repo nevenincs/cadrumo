@@ -60,7 +60,8 @@ def _wallet_decision_repository_at(sidecar_db: Path) -> tuple[IvaWalletDecisionR
         engine=get_engine(settings),
         namespace_registry=STORAGE_NAMESPACE_REGISTRY,
     )
-    return IvaWalletDecisionRepository(objects=objects), settings
+    with bundled_indexed_authority().operation() as operation:
+        return IvaWalletDecisionRepository(objects=objects, operation=operation), settings
 
 
 def test_export_refuses_modelo_303_when_persisted_wallet_decision_is_blocked(
@@ -79,7 +80,7 @@ def test_export_refuses_modelo_303_when_persisted_wallet_decision_is_blocked(
         ),
     )
     seed_modelo_303_1t_clean_state(bucket_id=bucket_id, taxpayer_tax_id=taxpayer_nif, operation=operation)
-    IvaWalletDecisionRepository().save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
+    IvaWalletDecisionRepository(operation=operation).save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
 
     with (
         pytest.raises(ModeloIvaWalletReconciliationBlocked, match="stale_wallet_local_recurrence_requires_override"),
@@ -114,7 +115,9 @@ def test_export_refuses_modelo_303_when_persisted_wallet_decision_is_filed_histo
         ),
     )
     seed_modelo_303_1t_clean_state(bucket_id=bucket_id, taxpayer_tax_id=taxpayer_nif, operation=operation)
-    IvaWalletDecisionRepository().save_decision(filed_history_only_wallet_decision(taxpayer_nif=taxpayer_nif))
+    IvaWalletDecisionRepository(operation=operation).save_decision(
+        filed_history_only_wallet_decision(taxpayer_nif=taxpayer_nif)
+    )
 
     with (
         pytest.raises(ModeloIvaWalletReconciliationBlocked, match="filed_history_requires_override"),
@@ -151,7 +154,12 @@ def test_export_modelo_303_uses_injected_wallet_decision_repository(
     seed_modelo_303_1t_clean_state(bucket_id=bucket_id, taxpayer_tax_id=taxpayer_nif, operation=operation)
     decision_repo, decision_settings = _wallet_decision_repository_at(tmp_path / "wallet-decisions-export.db")
     decision_repo.save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
-    assert IvaWalletDecisionRepository().load_decision(taxpayer_nif, Period.from_year_and_code(2026, "2T")) is None
+    assert (
+        IvaWalletDecisionRepository(operation=operation).load_decision(
+            taxpayer_nif, Period.from_year_and_code(2026, "2T")
+        )
+        is None
+    )
 
     try:
         with (
@@ -194,7 +202,9 @@ def test_verify_modelo_303_surfaces_filed_history_only_wallet_decision_as_blocki
             Period.from_year_and_code(2026, "2T"), operation=operation
         ),
     )
-    IvaWalletDecisionRepository().save_decision(filed_history_only_wallet_decision(taxpayer_nif=taxpayer_nif))
+    IvaWalletDecisionRepository(operation=operation).save_decision(
+        filed_history_only_wallet_decision(taxpayer_nif=taxpayer_nif)
+    )
 
     with bundled_indexed_authority().operation() as operation:
         report = verify_modelo_revision_with_preconditions(
@@ -235,7 +245,12 @@ def test_verify_modelo_303_uses_injected_wallet_decision_repository(
     )
     decision_repo, decision_settings = _wallet_decision_repository_at(tmp_path / "wallet-decisions.db")
     decision_repo.save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
-    assert IvaWalletDecisionRepository().load_decision(taxpayer_nif, Period.from_year_and_code(2026, "2T")) is None
+    assert (
+        IvaWalletDecisionRepository(operation=operation).load_decision(
+            taxpayer_nif, Period.from_year_and_code(2026, "2T")
+        )
+        is None
+    )
 
     try:
         with bundled_indexed_authority().operation() as operation:
@@ -282,7 +297,12 @@ def test_file_modelo_303_uses_injected_wallet_decision_repository_before_mutatio
     )
     decision_repo, decision_settings = _wallet_decision_repository_at(tmp_path / "wallet-decisions-file.db")
     decision_repo.save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
-    assert IvaWalletDecisionRepository().load_decision(taxpayer_nif, Period.from_year_and_code(2026, "2T")) is None
+    assert (
+        IvaWalletDecisionRepository(operation=operation).load_decision(
+            taxpayer_nif, Period.from_year_and_code(2026, "2T")
+        )
+        is None
+    )
     revision_for_approval = CalculationRevisionCatalogueRepository().load().get(calc_rev_id)
     assert revision_for_approval is not None
     verification_repo = VerificationReportCatalogueRepository(bucket_id=bucket_id)

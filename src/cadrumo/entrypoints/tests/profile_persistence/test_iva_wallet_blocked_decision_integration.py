@@ -110,7 +110,7 @@ def _reconcile_modelo_303_iva_compensation(
             taxpayer_nif=taxpayer_nif,
             wallet=wallet,
             repository=repository,
-            decision_repository=IvaWalletDecisionRepository(),
+            decision_repository=IvaWalletDecisionRepository(operation=operation),
             decided_at=decided_at,
             max_wallet_age_days=max_wallet_age_days,
             local_recurrence=local_recurrence,
@@ -246,13 +246,14 @@ def test_unpersisted_wallet_decision_cannot_feed_modelo_303_engine(tmp_path: Pat
             local_recurrence=local_recurrence,
             prefill_report=prefill_report,
         )
-        assert (
-            IvaWalletDecisionRepository().load_decision(
-                TAXPAYER_NIF,
-                period(TARGET_YEAR, TARGET_PERIOD),
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                IvaWalletDecisionRepository(operation=operation).load_decision(
+                    TAXPAYER_NIF,
+                    period(TARGET_YEAR, TARGET_PERIOD),
+                )
+                is None
             )
-            is None
-        )
 
         with bundled_indexed_authority().operation() as operation:
             work_unit, work_repo, calc_repo, _event_repo = work_unit_repositories_with_modelo_303_work_unit(

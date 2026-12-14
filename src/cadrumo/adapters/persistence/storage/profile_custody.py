@@ -186,6 +186,7 @@ from .recovery_key import canonical_recovery_code, generate_recovery_key
 from .secure_object_namespaces import USER_PROFILE_VALUE_NAMESPACE
 
 if TYPE_CHECKING:
+    from ....domain.calculations.registry.authority import PinnedAuthorityOperation
     from ....domain.calculations.registry.authority_artifact import ProfileDecodeContext
 
 
@@ -686,6 +687,7 @@ class _PersistenceProfileCustody:
         bucket_id: str,
         profile: StorageCustodyProfile,
         profile_decode_context: ProfileDecodeContext,
+        operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyCarryMaterial:
         # Carry reaches the ledger, invoice and workflow graphs, which in turn
         # reach the authenticated profile aggregate.  Importing it at module
@@ -697,6 +699,7 @@ class _PersistenceProfileCustody:
             bucket_id=bucket_id,
             profile=profile,
             profile_decode_context=profile_decode_context,
+            operation=operation,
         )
 
     def record_crypto(self) -> ProfileRecordCryptoPort:

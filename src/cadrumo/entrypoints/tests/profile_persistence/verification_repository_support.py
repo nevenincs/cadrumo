@@ -36,6 +36,7 @@ from cadrumo.application.auth.tests.certificate_secret_fakes import InMemoryCert
 from cadrumo.application.modelo.verification_repository_ports import VerificationRepositoryBundle
 from cadrumo.application.workflow.persistence import WorkflowRunRepository
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.entrypoints.adapter_composition_ports import build_draft_review_ports
 from cadrumo.entrypoints.adapter_composition_work_ports import (
     build_ledger_membership_ports,
@@ -51,36 +52,37 @@ def build_test_verification_repository_bundle() -> VerificationRepositoryBundle:
     objects = secure_object_repository_for_active_bucket()
     transaction_repository = TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects)
     publication_source_epoch, commit_publication = build_verification_publication(objects)
-    return VerificationRepositoryBundle(
-        calculation=CalculationRevisionCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        work_unit=WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        filing=ModeloRecordCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        transaction=transaction_repository,
-        verification=VerificationReportCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        bucket_event=BucketEventHistoryRepository(objects=objects),
-        observation=CalculationObservationRepository(objects=objects),
-        iva_compensation_history=IvaCompensationHistoryRepository(objects=objects),
-        iva_compensation_decision=IvaWalletDecisionRepository(objects=objects),
-        participation_index=TransactionParticipationIndexRepository(bucket_id=bucket_id, objects=objects),
-        workflow_run=WorkflowRunRepository(objects=objects),
-        justificante=JustificanteRepository(objects=objects),
-        draft_review_ports=build_draft_review_ports(bucket_id=bucket_id),
-        workflow_gate_ports=build_workflow_gate_ports(bucket_id=bucket_id),
-        retencion_observation_ports=RetencionObservationPorts(
-            repository=RetencionObservationRepositoryAdapter(objects=objects),
-        ),
-        percepcion_observation_ports=PercepcionObservationPorts(
-            repository=PercepcionObservationRepositoryAdapter(objects=objects),
-        ),
-        ledger_membership_ports=build_ledger_membership_ports(
-            bucket_id=bucket_id, transaction_repository=transaction_repository
-        ),
-        credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
-        prorrata_register=ProrrataRegisterRepository(bucket_id=bucket_id, objects=objects),
-        attachment=AttachmentStore(objects=objects),
-        publication_source_epoch=publication_source_epoch,
-        commit_publication=commit_publication,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return VerificationRepositoryBundle(
+            calculation=CalculationRevisionCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            work_unit=WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            filing=ModeloRecordCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            transaction=transaction_repository,
+            verification=VerificationReportCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            bucket_event=BucketEventHistoryRepository(objects=objects),
+            observation=CalculationObservationRepository(objects=objects),
+            iva_compensation_history=IvaCompensationHistoryRepository(objects=objects),
+            iva_compensation_decision=IvaWalletDecisionRepository(objects=objects, operation=operation),
+            participation_index=TransactionParticipationIndexRepository(bucket_id=bucket_id, objects=objects),
+            workflow_run=WorkflowRunRepository(objects=objects),
+            justificante=JustificanteRepository(objects=objects),
+            draft_review_ports=build_draft_review_ports(bucket_id=bucket_id),
+            workflow_gate_ports=build_workflow_gate_ports(bucket_id=bucket_id),
+            retencion_observation_ports=RetencionObservationPorts(
+                repository=RetencionObservationRepositoryAdapter(objects=objects),
+            ),
+            percepcion_observation_ports=PercepcionObservationPorts(
+                repository=PercepcionObservationRepositoryAdapter(objects=objects),
+            ),
+            ledger_membership_ports=build_ledger_membership_ports(
+                bucket_id=bucket_id, transaction_repository=transaction_repository
+            ),
+            credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
+            prorrata_register=ProrrataRegisterRepository(bucket_id=bucket_id, objects=objects),
+            attachment=AttachmentStore(objects=objects),
+            publication_source_epoch=publication_source_epoch,
+            commit_publication=commit_publication,
+        )
 
 
 def build_test_certificate_secret_backend_factory() -> InMemoryCertificateSecretBackendFactory:

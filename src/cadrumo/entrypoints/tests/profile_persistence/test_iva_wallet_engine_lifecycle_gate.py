@@ -71,7 +71,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
 def _reconcile_modelo_303_iva_compensation(snapshot: Any, **kwargs: Any) -> Any:
-    kwargs.setdefault("decision_repository", IvaWalletDecisionRepository())
+    with bundled_indexed_authority().operation() as operation:
+        kwargs.setdefault("decision_repository", IvaWalletDecisionRepository(operation=operation))
     with bundled_indexed_authority().operation() as operation:
         return reconcile_modelo_303_iva_compensation(snapshot, operation=operation, **kwargs)
 
@@ -98,7 +99,8 @@ def _verify_modelo_revision(calculation_revision_id: str, **kwargs: Any) -> Any:
 
 
 def _require_persisted_iva_compensation_decision_matches_revision(work_unit: Any, revision: Any, **kwargs: Any) -> Any:
-    kwargs.setdefault("repository", IvaWalletDecisionRepository())
+    with bundled_indexed_authority().operation() as operation:
+        kwargs.setdefault("repository", IvaWalletDecisionRepository(operation=operation))
     with bundled_indexed_authority().operation() as operation:
         return require_persisted_iva_compensation_decision_matches_revision(
             work_unit,
@@ -305,13 +307,13 @@ def test_persisted_wallet_ages_before_lifecycle_use(
         if age_days == 31:
             assert _require_persisted_iva_compensation_decision_matches_revision(work_unit, revision) is not None
         else:
-            supplied = IvaWalletDecisionRepository().load_decision(TAXPAYER_NIF, work_unit.period)
+            supplied = IvaWalletDecisionRepository(operation=operation).load_decision(TAXPAYER_NIF, work_unit.period)
             refreshed = resolve_iva_compensation_decision_for_calculation(
                 work_unit,
                 snapshot=snapshot_303(),
                 operation=operation,
                 supplied_decision=supplied,
-                repository=IvaWalletDecisionRepository(),
+                repository=IvaWalletDecisionRepository(operation=operation),
                 observation_repository=CalculationObservationRepository(),
                 history_repository=IvaCompensationHistoryRepository(),
                 binding_values=None,
@@ -323,7 +325,7 @@ def test_persisted_wallet_ages_before_lifecycle_use(
             assert isinstance(refreshed, IvaCompensationReconciliationDecision) and refreshed.blocked
             with pytest.raises(ModeloIvaWalletReconciliationBlocked):
                 _require_persisted_iva_compensation_decision_matches_revision(work_unit, revision)
-            decision = IvaWalletDecisionRepository().load_decision(TAXPAYER_NIF, work_unit.period)
+            decision = IvaWalletDecisionRepository(operation=operation).load_decision(TAXPAYER_NIF, work_unit.period)
             assert decision is not None and decision.stale_wallet and decision.blocked
             assert decision.wallet_captured_at == DECIDED_AT
 

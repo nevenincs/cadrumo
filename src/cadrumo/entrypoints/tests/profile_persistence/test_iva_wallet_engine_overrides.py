@@ -74,16 +74,17 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 def _modelo_iva_wallet_seed_ports() -> ModeloIvaWalletSeedPorts:
     """Compose the real persistence adapters for this adapter-layer test."""
     objects = secure_object_repository_for_bucket(BUCKET_ID)
-    return ModeloIvaWalletSeedPorts(
-        work_unit_repository=WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
-        calculation_repository=CalculationRevisionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
-        bucket_event_repository=BucketEventHistoryRepository(objects=objects),
-        calculation_observation_ports=CalculationObservationPorts(
-            observation_repository=CalculationObservationRepository(objects=objects),
-            iva_wallet_decision_repository=IvaWalletDecisionRepository(objects=objects),
-        ),
-        iva_compensation_history_repository=IvaCompensationHistoryRepository(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ModeloIvaWalletSeedPorts(
+            work_unit_repository=WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
+            calculation_repository=CalculationRevisionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
+            bucket_event_repository=BucketEventHistoryRepository(objects=objects),
+            calculation_observation_ports=CalculationObservationPorts(
+                observation_repository=CalculationObservationRepository(objects=objects),
+                iva_wallet_decision_repository=IvaWalletDecisionRepository(objects=objects, operation=operation),
+            ),
+            iva_compensation_history_repository=IvaCompensationHistoryRepository(),
+        )
 
 
 def test_oversized_override_locator_refuses_before_decision_or_audit_write(tmp_path: Path) -> None:
@@ -131,7 +132,7 @@ def test_missing_wallet_requires_explicit_override_before_real_modelo_303_engine
             taxpayer_nif=TAXPAYER_NIF,
             wallet=None,
             repository=observation_repo,
-            decision_repository=IvaWalletDecisionRepository(),
+            decision_repository=IvaWalletDecisionRepository(operation=operation),
             override=IvaCompensationOverride(
                 amount=Decimal("1200.00"),
                 operator_explanation=(

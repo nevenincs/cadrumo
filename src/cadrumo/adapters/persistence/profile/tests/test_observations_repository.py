@@ -27,6 +27,7 @@ from cadrumo.application.calculations.observations_repository import (
 from cadrumo.core.errors.error_codes import build_error_envelope
 from cadrumo.core.errors.hierarchy import CoreValidationError
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
     IvaCompensationReconciliationDecision,
@@ -245,8 +246,11 @@ def test_load_decision_returns_hashed_key_record(tmp_path: Path) -> None:
         decided_at=decided_at,
     )
 
-    with isolated_runtime_profile(tmp_path=tmp_path):
-        repo = IvaWalletDecisionRepository()
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repo = IvaWalletDecisionRepository(operation=operation)
         repo.save_decision(decision)
 
         loaded = repo.load_decision("87654321B", Period.from_year_and_code(2025, "2T"))

@@ -92,7 +92,7 @@ def test_wallet_only_modelo_303_can_be_locally_filed_with_real_clave_provider_pr
                     pending=Decimal("1200.00"), taxpayer_nif=taxpayer_nif, captured_at=_FILING_WALLET_CAPTURED_AT
                 ),
                 repository=CalculationObservationRepository(),
-                decision_repository=IvaWalletDecisionRepository(),
+                decision_repository=IvaWalletDecisionRepository(operation=operation),
                 decided_at=_FILING_WALLET_CAPTURED_AT,
                 local_recurrence=None,
                 prefill_report=BindingPrefillReport(prefilled=(), binding_values={}),
@@ -218,7 +218,7 @@ def _calculate_verify_and_file_303_with_wallet_credit(
                 pending=wallet_pending, taxpayer_nif=taxpayer_nif, captured_at=_FILING_WALLET_CAPTURED_AT
             ),
             repository=CalculationObservationRepository(),
-            decision_repository=IvaWalletDecisionRepository(),
+            decision_repository=IvaWalletDecisionRepository(operation=operation),
             decided_at=_FILING_WALLET_CAPTURED_AT,
             local_recurrence=None,
             prefill_report=BindingPrefillReport(prefilled=(), binding_values={}),
@@ -420,7 +420,7 @@ def test_local_filed_303_compensation_updates_wallet_balance_but_next_period_sti
                 taxpayer_nif=taxpayer_nif,
                 wallet=None,
                 repository=CalculationObservationRepository(),
-                decision_repository=IvaWalletDecisionRepository(),
+                decision_repository=IvaWalletDecisionRepository(operation=operation),
                 decided_at=decided_1t_at,
                 treat_absent_recurrence_as_first_period=True,
                 local_recurrence=None,

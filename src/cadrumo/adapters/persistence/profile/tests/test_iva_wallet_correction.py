@@ -49,7 +49,7 @@ from cadrumo.application.modelo.iva_wallet_values import taxpayer_nif_for_bucket
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
 from cadrumo.domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
@@ -102,22 +102,23 @@ def _taxpayer_nif() -> str:
 def _seed_ports() -> ModeloIvaWalletSeedPorts:
     """Bind the IVA-wallet ports locally to this adapter test's secure store."""
     objects = secure_object_repository_for_bucket(_BUCKET_ID)
-    return ModeloIvaWalletSeedPorts(
-        work_unit_repository=WorkUnitCatalogueRepository(
-            bucket_id=_BUCKET_ID,
-            objects=objects,
-        ),
-        calculation_repository=CalculationRevisionCatalogueRepository(
-            bucket_id=_BUCKET_ID,
-            objects=objects,
-        ),
-        bucket_event_repository=BucketEventHistoryRepository(objects=objects),
-        calculation_observation_ports=CalculationObservationPorts(
-            observation_repository=CalculationObservationRepository(objects=objects),
-            iva_wallet_decision_repository=IvaWalletDecisionRepository(objects=objects),
-        ),
-        iva_compensation_history_repository=IvaCompensationHistoryRepository(objects=objects),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ModeloIvaWalletSeedPorts(
+            work_unit_repository=WorkUnitCatalogueRepository(
+                bucket_id=_BUCKET_ID,
+                objects=objects,
+            ),
+            calculation_repository=CalculationRevisionCatalogueRepository(
+                bucket_id=_BUCKET_ID,
+                objects=objects,
+            ),
+            bucket_event_repository=BucketEventHistoryRepository(objects=objects),
+            calculation_observation_ports=CalculationObservationPorts(
+                observation_repository=CalculationObservationRepository(objects=objects),
+                iva_wallet_decision_repository=IvaWalletDecisionRepository(objects=objects, operation=operation),
+            ),
+            iva_compensation_history_repository=IvaCompensationHistoryRepository(objects=objects),
+        )
 
 
 def _history_repository():

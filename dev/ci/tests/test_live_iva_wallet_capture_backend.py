@@ -146,10 +146,11 @@ def test_wallet_capture_backend_persists_reloads_reconciles_and_hides_storage_id
         reloaded_wallet = FiledDeclaracionObservationStore(tmp_path / "wallet-evidence").load_iva_wallet_observation(
             Path(report.observation_path),
         )
-        reloaded_decision = IvaWalletDecisionRepository().load_decision(
-            _TAXPAYER_REF,
-            Period.from_year_and_code(FILING_YEAR, "2T"),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            reloaded_decision = IvaWalletDecisionRepository(operation=operation).load_decision(
+                _TAXPAYER_REF,
+                Period.from_year_and_code(FILING_YEAR, "2T"),
+            )
 
         assert reloaded_wallet == observation
         assert reloaded_decision is not None
@@ -175,7 +176,8 @@ def test_wallet_reconciliation_uses_runtime_bound_repository_for_decision_persis
         isolated_runtime_profile(tmp_path=tmp_path / "wallet-profile", bucket_id=_SESSION_BUCKET_ID) as profile,
     ):
         observation_repo = CalculationObservationRepository(objects=profile.repository)
-        decision_repo = IvaWalletDecisionRepository(objects=profile.repository)
+        with bundled_indexed_authority().operation() as operation:
+            decision_repo = IvaWalletDecisionRepository(objects=profile.repository, operation=operation)
         _store_prior_compensation(amount=Decimal("1200.00"))
         observation = parse_iva_compensation_wallet_html(
             _wallet_html(
@@ -204,9 +206,14 @@ def test_wallet_reconciliation_uses_runtime_bound_repository_for_decision_persis
         assert report.divergence == "match"
         assert decision_repo.load_decision(_TAXPAYER_REF, Period.from_year_and_code(FILING_YEAR, "2T")) is not None
 
-    with isolated_runtime_profile(tmp_path=tmp_path / "other-profile", bucket_id=_OTHER_SESSION_BUCKET_ID):
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path / "other-profile", bucket_id=_OTHER_SESSION_BUCKET_ID),
+        bundled_indexed_authority().operation() as operation,
+    ):
         assert (
-            IvaWalletDecisionRepository().load_decision(_TAXPAYER_REF, Period.from_year_and_code(FILING_YEAR, "2T"))
+            IvaWalletDecisionRepository(operation=operation).load_decision(
+                _TAXPAYER_REF, Period.from_year_and_code(FILING_YEAR, "2T")
+            )
             is None
         )
 
@@ -248,7 +255,7 @@ def test_iva_wallet_history_report_surfaces_lots_and_authority_decisions(
                 source_observation_key=f"303:{MIDDLE_YEAR}:1T:EXP-{MIDDLE_YEAR}-1T",
             ),
         )
-        IvaWalletDecisionRepository().save_decision(
+        IvaWalletDecisionRepository(operation=operation).save_decision(
             IvaCompensationReconciliationDecision(
                 taxpayer_nif=_TAXPAYER_REF,
                 target_year=FILING_YEAR,
@@ -366,7 +373,7 @@ def test_remote_iva_evidence_roundtrips_through_profile_secure_sql(
         assert _secure_object_namespace_count(profile.paths.database_file, wallet_ref.parts[-2]) == 1
         assert not (tmp_path / "remote-iva-evidence").exists()
 
-        IvaWalletDecisionRepository().save_decision(
+        IvaWalletDecisionRepository(operation=operation).save_decision(
             IvaCompensationReconciliationDecision(
                 taxpayer_nif=_TAXPAYER_REF,
                 target_year=FILING_YEAR,
@@ -412,7 +419,7 @@ def test_remote_iva_evidence_roundtrips_through_profile_secure_sql(
         reloaded_history = IvaCompensationHistoryRepository().load_period(
             Period.from_year_and_code(PRIOR_YEAR, "4T"), operation=pinned
         )
-        reloaded_decision = IvaWalletDecisionRepository().load_decision(
+        reloaded_decision = IvaWalletDecisionRepository(operation=operation).load_decision(
             _TAXPAYER_REF,
             Period.from_year_and_code(FILING_YEAR, "1T"),
         )

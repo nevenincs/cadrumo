@@ -374,7 +374,8 @@ def test_modelo_303_reconciliation_auto_zeroes_from_positive_prior_local_filing(
         _save_positive_second_quarter_filing()
         snapshot = published_authority_operation().snapshot("303", filing_year=2026, period="3T")
         repository = CalculationObservationRepository()
-        decision_repository = IvaWalletDecisionRepository()
+        with bundled_indexed_authority().operation() as operation:
+            decision_repository = IvaWalletDecisionRepository(operation=operation)
         with bundled_indexed_authority().operation() as operation:
             local_recurrence, prefill_report = extract_modelo_303_local_iva_compensation_recurrence(
                 snapshot,
@@ -436,7 +437,7 @@ def test_disabled_generic_recurrence_producer_contributes_nothing_to_the_returne
                 taxpayer_nif=_TAXPAYER_REF,
                 wallet=None,
                 repository=repository,
-                decision_repository=IvaWalletDecisionRepository(),
+                decision_repository=IvaWalletDecisionRepository(operation=operation),
                 decided_at=_NOW,
                 local_recurrence=None,
                 prefill_report=BindingPrefillReport(prefilled=(), binding_values={}),
@@ -458,7 +459,10 @@ def test_modelo_303_reconciliation_refuses_explicit_decision_repository_from_for
     with isolated_two_bucket_runtime(tmp_path=tmp_path) as runtime:
         snapshot = published_authority_operation().snapshot("303", filing_year=2026, period="2T")
         observation_repository = CalculationObservationRepository(objects=runtime.primary.repository)
-        foreign_decision_repository = IvaWalletDecisionRepository(objects=runtime.secondary.repository)
+        with bundled_indexed_authority().operation() as operation:
+            foreign_decision_repository = IvaWalletDecisionRepository(
+                objects=runtime.secondary.repository, operation=operation
+            )
 
         with (
             pytest.raises(IvaCompensationReconciliationInputError) as excinfo,
@@ -478,13 +482,14 @@ def test_modelo_303_reconciliation_refuses_explicit_decision_repository_from_for
 
         assert str(excinfo.value) == "application.calculations.iva_wallet.errors.decision_repository_backend_split"
 
-        assert (
-            IvaWalletDecisionRepository(objects=runtime.primary.repository).load_decision(
-                _TAXPAYER_REF,
-                Period.from_year_and_code(2026, "2T"),
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                IvaWalletDecisionRepository(objects=runtime.primary.repository, operation=operation).load_decision(
+                    _TAXPAYER_REF,
+                    Period.from_year_and_code(2026, "2T"),
+                )
+                is None
             )
-            is None
-        )
         with runtime.switch_to_secondary():
             assert (
                 foreign_decision_repository.load_decision(
@@ -501,7 +506,8 @@ def test_modelo_303_reconciliation_persists_explicit_same_bucket_decision_reposi
     """An explicit repository sharing the active encrypted bucket keeps the decision readable."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         observation_repository = CalculationObservationRepository(objects=profile.repository)
-        decision_repository = IvaWalletDecisionRepository(objects=profile.repository)
+        with bundled_indexed_authority().operation() as operation:
+            decision_repository = IvaWalletDecisionRepository(objects=profile.repository, operation=operation)
         snapshot = published_authority_operation().snapshot("303", filing_year=2026, period="2T")
 
         with bundled_indexed_authority().operation() as operation:

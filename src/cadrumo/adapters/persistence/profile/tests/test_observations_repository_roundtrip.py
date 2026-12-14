@@ -540,8 +540,11 @@ def test_iva_wallet_reconciliation_decision_v2_roundtrip_preserves_reason_identi
 ) -> None:
     """An IVA wallet reconciliation decision round-trips as AUDIT state."""
 
-    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        repo = IvaWalletDecisionRepository()
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path) as profile,
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repo = IvaWalletDecisionRepository(operation=operation)
         decided_at = datetime(2026, 5, 19, 12, 0, 0, tzinfo=UTC)
         decision = IvaCompensationReconciliationDecision(
             taxpayer_nif="12345678Z",
@@ -646,8 +649,11 @@ def test_a_decision_payload_missing_the_unreadable_evidence_flag_reloads_unequal
     omits it. It does not tamper with ciphertext at rest, so it does not prove
     the encrypted envelope would surface the same difference.
     """
-    with isolated_runtime_profile(tmp_path=tmp_path):
-        repo = IvaWalletDecisionRepository()
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repo = IvaWalletDecisionRepository(operation=operation)
         decided_at = datetime(2026, 5, 19, 12, 0, 0, tzinfo=UTC)
         original = IvaCompensationReconciliationDecision(
             taxpayer_nif="12345678Z",
@@ -695,8 +701,11 @@ def test_iva_wallet_reconciliation_decisions_keep_immutable_history(
 ) -> None:
     """Later decisions update latest lookup without deleting prior audit events."""
 
-    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        repo = IvaWalletDecisionRepository()
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path) as profile,
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repo = IvaWalletDecisionRepository(operation=operation)
         first_at = datetime(2026, 5, 19, 12, 0, 0, tzinfo=UTC)
         second_at = datetime(2026, 5, 20, 12, 0, 0, tzinfo=UTC)
         first = IvaCompensationReconciliationDecision(
@@ -744,8 +753,11 @@ def test_iva_wallet_reconciliation_decision_roundtrip_preserves_separate_authori
 ) -> None:
     """A persisted override decision keeps wallet, local, filed-history, and override sources distinct."""
 
-    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        repo = IvaWalletDecisionRepository()
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path) as profile,
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repo = IvaWalletDecisionRepository(operation=operation)
         decided_at = datetime(2026, 5, 21, 12, 0, 0, tzinfo=UTC)
         wallet_captured_at = datetime(2026, 5, 21, 9, 0, 0, tzinfo=UTC)
         authority_sources = (
@@ -988,8 +1000,11 @@ def test_iva_wallet_reconciliation_decision_namespaces_refuse_v1_rows(
     surface: str,
 ) -> None:
     """Both changed encrypted namespaces refuse the exact pre-current version."""
-    with isolated_runtime_profile(tmp_path=tmp_path):
-        repo = IvaWalletDecisionRepository()
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repo = IvaWalletDecisionRepository(operation=operation)
         decision = _wallet_decision()
         repo.save_decision(decision)
         period = Period.from_year_and_code(2026, "2T")
@@ -1032,8 +1047,11 @@ def test_wallet_decision_latest_and_history_commit_together(tmp_path: Path) -> N
     refused, and because both rows now ride one transaction the latest row must
     not survive it either.
     """
-    with isolated_runtime_profile(tmp_path=tmp_path):
-        repo = IvaWalletDecisionRepository()
+    with (
+        isolated_runtime_profile(tmp_path=tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repo = IvaWalletDecisionRepository(operation=operation)
         decision = _wallet_decision()
         latest_key = iva_wallet_decision_key("12345678Z", Period.from_year_and_code(2026, "2T"))
 

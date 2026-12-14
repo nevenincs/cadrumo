@@ -197,26 +197,27 @@ def _seed_ledger_and_wallet(bucket_id: str, *, purchase_deduction_fact_kind: str
             TransactionCatalogue.from_transactions((sale, purchase)),
         )
         InvoiceCatalogueRepository(bucket_id=bucket_id).save(invoice_catalogue)
-        IvaWalletDecisionRepository().save_decision(
-            IvaCompensationReconciliationDecision(
-                taxpayer_nif=directa_normal_tax_id(),
-                target_year=_EXERCISE,
-                target_period=_PERIOD,
-                target_registry_snapshot_ref=snapshot_ref,
-                source_registry_snapshot_refs=(),
-                selected_authority="aeat_wallet",
-                selected_amount=Decimal("0.00"),
-                wallet_amount=Decimal("0.00"),
-                local_recurrence_amount=None,
-                override_amount=None,
-                divergence="match",
-                blocked=False,
-                stale_wallet=False,
-                reason_identity="first_period_zero_aeat_wallet",
-                wallet_captured_at=_WALLET_DECIDED_AT,
-                decided_at=_WALLET_DECIDED_AT,
+        with bundled_indexed_authority().operation() as operation:
+            IvaWalletDecisionRepository(operation=operation).save_decision(
+                IvaCompensationReconciliationDecision(
+                    taxpayer_nif=directa_normal_tax_id(),
+                    target_year=_EXERCISE,
+                    target_period=_PERIOD,
+                    target_registry_snapshot_ref=snapshot_ref,
+                    source_registry_snapshot_refs=(),
+                    selected_authority="aeat_wallet",
+                    selected_amount=Decimal("0.00"),
+                    wallet_amount=Decimal("0.00"),
+                    local_recurrence_amount=None,
+                    override_amount=None,
+                    divergence="match",
+                    blocked=False,
+                    stale_wallet=False,
+                    reason_identity="first_period_zero_aeat_wallet",
+                    wallet_captured_at=_WALLET_DECIDED_AT,
+                    decided_at=_WALLET_DECIDED_AT,
+                )
             )
-        )
     return purchase.transaction_id
 
 

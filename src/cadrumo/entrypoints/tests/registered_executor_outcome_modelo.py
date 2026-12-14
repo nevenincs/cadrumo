@@ -374,9 +374,10 @@ def assert_modelo_iva_wallet_override_outcome(ctx: ExecutorOutcome) -> None:
     assert overridden.evidence_locator == "synthetic:conformance:prior-compensation"
     assert str(overridden.selected_authority) == "taxpayer_override"
     assert str(overridden.divergence) == "override"
-    persisted_override = IvaWalletDecisionRepository().load_decision(
-        SEEDED_SOURCE_TAX_ID, overridden.period.to_period()
-    )
+    with bundled_indexed_authority().operation() as operation:
+        persisted_override = IvaWalletDecisionRepository(operation=operation).load_decision(
+            SEEDED_SOURCE_TAX_ID, overridden.period.to_period()
+        )
     assert persisted_override is not None
     assert str(persisted_override.selected_authority) == "taxpayer_override"
 

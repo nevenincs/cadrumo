@@ -28,6 +28,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.core.i18n.render import tr
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from cadrumo.entrypoints.cli.tests.ordinary_m303_scenarios import joint_return_options
@@ -57,8 +58,11 @@ def _seed_operator() -> None:
     bucket_id = resolve_active_bucket_id()
     assert bucket_id is not None
     snapshot_ref = published_snapshot("303", filing_year=_YEAR, period="1T").snapshot_ref
-    with open_test_profile_session(bucket_id):
-        IvaWalletDecisionRepository().save_decision(
+    with (
+        open_test_profile_session(bucket_id),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        IvaWalletDecisionRepository(operation=operation).save_decision(
             IvaCompensationReconciliationDecision(
                 taxpayer_nif="12345678Z",
                 target_year=_YEAR,

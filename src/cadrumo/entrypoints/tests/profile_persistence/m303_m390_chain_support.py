@@ -415,7 +415,7 @@ def calculate_m303_quarter(
     decision = wallet_decision(
         period=period, filing_year=filing_year, taxpayer_nif=taxpayer_nif, decided_at=calculated_at
     )
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
     with bundled_indexed_authority().operation() as operation:
         result = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             work_unit.work_unit_id,
@@ -697,7 +697,7 @@ def assert_verify_export_and_file_refused(
                 filing_repo=filing_repo,
                 verification_repo=vr_repo,
                 event_repo=event_repo,
-                wallet_repo=IvaWalletDecisionRepository(objects=secure_objects),
+                wallet_repo=IvaWalletDecisionRepository(objects=secure_objects, operation=operation),
                 observation_repo=CalculationObservationRepository(objects=secure_objects),
                 operation=file_operation,
             ),

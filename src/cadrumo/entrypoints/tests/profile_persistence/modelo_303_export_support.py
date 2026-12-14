@@ -432,7 +432,8 @@ def seed_modelo_303_1t_clean_state(
 def _wallet_decision_repository_at(sidecar_root: Path) -> tuple[IvaWalletDecisionRepository, Settings]:
     settings = Settings(cadrumo_storage_root=sidecar_root, cadrumo_active_profile="operator")
     objects = inspect_bucket_storage_runtime("operator", settings).secure_object_repository()
-    return IvaWalletDecisionRepository(objects=objects), settings
+    with bundled_indexed_authority().operation() as operation:
+        return IvaWalletDecisionRepository(objects=objects, operation=operation), settings
 
 
 def calculate_and_verify_modelo_303_revision(
@@ -467,7 +468,7 @@ def calculate_and_verify_modelo_303_revision(
     calc_repo = CalculationRevisionCatalogueRepository()
     event_repo = BucketEventHistoryRepository()
     decision = _wallet_only_decision(taxpayer_nif=taxpayer_nif)
-    IvaWalletDecisionRepository().save_decision(decision)
+    IvaWalletDecisionRepository(operation=operation).save_decision(decision)
 
     work_unit = create_work_unit(
         bucket_id=bucket_id,

@@ -74,7 +74,8 @@ def _wallet(captured_at: datetime) -> IvaCompensationWalletObservation:
 def test_a_wallet_retrieved_twice_credits_the_prior_compensation_once(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         observations = CalculationObservationRepository(objects=profile.repository)
-        decisions = IvaWalletDecisionRepository(objects=profile.repository)
+        with bundled_indexed_authority().operation() as operation:
+            decisions = IvaWalletDecisionRepository(objects=profile.repository, operation=operation)
         snapshot = published_authority_operation().snapshot("303", filing_year=2026, period="2T")
 
         with bundled_indexed_authority().operation() as operation:

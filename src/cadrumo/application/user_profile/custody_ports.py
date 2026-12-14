@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from typing import BinaryIO
 
     from ...domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
     from ...domain.user_profile.portable_export import CarriedSecureObject
 
@@ -691,6 +692,7 @@ class ProfileCustodyPort(Protocol):
         bucket_id: str,
         profile: StorageCustodyProfile,
         profile_decode_context: ProfileDecodeContext,
+        operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyCarryMaterial:
         """Project portable rows and namespace coverage through persistence."""
         ...

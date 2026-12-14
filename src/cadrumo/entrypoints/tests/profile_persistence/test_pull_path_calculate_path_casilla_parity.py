@@ -594,7 +594,7 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
 
     wallet_decision = _m303_wallet_decision()
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(wallet_decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(wallet_decision)
     sale = _m303_iva_transaction(
         "prorrata-sale",
         direction=TransactionDirection.INCOMING,

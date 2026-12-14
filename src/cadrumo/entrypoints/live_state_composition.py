@@ -538,7 +538,9 @@ class AppIvaRemoteStatePort:
         states = IvaCompensationHistoryRepository(objects=self._objects).list_periods(
             operation=self._authority_operation
         )
-        decisions = IvaWalletDecisionRepository(objects=self._objects).list_decisions()
+        decisions = IvaWalletDecisionRepository(
+            objects=self._objects, operation=self._authority_operation
+        ).list_decisions()
         carry_forward = build_iva_compensation_carry_forward_report(
             states,
             as_of_year=as_of_year or today_madrid().year,

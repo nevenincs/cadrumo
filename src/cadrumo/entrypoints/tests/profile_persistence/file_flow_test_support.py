@@ -201,7 +201,7 @@ def calculation_ports_for_test(
         resolved_iva_compensation_decision_repository = (
             iva_compensation_decision_repository
             if iva_compensation_decision_repository is not None
-            else IvaWalletDecisionRepository(objects=objects)
+            else IvaWalletDecisionRepository(objects=objects, operation=operation)
         )
         profile_repository = ProfileRecordRepository.for_current_session(
             normalized_bucket_id,

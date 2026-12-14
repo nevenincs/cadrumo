@@ -334,4 +334,5 @@ def seed_zero_iva_wallet_decision() -> None:
         reason_identity="first_period_zero_aeat_wallet",
         decided_at=IVA_WALLET_DECIDED_AT,
     )
-    IvaWalletDecisionRepository().save_decision(decision)
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(operation=operation).save_decision(decision)

@@ -30,6 +30,7 @@ from cadrumo.application.user_profile.tests.persona_profile_facts import directa
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.core.period import Period
 from cadrumo.core.time.clock import today_madrid
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
     published_supported_filing_years,
@@ -80,8 +81,11 @@ def _save_wallet_decisions(year: int) -> None:
     bucket_id = resolve_active_bucket_id()
     assert bucket_id is not None
     decided_at = datetime.now(UTC)
-    with open_test_profile_session(bucket_id):
-        repository = IvaWalletDecisionRepository()
+    with (
+        open_test_profile_session(bucket_id),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        repository = IvaWalletDecisionRepository(operation=operation)
         for period in _QUARTERS:
             repository.save_decision(
                 IvaCompensationReconciliationDecision(

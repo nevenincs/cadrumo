@@ -503,6 +503,7 @@ def test_every_m232_row_is_carried_under_its_own_key_with_the_stored_payload(
             bucket_id=profile.bucket_id,
             profile=StorageCustodyProfile.STRUCTURED,
             profile_decode_context=operation.profile_decode_context(),
+            operation=operation,
         )
         namespace = MODELO_232_RELATED_PARTY_NAMESPACE
         objects = secure_object_repository_for_active_bucket()

@@ -76,8 +76,12 @@ def test_live_iva_wallet_capture_persists_reconciles_and_feeds_local_guard() -> 
     observation = FiledDeclaracionObservationStore(
         composition.output_root,
     ).load_iva_wallet_observation(Path(report.observation_path))
-    decision = IvaWalletDecisionRepository().load_decision(taxpayer_nif, target_filing_period)
-    history = load_decision_history(IvaWalletDecisionRepository(), taxpayer_nif, target_filing_period)
+    with bundled_indexed_authority().operation() as operation:
+        decision = IvaWalletDecisionRepository(operation=operation).load_decision(taxpayer_nif, target_filing_period)
+    with bundled_indexed_authority().operation() as operation:
+        history = load_decision_history(
+            IvaWalletDecisionRepository(operation=operation), taxpayer_nif, target_filing_period
+        )
 
     if decision is None:
         pytest.fail("live IVA wallet capture did not persist a reconciliation decision")

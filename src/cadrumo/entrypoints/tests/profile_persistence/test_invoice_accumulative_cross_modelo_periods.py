@@ -448,7 +448,8 @@ def _calculate_and_file_m303_quarter(secure_objects: SecureObjectRepository, *, 
             operation=operation,
         )
     decision = _wallet_decision(period=period)
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
     revision = _calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         work_unit.work_unit_id,
         casilla_inputs=dict(_M303_MANUAL_RESULTADO_CASILLA_ZEROS),

@@ -377,35 +377,36 @@ def work_unit_and_revision_for_wallet_gate(
 
 
 def save_wallet_gate_decision(*, amount: Decimal, blocked: bool = False) -> None:
-    IvaWalletDecisionRepository().save_decision(
-        IvaCompensationReconciliationDecision(
-            taxpayer_nif=TAXPAYER_NIF,
-            target_year=TARGET_YEAR,
-            target_period=period(TARGET_YEAR, TARGET_PERIOD),
-            target_registry_snapshot_ref=snapshot_303().snapshot_ref,
-            source_registry_snapshot_refs=(),
-            authority_sources=(
-                IvaCompensationAuthoritySource(
-                    source_kind="aeat_wallet",
-                    amount=amount,
-                    source_locator="test://wallet",
-                    captured_at=DECIDED_AT,
-                    registry_snapshot_refs=(),
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(operation=operation).save_decision(
+            IvaCompensationReconciliationDecision(
+                taxpayer_nif=TAXPAYER_NIF,
+                target_year=TARGET_YEAR,
+                target_period=period(TARGET_YEAR, TARGET_PERIOD),
+                target_registry_snapshot_ref=snapshot_303().snapshot_ref,
+                source_registry_snapshot_refs=(),
+                authority_sources=(
+                    IvaCompensationAuthoritySource(
+                        source_kind="aeat_wallet",
+                        amount=amount,
+                        source_locator="test://wallet",
+                        captured_at=DECIDED_AT,
+                        registry_snapshot_refs=(),
+                    ),
                 ),
+                selected_authority="aeat_wallet" if not blocked else "missing",
+                selected_amount=amount if not blocked else None,
+                wallet_amount=amount,
+                local_recurrence_amount=None,
+                override_amount=None,
+                divergence="match" if not blocked else "filed_history_only",
+                blocked=blocked,
+                stale_wallet=False,
+                reason_identity="aeat_wallet_validated",
+                wallet_captured_at=DECIDED_AT,
+                decided_at=DECIDED_AT,
             ),
-            selected_authority="aeat_wallet" if not blocked else "missing",
-            selected_amount=amount if not blocked else None,
-            wallet_amount=amount,
-            local_recurrence_amount=None,
-            override_amount=None,
-            divergence="match" if not blocked else "filed_history_only",
-            blocked=blocked,
-            stale_wallet=False,
-            reason_identity="aeat_wallet_validated",
-            wallet_captured_at=DECIDED_AT,
-            decided_at=DECIDED_AT,
-        ),
-    )
+        )
 
 
 def resolve_without_caller_inputs(

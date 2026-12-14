@@ -183,7 +183,7 @@ def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and
         operation=operation,
     )
     decision = _wallet_decision()
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
     with bundled_indexed_authority().operation() as pinned:
         result = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             work_unit.work_unit_id,

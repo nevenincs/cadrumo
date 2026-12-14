@@ -49,7 +49,7 @@ from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.period import Period
 from cadrumo.core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
 from cadrumo.core.time.clock import now
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.errors import RegistrySnapshotError
 from cadrumo.domain.calculations.registry.ids import RevisionId
@@ -499,20 +499,15 @@ class IvaWalletDecisionRepository(SecureBoundRepository[IvaWalletDecisionEnvelop
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
         settings: Settings | None = None,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> None:
         """Use the caller's pinned authority when composed for a governed operation."""
         super().__init__(bucket_id=bucket_id, objects=objects, settings=settings)
         self._operation = operation
 
     def _require_current(self, decision: IvaCompensationReconciliationDecision) -> None:
-        if self._operation is not None:
-            require_decision_registry_coordinates_current(decision, operation=self._operation)
-            require_decision_boundary_sources_current(decision, operation=self._operation)
-        else:
-            with bundled_indexed_authority().operation() as operation:
-                require_decision_registry_coordinates_current(decision, operation=operation)
-                require_decision_boundary_sources_current(decision, operation=operation)
+        require_decision_registry_coordinates_current(decision, operation=self._operation)
+        require_decision_boundary_sources_current(decision, operation=self._operation)
 
     @override
     def extract_identifier(self, payload: IvaWalletDecisionEnvelopePayload) -> str:
