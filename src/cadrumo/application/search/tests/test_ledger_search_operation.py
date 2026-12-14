@@ -16,7 +16,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 from ....core.external_constants import OutputLanguage
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.time.clock import today_madrid
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -84,19 +84,21 @@ def _movement(*, provider_id: str, booked: date, counterparty: str, description:
 
 
 def _invoice(*, number: str, counterparty: str, issued: date) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=str(_PROFILE),
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name=counterparty,
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number=number,
-        issued_at=issued,
-        taxable_base=Decimal("137.25"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=str(_PROFILE),
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name=counterparty,
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number=number,
+            issued_at=issued,
+            taxable_base=Decimal("137.25"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
 
 
 def _document(

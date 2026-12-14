@@ -30,7 +30,7 @@ from cadrumo.core.aggregation import BindingAggregationOp
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
 from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.binding_aggregation import binding_aggregation_op
 from cadrumo.domain.calculations.registry.binding_selector_utils import selector_as_dict
 from cadrumo.domain.calculations.registry.binding_targets import revision_bindings_by_id
@@ -127,15 +127,17 @@ def _render(provider: RegistrySchemaAccessor, draft: ModeloDraft, folder: Path) 
         for value in draft.values
     )
     output = folder / "modelo-100.xml"
-    export_draft(
-        draft.model_copy(update={"values": values}),
-        output_path=output,
-        producer_snapshot=m151_producer_snapshot().model_copy(update={"modelo": Modelo("100")}),
-        dictionary_values=_IDENTITY,
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        product_software_identity=None,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft.model_copy(update={"values": values}),
+            output_path=output,
+            producer_snapshot=m151_producer_snapshot().model_copy(update={"modelo": Modelo("100")}),
+            dictionary_values=_IDENTITY,
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            product_software_identity=None,
+            schema_provider=provider,
+            operation=operation,
+        )
     return output.read_bytes()
 
 

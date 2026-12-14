@@ -241,7 +241,9 @@ class FiledDeclarationTransformationPort(Protocol):
 class FiledObservationPersistencePort(Protocol):
     """Encrypted custody of captured observation manifests and artefacts."""
 
-    def persist_observation(self, observation: FiledObservationProtocol) -> Path:
+    def persist_observation(
+        self, observation: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+    ) -> Path:
         """Persist an observation manifest and return its logical path.
 
         The final element of the path is the identifier the stored observation
@@ -280,6 +282,7 @@ class FiledCalculationObservationRepositoryPort(Protocol):
         source_metadata: Mapping[str, str] | None = None,
         source_headers: tuple[ObservedHeaderFact, ...] = (),
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Build a validated calculation-observation envelope."""
         ...
@@ -292,7 +295,7 @@ class FiledCalculationObservationRepositoryPort(Protocol):
 class FiledIvaHistoryRepositoryPort(Protocol):
     """Read the persisted IVA history row after a M303 co-commit."""
 
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Load one persisted IVA compensation history period."""
         ...
 
@@ -311,6 +314,7 @@ class FiledIvaObservationPersistencePort(Protocol):
         expediente_id: str | None,
         status: str | None,
         source_artefact_sha256: str | None,
+        operation: PinnedAuthorityOperation,
     ) -> IvaCompensationPeriodState:
         """Atomically persist the calculation envelope and IVA history state."""
         ...
@@ -325,7 +329,7 @@ class FiledFilingReconciliationPort(Protocol):
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         """Reconcile ``entry`` and return the chain decision."""
         ...

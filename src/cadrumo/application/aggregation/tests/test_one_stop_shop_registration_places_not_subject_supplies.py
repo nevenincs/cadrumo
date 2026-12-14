@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
@@ -169,20 +171,22 @@ def _resolve(
     invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     transaction_repository.save(TransactionCatalogue.from_transactions(transactions))
-    return ledger_iva_resolver(
-        transaction_repository=transaction_repository,
-        invoice_repository=invoice_repository,
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo=modelo,
-            filing_year=year,
-            period=Period.from_year_and_code(year, period),
-            revision=published_snapshot(modelo, filing_year=year, period=period).revision,
-            profile=profile,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ledger_iva_resolver(
+            transaction_repository=transaction_repository,
+            invoice_repository=invoice_repository,
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo=modelo,
+                filing_year=year,
+                period=Period.from_year_and_code(year, period),
+                revision=published_snapshot(modelo, filing_year=year, period=period).revision,
+                profile=profile,
+                operation=operation,
+            ),
+        )
 
 
 def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:

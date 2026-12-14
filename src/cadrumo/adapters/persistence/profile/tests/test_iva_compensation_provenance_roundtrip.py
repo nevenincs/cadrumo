@@ -90,7 +90,8 @@ def test_the_provenance_pair_survives_a_strict_round_trip(tmp_path: Path) -> Non
     with isolated_runtime_profile(tmp_path=tmp_path):
         repository = IvaCompensationHistoryRepository()
         repository.save_period(original)
-        loaded = repository.load_period(original.period)
+        with bundled_indexed_authority().operation() as operation:
+            loaded = repository.load_period(original.period, operation=operation)
 
     assert loaded == original
     assert loaded is not None
@@ -115,8 +116,10 @@ def test_app_filing_history_round_trips_through_list_and_load_under_a_bundled_au
         repository = IvaCompensationHistoryRepository()
         repository.save_period(original)
         with outside_governed_fact_validation():
-            listed = repository.list_periods()
-            loaded = repository.load_period(original.period)
+            with bundled_indexed_authority().operation() as operation:
+                listed = repository.list_periods(operation=operation)
+            with bundled_indexed_authority().operation() as operation:
+                loaded = repository.load_period(original.period, operation=operation)
 
     assert listed == (original,)
     assert loaded == original
@@ -173,8 +176,11 @@ def test_a_state_stripped_of_its_persisted_provenance_refuses_to_load(tmp_path: 
             mutate=mutate,
         )
 
-        with pytest.raises(IvaCompensationHistoryPersistenceError) as caught:
-            repository.load_period(original.period)
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(IvaCompensationHistoryPersistenceError) as caught,
+        ):
+            repository.load_period(original.period, operation=operation)
 
     cause = caught.value.__cause__
     assert isinstance(cause, ValidationError), f"the persistence refusal must carry the validation cause, got {cause!r}"

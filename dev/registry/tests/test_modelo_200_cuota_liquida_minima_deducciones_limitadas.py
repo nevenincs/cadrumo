@@ -27,6 +27,7 @@ import pytest
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
 from cadrumo.application.modelo.verification_predicates import evaluate_verification_predicates
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 from cadrumo.domain.calculations.registry.schema_verification import (
@@ -108,12 +109,14 @@ def _findings(revision: ModeloRevision, amounts: Mapping[str, str]) -> list[Mode
     values: dict[CasillaId, Decimal] = {
         validated_casilla_id(by_box[box]): Decimal(amount) for box, amount in amounts.items()
     }
-    return evaluate_verification_predicates(
-        (predicate,),
-        values,
-        workflow_profile(),
-        declared_casilla_ids={casilla.id for casilla in revision.casillas},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return evaluate_verification_predicates(
+            (predicate,),
+            values,
+            workflow_profile(),
+            declared_casilla_ids={casilla.id for casilla in revision.casillas},
+            operation=operation,
+        )
 
 
 def test_every_authored_edition_from_2022_carries_the_gate() -> None:

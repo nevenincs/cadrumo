@@ -352,6 +352,7 @@ def _save_prior_settlement_observation(
             captured_at=_CAPTURED_AT,
             source_headers=headers,
             stamped_revision_id=stamped_revision_id,
+            operation=operation,
         )
     )
 

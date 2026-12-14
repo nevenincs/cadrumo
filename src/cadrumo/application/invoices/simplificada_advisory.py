@@ -31,7 +31,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from ...core.time.clock import today_madrid
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from .issuer_establishment import simplificada_requires_tax_id_for_domestic_issuer
 
 if TYPE_CHECKING:
@@ -71,7 +72,7 @@ class SimplificadaTaxIdAdvisory(StrEnum):
 
 def resolve_simplificada_tax_id_legal_refs(
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Return the legal references carried by the simplified-invoice fact.
 
@@ -91,10 +92,6 @@ def resolve_simplificada_tax_id_legal_refs(
     from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
     from ...domain.calculations.registry.schema_base import DateAxis
 
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return resolve_simplificada_tax_id_legal_refs(operation=indexed_operation)
-
     resolved = operation.resolve_governed_fact(
         MappingFactQuery(
             fact_id="invoice-simplificada-counterparty-tax-id-applicability",
@@ -109,7 +106,7 @@ def resolve_simplificada_tax_id_legal_refs(
     return tuple(resolved.legal_refs)
 
 
-def _active_taxpayer_profile() -> TaxpayerProfile | None:
+def _active_taxpayer_profile(*, operation: PinnedAuthorityOperation) -> TaxpayerProfile | None:
     """Resolve the active bucket's taxpayer profile, or ``None`` if it will not read.
 
     Imports are function-local for the cycle the sibling profile-backed
@@ -128,7 +125,7 @@ def _active_taxpayer_profile() -> TaxpayerProfile | None:
     bucket_id = resolve_active_bucket_id()
     if bucket_id is None:
         return None
-    with bundled_indexed_authority().operation() as operation:
+    with validating_governed_facts(operation):
         try:
             profile_decode_context = operation.profile_decode_context()
             record = ProfileRecordRepository.for_current_session(
@@ -147,6 +144,7 @@ def _active_taxpayer_profile() -> TaxpayerProfile | None:
 def resolve_simplificada_tax_id_advisory(
     *,
     invoice: Invoice,
+    operation: PinnedAuthorityOperation,
     profile_resolver: Callable[[], TaxpayerProfile | None] | None = None,
 ) -> SimplificadaTaxIdAdvisory:
     """Answer case 3.º for ``invoice``, or report that the issuer is unknown.
@@ -158,6 +156,7 @@ def resolve_simplificada_tax_id_advisory(
 
     Args:
         invoice: The invoice to evaluate.
+        operation: Generation-pinned authority operation.
         profile_resolver: Resolves the issuing taxpayer's profile, returning
             ``None`` when it cannot be read. Defaults to the active bucket's.
 
@@ -171,8 +170,7 @@ def resolve_simplificada_tax_id_advisory(
     """
     if invoice.counterparty_tax_id is not None:
         return SimplificadaTaxIdAdvisory.ALREADY_IDENTIFIED
-    resolve = _active_taxpayer_profile if profile_resolver is None else profile_resolver
-    profile = resolve()
+    profile = _active_taxpayer_profile(operation=operation) if profile_resolver is None else profile_resolver()
     if profile is None:
         return SimplificadaTaxIdAdvisory.ISSUER_UNKNOWN
     if simplificada_requires_tax_id_for_domestic_issuer(invoice, profile):

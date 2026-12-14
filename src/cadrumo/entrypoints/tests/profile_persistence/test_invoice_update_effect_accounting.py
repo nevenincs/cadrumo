@@ -38,6 +38,7 @@ from ....application.operations.models import OperationIdentity, OperationReques
 from ....application.operations.owner import OperationExecutorContext
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....core.time.clock import now
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
 from ....domain.invoices.rule_findings import InvoiceRuleFindingCode, rule_finding_words_key
@@ -70,7 +71,10 @@ class _Cancellation:
 
 
 class _Context:
-    def __init__(self, request: OperationRequest[InvoiceUpdateRequest]) -> None:
+    def __init__(
+        self, request: OperationRequest[InvoiceUpdateRequest], authority_operation: PinnedAuthorityOperation
+    ) -> None:
+        self.authority_operation = authority_operation
         self.identity = OperationIdentity(
             operation_id="b" * 64, definition_id=request.definition_id, subject_ref=request.subject_ref
         )
@@ -80,19 +84,21 @@ class _Context:
 
 
 def _stored_invoice(objects: SecureObjectRepository) -> Invoice:
-    invoice = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="F-0201",
-        issued_at=now().date() - timedelta(days=30),
-        taxable_base=Decimal("100.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="F-0201",
+            issued_at=now().date() - timedelta(days=30),
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=objects).save(build_invoice_catalogue((invoice,)))
     return invoice
 
@@ -109,12 +115,13 @@ def _update(
             patch=InvoiceUpdatePatch(values=values, fields=fields),
         ),
     )
-    context = _Context(request)
     executor = InvoiceUpdateExecutor(build_invoice_lifecycle_ports)
-    try:
-        asyncio.run(executor.execute(request, cast(OperationExecutorContext, context)))
-    except InvoiceValidationError as refused:
-        return context, refused
+    with bundled_indexed_authority().operation() as operation:
+        context = _Context(request, operation)
+        try:
+            asyncio.run(executor.execute(request, cast(OperationExecutorContext, context)))
+        except InvoiceValidationError as refused:
+            return context, refused
     return context, None
 
 

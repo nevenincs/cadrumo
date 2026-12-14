@@ -69,6 +69,7 @@ def _relations(art109: bool | None, tmp_path: Path) -> dict[str, Decimal | None]
                 period=Period.from_year_and_code(_YEAR, "0A"),
                 revision=snapshot.revision,
                 profile=cash_criterion_profile(_YEAR, extra_facts=extra),
+                operation=operation,
             ),
         )
     fed = {

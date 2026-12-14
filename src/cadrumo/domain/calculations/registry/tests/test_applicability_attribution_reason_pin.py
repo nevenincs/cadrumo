@@ -102,19 +102,3 @@ def test_derive_modelo_applicability_passes_its_pin_down_to_the_rule(
 
     assert result.verdict is ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH
     assert result.reason == expected
-
-
-def test_an_omitted_pin_still_answers_from_the_bundled_generation(
-    operation: PinnedAuthorityOperation,
-) -> None:
-    """Threading the pin is an addition: a caller that holds none keeps its answer.
-
-    ``operation`` is requested so the rule table itself is read from the
-    pinned generation; the evaluation deliberately omits it.
-    """
-    rule = _cuota_bearing_rule(operation)
-
-    result = rule.evaluate(_attribution_entity_profile())
-
-    assert result.verdict is ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH
-    assert result.reason == registry_applicability_reason("attribution_pass_through.reason", operation=operation)

@@ -297,6 +297,7 @@ def test_a_full_profile_export_carries_each_appended_object_under_its_stored_key
             bucket_id=profile.bucket_id,
             profile=StorageCustodyProfile.FULL,
             profile_decode_context=operation.profile_decode_context(),
+            operation=operation,
         )
 
         carried = sorted(item.object_key for item in material.carried_objects if item.namespace == _NAMESPACE)

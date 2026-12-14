@@ -51,6 +51,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.calculations.binding_prefill import resolve_bindings_from_local_store
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
@@ -205,14 +207,16 @@ def _save_member_322_observation(
     ``(modelo, filing_year, period)`` persist as distinct rows the resolver
     enumerates, rather than overwriting one another.
     """
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind="app_filing",
-            member_nif=member_nif,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind="app_filing",
+                member_nif=member_nif,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _resolve_353_aggregate(

@@ -8,6 +8,7 @@ from decimal import Decimal
 from functools import cache
 from typing import override
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_revision,
@@ -620,22 +621,24 @@ def resolve_m130(
     profile = profile or cash_criterion_profile(year)
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     tx_repo.save(TransactionCatalogue.from_transactions(rows))
-    return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-        transaction_repository=tx_repo,
-        invoice_reader=invoices or empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=no_stored_usage_ratios,
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="130",
-            filing_year=year,
-            period=Period.from_year_and_code(year, period),
-            revision=ledger_source_mesh_revision("130", _M130_REVISION_ID),
-            profile=profile,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
+            transaction_repository=tx_repo,
+            invoice_reader=invoices or empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=no_stored_usage_ratios,
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="130",
+                filing_year=year,
+                period=Period.from_year_and_code(year, period),
+                revision=ledger_source_mesh_revision("130", _M130_REVISION_ID),
+                profile=profile,
+                operation=operation,
+            ),
+        )
 
 
 def resolve_m100(
@@ -650,24 +653,26 @@ def resolve_m100(
     profile = profile or cash_criterion_profile(year)
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     tx_repo.save(TransactionCatalogue.from_transactions(rows))
-    return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=InvoiceCatalogueReadPorts(
-            invoice_reader=invoices or InMemoryInvoiceCatalogueRepository(),
-            transaction_reader=tx_repo,
-        ),
-        prorrata_register_repository=prorrata_repository_holding(prorrata_register or ProrrataRegister()),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "0A"),
-            revision=m100_revision(year),
-            profile=profile,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=InvoiceCatalogueReadPorts(
+                invoice_reader=invoices or InMemoryInvoiceCatalogueRepository(),
+                transaction_reader=tx_repo,
+            ),
+            prorrata_register_repository=prorrata_repository_holding(prorrata_register or ProrrataRegister()),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "0A"),
+                revision=m100_revision(year),
+                profile=profile,
+                operation=operation,
+            ),
+        )
 
 
 def m130_box(resolution: CalculationSourceResolution) -> Decimal:
@@ -762,20 +767,22 @@ def activity_asset_ledger_membership(
         if modelo == "100"
         else LedgerRentaGastosPagoFraccionadoAggregationSourceResolver
     )
-    membership: LedgerSourceMembership = collect_ledger_membership(
-        context=CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            work_unit_id=work_unit.work_unit_id,
-            modelo=modelo,
-            filing_year=_YEAR,
-            period=Period.from_year_and_code(_YEAR, period_code),
-            revision=ledger_source_mesh_revision(
-                modelo, str(revision_covering("100", _YEAR).id) if modelo == "100" else _M130_REVISION_ID
+    with bundled_indexed_authority().operation() as operation:
+        membership: LedgerSourceMembership = collect_ledger_membership(
+            context=CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                work_unit_id=work_unit.work_unit_id,
+                modelo=modelo,
+                filing_year=_YEAR,
+                period=Period.from_year_and_code(_YEAR, period_code),
+                revision=ledger_source_mesh_revision(
+                    modelo, str(revision_covering("100", _YEAR).id) if modelo == "100" else _M130_REVISION_ID
+                ),
+                operation=operation,
             ),
-        ),
-        work_unit=work_unit,
-        ports=ports,
-        selected=frozenset(resolver.owned_sources),
-    )
+            work_unit=work_unit,
+            ports=ports,
+            selected=frozenset(resolver.owned_sources),
+        )
     assert membership.available
     return membership

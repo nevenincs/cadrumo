@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from .....core.casilla_id import CasillaId
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_m123_support import (
     M123_CORPUS_CASE_IDS,
@@ -47,7 +48,8 @@ def test_parser_extracts_modelo_123_registry_profile_targets_from_pdf(
     pdf_path = tmp_path / f"modelo-123-{case_id}.pdf"
     write_declaration_pdf(pdf_path, modelo="123", ejercicio=str(year), period=period, values=values)
 
-    filing = parse_declaracion(pdf_path, modelo_override="123", año_override=year)
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(pdf_path, modelo_override="123", año_override=year, operation=operation)
 
     assert filing.modelo == "123"
     assert filing.period == expected_period(year, period)
@@ -70,12 +72,10 @@ def test_parser_extracts_modelo_123_corpus_round_trip(
     expected_values: dict[CasillaId, Decimal],
 ) -> None:
     """Round-trip committed M123 synthetic fixtures for current and historical revisions."""
-    filing = parse_declaracion(
-        fixture,
-        modelo_override="123",
-        año_override=year,
-        period_override=period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            fixture, modelo_override="123", año_override=year, period_override=period, operation=operation
+        )
 
     assert filing.modelo == "123"
     assert filing.period == expected_period(year, period)

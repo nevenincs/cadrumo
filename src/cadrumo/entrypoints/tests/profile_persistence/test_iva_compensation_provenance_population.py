@@ -393,14 +393,13 @@ def _persist_every_legitimate_row(
         ),
     )
     persist_filed_calculation_observation(
-        _aeat_captured_303_observation(operation=operation),
-        ports=ports,
+        _aeat_captured_303_observation(operation=operation), ports=ports, operation=operation
     )
 
 
 def _wallet_balance_census(*, operation: PinnedAuthorityOperation) -> _PathCensus:
     """Measure the rows the offline wallet-balance projection loads and folds."""
-    rows = IvaCompensationHistoryRepository().list_periods()
+    rows = IvaCompensationHistoryRepository().list_periods(operation=operation)
     report = query_iva_wallet_balance(
         as_of_year=_AS_OF_YEAR,
         repository=IvaCompensationHistoryRepository(),
@@ -432,7 +431,7 @@ def _binding_prefill_census(*, operation: PinnedAuthorityOperation) -> _PathCens
     rows: list[IvaCompensationPeriodState] = []
     evidence: list[str] = []
     for target_year, target_period, source_period in _PREFILL_TARGETS:
-        state = history.load_period(source_period)
+        state = history.load_period(source_period, operation=operation)
         if state is None:
             evidence.append(
                 f"{target_year}/{target_period} <- {source_period.filing_year}/"
@@ -480,7 +479,7 @@ def _carry_ingress_census(*, operation: PinnedAuthorityOperation) -> _PathCensus
     rows: list[IvaCompensationPeriodState] = []
     evidence: list[str] = []
     for period in (_APP_FILING_PERIOD, _AEAT_CAPTURE_PERIOD):
-        persisted = history.load_period(period)
+        persisted = history.load_period(period, operation=operation)
         if persisted is None:
             evidence.append(f"{period.filing_year}/{period.registry_token}: NO INGRESS ROW PERSISTED")
             continue

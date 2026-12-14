@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from ....core.observed_header_fact import ObservedHeaderFact
 from ....core.period import Period
 from ....domain.buckets.event import BucketEventHistoryCatalogue
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.justificante.schema import Justificante
 from ....domain.modelos.filing_kind_evidence import ObservedFilingKind
@@ -75,7 +76,9 @@ class _InMemoryObservationPersistence:
     artefacts: dict[str, bytes] = field(default_factory=dict)
     _next_ref: int = 0
 
-    def persist_observation(self, observation: FiledObservationProtocol) -> Path:
+    def persist_observation(
+        self, observation: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+    ) -> Path:
         """Record one manifest and return a deterministic logical path."""
         self.observations.append(observation)
         return Path(f"memory-observations/{len(self.observations)}/manifest.json")
@@ -164,6 +167,7 @@ class _InMemoryCalculationRepository:
         source_metadata: Mapping[str, str] | None = None,
         source_headers: tuple[ObservedHeaderFact, ...] = (),
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Build one validated payload accepted by this test repository."""
         if captured_at is None:
@@ -189,7 +193,7 @@ class _InMemoryCalculationRepository:
 class _InMemoryIvaHistoryRepository:
     """Keep no IVA history because this bundle does not provide M303 ingress."""
 
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Report that no IVA history is available in this application-only fake."""
         del period
         return None
@@ -209,6 +213,7 @@ class _InMemoryIvaObservationPersistence:
         expediente_id: str | None,
         status: str | None,
         source_artefact_sha256: str | None,
+        operation: PinnedAuthorityOperation,
     ) -> IvaCompensationPeriodState:
         """Refuse instead of manufacturing a disposition-aware history state."""
         del observation_repository, history_repository, envelope, taxpayer_nif

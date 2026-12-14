@@ -177,7 +177,7 @@ class FiledDataCapturePort(Protocol):
         self,
         *,
         operation: str,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AbstractAsyncContextManager[FiledDataRegisterPort]:
@@ -190,6 +190,7 @@ class FiledDataCapturePort(Protocol):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FiledDeclarationAvailabilityReportProtocol:
         """Read the register's offered modelo/year options."""
         ...
@@ -204,6 +205,7 @@ class FiledDataCapturePort(Protocol):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> tuple[FiledObservationProtocol, ...]:
         """Capture registry-selected previous-filing and relation sources.
 
@@ -221,6 +223,7 @@ class FiledDataCapturePort(Protocol):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         """Fetch source rows and bytes without any local artefact persistence.
 

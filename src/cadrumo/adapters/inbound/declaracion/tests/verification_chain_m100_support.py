@@ -25,6 +25,7 @@ import pytest
 
 from .....core.aggregation import BindingSourceKind
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.binding_value_contract import BindingValueChannel
 from .....domain.calculations.registry.ids import BindingId
 from .....domain.calculations.registry.schema import ModeloRevision
@@ -153,12 +154,14 @@ def parse_m100_corpus(year: int, label: str) -> dict[CasillaId, object]:
     """
     pdf_path = _M100_CORPUS_DIR / f"{year}-{M100_ANNUAL_PERIOD}.pdf"
     try:
-        filing = parse_declaracion(
-            pdf_path,
-            modelo_override="100",
-            año_override=year,
-            period_override=M100_ANNUAL_PERIOD,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            filing = parse_declaracion(
+                pdf_path,
+                modelo_override="100",
+                año_override=year,
+                period_override=M100_ANNUAL_PERIOD,
+                operation=operation,
+            )
     except DeclaracionParseError as exc:
         pytest.fail(f"PARSER-GAP [{label}]: parse_declaracion raised.\n  error: {exc}")
     return {v.casilla_id: v.printed_value for v in filing.values}

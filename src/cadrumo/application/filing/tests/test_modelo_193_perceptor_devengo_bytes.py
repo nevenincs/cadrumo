@@ -93,6 +93,7 @@ def _export(operation: PinnedAuthorityOperation, tmp_path: Path, rows: list[dict
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
         schema_provider=provider,
+        operation=operation,
     )
     text = output_path.read_bytes().decode("iso-8859-1")
     assert len(text) == _RECORD_LENGTH * (len(rows) + 1)

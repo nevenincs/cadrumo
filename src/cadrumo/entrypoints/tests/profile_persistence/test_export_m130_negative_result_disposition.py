@@ -64,11 +64,13 @@ _LINE_ENDING_WIDTH = {"crlf": 2, "lf": 1}
 
 
 def _m130_layout(period: str) -> ExportLayoutDefinition:
-    provider = build_runtime_schema_provider(
-        filing_year=_FILING_YEAR,
-        period=Period.from_year_and_code(_FILING_YEAR, period),
-        modelos=("130",),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(
+            filing_year=_FILING_YEAR,
+            period=Period.from_year_and_code(_FILING_YEAR, period),
+            modelos=("130",),
+            operation=operation,
+        )
     [layout] = provider.get_subview("130").export_layouts
     return layout
 

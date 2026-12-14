@@ -9,6 +9,8 @@ from types import ModuleType
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.errors.hierarchy import TerminalPreconditionErrorMixin
 from ....core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ....tests.terminal_precondition_ast import call_name, fact_expressions, keyword_value
@@ -301,8 +303,8 @@ def test_get_portal_has_exactly_the_two_registered_refusal_carriers() -> None:
 
 
 def test_portals_for_malformed_modelo_has_exact_domain_classification() -> None:
-    with pytest.raises(PortalValidationError) as raised:
-        portals_for_modelo("not-a-modelo")
+    with pytest.raises(PortalValidationError) as raised, bundled_indexed_authority().operation() as operation:
+        portals_for_modelo("not-a-modelo", operation=operation)
 
     _assert_exact_domain_failure(
         raised.value,

@@ -267,7 +267,7 @@ def _calculate_m303_quarter(
         operation=operation,
     )
     decision = _wallet_decision(period=period)
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
     with calculation_ports_for_test(
         bucket_id=_BUCKET_ID,
         work_unit_repository=wu_repo,

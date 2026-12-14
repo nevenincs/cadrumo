@@ -223,7 +223,7 @@ def test_refunded_4t_period_carries_zero_into_next_period(
 
         carry_in = _carry_in_for_year_n_plus_1(obs_repo, operation=operation)
         history_state = IvaCompensationHistoryRepository(objects=obs_repo.secure_object_repository).load_period(
-            _year_n_4t_work_unit().period
+            _year_n_4t_work_unit().period, operation=operation
         )
 
     assert carry_in == Decimal("0")
@@ -267,7 +267,7 @@ def test_carried_4t_period_carries_the_credit_forward_control(
 
         carry_in = _carry_in_for_year_n_plus_1(obs_repo, operation=operation)
         history_state = IvaCompensationHistoryRepository(objects=obs_repo.secure_object_repository).load_period(
-            _year_n_4t_work_unit().period
+            _year_n_4t_work_unit().period, operation=operation
         )
 
     assert carry_in is not None

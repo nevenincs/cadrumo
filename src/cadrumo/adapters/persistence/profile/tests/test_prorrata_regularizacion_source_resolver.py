@@ -26,6 +26,8 @@ from typing import Any, cast
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.aggregation.source_mesh import CalculationSourceContext, CalculationSourceResolution
 from .....application.calculations.observations_repository import ResultDispositionProjection
 from .....application.calculations.prorrata_regularizacion import ProrrataRegularizacionSourceResolver
@@ -141,13 +143,15 @@ def _context(
     period: str,
     bucket_id: str = _BUCKET_ID,
 ) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id=bucket_id,
-        modelo=modelo,
-        filing_year=_FILING_YEAR,
-        period=Period.from_year_and_code(_FILING_YEAR, period),
-        revision=snapshot.revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=bucket_id,
+            modelo=modelo,
+            filing_year=_FILING_YEAR,
+            period=Period.from_year_and_code(_FILING_YEAR, period),
+            revision=snapshot.revision,
+            operation=operation,
+        )
 
 
 def _register_with_carried_prior() -> ProrrataRegister:
@@ -180,19 +184,21 @@ def _save_m303_observation(
         period=period,
         casilla_values={**casilla_values, M303_RESULTADO_CASILLA: Decimal("1")},
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind="app_filing",
-            captured_at=_CAPTURED_AT,
-            result_disposition=ResultDispositionProjection(
-                disposition=ResultDisposition.INGRESO,
-                provenance_kind="app_filing",
-                provenance_locator="test:prorrata-local-filing:declaration-type",
-            ),
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind="app_filing",
+                captured_at=_CAPTURED_AT,
+                result_disposition=ResultDispositionProjection(
+                    disposition=ResultDisposition.INGRESO,
+                    provenance_kind="app_filing",
+                    provenance_locator="test:prorrata-local-filing:declaration-type",
+                ),
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _resolve(

@@ -106,6 +106,7 @@ def build_registry_filing_draft(
         modelos=(modelo,),
         filing_year=typed_period.filing_year,
         period=typed_period,
+        operation=operation,
     )
     duplicate_input_ids = sorted(
         set(casilla_values).intersection(binding_values or {})

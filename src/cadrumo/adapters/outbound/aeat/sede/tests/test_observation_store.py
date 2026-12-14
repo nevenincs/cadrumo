@@ -10,6 +10,8 @@ from typing import Literal
 import pytest
 from pydantic import AnyHttpUrl
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ......core.casilla_id import CasillaId, validated_casilla_id
 from ......core.casilla_value_kind import CasillaValueKind
 from ......core.config import Settings
@@ -75,7 +77,8 @@ def test_store_persists_filed_data_as_ciphertext_and_roundtrips_through_store_ap
         registry_snapshot_ref=published_snapshot("130", filing_year=_YEAR, period="1T").snapshot_ref,
     )
 
-    manifest_path = store.persist_observation(observation)
+    with bundled_indexed_authority().operation() as operation:
+        manifest_path = store.persist_observation(observation, operation=operation)
 
     assert stored.storage_ref is not None
     assert stored.storage_ref.startswith("secure-object:financial:")
@@ -148,8 +151,11 @@ def test_store_rejects_observation_with_printed_number_casilla_reference(
         registry_snapshot_ref=published_snapshot("303", filing_year=_YEAR, period="4T").snapshot_ref,
     )
 
-    with pytest.raises(SedeValidationError, match=r"canonical casilla\.id"):
-        store.persist_observation(observation)
+    with (
+        pytest.raises(SedeValidationError, match=r"canonical casilla\.id"),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        store.persist_observation(observation, operation=operation)
 
 
 def _artefact(

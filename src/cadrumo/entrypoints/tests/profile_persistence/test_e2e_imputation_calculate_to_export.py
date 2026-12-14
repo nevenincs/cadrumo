@@ -241,30 +241,32 @@ def _seed_official_prior_year_m100(objects: SecureObjectRepository) -> None:
             operation=operation,
         )
     repository = CalculationObservationRepository(objects=objects)
-    repository.save(
-        repository.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo="100",
-                filing_year=PRIOR_YEAR,
-                period=M100_ANNUAL_PERIOD,
-                observations=registry_grounded_observations(
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                RegistryModeloObservation(
                     modelo="100",
                     filing_year=PRIOR_YEAR,
                     period=M100_ANNUAL_PERIOD,
-                    casilla_values=casilla_values,
+                    observations=registry_grounded_observations(
+                        modelo="100",
+                        filing_year=PRIOR_YEAR,
+                        period=M100_ANNUAL_PERIOD,
+                        casilla_values=casilla_values,
+                    ),
                 ),
-            ),
-            source_kind="aeat_sede_justificante",
-            captured_at=FILE_AT,
-            stamped_revision_id=snapshot.revision.id,
-            source_metadata={
-                "aeat_register_status": "ALTA",
-                "aeat_expediente_id": f"EXP-100-{PRIOR_YEAR}",
-                "aeat_justificante_csv": reference,
-                "authenticated_identity": TAX_ID,
-            },
+                source_kind="aeat_sede_justificante",
+                captured_at=FILE_AT,
+                stamped_revision_id=snapshot.revision.id,
+                source_metadata={
+                    "aeat_register_status": "ALTA",
+                    "aeat_expediente_id": f"EXP-100-{PRIOR_YEAR}",
+                    "aeat_justificante_csv": reference,
+                    "authenticated_identity": TAX_ID,
+                },
+                operation=operation,
+            )
         )
-    )
 
 
 def _money(revision: CalculationRevision, casilla: CasillaId) -> Decimal:

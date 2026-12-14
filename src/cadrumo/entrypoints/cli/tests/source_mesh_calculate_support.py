@@ -22,7 +22,7 @@ from cadrumo.application.aggregation.withholding_recognition import (
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
 from cadrumo.core.period import Period
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
@@ -252,37 +252,41 @@ def m100_exercise() -> int:
 def seed_prior_m100_zero_carry(exercise: int) -> None:
     from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 
-    CalculationObservationRepository().save(
-        CalculationObservationRepository().prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo="100",
-                filing_year=exercise - 1,
-                period="0A",
-                observations=registry_grounded_observations(
+    with bundled_indexed_authority().operation() as operation:
+        CalculationObservationRepository().save(
+            CalculationObservationRepository().prepare_observation_envelope(
+                RegistryModeloObservation(
                     modelo="100",
                     filing_year=exercise - 1,
                     period="0A",
-                    casilla_values={
-                        "0224": Decimal("0"),
-                        "1384": Decimal("0"),
-                        "1387": Decimal("0"),
-                        "1388": Decimal("0"),
-                        "1390": Decimal("0"),
-                        "1391": Decimal("0"),
-                        "1479": Decimal("0"),
-                        "1553": Decimal("0"),
-                        "1577": Decimal("0"),
-                        # The prior return's art. 49 savings-base carries, stated as nil:
-                        # an unprinted box is unknown, not zero.
-                        **dict.fromkeys(("1263", "1266", "1269", "1270", "1276", "1279", "1282", "1283"), Decimal("0")),
-                    },
+                    observations=registry_grounded_observations(
+                        modelo="100",
+                        filing_year=exercise - 1,
+                        period="0A",
+                        casilla_values={
+                            "0224": Decimal("0"),
+                            "1384": Decimal("0"),
+                            "1387": Decimal("0"),
+                            "1388": Decimal("0"),
+                            "1390": Decimal("0"),
+                            "1391": Decimal("0"),
+                            "1479": Decimal("0"),
+                            "1553": Decimal("0"),
+                            "1577": Decimal("0"),
+                            # The prior return's art. 49 savings-base carries, stated as nil:
+                            # an unprinted box is unknown, not zero.
+                            **dict.fromkeys(
+                                ("1263", "1266", "1269", "1270", "1276", "1279", "1282", "1283"), Decimal("0")
+                            ),
+                        },
+                    ),
                 ),
-            ),
-            source_kind="app_filing",
-            captured_at=datetime(exercise, 6, 30, 12, 0, tzinfo=UTC),
-            stamped_revision_id=str(published_snapshot("100", filing_year=exercise - 1, period="0A").revision.id),
+                source_kind="app_filing",
+                captured_at=datetime(exercise, 6, 30, 12, 0, tzinfo=UTC),
+                stamped_revision_id=str(published_snapshot("100", filing_year=exercise - 1, period="0A").revision.id),
+                operation=operation,
+            )
         )
-    )
 
 
 def seed_zero_iva_wallet_decision() -> None:
@@ -330,4 +334,5 @@ def seed_zero_iva_wallet_decision() -> None:
         reason_identity="first_period_zero_aeat_wallet",
         decided_at=IVA_WALLET_DECIDED_AT,
     )
-    IvaWalletDecisionRepository().save_decision(decision)
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(operation=operation).save_decision(decision)

@@ -25,6 +25,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -104,19 +106,21 @@ def _uk_business_services(year: int) -> tuple[Invoice, ...]:
 def _resolve(year: int, modelo: str, period: str, invoices: tuple[Invoice, ...]) -> CalculationSourceResolution:
     invoice_repository = InMemoryInvoiceCatalogueRepository()
     invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices}))
-    return ledger_iva_resolver(
-        transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
-        invoice_repository=invoice_repository,
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo=modelo,
-            filing_year=year,
-            period=Period.from_year_and_code(year, period),
-            revision=published_snapshot(modelo, filing_year=year, period=period).revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ledger_iva_resolver(
+            transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
+            invoice_repository=invoice_repository,
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo=modelo,
+                filing_year=year,
+                period=Period.from_year_and_code(year, period),
+                revision=published_snapshot(modelo, filing_year=year, period=period).revision,
+                operation=operation,
+            ),
+        )
 
 
 def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:

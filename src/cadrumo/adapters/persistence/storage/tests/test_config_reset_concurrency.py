@@ -126,6 +126,7 @@ _WRITER_HARNESS = SETTINGS_PREAMBLE + dedent(
             reset_operator_auth(
                 certificate_secret_backend_factory=reset_ports["certificate_secret_backend_factory"],
                 operator_scope_ports=reset_ports["operator_scope_ports"],
+                operation=reset_ports["authority_operation"],
                 all_providers=True,
                 target_bucket_id=sys.argv[2],
             )

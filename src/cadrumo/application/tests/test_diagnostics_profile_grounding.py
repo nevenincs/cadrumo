@@ -14,6 +14,7 @@ import pytest
 from cadrumo.core.config import override_settings
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.hashing import content_hash_hex
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.authority_artifact import AuthorityGenerationPin, ProfileDecodeContext
 
 from ...domain.calculations.registry.tests.published_authority import published_profile_schema
@@ -81,10 +82,12 @@ def test_an_unresolvable_key_is_returned_unchanged_rather_than_guessed() -> None
 @pytest.mark.parametrize("language", list(OutputLanguage))
 def test_a_missing_enrolment_field_is_named_by_its_label_and_never_its_path(language: OutputLanguage) -> None:
     with override_settings(cadrumo_output_language=language.value):
-        check = build_profile_check(
-            _not_ready(missing_required=(), missing_enrolment=(_START_DATE_PATH,)),
-            profile_decode_context=_context(),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            check = build_profile_check(
+                _not_ready(missing_required=(), missing_enrolment=(_START_DATE_PATH,)),
+                profile_decode_context=_context(),
+                operation=operation,
+            )
         label = _editor_label(_START_DATE_PATH)
 
     assert check.status == "warn"
@@ -95,10 +98,12 @@ def test_a_missing_enrolment_field_is_named_by_its_label_and_never_its_path(lang
 
 def test_several_missing_fields_are_counted_in_the_plural_and_each_named() -> None:
     with override_settings(cadrumo_output_language="es"):
-        check = build_profile_check(
-            _not_ready(missing_required=(_TAX_ID_PATH,), missing_enrolment=(_START_DATE_PATH,)),
-            profile_decode_context=_context(),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            check = build_profile_check(
+                _not_ready(missing_required=(_TAX_ID_PATH,), missing_enrolment=(_START_DATE_PATH,)),
+                profile_decode_context=_context(),
+                operation=operation,
+            )
         labels = (_editor_label(_TAX_ID_PATH), _editor_label(_START_DATE_PATH))
 
     assert check.summary.startswith("Al perfil le faltan 2 campos obligatorios: "), check.summary
@@ -107,9 +112,11 @@ def test_several_missing_fields_are_counted_in_the_plural_and_each_named() -> No
 
 
 def test_a_field_named_as_required_is_not_named_again_as_an_enrolment_field() -> None:
-    check = build_profile_check(
-        _not_ready(missing_required=(_START_DATE_PATH,), missing_enrolment=(_START_DATE_PATH,)),
-        profile_decode_context=_context(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        check = build_profile_check(
+            _not_ready(missing_required=(_START_DATE_PATH,), missing_enrolment=(_START_DATE_PATH,)),
+            profile_decode_context=_context(),
+            operation=operation,
+        )
 
     assert len(check.findings) == 1

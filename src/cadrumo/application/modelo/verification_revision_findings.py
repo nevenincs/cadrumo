@@ -127,11 +127,14 @@ def append_revision_advisory_findings(
             profile,
             target.input_values_by_casilla_id,
             devengo_date=fact_coordinate,
+            operation=operation,
         ),
     ):
         if finding is not None:
             findings.append(finding)
-    findings.extend(objective_estimation_exclusion_advisory_findings(work_unit=work_unit, profile=profile))
+    findings.extend(
+        objective_estimation_exclusion_advisory_findings(work_unit=work_unit, profile=profile, authority=operation)
+    )
     findings.extend(
         attribution_received_omission_advisory_findings(
             work_unit=work_unit,
@@ -377,6 +380,7 @@ def append_registry_predicate_findings(
     predicate_profile: TaxpayerProfile,
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Append registry predicates with their exact blocking preconditions.
 
@@ -404,6 +408,7 @@ def append_registry_predicate_findings(
                     provenance=ActionEvidenceProvenance.REGISTRY_RECORD,
                 ),
             ),
+            operation=operation,
         ),
     )
 
@@ -458,6 +463,7 @@ def append_below_filing_grade_advisory_findings(
             predicate_profile,
             target.input_values_by_casilla_id,
             fact_date=calculation_filing_date(work_unit.period),
+            operation=operation,
         )
     )
 
@@ -470,6 +476,7 @@ def append_unresolved_outcome_findings(
     predicate_profile: TaxpayerProfile,
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Append unresolved calculation outcomes and their required operator preconditions.
 
@@ -507,6 +514,7 @@ def append_unresolved_outcome_findings(
                     provenance=ActionEvidenceProvenance.DOMAIN_EVALUATION,
                 ),
             ),
+            operation=operation,
         ),
     )
 
@@ -760,6 +768,7 @@ def collect_revision_verification_findings(
         predicate_profile=predicate_profile,
         findings=findings,
         failures_by_finding_id=failures_by_finding_id,
+        operation=operation,
     )
     append_unresolved_outcome_findings(
         work_unit=work_unit,
@@ -768,6 +777,7 @@ def collect_revision_verification_findings(
         predicate_profile=predicate_profile,
         findings=findings,
         failures_by_finding_id=failures_by_finding_id,
+        operation=operation,
     )
     append_revision_advisory_findings(
         findings,

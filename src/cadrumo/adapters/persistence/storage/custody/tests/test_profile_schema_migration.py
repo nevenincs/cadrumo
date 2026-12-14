@@ -453,9 +453,12 @@ def test_the_cleared_fact_stays_pending_until_answered_and_no_then_excludes_the_
     still_pending = tuple(path for path in _EXPECTED_CLEARED[version] if path != _INTRACOMUNITARIO)
 
     assert repository.pending_cleared_payer_fact_paths(PROFILE_ID) == _EXPECTED_CLEARED[version]
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = derive_modelo_applicability(
-            projection_for_taxpayer(migrated, schema=schema), "349", reference_date=latest_period_end()
+            projection_for_taxpayer(migrated, schema=schema),
+            "349",
+            reference_date=latest_period_end(),
+            operation=operation,
         )
     assert undeclared.verdict is ApplicabilityVerdict.INCOMPLETE
 
@@ -470,9 +473,12 @@ def test_the_cleared_fact_stays_pending_until_answered_and_no_then_excludes_the_
     )
 
     assert repository.pending_cleared_payer_fact_paths(PROFILE_ID) == still_pending
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared_no = derive_modelo_applicability(
-            projection_for_taxpayer(answered, schema=schema), "349", reference_date=latest_period_end()
+            projection_for_taxpayer(answered, schema=schema),
+            "349",
+            reference_date=latest_period_end(),
+            operation=operation,
         )
     assert declared_no.verdict is ApplicabilityVerdict.NOT_APPLICABLE
 
@@ -491,9 +497,12 @@ def test_the_cleared_art109_coverage_fact_reopens_modelo_130_until_it_is_answere
     assert not [fact for fact in migrated.facts if fact.path == _ART109]
     assert _ART109 in repository.pending_cleared_payer_fact_paths(PROFILE_ID)
     resident = _answer_residency(repository, migrated)
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = derive_modelo_applicability(
-            projection_for_taxpayer(resident, schema=schema), "130", reference_date=latest_period_end()
+            projection_for_taxpayer(resident, schema=schema),
+            "130",
+            reference_date=latest_period_end(),
+            operation=operation,
         )
     assert undeclared.verdict is ApplicabilityVerdict.INCOMPLETE
 
@@ -508,9 +517,12 @@ def test_the_cleared_art109_coverage_fact_reopens_modelo_130_until_it_is_answere
     )
 
     assert _ART109 not in repository.pending_cleared_payer_fact_paths(PROFILE_ID)
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared_no = derive_modelo_applicability(
-            projection_for_taxpayer(answered, schema=schema), "130", reference_date=latest_period_end()
+            projection_for_taxpayer(answered, schema=schema),
+            "130",
+            reference_date=latest_period_end(),
+            operation=operation,
         )
     assert declared_no.verdict is ApplicabilityVerdict.APPLICABLE
 
@@ -528,11 +540,12 @@ def test_a_stored_art109_yes_survives_every_transition(
         repository = ProfileRecordRepository(session=session, root=tmp_path)
         migrated = repository.load(PROFILE_ID)
         resident = _answer_residency(repository, migrated)
-        with bundled_indexed_authority().operation():
+        with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
             verdict = derive_modelo_applicability(
                 projection_for_taxpayer(resident, schema=contexts[1].schema),
                 "130",
                 reference_date=latest_period_end(),
+                operation=operation,
             )
     finally:
         session.close()
@@ -557,10 +570,13 @@ def test_the_cleared_capital_income_fact_reopens_its_eight_modelos_until_it_is_a
     assert _PAYS_CAPITAL in _EXPECTED_CLEARED[version]
     assert not [fact for fact in migrated.facts if fact.path == _PAYS_CAPITAL]
     assert _PAYS_CAPITAL in repository.pending_cleared_payer_fact_paths(PROFILE_ID)
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = tuple(
             derive_modelo_applicability(
-                projection_for_taxpayer(migrated, schema=schema), modelo, reference_date=latest_period_end()
+                projection_for_taxpayer(migrated, schema=schema),
+                modelo,
+                reference_date=latest_period_end(),
+                operation=operation,
             ).verdict
             for modelo in _CAPITAL_GATED_MODELOS
         )
@@ -577,10 +593,13 @@ def test_the_cleared_capital_income_fact_reopens_its_eight_modelos_until_it_is_a
     )
 
     assert _PAYS_CAPITAL not in repository.pending_cleared_payer_fact_paths(PROFILE_ID)
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared_no = tuple(
             derive_modelo_applicability(
-                projection_for_taxpayer(answered, schema=schema), modelo, reference_date=latest_period_end()
+                projection_for_taxpayer(answered, schema=schema),
+                modelo,
+                reference_date=latest_period_end(),
+                operation=operation,
             ).verdict
             for modelo in _CAPITAL_GATED_MODELOS
         )
@@ -603,12 +622,13 @@ def test_a_stored_capital_income_yes_survives_every_transition(
     session = _session(contexts[1])
     try:
         migrated = ProfileRecordRepository(session=session, root=tmp_path).load(PROFILE_ID)
-        with bundled_indexed_authority().operation():
+        with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
             verdicts = tuple(
                 derive_modelo_applicability(
                     projection_for_taxpayer(migrated, schema=contexts[1].schema),
                     modelo,
                     reference_date=latest_period_end(),
+                    operation=operation,
                 ).verdict
                 for modelo in _CAPITAL_GATED_MODELOS
             )
@@ -635,10 +655,13 @@ def test_the_cleared_residency_reopens_the_residency_gated_modelos_until_it_is_a
     assert _RESIDENCY in _EXPECTED_CLEARED[version]
     assert not [fact for fact in migrated.facts if fact.path == _RESIDENCY]
     assert _RESIDENCY in repository.pending_cleared_payer_fact_paths(PROFILE_ID)
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         undeclared = tuple(
             derive_modelo_applicability(
-                projection_for_taxpayer(migrated, schema=schema), modelo, reference_date=latest_period_end()
+                projection_for_taxpayer(migrated, schema=schema),
+                modelo,
+                reference_date=latest_period_end(),
+                operation=operation,
             ).verdict
             for modelo in _RESIDENCY_DECIDED_MODELOS
         )
@@ -655,10 +678,13 @@ def test_the_cleared_residency_reopens_the_residency_gated_modelos_until_it_is_a
     )
 
     assert _RESIDENCY not in repository.pending_cleared_payer_fact_paths(PROFILE_ID)
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
         declared = {
             modelo: derive_modelo_applicability(
-                projection_for_taxpayer(answered, schema=schema), modelo, reference_date=latest_period_end()
+                projection_for_taxpayer(answered, schema=schema),
+                modelo,
+                reference_date=latest_period_end(),
+                operation=operation,
             ).verdict
             for modelo in _RESIDENCY_DECIDED_MODELOS
         }
@@ -686,12 +712,13 @@ def test_a_stored_non_resident_residency_survives_every_transition(
     session = _session(contexts[1])
     try:
         migrated = ProfileRecordRepository(session=session, root=tmp_path).load(PROFILE_ID)
-        with bundled_indexed_authority().operation():
+        with bundled_indexed_authority().operation() as operation, bundled_indexed_authority().operation():
             verdicts = {
                 modelo: derive_modelo_applicability(
                     projection_for_taxpayer(migrated, schema=contexts[1].schema),
                     modelo,
                     reference_date=latest_period_end(),
+                    operation=operation,
                 ).verdict
                 for modelo in _RESIDENCY_DECIDED_MODELOS
             }

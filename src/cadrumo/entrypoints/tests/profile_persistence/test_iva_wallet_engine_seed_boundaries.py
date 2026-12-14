@@ -102,7 +102,7 @@ def test_in_scope_period_rejects_supplied_first_period_zero_decision(
                 taxpayer_nif=taxpayer_nif,
                 wallet=None,
                 repository=CalculationObservationRepository(),
-                decision_repository=IvaWalletDecisionRepository(),
+                decision_repository=IvaWalletDecisionRepository(operation=operation),
                 decided_at=DECIDED_AT,
                 treat_absent_recurrence_as_first_period=True,
                 local_recurrence=None,
@@ -177,7 +177,7 @@ def test_persisted_first_period_zero_refreshes_when_later_seeded_history_arrives
                     clock=DECIDED_AT,
                 ).revision
             assert first_revision.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("0")
-            first_decision = IvaWalletDecisionRepository().load_decision(
+            first_decision = IvaWalletDecisionRepository(operation=operation).load_decision(
                 taxpayer_nif,
                 period(TARGET_YEAR, "1T"),
             )
@@ -225,18 +225,19 @@ def test_persisted_first_period_zero_refreshes_when_later_seeded_history_arrives
             # The refused calculation writes nothing, so the sticky zero is still
             # stored; checking the revision it fed refreshes and stores the block.
             assert (
-                IvaWalletDecisionRepository().load_decision(taxpayer_nif, period(TARGET_YEAR, "1T")) == first_decision
+                IvaWalletDecisionRepository(operation=operation).load_decision(taxpayer_nif, period(TARGET_YEAR, "1T"))
+                == first_decision
             )
             with pytest.raises(ModeloIvaWalletReconciliationBlocked):
                 require_persisted_iva_compensation_decision_matches_revision(
                     work_unit,
                     first_revision,
-                    repository=IvaWalletDecisionRepository(),
+                    repository=IvaWalletDecisionRepository(operation=operation),
                     observation_repository=CalculationObservationRepository(),
                     history_repository=IvaCompensationHistoryRepository(),
                     operation=_authority_operation_for_test,
                 )
-            refreshed = IvaWalletDecisionRepository().load_decision(
+            refreshed = IvaWalletDecisionRepository(operation=operation).load_decision(
                 taxpayer_nif,
                 period(TARGET_YEAR, "1T"),
             )
@@ -290,7 +291,7 @@ def test_explicit_zero_binding_matches_prior_zero_seed_and_feeds_real_modelo_303
 
         assert Decimal(revision.binding_overrides["modelo-303-compensacion-pendiente-anteriores"]) == Decimal("0")
         assert revision.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("0.00")
-        decision = IvaWalletDecisionRepository().load_decision(
+        decision = IvaWalletDecisionRepository(operation=operation).load_decision(
             TAXPAYER_NIF,
             period(TARGET_YEAR, TARGET_PERIOD),
         )

@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.aggregation.modelo_bindings_iva import (
     LedgerIvaAggregationSourceResolver,
     recorded_prorrata_apportionment,
@@ -216,15 +218,17 @@ def test_the_advisory_reaches_the_resolver_envelope(tmp_path: Path) -> None:
         repository.save(
             TransactionCatalogue.from_transactions((_sale("s-1", base="1000.00", iva="210.00"),)),
         )
-        resolution = _resolver(repository).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="303",
-                filing_year=2025,
-                period=_Q1_2025,
-                revision=_revision_without_fact(_revision("303"), "base_amount_sum"),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(repository).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="303",
+                    filing_year=2025,
+                    period=_Q1_2025,
+                    revision=_revision_without_fact(_revision("303"), "base_amount_sum"),
+                    operation=operation,
+                ),
+            )
 
     advisories = [
         diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
@@ -242,15 +246,17 @@ def test_the_committed_revision_raises_no_advisory_in_the_envelope(tmp_path: Pat
         repository.save(
             TransactionCatalogue.from_transactions((_sale("s-1", base="1000.00", iva="210.00"),)),
         )
-        resolution = _resolver(repository).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="303",
-                filing_year=2025,
-                period=_Q1_2025,
-                revision=_revision("303"),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(repository).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="303",
+                    filing_year=2025,
+                    period=_Q1_2025,
+                    revision=_revision("303"),
+                    operation=operation,
+                ),
+            )
 
     assert not [
         diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
@@ -267,15 +273,17 @@ def test_the_import_base_lands_in_box_32_on_the_committed_revision(tmp_path: Pat
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         repository.save(TransactionCatalogue.from_transactions((_third_country_import(),)))
-        resolution = _resolver(repository).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="303",
-                filing_year=2025,
-                period=_Q1_2025,
-                revision=revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(repository).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="303",
+                    filing_year=2025,
+                    period=_Q1_2025,
+                    revision=revision,
+                    operation=operation,
+                ),
+            )
 
     assert casillas_by_binding(revision)[_M303_IMPORT_BASE_BINDING] == (validated_casilla_id("32"),)
     assert resolution.binding_values[_M303_IMPORT_BASE_BINDING] == Decimal("1000.00")
@@ -347,15 +355,17 @@ def test_an_unrouted_invoice_base_is_named_by_its_invoice_date_and_amount(tmp_pa
             investment_asset_register=BienesInversionIvaRegister(),
             investment_asset_profile_id=_BUCKET_ID,
         )
-        resolution = resolver.resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="303",
-                filing_year=2025,
-                period=_Q1_2025,
-                revision=_revision("303"),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = resolver.resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="303",
+                    filing_year=2025,
+                    period=_Q1_2025,
+                    revision=_revision("303"),
+                    operation=operation,
+                ),
+            )
 
     (note,) = [
         diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
@@ -386,15 +396,17 @@ def test_the_advisory_names_the_categories_carrying_the_residue(tmp_path: Path) 
                 (_sale("s-1", base="500.00", iva="105.00"), _third_country_import()),
             ),
         )
-        resolution = _resolver(repository).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="303",
-                filing_year=2025,
-                period=_Q1_2025,
-                revision=revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(repository).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="303",
+                    filing_year=2025,
+                    period=_Q1_2025,
+                    revision=revision,
+                    operation=operation,
+                ),
+            )
 
     advisories = [
         diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
@@ -479,15 +491,17 @@ def _resolve_exempt(
         repository.save(TransactionCatalogue.from_transactions((row,)))
         if register is not None:
             ProrrataRegisterRepository(bucket_id=_BUCKET_ID, objects=profile.repository).save(register)
-        resolution = _resolver(repository).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo=modelo,
-                filing_year=period.filing_year,
-                period=period,
-                revision=revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(repository).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo=modelo,
+                    filing_year=period.filing_year,
+                    period=period,
+                    revision=revision,
+                    operation=operation,
+                ),
+            )
     return revision, resolution
 
 

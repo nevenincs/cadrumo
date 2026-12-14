@@ -24,6 +24,7 @@ from cadrumo.domain.user_profile.tests.profile_creation_authority import (
 )
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.m303_schema_vocabulary import (
     m303_regime_composition_simplified_scope,
 )
@@ -90,6 +91,9 @@ def test_secure_profile_composition_derives_the_closed_m303_scope(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
         _store_profile(composition=composition)
 
-        decision = m303_regimen_simplificado_scope_for_profile(active_taxpayer_profile(_work_unit()))
+        with bundled_indexed_authority().operation() as operation:
+            decision = m303_regimen_simplificado_scope_for_profile(
+                active_taxpayer_profile(_work_unit(), operation=operation)
+            )
 
     assert decision.scope == expected_scope

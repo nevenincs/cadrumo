@@ -82,13 +82,15 @@ def _observations() -> tuple[RegistryModeloObservation, ...]:
 def _seeded_repository() -> CalculationObservationRepository:
     repository = CalculationObservationRepository()
     for observation in _observations():
-        repository.save(
-            repository.prepare_observation_envelope(
-                observation,
-                source_kind="app_filing",
-                stamped_revision_id=revision_id_for_observation(observation),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            repository.save(
+                repository.prepare_observation_envelope(
+                    observation,
+                    source_kind="app_filing",
+                    stamped_revision_id=revision_id_for_observation(observation),
+                    operation=operation,
+                ),
+            )
     return repository
 
 
@@ -127,20 +129,22 @@ def test_requirements_are_indexed_by_the_slot_binding_id() -> None:
 
 
 def _resolve_annual_180(repository, snapshot, operation):
-    return RelationPrefillSourceResolver(
-        repository=repository,
-        profile_read_ports=empty_profile_read_ports(),
-        operation=operation,
-        registry_snapshot=snapshot,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id="operator",
-            modelo="180",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "0A"),
-            revision=snapshot.revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return RelationPrefillSourceResolver(
+            repository=repository,
+            profile_read_ports=empty_profile_read_ports(),
+            operation=operation,
+            registry_snapshot=snapshot,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id="operator",
+                modelo="180",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "0A"),
+                revision=snapshot.revision,
+                operation=operation,
+            ),
+        )
 
 
 def test_the_real_resolver_folds_the_quarters_into_the_slot_values(tmp_path: Path) -> None:

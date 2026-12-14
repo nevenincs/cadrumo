@@ -234,6 +234,7 @@ def _save_prior_annual_summary(percentage: Decimal) -> None:
             source_kind="aeat_sede_justificante",
             stamped_revision_id=str(revision.id),
             captured_at=datetime(_YEAR, 1, 30, 10, tzinfo=UTC),
+            operation=operation,
         )
     )
 

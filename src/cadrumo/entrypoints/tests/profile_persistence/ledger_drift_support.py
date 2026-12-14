@@ -233,7 +233,7 @@ def calculate_irene_revision(
     decision = _wallet_decision(period)
     from ....adapters.persistence.profile.calculation_observations import IvaWalletDecisionRepository
 
-    IvaWalletDecisionRepository(objects=objects).save_decision(decision)
+    IvaWalletDecisionRepository(objects=objects, operation=operation).save_decision(decision)
     revision = calculate_irene(work_unit, decision=decision).revision
     return revision, sale, purchase, wu_repo, cr_repo, filing_repo, vr_repo, event_repo, tx_repo
 

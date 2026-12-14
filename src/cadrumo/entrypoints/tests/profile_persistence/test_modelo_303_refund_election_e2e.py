@@ -187,7 +187,8 @@ def _file_modelo_revision(
 
 
 def _reconcile_modelo_303_iva_compensation(snapshot: Any, **kwargs: Any) -> Any:
-    kwargs.setdefault("decision_repository", IvaWalletDecisionRepository())
+    with bundled_indexed_authority().operation() as operation:
+        kwargs.setdefault("decision_repository", IvaWalletDecisionRepository(operation=operation))
     with bundled_indexed_authority().operation() as operation:
         return reconcile_modelo_303_iva_compensation(snapshot, operation=operation, **kwargs)
 
@@ -432,16 +433,18 @@ def _file_period(
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
     )
 
-    disposition = resolve_modelo_result_disposition(
-        work_unit=work_unit,
-        revision=revision,
-        workflow_profile=workflow_profile(
-            redeme_enrolled=redeme_enrolled,
-            activity_start_date=_activity_start_date_for_period(work_unit.period.code),
-        ),
-        period=work_unit.period,
-        refund_election=refund_election,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        disposition = resolve_modelo_result_disposition(
+            work_unit=work_unit,
+            revision=revision,
+            workflow_profile=workflow_profile(
+                redeme_enrolled=redeme_enrolled,
+                activity_start_date=_activity_start_date_for_period(work_unit.period.code),
+            ),
+            period=work_unit.period,
+            refund_election=refund_election,
+            operation=operation,
+        )
     assert disposition is not None
     return disposition
 

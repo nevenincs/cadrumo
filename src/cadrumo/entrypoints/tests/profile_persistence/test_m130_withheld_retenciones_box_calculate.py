@@ -88,6 +88,7 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
 
 from ....adapters.persistence.profile.tests.ready_profile_support import seed_persona_profile
 from ....application.modelo.tests.filed_observation_fixture import persist_filed_revision_observation
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -112,21 +113,23 @@ def secure_objects(tmp_path: Path) -> Iterator[SecureObjectRepository]:
 
 
 def _sale(number: str, on: date, base: Decimal) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Alfa SL",
-        counterparty_tax_id="B00010009",
-        counterparty_country="ES",
-        invoice_number=number,
-        issued_at=on,
-        taxable_base=base,
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        retention_amount=None,
-        iva_category=None,
-        rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Alfa SL",
+            counterparty_tax_id="B00010009",
+            counterparty_country="ES",
+            invoice_number=number,
+            issued_at=on,
+            taxable_base=base,
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            retention_amount=None,
+            iva_category=None,
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            operation=operation,
+        )
 
 
 def _collection(name: str, on: date, amount: Decimal, *, kept_at: datetime) -> Transaction:

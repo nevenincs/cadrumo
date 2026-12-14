@@ -85,11 +85,13 @@ SETTINGS_PREAMBLE = dedent(
     from cadrumo.adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
     from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
     from cadrumo.application.user_profile.custody_ports import profile_custody_port
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
     reset_ports = {
         "certificate_secret_backend_factory": build_certificate_secret_backend,
         "operator_scope_ports": build_operator_scope_ports(),
         "bucket_storage": profile_custody_port().bucket_storage(),
+        "authority_operation": composition.enter_context(bundled_indexed_authority().operation()),
     }
     """,
 )
@@ -404,15 +406,17 @@ def test_pointer_reconciling_resume_refuses_a_later_absent_tombstone(tmp_path: P
         assert later_tombstone.bucket_id is None
         assert later_tombstone.transition_revision == expected + 2
 
-        resumed = resume_config_reset(
-            interrupted.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            resumed = resume_config_reset(
+                interrupted.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert resumed.status is ConfigResetOperationStatus.PAUSED
         assert resumed.pause_reason is ConfigResetPauseReason.POINTER_CHANGED
         assert resumed.pointer_snapshot.record == later_tombstone
@@ -466,13 +470,17 @@ def test_resume_refuses_malformed_journal_identity_before_target_lock(
         document["targets"][0]["bucket_id"] = "x" * 129
         journal_path.write_text(json.dumps(document), encoding="utf-8")
 
-        with pytest.raises(ConfigResetError) as raised:
+        with (
+            pytest.raises(ConfigResetError) as raised,
+            bundled_indexed_authority().operation() as authority_operation,
+        ):
             resume_config_reset(
                 interrupted.operation_id,
                 confirmed=True,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 bucket_storage=profile_custody_port().bucket_storage(),
                 certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
             )
 
         assert raised.value.context == {"operation_id": interrupted.operation_id, "journal_corrupt": True}

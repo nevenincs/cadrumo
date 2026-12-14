@@ -90,6 +90,7 @@ def local_live_calendar_events(
     as_of: date,
     expected_tax_id: str | None = None,
     expedientes_ports: ExpedientesPorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[OverviewCalendarEvent, ...], Notice | None]:
     """Return ``(persisted-live event rows, degradation-notice-or-None)``.
 
@@ -106,6 +107,7 @@ def local_live_calendar_events(
             reads one, so the projection stays reproducible.
         expected_tax_id: Taxpayer identity rows must match, when known.
         expedientes_ports: Capability for reading persisted expediente snapshots.
+        operation: Generation-pinned authority operation.
     """
     from ..adapters.persistence.profile.justificante import JustificanteRepository
     from ..application.live.notifications import NotificationsService
@@ -138,6 +140,7 @@ def local_live_calendar_events(
         justificante_capture_snapshots=tuple(justificante_captures),
         justificantes=justificantes,
         expected_tax_id=expected_tax_id,
+        operation=operation,
     )
     return events, None
 

@@ -154,31 +154,33 @@ class _LiveDocument:
 
     def extract(self) -> InvoiceDraft:
         evidence_ports = build_ledger_evidence_ports(bucket_id=self.bucket_id)
-        return extract_invoice_draft_from_evidence(
-            evidence_id=self.evidence_id,
-            bucket_id=self.bucket_id,
-            settings=load_settings(),
-            ports=invoice_draft_extraction_ports(evidence_ports=evidence_ports),
-            operation=self.operation,
-            legends=self.legends,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            return extract_invoice_draft_from_evidence(
+                evidence_id=self.evidence_id,
+                bucket_id=self.bucket_id,
+                settings=load_settings(),
+                ports=invoice_draft_extraction_ports(evidence_ports=evidence_ports, operation=operation),
+                operation=self.operation,
+                legends=self.legends,
+            )
 
     def confirm(self, *, kind: InvoiceKind) -> None:
         evidence_ports = build_ledger_evidence_ports(bucket_id=self.bucket_id)
-        confirm_invoice_draft_from_evidence(
-            bucket_id=self.bucket_id,
-            kind=kind,
-            counterparty_country="ES",
-            evidence_id=self.evidence_id,
-            settings=load_settings(),
-            catalogue_creation_ports=build_catalogue_creation_ports(bucket_id=self.bucket_id),
-            invoice_confirmation_ports=build_invoice_confirmation_ports(bucket_id=self.bucket_id),
-            counterparty_establishment_repository=CounterpartyEstablishmentRepository(bucket_id=self.bucket_id),
-            evidence_ports=evidence_ports,
-            extraction_ports=invoice_draft_extraction_ports(evidence_ports=evidence_ports),
-            operation=self.operation,
-            legends=self.legends,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            confirm_invoice_draft_from_evidence(
+                bucket_id=self.bucket_id,
+                kind=kind,
+                counterparty_country="ES",
+                evidence_id=self.evidence_id,
+                settings=load_settings(),
+                catalogue_creation_ports=build_catalogue_creation_ports(bucket_id=self.bucket_id),
+                invoice_confirmation_ports=build_invoice_confirmation_ports(bucket_id=self.bucket_id),
+                counterparty_establishment_repository=CounterpartyEstablishmentRepository(bucket_id=self.bucket_id),
+                evidence_ports=evidence_ports,
+                extraction_ports=invoice_draft_extraction_ports(evidence_ports=evidence_ports, operation=operation),
+                operation=self.operation,
+                legends=self.legends,
+            )
 
 
 @pytest.fixture

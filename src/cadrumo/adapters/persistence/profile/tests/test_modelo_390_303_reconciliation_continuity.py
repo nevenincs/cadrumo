@@ -283,6 +283,7 @@ def _calculate_390_annual(
                 filing_year=filing_year,
                 period=Period.from_year_and_code(filing_year, "0A"),
                 revision=snapshot.revision,
+                operation=operation,
             ),
         )
     binding_values = {
@@ -320,21 +321,23 @@ def _file_year_quarters_and_reconcile(
         annual_ledger.extend(ledger)
         q_result = _calculate_303_quarter(filing_year=filing_year, period=period, observations=ledger)
         quarter_devengada[period] = q_result.values[_M303_CUOTA_DEVENGADA_TOTAL_CASILLA]
-        repository.save(
-            repository.prepare_observation_envelope(
-                _registry_observation(modelo="303", filing_year=filing_year, period=period, result=q_result),
-                source_kind="app_filing",
-                captured_at=_CLOCK,
-                result_disposition=ResultDispositionProjection(
-                    disposition=_filing_result_disposition(q_result, filing_year=filing_year, period=period),
-                    provenance_kind="app_filing",
-                    provenance_locator=f"test-local-filing:{filing_year}:{period}",
-                ),
-                stamped_revision_id=revision_id_for_observation(
-                    _registry_observation(modelo="303", filing_year=filing_year, period=period, result=q_result)
-                ),
+        with bundled_indexed_authority().operation() as operation:
+            repository.save(
+                repository.prepare_observation_envelope(
+                    _registry_observation(modelo="303", filing_year=filing_year, period=period, result=q_result),
+                    source_kind="app_filing",
+                    captured_at=_CLOCK,
+                    result_disposition=ResultDispositionProjection(
+                        disposition=_filing_result_disposition(q_result, filing_year=filing_year, period=period),
+                        provenance_kind="app_filing",
+                        provenance_locator=f"test-local-filing:{filing_year}:{period}",
+                    ),
+                    stamped_revision_id=revision_id_for_observation(
+                        _registry_observation(modelo="303", filing_year=filing_year, period=period, result=q_result)
+                    ),
+                    operation=operation,
+                )
             )
-        )
     annual_result, _produced = _calculate_390_annual(
         filing_year=filing_year,
         annual_ledger=tuple(annual_ledger),

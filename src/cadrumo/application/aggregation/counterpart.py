@@ -33,7 +33,7 @@ from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import IsoDateString
 from ...core.period import FilingPeriodCode, Period
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.calculations.registry.temporal import select_revision_metadata_for_year
@@ -381,7 +381,7 @@ def aggregate_counterpart_347(
     observations: tuple[CounterpartObservation, ...],
     *,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> CounterpartAggregation:
     """Aggregate Modelo 347 (operaciones con terceros, annual).
 
@@ -391,9 +391,6 @@ def aggregate_counterpart_347(
 
     Returns a :class:`CounterpartAggregation`.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_counterpart_347(observations, period=period, operation=indexed_operation)
     return _aggregate_for_modelo(
         observations,
         modelo=Modelo("347").value,
@@ -406,7 +403,7 @@ def aggregate_counterpart_349(
     observations: tuple[CounterpartObservation, ...],
     *,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> CounterpartAggregation:
     """Aggregate Modelo 349 (operaciones intracomunitarias).
 
@@ -418,9 +415,6 @@ def aggregate_counterpart_349(
     Returns a :class:`CounterpartAggregation` with rollups sorted by
     ``(source_kind, counterparty_nif, operation_kind)``.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return aggregate_counterpart_349(observations, period=period, operation=indexed_operation)
     return _aggregate_for_modelo(
         observations,
         modelo=Modelo("349").value,

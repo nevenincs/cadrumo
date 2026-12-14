@@ -198,7 +198,7 @@ def _work_unit_key(unit: WorkUnit) -> tuple[str, int, str]:
 def registry_window_for_work_unit(
     unit: WorkUnit,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> FilingWindowResolution | None:
     """Return the deadline window resolution for ``unit`` when one is authored or projected.
 

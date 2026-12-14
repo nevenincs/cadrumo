@@ -28,6 +28,7 @@ from .m210_rate import resolve_m210_rate
 from .verification_finding_contracts import BLOCKED_VERDICT_KINDS, M210_UNRESOLVED_RATE_REASONS
 
 if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.modelos.calculation_revision import CalculationRevision
     from ...domain.transactions.models import TransactionCatalogue
 
@@ -45,6 +46,7 @@ def m210_unresolved_outcome_findings(
         None,
     ]
     | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloVerificationFinding]:
     """Convert typed M210 unresolved engine outcomes into verification findings.
 
@@ -64,6 +66,7 @@ def m210_unresolved_outcome_findings(
             snapshot,
             devengo_date=devengo_date,
             casilla_id=outcome.casilla_id,
+            operation=operation,
         )
         findings.extend(obs_findings)
         if blocking_finding_observer is not None:

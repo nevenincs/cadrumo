@@ -128,6 +128,7 @@ def test_modelo_130_verification_requires_supported_territorial_evidence_in_the_
         ),
         findings=findings,
         failures_by_finding_id={},
+        operation=operation,
     )
 
     assert classify_verification_outcome(findings=findings, missing_required=[])[1] is (pending_box is None)
@@ -182,6 +183,7 @@ def test_modelo_130_territorial_figures_gate_verification_at_the_first_unresolve
         ),
         findings=findings,
         failures_by_finding_id={},
+        operation=operation,
     )
 
     assert classify_verification_outcome(findings=findings, missing_required=[])[1] is (pending_box is None)
@@ -237,7 +239,10 @@ def _predicate_finding(
         expression=expression,
         finding_kind="BLOCKING_RULE",
     )
-    findings = evaluate_verification_predicates((predicate,), casilla_values, _resident_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, _resident_profile(), operation=operation
+        )
     assert len(findings) == 1
     return predicate, findings[0]
 
@@ -362,7 +367,10 @@ def test_iva_ledger_exempt_regime_membership_matches_contract(regime_token: str,
 def test_workflow_period_resolves_quarterfrom_registry_deadline_shape(modelo: str) -> None:
     work_unit = _minimal_work_unit(modelo=modelo, period="1T", filing_year=_FILING_YEAR)
 
-    assert workflow_period_for_work_unit(work_unit) == Period.from_year_and_code(_FILING_YEAR, "1T")
+    with bundled_indexed_authority().operation() as operation:
+        assert workflow_period_for_work_unit(work_unit, operation=operation) == Period.from_year_and_code(
+            _FILING_YEAR, "1T"
+        )
 
 
 @pytest.mark.parametrize(
@@ -376,7 +384,8 @@ def test_workflow_period_resolves_quarterfrom_registry_deadline_shape(modelo: st
 def test_workflow_period_does_not_reinterpret_nonquarter_periods(period: str) -> None:
     work_unit = _minimal_work_unit(modelo="369", period=period, filing_year=_FILING_YEAR)
 
-    assert workflow_period_for_work_unit(work_unit) == work_unit.period
+    with bundled_indexed_authority().operation() as operation:
+        assert workflow_period_for_work_unit(work_unit, operation=operation) == work_unit.period
 
 
 # ---------------------------------------------------------------------------
@@ -471,6 +480,7 @@ def test_iva_wallet_blocked_exception_carries_translated_message_key(
             caller_binding_values={},
             backend_binding_values={},
             decision=decision,
+            operation=authority_operation,
         )
 
     exc = raised.value
@@ -509,7 +519,10 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
     """A carry only the taxpayer's override can settle names that override, bound to the refused period."""
     decision = _blocked_wallet_decision(divergence=divergence, reason_identity=reason_identity)
     backend: dict[BindingId, Decimal] = {}
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with (
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             "303",
             _FILING_YEAR,
@@ -520,6 +533,7 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
             caller_binding_values={},
             backend_binding_values=backend,
             decision=decision,
+            operation=operation,
         )
 
     assert backend == {}, "a refused carry writes no binding value"
@@ -532,7 +546,10 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
 
 
 def test_iva_wallet_unsupported_decision_type_is_localised() -> None:
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with (
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             "303",
             _FILING_YEAR,
@@ -543,6 +560,7 @@ def test_iva_wallet_unsupported_decision_type_is_localised() -> None:
             caller_binding_values={},
             backend_binding_values={},
             decision=object(),
+            operation=operation,
         )
 
     assert raised.value.translated_message == "application.modelo.errors.iva_wallet_unsupported_decision_type"

@@ -46,6 +46,7 @@ from typing import Literal, Protocol, runtime_checkable
 from pydantic import BaseModel
 
 from ...core.errors.hierarchy import CadrumoError
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .errors import LiveApplicationInputError
 
 
@@ -363,7 +364,7 @@ class SnapshotService[TPayload: BaseModel, TCapture: BaseModel](ABC):
         self._repository.save(candidate)
         return candidate, True
 
-    def list_snapshots(self) -> tuple[TPayload, ...]:
+    def list_snapshots(self, *, operation: PinnedAuthorityOperation) -> tuple[TPayload, ...]:
         """Execute this public contract operation."""
         return self._repository.list_snapshots()
 

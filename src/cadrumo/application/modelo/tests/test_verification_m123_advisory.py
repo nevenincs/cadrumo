@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.modelo.tests.verification_substance_fixtures import CASILLA_06, CASILLA_09, workflow_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId
 from ....domain.calculations.registry.schema_verification import VerificationPredicateDefinition
@@ -55,7 +56,10 @@ def test_m123_advisory_fires_when_base_total_positive_but_retenciones_total_zero
         CASILLA_09: Decimal("0"),
     }
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -72,7 +76,10 @@ def test_m123_advisory_silent_when_retenciones_total_present() -> None:
         CASILLA_09: Decimal("7980.00"),
     }
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
     assert findings == []
 
 
@@ -83,5 +90,9 @@ def test_m123_advisory_silent_when_no_retenible_activity() -> None:
     explicit_zero: dict[CasillaId, Decimal] = {CASILLA_06: Decimal("0"), CASILLA_09: Decimal("0")}
     absent: dict[CasillaId, Decimal] = {}
 
-    assert evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile()) == []
-    assert evaluate_verification_predicates((predicate,), absent, workflow_profile()) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile(), operation=operation) == []
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((predicate,), absent, workflow_profile(), operation=operation) == []

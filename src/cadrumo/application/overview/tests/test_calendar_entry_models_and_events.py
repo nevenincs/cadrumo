@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.models import (
     ObligationStatus,
@@ -252,11 +253,13 @@ def test_notification_snapshots_project_message_events_on_notification_date() ->
         persisted_at=datetime(_YEAR, 3, 13, 10, 5, tzinfo=UTC),
     )
 
-    events = calendar_events_from_notification_snapshots(
-        (snapshot,),
-        OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
-        as_of=date(_YEAR, 3, 13),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots(
+            (snapshot,),
+            OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
+            as_of=date(_YEAR, 3, 13),
+            operation=operation,
+        )
 
     assert len(events) == 1
     assert events[0].event_type is OverviewCalendarEventType.MESSAGE
@@ -305,12 +308,14 @@ def test_notification_filing_like_text_stays_unlinked_and_replay_is_idempotent()
         }
     )
 
-    events = calendar_events_from_notification_snapshots(
-        (first, replay),
-        OverviewCalendarRange(from_date=date(_YEAR, 4, 1), to_date=date(_YEAR, 4, 30)),
-        as_of=date(_YEAR, 4, 22),
-        expected_tax_id="B00015016",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots(
+            (first, replay),
+            OverviewCalendarRange(from_date=date(_YEAR, 4, 1), to_date=date(_YEAR, 4, 30)),
+            as_of=date(_YEAR, 4, 22),
+            expected_tax_id="B00015016",
+            operation=operation,
+        )
 
     assert len(events) == 1
     event = events[0]
@@ -363,12 +368,14 @@ def test_notification_snapshots_filter_message_events_by_expected_taxpayer() -> 
         persisted_at=datetime(_YEAR, 3, 13, 10, 5, tzinfo=UTC),
     )
 
-    events = calendar_events_from_notification_snapshots(
-        (snapshot,),
-        OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
-        as_of=date(_YEAR, 3, 13),
-        expected_tax_id="B00015016",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots(
+            (snapshot,),
+            OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
+            as_of=date(_YEAR, 3, 13),
+            expected_tax_id="B00015016",
+            operation=operation,
+        )
 
     assert tuple(event.reference_id for event in events) == ("2596230606502",)
 
@@ -421,11 +428,13 @@ def test_notification_snapshots_filter_message_events_by_authenticated_snapshot_
         persisted_at=datetime(_YEAR, 3, 14, 10, 5, tzinfo=UTC),
     )
 
-    events = calendar_events_from_notification_snapshots(
-        (matching_snapshot, other_snapshot),
-        OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
-        as_of=date(_YEAR, 3, 13),
-        expected_tax_id="B00015016",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots(
+            (matching_snapshot, other_snapshot),
+            OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
+            as_of=date(_YEAR, 3, 13),
+            expected_tax_id="B00015016",
+            operation=operation,
+        )
 
     assert tuple(event.reference_id for event in events) == ("2596230606502",)

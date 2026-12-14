@@ -23,6 +23,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.modelo import Modelo
+from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.formula_runtime_ops import read_parameter
 from ...calculations.registry.tests.authored_editions import revision_covering, supported_authored_exercises
 
@@ -60,12 +61,14 @@ def test_minimo_personal_familiar_amount_matches_aeat() -> None:
     failures: list[str] = []
     for year in years:
         for stem, expected in _MINIMO_AMOUNTS:
-            value = read_parameter(
-                Modelo("100").value,
-                str(revision_covering(Modelo("100").value, year).id),
-                f"renta-{stem}",
-                date_context={"filing_period": date(year, 12, 31)},
-            )
+            with bundled_indexed_authority().operation() as operation:
+                value = read_parameter(
+                    Modelo("100").value,
+                    str(revision_covering(Modelo("100").value, year).id),
+                    f"renta-{stem}",
+                    date_context={"filing_period": date(year, 12, 31)},
+                    operation=operation,
+                )
             expected_value = Decimal(expected)
             if value != expected_value:
                 failures.append(f"{year} renta-{stem}: {value} != AEAT {expected_value}")

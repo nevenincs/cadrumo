@@ -19,6 +19,7 @@ from mcp.types import TextContent
 from cadrumo.application import reference_catalogue as catalogue
 from cadrumo.application.reference_catalogue import read_pinned_reference
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.portals.registry import PORTAL_REGISTRY
@@ -127,7 +128,10 @@ def test_a_page_says_its_total_and_how_to_reach_the_next_and_the_detail() -> Non
 
 def test_paging_casillas_visits_every_row_once_and_the_total_matches_the_catalogue() -> None:
     arguments = {"query": "casillas", "modelo": "303", "period": "3T"}
-    with_pin = read_pinned_reference(lambda operation: catalogue.list_casillas("303", period="3T", operation=operation))
+    with bundled_indexed_authority().operation() as operation:
+        with_pin = read_pinned_reference(
+            lambda operation: catalogue.list_casillas("303", period="3T", operation=operation), operation=operation
+        )
     expected = [row.model_dump(mode="json") for row in with_pin.report.rows]
 
     pages = list(_pages(arguments))
@@ -162,9 +166,13 @@ def test_a_casilla_read_gives_the_detail_a_summary_row_leaves_out() -> None:
     detail = authority_query(
         {"query": "casilla", "modelo": "303", "period": "3T", "casilla": summary["casilla_id"]}, "en"
     )
-    expected = read_pinned_reference(
-        lambda operation: catalogue.describe_casilla("303", summary["casilla_id"], period="3T", operation=operation)
-    ).report.model_dump(mode="json")
+    with bundled_indexed_authority().operation() as operation:
+        expected = read_pinned_reference(
+            lambda operation: catalogue.describe_casilla(
+                "303", summary["casilla_id"], period="3T", operation=operation
+            ),
+            operation=operation,
+        ).report.model_dump(mode="json")
 
     assert "paging" not in detail
     assert detail["report"] == expected
@@ -173,9 +181,11 @@ def test_a_casilla_read_gives_the_detail_a_summary_row_leaves_out() -> None:
 
 def test_formulas_page_as_summaries_whose_expression_is_read_through_their_target_casilla() -> None:
     rows = _rows({"query": "formulas", "modelo": "303", "period": "3T"}, "rows")
-    full = read_pinned_reference(
-        lambda operation: catalogue.list_formulas("303", period="3T", operation=operation)
-    ).report
+    with bundled_indexed_authority().operation() as operation:
+        full = read_pinned_reference(
+            lambda operation: catalogue.list_formulas("303", period="3T", operation=operation),
+            operation=operation,
+        ).report
 
     expected = [formula.model_dump(mode="json") for formula in full.rows]
     summary = (
@@ -231,7 +241,10 @@ def test_every_other_list_pages_to_the_rows_the_catalogue_holds(arguments: dict[
 
 
 def test_support_unnarrowed_pages_one_summary_per_modelo_with_its_renames_counted() -> None:
-    full = read_pinned_reference(lambda operation: catalogue.read_support_matrix(operation=operation)).report
+    with bundled_indexed_authority().operation() as operation:
+        full = read_pinned_reference(
+            lambda operation: catalogue.read_support_matrix(operation=operation), operation=operation
+        ).report
 
     entries = _rows({"query": "support"}, "entries")
 
@@ -242,7 +255,10 @@ def test_support_unnarrowed_pages_one_summary_per_modelo_with_its_renames_counte
 
 
 def test_support_narrowed_by_modelo_pages_that_modelos_renames() -> None:
-    full = read_pinned_reference(lambda operation: catalogue.read_support_matrix(operation=operation)).report
+    with bundled_indexed_authority().operation() as operation:
+        full = read_pinned_reference(
+            lambda operation: catalogue.read_support_matrix(operation=operation), operation=operation
+        ).report
     widest = max(full.entries, key=lambda entry: len(entry.renames))
     assert encoded_size(widest.model_dump(mode="json")) > REPLY_BYTES, "no modelo's renames exceed one reply"
 
@@ -294,7 +310,10 @@ def test_an_empty_list_is_one_empty_page_without_a_next() -> None:
 
 
 def test_a_formula_expression_too_long_for_one_reply_is_served_in_windows_that_join_to_it() -> None:
-    full = read_pinned_reference(lambda operation: catalogue.list_formulas("100", operation=operation)).report
+    with bundled_indexed_authority().operation() as operation:
+        full = read_pinned_reference(
+            lambda operation: catalogue.list_formulas("100", operation=operation), operation=operation
+        ).report
     formulas = [formula.model_dump(mode="json") for formula in full.rows]
     longest = max(formulas, key=lambda formula: encoded_size(formula["expression"]))
     assert encoded_size(longest["expression"]) > 3 * REPLY_BYTES, "no formula expression is long"

@@ -30,6 +30,7 @@ from cadrumo.core.modelo import Modelo
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.applicability import resolve_applicability_rule_from_authority
 from cadrumo.domain.calculations.registry.applicability_models import ApplicabilityVerdict, ModeloApplicabilityRule
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.contribuyente.entity_type import EntityType
 from cadrumo.domain.contribuyente.renta_codes import FiscalResidency
@@ -236,8 +237,10 @@ def test_registry_resolved_rule_matches_the_literal_it_transcribes_per_profile(t
     literal_rule = _literal_equivalent_rule()
 
     for profile in _representative_profiles():
-        registry_result = registry_rule.evaluate(profile)
-        literal_result = literal_rule.evaluate(profile)
+        with bundled_indexed_authority().operation() as operation:
+            registry_result = registry_rule.evaluate(profile, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            literal_result = literal_rule.evaluate(profile, operation=operation)
         assert registry_result.verdict == literal_result.verdict, profile
         assert registry_result.reason == literal_result.reason, profile
         assert registry_result.legal_refs == literal_result.legal_refs, profile
@@ -250,7 +253,10 @@ def test_registry_resolved_rule_verdicts_are_not_trivially_uniform() -> None:
     every profile lands on the same verdict either way.
     """
     literal_rule = _literal_equivalent_rule()
-    verdicts = {literal_rule.evaluate(profile).verdict for profile in _representative_profiles()}
+    with bundled_indexed_authority().operation() as operation:
+        verdicts = {
+            literal_rule.evaluate(profile, operation=operation).verdict for profile in _representative_profiles()
+        }
     assert verdicts == {
         ApplicabilityVerdict.APPLICABLE,
         ApplicabilityVerdict.NOT_APPLICABLE,

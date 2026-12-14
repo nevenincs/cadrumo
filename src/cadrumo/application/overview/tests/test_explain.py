@@ -25,6 +25,7 @@ from ....domain.calculations.registry.applicability_models import (
     ModeloApplicabilityRule,
 )
 from ....domain.calculations.registry.applicability_payer_facts import PayerFactProjection
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.contribuyente.entity_type import LegalEntityForm
 from ....domain.deadlines.models import (
@@ -58,7 +59,8 @@ def test_explain_returns_typed_envelope_for_applicable_modelo() -> None:
     """A modelo the autónomo's taxpayer model triggers yields
     applicable=True, an APPLICABLE verdict, and grounded legal_refs."""
 
-    result = build_overview_explain(calendar_autonomo_profile(), modelo="303", year=2026)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(calendar_autonomo_profile(), modelo="303", year=2026, operation=operation)
 
     assert isinstance(result, OverviewExplain)
     assert result.modelo == "303"
@@ -75,7 +77,8 @@ def test_explain_returns_typed_envelope_for_applicable_modelo() -> None:
 def test_explain_rejects_blank_legal_ref_payload() -> None:
     """OverviewExplain keeps applicability grounding on the typed registry-id contract."""
 
-    result = build_overview_explain(calendar_autonomo_profile(), modelo="303", year=2026)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(calendar_autonomo_profile(), modelo="303", year=2026, operation=operation)
     payload = result.model_dump(mode="json")
     payload["legal_refs"] = [" "]
 
@@ -87,15 +90,15 @@ def test_explain_refuses_unknown_modelo() -> None:
     """A modelo identifier the registry has no knowledge of surfaces as
     OverviewExplainError rather than an undeclared-profile case."""
 
-    with pytest.raises(OverviewExplainError):
-        build_overview_explain(calendar_autonomo_profile(), modelo="999999", year=2026)
+    with bundled_indexed_authority().operation() as operation, pytest.raises(OverviewExplainError):
+        build_overview_explain(calendar_autonomo_profile(), modelo="999999", year=2026, operation=operation)
 
 
 def test_explain_refuses_blank_modelo() -> None:
     """A blank modelo identifier is refused at the service boundary."""
 
-    with pytest.raises(OverviewExplainError) as excinfo:
-        build_overview_explain(calendar_autonomo_profile(), modelo="  ", year=2026)
+    with bundled_indexed_authority().operation() as operation, pytest.raises(OverviewExplainError) as excinfo:
+        build_overview_explain(calendar_autonomo_profile(), modelo="  ", year=2026, operation=operation)
     assert excinfo.value.translated_message == "application.overview.explain.errors.modelo_blank"
 
 
@@ -103,7 +106,8 @@ def test_explain_profile_facts_surface_taxpayer_model_axes() -> None:
     """The profile_facts dict must include every taxpayer-model axis the
     applicability answer depends on, so the operator can audit them."""
 
-    result = build_overview_explain(calendar_autonomo_profile(), modelo="303", year=2026)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(calendar_autonomo_profile(), modelo="303", year=2026, operation=operation)
 
     for field in (
         "tax_id",
@@ -127,7 +131,8 @@ def test_explain_undeclared_profile_yields_incomplete_verdict() -> None:
     """An undeclared taxpayer model yields an explicit INCOMPLETE
     verdict — never a confident wrong obligation."""
 
-    result = build_overview_explain(_undeclared_profile(), modelo="130", year=2026)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(_undeclared_profile(), modelo="130", year=2026, operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert result.applicable is False
@@ -150,7 +155,8 @@ def test_explain_degrades_gracefully_for_modelo_without_deadline_windows() -> No
     Renta regardless of whether the deadline window is registered.
     """
 
-    result = build_overview_explain(calendar_autonomo_profile(), modelo="100", year=2026)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(calendar_autonomo_profile(), modelo="100", year=2026, operation=operation)
 
     assert isinstance(result, OverviewExplain)
     assert result.modelo == "100"
@@ -171,7 +177,10 @@ def test_explain_historical_modelo_100_carries_out_of_plazo_warning() -> None:
     is derived from the real registered Modelo 100 2022 deadline window.
     """
 
-    result = build_overview_explain(calendar_autonomo_profile(), modelo="100", year=2022, today=date(2026, 7, 7))
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(
+            calendar_autonomo_profile(), modelo="100", year=2022, today=date(2026, 7, 7), operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
     assert result.applicable is True
@@ -186,10 +195,18 @@ def test_explain_historical_warning_uses_the_recargo_anniversary_with_its_inclus
     closes_on = date(2023, 6, 30)
     anniversary = twelve_month_anniversary(closes_on)
 
-    before = build_overview_explain(
-        calendar_autonomo_profile(), modelo="100", year=2022, today=anniversary - timedelta(days=1)
-    )
-    on_anniversary = build_overview_explain(calendar_autonomo_profile(), modelo="100", year=2022, today=anniversary)
+    with bundled_indexed_authority().operation() as operation:
+        before = build_overview_explain(
+            calendar_autonomo_profile(),
+            modelo="100",
+            year=2022,
+            today=anniversary - timedelta(days=1),
+            operation=operation,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        on_anniversary = build_overview_explain(
+            calendar_autonomo_profile(), modelo="100", year=2022, today=anniversary, operation=operation
+        )
 
     assert anniversary == date(2024, 6, 30)
     assert before.out_of_plazo_warning is None
@@ -201,15 +218,18 @@ def test_explain_historical_warning_uses_the_retention_prescription_boundary() -
     floor_years = retention_floor_years(effective_date=date.today())
     prescription_boundary = shift_by_calendar_years(closes_on, floor_years)
 
-    on_boundary = build_overview_explain(
-        calendar_autonomo_profile(), modelo="100", year=2022, today=prescription_boundary
-    )
-    after_boundary = build_overview_explain(
-        calendar_autonomo_profile(),
-        modelo="100",
-        year=2022,
-        today=prescription_boundary + timedelta(days=1),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        on_boundary = build_overview_explain(
+            calendar_autonomo_profile(), modelo="100", year=2022, today=prescription_boundary, operation=operation
+        )
+    with bundled_indexed_authority().operation() as operation:
+        after_boundary = build_overview_explain(
+            calendar_autonomo_profile(),
+            modelo="100",
+            year=2022,
+            today=prescription_boundary + timedelta(days=1),
+            operation=operation,
+        )
 
     assert prescription_boundary == date(2027, 6, 30)
     assert "inside the ordinary four-year" in (on_boundary.out_of_plazo_warning or "")
@@ -219,7 +239,10 @@ def test_explain_historical_warning_uses_the_retention_prescription_boundary() -
 def test_explain_recent_modelo_100_does_not_emit_out_of_plazo_warning() -> None:
     """A just-closed M100 window is not the historical stale-year case."""
 
-    result = build_overview_explain(calendar_autonomo_profile(), modelo="100", year=2025, today=date(2026, 7, 7))
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(
+            calendar_autonomo_profile(), modelo="100", year=2025, today=date(2026, 7, 7), operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
     assert result.out_of_plazo_warning is None
@@ -233,8 +256,10 @@ def test_explain_applicable_flag_matches_derived_verdict() -> None:
     from ....domain.calculations.registry.applicability import derive_modelo_applicability
 
     profile = calendar_autonomo_profile()
-    result = build_overview_explain(profile, modelo="303", year=2026)
-    derived = derive_modelo_applicability(profile, "303", reference_date=latest_period_end())
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(profile, modelo="303", year=2026, operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        derived = derive_modelo_applicability(profile, "303", reference_date=latest_period_end(), operation=operation)
 
     assert result.applicable == derived.applicable
     assert result.verdict is derived.verdict
@@ -250,7 +275,8 @@ def test_explain_721_depends_on_crypto_abroad_threshold_fact() -> None:
         monedas_virtuales_extranjero_above_threshold=True,
     )
 
-    result = build_overview_explain(profile, modelo="721", year=2024)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(profile, modelo="721", year=2024, operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
     assert result.applicable is True
@@ -409,7 +435,8 @@ def _sii_sociedad(**facts: object) -> TaxpayerProfile:
 def test_explain_lists_the_facts_that_decide_347_for_an_sii_filer() -> None:
     """RGAT art. 32.e excludes SII filers; explain must show every flag that establishes it."""
 
-    result = build_overview_explain(_sii_sociedad(), modelo="347", year=2025)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(_sii_sociedad(), modelo="347", year=2025, operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.profile_facts["iva.sii_enrolled"] is True
@@ -426,14 +453,16 @@ def test_explain_renders_declared_347_roles_as_tokens() -> None:
         enrollment=ModeloEnrollment(large_company=True),
     )
 
-    result = build_overview_explain(profile, modelo="347", year=2025)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(profile, modelo="347", year=2025, operation=operation)
 
     assert result.profile_facts["declaration_roles"] == "third_party_fee_collector"
     assert result.profile_facts["enrollment.large_company"] is True
 
 
 def test_explain_of_a_modelo_without_exclusions_omits_347_exclusion_inputs() -> None:
-    result = build_overview_explain(_sii_sociedad(), modelo="303", year=2025)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_overview_explain(_sii_sociedad(), modelo="303", year=2025, operation=operation)
 
     assert "iva.sii_enrolled" not in result.profile_facts
     assert "declaration_roles" not in result.profile_facts

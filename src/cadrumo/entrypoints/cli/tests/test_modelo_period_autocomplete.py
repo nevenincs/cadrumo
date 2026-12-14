@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....tests.log_records import delivered_records
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
@@ -28,9 +28,12 @@ class TestDeclaredPeriodTokensAutocomplete:
         """Empty and whitespace-only modelo strings return () without error."""
         from ..modelo_behavior_support import declared_period_tokens
 
-        assert declared_period_tokens("") == ()
-        assert declared_period_tokens("   ") == ()
-        assert declared_period_tokens(None) == ()
+        with bundled_indexed_authority().operation() as operation:
+            assert declared_period_tokens("", operation=operation) == ()
+        with bundled_indexed_authority().operation() as operation:
+            assert declared_period_tokens("   ", operation=operation) == ()
+        with bundled_indexed_authority().operation() as operation:
+            assert declared_period_tokens(None, operation=operation) == ()
 
     def test_unknown_modelo_swallows_cadrumo_error_and_returns_empty(self) -> None:
         """An unregistered modelo triggers an CadrumoError from the registry.
@@ -43,7 +46,8 @@ class TestDeclaredPeriodTokensAutocomplete:
 
         # "XXXXXX" is guaranteed unregistered; the real authority raises
         # RegistryValidationError which is an CadrumoError subtype.
-        result = declared_period_tokens("XXXXXX")
+        with bundled_indexed_authority().operation() as operation:
+            result = declared_period_tokens("XXXXXX", operation=operation)
         assert result == ()
 
     def test_known_modelo_returns_period_tokens(self) -> None:
@@ -55,7 +59,8 @@ class TestDeclaredPeriodTokensAutocomplete:
         """
         from ..modelo_behavior_support import declared_period_tokens
 
-        result = declared_period_tokens("303")
+        with bundled_indexed_authority().operation() as operation:
+            result = declared_period_tokens("303", operation=operation)
         # Modelo 303 is quarterly; at minimum the four quarterly tokens are present.
         assert isinstance(result, tuple)
         assert len(result) > 0
@@ -115,6 +120,7 @@ class TestDeclaredPeriodTokensAutocomplete:
 
         # Both the "totally unknown" and the "empty" paths return () silently.
         # The unknown modelo exercises the real CadrumoError arm.
-        result = declared_period_tokens("99999")
+        with bundled_indexed_authority().operation() as operation:
+            result = declared_period_tokens("99999", operation=operation)
         assert result == ()
         assert not isinstance(result, CadrumoError)

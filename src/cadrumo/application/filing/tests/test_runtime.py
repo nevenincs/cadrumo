@@ -16,6 +16,8 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
 from ....core.tax_domain import TaxDomain
@@ -129,7 +131,10 @@ def test_subview_catalogue_ref_ids_survive_projection(operation: PinnedAuthority
 
 
 def test_provider_absent_modelo_error_is_localized() -> None:
-    provider = build_runtime_schema_provider(modelos=[_TEST_MODELO], filing_year=_TEST_YEAR, period=_TEST_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(
+            modelos=[_TEST_MODELO], filing_year=_TEST_YEAR, period=_TEST_PERIOD, operation=operation
+        )
 
     with pytest.raises(ModeloBuilderError) as exc_info:
         provider.get_collection("999")
@@ -139,22 +144,30 @@ def test_provider_absent_modelo_error_is_localized() -> None:
 
 
 def test_blank_modelo_selection_error_is_localized() -> None:
-    with pytest.raises(ModeloBuilderError) as exc_info:
+    with (
+        pytest.raises(ModeloBuilderError) as exc_info,
+        bundled_indexed_authority().operation() as operation,
+    ):
         build_runtime_schema_provider(
             modelos=[" "],
             filing_year=_TEST_YEAR,
             period=_TEST_PERIOD,
+            operation=operation,
         )
 
     assert exc_info.value.translated_message == "application.filing.runtime.errors.blank_modelo_selection"
 
 
 def test_missing_requested_modelo_error_is_localized() -> None:
-    with pytest.raises(ModeloBuilderError) as exc_info:
+    with (
+        pytest.raises(ModeloBuilderError) as exc_info,
+        bundled_indexed_authority().operation() as operation,
+    ):
         build_runtime_schema_provider(
             modelos=["999"],
             filing_year=_TEST_YEAR,
             period=_TEST_PERIOD,
+            operation=operation,
         )
 
     assert exc_info.value.translated_message == "application.filing.runtime.errors.registry_missing_requested_modelos"
@@ -162,19 +175,26 @@ def test_missing_requested_modelo_error_is_localized() -> None:
 
 
 def test_missing_period_error_is_localized() -> None:
-    with pytest.raises(ModeloBuilderError) as exc_info:
-        build_runtime_schema_provider(modelos=[_TEST_MODELO], filing_year=_TEST_YEAR, period=None)
+    with (
+        pytest.raises(ModeloBuilderError) as exc_info,
+        bundled_indexed_authority().operation() as operation,
+    ):
+        build_runtime_schema_provider(modelos=[_TEST_MODELO], filing_year=_TEST_YEAR, period=None, operation=operation)
 
     assert exc_info.value.translated_message == "application.filing.runtime.errors.period_type"
     assert exc_info.value.context == {"period_type": "NoneType"}
 
 
 def test_runtime_schema_provider_rejects_raw_period_string() -> None:
-    with pytest.raises(ModeloBuilderError) as exc_info:
+    with (
+        pytest.raises(ModeloBuilderError) as exc_info,
+        bundled_indexed_authority().operation() as operation,
+    ):
         build_runtime_schema_provider(
             modelos=[_TEST_MODELO],
             filing_year=_TEST_YEAR,
             period=_TEST_PERIOD.registry_token,
+            operation=operation,
         )
 
     assert exc_info.value.translated_message == "application.filing.runtime.errors.period_type"

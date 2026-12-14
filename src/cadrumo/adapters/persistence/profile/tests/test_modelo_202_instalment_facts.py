@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.calculations.observations_repository import ObservationSourceKind
 from .....application.overview.modelo202_instalment import (
     Modelo202InstalmentFacts,
@@ -73,13 +75,15 @@ def _save_modelo_200(
         # the edition, so the record is grounded at the grade every edition reaches.
         grade=RegistryAuthorityGrade.CALCULATION,
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=source_kind,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=source_kind,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _read(

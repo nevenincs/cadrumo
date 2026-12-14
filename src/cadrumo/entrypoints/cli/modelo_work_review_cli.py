@@ -17,6 +17,7 @@ from .modelo_rendering import verification_findings_notices
 from .modelo_results import WorkReviewPayload, WorkReviewResult
 from .operation_modelo_metadata import read_modelo_work_unit
 from .operation_modelo_work_review import read_modelo_work_review
+from .state_projection_support import authority_operation
 
 
 def review_lines(result: WorkReviewResult) -> list[str]:
@@ -103,7 +104,10 @@ def work_review(
         )
         lines = review_lines(result)
         notices = verification_findings_notices(
-            result.review.findings, modelo=str(review.modelo), registry_revision_id=review.registry_revision_id
+            result.review.findings,
+            modelo=str(review.modelo),
+            registry_revision_id=review.registry_revision_id,
+            operation=authority_operation(ctx),
         )
         emit_envelope(
             ctx,

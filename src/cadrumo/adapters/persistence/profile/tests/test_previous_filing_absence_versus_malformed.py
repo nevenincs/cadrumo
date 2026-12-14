@@ -106,13 +106,15 @@ def test_a_matched_previous_filing_resolves_from_its_applicable_source_casilla(t
                 period="0A",
                 casilla_values={validated_casilla_id(_SOURCE_CASILLAS[0], surface="test fixture"): Decimal("1")},
             )
-            repository.save(
-                repository.prepare_observation_envelope(
-                    incomplete_observation,
-                    source_kind="app_filing",
-                    stamped_revision_id=revision_id_for_observation(incomplete_observation),
-                ),
-            )
+            with bundled_indexed_authority().operation() as operation:
+                repository.save(
+                    repository.prepare_observation_envelope(
+                        incomplete_observation,
+                        source_kind="app_filing",
+                        stamped_revision_id=revision_id_for_observation(incomplete_observation),
+                        operation=operation,
+                    ),
+                )
 
             report = resolve_bindings_from_local_store(
                 snapshot,
@@ -138,13 +140,15 @@ def test_a_matched_previous_filing_with_no_declared_source_casilla_still_refuses
             period="0A",
             casilla_values={validated_casilla_id("0670", surface="test fixture"): Decimal("1")},
         )
-        repository.save(
-            repository.prepare_observation_envelope(
-                unrelated_observation,
-                source_kind="app_filing",
-                stamped_revision_id=revision_id_for_observation(unrelated_observation),
+        with bundled_indexed_authority().operation() as operation:
+            repository.save(
+                repository.prepare_observation_envelope(
+                    unrelated_observation,
+                    source_kind="app_filing",
+                    stamped_revision_id=revision_id_for_observation(unrelated_observation),
+                    operation=operation,
+                )
             )
-        )
 
         with pytest.raises(RegistryValidationError, match="require observed casillas") as refused:
             resolve_bindings_from_local_store(

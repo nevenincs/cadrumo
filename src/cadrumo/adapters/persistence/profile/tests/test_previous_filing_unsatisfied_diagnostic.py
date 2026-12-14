@@ -32,6 +32,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.aggregation.source_mesh import CalculationSourceContext
 from .....application.calculations.multi_year import PreviousFilingSourceResolver
 from .....application.calculations.observations_repository import ObservationSourceKind
@@ -126,6 +128,7 @@ def _resolve(
             filing_year=_YEAR,
             period=Period.from_year_and_code(_YEAR, period),
             revision=snapshot.revision,
+            operation=operation,
         ),
     )
 
@@ -138,26 +141,9 @@ def _seed_prior_quarter(secure_objects: SecureObjectRepository) -> None:
     it raises a registry validation error naming the missing casilla — so a partial
     seed would exercise that refusal instead of the control this test is for.
     """
-    CalculationObservationRepository(objects=secure_objects).save(
-        CalculationObservationRepository(objects=secure_objects).prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo=Modelo("130").value,
-                filing_year=_YEAR,
-                period=_PRIOR_QUARTER,
-                observations=registry_grounded_observations(
-                    modelo=Modelo("130").value,
-                    filing_year=_YEAR,
-                    period=_PRIOR_QUARTER,
-                    casilla_values={
-                        _M130_C07: Decimal("412.55"),
-                        _M130_C16: Decimal("0"),
-                        validated_casilla_id("19"): Decimal("0"),
-                    },
-                ),
-            ),
-            source_kind=ObservationSourceKind.APP_FILING,
-            captured_at=_T0,
-            stamped_revision_id=revision_id_for_observation(
+    with bundled_indexed_authority().operation() as operation:
+        CalculationObservationRepository(objects=secure_objects).save(
+            CalculationObservationRepository(objects=secure_objects).prepare_observation_envelope(
                 RegistryModeloObservation(
                     modelo=Modelo("130").value,
                     filing_year=_YEAR,
@@ -172,30 +158,36 @@ def _seed_prior_quarter(secure_objects: SecureObjectRepository) -> None:
                             validated_casilla_id("19"): Decimal("0"),
                         },
                     ),
-                )
-            ),
+                ),
+                source_kind=ObservationSourceKind.APP_FILING,
+                captured_at=_T0,
+                stamped_revision_id=revision_id_for_observation(
+                    RegistryModeloObservation(
+                        modelo=Modelo("130").value,
+                        filing_year=_YEAR,
+                        period=_PRIOR_QUARTER,
+                        observations=registry_grounded_observations(
+                            modelo=Modelo("130").value,
+                            filing_year=_YEAR,
+                            period=_PRIOR_QUARTER,
+                            casilla_values={
+                                _M130_C07: Decimal("412.55"),
+                                _M130_C16: Decimal("0"),
+                                validated_casilla_id("19"): Decimal("0"),
+                            },
+                        ),
+                    )
+                ),
+                operation=operation,
+            )
         )
-    )
     # The cross-modelo prior-year net-income carry reads Modelo 100. Once ANY
     # observation is present the registry resolver refuses a still-absent
     # requirement rather than skipping it, so the control seeds the whole prior
     # history a taxpayer with a complete record would have.
-    CalculationObservationRepository(objects=secure_objects).save(
-        CalculationObservationRepository(objects=secure_objects).prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo=Modelo("100").value,
-                filing_year=_YEAR - 1,
-                period="0A",
-                observations=registry_grounded_observations(
-                    modelo=Modelo("100").value,
-                    filing_year=_YEAR - 1,
-                    period="0A",
-                    casilla_values=dict.fromkeys(_M100_NET_INCOME_CASILLAS, Decimal("0")),
-                ),
-            ),
-            source_kind=ObservationSourceKind.APP_FILING,
-            captured_at=_T0,
-            stamped_revision_id=revision_id_for_observation(
+    with bundled_indexed_authority().operation() as operation:
+        CalculationObservationRepository(objects=secure_objects).save(
+            CalculationObservationRepository(objects=secure_objects).prepare_observation_envelope(
                 RegistryModeloObservation(
                     modelo=Modelo("100").value,
                     filing_year=_YEAR - 1,
@@ -206,10 +198,25 @@ def _seed_prior_quarter(secure_objects: SecureObjectRepository) -> None:
                         period="0A",
                         casilla_values=dict.fromkeys(_M100_NET_INCOME_CASILLAS, Decimal("0")),
                     ),
-                )
-            ),
+                ),
+                source_kind=ObservationSourceKind.APP_FILING,
+                captured_at=_T0,
+                stamped_revision_id=revision_id_for_observation(
+                    RegistryModeloObservation(
+                        modelo=Modelo("100").value,
+                        filing_year=_YEAR - 1,
+                        period="0A",
+                        observations=registry_grounded_observations(
+                            modelo=Modelo("100").value,
+                            filing_year=_YEAR - 1,
+                            period="0A",
+                            casilla_values=dict.fromkeys(_M100_NET_INCOME_CASILLAS, Decimal("0")),
+                        ),
+                    )
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def test_every_unsatisfiable_previous_filing_binding_is_named(

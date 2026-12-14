@@ -22,6 +22,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.inventory import FIXTURES_DIR
 from ..parser import parse_declaracion
 from .parser_boundary_casillas import (
@@ -75,12 +76,10 @@ def test_parser_extracts_modelo_303_profile_targets_from_corpus(pdf_stem: str, y
 
     pdf_path = FIXTURES_DIR / "justificantes" / "303" / f"{pdf_stem}.pdf"
 
-    filing = parse_declaracion(
-        pdf_path,
-        modelo_override="303",
-        año_override=year,
-        period_override=period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            pdf_path, modelo_override="303", año_override=year, period_override=period, operation=operation
+        )
 
     assert filing.modelo == "303"
     assert filing.period == expected_period(year, period)

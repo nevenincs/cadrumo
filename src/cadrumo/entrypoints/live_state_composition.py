@@ -138,7 +138,7 @@ from ..core.period import Period
 from ..core.storage_taxonomy import StorageCategory
 from ..core.storage_taxonomy_locations import storage_path
 from ..core.time.clock import today_madrid
-from ..domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.iva_compensation.carry_forward import (
     IvaCompensationCarryForwardLot,
     IvaCompensationPeriodState,
@@ -492,7 +492,7 @@ class AppIvaRemoteStatePort:
         *,
         operation: str,
         target_url: str | None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> tuple[AeatSession, Settings]:
@@ -514,16 +514,12 @@ class AppIvaRemoteStatePort:
         *,
         operation: str,
         target_url: str | None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AuthenticatedAeatSessionResult:
         """Start the configured authentication flow."""
-        operation_scope = (
-            nullcontext(authority_operation)
-            if authority_operation is not None
-            else bundled_indexed_authority().operation()
-        )
+        operation_scope = nullcontext(authority_operation)
         with operation_scope as pinned_operation:
             return await ensure_live_authenticated_session(
                 settings,
@@ -539,8 +535,12 @@ class AppIvaRemoteStatePort:
 
     def list_history(self, *, as_of_year: int | None) -> IvaCompensationHistoryReport:
         """List persisted IVA history and authority decisions."""
-        states = IvaCompensationHistoryRepository(objects=self._objects).list_periods()
-        decisions = IvaWalletDecisionRepository(objects=self._objects).list_decisions()
+        states = IvaCompensationHistoryRepository(objects=self._objects).list_periods(
+            operation=self._authority_operation
+        )
+        decisions = IvaWalletDecisionRepository(
+            objects=self._objects, operation=self._authority_operation
+        ).list_decisions()
         carry_forward = build_iva_compensation_carry_forward_report(
             states,
             as_of_year=as_of_year or today_madrid().year,
@@ -567,7 +567,7 @@ class AppIvaRemoteStatePort:
         output_root: Path,
         progress_context: dict[str, object] | None,
         effect_guard: FiledEffectGuard | None = None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> IvaCompensationHistoryCaptureReport:
         """Capture and persist filed Modelo 303 history under optional write fences."""
         store = self._filed_observation_ports.observation_persistence
@@ -590,11 +590,7 @@ class AppIvaRemoteStatePort:
                 )
             return persisted
 
-        operation_scope = (
-            nullcontext(authority_operation)
-            if authority_operation is not None
-            else bundled_indexed_authority().operation()
-        )
+        operation_scope = nullcontext(authority_operation)
         with operation_scope as operation:
             async with (
                 shared_playwright(session) as playwright,
@@ -624,7 +620,14 @@ class AppIvaRemoteStatePort:
                         _stage_iva_history_declaration_progress(progress_context, declaration)
                         capture_timeout = settings.cadrumo_live_iva_declaration_capture_timeout_ms / 1000
                         captured = await _capture_one_iva_history_declaration(
-                            register, declaration, store, persist_artefact, capture_timeout, effect_guard, failures
+                            register,
+                            declaration,
+                            store,
+                            persist_artefact,
+                            capture_timeout,
+                            effect_guard,
+                            failures,
+                            operation,
                         )
                         if captured is None:
                             continue
@@ -639,15 +642,13 @@ class AppIvaRemoteStatePort:
                         observations.append(observation)
             if effect_guard is None:
                 keys = persistiva_compensation_history_observations_strict(
-                    tuple(observations),
-                    ports=self._filed_observation_ports,
+                    tuple(observations), ports=self._filed_observation_ports, operation=authority_operation
                 )
                 reloaded = self.list_history(as_of_year=None)
             else:
                 async with effect_guard():
                     keys = persistiva_compensation_history_observations_strict(
-                        tuple(observations),
-                        ports=self._filed_observation_ports,
+                        tuple(observations), ports=self._filed_observation_ports, operation=authority_operation
                     )
                     reloaded = self.list_history(as_of_year=None)
         return IvaCompensationHistoryCaptureReport(
@@ -677,7 +678,7 @@ class AppIvaRemoteStatePort:
         output_root: Path | None,
         progress_context: dict[str, object] | None,
         effect_guard: FiledEffectGuard | None = None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> IvaWalletCaptureReport:
         """Capture, persist, and reconcile one IVA wallet observation."""
         if progress_context is not None:
@@ -720,7 +721,7 @@ def persist_and_reconcile_iva_compensation_wallet(
     repository: CalculationObservationRepository | None = None,
     decision_repository: IvaWalletDecisionRepository | None = None,
     decided_at: datetime | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> IvaWalletCaptureReport:
     """Persist, reload, reconcile, and project one wallet observation.
 
@@ -752,9 +753,7 @@ def persist_and_reconcile_iva_compensation_wallet(
         )
     from ..application.calculations.binding_prefill import extract_modelo_303_local_iva_compensation_recurrence
 
-    operation_scope = (
-        nullcontext(authority_operation) if authority_operation is not None else bundled_indexed_authority().operation()
-    )
+    operation_scope = nullcontext(authority_operation)
     with operation_scope as operation:
         resolved_decision_repository = decision_repository or IvaWalletDecisionRepository(
             objects=resolved_repository.secure_object_repository,
@@ -912,6 +911,7 @@ async def _capture_one_iva_history_declaration(
     capture_timeout: float,
     effect_guard: FiledEffectGuard | None,
     failures: list[str],
+    operation: PinnedAuthorityOperation,
 ) -> tuple[FiledObservationProtocol, Path] | None:
     """Capture one declaration under the original refusal, timeout, and artefact-write fence."""
     if effect_guard is None:
@@ -927,7 +927,7 @@ async def _capture_one_iva_history_declaration(
                 f"period={declaration.period.registry_token};failure_type={type(exc).__name__}"
             )
             return None
-        manifest_path = store.persist_observation(observation)
+        manifest_path = store.persist_observation(observation, operation=operation)
     else:
         try:
             deferred = await asyncio.wait_for(
@@ -945,7 +945,7 @@ async def _capture_one_iva_history_declaration(
             return None
         async with effect_guard():
             observation = deferred.persist_artefacts(persist_artefact)
-            manifest_path = store.persist_observation(observation)
+            manifest_path = store.persist_observation(observation, operation=operation)
     return observation, manifest_path
 
 

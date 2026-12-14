@@ -57,7 +57,7 @@ def test_declared_activity_start_persists_an_uncontrasted_first_period_zero(
             work_unit,
             snapshot=snapshot,
             operation=operation,
-            repository=IvaWalletDecisionRepository(),
+            repository=IvaWalletDecisionRepository(operation=operation),
             observation_repository=CalculationObservationRepository(),
         )
 
@@ -68,7 +68,7 @@ def test_declared_activity_start_persists_an_uncontrasted_first_period_zero(
         assert decision.reason_identity is IvaCompensationDecisionReason.FIRST_PERIOD_ZERO_ACTIVITY_START_UNCONTRASTED
 
         assert (
-            IvaWalletDecisionRepository().load_decision(
+            IvaWalletDecisionRepository(operation=operation).load_decision(
                 TAXPAYER_NIF,
                 period(2026, "1T"),
             )
@@ -101,7 +101,7 @@ def test_missing_activity_start_still_blocks_the_first_period_zero(
             work_unit,
             snapshot=snapshot,
             operation=operation,
-            repository=IvaWalletDecisionRepository(),
+            repository=IvaWalletDecisionRepository(operation=operation),
             observation_repository=CalculationObservationRepository(),
         )
 
@@ -114,4 +114,4 @@ def test_missing_activity_start_still_blocks_the_first_period_zero(
         assert decision.reason_identity is IvaCompensationDecisionReason.NO_USABLE_AUTHORITY
 
         # The blocked decision is refused at calculation, which therefore stores none.
-        assert IvaWalletDecisionRepository().load_decision(TAXPAYER_NIF, period(2026, "1T")) is None
+        assert IvaWalletDecisionRepository(operation=operation).load_decision(TAXPAYER_NIF, period(2026, "1T")) is None

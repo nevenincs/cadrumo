@@ -64,6 +64,7 @@ from ...core.hex import HEX_PATTERN_16, HEX_PATTERN_64, Hex16Str
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.work_unit import WorkUnitCatalogue
 from ..modelo.calculation_action_ports import CalculationActionPorts
 from .abort import WorkflowAbortReason
@@ -329,6 +330,7 @@ def resolve_modelo_workflow_resume_target(
     selector: object | None = None,
     ports: CalculationActionPorts,
     runs: WorkflowRunReader,
+    operation: PinnedAuthorityOperation,
 ) -> WorkflowResumeSelection:
     """Resolve an address and retain the exact record used by that lookup.
 
@@ -359,11 +361,15 @@ def resolve_modelo_workflow_resume_target(
         resolution = _workflow_run_id_resolution(inputs.workflow_run_id, source="workflow_run_id")
         return WorkflowResumeSelection(resolution, runs.load(resolution.run_id))
     if inputs.calculation_revision_id is not None:
-        return _resolve_resume_from_calculation_revision(inputs.calculation_revision_id, ports=ports, runs=runs)
+        return _resolve_resume_from_calculation_revision(
+            inputs.calculation_revision_id, ports=ports, runs=runs, operation=operation
+        )
     if inputs.work_unit_id is not None:
-        return _resolve_resume_from_work_unit_id(inputs.work_unit_id, selector=inputs.selector, ports=ports, runs=runs)
+        return _resolve_resume_from_work_unit_id(
+            inputs.work_unit_id, selector=inputs.selector, ports=ports, runs=runs, operation=operation
+        )
     if inputs.visible_supplied:
-        return _resolve_resume_from_visible_inputs(inputs, ports=ports, runs=runs)
+        return _resolve_resume_from_visible_inputs(inputs, ports=ports, runs=runs, operation=operation)
     raise WorkflowError(translated_message="application.workflow.errors.resume_target_required")
 
 
@@ -443,6 +449,7 @@ def _resolve_resume_from_visible_inputs(
     *,
     ports: CalculationActionPorts,
     runs: WorkflowRunReader,
+    operation: PinnedAuthorityOperation,
 ) -> WorkflowResumeSelection:
     """Validate and resolve a visible modelo filing selector."""
     if inputs.modelo is None or inputs.year is None or inputs.period is None:
@@ -463,6 +470,7 @@ def _resolve_resume_from_visible_inputs(
         selector=inputs.selector,
         ports=ports,
         runs=runs,
+        operation=operation,
     )
 
 
@@ -480,6 +488,7 @@ def _resolve_resume_from_calculation_revision(
     *,
     ports: CalculationActionPorts,
     runs: WorkflowRunReader,
+    operation: PinnedAuthorityOperation,
 ) -> WorkflowResumeSelection:
     from ..modelo.calculation_revision_queries import get_recorded_calculation_revision
     from ..modelo.work_lifecycle import get_work_unit
@@ -491,6 +500,7 @@ def _resolve_resume_from_calculation_revision(
         source="calculation_revision_id",
         calculation_revision_id=revision.calculation_revision_id,
         runs=runs,
+        operation=operation,
     )
 
 
@@ -500,6 +510,7 @@ def _resolve_resume_from_work_unit_id(
     selector: object | None,
     ports: CalculationActionPorts,
     runs: WorkflowRunReader,
+    operation: PinnedAuthorityOperation,
 ) -> WorkflowResumeSelection:
     from ..modelo.work_addressing import ModeloExactWorkUnitTarget, resolve_modelo_work_address_unit
 
@@ -518,6 +529,7 @@ def _resolve_resume_from_work_unit_id(
         source="work_unit_id",
         latest=True,
         runs=runs,
+        operation=operation,
     )
 
 
@@ -531,6 +543,7 @@ def _resolve_resume_from_visible_target(
     selector: object | None,
     ports: CalculationActionPorts,
     runs: WorkflowRunReader,
+    operation: PinnedAuthorityOperation,
 ) -> WorkflowResumeSelection:
     from ..modelo.work_addressing import (
         ModeloExactWorkUnitTarget,
@@ -564,6 +577,7 @@ def _resolve_resume_from_visible_target(
             ),
             source="visible_target_revision_selector",
             runs=runs,
+            operation=operation,
         )
         return WorkflowResumeSelection(
             selection.resolution.model_copy(
@@ -581,6 +595,7 @@ def _resolve_resume_from_visible_target(
         catalogue=catalogue,
         bucket_id=resolved_bucket_id,
         runs=runs,
+        operation=operation,
     )
 
 
@@ -705,6 +720,7 @@ def resolve_modelo_workflow_run_for_resume(
     catalogue: WorkUnitCatalogue,
     bucket_id: str,
     runs: WorkflowRunReader,
+    operation: PinnedAuthorityOperation,
 ) -> WorkflowResumeSelection:
     """Resolve a modelo work target to a resume target resolution.
 
@@ -727,10 +743,7 @@ def resolve_modelo_workflow_run_for_resume(
         isinstance(target, ModeloWorkAddress) and target.work_unit_id is not None
     )
     return _resolve_resume_from_work_unit(
-        resolution.work_unit,
-        source=source,
-        latest=exact_target,
-        runs=runs,
+        resolution.work_unit, source=source, latest=exact_target, runs=runs, operation=operation
     )
 
 
@@ -741,12 +754,13 @@ def _resolve_resume_from_work_unit(
     latest: bool = False,
     calculation_revision_id: CalculationRevisionId | None = None,
     runs: WorkflowRunReader,
+    operation: PinnedAuthorityOperation,
 ) -> WorkflowResumeSelection:
     from ..modelo.work_addressing import project_modelo_work_unit
     from ..modelo.workflow_gate import workflow_period_for_work_unit
 
     projection = project_modelo_work_unit(work_unit)
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     if latest:
         run = find_latest_run_for_period(modelo=projection.modelo, period=workflow_period, runs=runs)
     else:

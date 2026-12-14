@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo_client.contracts.installation_requests import (
     INSTALLATION_ACT_CONTRACTS,
     InstallationAct,
@@ -211,7 +212,6 @@ def _worded_rows(language: OutputLanguage) -> tuple[str, ...]:
     """The notes of the four worded report rows, as the diagnosis words them for a signed-in profile."""
     from ....application.diagnostics import auth_check, build_profile_check
     from ....application.wizard.status import WizardStatusReport
-    from ....domain.calculations.registry.authority import bundled_indexed_authority
 
     with bundled_indexed_authority().operation() as operation:
         decode = operation.profile_decode_context()
@@ -229,7 +229,8 @@ def _worded_rows(language: OutputLanguage) -> tuple[str, ...]:
         next_action=None,
     )
     with worded_in(language.value):
-        profile = build_profile_check(status, profile_decode_context=decode)
+        with bundled_indexed_authority().operation() as operation:
+            profile = build_profile_check(status, profile_decode_context=decode, operation=operation)
         auth = auth_check(status)
         checks = (
             RepairCheckDocument(
@@ -271,7 +272,6 @@ def test_the_reports_worded_rows_carry_no_storage_path_and_no_storage_terms(lang
 
 def test_a_missing_profile_field_is_named_by_the_label_the_profile_editor_shows() -> None:
     from ....application.user_profile.preflight import build_profile_preflight_requirement
-    from ....domain.calculations.registry.authority import bundled_indexed_authority
 
     with bundled_indexed_authority().operation() as operation:
         schema = operation.profile_schema()

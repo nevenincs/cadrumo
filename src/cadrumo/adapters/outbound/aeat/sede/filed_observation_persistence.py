@@ -49,7 +49,7 @@ from .....core.observed_header_fact import ObservedHeaderFact
 from .....core.period import Period
 from .....domain.buckets.event import BucketEventHistoryCatalogue
 from .....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
-from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.bindings import RegistryModeloObservation
 from .....domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from .....domain.justificante.protocols import JustificanteRepositoryProtocol
@@ -170,11 +170,13 @@ class FiledObservationStoreAdapter(FiledObservationPersistencePort):
         self._store = FiledDeclaracionObservationStore(Path(root), objects=objects)
 
     @override
-    def persist_observation(self, observation: FiledObservationProtocol) -> Path:
+    def persist_observation(
+        self, observation: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+    ) -> Path:
         """Persist one encrypted observation manifest."""
         return _call_adapter(
             "persist_observation",
-            lambda: self._store.persist_observation(_concrete_observation(observation)),
+            lambda: self._store.persist_observation(_concrete_observation(observation), operation=operation),
         )
 
     @override
@@ -219,6 +221,7 @@ class CalculationObservationRepositoryAdapter(FiledCalculationObservationReposit
         source_metadata: Mapping[str, str] | None = None,
         source_headers: tuple[ObservedHeaderFact, ...] = (),
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Prepare one validated calculation-observation envelope."""
         return _call_adapter(
@@ -231,6 +234,7 @@ class CalculationObservationRepositoryAdapter(FiledCalculationObservationReposit
                 source_metadata=source_metadata,
                 source_headers=source_headers,
                 filing_kind=filing_kind,
+                operation=operation,
             ),
         )
 
@@ -248,9 +252,11 @@ class IvaHistoryRepositoryAdapter(FiledIvaHistoryRepositoryPort):
         self._repository = repository
 
     @override
-    def load_period(self, period: Period) -> IvaCompensationPeriodState | None:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState | None:
         """Reload one persisted IVA history period."""
-        return _call_adapter("load_iva_history_period", lambda: self._repository.load_period(period))
+        return _call_adapter(
+            "load_iva_history_period", lambda: self._repository.load_period(period, operation=operation)
+        )
 
 
 def _calculation_repository(value: FiledCalculationObservationRepositoryPort) -> CalculationObservationRepository:
@@ -288,25 +294,25 @@ class IvaObservationPersistenceAdapter(FiledIvaObservationPersistencePort):
         expediente_id: str | None,
         status: str | None,
         source_artefact_sha256: str | None,
+        operation: PinnedAuthorityOperation,
     ) -> IvaCompensationPeriodState:
         """Atomically persist the calculation envelope and IVA history state."""
-        with bundled_indexed_authority().operation() as operation:
-            return _call_adapter(
-                "persist_iva_history",
-                lambda: persist_observation_envelope_and_iva_history(
-                    observation_repository=_calculation_repository(observation_repository),
-                    history_repository=_history_repository(history_repository),
-                    envelope=envelope,
-                    taxpayer_nif=taxpayer_nif,
-                    provenance=IvaCompensationStateProvenance.AEAT_CAPTURE,
-                    expediente_id=expediente_id,
-                    status=status,
-                    source_observation_key=source_observation_key,
-                    operation=operation,
-                    source_artefact_sha256=source_artefact_sha256,
-                ),
-                fallback_key="application.live.filed_observations.errors.iva_history_promotion_failed",
-            )
+        return _call_adapter(
+            "persist_iva_history",
+            lambda: persist_observation_envelope_and_iva_history(
+                observation_repository=_calculation_repository(observation_repository),
+                history_repository=_history_repository(history_repository),
+                envelope=envelope,
+                taxpayer_nif=taxpayer_nif,
+                provenance=IvaCompensationStateProvenance.AEAT_CAPTURE,
+                expediente_id=expediente_id,
+                status=status,
+                source_observation_key=source_observation_key,
+                operation=operation,
+                source_artefact_sha256=source_artefact_sha256,
+            ),
+            fallback_key="application.live.filed_observations.errors.iva_history_promotion_failed",
+        )
 
 
 class JustificanteRepositoryAdapter(JustificanteRepositoryProtocol):
@@ -475,16 +481,11 @@ class FilingReconciliationAdapter(FiledFilingReconciliationPort):
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         """Reconcile one AEAT register entry under the caller's retained authority."""
 
         def reconcile_with_authority() -> FilingReconciliationResult:
-            if authority_operation is None:
-                with bundled_indexed_authority().operation() as operation:
-                    return reconcile_aeat_register_entry(
-                        entry, ports=self._ports, operation=operation, actor=actor, clock=clock
-                    )
             return reconcile_aeat_register_entry(
                 entry, ports=self._ports, operation=authority_operation, actor=actor, clock=clock
             )

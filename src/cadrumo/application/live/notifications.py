@@ -257,7 +257,7 @@ async def capture_notifications(
     operator_scope_ports: OperatorScopePorts,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
     operation: str = "live-filed-read",
 ) -> PersistedNotificationsSnapshot:
     """Capture the authenticated taxpayer's notifications as encrypted local evidence."""
@@ -284,7 +284,7 @@ async def capture_notifications_with_outcome(
     operator_scope_ports: OperatorScopePorts,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
     operation: str = "live-filed-read",
 ) -> NotificationsCaptureOutcome:
     """Fetch remotely, then persist under an optional fresh local-effect guard."""
@@ -363,7 +363,9 @@ async def pull_notification_document(
         on_session_write=on_session_write,
         operation="live-notification-document-pull",
     )
-    return await service.pull_document(bucket_id=bucket_id, session=session, row=row, effect_guard=effect_guard)
+    return await service.pull_document(
+        bucket_id=bucket_id, session=session, row=row, effect_guard=effect_guard, operation=authority_operation
+    )
 
 
 __all__ = [

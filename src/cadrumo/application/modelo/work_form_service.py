@@ -269,14 +269,16 @@ def _known_profile_truths(
     return dict(resolution.boolean_binding_values)
 
 
-def _redeme_enrolment(bucket_id: BucketId) -> RedemeEnrolmentState:
+def _redeme_enrolment(bucket_id: BucketId, *, operation: PinnedAuthorityOperation) -> RedemeEnrolmentState:
     """The filer's stated inscription in the Registro de devolución mensual.
 
     A profile that cannot be read, or one that has not answered, stays
     unstated: the form then offers only the disposition that is lawful whatever
     the answer, and says which fact the refund needs.
     """
-    return redeme_enrolment_state(declared_redeme_enrolment(profile_path_values_for_bucket(str(bucket_id))))
+    return redeme_enrolment_state(
+        declared_redeme_enrolment(profile_path_values_for_bucket(str(bucket_id), operation=operation))
+    )
 
 
 def _aeat_data_imported_at(
@@ -605,7 +607,7 @@ def _read_form(
             operation, modelo, period, reference_on=reference_on if reference_on is not None else today_madrid()
         ),
         known_truths=_known_profile_truths(snapshot, bucket_id, operation=operation),
-        redeme=_redeme_enrolment(bucket_id),
+        redeme=_redeme_enrolment(bucket_id, operation=operation),
         element_names=read_element_names(activity_assets),
         screen_outdated=head is not None
         and calculation_screen_outdated(
@@ -860,9 +862,11 @@ def _verification_out_of_date(
 class _SessionProfilePathValues:
     """The session's path-keyed profile projection, which scopes the periods a relation reads."""
 
+    operation: PinnedAuthorityOperation
+
     def load_path_values(self, *, bucket_id: str) -> Mapping[str, str] | None:
         """Return the profile's path values, or ``None`` when the bucket has no profile."""
-        return profile_path_values_for_bucket(bucket_id)
+        return profile_path_values_for_bucket(bucket_id, operation=self.operation)
 
 
 def _calculation_sources_arrived(
@@ -897,7 +901,7 @@ def _calculation_sources_arrived(
 
     resolution = RelationPrefillSourceResolver(
         repository=observations,
-        profile_read_ports=ProfileReadPorts(path_values=_SessionProfilePathValues()),
+        profile_read_ports=ProfileReadPorts(path_values=_SessionProfilePathValues(operation=operation)),
         operation=operation,
         registry_snapshot=snapshot,
     ).resolve(

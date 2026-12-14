@@ -362,19 +362,9 @@ def _resolve_registry_applicability_rule(
     modelo: Modelo,
     *,
     authority: ValidatedRegistryAuthority | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloApplicabilityRule | None:
     """Resolve one modelo's applicability rule from the pinned registry generation.
-
-    The import is function-local by necessity, not preference: ``_authority``
-    transitively imports THIS module already, through the build-validation
-    dispatch chain (``_authority`` -> ``_snapshot`` -> ``_validate`` ->
-    ``_validate_revision_sections`` -> ``validate_applicability_section`` ->
-    here), so a module-level authority import would close a real cycle.
-    Resolving on first call, long after both
-    modules have finished importing, is the same discipline
-    used by the shared-catalogue compiler -- module-body evaluation is the
-    hazard, first-call resolution is not.
 
     No path-keyed cache sits in front of this call: the indexed operation
     already owns generation pinning and storage validation, and a cache keyed
@@ -386,20 +376,14 @@ def _resolve_registry_applicability_rule(
         if not any(revision.applicability for _id, revision in _authority_revisions(authority, modelo)):
             return None
         return resolve_applicability_rule_from_authority(authority, modelo)
-    if operation is not None:
-        return _declared_applicability_rule(operation, modelo)
-
-    from .authority import bundled_indexed_authority
-
-    with bundled_indexed_authority().operation() as indexed_operation:
-        return _declared_applicability_rule(indexed_operation, modelo)
+    return _declared_applicability_rule(operation, modelo)
 
 
 def _modelo_applicability_rule(
     modelo: str,
     *,
     authority: ValidatedRegistryAuthority | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloApplicabilityRule | None:
     """Return ``modelo``'s applicability rule from the registry; asking about an unruled modelo is no error."""
     return _resolve_registry_applicability_rule(Modelo(modelo), authority=authority, operation=operation)
@@ -407,7 +391,7 @@ def _modelo_applicability_rule(
 
 def iter_modelo_applicability_rules(
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ModeloApplicabilityRule, ...]:
     """Return every registry-declared :class:`ModeloApplicabilityRule`.
 
@@ -421,11 +405,6 @@ def iter_modelo_applicability_rules(
     lease per modelo re-verified the published database for each of them and
     could read two modelos from two generations.
     """
-    if operation is None:
-        from .authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as leased:
-            return _applicability_rules(_known_modelos(leased), operation=leased)
     return _applicability_rules(_known_modelos(operation), operation=operation)
 
 
@@ -443,7 +422,7 @@ def _applicability_rules(
     )
 
 
-def modelo_requires_iva_regime(modelo: str, *, operation: PinnedAuthorityOperation | None = None) -> bool:
+def modelo_requires_iva_regime(modelo: str, *, operation: PinnedAuthorityOperation) -> bool:
     """Return whether the modelo's applicability rule depends on IVA regime.
 
     Calendar completeness is a consumer of the same applicability predicate
@@ -528,7 +507,7 @@ def derive_modelo_applicability(
     *,
     reference_date: date,
     authority: ValidatedRegistryAuthority | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     ledger_payer_facts: Mapping[str, LedgerPayerFactDerivation] = NO_LEDGER_PAYER_FACTS,
     records_derivation_notes: Mapping[str, str] = NO_RECORDS_DERIVATION_NOTES,
     verdicts: MutableMapping[tuple[str, bool], ModeloApplicability] | None = None,
@@ -610,7 +589,7 @@ def _derived_modelo_applicability(
     reference_date: date,
     beckham_window_active: bool,
     authority: ValidatedRegistryAuthority | None,
-    operation: PinnedAuthorityOperation | None,
+    operation: PinnedAuthorityOperation,
     ledger_payer_facts: Mapping[str, LedgerPayerFactDerivation],
     records_derivation_notes: Mapping[str, str],
 ) -> ModeloApplicability:

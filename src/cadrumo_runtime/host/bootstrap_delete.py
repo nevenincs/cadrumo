@@ -172,6 +172,7 @@ class RuntimeBootstrapDeleteMixin:
         # Deletion alone owns the capsule lifecycle and its SQL record graph.
         # Load it before reserving a profile or acquiring its pointer lock.
         from cadrumo.application.user_profile.lifecycle import ProfileCapsuleLifecycle
+        from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
         coordinates = dict(
             request_id=request.request_id,
@@ -210,12 +211,18 @@ class RuntimeBootstrapDeleteMixin:
             with composed_profile_persistence_ports(automation_secrets_store=self._secret_store()) as ports:
                 lifecycle = ProfileCapsuleLifecycle(root=self.root)
                 if isinstance(request, ProfileDeletePrepare):
-                    with active_profile_pointer_transaction(self.root):
+                    with (
+                        bundled_indexed_authority().operation() as operation,
+                        active_profile_pointer_transaction(self.root),
+                    ):
                         require_login()
                         assessment = BucketMaintenanceService(
                             bucket_storage=ports.bucket_storage(),
                             root=self.root,
-                        ).assess_deletion(AssessBucketDeletionCommand(bucket_id=str(request.profile_id)))
+                        ).assess_deletion(
+                            AssessBucketDeletionCommand(bucket_id=str(request.profile_id)),
+                            operation=operation,
+                        )
                         if not assessment.exists or assessment.fingerprint != request.fingerprint:
                             raise ProfileCustodyTransactionConflictError("deletion preflight changed")
                         journal = lifecycle.prepare_delete(

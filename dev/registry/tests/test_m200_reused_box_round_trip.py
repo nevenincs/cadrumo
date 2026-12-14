@@ -192,6 +192,7 @@ def _export(filing_year: int, supplied: dict[str, Decimal]) -> tuple[bytes, Mode
             prior_domiciliation_election=scenario.prior_domiciliation_election,
             product_software_identity=None if identity is None else identity(),
             schema_provider=provider,
+            operation=operation,
         )
     assert sink.payload is not None
     return sink.payload, revision

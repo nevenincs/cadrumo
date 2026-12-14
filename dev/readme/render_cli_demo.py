@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from cadrumo.application.filing.runtime import build_runtime_schema_provider
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.export_parse import parse_export_payload
 from dev.packaging.command_execution import run_command
 from dev.paths import REPO_ROOT, UTF_8
@@ -99,7 +100,10 @@ def _require_quickfile_export(fields: dict[str, list[tuple[str, ...]]]) -> None:
     if reported_hash != actual_hash:
         raise RuntimeError(f"quickfile digest drifted: reported {reported_hash}, computed {actual_hash}")
     period = Period.from_year_and_code(DEMO_YEAR, "1T")
-    provider = build_runtime_schema_provider(modelos=("115",), filing_year=DEMO_YEAR, period=period)
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(
+            modelos=("115",), filing_year=DEMO_YEAR, period=period, operation=operation
+        )
     layout = provider.get_subview("115").export_layouts[0]
     parsed = parse_export_payload(layout, payload)
     if not parsed.fields:

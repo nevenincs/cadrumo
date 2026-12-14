@@ -55,7 +55,10 @@ def _profile() -> ModeloOperatorProfile:
 
 
 def _schema_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD, operation=operation
+        )
 
 
 def _draft(schema_provider: CasillaSchemaProvider | None = None) -> ModeloDraft:
@@ -128,7 +131,8 @@ def test_approval_basis_reloads_persisted_transaction_catalogue(tmp_path: Path) 
                 ),
             )
             repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-            ports = build_draft_review_ports(bucket_id=profile.bucket_id)
+            with bundled_indexed_authority().operation() as operation:
+                ports = build_draft_review_ports(bucket_id=profile.bucket_id, operation=operation)
 
             repository.save(
                 TransactionCatalogue.from_transactions(

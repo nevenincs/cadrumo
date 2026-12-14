@@ -26,6 +26,7 @@ from decimal import Decimal
 
 import pytest
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.service import OPERATOR_DECLARED_RATE_SOURCE
@@ -83,21 +84,23 @@ def _invoice(
     declared_fx_rate: Decimal | None = None,
     number: str = "US-0051",
 ) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Überseehandel GmbH",
-        counterparty_tax_id="DE811907980",
-        counterparty_country="DE",
-        invoice_number=number,
-        issued_at=issued_at,
-        operation_date=operation_date,
-        taxable_base=_BASE,
-        iva_rate=None,
-        currency="USD",
-        declared_fx_rate=declared_fx_rate,
-        rate_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Überseehandel GmbH",
+            counterparty_tax_id="DE811907980",
+            counterparty_country="DE",
+            invoice_number=number,
+            issued_at=issued_at,
+            operation_date=operation_date,
+            taxable_base=_BASE,
+            iva_rate=None,
+            currency="USD",
+            declared_fx_rate=declared_fx_rate,
+            rate_provider=provider,
+            operation=operation,
+        )
 
 
 def test_the_published_rate_is_read_at_the_operation_date_not_at_the_issue_date() -> None:

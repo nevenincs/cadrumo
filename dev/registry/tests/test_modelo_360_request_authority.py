@@ -14,7 +14,7 @@ from cadrumo.application.overview.coverage import CoverageAdviceReason
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.applicability import derive_modelo_applicability
 from cadrumo.domain.calculations.registry.applicability_models import ApplicabilityVerdict
-from cadrumo.domain.calculations.registry.authority import IndexedRegistryAuthority
+from cadrumo.domain.calculations.registry.authority import IndexedRegistryAuthority, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from cadrumo.domain.contribuyente.entity_type import require_entity_type
@@ -47,9 +47,14 @@ def _profile(entity: str, regime: str) -> TaxpayerProfile:
 @pytest.mark.parametrize("regime", ("GENERAL", "EXENTO"))
 def test_request_specific_eligibility_is_undetermined(entity: str, regime: str) -> None:
     authority = compiled_bundled_authority()
-    result = derive_modelo_applicability(
-        _profile(entity, regime), "360", reference_date=date(_REQUEST_YEAR, 4, 1), authority=authority
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            _profile(entity, regime),
+            "360",
+            reference_date=date(_REQUEST_YEAR, 4, 1),
+            authority=authority,
+            operation=operation,
+        )
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "otros Estados miembros" in result.reason
     assert "Canarias, Ceuta o Melilla" in result.reason
@@ -59,15 +64,21 @@ def test_request_specific_eligibility_is_undetermined(entity: str, regime: str) 
 def test_missing_entity_is_incomplete_and_303_still_applies_to_general_company() -> None:
     authority = compiled_bundled_authority()
     missing = TaxpayerProfile(tax_id="B00015016", iva_regime=require_iva_regime("GENERAL"))
-    assert derive_modelo_applicability(
-        missing, "360", reference_date=date(_REQUEST_YEAR, 4, 1), authority=authority
-    ).verdict is (ApplicabilityVerdict.INCOMPLETE)
-    assert (
-        derive_modelo_applicability(
-            _profile("legal_entity", "GENERAL"), "303", reference_date=date(_REQUEST_YEAR, 4, 1), authority=authority
-        ).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert derive_modelo_applicability(
+            missing, "360", reference_date=date(_REQUEST_YEAR, 4, 1), authority=authority, operation=operation
+        ).verdict is (ApplicabilityVerdict.INCOMPLETE)
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                _profile("legal_entity", "GENERAL"),
+                "303",
+                reference_date=date(_REQUEST_YEAR, 4, 1),
+                authority=authority,
+                operation=operation,
+            ).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
 
 
 def test_full_year_request_window_and_schedule() -> None:

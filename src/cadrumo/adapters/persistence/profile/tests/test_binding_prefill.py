@@ -249,18 +249,20 @@ def test_modelo_390_prefill_compares_annual_totals_to_persisted_periodic_observa
         }
         repository = CalculationObservationRepository()
         for period, result in quarterly_results.items():
-            repository.save(
-                repository.prepare_observation_envelope(
-                    _registry_observation(filing_year=2025, period=period, result=result),
-                    source_kind="app_filing",
-                    stamped_revision_id=_snapshot("303", 2025, period).revision.id,
-                    result_disposition=ResultDispositionProjection(
-                        disposition=_filing_result_disposition(result, filing_year=2025, period=period),
-                        provenance_kind="app_filing",
-                        provenance_locator=f"test-local-filing:2025:{period}",
-                    ),
+            with bundled_indexed_authority().operation() as operation:
+                repository.save(
+                    repository.prepare_observation_envelope(
+                        _registry_observation(filing_year=2025, period=period, result=result),
+                        source_kind="app_filing",
+                        stamped_revision_id=_snapshot("303", 2025, period).revision.id,
+                        result_disposition=ResultDispositionProjection(
+                            disposition=_filing_result_disposition(result, filing_year=2025, period=period),
+                            provenance_kind="app_filing",
+                            provenance_locator=f"test-local-filing:2025:{period}",
+                        ),
+                        operation=operation,
+                    )
                 )
-            )
 
         snapshot = _snapshot("390", 2025, "0A")
 
@@ -293,38 +295,42 @@ def test_modelo_390_prefill_compares_annual_totals_to_persisted_periodic_observa
             relation_values_map,
             period="0A",
         )
-        annual_partition = IvaCompensationAnnualPartitionSourceResolver(
-            repository=repository,
-            registry_snapshot=snapshot,
-            operation=_authority_operation_for_test,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="m390-binding-prefill",
-                modelo="390",
-                filing_year=2025,
-                period=Period.from_year_and_code(2025, "0A"),
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            annual_partition = IvaCompensationAnnualPartitionSourceResolver(
+                repository=repository,
+                registry_snapshot=snapshot,
+                operation=_authority_operation_for_test,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="m390-binding-prefill",
+                    modelo="390",
+                    filing_year=2025,
+                    period=Period.from_year_and_code(2025, "0A"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
         assert not annual_partition.unresolved_binding_ids
         # M390 casilla 63 (regularización de bienes de inversión, LIVA arts.
         # 107-110) is a declared binding on the annual revision; with no
         # capital-goods register the live resolver returns its empty-register
         # zero. Enrolling it here mirrors the calculate-path mesh so the
         # annual snapshot has every declared binding fact.
-        bienes_resolution = BienesInversionRegularizacionSourceResolver(
-            operation=_authority_operation_for_test,
-            register_repository=BienesInversionIvaRegisterRepository(objects=profile.repository),
-            observation_repository=CalculationObservationRepository(objects=profile.repository),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=profile.bucket_id,
-                modelo="390",
-                filing_year=2025,
-                period=Period.from_year_and_code(2025, "0A"),
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            bienes_resolution = BienesInversionRegularizacionSourceResolver(
+                operation=_authority_operation_for_test,
+                register_repository=BienesInversionIvaRegisterRepository(objects=profile.repository),
+                observation_repository=CalculationObservationRepository(objects=profile.repository),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=profile.bucket_id,
+                    modelo="390",
+                    filing_year=2025,
+                    period=Period.from_year_and_code(2025, "0A"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
         assert not bienes_resolution.unresolved_binding_ids
         annual_ledger_values = resolve_ledger_iva_aggregation_binding_values(
             snapshot.revision,

@@ -162,6 +162,7 @@ def test_two_sales_export_as_two_elements_each_with_its_own_figures(
         prior_domiciliation_election=PriorDomiciliationElection.KEEP,
         product_software_identity=None,
         schema_provider=provider,
+        operation=operation,
     )
 
     first, second = _elements(output_path.read_bytes())
@@ -184,7 +185,10 @@ def test_two_sales_export_as_two_elements_each_with_its_own_figures(
     assert second.findtext("G2DH") == str(loss)
     assert second.find("G2DI") is None
     assert second.find("G2DS") is None
-    assert verify_export(draft, file_path=output_path, schema_provider=provider).verdict.value == "match"
+    assert (
+        verify_export(draft, file_path=output_path, schema_provider=provider, operation=operation).verdict.value
+        == "match"
+    )
 
 
 @pytest.mark.parametrize("year", [2022, 2023, 2024, 2025])

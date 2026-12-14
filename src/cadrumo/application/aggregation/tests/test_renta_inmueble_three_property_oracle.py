@@ -270,20 +270,22 @@ def _resolve(year: int) -> CalculationSourceResolution:
     )
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(_rows(year))
-    return RentaInmuebleSourceResolver(
-        transaction_repository=repository,
-        retencion_soportada_ports=RetencionSoportadaPorts(repository=_Withholding()),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "0A"),
-            revision=revision,
-            profile=profile,
-            caller_row_attestations=_statements(revision),
+    with bundled_indexed_authority().operation() as operation:
+        return RentaInmuebleSourceResolver(
+            transaction_repository=repository,
+            retencion_soportada_ports=RetencionSoportadaPorts(repository=_Withholding()),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "0A"),
+                revision=revision,
+                profile=profile,
+                caller_row_attestations=_statements(revision),
+                operation=operation,
+            )
         )
-    )
 
 
 def _expected(year: int) -> dict[int, dict[str, Decimal]]:

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.inventory import FIXTURES_DIR
 from ..errors import DeclaracionParseError
 from ..parser import parse_declaracion
@@ -43,12 +44,10 @@ def test_parser_extracts_modelo_130_casillas_from_corpus(pdf_stem: str, year: in
     expected = M130_CORPUS_GROUND_TRUTH[pdf_stem]
     pdf_path = FIXTURES_DIR / "justificantes" / "130" / f"{pdf_stem}.pdf"
 
-    filing = parse_declaracion(
-        pdf_path,
-        modelo_override="130",
-        año_override=year,
-        period_override=period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            pdf_path, modelo_override="130", año_override=year, period_override=period, operation=operation
+        )
 
     assert filing.modelo == "130", f"{pdf_stem}: expected modelo='130', got {filing.modelo!r}"
     assert filing.period == expected_period(year, period), (
@@ -70,5 +69,7 @@ def test_parser_refuses_modelo_130_corpus_below_the_supported_floor(pdf_stem: st
     """A render for a year outside the support envelope is refused, never resolved."""
     pdf_path = FIXTURES_DIR / "justificantes" / "130" / f"{pdf_stem}.pdf"
 
-    with pytest.raises(DeclaracionParseError):
-        parse_declaracion(pdf_path, modelo_override="130", año_override=year, period_override=period)
+    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
+        parse_declaracion(
+            pdf_path, modelo_override="130", año_override=year, period_override=period, operation=operation
+        )

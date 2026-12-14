@@ -24,7 +24,7 @@ from cadrumo.application.modelo.work_create_operation import MODELO_WORK_CREATE_
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.application.user_profile.tests.profile_values import complete_profile_facts
 from cadrumo.core.retencion_soportada import RetencionSoportadaClase
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import (
@@ -158,26 +158,28 @@ _PRIOR_YEAR_CARRY_SOURCE_BOXES = (
 
 def _seed_prior_year_zero_carry(profile_id: UUID) -> None:
     repository = CalculationObservationRepository(bucket_id=str(profile_id))
-    repository.save(
-        repository.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo="100",
-                filing_year=_REVIEWED_EDITION - 1,
-                period="0A",
-                observations=registry_grounded_observations(
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                RegistryModeloObservation(
                     modelo="100",
                     filing_year=_REVIEWED_EDITION - 1,
                     period="0A",
-                    casilla_values=dict.fromkeys(_PRIOR_YEAR_CARRY_SOURCE_BOXES, Decimal("0")),
+                    observations=registry_grounded_observations(
+                        modelo="100",
+                        filing_year=_REVIEWED_EDITION - 1,
+                        period="0A",
+                        casilla_values=dict.fromkeys(_PRIOR_YEAR_CARRY_SOURCE_BOXES, Decimal("0")),
+                    ),
                 ),
-            ),
-            source_kind=APP_FILING_SOURCE_KIND,
-            captured_at=_CAPTURED_AT,
-            stamped_revision_id=str(
-                published_snapshot("100", filing_year=_REVIEWED_EDITION - 1, period="0A").revision.id
-            ),
+                source_kind=APP_FILING_SOURCE_KIND,
+                captured_at=_CAPTURED_AT,
+                stamped_revision_id=str(
+                    published_snapshot("100", filing_year=_REVIEWED_EDITION - 1, period="0A").revision.id
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def _calculate_through_cli(

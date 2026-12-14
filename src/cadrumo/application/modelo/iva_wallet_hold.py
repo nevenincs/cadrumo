@@ -198,6 +198,7 @@ def _iva_wallet_calculation_refusal(
                 caller_binding_values=binding_values,
                 backend_binding_values={},
                 decision=decision,
+                operation=ports.operation,
             )
     except ModeloIvaWalletReconciliationBlockedError as refusal:
         return refusal

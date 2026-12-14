@@ -252,6 +252,7 @@ class _EmptyObservationRepository:
         prior_domiciliation_election: PriorDomiciliationElectionProjection | None = None,
         override: ObservationOverride | None = None,
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         del (
             observation,
@@ -321,6 +322,7 @@ def _approve(bucket_id: str, *, operation: PinnedAuthorityOperation) -> ModeloDr
         modelos=("130",),
         filing_year=_Q1_2026.filing_year,
         period=_Q1_2026,
+        operation=operation,
     )
     return approve_draft(
         _ready_draft(operation=operation),
@@ -374,11 +376,15 @@ def test_tampered_review_checksum_is_refused_on_refresh(tmp_path: Path) -> None:
     the checksum, reload through the production read path, refresh.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        with (
+            isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
+            bundled_indexed_authority().operation() as operation,
+        ):
             schema_provider = build_runtime_schema_provider(
                 modelos=("130",),
                 filing_year=_Q1_2026.filing_year,
                 period=_Q1_2026,
+                operation=operation,
             )
             approved = _approve(profile.bucket_id, operation=_authority_operation_for_test)
             assert approved.status is ModeloDraftStatus.APROBADO
@@ -413,11 +419,15 @@ def test_untampered_approved_draft_survives_refresh(tmp_path: Path) -> None:
     draft it was handed.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        with (
+            isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
+            bundled_indexed_authority().operation() as operation,
+        ):
             schema_provider = build_runtime_schema_provider(
                 modelos=("130",),
                 filing_year=_Q1_2026.filing_year,
                 period=_Q1_2026,
+                operation=operation,
             )
             approved = _approve(profile.bucket_id, operation=_authority_operation_for_test)
             repository = ModeloDraftRepository(bucket_id=profile.bucket_id)

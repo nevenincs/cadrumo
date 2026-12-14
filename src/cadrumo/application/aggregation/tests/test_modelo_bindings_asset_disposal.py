@@ -19,7 +19,7 @@ from cadrumo.domain.calculations.registry.actividad_asset_disposal_bindings impo
     ActivityAssetDisposalRoute,
     activity_asset_disposal_route_casillas,
 )
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.modelos.calculation_revision_sources import ActivityAssetConsumption, CalculationNoteSentence
 from cadrumo.domain.renta.actividad_asset.disposal import (
@@ -109,19 +109,21 @@ def _income(
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(TransactionCatalogue.from_transactions(rows))
-    return LedgerRentaIncomeAggregationSourceResolver(
-        ports=catalogue_read_ports(invoices=InvoiceCatalogue(), transactions=TransactionCatalogue()),
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
-        transaction_repository=repository,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="130",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, period),
-            revision=ledger_source_mesh_revision("130", _M130),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaIncomeAggregationSourceResolver(
+            ports=catalogue_read_ports(invoices=InvoiceCatalogue(), transactions=TransactionCatalogue()),
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
+            transaction_repository=repository,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="130",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, period),
+                revision=ledger_source_mesh_revision("130", _M130),
+                operation=operation,
+            ),
+        )
 
 
 def _income_box(resolution: CalculationSourceResolution) -> Decimal:

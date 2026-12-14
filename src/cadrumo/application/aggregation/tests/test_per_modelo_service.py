@@ -391,7 +391,9 @@ def test_service_routes_foreign_asset_modelos_and_preserves_threshold_semantics(
             BindingSourceKind.PAYABLE_INVOICE,
             BindingSourceKind.PURCHASE_INVOICE_EVIDENCE,
         )
-        assert declarable_asset_classes_720(result.aggregation) == frozenset({ForeignAssetClass.ACCOUNT})
+        assert declarable_asset_classes_720(result.aggregation, operation=_authority_operation_for_test) == frozenset(
+            {ForeignAssetClass.ACCOUNT}
+        )
 
 
 def _m720_service_and_resolution(observations, operation):
@@ -408,13 +410,15 @@ def _m720_service_and_resolution(observations, operation):
     _modelos, _catalogues = bundled_registry_tree()
     _modelo_720 = next(candidate for candidate in _modelos if candidate.id == "720")
     snapshot = SimpleNamespace(revision=select_revision(_modelo_720, filing_year=2025, period="0A"))
-    context = CalculationSourceContext(
-        bucket_id="operator",
-        modelo="720",
-        filing_year=2025,
-        period=_P_2025_ANNUAL,
-        revision=snapshot.revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id="operator",
+            modelo="720",
+            filing_year=2025,
+            period=_P_2025_ANNUAL,
+            revision=snapshot.revision,
+            operation=operation,
+        )
     resolution = ForeignAssetsAggregationSourceResolver(
         observations=observations, register_loader=lambda: _register_for(observations)
     ).resolve(context)
@@ -498,7 +502,7 @@ def test_foreign_assets_m720_mixed_valores_block_selects_both_rows_and_provenanc
         )
 
         assert service_result.aggregation == expected_aggregation
-        assert declarable_asset_classes_720(expected_aggregation) == frozenset(
+        assert declarable_asset_classes_720(expected_aggregation, operation=_authority_operation_for_test) == frozenset(
             {
                 ForeignAssetClass.SECURITY,
                 ForeignAssetClass.INSURANCE,

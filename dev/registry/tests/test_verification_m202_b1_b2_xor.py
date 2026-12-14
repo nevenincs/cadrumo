@@ -10,6 +10,7 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import wor
 from cadrumo.application.modelo.verification_predicates import evaluate_verification_predicates
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema_verification import VerificationPredicateDefinition
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFindingKind
@@ -46,11 +47,13 @@ def test_modelo_202_b1_b2_resultado_previo_both_positive_is_blocking() -> None:
 
     for revision_id in _M202_XOR_REVISION_IDS:
         predicate = _m202_xor_predicate(revision_id)
-        findings = evaluate_verification_predicates(
-            (predicate,),
-            {_CASILLA_18: Decimal("1200"), _CASILLA_26: Decimal("800")},
-            workflow_profile(),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,),
+                {_CASILLA_18: Decimal("1200"), _CASILLA_26: Decimal("800")},
+                workflow_profile(),
+                operation=operation,
+            )
 
         assert len(findings) == 1, revision_id
         assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE, revision_id
@@ -69,4 +72,8 @@ def test_modelo_202_b1_b2_resultado_previo_single_lane_passes() -> None:
     predicate = _m202_xor_predicate(str(open_ended_revision("202").id))
 
     for case_label, casilla_values in _M202_SINGLE_LANE_CASES:
-        assert evaluate_verification_predicates((predicate,), casilla_values, workflow_profile()) == [], case_label
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), operation=operation)
+                == []
+            ), case_label

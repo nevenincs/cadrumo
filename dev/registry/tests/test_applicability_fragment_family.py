@@ -16,6 +16,7 @@ import pytest
 from cadrumo.core.modelo import Modelo
 from cadrumo.domain.calculations.registry.applicability import hydrate_applicability_rule, modelo_requires_iva_regime
 from cadrumo.domain.calculations.registry.applicability_models import ModeloApplicabilityRule
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError, RegistryValidationError
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_base import schema_family_fields
@@ -64,9 +65,12 @@ legal_refs = ["{REFERENCE_LEGAL_ID}"]
 
 def test_iva_regime_coverage_is_derived_from_the_applicability_owner() -> None:
     """No core constant repeats the IVA-regime applicability classification."""
-    assert modelo_requires_iva_regime("303") is True
-    assert modelo_requires_iva_regime("390") is True
-    assert modelo_requires_iva_regime("999") is False
+    with bundled_indexed_authority().operation() as operation:
+        assert modelo_requires_iva_regime("303", operation=operation) is True
+    with bundled_indexed_authority().operation() as operation:
+        assert modelo_requires_iva_regime("390", operation=operation) is True
+    with bundled_indexed_authority().operation() as operation:
+        assert modelo_requires_iva_regime("999", operation=operation) is False
 
 
 def _write_directory_modelo(root: Path, *, inline_in_manifest: bool = False) -> Path:

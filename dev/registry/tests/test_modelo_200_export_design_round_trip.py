@@ -165,14 +165,16 @@ def _render(
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
         assert str(draft.snapshot_ref.revision_id) == revision_id
         sink = _PayloadSink()
-        export_draft(
-            draft,
-            payload_consumer=sink,
-            producer_snapshot=scenario.producer_snapshot(),
-            prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=identity_factory(),
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft,
+                payload_consumer=sink,
+                producer_snapshot=scenario.producer_snapshot(),
+                prior_domiciliation_election=scenario.prior_domiciliation_election,
+                product_software_identity=identity_factory(),
+                schema_provider=provider,
+                operation=operation,
+            )
     return sink.payload, draft, provider.sources, provider.source_payloads
 
 

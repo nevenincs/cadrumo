@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.errors.error_codes import ErrorCategory, get_registered_error_code, resolve_error_message
 from ....core.operator_action_enums import NoRecoveryOutcome
 from ....domain.filing.errors import FilingExportIntegrityError
@@ -50,12 +52,16 @@ def _other_definitions() -> ModeloDraft:
 
 
 def _refusal(draft: ModeloDraft, output_path: Path) -> FilingExportIntegrityError:
-    with pytest.raises(FilingExportIntegrityError) as refused:
+    with (
+        pytest.raises(FilingExportIntegrityError) as refused,
+        bundled_indexed_authority().operation() as operation,
+    ):
         export_draft(
             draft,
             output_path=output_path,
             producer_snapshot=typed_producer_snapshot(),
             schema_provider=export_schema_provider(filing_year=EXPORT_PERIOD.filing_year, period="1T"),
+            operation=operation,
         )
     return refused.value
 

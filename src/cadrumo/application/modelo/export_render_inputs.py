@@ -106,6 +106,7 @@ def resolve_export_render_inputs(
         refund_election=command.refund_election,
         payment_election=command.payment_election,
         refund_account_country=refund_account_country(accounts.refund),
+        operation=operation,
     )
     domiciliation_cutoff_unverified = require_domiciliation_before_cutoff(
         command,

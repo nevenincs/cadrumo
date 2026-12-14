@@ -17,6 +17,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -110,20 +111,22 @@ def _income(rows: tuple[Transaction, ...], period: str = "1T"):
     catalogue = TransactionCatalogue.from_transactions(rows)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(catalogue)
-    return LedgerRentaIncomeAggregationSourceResolver(
-        activity_asset_history_repository=MemoryRepository(),
-        transaction_repository=repository,
-        ports=catalogue_read_ports(invoices=InvoiceCatalogue(), transactions=catalogue),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="130",
-            filing_year=_DECLARED,
-            period=Period.from_year_and_code(_DECLARED, period),
-            revision=published_snapshot("130", filing_year=_DECLARED, period=period).revision,
-            profile=cash_criterion_profile(_DECLARED),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaIncomeAggregationSourceResolver(
+            activity_asset_history_repository=MemoryRepository(),
+            transaction_repository=repository,
+            ports=catalogue_read_ports(invoices=InvoiceCatalogue(), transactions=catalogue),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="130",
+                filing_year=_DECLARED,
+                period=Period.from_year_and_code(_DECLARED, period),
+                revision=published_snapshot("130", filing_year=_DECLARED, period=period).revision,
+                profile=cash_criterion_profile(_DECLARED),
+                operation=operation,
+            ),
+        )
 
 
 def _calculated(

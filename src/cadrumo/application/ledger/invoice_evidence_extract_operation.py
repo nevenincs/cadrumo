@@ -158,6 +158,7 @@ def _extract_invoice_evidence_projection(
 ) -> LedgerEvidenceExtractProjection:
     ports = ports_factory(
         bucket_id=bucket_id,
+        operation=context.authority_operation,
         before_consent_save=None if custody is None else custody.before_save,
         after_consent_save=None if custody is None else custody.after_save,
     )

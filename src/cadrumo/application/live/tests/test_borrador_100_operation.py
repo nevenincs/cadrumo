@@ -38,7 +38,6 @@ from ...operations.public_period import PublicPeriod
 from ...operations.public_scalar import PublicDecimal
 from ...operations.registry import OperationRegistry
 from ...user_profile.access_errors import ProfileAccessRefusedError
-from .. import borrador_100 as service_module
 from .. import borrador_100_contracts as contracts
 from .. import borrador_100_operation as module
 from ..borrador_100 import (
@@ -176,9 +175,7 @@ async def test_shared_canonical_view_preserves_scalars_and_withholds_query_prove
 
 
 @pytest.mark.asyncio
-async def test_canonical_list_state_order_and_empty_latest_keep_exact_pin(
-    subject: Subject, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_canonical_list_state_order_and_empty_latest_keep_exact_pin(subject: Subject) -> None:
     older = _snapshot(subject.operation)
     newer = _snapshot(subject.operation, minute=1)
     subject.repository.seed(
@@ -188,10 +185,6 @@ async def test_canonical_list_state_order_and_empty_latest_keep_exact_pin(
     )
     subject.repository.seed(newer)
 
-    def ambient_authority() -> None:
-        raise AssertionError("worker reads must use the existing authority pin")
-
-    monkeypatch.setattr(service_module, "bundled_indexed_authority", ambient_authority)
     request = _read_request(kind="list", state=SnapshotStateFilter.ALL)
     await module.Borrador100ReadExecutor(subject.compose, query=False).execute(
         request, subject.context(request.definition_id)

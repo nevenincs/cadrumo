@@ -262,7 +262,7 @@ class _FilingReconciliation:
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         assert self.authority.guard_depth == 1, "filing reconciliation writes require a fresh COMMIT guard"
         assert actor == "aeat-live-capture"

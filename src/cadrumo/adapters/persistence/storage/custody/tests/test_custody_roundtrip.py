@@ -21,6 +21,7 @@ from cadrumo.domain.buckets.event import (
     BucketEventType,
     derive_bucket_event_id,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -66,16 +67,20 @@ def test_structured_profile_excludes_attachment_evidence_bytes(tmp_path: Path) -
         AttachmentStore().put_bytes(_EVIDENCE_BYTES)
         _seed_bucket_event(runtime.primary.bucket_id)
 
-        structured, _ = build_secure_object_custody_payload(
-            bucket_id=runtime.primary.bucket_id,
-            custody_profile=StorageCustodyProfile.STRUCTURED,
-            profile_decode_context=_profile_decode_context_for_test,
-        )
-        full, _ = build_secure_object_custody_payload(
-            bucket_id=runtime.primary.bucket_id,
-            custody_profile=StorageCustodyProfile.FULL,
-            profile_decode_context=_profile_decode_context_for_test,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            structured, _ = build_secure_object_custody_payload(
+                bucket_id=runtime.primary.bucket_id,
+                custody_profile=StorageCustodyProfile.STRUCTURED,
+                profile_decode_context=_profile_decode_context_for_test,
+                operation=operation,
+            )
+        with bundled_indexed_authority().operation() as operation:
+            full, _ = build_secure_object_custody_payload(
+                bucket_id=runtime.primary.bucket_id,
+                custody_profile=StorageCustodyProfile.FULL,
+                profile_decode_context=_profile_decode_context_for_test,
+                operation=operation,
+            )
 
         structured_namespaces = {obj.namespace for obj in structured}
         full_namespaces = {obj.namespace for obj in full}

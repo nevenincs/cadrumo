@@ -22,6 +22,7 @@ from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
 from ....core.refund_election import RefundElection
 from ....core.result_disposition import ResultDisposition
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.refund_eligibility import resolve_refund_eligibility_policy_for_period
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -146,13 +147,15 @@ def _negative_declaration(period_code: str) -> tuple[WorkUnit, CalculationRevisi
 
 def _disposition(period_code: str, *, redeme: bool, refund_election: RefundElection) -> ResultDisposition | None:
     work_unit, revision = _negative_declaration(period_code)
-    return resolve_modelo_result_disposition(
-        work_unit=work_unit,
-        revision=revision,
-        workflow_profile=_profile(redeme=redeme),
-        period=work_unit.period,
-        refund_election=refund_election,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return resolve_modelo_result_disposition(
+            work_unit=work_unit,
+            revision=revision,
+            workflow_profile=_profile(redeme=redeme),
+            period=work_unit.period,
+            refund_election=refund_election,
+            operation=operation,
+        )
 
 
 def test_a_negative_non_final_quarter_carries_forward_for_a_filer_outside_redeme() -> None:
@@ -194,13 +197,14 @@ def test_an_unanswered_iva_block_is_refused_rather_than_read_as_outside_redeme()
     """An inscription nobody stated must not settle the disposition: the readiness gap is reported instead."""
     work_unit, revision = _negative_declaration(_non_final_quarter())
 
-    with pytest.raises(ModeloProfileReadinessError) as raised:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(ModeloProfileReadinessError) as raised:
         resolve_modelo_result_disposition(
             work_unit=work_unit,
             revision=revision,
             workflow_profile=TaxpayerProfile(tax_id="X0001500M", iva_regime=IVARegime("GENERAL")),
             period=work_unit.period,
             refund_election=RefundElection.COMPENSAR,
+            operation=operation,
         )
 
     assert (raised.value.context or {})["iva_profile_present"] is False

@@ -45,7 +45,6 @@ from ...domain.calculations.registry.applicability_models import (
     ModeloApplicabilityRule,
 )
 from ...domain.calculations.registry.applicability_payer_facts import payer_fact_profile_keys, profile_path_value
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.ids import LegalRefId
 from ...domain.calculations.registry.modelo_obligation_scope import UNMODELED_OBLIGATIONS
 from ...domain.deadlines.effective_close import effective_filing_deadline
@@ -421,7 +420,7 @@ def build_overview_explain(
     year: int | None = None,
     engine: DeadlineExplanationEngine | None = None,
     today: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     applicability_evidence: FilingYearApplicabilityEvidence | None = None,
 ) -> OverviewExplain:
     """Decompose a modelo's applicability against the operator's profile.
@@ -451,9 +450,7 @@ def build_overview_explain(
         today: Optional reference date for out-of-plazo annotation.
             Defaults to today. Tests pass this explicitly; the CLI uses
             the real current date.
-        operation: Optional caller-held pinned authority operation. When
-            omitted, this builder opens the bundled indexed operation once
-            and threads it through every deadline lookup.
+        operation: Generation-pinned authority operation.
         applicability_evidence: Optional per-filing-year evidence bound by
             the composition root. When supplied, the verdict and the listed
             profile facts are decided on the profile as of ``year`` and on the
@@ -469,17 +466,6 @@ def build_overview_explain(
             unknown to the registry, or when the deadline engine fails
             for a reason other than a missing deadline-window dataset.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return build_overview_explain(
-                profile,
-                modelo=modelo,
-                year=year,
-                engine=engine,
-                today=today,
-                operation=indexed_operation,
-                applicability_evidence=applicability_evidence,
-            )
     modelo_id = modelo.strip()
     if not modelo_id:
         raise OverviewExplainError(

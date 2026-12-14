@@ -37,7 +37,7 @@ from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.clock import today_madrid
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.deadlines.effective_close import resolve_effective_filing_deadline
 from ...domain.deadlines.festivos import DeadlineHolidayCoverage
@@ -175,7 +175,7 @@ def modelo_work_deadline_posture(
     work_unit: WorkUnit,
     *,
     reference_on: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkDeadlinePosture | None:
     """Return voluntary-deadline posture and rate-only preview, if known.
 
@@ -237,7 +237,7 @@ def modelo_deadline_posture(
     filing_year: int,
     period: Period,
     reference_on: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkDeadlinePosture | None:
     """Return the voluntary-deadline posture of one filing coordinate, if known.
 
@@ -250,7 +250,7 @@ def modelo_deadline_posture(
     from ...domain.deadlines.recargo import build_recovery_for_overdue
 
     resolved_reference_on = reference_on or today_madrid()
-    with nullcontext(operation) if operation is not None else bundled_indexed_authority().operation() as pinned:
+    with nullcontext(operation) as pinned:
         deadline = resolve_effective_filing_deadline(
             modelo,
             filing_year,
@@ -310,7 +310,7 @@ def calculated_m210_plazo_resolution(
     work_unit: WorkUnit,
     revision: CalculationRevision,
     workflow_profile: TaxpayerProfile,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> M210PlazoResolution | None:
     """Return the grounded post-calculation Modelo 210 plazo facts, if known.
 
@@ -383,13 +383,7 @@ def calculated_m210_plazo_resolution(
     }
     if tipo_renta_code is not None:
         context["tipo_renta_code"] = tipo_renta_code
-    if operation is None:
-        from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as bundled:
-            payment_cutoff_on = resolve_payment_cutoff(str(work_unit.modelo), window, operation=bundled).cutoff_on
-    else:
-        payment_cutoff_on = resolve_payment_cutoff(str(work_unit.modelo), window, operation=operation).cutoff_on
+    payment_cutoff_on = resolve_payment_cutoff(str(work_unit.modelo), window, operation=operation).cutoff_on
     if payment_cutoff_on is not None:
         context["payment_cutoff_on"] = payment_cutoff_on.isoformat()
 

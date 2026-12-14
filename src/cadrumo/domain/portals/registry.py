@@ -15,7 +15,6 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from ...core.logging import get_logger
-from ..calculations.registry.authority import bundled_indexed_authority
 from ..calculations.registry.errors import RegistryError
 from ..calculations.registry.ids import RevisionId
 from ..modelos.codes import ModeloCode
@@ -289,14 +288,11 @@ def get_portal(portal: Portal | str) -> PortalMetadata:
 def _registry_portal_bindings_for_modelo(
     code: ModeloCode,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> frozenset[Portal]:
     """Return portal ids bound to ``code`` by validated registry data."""
     try:
         bound: set[Portal] = set()
-        if operation is None:
-            with bundled_indexed_authority().operation() as indexed_operation:
-                return _registry_portal_bindings_for_modelo(code, operation=indexed_operation)
         if str(code) not in operation.modelo_ids():
             # A modelo the registry does not carry binds no portal; that is an
             # answer, not a registry integrity failure.
@@ -324,7 +320,7 @@ def _registry_portal_bindings_for_modelo(
 def portals_for_modelo(
     code: ModeloCode | str,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[PortalMetadata, ...]:
     """Return every FILING or BORRADOR portal linked to ``code``.
 
@@ -335,8 +331,7 @@ def portals_for_modelo(
 
     Args:
         code: A :class:`~ModeloCode` member or its string value.
-        operation: Optional generation-pinned operation used for revision
-            point loads; omitted callers use the compatibility authority.
+        operation: Generation-pinned operation used for revision point loads.
 
     Returns:
         A tuple of matching :class:`PortalMetadata` entries declared by

@@ -19,7 +19,7 @@ See Also:
         Supplies the modelo code and filing year that bound the advisory scope.
 
 Core types:
-:class:`~cadrumo.domain.calculations.registry.authority.ValidatedRegistryAuthority`.
+:class:`~cadrumo.domain.calculations.registry.authority.PinnedAuthorityOperation`.
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ from typing import TYPE_CHECKING
 
 from ...core.decimal.coercion import coerce_decimal_strict
 from ...core.operator_action_enums import NoRecoveryOutcome
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.facts.resolution import (
     EntitySetFactQuery,
     MappingFactQuery,
@@ -50,7 +49,7 @@ from ...domain.modelos.verification_report import (
 )
 
 if TYPE_CHECKING:
-    from ...domain.calculations.registry.authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.modelos.work_unit import WorkUnit
 
 
@@ -65,7 +64,7 @@ def _objective_estimation_threshold_findings(
     *,
     work_unit: WorkUnit,
     modelo: str,
-    authority: ValidatedRegistryAuthority | PinnedAuthorityOperation,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[ModeloVerificationFinding, ...]:
     """Resolve each present declared volume once and emit only excess warnings."""
     findings: list[ModeloVerificationFinding] = []
@@ -105,7 +104,7 @@ def objective_estimation_exclusion_advisory_findings(
     *,
     work_unit: WorkUnit,
     profile: TaxpayerProfile,
-    authority: ValidatedRegistryAuthority | PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[ModeloVerificationFinding, ...]:
     """Return warnings for objective-estimation exclusion excesses.
 
@@ -115,15 +114,12 @@ def objective_estimation_exclusion_advisory_findings(
     helper therefore emits :class:`ModeloVerificationFinding` rows with
     ``kind=ADVISORY`` and ``severity=WARNING`` rather than blocking verification.
 
-    ``authority`` is a :class:`ValidatedRegistryAuthority`.
-
     Args:
         work_unit: The :class:`WorkUnit` whose modelo and filing year determine
             whether the settled official-source advisory applies.
         profile: The :class:`TaxpayerProfile` providing the IRPF estimation
             regime and objective-estimation prior-year volume facts.
-        authority: Optional validated authority for resolving each threshold at
-            the filing-period coordinate.
+        authority: Generation-pinned authority operation.
 
     Returns:
         A tuple of :class:`ModeloVerificationFinding` warnings, one per exceeded
@@ -135,13 +131,6 @@ def objective_estimation_exclusion_advisory_findings(
         :class:`TaxpayerProfile`:
             Owns the profile fields read by the advisory.
     """
-    if authority is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return objective_estimation_exclusion_advisory_findings(
-                work_unit=work_unit,
-                profile=profile,
-                authority=indexed_operation,
-            )
     # Registry authority: objective-estimation scope and applicability are resolved
     # through registry authority; authored fact publication remains external.
     modelo = str(getattr(work_unit.modelo, "value", work_unit.modelo))
@@ -200,17 +189,11 @@ def _uses_objective_estimation(profile: TaxpayerProfile) -> bool:
 def _resolve_objective_estimation_model_scope(
     *,
     filing_year: int,
-    authority: ValidatedRegistryAuthority | PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> ResolvedEntitySetFact:
     """Resolve the Modelo scope entity set at the filing-period coordinate."""
     from ...domain.calculations.registry.errors import RegistryError
 
-    if authority is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _resolve_objective_estimation_model_scope(
-                filing_year=filing_year,
-                authority=indexed_operation,
-            )
     try:
         resolved = authority.resolve_governed_fact(
             EntitySetFactQuery(
@@ -258,17 +241,11 @@ def _resolve_objective_estimation_model_scope(
 def _resolve_objective_estimation_profile_fact_map(
     *,
     filing_year: int,
-    authority: ValidatedRegistryAuthority | PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> ResolvedMappingFact:
     """Resolve the profile-field to threshold-fact mapping from registry authority."""
     from ...domain.calculations.registry.errors import RegistryError
 
-    if authority is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _resolve_objective_estimation_profile_fact_map(
-                filing_year=filing_year,
-                authority=indexed_operation,
-            )
     try:
         resolved = authority.resolve_governed_fact(
             MappingFactQuery(
@@ -341,18 +318,11 @@ def _resolve_objective_estimation_threshold(
     *,
     fact_id: str,
     filing_year: int,
-    authority: ValidatedRegistryAuthority | PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> ResolvedScalarFact:
     """Resolve an advisory threshold at the filing-year coordinate with legal provenance."""
     from ...domain.calculations.registry.errors import RegistryError
 
-    if authority is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _resolve_objective_estimation_threshold(
-                fact_id=fact_id,
-                filing_year=filing_year,
-                authority=indexed_operation,
-            )
     try:
         resolved = authority.resolve_governed_fact(
             ScalarFactQuery(

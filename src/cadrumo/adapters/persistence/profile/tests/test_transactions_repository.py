@@ -10,6 +10,7 @@ import pytest
 
 from .....core.errors.error_codes import get_registered_error_code
 from .....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from .....domain.iva.schema import IvaCategory, IvaRateKind
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -83,9 +84,10 @@ def test_migrated_iva_rate_requires_one_published_tier_on_the_transaction_date()
     valid = _transaction("historical-two-percent", date(2024, 10, 1), Decimal("102"))
     withdrawn = _transaction("withdrawn-two-percent", date(2025, 1, 1), Decimal("102"))
 
-    assert migrated_iva_rate_kind(valid, fact) == IvaRateKind("super_reduced")
-    with pytest.raises(LedgerStorageError, match="does not resolve to exactly one legal tier"):
-        migrated_iva_rate_kind(withdrawn, fact)
+    with bundled_indexed_authority().operation() as operation:
+        assert migrated_iva_rate_kind(valid, fact, operation=operation) == IvaRateKind("super_reduced")
+        with pytest.raises(LedgerStorageError, match="does not resolve to exactly one legal tier"):
+            migrated_iva_rate_kind(withdrawn, fact, operation=operation)
 
 
 def test_transaction_repository_rejects_blank_bucket_with_ledger_storage_error() -> None:

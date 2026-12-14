@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import (
     filing_year_envelope,
     newest_authored_edition,
@@ -124,15 +125,17 @@ def _context(
 ) -> CalculationSourceContext:
     extra = () if declared is None else (UserProfileFact(path=IRPF_INCOME_CATEGORIES_PROFILE_PATH, value=declared),)
     extra = (*extra, *position_facts(positions or {}))
-    return CalculationSourceContext(
-        bucket_id=_BUCKET,
-        modelo=modelo,
-        filing_year=_YEAR,
-        period=renta_income_aggregation_period(_YEAR, period_code),
-        revision=published_snapshot(modelo, filing_year=_YEAR, period=period_code).revision,
-        profile=cash_criterion_profile(_YEAR, extra_facts=extra),
-        income_family_entry_digests=entered or {},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=_BUCKET,
+            modelo=modelo,
+            filing_year=_YEAR,
+            period=renta_income_aggregation_period(_YEAR, period_code),
+            revision=published_snapshot(modelo, filing_year=_YEAR, period=period_code).revision,
+            profile=cash_criterion_profile(_YEAR, extra_facts=extra),
+            income_family_entry_digests=entered or {},
+            operation=operation,
+        )
 
 
 def _resolve(*rows: Transaction, context: CalculationSourceContext) -> CalculationSourceResolution:

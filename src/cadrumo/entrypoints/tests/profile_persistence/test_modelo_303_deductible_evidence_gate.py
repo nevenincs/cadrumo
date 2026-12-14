@@ -387,7 +387,7 @@ def _calculate_irene_revision(
         operation=operation,
     )
     decision = _wallet_decision()
-    IvaWalletDecisionRepository(objects=objects).save_decision(decision)
+    IvaWalletDecisionRepository(objects=objects, operation=operation).save_decision(decision)
     revision = _calculate_work_unit(work_unit.work_unit_id, bucket_id=work_unit.bucket_id, decision=decision)
     return revision, sale, purchase, wu_repo, cr_repo, filing_repo, vr_repo, event_repo, tx_repo
 

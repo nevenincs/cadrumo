@@ -33,6 +33,7 @@ from ...application.modelo.work_plazo import (
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import output_language, tr
 from ...core.json_contract import Notice, NoticeSeverity, ResolvedPreconditionAction
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import CasillaObservation
 from ...domain.modelos.calculation_revision import CalculationRevisionState
 from ...domain.modelos.filing_record import ModeloRecord
@@ -427,7 +428,9 @@ def work_unit_payload(unit: WorkUnit) -> WorkUnitPayload:
     )
 
 
-def work_unit_lines(unit: WorkUnit, *, include_bucket_id: bool = True) -> list[str]:
+def work_unit_lines(
+    unit: WorkUnit, *, include_bucket_id: bool = True, operation: PinnedAuthorityOperation
+) -> list[str]:
     """Render a work unit as tab-separated key and value lines."""
     lines = [
         f"work_unit_id\t{unit.work_unit_id}",
@@ -456,7 +459,7 @@ def work_unit_lines(unit: WorkUnit, *, include_bucket_id: bool = True) -> list[s
         lines.append(f"discard_reason\t{unit.discard_reason}")
     if unit.causante_ccaa is not None:
         lines.append(f"causante_ccaa\t{unit.causante_ccaa.value}")
-    lines.extend(work_unit_plazo_lines(unit))
+    lines.extend(work_unit_plazo_lines(unit, operation=operation))
     return lines
 
 
@@ -488,9 +491,9 @@ def work_unit_list_lines(units: Sequence[WorkUnit], *, include_discarded: bool) 
     return lines
 
 
-def work_unit_plazo_lines(unit: WorkUnit) -> list[str]:
+def work_unit_plazo_lines(unit: WorkUnit, *, operation: PinnedAuthorityOperation) -> list[str]:
     """Render deadline posture and unassessed preview lines for the work unit."""
-    return work_plazo_lines_from_posture(modelo_work_deadline_posture(unit))
+    return work_plazo_lines_from_posture(modelo_work_deadline_posture(unit, operation=operation))
 
 
 def work_plazo_lines_from_posture(posture: ModeloWorkDeadlinePosture | None) -> list[str]:
@@ -812,7 +815,11 @@ def filing_record_lines(record: ModeloRecord | ModeloRecordPayload | FilingRecor
 
 
 def verification_findings_notices(
-    findings: Sequence[ModeloVerificationFinding], *, modelo: str, registry_revision_id: str
+    findings: Sequence[ModeloVerificationFinding],
+    *,
+    modelo: str,
+    registry_revision_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> list[Notice]:
     """Project verification findings onto the envelope notices channel.
 
@@ -852,7 +859,9 @@ def verification_findings_notices(
     :func:`verification_finding_messages`.
     """
     notices: list[Notice] = []
-    messages = verification_finding_messages(findings, modelo=modelo, registry_revision_id=registry_revision_id)
+    messages = verification_finding_messages(
+        findings, modelo=modelo, registry_revision_id=registry_revision_id, operation=operation
+    )
     for finding, message in zip(findings, messages, strict=True):
         context: dict[str, str] = {
             "severity": finding.severity.value,
@@ -885,10 +894,12 @@ def verification_findings_notices(
     return notices
 
 
-def verification_report_notices(report: VerificationReport) -> list[Notice]:
+def verification_report_notices(report: VerificationReport, *, operation: PinnedAuthorityOperation) -> list[Notice]:
     """Project one persisted report's findings through the canonical helper."""
     ref = report.registry_snapshot_ref
-    return verification_findings_notices(report.findings, modelo=ref.modelo, registry_revision_id=ref.revision_id)
+    return verification_findings_notices(
+        report.findings, modelo=ref.modelo, registry_revision_id=ref.revision_id, operation=operation
+    )
 
 
 def _resolved_finding_actions(
@@ -920,6 +931,7 @@ def verification_report_payload(
     report: VerificationReport,
     *,
     finding_preconditions: Sequence[VerificationFindingPreconditionProjection] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> VerificationReportPayload:
     """Project a domain report into the shared verification JSON payload.
 
@@ -933,7 +945,7 @@ def verification_report_payload(
     """
     findings: list[FindingPayload] = []
     actions = _resolved_finding_actions(report, finding_preconditions)
-    messages = _report_finding_messages(report)
+    messages = _report_finding_messages(report, operation=operation)
     for finding, action, message in zip(report.findings, actions, messages, strict=True):
         findings.append(
             FindingPayload(
@@ -966,6 +978,7 @@ def verification_report_lines(
     report: VerificationReport,
     *,
     finding_actions: Sequence[ResolvedPreconditionAction | None] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> list[str]:
     """Render the text transport for a verification report.
 
@@ -992,7 +1005,7 @@ def verification_report_lines(
     actions = (None,) * len(report.findings) if finding_actions is None else tuple(finding_actions)
     if len(actions) != len(report.findings):
         raise ValueError("verification finding actions must match the report in order")
-    messages = _report_finding_messages(report)
+    messages = _report_finding_messages(report, operation=operation)
     for finding, action, message in zip(report.findings, actions, messages, strict=True):
         casilla = finding.casilla_id or ""
         lines.append(
@@ -1015,7 +1028,11 @@ def verification_report_lines(
 
 
 def verification_finding_messages(
-    findings: Sequence[ModeloVerificationFinding], *, modelo: str, registry_revision_id: str
+    findings: Sequence[ModeloVerificationFinding],
+    *,
+    modelo: str,
+    registry_revision_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Each finding's sentence in the output language, through the one owner of finding words.
 
@@ -1027,14 +1044,14 @@ def verification_finding_messages(
     if not findings:
         return ()
     from ...application.modelo.printed_boxes import revision_box_words
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
 
     language = OutputLanguage(output_language())
-    with bundled_indexed_authority().operation() as operation:
-        box_words = revision_box_words(operation, modelo, registry_revision_id)
+    box_words = revision_box_words(operation, modelo, registry_revision_id)
     return tuple(finding_message_text(finding, language, box_words=box_words) for finding in findings)
 
 
-def _report_finding_messages(report: VerificationReport) -> tuple[str, ...]:
+def _report_finding_messages(report: VerificationReport, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
     ref = report.registry_snapshot_ref
-    return verification_finding_messages(report.findings, modelo=ref.modelo, registry_revision_id=ref.revision_id)
+    return verification_finding_messages(
+        report.findings, modelo=ref.modelo, registry_revision_id=ref.revision_id, operation=operation
+    )

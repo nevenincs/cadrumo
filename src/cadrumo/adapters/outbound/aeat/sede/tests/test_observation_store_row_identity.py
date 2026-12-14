@@ -29,6 +29,8 @@ from pathlib import Path
 import pytest
 from pydantic import AnyHttpUrl
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ......core.config import Settings
 from ......core.period import Period
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
@@ -127,8 +129,14 @@ def test_a_filed_observation_under_a_foreign_row_is_refused_on_targeted_load(tmp
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         store = FiledDeclaracionObservationStore(tmp_path / "sede-cache")
         artefact = declaration_pdf_artefact(b"%PDF-1.7 A")
-        path_a = store.persist_observation(filed_declaration_observation(artefact, expediente_id="202310013522456T"))
-        store.persist_observation(filed_declaration_observation(artefact, expediente_id="202410013522999B"))
+        with bundled_indexed_authority().operation() as operation:
+            path_a = store.persist_observation(
+                filed_declaration_observation(artefact, expediente_id="202310013522456T"), operation=operation
+            )
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                filed_declaration_observation(artefact, expediente_id="202410013522999B"), operation=operation
+            )
 
         _substitute(
             profile.repository._engine,
@@ -150,8 +158,14 @@ def test_a_filed_observation_under_a_foreign_row_is_refused_on_enumeration(tmp_p
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         store = FiledDeclaracionObservationStore(tmp_path / "sede-cache")
         artefact = declaration_pdf_artefact(b"%PDF-1.7 A")
-        store.persist_observation(filed_declaration_observation(artefact, expediente_id="202310013522456T"))
-        store.persist_observation(filed_declaration_observation(artefact, expediente_id="202410013522999B"))
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                filed_declaration_observation(artefact, expediente_id="202310013522456T"), operation=operation
+            )
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                filed_declaration_observation(artefact, expediente_id="202410013522999B"), operation=operation
+            )
 
         _substitute(
             profile.repository._engine,
@@ -203,8 +217,14 @@ def test_the_substituted_row_really_holds_a_valid_foreign_payload(tmp_path: Path
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         store = FiledDeclaracionObservationStore(tmp_path / "sede-cache")
         artefact = declaration_pdf_artefact(b"%PDF-1.7 A")
-        store.persist_observation(filed_declaration_observation(artefact, expediente_id="202310013522456T"))
-        store.persist_observation(filed_declaration_observation(artefact, expediente_id="202410013522999B"))
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                filed_declaration_observation(artefact, expediente_id="202310013522456T"), operation=operation
+            )
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                filed_declaration_observation(artefact, expediente_id="202410013522999B"), operation=operation
+            )
 
         _substitute(
             profile.repository._engine,
@@ -235,7 +255,8 @@ def test_an_untampered_store_still_loads_and_lists(tmp_path: Path) -> None:
         observation = filed_declaration_observation(artefact, expediente_id="202310013522456T")
         wallet = _wallet(_WALLET_YEAR, datetime(_WALLET_YEAR, 4, 1, 9, 0, tzinfo=UTC))
 
-        path = store.persist_observation(observation)
+        with bundled_indexed_authority().operation() as operation:
+            path = store.persist_observation(observation, operation=operation)
         wallet_path = store.persist_iva_wallet_observation(wallet)
 
         assert store.load_observation(path) == observation

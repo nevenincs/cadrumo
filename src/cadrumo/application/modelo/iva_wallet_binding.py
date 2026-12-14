@@ -15,6 +15,7 @@ from typing import Final, NamedTuple
 from ...core.casilla_id import CasillaId
 from ...core.identity.tax_id import same_tax_identifier
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
@@ -198,6 +199,7 @@ def _apply_wallet_resolution(
     target: _WalletBindingTarget,
     decision: IvaCompensationReconciliationDecision,
     backend_binding_values: dict[BindingId, Decimal],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     from ..aggregation.source_mesh import CalculationSourceContext
     from ..calculations.iva_wallet_reconciliation import IvaWalletDecisionSourceResolver
@@ -212,6 +214,7 @@ def _apply_wallet_resolution(
             filing_year=target.filing_year,
             period=target.period,
             revision=target.revision,
+            operation=operation,
         ),
     )
     backend_binding_values.update(resolution.binding_values)
@@ -230,6 +233,7 @@ def apply_iva_compensation_decision_binding(
     caller_binding_values: dict[BindingId, Decimal],
     backend_binding_values: dict[BindingId, Decimal],
     decision: object | None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Apply a non-blocking IVA wallet decision to Modelo 303 binding values.
 
@@ -270,4 +274,5 @@ def apply_iva_compensation_decision_binding(
         target=target,
         decision=validated_decision,
         backend_binding_values=backend_binding_values,
+        operation=operation,
     )

@@ -14,6 +14,7 @@ import pytest
 from pydantic import BaseModel
 
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....tests.aeat_literal_fixtures import (
     SEDE_EXAMPLE_URL_FIXTURE,
 )
@@ -78,7 +79,9 @@ def test_service_fetches_only_after_legal_guard_and_persists_under_fresh_fence(
     )
     custody = NotificationDocumentCustody(record=_record(), already_in_custody=False)
 
-    def persist_document(*, bucket_id: str, row: object, document: object) -> NotificationDocumentCustody:
+    def persist_document(
+        *, bucket_id: str, row: object, document: object, operation: PinnedAuthorityOperation
+    ) -> NotificationDocumentCustody:
         assert bucket_id == str(_PROFILE_ID)
         assert row is not None and document is not None
         events.append("local-custody")
@@ -94,9 +97,16 @@ def test_service_fetches_only_after_legal_guard_and_persists_under_fresh_fence(
         finally:
             events.append("commit-exit")
 
-    result = asyncio.run(
-        service.pull_document(bucket_id=str(_PROFILE_ID), session=object(), row=cast(Any, object()), effect_guard=guard)
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = asyncio.run(
+            service.pull_document(
+                bucket_id=str(_PROFILE_ID),
+                session=object(),
+                row=cast(Any, object()),
+                effect_guard=guard,
+                operation=operation,
+            )
+        )
     assert result is custody
     assert events == ["legal-guard", "remote-fetch", "commit-enter", "local-custody", "commit-exit"]
 

@@ -108,6 +108,7 @@ from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....adapters.persistence.profile.tests.ready_profile_support import seed_ready_profile
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from .ready_profile_taxpayer import ready_profile_tax_id
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -224,23 +225,25 @@ def _invoice(
 ) -> Invoice:
     number, issued_at, name, tax_id, country, base, rate, retention = row
     intra_community = country != "ES"
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=kind,
-        counterparty_name=name,
-        counterparty_tax_id=tax_id,
-        counterparty_country=country,
-        invoice_number=number,
-        issued_at=issued_at,
-        taxable_base=base,
-        iva_rate=rate,
-        currency="EUR",
-        retention_amount=retention or None,
-        iva_category=IvaCategory("intra_community_service_supply")
-        if intra_community
-        else IvaCategory("domestic_general"),
-        rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=kind,
+            counterparty_name=name,
+            counterparty_tax_id=tax_id,
+            counterparty_country=country,
+            invoice_number=number,
+            issued_at=issued_at,
+            taxable_base=base,
+            iva_rate=rate,
+            currency="EUR",
+            retention_amount=retention or None,
+            iva_category=IvaCategory("intra_community_service_supply")
+            if intra_community
+            else IvaCategory("domestic_general"),
+            rate_provider=build_catalogue_creation_ports(bucket_id=_BUCKET).rate_provider,
+            operation=operation,
+        )
 
 
 #: The expense category the person gives each supplier's movements, as in APP-QA.
@@ -347,7 +350,7 @@ def _seed_linked_quarter(
     tx_repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=secure_objects)
     decision = _wallet_decision(operation)
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
 
     invoices = InvoiceCatalogue()
     transactions = TransactionCatalogue()

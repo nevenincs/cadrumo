@@ -10,6 +10,7 @@ from uuid import UUID
 import pytest
 import typer
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 
@@ -148,11 +149,14 @@ def test_list_submits_bound_profile_and_filter_then_uses_existing_payload_and_li
         submitted,
     )
 
-    result, lines = bridge.read_modelo_verification_report_list(
-        _context(), calculation_revision_id=_CALCULATION_REVISION_ID
-    )
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(bridge, "authority_operation", lambda _ctx: operation)
+        result, lines = bridge.read_modelo_verification_report_list(
+            _context(), calculation_revision_id=_CALCULATION_REVISION_ID
+        )
 
-    expected_payload = verification_report_payload(report)
+    with bundled_indexed_authority().operation() as operation:
+        expected_payload = verification_report_payload(report, operation=operation)
     assert result == VerificationReportListResult(
         calculation_revision_id_filter=_CALCULATION_REVISION_ID,
         report_count=1,
@@ -207,13 +211,20 @@ def test_view_submits_bound_profile_and_report_then_uses_existing_payload_and_li
         submitted,
     )
 
-    result, lines = bridge.read_modelo_verification_report_view(
-        _context(), verification_report_id=report.verification_report_id
-    )
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(bridge, "authority_operation", lambda _ctx: operation)
+        result, lines = bridge.read_modelo_verification_report_view(
+            _context(), verification_report_id=report.verification_report_id
+        )
 
-    expected_payload = verification_report_payload(report)
+    with bundled_indexed_authority().operation() as operation:
+        expected_payload = verification_report_payload(report, operation=operation)
     assert result == VerificationReportShowResult.model_validate(expected_payload.model_dump(mode="python"))
-    assert lines == ["operation\tmodelo.verification_report.show", *verification_report_lines(report)]
+    with bundled_indexed_authority().operation() as operation:
+        assert lines == [
+            "operation\tmodelo.verification_report.show",
+            *verification_report_lines(report, operation=operation),
+        ]
     assert submitted == [
         ModeloVerificationReportViewRequest(
             profile_id=_PROFILE,

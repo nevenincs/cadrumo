@@ -1423,9 +1423,6 @@ def import_invoices_from_rows(
     a source that carries the column ignores it row by row: an operator whose
     book cannot express the fact declares it once and consciously, rather than
     having Spain inferred for a foreign counterparty.
-
-    Without ``operation`` the bundled published authority is leased once for
-    the whole import, so every row is read and built under one generation.
     """
     _assert_country_is_answerable(source.resolution, declared_country=declared_country, protected=protected)
     catalogue = ports.invoice_repository.load()

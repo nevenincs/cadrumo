@@ -11,6 +11,7 @@ from ..core.bucket_pointer import BucketPointer
 from ..core.config import load_settings
 from ..core.errors.hierarchy import CadrumoError
 from ..core.time.clock import now
+from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.retention.errors import RetentionFloorError
 from ..domain.retention.floor import RetentionFloorAssessment, erase_is_blocked
 from .auth.certificate_secret_backend import CertificateSecretBackendFactory
@@ -117,6 +118,7 @@ def start_config_reset(
     confirmed: bool,
     acknowledge_retention_override: bool = False,
     retention_override_reason: str | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ConfigResetOperation:
     """Start and execute one durable all-profile reset operation."""
     require_config_reset_confirmation(confirmed)
@@ -152,6 +154,7 @@ def start_config_reset(
                 acknowledge_retention_override=acknowledge_retention_override,
                 retention_override_reason=retention_override_reason,
                 maintenance_service=maintenance_service,
+                authority_operation=authority_operation,
             )
             operation = _update_operation(
                 preflight.operation,
@@ -175,6 +178,7 @@ def start_config_reset(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=operator_scope_ports,
                 maintenance_service=maintenance_service,
+                authority_operation=authority_operation,
             )
 
 
@@ -223,6 +227,7 @@ def resume_config_reset(
     confirmed: bool,
     acknowledge_retention_override: bool = False,
     retention_override_reason: str | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ConfigResetOperation:
     """Resume one incomplete operation from its durable recorded phases."""
     require_config_reset_confirmation(confirmed)
@@ -267,6 +272,7 @@ def resume_config_reset(
                     operation,
                     current_pointer=current_pointer,
                     maintenance_service=maintenance_service,
+                    authority_operation=authority_operation,
                 )
                 operation = pointer_preflight.operation
                 if pointer_preflight.pause_reason is not None:
@@ -282,6 +288,7 @@ def resume_config_reset(
                     acknowledge_retention_override=acknowledge_retention_override,
                     retention_override_reason=retention_override_reason,
                     maintenance_service=maintenance_service,
+                    authority_operation=authority_operation,
                 )
                 if preflight.pause_reason is not None:
                     operation = _pause_operation(
@@ -305,6 +312,7 @@ def resume_config_reset(
                     certificate_secret_backend_factory=certificate_secret_backend_factory,
                     operator_scope_ports=operator_scope_ports,
                     maintenance_service=maintenance_service,
+                    authority_operation=authority_operation,
                 )
 
 
@@ -339,12 +347,14 @@ def _initial_preflight(
     acknowledge_retention_override: bool,
     retention_override_reason: str | None,
     maintenance_service: BucketMaintenanceService,
+    authority_operation: PinnedAuthorityOperation,
 ) -> _Preflight:
     targets: list[ConfigResetTarget] = []
     blocked: list[str] = []
     for bucket_id in target_ids:
         assessment = maintenance_service.assess_deletion(
             AssessBucketDeletionCommand(bucket_id=bucket_id),
+            operation=authority_operation,
         )
         target, resolved = _target_from_assessment(
             assessment,
@@ -441,6 +451,7 @@ def _reconcile_pointer_snapshot_for_resume(
     *,
     current_pointer: ConfigResetPointerSnapshot,
     maintenance_service: BucketMaintenanceService,
+    authority_operation: PinnedAuthorityOperation,
 ) -> _Preflight:
     if current_pointer == operation.pointer_snapshot:
         return _Preflight(operation=operation)
@@ -464,6 +475,7 @@ def _reconcile_pointer_snapshot_for_resume(
         if current_pointer.record.bucket_id not in target_ids:
             assessment = maintenance_service.assess_deletion(
                 AssessBucketDeletionCommand(bucket_id=current_pointer.record.bucket_id),
+                operation=authority_operation,
             )
             target, _ = _target_from_assessment(
                 assessment,
@@ -570,6 +582,7 @@ def _resume_preflight(
     acknowledge_retention_override: bool,
     retention_override_reason: str | None,
     maintenance_service: BucketMaintenanceService,
+    authority_operation: PinnedAuthorityOperation,
 ) -> _Preflight:
     updated_targets: list[ConfigResetTarget] = []
     changed: list[str] = []
@@ -580,6 +593,7 @@ def _resume_preflight(
             continue
         assessment = maintenance_service.assess_deletion(
             AssessBucketDeletionCommand(bucket_id=target.bucket_id),
+            operation=authority_operation,
         )
         outcome = _resume_target_outcome(
             target,
@@ -634,6 +648,7 @@ def _roll_forward(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
     maintenance_service: BucketMaintenanceService,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ConfigResetOperation:
     operation = _clear_auth_for_targets(
         repository,
@@ -641,9 +656,12 @@ def _roll_forward(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=operator_scope_ports,
         maintenance_service=maintenance_service,
+        authority_operation=authority_operation,
     )
     operation = _reconcile_pointer(repository, operation)
-    operation = _delete_targets(repository, operation, maintenance_service=maintenance_service)
+    operation = _delete_targets(
+        repository, operation, maintenance_service=maintenance_service, authority_operation=authority_operation
+    )
     completed_at = now()
     summary = ConfigResetSummary(
         target_count=len(operation.targets),
@@ -671,6 +689,7 @@ def _clear_auth_for_target(
     *,
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ConfigResetAuthClearance:
     """End one target's auth custody by whichever means its key state allows.
 
@@ -721,6 +740,7 @@ def _clear_auth_for_target(
         all_providers=True,
         target_bucket_id=bucket_id,
         operator_scope_ports=operator_scope_ports,
+        operation=authority_operation,
     )
     return ConfigResetAuthClearance(
         mode=ConfigResetAuthClearanceMode.UNLOCKED_REVOCATION,
@@ -737,6 +757,7 @@ def _clear_auth_for_targets(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
     maintenance_service: BucketMaintenanceService,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ConfigResetOperation:
     for index, target in enumerate(operation.targets):
         if _phase_at_least(target.phase, ConfigResetTargetPhase.AUTH_CLEARED):
@@ -755,6 +776,7 @@ def _clear_auth_for_targets(
                         target.bucket_id,
                         certificate_secret_backend_factory=certificate_secret_backend_factory,
                         operator_scope_ports=operator_scope_ports,
+                        authority_operation=authority_operation,
                     ),
                 ),
             )
@@ -767,9 +789,11 @@ def _clear_auth_for_targets(
             target.bucket_id,
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=operator_scope_ports,
+            authority_operation=authority_operation,
         )
         assessment = maintenance_service.assess_deletion(
             AssessBucketDeletionCommand(bucket_id=target.bucket_id),
+            operation=authority_operation,
         )
         if not assessment.exists or assessment.fingerprint is None:
             raise ConfigResetError(
@@ -974,6 +998,7 @@ def _delete_targets(
     operation: ConfigResetOperation,
     *,
     maintenance_service: BucketMaintenanceService,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ConfigResetOperation:
     lifecycle = ProfileCapsuleLifecycle()
     for index, target in enumerate(operation.targets):
@@ -1006,6 +1031,7 @@ def _delete_targets(
         # retained set has grown beyond what the operator was shown.
         assessment = maintenance_service.assess_deletion(
             AssessBucketDeletionCommand(bucket_id=target.bucket_id),
+            operation=authority_operation,
         )
         target = _update_target(
             target,

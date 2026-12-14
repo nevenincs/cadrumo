@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -137,15 +138,17 @@ def _resolve(
         transaction_repository=repository,
         ports=catalogue_read_ports(invoices=invoices, transactions=transactions),
     )
-    return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET,
-            modelo="100",
-            filing_year=year,
-            period=renta_income_aggregation_period(year, "0A"),
-            revision=published_snapshot("100", filing_year=year, period="0A").revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET,
+                modelo="100",
+                filing_year=year,
+                period=renta_income_aggregation_period(year, "0A"),
+                revision=published_snapshot("100", filing_year=year, period="0A").revision,
+                operation=operation,
+            ),
+        )
 
 
 def test_an_unset_criterion_places_no_income_and_names_the_gap() -> None:

@@ -121,25 +121,27 @@ def _save_source_observation(
     source_casilla_ids: tuple[CasillaId, ...],
     stamped_revision_id: str,
 ) -> None:
-    repository.save(
-        repository.prepare_observation_envelope(
-            registry_grounded_modelo_observation(
-                modelo=_MODELO,
-                filing_year=_YEAR,
-                period=_SOURCE_PERIOD,
-                casilla_values=_source_values(source_casilla_ids),
-            ),
-            source_kind="aeat_sede_justificante",
-            captured_at=_CLOCK,
-            source_headers=_m303_compensation_header(),
-            stamped_revision_id=stamped_revision_id,
-            source_metadata={
-                "aeat_register_status": "ALTA",
-                "aeat_expediente_id": "EXP-303-2025-1T",
-                "authenticated_identity": _TAX_ID,
-            },
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                registry_grounded_modelo_observation(
+                    modelo=_MODELO,
+                    filing_year=_YEAR,
+                    period=_SOURCE_PERIOD,
+                    casilla_values=_source_values(source_casilla_ids),
+                ),
+                source_kind="aeat_sede_justificante",
+                captured_at=_CLOCK,
+                source_headers=_m303_compensation_header(),
+                stamped_revision_id=stamped_revision_id,
+                source_metadata={
+                    "aeat_register_status": "ALTA",
+                    "aeat_expediente_id": "EXP-303-2025-1T",
+                    "authenticated_identity": _TAX_ID,
+                },
+                operation=operation,
+            )
         )
-    )
 
 
 def _cross_period_refused(

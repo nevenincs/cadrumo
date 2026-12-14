@@ -20,6 +20,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
 from ....domain.bienes_inversion.register import BienesInversionIvaRegister
@@ -314,19 +316,21 @@ def _repository(row: Transaction) -> InMemoryTransactionCatalogueRepository:
 
 def test_the_iva_refusal_blocks_through_the_source_mesh_without_any_preflight() -> None:
     row = _row(None)
-    resolution = ledger_iva_resolver(
-        transaction_repository=_repository(row),
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=_YEAR,
-            period=_QUARTER,
-            revision=ledger_source_mesh_revision("303", "2022"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=_repository(row),
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=_YEAR,
+                period=_QUARTER,
+                revision=ledger_source_mesh_revision("303", "2022"),
+                operation=operation,
+            ),
+        )
     assert [diagnostic.reason for diagnostic in resolution.diagnostics] == ["iva_selected_scope_evidence_failure"]
     assert resolution.diagnostics[0].source_ref == f"transaction:{row.transaction_id}"
     assert "undetermined_mixed_use_treatment" in resolution.diagnostics[0].message
@@ -334,22 +338,24 @@ def test_the_iva_refusal_blocks_through_the_source_mesh_without_any_preflight() 
 
 
 def _gasto_resolution(row: Transaction, *, profile: ModeloWorkProfile | None = None):
-    return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-        transaction_repository=_repository(row),
-        invoice_reader=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=no_stored_usage_ratios,
-        activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="130",
-            filing_year=_YEAR,
-            period=_QUARTER,
-            revision=ledger_source_mesh_revision("130", "2019-y-siguientes"),
-            profile=profile,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
+            transaction_repository=_repository(row),
+            invoice_reader=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=no_stored_usage_ratios,
+            activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="130",
+                filing_year=_YEAR,
+                period=_QUARTER,
+                revision=ledger_source_mesh_revision("130", "2019-y-siguientes"),
+                profile=profile,
+                operation=operation,
+            ),
+        )
 
 
 def test_the_gasto_refusal_blocks_through_the_source_mesh_without_any_preflight() -> None:

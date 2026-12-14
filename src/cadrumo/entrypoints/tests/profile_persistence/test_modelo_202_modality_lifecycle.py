@@ -261,6 +261,7 @@ def _seed_prior_m200_evidence(*, bucket_id: str, operation: PinnedAuthorityOpera
                 "aeat_justificante_csv": evidence_reference_id,
                 "authenticated_identity": _TAX_ID,
             },
+            operation=operation,
         )
     )
 

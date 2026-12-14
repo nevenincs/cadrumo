@@ -12,6 +12,7 @@ from cadrumo.application.filing.export_verification import (
 from cadrumo.application.filing.runtime import (
     RegistrySchemaAccessor,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .filing_export_proof_contracts import (
     FilingExportConformanceRenderInputs,
@@ -27,15 +28,17 @@ def export(
     schema_provider: RegistrySchemaAccessor,
 ) -> DeclaracionExportResult:
     """Export a filing draft from a conformance or replay proof input."""
-    return export_draft(
-        proof_input.draft,
-        output_path=output_path,
-        producer_snapshot=proof_input.producer_snapshot,
-        dictionary_values=dictionary_mapping(proof_input.dictionary_values),
-        prior_domiciliation_election=proof_input.prior_domiciliation_election,
-        product_software_identity=proof_input.product_software_identity,
-        schema_provider=schema_provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return export_draft(
+            proof_input.draft,
+            output_path=output_path,
+            producer_snapshot=proof_input.producer_snapshot,
+            dictionary_values=dictionary_mapping(proof_input.dictionary_values),
+            prior_domiciliation_election=proof_input.prior_domiciliation_election,
+            product_software_identity=proof_input.product_software_identity,
+            schema_provider=schema_provider,
+            operation=operation,
+        )
 
 
 def dictionary_mapping(values: tuple[FilingExportDictionaryValue, ...]) -> Mapping[str, object] | None:

@@ -130,7 +130,9 @@ _FILE_AT = datetime(_YEAR, 4, 6, 12, 0, tzinfo=UTC)
 
 def _build_catalogue_invoice(**kwargs: Any) -> Any:
     kwargs.setdefault("rate_provider", build_catalogue_creation_ports(bucket_id=_BUCKET_ID).rate_provider)
-    return build_catalogue_invoice(**kwargs)
+    with bundled_indexed_authority().operation() as operation:
+        kwargs.setdefault("operation", operation)
+        return build_catalogue_invoice(**kwargs)
 
 
 def _calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
@@ -365,33 +367,35 @@ def _persist_invoice_life(secure_objects: SecureObjectRepository) -> None:
 
 def _seed_prior_year_m100(secure_objects: SecureObjectRepository) -> None:
     """Observe the prior-year annual Renta net-income casillas M130's minoración reads."""
-    CalculationObservationRepository(objects=secure_objects).save(
-        CalculationObservationRepository(objects=secure_objects).prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo="100",
-                filing_year=_PRIOR_YEAR,
-                period="0A",
-                observations=registry_grounded_observations(
+    with bundled_indexed_authority().operation() as operation:
+        CalculationObservationRepository(objects=secure_objects).save(
+            CalculationObservationRepository(objects=secure_objects).prepare_observation_envelope(
+                RegistryModeloObservation(
                     modelo="100",
                     filing_year=_PRIOR_YEAR,
                     period="0A",
-                    casilla_values={
-                        _M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA: _PRIOR_YEAR_NET_INCOME,
-                        _M100_RENDIMIENTO_SOURCE_1479_CASILLA: Decimal("0"),
-                        _M100_RENDIMIENTO_SOURCE_1553_CASILLA: Decimal("0"),
-                        _M100_RENDIMIENTO_SOURCE_1577_CASILLA: Decimal("0"),
-                        _M100_BASE_LIQUIDABLE_NEGATIVA_GENERAL_CASILLA: Decimal("0"),
-                        **dict.fromkeys(_PRIOR_ANEXO_C_REMAINDERS, Decimal("0")),
-                    },
+                    observations=registry_grounded_observations(
+                        modelo="100",
+                        filing_year=_PRIOR_YEAR,
+                        period="0A",
+                        casilla_values={
+                            _M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA: _PRIOR_YEAR_NET_INCOME,
+                            _M100_RENDIMIENTO_SOURCE_1479_CASILLA: Decimal("0"),
+                            _M100_RENDIMIENTO_SOURCE_1553_CASILLA: Decimal("0"),
+                            _M100_RENDIMIENTO_SOURCE_1577_CASILLA: Decimal("0"),
+                            _M100_BASE_LIQUIDABLE_NEGATIVA_GENERAL_CASILLA: Decimal("0"),
+                            **dict.fromkeys(_PRIOR_ANEXO_C_REMAINDERS, Decimal("0")),
+                        },
+                    ),
                 ),
-            ),
-            source_kind="app_filing",
-            captured_at=_FILE_AT,
-            stamped_revision_id=str(
-                published_authority_operation().snapshot("100", filing_year=_PRIOR_YEAR, period="0A").revision.id
-            ),
+                source_kind="app_filing",
+                captured_at=_FILE_AT,
+                stamped_revision_id=str(
+                    published_authority_operation().snapshot("100", filing_year=_PRIOR_YEAR, period="0A").revision.id
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def _wallet_decision(*, period: str) -> IvaCompensationReconciliationDecision:
@@ -444,7 +448,8 @@ def _calculate_and_file_m303_quarter(secure_objects: SecureObjectRepository, *, 
             operation=operation,
         )
     decision = _wallet_decision(period=period)
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(decision)
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(decision)
     revision = _calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         work_unit.work_unit_id,
         casilla_inputs=dict(_M303_MANUAL_RESULTADO_CASILLA_ZEROS),
@@ -464,19 +469,21 @@ def _calculate_and_file_m303_quarter(secure_objects: SecureObjectRepository, *, 
     # through the production boundary against the seeded profile rather than
     # asserting one here: the disposition is a regulated determination and a
     # second derivation in a test would be a second authority on it.
-    persist_filed_revision_observation(
-        revision=revision,
-        work_unit=work_unit,
-        repository=CalculationObservationRepository(objects=secure_objects),
-        captured_at=_FILE_AT,
-        result_disposition=resolve_modelo_result_disposition(
-            work_unit=work_unit,
+    with bundled_indexed_authority().operation() as operation:
+        persist_filed_revision_observation(
             revision=revision,
-            workflow_profile=active_taxpayer_profile(work_unit),
-            period=work_unit.period,
-        ),
-        iva_compensation_history_repository=IvaCompensationHistoryRepository(),
-    )
+            work_unit=work_unit,
+            repository=CalculationObservationRepository(objects=secure_objects),
+            captured_at=_FILE_AT,
+            result_disposition=resolve_modelo_result_disposition(
+                work_unit=work_unit,
+                revision=revision,
+                workflow_profile=active_taxpayer_profile(work_unit, operation=operation),
+                period=work_unit.period,
+                operation=operation,
+            ),
+            iva_compensation_history_repository=IvaCompensationHistoryRepository(),
+        )
     return revision
 
 

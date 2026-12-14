@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -241,16 +242,18 @@ def _resolve(
         transaction_repository=repository,
         ports=catalogue_read_ports(invoices=invoices, transactions=transactions),
     )
-    return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET,
-            modelo=modelo,
-            filing_year=_YEAR,
-            period=renta_income_aggregation_period(_YEAR, period_code),
-            revision=revision,
-            profile=cash_criterion_profile(_YEAR),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET,
+                modelo=modelo,
+                filing_year=_YEAR,
+                period=renta_income_aggregation_period(_YEAR, period_code),
+                revision=revision,
+                profile=cash_criterion_profile(_YEAR),
+                operation=operation,
+            ),
+        )
 
 
 def _m100_revision() -> ModeloRevision:

@@ -106,14 +106,14 @@ def test_wallet_capture_decision_feeds_real_modelo_303_engine_from_prior_filing_
             taxpayer_nif=TAXPAYER_NIF,
             wallet=wallet_observation(pending=Decimal("1200.00")),
             repository=observation_repo,
-            decision_repository=IvaWalletDecisionRepository(),
+            decision_repository=IvaWalletDecisionRepository(operation=operation),
             decided_at=DECIDED_AT,
             local_recurrence=local_recurrence,
             prefill_report=prefill_report,
             operation=_authority_operation_for_test,
         )
 
-        loaded_decision = IvaWalletDecisionRepository().load_decision(
+        loaded_decision = IvaWalletDecisionRepository(operation=operation).load_decision(
             TAXPAYER_NIF,
             period(TARGET_YEAR, TARGET_PERIOD),
         )
@@ -245,7 +245,7 @@ def test_missing_wallet_filed_history_decision_blocks_real_modelo_303_engine(
             taxpayer_nif=TAXPAYER_NIF,
             wallet=None,
             repository=observation_repo,
-            decision_repository=IvaWalletDecisionRepository(),
+            decision_repository=IvaWalletDecisionRepository(operation=operation),
             decided_at=DECIDED_AT,
             local_recurrence=local_recurrence,
             prefill_report=prefill_report,
@@ -358,7 +358,9 @@ def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_p
                     work_unit_2t.period, reference="test:iva-wallet-engine-integration", operation=operation
                 ),
             )
-        calculated = IvaWalletDecisionRepository().load_decision(taxpayer_nif, period(TARGET_YEAR, "2T"))
+        calculated = IvaWalletDecisionRepository(operation=operation).load_decision(
+            taxpayer_nif, period(TARGET_YEAR, "2T")
+        )
         assert calculated is not None
         assert calculated.selected_authority == "local_calculation"
         assert calculated.selected_amount == Decimal("0.00")
@@ -398,7 +400,7 @@ def test_a_filed_envelope_replaces_the_calculation_grade_carry_of_a_calculated_p
             ).revision
 
         assert revision_2t.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("0")
-        decision = IvaWalletDecisionRepository().load_decision(
+        decision = IvaWalletDecisionRepository(operation=operation).load_decision(
             taxpayer_nif,
             period(TARGET_YEAR, "2T"),
         )
@@ -446,7 +448,7 @@ def test_wallet_capture_decision_feeds_real_modelo_303_engine_from_prior_year_hi
                 generation_period="4T",
             ),
             repository=observation_repo,
-            decision_repository=IvaWalletDecisionRepository(),
+            decision_repository=IvaWalletDecisionRepository(operation=operation),
             decided_at=DECIDED_AT,
             local_recurrence=local_recurrence,
             prefill_report=prefill_report,
@@ -546,13 +548,15 @@ def _official_303_envelope(
         period=work_unit.period.registry_token,
         observations=revision.observations,
     )
-    prepared = repository.prepare_observation_envelope(
-        observation,
-        source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
-        captured_at=DECIDED_AT,
-        stamped_revision_id=work_unit.revision_id,
-        source_headers=source_headers,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        prepared = repository.prepare_observation_envelope(
+            observation,
+            source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+            captured_at=DECIDED_AT,
+            stamped_revision_id=work_unit.revision_id,
+            source_headers=source_headers,
+            operation=operation,
+        )
     mutated = prepared.model_copy(
         update={
             "stamped_revision_id": stamped_revision_id,
@@ -682,7 +686,7 @@ def test_refunded_filed_envelope_feeds_zero_to_wallet_and_never_reappears(
                 ),
             ).revision
 
-        decisions = IvaWalletDecisionRepository()
+        decisions = IvaWalletDecisionRepository(operation=operation)
         decision_2t = decisions.load_decision(taxpayer_nif, period(2026, "2T"))
         decision_3t = decisions.load_decision(taxpayer_nif, period(2026, "3T"))
 
@@ -721,7 +725,7 @@ def test_compensated_filed_envelope_reports_its_validated_credit_to_wallet(
                 target,
                 snapshot=snapshot_303(period="2T"),
                 operation=operation,
-                repository=IvaWalletDecisionRepository(),
+                repository=IvaWalletDecisionRepository(operation=operation),
                 observation_repository=observations,
             )
 
@@ -772,7 +776,7 @@ def test_official_and_local_refund_envelopes_feed_the_same_wallet_recurrence(
                     target,
                     snapshot=snapshot_303(period="2T"),
                     operation=operation,
-                    repository=IvaWalletDecisionRepository(),
+                    repository=IvaWalletDecisionRepository(operation=operation),
                     observation_repository=observations,
                 )
             assert decision is not None
@@ -818,7 +822,7 @@ def test_wallet_refuses_revision_mismatched_or_header_conflicting_official_envel
                         target,
                         snapshot=snapshot_303(period="2T"),
                         operation=operation,
-                        repository=IvaWalletDecisionRepository(),
+                        repository=IvaWalletDecisionRepository(operation=operation),
                         observation_repository=observations,
                     )
                 assert isinstance(refusal.value.__cause__, ValidationError)
@@ -828,7 +832,7 @@ def test_wallet_refuses_revision_mismatched_or_header_conflicting_official_envel
                 target,
                 snapshot=snapshot_303(period="2T"),
                 operation=operation,
-                repository=IvaWalletDecisionRepository(),
+                repository=IvaWalletDecisionRepository(operation=operation),
                 observation_repository=observations,
             )
 
@@ -871,7 +875,7 @@ def test_normal_wallet_replay_revalidates_prior_envelope_recurrence(
                 target,
                 snapshot=snapshot_303(period="2T"),
                 operation=operation,
-                repository=IvaWalletDecisionRepository(),
+                repository=IvaWalletDecisionRepository(operation=operation),
                 observation_repository=observations,
             )
         assert initial is not None
@@ -902,14 +906,14 @@ def test_normal_wallet_replay_revalidates_prior_envelope_recurrence(
                 snapshot=snapshot_303(period="2T"),
                 operation=operation,
                 supplied_decision=None,
-                repository=IvaWalletDecisionRepository(),
+                repository=IvaWalletDecisionRepository(operation=operation),
                 observation_repository=observations,
                 history_repository=IvaCompensationHistoryRepository(),
                 binding_values=None,
                 backend_binding_values=None,
                 casilla_inputs=None,
                 backend_casilla_inputs=None,
-                profile_values=profile_path_values_for_bucket(target.bucket_id),
+                profile_values=profile_path_values_for_bucket(target.bucket_id, operation=operation),
             )
 
     assert replayed is not None
@@ -938,7 +942,7 @@ def test_normal_wallet_replay_preserves_override_with_envelope_like_locator(
                 taxpayer_nif=taxpayer_nif,
                 wallet=None,
                 repository=observation_repository,
-                decision_repository=IvaWalletDecisionRepository(),
+                decision_repository=IvaWalletDecisionRepository(operation=operation),
                 override=IvaCompensationOverride(
                     amount=Decimal("42"),
                     operator_explanation="Taxpayer reviewed the prior IVA compensation evidence.",
@@ -956,14 +960,14 @@ def test_normal_wallet_replay_preserves_override_with_envelope_like_locator(
                 snapshot=snapshot,
                 operation=_authority_operation_for_test,
                 supplied_decision=None,
-                repository=IvaWalletDecisionRepository(),
+                repository=IvaWalletDecisionRepository(operation=operation),
                 observation_repository=observation_repository,
                 history_repository=IvaCompensationHistoryRepository(),
                 binding_values=None,
                 backend_binding_values=None,
                 casilla_inputs=None,
                 backend_casilla_inputs=None,
-                profile_values=profile_path_values_for_bucket(target.bucket_id),
+                profile_values=profile_path_values_for_bucket(target.bucket_id, operation=operation),
             )
 
         assert decision.selected_authority == "taxpayer_override"
@@ -978,7 +982,7 @@ def test_persisted_wallet_refresh_uses_the_supplied_evaluation_instant(
         store_operator_profile()
         snapshot = snapshot_303()
         observations = CalculationObservationRepository()
-        decisions = IvaWalletDecisionRepository()
+        decisions = IvaWalletDecisionRepository(operation=operation)
         reconcile_modelo_303_iva_compensation(
             snapshot,
             taxpayer_nif=TAXPAYER_NIF,
@@ -1005,7 +1009,7 @@ def test_persisted_wallet_refresh_uses_the_supplied_evaluation_instant(
             backend_binding_values=None,
             casilla_inputs=None,
             backend_casilla_inputs=None,
-            profile_values=profile_path_values_for_bucket(target.bucket_id),
+            profile_values=profile_path_values_for_bucket(target.bucket_id, operation=operation),
             evaluated_at=evaluated_at,
         )
         assert isinstance(refreshed, IvaCompensationReconciliationDecision)

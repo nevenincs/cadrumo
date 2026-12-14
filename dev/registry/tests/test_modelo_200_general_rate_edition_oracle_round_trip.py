@@ -349,14 +349,16 @@ def test_modelo_200_last_general_rate_edition_calculates_and_exports_the_manual_
         )
         (layout,) = layouts
         sink = _PayloadSink()
-        export_draft(
-            draft,
-            payload_consumer=sink,
-            producer_snapshot=export_scenario.producer_snapshot(),
-            prior_domiciliation_election=export_scenario.prior_domiciliation_election,
-            product_software_identity=identity_factory(),
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft,
+                payload_consumer=sink,
+                producer_snapshot=export_scenario.producer_snapshot(),
+                prior_domiciliation_election=export_scenario.prior_domiciliation_election,
+                product_software_identity=identity_factory(),
+                schema_provider=provider,
+                operation=operation,
+            )
 
     parsed = parse_export_payload(
         layout, sink.payload, sources=provider.sources, source_payloads=provider.source_payloads

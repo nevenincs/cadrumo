@@ -65,38 +65,19 @@ async def capture_iva_compensation_history(
     output_root: Path,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> IvaCompensationHistoryCaptureReport:
     """Capture filed Modelo 303 history using the composed remote-state port."""
     if year_from > year_to:
         raise LiveApplicationInputError(translated_message="live.errors.year_range_invalid")
     with ports.active_storage_span():
-        if authority_operation is not None:
-            session, settings = await ports.active_verified_session(
-                operation="live-filed-read",
-                target_url=None,
-                authority_operation=authority_operation,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
-        else:
-            session, settings = await ports.active_verified_session(
-                operation="live-filed-read",
-                target_url=None,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
-        if effect_guard is not None or authority_operation is not None:
-            return await ports.capture_history(
-                session,
-                settings=settings,
-                year_from=year_from,
-                year_to=year_to,
-                output_root=output_root,
-                progress_context=None,
-                effect_guard=effect_guard,
-                authority_operation=authority_operation,
-            )
+        session, settings = await ports.active_verified_session(
+            operation="live-filed-read",
+            target_url=None,
+            authority_operation=authority_operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+        )
         return await ports.capture_history(
             session,
             settings=settings,
@@ -104,6 +85,8 @@ async def capture_iva_compensation_history(
             year_to=year_to,
             output_root=output_root,
             progress_context=None,
+            effect_guard=effect_guard,
+            authority_operation=authority_operation,
         )
 
 
@@ -124,38 +107,18 @@ async def capture_iva_compensation_wallet(
     output_root: Path | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> IvaWalletCaptureReport:
     """Live-fetch AEAT's IVA wallet using the entrypoint-composed port."""
     _assert_target_period_year(target_year=target_year, target_period=target_period)
     with ports.active_storage_span():
-        if authority_operation is not None:
-            session, settings = await ports.active_verified_session(
-                operation="live-iva-wallet-read",
-                target_url=ports.wallet_target_url,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                authority_operation=authority_operation,
-            )
-        else:
-            session, settings = await ports.active_verified_session(
-                operation="live-iva-wallet-read",
-                target_url=ports.wallet_target_url,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
-        if effect_guard is not None or authority_operation is not None:
-            return await ports.capture_wallet(
-                session,
-                settings=settings,
-                target_year=target_year,
-                target_period=target_period,
-                taxpayer_nif=taxpayer_nif,
-                output_root=output_root,
-                progress_context=None,
-                effect_guard=effect_guard,
-                authority_operation=authority_operation,
-            )
+        session, settings = await ports.active_verified_session(
+            operation="live-iva-wallet-read",
+            target_url=ports.wallet_target_url,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+            authority_operation=authority_operation,
+        )
         return await ports.capture_wallet(
             session,
             settings=settings,
@@ -164,6 +127,8 @@ async def capture_iva_compensation_wallet(
             taxpayer_nif=taxpayer_nif,
             output_root=output_root,
             progress_context=None,
+            effect_guard=effect_guard,
+            authority_operation=authority_operation,
         )
 
 
@@ -178,7 +143,7 @@ async def capture_iva_remote_state(
     output_root: Path | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    authority_operation: PinnedAuthorityOperation | None = None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> IvaRemoteStateAcquisitionReport:
     """Acquire filed-history and wallet state, retaining independent outcomes."""
     _assert_target_period_year(target_year=target_year, target_period=target_period)
@@ -209,26 +174,17 @@ async def _authenticate_remote_state(
     settings: Settings,
     effect_guard: FiledEffectGuard | None,
     on_session_write: SessionWriteReporter | None,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> _RemoteStateAuthentication:
     try:
-        if authority_operation is not None:
-            result = await ports.ensure_authenticated_session(
-                settings,
-                operation="live-iva-remote-state-read",
-                target_url=ports.wallet_target_url,
-                authority_operation=authority_operation,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
-        else:
-            result = await ports.ensure_authenticated_session(
-                settings,
-                operation="live-iva-remote-state-read",
-                target_url=ports.wallet_target_url,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
+        result = await ports.ensure_authenticated_session(
+            settings,
+            operation="live-iva-remote-state-read",
+            target_url=ports.wallet_target_url,
+            authority_operation=authority_operation,
+            effect_guard=effect_guard,
+            on_session_write=on_session_write,
+        )
     except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
         raise
     except (TimeoutError, CadrumoError, OSError) as error:
@@ -252,7 +208,7 @@ async def _capture_filed_history_surface(
     year_to: int,
     output_root: Path,
     effect_guard: FiledEffectGuard | None,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> tuple[IvaCompensationHistoryCaptureReport | None, BaseException | None]:
     progress: dict[str, object] = {
         "stage": "not_started",
@@ -262,26 +218,16 @@ async def _capture_filed_history_surface(
     }
     tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
     try:
-        if tracker is not None or authority_operation is not None:
-            capture = ports.capture_history(
-                auth_result.session,
-                settings=settings,
-                year_from=year_from,
-                year_to=year_to,
-                output_root=output_root / _IVA_REMOTE_STATE_FILED_HISTORY_DIRNAME,
-                progress_context=progress,
-                effect_guard=tracker.enter if tracker is not None else None,
-                authority_operation=authority_operation,
-            )
-        else:
-            capture = ports.capture_history(
-                auth_result.session,
-                settings=settings,
-                year_from=year_from,
-                year_to=year_to,
-                output_root=output_root / _IVA_REMOTE_STATE_FILED_HISTORY_DIRNAME,
-                progress_context=progress,
-            )
+        capture = ports.capture_history(
+            auth_result.session,
+            settings=settings,
+            year_from=year_from,
+            year_to=year_to,
+            output_root=output_root / _IVA_REMOTE_STATE_FILED_HISTORY_DIRNAME,
+            progress_context=progress,
+            effect_guard=tracker.enter if tracker is not None else None,
+            authority_operation=authority_operation,
+        )
         report = await await_live_iva_surface(
             capture,
             surface=LiveIvaReadSurface.FILED_HISTORY,
@@ -307,7 +253,7 @@ async def _capture_wallet_surface(
     taxpayer_nif: str | None,
     output_root: Path,
     effect_guard: FiledEffectGuard | None,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> tuple[IvaWalletCaptureReport | None, BaseException | None]:
     progress: dict[str, object] = {
         "stage": "not_started",
@@ -316,28 +262,17 @@ async def _capture_wallet_surface(
     }
     tracker = LocalEffectTracker(effect_guard) if effect_guard is not None else None
     try:
-        if tracker is not None or authority_operation is not None:
-            capture = ports.capture_wallet(
-                auth_result.session,
-                settings=settings,
-                target_year=target_year,
-                target_period=target_period,
-                taxpayer_nif=taxpayer_nif,
-                output_root=output_root / _IVA_REMOTE_STATE_WALLET_DIRNAME,
-                progress_context=progress,
-                effect_guard=tracker.enter if tracker is not None else None,
-                authority_operation=authority_operation,
-            )
-        else:
-            capture = ports.capture_wallet(
-                auth_result.session,
-                settings=settings,
-                target_year=target_year,
-                target_period=target_period,
-                taxpayer_nif=taxpayer_nif,
-                output_root=output_root / _IVA_REMOTE_STATE_WALLET_DIRNAME,
-                progress_context=progress,
-            )
+        capture = ports.capture_wallet(
+            auth_result.session,
+            settings=settings,
+            target_year=target_year,
+            target_period=target_period,
+            taxpayer_nif=taxpayer_nif,
+            output_root=output_root / _IVA_REMOTE_STATE_WALLET_DIRNAME,
+            progress_context=progress,
+            effect_guard=tracker.enter if tracker is not None else None,
+            authority_operation=authority_operation,
+        )
         report = await await_live_iva_surface(
             capture,
             surface=LiveIvaReadSurface.WALLET_CARTERA,
@@ -364,7 +299,7 @@ async def _capture_iva_remote_state_for_active_storage(
     output_root: Path | None,
     effect_guard: FiledEffectGuard | None,
     on_session_write: SessionWriteReporter | None,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> IvaRemoteStateAcquisitionReport:
     settings = load_settings()
     async with suppress_live_iva_playwright_cancellation_noise(

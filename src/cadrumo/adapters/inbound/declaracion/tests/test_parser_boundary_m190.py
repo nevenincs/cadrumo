@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import revision_covering
 from ..parser import parse_declaracion
 from .parser_boundary_support import (
@@ -35,12 +36,14 @@ _M190_EXPECTED_VALUES: dict[CasillaId, Decimal] = expected_casilla_values(
 
 
 def test_parser_extracts_modelo_190_targets_from_declaration_copy() -> None:
-    filing = parse_declaracion(
-        MODELO_190_SYNTHETIC_FIXTURE,
-        modelo_override="190",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="0A",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_190_SYNTHETIC_FIXTURE,
+            modelo_override="190",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="0A",
+            operation=operation,
+        )
 
     assert filing.modelo == "190"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "0A")

@@ -369,6 +369,7 @@ def _file_111_quarters(
                 source_kind="app_filing",
                 captured_at=_CLOCK,
                 stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
             )
         )
         importe += result.values[_M111_TRABAJO_DINERARIO_IMPORTE_CASILLA]

@@ -49,7 +49,7 @@ from cadrumo.application.modelo.iva_wallet_values import taxpayer_nif_for_bucket
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
 from cadrumo.domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
@@ -94,7 +94,8 @@ def _runtime(tmp_path: Path) -> Iterator[None]:
 
 
 def _taxpayer_nif() -> str:
-    nif = taxpayer_nif_for_bucket(_BUCKET_ID)
+    with bundled_indexed_authority().operation() as operation:
+        nif = taxpayer_nif_for_bucket(_BUCKET_ID, operation=operation)
     assert nif is not None
     return nif
 
@@ -102,22 +103,23 @@ def _taxpayer_nif() -> str:
 def _seed_ports() -> ModeloIvaWalletSeedPorts:
     """Bind the IVA-wallet ports locally to this adapter test's secure store."""
     objects = secure_object_repository_for_bucket(_BUCKET_ID)
-    return ModeloIvaWalletSeedPorts(
-        work_unit_repository=WorkUnitCatalogueRepository(
-            bucket_id=_BUCKET_ID,
-            objects=objects,
-        ),
-        calculation_repository=CalculationRevisionCatalogueRepository(
-            bucket_id=_BUCKET_ID,
-            objects=objects,
-        ),
-        bucket_event_repository=BucketEventHistoryRepository(objects=objects),
-        calculation_observation_ports=CalculationObservationPorts(
-            observation_repository=CalculationObservationRepository(objects=objects),
-            iva_wallet_decision_repository=IvaWalletDecisionRepository(objects=objects),
-        ),
-        iva_compensation_history_repository=IvaCompensationHistoryRepository(objects=objects),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ModeloIvaWalletSeedPorts(
+            work_unit_repository=WorkUnitCatalogueRepository(
+                bucket_id=_BUCKET_ID,
+                objects=objects,
+            ),
+            calculation_repository=CalculationRevisionCatalogueRepository(
+                bucket_id=_BUCKET_ID,
+                objects=objects,
+            ),
+            bucket_event_repository=BucketEventHistoryRepository(objects=objects),
+            calculation_observation_ports=CalculationObservationPorts(
+                observation_repository=CalculationObservationRepository(objects=objects),
+                iva_wallet_decision_repository=IvaWalletDecisionRepository(objects=objects, operation=operation),
+            ),
+            iva_compensation_history_repository=IvaCompensationHistoryRepository(objects=objects),
+        )
 
 
 def _history_repository():
@@ -236,7 +238,9 @@ def test_correction_overwrites_balance_and_emits_audit_event(*, operation: Pinne
     )
 
     assert state.available_end_amount == Decimal("1200.50")
-    persisted = _history_repository().load_period(Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD))
+    persisted = _history_repository().load_period(
+        Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD), operation=operation
+    )
     assert persisted is not None
     assert persisted.available_end_amount == Decimal("1200.50")
     assert persisted.taxpayer_nif == _taxpayer_nif()
@@ -302,7 +306,9 @@ def test_correction_refused_when_sealed_303_consumed_the_seed(
     assert context["blocking_filing_year"] == 2025
     assert context["blocking_period"] == "1T"
     # The stored balance is unchanged: the guard fired before any write.
-    persisted = _history_repository().load_period(Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD))
+    persisted = _history_repository().load_period(
+        Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD), operation=operation
+    )
     assert persisted is not None
     assert persisted.available_end_amount == Decimal("500.00")
     # No audit event was emitted for the refused correction.
@@ -336,7 +342,7 @@ def test_correction_refused_when_same_period_sealed_303_consumed_the_seed(
         )
 
     assert (excinfo.value.context or {})["blocking_period"] == _SEED_PERIOD
-    persisted = _history_repository().load_period(_SEED_FILING_PERIOD)
+    persisted = _history_repository().load_period(_SEED_FILING_PERIOD, operation=operation)
     assert persisted is not None
     assert persisted.available_end_amount == Decimal("500.00")
 
@@ -372,7 +378,7 @@ def test_corrected_seed_refreshes_previously_accepted_zero(*, operation: PinnedA
     ports = _seed_ports()
     unit = next(iter(ports.work_unit_repository.load().work_units.values()))
     snapshot = operation.snapshot("303", filing_year=2025, period="1T")
-    taxpayer = taxpayer_nif_for_bucket(_BUCKET_ID)
+    taxpayer = taxpayer_nif_for_bucket(_BUCKET_ID, operation=operation)
     assert taxpayer is not None
 
     def resolve():

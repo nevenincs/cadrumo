@@ -32,6 +32,7 @@ from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.registry_observations import revision_id_for_observation
 from cadrumo.entrypoints.tests.profile_persistence.import_flow_support import T0
@@ -71,15 +72,17 @@ def _observation(value: str) -> RegistryModeloObservation:
 
 def _save(repo: CalculationObservationRepository, value: str, *, source_kind: str, offset: int = 0) -> None:
     observation = _observation(value)
-    repo.save(
-        repo.prepare_observation_envelope(
-            observation,
-            source_kind=source_kind,
-            captured_at=_CAPTURED_AT + timedelta(hours=offset),
-            source_metadata=_OFFICIAL_METADATA if source_kind.startswith("aeat_") else {},
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repo.save(
+            repo.prepare_observation_envelope(
+                observation,
+                source_kind=source_kind,
+                captured_at=_CAPTURED_AT + timedelta(hours=offset),
+                source_metadata=_OFFICIAL_METADATA if source_kind.startswith("aeat_") else {},
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _ports(bucket_id: str, repo: CalculationObservationRepository) -> LocalObservationPorts:
@@ -165,12 +168,16 @@ def test_an_official_envelope_refuses_an_operator_override(tmp_path: Path) -> No
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
         observation = _observation("1.00")
-        with pytest.raises(ValueError, match="cannot carry an operator override"):
+        with (
+            pytest.raises(ValueError, match="cannot carry an operator override"),
+            bundled_indexed_authority().operation() as operation,
+        ):
             repo.prepare_observation_envelope(
                 observation,
                 source_kind="aeat_csv_register",
                 stamped_revision_id=revision_id_for_observation(observation),
                 override=ObservationOverride(actor="operator-A", reason="typo", recorded_at=_CAPTURED_AT),
+                operation=operation,
             )
 
 

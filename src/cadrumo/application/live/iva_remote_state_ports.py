@@ -55,7 +55,7 @@ class IvaRemoteStatePort(Protocol):
         *,
         operation: str,
         target_url: str | None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> Awaitable[tuple[AeatSession, Settings]]:
@@ -68,7 +68,7 @@ class IvaRemoteStatePort(Protocol):
         *,
         operation: str,
         target_url: str | None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> Awaitable[AuthenticatedAeatSessionResult]:
@@ -85,7 +85,7 @@ class IvaRemoteStatePort(Protocol):
         output_root: Path,
         progress_context: dict[str, object] | None,
         effect_guard: FiledEffectGuard | None = None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> Awaitable[IvaCompensationHistoryCaptureReport]:
         """Capture IVA compensation history for the requested year range."""
         ...
@@ -101,7 +101,7 @@ class IvaRemoteStatePort(Protocol):
         output_root: Path | None,
         progress_context: dict[str, object] | None,
         effect_guard: FiledEffectGuard | None = None,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> Awaitable[IvaWalletCaptureReport]:
         """Capture IVA wallet state for one target year and period."""
         ...

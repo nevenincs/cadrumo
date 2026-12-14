@@ -41,6 +41,7 @@ from cadrumo_client.commands.secure_input import MachineSecretPayload, MachineSe
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ..common import emit_envelope
+from ..state_projection_support import authority_operation
 
 if TYPE_CHECKING:
     from ....application.user_profile.capsule_restore import ProfileRestoreOutcome
@@ -94,7 +95,6 @@ def profile_archive_import(
 
     from ....application.user_profile.capsule_archive import open_restorable_profile_capsule
     from ....application.user_profile.capsule_restore import restore_profile_capsule_with_password
-    from ....domain.calculations.registry.authority import bundled_indexed_authority
 
     # Refuse an ambiguous source before reading the capsule, prompting, proving
     # custody, opening a publication transaction, or mutating storage.
@@ -105,7 +105,8 @@ def profile_archive_import(
 
     # Read the public capsule before consuming or prompting for its credential:
     # a malformed source should not make an operator restage a secret.
-    with open_restorable_profile_capsule(file) as capsule, bundled_indexed_authority().operation() as operation:
+    operation = authority_operation(ctx)
+    with open_restorable_profile_capsule(file) as capsule:
         outcome = restore_profile_capsule_with_password(
             label=label,
             capsule=capsule.source,

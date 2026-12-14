@@ -28,6 +28,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.application.persistence_errors import PersistenceDegradationError
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .....application.calculations.binding_prefill import BindingPrefillReport, resolve_bindings_from_local_store
 from .....application.calculations.observations_repository import observation_key
@@ -122,13 +123,15 @@ def test_stamped_revision_id_survives_encrypted_storage_roundtrip(tmp_path: Path
     with isolated_runtime_profile(tmp_path=tmp_path):
         revision_id = _law_revision_id()
         repo = CalculationObservationRepository()
-        prepared = repo.prepare_observation_envelope(
-            _minimal_observation(),
-            source_kind=_SOURCE_KIND,
-            captured_at=_CLOCK,
-            source_headers=_m303_declaration_header(),
-            stamped_revision_id=revision_id,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            prepared = repo.prepare_observation_envelope(
+                _minimal_observation(),
+                source_kind=_SOURCE_KIND,
+                captured_at=_CLOCK,
+                source_headers=_m303_declaration_header(),
+                stamped_revision_id=revision_id,
+                operation=operation,
+            )
         repo.save(prepared)
         loaded = repo.load_observation(_MODELO, _filing_period())
 
@@ -153,15 +156,17 @@ def test_stamped_revision_id_iter_modelo_propagates_stamp(tmp_path: Path) -> Non
     with isolated_runtime_profile(tmp_path=tmp_path):
         revision_id = _law_revision_id()
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                _minimal_observation(),
-                source_kind=_SOURCE_KIND,
-                captured_at=_CLOCK,
-                source_headers=_m303_declaration_header(),
-                stamped_revision_id=revision_id,
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    _minimal_observation(),
+                    source_kind=_SOURCE_KIND,
+                    captured_at=_CLOCK,
+                    source_headers=_m303_declaration_header(),
+                    stamped_revision_id=revision_id,
+                    operation=operation,
+                )
             )
-        )
         payloads = tuple(repo.iter_modelo(_MODELO))
 
         assert len(payloads) == 1
@@ -191,15 +196,17 @@ def test_stamped_revision_id_anti_tautology_missing_refuses_load(tmp_path: Path)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         revision_id = _law_revision_id()
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                _minimal_observation(),
-                source_kind=_SOURCE_KIND,
-                captured_at=_CLOCK,
-                source_headers=_m303_declaration_header(),
-                stamped_revision_id=revision_id,
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    _minimal_observation(),
+                    source_kind=_SOURCE_KIND,
+                    captured_at=_CLOCK,
+                    source_headers=_m303_declaration_header(),
+                    stamped_revision_id=revision_id,
+                    operation=operation,
+                )
             )
-        )
 
         object_key = observation_key(_MODELO, _filing_period())
         stmt = select(secure_objects_table).where(
@@ -315,6 +322,7 @@ def test_carry_divergent_stamp_refuses_single_observation(
                 captured_at=_CLOCK,
                 source_headers=_m303_declaration_header("C"),
                 stamped_revision_id=revision_id,
+                operation=operation,
             )
         )
 
@@ -370,6 +378,7 @@ def test_carry_matching_stamp_carries_cleanly(tmp_path: Path, *, operation: Pinn
                 captured_at=_CLOCK,
                 source_headers=_m303_declaration_header("C"),
                 stamped_revision_id=revision_id,
+                operation=operation,
             )
         )
 

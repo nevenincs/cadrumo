@@ -16,6 +16,7 @@ import pytest
 
 from ....core.period import Period
 from ....core.post_filing_event import PostFilingEventKind
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...live.expedientes import PersistedExpedientesSnapshot
 from ...live.expedientes_ports import ExpedientesDeclaration
@@ -88,7 +89,8 @@ def test_notification_events_classify_requerimiento_kind() -> None:
         ),
     )
 
-    events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF)
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF, operation=operation)
 
     assert len(events) == 1
     assert events[0].post_filing_kind is PostFilingEventKind.REQUERIMIENTO
@@ -106,7 +108,8 @@ def test_notification_events_classify_informational_comunicacion_kind() -> None:
         ),
     )
 
-    events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF)
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF, operation=operation)
 
     assert len(events) == 1
     assert events[0].post_filing_kind is PostFilingEventKind.COMUNICACION
@@ -162,7 +165,8 @@ def test_actionable_filter_selects_only_demand_and_enforcement_events() -> None:
         ),
     )
 
-    events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF)
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF, operation=operation)
     actionable = actionable_post_filing_events(events)
 
     assert {event.post_filing_kind for event in actionable} == {
@@ -184,6 +188,7 @@ def test_actionable_filter_is_empty_when_no_demand_events_present() -> None:
         ),
     )
 
-    events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF)
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots((snapshot,), _RANGE, as_of=_AS_OF, operation=operation)
 
     assert actionable_post_filing_events(events) == ()

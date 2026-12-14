@@ -200,7 +200,7 @@ def art_109_retained_income_threshold(
         filing_year: The filing year whose revision declares the parameter.
         period: The filing period, used to resolve the governing revision and
             to date-resolve the parameter value.
-        operation: Optional caller-held generation-pinned registry operation.
+        operation: Generation-pinned authority operation.
 
     Returns:
         The threshold as a fraction (0.70 for the 70 per 100 the article states).
@@ -230,7 +230,7 @@ def derive_art109_activity_income_coverage(
         catalogue: :class:`~domain.transactions.models.TransactionCatalogue`
             containing the ledger rows to classify for the target period.
         period: Filing period whose date span selects the current-payment rows.
-        operation: Optional caller-held generation-pinned registry operation.
+        operation: Generation-pinned authority operation.
 
     Returns:
         The proven or insufficient :class:`Art109ActivityIncomeCoverage`.

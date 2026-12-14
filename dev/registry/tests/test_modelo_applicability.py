@@ -24,6 +24,7 @@ from cadrumo.domain.calculations.registry.applicability_models import (
     ModeloApplicability,
     ModeloApplicabilityRule,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.irpf_income_categories import require_irpf_income_category
 from cadrumo.domain.calculations.registry.irpf_regimes import (
@@ -119,7 +120,8 @@ def test_seed_modelo_applicability_rules_are_registry_owned() -> None:
     }
     assert authored, "no modelo authors an applicability rule, so this assertion would be vacuous"
 
-    exposed = {rule.modelo for rule in iter_modelo_applicability_rules()}
+    with bundled_indexed_authority().operation() as operation:
+        exposed = {rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)}
 
     assert exposed == authored, {
         "authored_but_not_exposed": sorted(authored - exposed),
@@ -134,12 +136,13 @@ def test_seed_modelo_applicability_legal_refs_resolve_in_registry() -> None:
     registered_legal_ids = set(compiled_bundled_authority().catalogues.legal)
     assert registered_legal_ids
 
-    for rule in iter_modelo_applicability_rules():
-        assert rule.legal_refs, rule.modelo
-        unresolved = sorted(ref for ref in rule.legal_refs if ref not in registered_legal_ids)
-        assert not unresolved, f"{rule.modelo} unresolved legal_refs: {unresolved}"
-        for ref in rule.legal_refs:
-            assert ":" in ref, f"{rule.modelo} legal_ref is not scoped: {ref!r}"
+    with bundled_indexed_authority().operation() as operation:
+        for rule in iter_modelo_applicability_rules(operation=operation):
+            assert rule.legal_refs, rule.modelo
+            unresolved = sorted(ref for ref in rule.legal_refs if ref not in registered_legal_ids)
+            assert not unresolved, f"{rule.modelo} unresolved legal_refs: {unresolved}"
+            for ref in rule.legal_refs:
+                assert ":" in ref, f"{rule.modelo} legal_ref is not scoped: {ref!r}"
 
 
 def test_applicability_models_reject_blank_reasons_and_legal_refs() -> None:
@@ -224,21 +227,26 @@ def test_registry_rules_derive_per_entity_and_per_regime_verdicts() -> None:
         + 1,
     )
 
-    assert derive_modelo_applicability(direct_autonomo, "130", reference_date=_REFERENCE_DATE).verdict is (
-        ApplicabilityVerdict.APPLICABLE
-    )
-    assert derive_modelo_applicability(direct_autonomo, "131", reference_date=_REFERENCE_DATE).verdict is (
-        ApplicabilityVerdict.NOT_APPLICABLE
-    )
-    assert derive_modelo_applicability(objetiva_autonomo, "131", reference_date=_REFERENCE_DATE).verdict is (
-        ApplicabilityVerdict.APPLICABLE
-    )
-    assert derive_modelo_applicability(sociedad_limitada, "202", reference_date=_REFERENCE_DATE).verdict is (
-        ApplicabilityVerdict.APPLICABLE
-    )
-    assert derive_modelo_applicability(sociedad_limitada, "100", reference_date=_REFERENCE_DATE).verdict is (
-        ApplicabilityVerdict.NOT_APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert derive_modelo_applicability(
+            direct_autonomo, "130", reference_date=_REFERENCE_DATE, operation=operation
+        ).verdict is (ApplicabilityVerdict.APPLICABLE)
+    with bundled_indexed_authority().operation() as operation:
+        assert derive_modelo_applicability(
+            direct_autonomo, "131", reference_date=_REFERENCE_DATE, operation=operation
+        ).verdict is (ApplicabilityVerdict.NOT_APPLICABLE)
+    with bundled_indexed_authority().operation() as operation:
+        assert derive_modelo_applicability(
+            objetiva_autonomo, "131", reference_date=_REFERENCE_DATE, operation=operation
+        ).verdict is (ApplicabilityVerdict.APPLICABLE)
+    with bundled_indexed_authority().operation() as operation:
+        assert derive_modelo_applicability(
+            sociedad_limitada, "202", reference_date=_REFERENCE_DATE, operation=operation
+        ).verdict is (ApplicabilityVerdict.APPLICABLE)
+    with bundled_indexed_authority().operation() as operation:
+        assert derive_modelo_applicability(
+            sociedad_limitada, "100", reference_date=_REFERENCE_DATE, operation=operation
+        ).verdict is (ApplicabilityVerdict.NOT_APPLICABLE)
 
 
 def _attribution_entity_profile(
@@ -303,7 +311,10 @@ def test_attribution_entity_with_general_iva_is_applicable_for_iva_modelos() -> 
     """An attribution entity can be IVA-taxable even though income passes through."""
 
     for modelo in _PERIODIC_IVA_MODELOS:
-        result = derive_modelo_applicability(_attribution_entity_profile(), modelo, reference_date=_REFERENCE_DATE)
+        with bundled_indexed_authority().operation() as operation:
+            result = derive_modelo_applicability(
+                _attribution_entity_profile(), modelo, reference_date=_REFERENCE_DATE, operation=operation
+            )
 
         assert result.verdict is ApplicabilityVerdict.APPLICABLE, modelo
         assert result.applicable is True, modelo
@@ -317,7 +328,10 @@ def test_attribution_entity_without_periodic_iva_regime_owes_no_m303_or_m390() -
         profile = _attribution_entity_profile(iva_regime=iva_regime)
 
         for modelo in _PERIODIC_IVA_MODELOS:
-            result = derive_modelo_applicability(profile, modelo, reference_date=_REFERENCE_DATE)
+            with bundled_indexed_authority().operation() as operation:
+                result = derive_modelo_applicability(
+                    profile, modelo, reference_date=_REFERENCE_DATE, operation=operation
+                )
             assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE, (iva_regime, modelo)
             assert result.applicable is False, (iva_regime, modelo)
 
@@ -329,7 +343,8 @@ def test_attribution_entity_with_employees_is_applicable_for_modelo_111_and_190(
     profile = _attribution_entity_profile(has_employees=True)
 
     for modelo in ("111", "190"):
-        result = derive_modelo_applicability(profile, modelo, reference_date=_REFERENCE_DATE)
+        with bundled_indexed_authority().operation() as operation:
+            result = derive_modelo_applicability(profile, modelo, reference_date=_REFERENCE_DATE, operation=operation)
         assert result.verdict is ApplicabilityVerdict.APPLICABLE, modelo
         assert result.applicable is True, modelo
 
@@ -338,7 +353,10 @@ def test_attribution_entity_with_employees_is_applicable_for_modelo_111_and_190(
 def test_attribution_entity_without_withheld_income_fact_is_incomplete_for_modelo_111() -> None:
     """Without an employee/professional payer fact, M111 is undecided, not applicable."""
 
-    result = derive_modelo_applicability(_attribution_entity_profile(), "111", reference_date=_REFERENCE_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            _attribution_entity_profile(), "111", reference_date=_REFERENCE_DATE, operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert result.applicable is False
@@ -349,9 +367,13 @@ def test_attribution_entity_with_required_fact_is_applicable_for_fact_gated_mode
     """Attribution entities can owe non-cuota payer/informative modelos."""
 
     for modelo, payer_fact_update in _FACT_GATED_MODELO_CASES:
-        result = derive_modelo_applicability(
-            _attribution_entity_profile(**payer_fact_update), modelo, reference_date=_REFERENCE_DATE
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = derive_modelo_applicability(
+                _attribution_entity_profile(**payer_fact_update),
+                modelo,
+                reference_date=_REFERENCE_DATE,
+                operation=operation,
+            )
 
         assert result.verdict is ApplicabilityVerdict.APPLICABLE, modelo
         assert result.applicable is True, modelo
@@ -362,7 +384,10 @@ def test_attribution_entity_without_required_fact_is_incomplete_for_fact_gated_m
     """Missing payer/trade facts stay undecided instead of entity-excluded."""
 
     for modelo, _payer_fact_update in _FACT_GATED_MODELO_CASES:
-        result = derive_modelo_applicability(_attribution_entity_profile(), modelo, reference_date=_REFERENCE_DATE)
+        with bundled_indexed_authority().operation() as operation:
+            result = derive_modelo_applicability(
+                _attribution_entity_profile(), modelo, reference_date=_REFERENCE_DATE, operation=operation
+            )
 
         assert result.verdict is ApplicabilityVerdict.INCOMPLETE, modelo
         assert result.applicable is False, modelo
@@ -392,7 +417,10 @@ def test_actividad_economica_without_declared_regime_leaves_the_pago_fraccionado
         art109_activity_income_withholding_ge_70pct=False,
     )
     assert autonomo_no_regime.irpf_estimation_regime is None
-    applicability = derive_modelo_applicability(autonomo_no_regime, modelo, reference_date=date(filing_year, 12, 31))
+    with bundled_indexed_authority().operation() as operation:
+        applicability = derive_modelo_applicability(
+            autonomo_no_regime, modelo, reference_date=date(filing_year, 12, 31), operation=operation
+        )
     assert applicability.verdict is ApplicabilityVerdict.INCOMPLETE
     assert estimation_regime_incomplete_label() in applicability.reason
 
@@ -417,14 +445,20 @@ def test_a_declared_regime_still_splits_130_from_131_in_every_supported_year(fil
             fiscal_residency=_RESIDENT_IRPF,
             art109_activity_income_withholding_ge_70pct=False,
         )
-        assert (
-            derive_modelo_applicability(profile, applicable, reference_date=reference_date).verdict
-            is ApplicabilityVerdict.APPLICABLE
-        ), regime
-        assert (
-            derive_modelo_applicability(profile, excluded, reference_date=reference_date).verdict
-            is ApplicabilityVerdict.NOT_APPLICABLE
-        ), regime
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                derive_modelo_applicability(
+                    profile, applicable, reference_date=reference_date, operation=operation
+                ).verdict
+                is ApplicabilityVerdict.APPLICABLE
+            ), regime
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                derive_modelo_applicability(
+                    profile, excluded, reference_date=reference_date, operation=operation
+                ).verdict
+                is ApplicabilityVerdict.NOT_APPLICABLE
+            ), regime
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -441,7 +475,10 @@ def test_non_resident_irnr_natural_person_does_not_owe_modelo_130() -> None:
         country_of_fiscal_residence="FR",
     )
 
-    result = derive_modelo_applicability(non_resident_autonomo, "130", reference_date=_REFERENCE_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            non_resident_autonomo, "130", reference_date=_REFERENCE_DATE, operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.applicable is False
@@ -463,7 +500,10 @@ def test_non_resident_irnr_natural_person_does_not_owe_modelo_100() -> None:
         country_of_fiscal_residence="FR",
     )
 
-    result = derive_modelo_applicability(non_resident_autonomo, "100", reference_date=_REFERENCE_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            non_resident_autonomo, "100", reference_date=_REFERENCE_DATE, operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.applicable is False
@@ -494,12 +534,18 @@ def test_non_resident_irnr_legal_entity_without_pe_does_not_owe_modelo_200() -> 
         country_of_fiscal_residence="DE",
     )
 
-    assert (
-        derive_modelo_applicability(resident_company, "200", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                resident_company, "200", reference_date=_REFERENCE_DATE, operation=operation
+            ).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
 
-    result = derive_modelo_applicability(non_resident_company, "200", reference_date=_REFERENCE_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            non_resident_company, "200", reference_date=_REFERENCE_DATE, operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.applicable is False
@@ -525,14 +571,20 @@ def test_objective_estimation_regime_routes_to_m131() -> None:
         fiscal_residency=_RESIDENT_IRPF,
     )
     assert autonomo_modulos.irpf_estimation_regime == _OBJETIVA
-    assert (
-        derive_modelo_applicability(autonomo_modulos, "131", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
-    assert (
-        derive_modelo_applicability(autonomo_modulos, "130", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.NOT_APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                autonomo_modulos, "131", reference_date=_REFERENCE_DATE, operation=operation
+            ).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                autonomo_modulos, "130", reference_date=_REFERENCE_DATE, operation=operation
+            ).verdict
+            is ApplicabilityVerdict.NOT_APPLICABLE
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -556,14 +608,16 @@ def test_pure_landlord_without_actividad_economica_owes_no_m130() -> None:
         iva_regime=_IVA_GENERAL,
         fiscal_residency=_RESIDENT_IRPF,
     )
-    assert (
-        derive_modelo_applicability(landlord, "130", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.NOT_APPLICABLE
-    )
-    assert (
-        derive_modelo_applicability(landlord, "131", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.NOT_APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(landlord, "130", reference_date=_REFERENCE_DATE, operation=operation).verdict
+            is ApplicabilityVerdict.NOT_APPLICABLE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(landlord, "131", reference_date=_REFERENCE_DATE, operation=operation).verdict
+            is ApplicabilityVerdict.NOT_APPLICABLE
+        )
 
 
 def _beckham_profile(
@@ -604,7 +658,8 @@ def test_impatriado_art93_exempts_modelo_720_even_with_bienes_declared() -> None
 
     beckham_profile = _beckham_profile(bienes_extranjero_above_threshold=True)
     # Pass today within the 6-year window so the exemption fires.
-    result = derive_modelo_applicability(beckham_profile, "720", reference_date=_REGIME_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(beckham_profile, "720", reference_date=_REGIME_TODAY, operation=operation)
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     # Reason must cite the Art. 93 special regime
     assert "Art. 93" in result.reason or "impatriado" in result.reason.lower()
@@ -628,7 +683,10 @@ def test_general_regime_profile_with_bienes_declared_modelo_720_applicable() -> 
         irpf_special_regime=None,
         bienes_extranjero_above_threshold=True,
     )
-    result = derive_modelo_applicability(general_profile, "720", reference_date=_REFERENCE_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            general_profile, "720", reference_date=_REFERENCE_DATE, operation=operation
+        )
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
 
 
@@ -648,11 +706,15 @@ def test_modelo_721_uses_crypto_abroad_threshold_not_modelo_720_bienes_fact() ->
         iva_regime=_IVA_GENERAL,
     )
 
-    assert (
-        derive_modelo_applicability(base_profile, "720", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.INCOMPLETE
-    )
-    base_721 = derive_modelo_applicability(base_profile, "721", reference_date=_REFERENCE_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                base_profile, "720", reference_date=_REFERENCE_DATE, operation=operation
+            ).verdict
+            is ApplicabilityVerdict.INCOMPLETE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        base_721 = derive_modelo_applicability(base_profile, "721", reference_date=_REFERENCE_DATE, operation=operation)
     assert base_721.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "monedas virtuales" in base_721.reason
     assert "alquileres sujetos a retención" not in base_721.reason
@@ -661,14 +723,20 @@ def test_modelo_721_uses_crypto_abroad_threshold_not_modelo_720_bienes_fact() ->
 
     crypto_profile = base_profile.model_copy(update={"monedas_virtuales_extranjero_above_threshold": True})
 
-    assert (
-        derive_modelo_applicability(crypto_profile, "720", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.INCOMPLETE
-    )
-    assert (
-        derive_modelo_applicability(crypto_profile, "721", reference_date=_REFERENCE_DATE).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                crypto_profile, "720", reference_date=_REFERENCE_DATE, operation=operation
+            ).verdict
+            is ApplicabilityVerdict.INCOMPLETE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(
+                crypto_profile, "721", reference_date=_REFERENCE_DATE, operation=operation
+            ).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -677,8 +745,10 @@ def test_impatriado_in_window_routes_annual_irpf_to_modelo_151() -> None:
 
     beckham_profile = _beckham_profile()
 
-    m100 = derive_modelo_applicability(beckham_profile, "100", reference_date=_REGIME_TODAY)
-    m151 = derive_modelo_applicability(beckham_profile, "151", reference_date=_REGIME_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        m100 = derive_modelo_applicability(beckham_profile, "100", reference_date=_REGIME_TODAY, operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        m151 = derive_modelo_applicability(beckham_profile, "151", reference_date=_REGIME_TODAY, operation=operation)
 
     assert m100.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert m100.applicable is False
@@ -704,18 +774,21 @@ def test_impatriado_year_seven_restores_m100_m720_and_suppresses_m151() -> None:
     expired_profile = _beckham_profile(bienes_extranjero_above_threshold=True)
     year_seven = date(_REGIME_START.year + 6, 1, 1)
 
-    assert (
-        derive_modelo_applicability(expired_profile, "100", reference_date=year_seven).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
-    assert (
-        derive_modelo_applicability(expired_profile, "151", reference_date=year_seven).verdict
-        is ApplicabilityVerdict.NOT_APPLICABLE
-    )
-    assert (
-        derive_modelo_applicability(expired_profile, "720", reference_date=year_seven).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(expired_profile, "100", reference_date=year_seven, operation=operation).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(expired_profile, "151", reference_date=year_seven, operation=operation).verdict
+            is ApplicabilityVerdict.NOT_APPLICABLE
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(expired_profile, "720", reference_date=year_seven, operation=operation).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -731,7 +804,10 @@ def test_non_impatriado_profile_does_not_route_to_modelo_151() -> None:
             irpf_special_regime=special_regime,
         )
 
-        result = derive_modelo_applicability(general_profile, "151", reference_date=_REGIME_TODAY)
+        with bundled_indexed_authority().operation() as operation:
+            result = derive_modelo_applicability(
+                general_profile, "151", reference_date=_REGIME_TODAY, operation=operation
+            )
 
         assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE, special_regime
         assert result.applicable is False, special_regime

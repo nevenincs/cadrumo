@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..errors import DeclaracionParseError
@@ -26,12 +27,9 @@ def test_parser_requires_a_known_registry_model_after_template_resolution(tmp_pa
     exercise = filing_year_envelope().horizon
     write_declaration_pdf(pdf_path, modelo="999", ejercicio=str(exercise), values={"01": Decimal("1.00")})
 
-    with pytest.raises(DeclaracionParseError) as excinfo:
+    with pytest.raises(DeclaracionParseError) as excinfo, bundled_indexed_authority().operation() as operation:
         parse_declaracion(
-            pdf_path,
-            modelo_override="999",
-            año_override=exercise,
-            period_override="1T",
+            pdf_path, modelo_override="999", año_override=exercise, period_override="1T", operation=operation
         )
     assert excinfo.value.translated_message == "adapters.inbound.declaracion.errors.registry_snapshot_required"
     assert excinfo.value.context is not None
@@ -45,13 +43,14 @@ def test_parser_contains_an_invalid_period_override_as_a_parse_failure() -> None
     """A malformed caller override must not leak the core period family."""
     pdf_path = MODELO_130_SYNTHETIC_FIXTURE
 
-    with pytest.raises(DeclaracionParseError) as excinfo:
+    with pytest.raises(DeclaracionParseError) as excinfo, bundled_indexed_authority().operation() as operation:
         parse_declaracion(
             pdf_path,
             modelo_override="130",
             año_override=specimen_period(MODELO_130_SYNTHETIC_FIXTURE).filing_year,
             period_override="NOT-A-PERIOD",
             registry_snapshot=modelo_130_snapshot(),
+            operation=operation,
         )
 
     assert excinfo.value.translated_message == "adapters.inbound.declaracion.errors.period_unresolved"
@@ -86,8 +85,10 @@ def test_an_extraction_below_coverage_names_each_unread_box_by_its_printed_numbe
         ),
     )
 
-    with pytest.raises(DeclaracionParseError) as excinfo:
-        parse_declaracion_bytes(pdf, modelo_override="303", año_override=exercise, period_override="1T")
+    with pytest.raises(DeclaracionParseError) as excinfo, bundled_indexed_authority().operation() as operation:
+        parse_declaracion_bytes(
+            pdf, modelo_override="303", año_override=exercise, period_override="1T", operation=operation
+        )
 
     assert excinfo.value.translated_message == "adapters.inbound.declaracion.errors.extraction_failed"
     assert excinfo.value.context is not None

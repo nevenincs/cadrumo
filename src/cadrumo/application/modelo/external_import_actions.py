@@ -398,7 +398,7 @@ def stage_external_filing_work_unit(
 
 
 def external_filing_source_casillas(
-    source: ExternalFilingBaselineSource,
+    source: ExternalFilingBaselineSource, *, operation: PinnedAuthorityOperation
 ) -> tuple[dict[CasillaId, str], dict[CasillaId, Decimal]]:
     """Return a source's printed lexicals and their parsed values, once proven complete.
 
@@ -416,6 +416,7 @@ def external_filing_source_casillas(
         filing_year=source.filing_year,
         period=source.period,
         casilla_values=decimal_values,
+        operation=operation,
     )
     _validate_external_source_registry_values(
         snapshot=snapshot,
@@ -629,10 +630,12 @@ def build_external_filing_observation_payload(
     expected_tax_id: str | None,
     filing_record_id: str,
     source_headers: tuple[ObservedHeaderFact, ...],
+    operation: PinnedAuthorityOperation,
 ) -> ObservationEnvelopePayload | None:
     """Build the CSV observation envelope when that evidence channel applies.
 
     Args:
+        operation: Generation-pinned authority operation.
         evidence_kind: The import's evidence channel; only an AEAT register CSV
             carries an observation envelope.
         observation_repository: The store that prepares the envelope.
@@ -669,6 +672,7 @@ def build_external_filing_observation_payload(
             "external_evidence_reference_id": cleaned_reference,
             "filing_record_id": filing_record_id,
         },
+        operation=operation,
     )
 
 

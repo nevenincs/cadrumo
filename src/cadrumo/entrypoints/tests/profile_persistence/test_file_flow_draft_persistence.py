@@ -167,12 +167,13 @@ def test_a_freshly_approved_draft_is_not_immediately_stale(repos: Repos) -> None
         # Asserted through the refresh rather than through drafts_pending, whose
         # empty result is the CORRECT answer for a healthy approved draft and so
         # cannot distinguish a working invariant from a queue that saw nothing.
-        refreshed, reasons = reviewed_against_current_state(
-            stored[0],
-            bucket_id=work_unit.bucket_id,
-            ports=build_draft_review_ports(bucket_id=work_unit.bucket_id),
-            operation=_authority_operation_for_test,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            refreshed, reasons = reviewed_against_current_state(
+                stored[0],
+                bucket_id=work_unit.bucket_id,
+                ports=build_draft_review_ports(bucket_id=work_unit.bucket_id, operation=operation),
+                operation=_authority_operation_for_test,
+            )
         assert reasons == ()
         assert refreshed.status is ModeloDraftStatus.APROBADO
 

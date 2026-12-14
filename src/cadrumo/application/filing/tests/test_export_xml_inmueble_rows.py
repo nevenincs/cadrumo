@@ -158,6 +158,7 @@ def _resolution(
             revision=provider.get_snapshot("100").revision,
             profile=profile,
             caller_row_attestations=statements,
+            operation=operation,
         )
     )
 

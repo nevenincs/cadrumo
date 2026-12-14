@@ -119,6 +119,7 @@ def test_live_justificante_capture_persists_and_is_retrievable() -> None:
                     ),
                     registration_ports=build_justificante_registration_ports(operation),
                     verifier=build_justificante_authenticity_verifier(),
+                    authority_operation=operation,
                 ),
             )
         except LiveApplicationInputError as exc:
@@ -137,14 +138,15 @@ def test_live_justificante_capture_persists_and_is_retrievable() -> None:
 
     # The persisted snapshot is retrievable as the ACTIVE capture for the period.
     service = build_justificante_capture_service(bucket_id)
-    latest = max(
-        (
-            snapshot
-            for snapshot in service.list_snapshots(filing_year=year)
-            if snapshot.modelo == _LIVE_MODELO and snapshot.period == period
-        ),
-        key=lambda snapshot: snapshot.captured_at,
-        default=None,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        latest = max(
+            (
+                snapshot
+                for snapshot in service.list_snapshots(filing_year=year, operation=operation)
+                if snapshot.modelo == _LIVE_MODELO and snapshot.period == period
+            ),
+            key=lambda snapshot: snapshot.captured_at,
+            default=None,
+        )
     assert latest is not None
     assert latest.snapshot_id == persisted.snapshot_id

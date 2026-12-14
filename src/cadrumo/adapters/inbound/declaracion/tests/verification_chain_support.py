@@ -10,6 +10,7 @@ import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.period import Period
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.bindings import CasillaObservation as CasillaObservation
 from .....domain.calculations.registry.bindings import RegistryModeloObservation as RegistryModeloObservation
 from .....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
@@ -68,13 +69,15 @@ def parse_extracted_declaracion_values(
     pdf_path = FIXTURES_DIR / "justificantes" / modelo / f"{fixture_stem}.pdf"
 
     try:
-        filing = parse_declaracion(
-            pdf_path,
-            modelo_override=modelo,
-            año_override=year,
-            period_override=period,
-            template_revision_override=template_revision,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            filing = parse_declaracion(
+                pdf_path,
+                modelo_override=modelo,
+                año_override=year,
+                period_override=period,
+                template_revision_override=template_revision,
+                operation=operation,
+            )
     except DeclaracionParseError as exc:
         detail = exc.translated_message or str(exc) or type(exc).__name__
         context = f" (context={exc.context})" if (exc.context is not None and exc.context) else ""

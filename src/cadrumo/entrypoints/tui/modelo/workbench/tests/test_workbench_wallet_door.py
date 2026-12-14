@@ -89,7 +89,11 @@ def _not_seeded() -> ServedRefusalV1:
     """The refusal of a Modelo 303 carry no wallet authority backs, as the wallet gate raises and serves it."""
     year = _supported_year()
     period = Period.from_year_and_code(year, "2T")
-    with bundled_indexed_authority().operation(), pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with (
+        bundled_indexed_authority().operation(),
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             form_for_role("iva.periodic"),
             year,
@@ -102,6 +106,7 @@ def _not_seeded() -> ServedRefusalV1:
             caller_binding_values={},
             backend_binding_values={},
             decision=None,
+            operation=operation,
         )
     return _detail_refusal(raised.value)
 

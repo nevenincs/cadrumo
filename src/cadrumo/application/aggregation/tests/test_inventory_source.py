@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from cadrumo.application.aggregation.tests.withholding_filer_profile_support import (
     published_work_profile_declaring_activities,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.irpf_regimes import (
     irpf_estimation_regime_directa_normal_token,
     irpf_estimation_regime_directa_simplificada_token,
@@ -267,14 +268,16 @@ def _context(
     The year is the newest authored Modelo 100 edition unless one is given, the year the books are kept for.
     """
     year = newest_authored_edition("100") if year is None else year
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo="100",
-        filing_year=year,
-        period=Period.from_year_and_code(year, "0A"),
-        revision=revision,
-        profile=published_work_profile_declaring_activities(activities, facts=facts),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo="100",
+            filing_year=year,
+            period=Period.from_year_and_code(year, "0A"),
+            revision=revision,
+            profile=published_work_profile_declaring_activities(activities, facts=facts),
+            operation=operation,
+        )
 
 
 def test_inventory_operation_adapter_tracks_the_canonical_row_field_vocabulary() -> None:

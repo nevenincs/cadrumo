@@ -66,15 +66,17 @@ def m349_resolution(reader: InvoiceSourceCatalogueReader):
     """Resolve the committed Modelo 349 revision for 2026 1T against a catalogue reader."""
     modelos, _catalogues = bundled_registry_tree()
     modelo_349 = next(candidate for candidate in modelos if candidate.id == "349")
-    return source_resolver(reader).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="349",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=select_revision(modelo_349, filing_year=2026, period="1T"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return source_resolver(reader).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="349",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=select_revision(modelo_349, filing_year=2026, period="1T"),
+                operation=operation,
+            ),
+        )
 
 
 class InMemoryFilingNames:
@@ -115,16 +117,18 @@ def public_resolution(
 
 def public_m349_claves(invoices: Sequence[Invoice]) -> tuple[str, ...]:
     """Return M349 claves emitted by the resolver's public detail-row seam."""
-    resolution = public_resolution(
-        invoices,
-        context=CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="349",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=modelo_revision("349", "2020-y-siguientes"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = public_resolution(
+            invoices,
+            context=CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="349",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=modelo_revision("349", "2020-y-siguientes"),
+                operation=operation,
+            ),
+        )
     return tuple(row.clave_operacion for row in resolution.detail_rows if isinstance(row, Modelo349OperadorRow))
 
 
@@ -319,10 +323,12 @@ def unsettled_reading_refs(resolution) -> list[str | None]:
 
 
 def m347_2026_context(bucket_id: str) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id=bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )

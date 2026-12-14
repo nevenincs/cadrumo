@@ -62,15 +62,14 @@ def test_parser_extracts_modelo_100_profile_targets_from_corpus(
         # An ejercicio outside the registry's support envelope has no design to
         # read it against, so the parser refuses rather than guessing one.
         with pytest.raises(DeclaracionParseError) as refusal:
-            parse_declaracion(pdf_path, modelo_override="100", año_override=year, period_override="0A")
+            parse_declaracion(
+                pdf_path, modelo_override="100", año_override=year, period_override="0A", operation=operation
+            )
         assert refusal.value.translated_message == "adapters.inbound.declaracion.errors.registry_snapshot_required"
         return
 
     filing = parse_declaracion(
-        pdf_path,
-        modelo_override="100",
-        año_override=year,
-        period_override="0A",
+        pdf_path, modelo_override="100", año_override=year, period_override="0A", operation=operation
     )
 
     assert filing.modelo == "100"

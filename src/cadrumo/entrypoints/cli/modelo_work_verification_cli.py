@@ -67,6 +67,7 @@ from .operation_modelo_verification import (
     run_modelo_work_verification,
     select_modelo_work_revision_for_cli,
 )
+from .state_projection_support import authority_operation
 
 
 def _dependency_inventory_item_payload(
@@ -254,15 +255,19 @@ def work_verify(
         raise RefusalError(RefusalCode.INVALID_FRAME)
     verification = projection.verification.to_verification()
     report = verification.report
-    report_payload = verification_report_payload(report, finding_preconditions=verification.finding_preconditions)
+    report_payload = verification_report_payload(
+        report, finding_preconditions=verification.finding_preconditions, operation=authority_operation(ctx)
+    )
     result = WorkVerifyResult.model_validate(report_payload.model_dump(mode="python"))
     lines = [
         "operation\tmodelo.work.verify",
         *verification_report_lines(
-            report, finding_actions=tuple(finding.action for finding in report_payload.findings)
+            report,
+            finding_actions=tuple(finding.action for finding in report_payload.findings),
+            operation=authority_operation(ctx),
         ),
     ]
-    notices = verification_report_notices(report)
+    notices = verification_report_notices(report, operation=authority_operation(ctx))
     if projection.advisories.m210_plazo is not None:
         notices.append(m210_plazo_notice(projection.advisories.m210_plazo.to_resolution()))
     if not verification.published:
@@ -301,7 +306,11 @@ def work_dependencies(
     activate_subcommand_output_language(ctx, output_language)
     if period is not None and modelo is None:
         raise typer.BadParameter(tr("cli.app.modelo.work.dependencies_period_requires_modelo"))
-    typed_period = resolve_optional_cli_period(year=year, period=period, modelo=modelo)
+    typed_period = (
+        None
+        if period is None
+        else resolve_optional_cli_period(year=year, period=period, modelo=modelo, operation=authority_operation(ctx))
+    )
     completed = read_modelo_dependencies(ctx, filing_year=year, modelo=modelo, period=typed_period)
     snapshot = completed.snapshot
     try:

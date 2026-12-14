@@ -957,7 +957,7 @@ class CalculationRevisionCatalogueRepository:
     def load_revisioned(
         self,
         *,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[CalculationRevisionCatalogue, str]:
         """Return the catalogue and the revision id it was read at.
 
@@ -973,9 +973,6 @@ class CalculationRevisionCatalogueRepository:
                 payload fails the catalogue contract, exactly as :meth:`load`
                 refuses it, so no raw validation detail reaches the caller.
         """
-        if operation is None:
-            with bundled_indexed_authority().operation() as indexed_operation:
-                return self.load_revisioned(operation=indexed_operation)
         _catalogue_phase("revisioned_begin")
         loaded = self._load_revisioned(operation=operation)
         _catalogue_phase("revisioned_end")

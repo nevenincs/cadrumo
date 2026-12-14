@@ -75,21 +75,13 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
 
     @override
     def parse_declaracion(
-        self,
-        source: Path,
-        *,
-        modelo: str,
-        filing_year: int,
-        period: str,
+        self, source: Path, *, modelo: str, filing_year: int, period: str, operation: PinnedAuthorityOperation
     ) -> ReconciliationDeclaracionObservation:
         from .declaracion.parser import parse_declaracion
 
         try:
             return parse_declaracion(
-                source,
-                modelo_override=modelo,
-                año_override=filing_year,
-                period_override=period,
+                source, modelo_override=modelo, año_override=filing_year, period_override=period, operation=operation
             )
         except DeclaracionParseError as error:
             raise ReconciliationDeclaracionParseError(
@@ -106,6 +98,7 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
         filing_year: int,
         period: str,
         registry_snapshot: RegistrySnapshot | None,
+        operation: PinnedAuthorityOperation,
     ) -> ReconciliationDeclaracionObservation:
         from .declaracion.parser import parse_declaracion_bytes
 
@@ -117,6 +110,7 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
                 año_override=filing_year,
                 period_override=period,
                 registry_snapshot=registry_snapshot,
+                operation=operation,
             )
         except DeclaracionParseError as error:
             raise ReconciliationDeclaracionParseError(

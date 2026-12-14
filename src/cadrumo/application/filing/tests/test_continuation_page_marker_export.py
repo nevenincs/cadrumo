@@ -34,6 +34,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.casilla_id import validated_casilla_id
@@ -166,14 +167,16 @@ def test_a_modelo_131_complementaria_export_marks_only_its_second_dpa_page(tmp_p
     )
     output_path = tmp_path / "modelo-131.txt"
 
-    export_draft(
-        _approved_131_draft(("722", "845")),
-        output_path=output_path,
-        producer_snapshot=snapshot,
-        product_software_identity=development_mock_software_identity(),
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        schema_provider=export_schema_provider(filing_year=2026, period="1T", modelos=("131",)),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            _approved_131_draft(("722", "845")),
+            output_path=output_path,
+            producer_snapshot=snapshot,
+            product_software_identity=development_mock_software_identity(),
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            schema_provider=export_schema_provider(filing_year=2026, period="1T", modelos=("131",)),
+            operation=operation,
+        )
 
     payload = output_path.read_bytes()
     starts = [index for index in range(len(payload)) if payload.startswith(_DPA_OPEN, index)]

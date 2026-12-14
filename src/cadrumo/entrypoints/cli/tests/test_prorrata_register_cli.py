@@ -27,7 +27,7 @@ from cadrumo.core.prorrata_register import (
     SectorDiferenciadoLetra,
 )
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.calculations.registry.tests.registry_observations import registry_grounded_modelo_observation
@@ -163,15 +163,17 @@ def _store_prior_settlement_observation() -> None:
         period=_SETTLEMENT_PERIOD,
         casilla_values=casilla_values,
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=_SOURCE_KIND,
-            captured_at=_CAPTURED_AT,
-            source_headers=source_headers,
-            stamped_revision_id=_law_determined_prior_revision_id(),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=_SOURCE_KIND,
+                captured_at=_CAPTURED_AT,
+                source_headers=source_headers,
+                stamped_revision_id=_law_determined_prior_revision_id(),
+                operation=operation,
+            )
         )
-    )
 
 
 _GROSS_YEAR = 2026

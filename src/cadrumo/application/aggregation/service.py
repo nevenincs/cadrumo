@@ -454,8 +454,8 @@ def _aggregate_counterpart(
         period=period.registry_token,
     )
     if any(binding.source is BindingSourceKind.M347_THIRD_PARTY_OPERATION for binding in revision.bindings):
-        return aggregate_counterpart_347(observations, period=period)
-    return aggregate_counterpart_349(observations, period=period)
+        return aggregate_counterpart_347(observations, period=period, operation=operation)
+    return aggregate_counterpart_349(observations, period=period, operation=operation)
 
 
 def _source_kinds_for_payload(payload: PerModeloAggregationPayload) -> tuple[BindingSourceKind, ...]:

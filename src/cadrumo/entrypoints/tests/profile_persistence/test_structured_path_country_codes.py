@@ -153,7 +153,9 @@ def _draft(evidence_id: str, settings: Settings, *, operation: PinnedAuthorityOp
         bucket_id=BUCKET_ID,
         evidence_id=evidence_id,
         settings=settings,
-        ports=invoice_draft_extraction_ports(evidence_ports=build_ledger_evidence_ports(bucket_id=BUCKET_ID)),
+        ports=invoice_draft_extraction_ports(
+            evidence_ports=build_ledger_evidence_ports(bucket_id=BUCKET_ID), operation=operation
+        ),
         operation=operation,
         legends=_registry_legends(operation),
     )

@@ -117,7 +117,7 @@ from cadrumo.core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDe
 from cadrumo.core.period import Period
 from cadrumo.core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
 from cadrumo.domain.bienes_inversion.register import BienesInversionIvaRegister
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import (
     RegistryModeloObservation,
     resolve_available_bound_inputs_by_casilla_id,
@@ -237,19 +237,21 @@ def _seed_115_observations(obs_repo: CalculationObservationRepository) -> dict[C
             binding_values={},
             date_context={"filing_period": date(_YEAR, 12, 31)},
         )
-        obs_repo.save(
-            obs_repo.prepare_observation_envelope(
-                RegistryModeloObservation(
-                    modelo="115",
-                    filing_year=_YEAR,
-                    period=period,
-                    observations=result.observations,
-                ),
-                source_kind="app_filing",
-                stamped_revision_id=snap.revision.id,
-                captured_at=_T0,
+        with bundled_indexed_authority().operation() as operation:
+            obs_repo.save(
+                obs_repo.prepare_observation_envelope(
+                    RegistryModeloObservation(
+                        modelo="115",
+                        filing_year=_YEAR,
+                        period=period,
+                        observations=result.observations,
+                    ),
+                    source_kind="app_filing",
+                    stamped_revision_id=snap.revision.id,
+                    captured_at=_T0,
+                    operation=operation,
+                )
             )
-        )
         for output_cid in totals:
             totals[output_cid] += result.values[output_cid]
     return totals
@@ -506,6 +508,7 @@ def test_pull_path_and_calculate_path_share_resolver_and_produce_equal_casilla_v
         period=Period.from_year_and_code(_YEAR, "0A"),
         revision=snap_180.revision,
         calculated_at=_T1,
+        operation=operation,
     )
     relay_resolution = RelationPrefillSourceResolver(
         repository=obs_repo,
@@ -592,7 +595,7 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
 
     wallet_decision = _m303_wallet_decision()
-    IvaWalletDecisionRepository(objects=secure_objects).save_decision(wallet_decision)
+    IvaWalletDecisionRepository(objects=secure_objects, operation=operation).save_decision(wallet_decision)
     sale = _m303_iva_transaction(
         "prorrata-sale",
         direction=TransactionDirection.INCOMING,
@@ -657,6 +660,7 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
         period=_PRORRATA_PERIOD,
         revision=snapshot.revision,
         calculated_at=_PRORRATA_T1,
+        operation=operation,
     )
     pull_resolution = LedgerIvaAggregationSourceResolver(
         transaction_repository=transaction_repository,

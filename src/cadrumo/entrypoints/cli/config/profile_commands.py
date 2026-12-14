@@ -88,8 +88,8 @@ def profile_wizard_behavior(mode: WizardPersistMode) -> Callable[..., None]:
     from ....application.wizard.catalogue import build_setup_flow
     from ....application.wizard.commands import build_wizard_command
     from ....core.json_contract import Notice
-    from ....domain.calculations.registry.authority import bundled_indexed_authority
     from ...payer_fact_migration_notices import drain_payer_fact_migration_notices
+    from ..state_projection_support import authority_operation
 
     def _drain_invocation_notices() -> tuple[Notice, ...]:
         from ..common import resolve_notice_actions
@@ -97,36 +97,36 @@ def profile_wizard_behavior(mode: WizardPersistMode) -> Callable[..., None]:
         return resolve_notice_actions((*drain_profile_authentication_notices(), *drain_payer_fact_migration_notices()))
 
     def _run(*args: object, **kwargs: object) -> None:
-        # Keep the flow, command, and every profile context-dependent action
-        # inside one operation lease.  A descriptor projected from a pinned
-        # generation must not escape the lease that made its choices valid.
-        with bundled_indexed_authority().operation() as operation:
-            flow = build_setup_flow(operation)
-            patch_persister = None
-            if mode == "edit":
-                from .operation_profile_patch import profile_patch_persister
+        # The flow, the command and every profile context-dependent action share the
+        # root command's operation, so no descriptor outlives the generation that made it.
+        context = kwargs.get("ctx")
+        if not isinstance(context, _TyperClickContext):
+            raise TypeError("profile wizard requires a parsed CLI context")
+        ctx = cast(typer.Context, context)
+        operation = authority_operation(ctx)
+        flow = build_setup_flow(operation)
+        patch_persister = None
+        if mode == "edit":
+            from .operation_profile_patch import profile_patch_persister
 
-                context = kwargs.get("ctx")
-                if not isinstance(context, _TyperClickContext):
-                    raise TypeError("profile patch requires a parsed CLI context")
-                patch_persister = profile_patch_persister(cast(typer.Context, context), flow=flow, operation=operation)
-            # The wizard emits its own envelope, below this package's funnel,
-            # so it is handed the drain for the notices root authentication
-            # staged for this invocation.
-            wizard_command = build_wizard_command(
-                flow,
-                mode=mode,
-                operation=operation,
-                invocation_notices=_drain_invocation_notices,
-                patch_persister=patch_persister,
-            )
-            projected = with_profile_cli_projection(
-                wizard_command,
-                mode=mode,
-                operation=operation,
-                flow=flow,
-            )
-            return command_error_boundary(projected)(*args, **kwargs)
+            patch_persister = profile_patch_persister(ctx, flow=flow, operation=operation)
+        # The wizard emits its own envelope, below this package's funnel,
+        # so it is handed the drain for the notices root authentication
+        # staged for this invocation.
+        wizard_command = build_wizard_command(
+            flow,
+            mode=mode,
+            operation=operation,
+            invocation_notices=_drain_invocation_notices,
+            patch_persister=patch_persister,
+        )
+        projected = with_profile_cli_projection(
+            wizard_command,
+            mode=mode,
+            operation=operation,
+            flow=flow,
+        )
+        return command_error_boundary(projected)(*args, **kwargs)
 
     return _run
 

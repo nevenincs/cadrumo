@@ -233,9 +233,12 @@ def test_the_ledger_categories_are_the_catalogued_vocabularies() -> None:
 
 
 def test_the_portal_catalogue_lists_filters_and_views() -> None:
-    everything = catalogue.list_portals()
-    filing = catalogue.list_portals(category=PortalCategory.FILING)
-    for_303 = catalogue.list_portals(modelo=Modelo("303"))
+    with bundled_indexed_authority().operation() as operation:
+        everything = catalogue.list_portals(operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        filing = catalogue.list_portals(category=PortalCategory.FILING, operation=operation)
+    with bundled_indexed_authority().operation() as operation:
+        for_303 = catalogue.list_portals(modelo=Modelo("303"), operation=operation)
     one = catalogue.view_portal(everything.rows[0].portal)
 
     assert everything.count == len(everything.rows) == len(PORTAL_REGISTRY)
@@ -246,8 +249,8 @@ def test_the_portal_catalogue_lists_filters_and_views() -> None:
 
 
 def test_portal_filters_exclude_each_other_and_an_unknown_portal_is_refused() -> None:
-    with pytest.raises(catalogue.PortalFilterConflictError):
-        catalogue.list_portals(category=PortalCategory.FILING, modelo=Modelo("303"))
+    with pytest.raises(catalogue.PortalFilterConflictError), bundled_indexed_authority().operation() as operation:
+        catalogue.list_portals(category=PortalCategory.FILING, modelo=Modelo("303"), operation=operation)
     with pytest.raises(PortalRegistryError):
         catalogue.view_portal("NOT_A_PORTAL_ID")
 
@@ -402,7 +405,7 @@ def test_a_pinned_reference_read_reports_the_generation_its_reader_was_given(
         seen.append(pinned)
         return catalogue.read_support_matrix(operation=pinned)
 
-    answer = catalogue.read_pinned_reference(read)
+    answer = catalogue.read_pinned_reference(read, operation=operation)
 
     assert len(seen) == 1
     assert answer.generation == seen[0].generation
@@ -412,9 +415,10 @@ def test_a_pinned_reference_read_reports_the_generation_its_reader_was_given(
 
 
 def test_a_pinned_reference_read_lets_the_readers_refusal_through_unchanged() -> None:
-    with pytest.raises(catalogue.CededAutonomicModeloError):
+    with pytest.raises(catalogue.CededAutonomicModeloError), bundled_indexed_authority().operation() as operation:
         catalogue.read_pinned_reference(
-            lambda pinned: catalogue.describe_modelo(_CEDED[0], year=None, period=None, as_of=None, operation=pinned)
+            lambda pinned: catalogue.describe_modelo(_CEDED[0], year=None, period=None, as_of=None, operation=pinned),
+            operation=operation,
         )
 
 
@@ -454,7 +458,7 @@ def test_a_reference_refusal_is_worded_again_in_the_reader_s_language(
     with pytest.raises(catalogue.DiscoveryScopeIncompleteError) as incomplete:
         catalogue.describe_modelo("130", year=year, period=None, operation=operation)
     with pytest.raises(catalogue.PortalFilterConflictError) as conflicting:
-        catalogue.list_portals(category=PortalCategory.FILING, modelo=Modelo("303"))
+        catalogue.list_portals(category=PortalCategory.FILING, modelo=Modelo("303"), operation=operation)
     with pytest.raises(catalogue.CededAutonomicModeloError) as ceded:
         catalogue.refuse_ceded_autonomic_modelo("650")
 

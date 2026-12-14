@@ -131,7 +131,7 @@ def _fold_participation(
 def rebuild_participation_index(
     *,
     ports: ParticipationIndexRebuildPorts,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ParticipationRebuildStats:
     """Regenerate the participation index from the finalized-revision catalogue.
 

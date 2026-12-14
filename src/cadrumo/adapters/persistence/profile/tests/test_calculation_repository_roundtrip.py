@@ -411,7 +411,7 @@ def test_saved_rendering_snapshot_survives_encrypted_calculation_readback(tmp_pa
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         repo.save(original)
         reader = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
-        loaded = reader.load_revisioned()[0] if revisioned else reader.load()
+        loaded = reader.load_revisioned(operation=operation)[0] if revisioned else reader.load()
 
     assert loaded == original
     (revision,) = loaded.values()
@@ -747,8 +747,11 @@ def test_invalid_catalogue_bytes_have_the_same_redacted_refusal(
             payload=payload,
         )
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        with pytest.raises(CalculationRevisionPersistenceError) as raised:
-            reader.load_revisioned() if revisioned else reader.load()
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(CalculationRevisionPersistenceError) as raised,
+        ):
+            reader.load_revisioned(operation=operation) if revisioned else reader.load()
 
     assert raised.value.context == {"reason": "invalid_payload"}
     assert raised.value.translated_message == "errors.fail.fail_modelo_calculation_revision_persistence"
@@ -838,7 +841,8 @@ def _write_envelope(profile: TestRuntimeProfile, record: SecureObjectRecord, env
 
 def _load_catalogue(*, revisioned: bool) -> None:
     reader = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
-    reader.load_revisioned() if revisioned else reader.load()
+    with bundled_indexed_authority().operation() as operation:
+        reader.load_revisioned(operation=operation) if revisioned else reader.load()
 
 
 def test_calculation_revision_catalogue_dropped_observations_surfaces_at_load(

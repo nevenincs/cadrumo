@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.aggregation.source_mesh import CalculationSourceContext, CalculationSourceResolution
 from .....application.calculations.multi_year import PreviousFilingSourceResolver
 from .....application.calculations.observations_repository import ObservationSourceKind
@@ -92,14 +94,16 @@ def _store_the_returns_130_reads(objects: SecureObjectRepository, *, year: int) 
         ),
     )
     repository = CalculationObservationRepository(objects=objects)
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=ObservationSourceKind.APP_FILING,
-            captured_at=_T0,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=ObservationSourceKind.APP_FILING,
+                captured_at=_T0,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _resolve(
@@ -125,6 +129,7 @@ def _resolve(
             period=Period.from_year_and_code(year, "0A"),
             revision=snapshot.revision,
             caller_binding_values=caller_binding_values or {},
+            operation=operation,
         ),
     )
 

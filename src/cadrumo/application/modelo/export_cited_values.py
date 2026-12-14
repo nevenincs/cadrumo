@@ -81,6 +81,7 @@ def current_export_cited_values_digest(
             work_unit_repository=export_ports.work_unit,
             filing_repository=export_ports.filing,
             justificante_repository=export_ports.justificante,
+            operation=operation,
         )
         prior_domiciliation_election = resolveprior_domiciliation_election(
             election=command.prior_domiciliation_election or PriorDomiciliationElection.KEEP,

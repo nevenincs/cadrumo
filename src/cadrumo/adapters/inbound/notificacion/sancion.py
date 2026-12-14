@@ -57,7 +57,7 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.money.rounding import CENT, round_to_cents
 from ....core.text_fold import fold_diacritics
 from ....core.time.clock import today_madrid
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.notifications.sancion import SancionLiquidacion
@@ -372,7 +372,7 @@ def parse_sancion_document(
     certificado_id: str,
     document_sha256: str,
     effective_date: date | None = None,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: PinnedAuthorityOperation,
 ) -> SancionLiquidacion:
     """Parse the extracted text of one AEAT sanción / liquidación PDF.
 
@@ -386,9 +386,7 @@ def parse_sancion_document(
         effective_date: Filing-period coordinate used to resolve the statutory
             sanction reductions. When the document surface carries no reliable
             legal coordinate, the current date is used by the direct reader.
-        authority: Existing generation-pinned facts operation. Omitted callers
-            open one indexed operation at this top-level boundary and still
-            fail closed when the reduction fact is absent or malformed.
+        authority: Existing generation-pinned facts operation.
 
     Returns:
         The complete :class:`SancionLiquidacion`.
@@ -400,15 +398,6 @@ def parse_sancion_document(
         SancionArithmeticError: When the printed lines do not reconcile with
             each other, which means a label was bound to the wrong number.
     """
-    if authority is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return parse_sancion_document(
-                text,
-                certificado_id=certificado_id,
-                document_sha256=document_sha256,
-                effective_date=effective_date,
-                authority=indexed_operation,
-            )
     lines = text.splitlines()
     missing: list[str] = []
     malformed: list[str] = []

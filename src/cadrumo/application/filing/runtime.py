@@ -50,7 +50,6 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
     ValidatedRegistryAuthority,
-    bundled_indexed_authority,
 )
 from ...domain.calculations.registry.authority_artifact import AuthorityEvidenceProjection
 from ...domain.calculations.registry.casilla_membership import (
@@ -429,7 +428,7 @@ def build_runtime_schema_provider(
     filing_year: int,
     period: object,
     modelos: Sequence[str] | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> RegistrySchemaAccessor:
     """Build a :class:`RegistrySchemaAccessor` from validated snapshots.
 
@@ -443,9 +442,7 @@ def build_runtime_schema_provider(
         filing_year: Filing year of the draft or request.
         period: Typed :class:`~core.period.Period` matching ``filing_year``.
         modelos: Optional modelo id selection. Blank ids are rejected.
-        operation: Optional generation-pinned indexed authority operation. When
-            supplied, ``modelos`` must name the requested models explicitly and
-            snapshots are loaded through point revision/directory access.
+        operation: Generation-pinned authority operation.
 
     Returns:
         A :class:`RegistrySchemaAccessor` implementing the filing
@@ -458,20 +455,12 @@ def build_runtime_schema_provider(
     """
     validated_period = _validate_period_arguments(filing_year=filing_year, period=period)
     selected_tuple = _selected_modelo_tuple(modelos)
-    if operation is not None:
-        return _schema_provider_for_operation(
-            operation,
-            filing_year=filing_year,
-            period=validated_period,
-            selected_tuple=selected_tuple,
-        )
-    with bundled_indexed_authority().operation() as indexed_operation:
-        return _schema_provider_for_operation(
-            indexed_operation,
-            filing_year=filing_year,
-            period=validated_period,
-            selected_tuple=selected_tuple,
-        )
+    return _schema_provider_for_operation(
+        operation,
+        filing_year=filing_year,
+        period=validated_period,
+        selected_tuple=selected_tuple,
+    )
 
 
 def schema_provider_from_authority(

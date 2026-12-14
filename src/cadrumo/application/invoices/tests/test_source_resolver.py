@@ -14,6 +14,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.aggregation import BindingSourceKind, IntracomOperationType
@@ -164,13 +165,15 @@ def test_source_resolver_translates_reader_failure_to_diagnostic() -> None:
     modelo = next(candidate for candidate in _modelos if candidate.id == "349")
     revision = select_revision(modelo, filing_year=2026, period="1T")
 
-    context = CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="349",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "1T"),
-        revision=revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="349",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "1T"),
+            revision=revision,
+            operation=operation,
+        )
     resolution = resolver.resolve(context)
 
     # One diagnostic per invoice source the selected revision activates.
@@ -189,15 +192,17 @@ def test_source_resolver_projects_an_invoice_through_the_reader_port() -> None:
     modelo = next(candidate for candidate in _modelos if candidate.id == "349")
     revision = select_revision(modelo, filing_year=2026, period="1T")
 
-    resolution = _resolver(build_invoice_catalogue([invoice])).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="349",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = _resolver(build_invoice_catalogue([invoice])).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="349",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("1")
     assert resolution.binding_values["iva-349-declarante-importe-operaciones"] == Decimal("1000.00")
@@ -214,13 +219,15 @@ def _invoice_family_context(source: BindingSourceKind) -> CalculationSourceConte
         )
         for binding in revision.bindings
     )
-    return CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="349",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "1T"),
-        revision=revision.model_copy(update={"bindings": bindings}),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="349",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "1T"),
+            revision=revision.model_copy(update={"bindings": bindings}),
+            operation=operation,
+        )
 
 
 def _two_directional_invoices() -> tuple[Invoice, Invoice]:
@@ -379,13 +386,15 @@ def _domestic_invoice(
 def _m347_context(filing_year: int) -> CalculationSourceContext:
     _modelos, _catalogues = bundled_registry_tree()
     modelo = next(candidate for candidate in _modelos if candidate.id == "347")
-    return CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="347",
-        filing_year=filing_year,
-        period=Period.from_year_and_code(filing_year, "0A"),
-        revision=select_revision(modelo, filing_year=filing_year, period="0A"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="347",
+            filing_year=filing_year,
+            period=Period.from_year_and_code(filing_year, "0A"),
+            revision=select_revision(modelo, filing_year=filing_year, period="0A"),
+            operation=operation,
+        )
 
 
 def test_m347_combined_provenance_preserves_both_invoice_directions() -> None:
@@ -552,15 +561,17 @@ def test_m349_operador_rows_travel_once_as_typed_detail_rows() -> None:
     _modelos, _catalogues = bundled_registry_tree()
     modelo = next(candidate for candidate in _modelos if candidate.id == "349")
 
-    resolution = _resolver(build_invoice_catalogue([invoice])).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="349",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=select_revision(modelo, filing_year=2026, period="1T"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = _resolver(build_invoice_catalogue([invoice])).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="349",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=select_revision(modelo, filing_year=2026, period="1T"),
+                operation=operation,
+            ),
+        )
 
     assert [type(row) for row in resolution.detail_rows] == [Modelo349OperadorRow]
     operador = resolution.detail_rows[0]
@@ -750,13 +761,15 @@ def _m349_first_quarter_context() -> CalculationSourceContext:
     year = envelope.horizon
     modelos, _catalogues = bundled_registry_tree()
     modelo = next(candidate for candidate in modelos if candidate.id == "349")
-    return CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="349",
-        filing_year=year,
-        period=Period.from_year_and_code(year, "1T"),
-        revision=select_revision(modelo, filing_year=year, period="1T"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="349",
+            filing_year=year,
+            period=Period.from_year_and_code(year, "1T"),
+            revision=select_revision(modelo, filing_year=year, period="1T"),
+            operation=operation,
+        )
 
 
 def _zero_iva_eu_invoice(

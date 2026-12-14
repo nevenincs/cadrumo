@@ -109,11 +109,13 @@ def test_reset_clears_the_profile_preference_as_well_as_operational_state(profil
     configure_operator_auth(
         "certificate", operator_scope_ports=build_operator_scope_ports(), operation=profile_operation
     )
-    reset_operator_auth(
-        provider="certificate",
-        certificate_secret_backend_factory=build_certificate_secret_backend,
-        operator_scope_ports=build_operator_scope_ports(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        reset_operator_auth(
+            provider="certificate",
+            certificate_secret_backend_factory=build_certificate_secret_backend,
+            operator_scope_ports=build_operator_scope_ports(),
+            operation=operation,
+        )
     assert "auth.provider" not in record_to_path_values(_record(profile_operation))
     assert workflow_state_repository().load().auth.provider is None
     assert (

@@ -14,6 +14,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.aggregation import IntracomOperationType
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.ledger_iva_bindings import structurally_unroutable_iva_base_categories
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -43,23 +44,25 @@ def test_the_predicate_narrows_to_categories_that_had_a_casilla_to_reach() -> No
     # A record stored before a Modelo 349 clave needed a counterparty in the Union: it is
     # admitted for a German acquirer and then read back as the Swiss one it was stored as,
     # which a hydrating read still accepts so the record can be corrected.
-    admitted = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Muenchen Handel GmbH",
-        counterparty_tax_id="DE123456789",
-        counterparty_country="DE",
-        invoice_number="FAC-PREDICATE-IC",
-        issued_at=date(_YEAR, 2, 14),
-        taxable_base=_BASE,
-        iva_rate=Decimal("0"),
-        currency="EUR",
-        iva_category=IvaCategory("intra_community_supply"),
-        # Clave E: an ordinary entrega intracomunitaria. Stated because the
-        # category alone cannot separate E from the exempt-importation claves.
-        operation_type=IntracomOperationType.E,
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        admitted = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Muenchen Handel GmbH",
+            counterparty_tax_id="DE123456789",
+            counterparty_country="DE",
+            invoice_number="FAC-PREDICATE-IC",
+            issued_at=date(_YEAR, 2, 14),
+            taxable_base=_BASE,
+            iva_rate=Decimal("0"),
+            currency="EUR",
+            iva_category=IvaCategory("intra_community_supply"),
+            # Clave E: an ordinary entrega intracomunitaria. Stated because the
+            # category alone cannot separate E from the exempt-importation claves.
+            operation_type=IntracomOperationType.E,
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     contradicted = Invoice.model_validate(
         admitted.model_dump(exclude={"invoice_id"})
         | {
@@ -69,20 +72,22 @@ def test_the_predicate_narrows_to_categories_that_had_a_casilla_to_reach() -> No
             "counterparty_identification_state": None,
         }
     )
-    domestic = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Clinica Madrid SL",
-        counterparty_tax_id="B00010181",
-        counterparty_country="ES",
-        invoice_number="FAC-PREDICATE-EXEMPT",
-        issued_at=date(_YEAR, 2, 14),
-        taxable_base=_BASE,
-        iva_rate=Decimal("0"),
-        currency="EUR",
-        iva_category=IvaCategory("domestic_exempt"),
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        domestic = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Clinica Madrid SL",
+            counterparty_tax_id="B00010181",
+            counterparty_country="ES",
+            invoice_number="FAC-PREDICATE-EXEMPT",
+            issued_at=date(_YEAR, 2, 14),
+            taxable_base=_BASE,
+            iva_rate=Decimal("0"),
+            currency="EUR",
+            iva_category=IvaCategory("domestic_exempt"),
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
 
     revision = published_snapshot("303", filing_year=_YEAR, period=_PERIOD).revision
     unroutable = frozenset(structurally_unroutable_iva_base_categories(revision))

@@ -56,7 +56,8 @@ def _work_unit(period: Period) -> WorkUnit:
 def _overdue_context() -> tuple[WorkUnit, Period, date, date]:
     """Return (work_unit, period, closes_on, reference_on) for late M130 1T."""
     period = Period.from_year_and_code(_FILING_YEAR, _PERIOD_CODE)
-    resolution = resolve_filing_window(_MODELO, _FILING_YEAR, period)
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolve_filing_window(_MODELO, _FILING_YEAR, period, authority=operation)
     window = None if resolution is None else resolution.dated_window
     assert window is not None, "registry must carry an M130 1T 2026 deadline window"
     closes_on = window.closes_on
@@ -70,7 +71,9 @@ def test_overdue_deadline_posture_exposes_unassessed_rate_preview() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         work_unit, period, closes_on, reference_on = _overdue_context()
 
-        posture = modelo_work_deadline_posture(work_unit, reference_on=reference_on)
+        posture = modelo_work_deadline_posture(
+            work_unit, reference_on=reference_on, operation=_authority_operation_for_test
+        )
 
         assert posture is not None
         assert posture.closes_on == closes_on
@@ -101,8 +104,12 @@ def test_preview_preserves_exact_twelve_month_rate_boundary_without_assessment()
         anniversary = closes_on.replace(year=closes_on.year + 1)
         day_after = anniversary + timedelta(days=1)
 
-        anniversary_posture = modelo_work_deadline_posture(work_unit, reference_on=anniversary)
-        day_after_posture = modelo_work_deadline_posture(work_unit, reference_on=day_after)
+        anniversary_posture = modelo_work_deadline_posture(
+            work_unit, reference_on=anniversary, operation=_authority_operation_for_test
+        )
+        day_after_posture = modelo_work_deadline_posture(
+            work_unit, reference_on=day_after, operation=_authority_operation_for_test
+        )
 
         assert anniversary_posture is not None
         assert day_after_posture is not None
@@ -138,14 +145,16 @@ def test_preview_preserves_exact_twelve_month_rate_boundary_without_assessment()
 def test_in_time_deadline_posture_has_no_conditional_rate_preview() -> None:
     """An open voluntary window has only days remaining, with no rate guidance."""
     period = Period.from_year_and_code(_FILING_YEAR, _PERIOD_CODE)
-    resolution = resolve_filing_window(_MODELO, _FILING_YEAR, period)
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolve_filing_window(_MODELO, _FILING_YEAR, period, authority=operation)
     window = None if resolution is None else resolution.dated_window
     assert window is not None
     closes_on = window.closes_on
     assert closes_on is not None, "the M130 1T 2026 window must carry a close date"
     reference_on = closes_on - timedelta(days=5)
 
-    posture = modelo_work_deadline_posture(_work_unit(period), reference_on=reference_on)
+    with bundled_indexed_authority().operation() as operation:
+        posture = modelo_work_deadline_posture(_work_unit(period), reference_on=reference_on, operation=operation)
 
     assert posture is not None
     assert posture.days_remaining == 5

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_support import MODELO_369_SYNTHETIC_FIXTURE, expected_period, specimen_period
 
@@ -51,12 +52,14 @@ def test_parser_extracts_modelo_369_synthetic_fixture_targets() -> None:
     registry casilla label fields.  A profile pattern that drifts from this
     AEAT-published vocabulary will produce a zero-match parse failure.
     """
-    filing = parse_declaracion(
-        MODELO_369_SYNTHETIC_FIXTURE,
-        modelo_override="369",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_369_SYNTHETIC_FIXTURE,
+            modelo_override="369",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="1T",
+            operation=operation,
+        )
 
     assert filing.modelo == "369"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "1T")

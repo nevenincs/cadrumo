@@ -30,6 +30,7 @@ from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.operator_action_enums import ActionConditionality, ActionEvidenceProvenance, NoRecoveryOutcome
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from cadrumo.domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_AVAILABLE_CASILLA,
@@ -324,7 +325,10 @@ def test_calculation_terminal_preconditions_have_one_canonical_no_action_authori
 def test_m303_disposition_contradiction_has_an_exact_safety_verdict(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path):
         repository = CalculationObservationRepository()
-        with pytest.raises(M303CarryIngressError) as raised:
+        with (
+            pytest.raises(M303CarryIngressError) as raised,
+            bundled_indexed_authority().operation() as operation,
+        ):
             repository.prepare_observation_envelope(
                 _plain_m303_observation(),
                 source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
@@ -336,6 +340,7 @@ def test_m303_disposition_contradiction_has_an_exact_safety_verdict(tmp_path: Pa
                     provenance_locator="m303-submitted-file:devolucion",
                 ),
                 stamped_revision_id=revision_id_for_observation(_plain_m303_observation()),
+                operation=operation,
             )
 
     _assert_exact_terminal_contract(
@@ -352,7 +357,10 @@ def test_m303_disposition_contradiction_has_an_exact_safety_verdict(tmp_path: Pa
 def test_m303_derived_carry_contradiction_has_an_exact_safety_verdict(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path):
         repository = CalculationObservationRepository()
-        with pytest.raises(M303CarryIngressError) as raised:
+        with (
+            pytest.raises(M303CarryIngressError) as raised,
+            bundled_indexed_authority().operation() as operation,
+        ):
             repository.prepare_observation_envelope(
                 _m303_observation(
                     {
@@ -377,6 +385,7 @@ def test_m303_derived_carry_contradiction_has_an_exact_safety_verdict(tmp_path: 
                         }
                     )
                 ),
+                operation=operation,
             )
 
     _assert_exact_terminal_contract(

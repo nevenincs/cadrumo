@@ -12,7 +12,7 @@ from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from ....core.period import Period
 from ....domain.calculations.registry.applicability import derive_modelo_applicability
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.irpf_regimes import irpf_special_regime_impatriado_window_years
 from ....domain.calculations.registry.tests.authored_editions import latest_period_end
 from ....domain.calculations.registry.tests.published_authority import (
@@ -143,7 +143,10 @@ def test_calendar_gives_annual_work_below_the_supported_floor_its_own_year_only(
     assert supported_years is not None
 
     for filing_year in (supported_years.floor - 1, FOUR_DIGIT_YEAR_FIRST):
-        answer = registry_window_for_work_unit(_annual_work_unit(modelo="100", filing_year=filing_year))
+        with bundled_indexed_authority().operation() as operation:
+            answer = registry_window_for_work_unit(
+                _annual_work_unit(modelo="100", filing_year=filing_year), operation=operation
+            )
 
         assert answer is None or isinstance(answer, AuthoredFilingWindow)
         assert answer is None or answer.window.filing_year == filing_year
@@ -178,6 +181,7 @@ def test_build_overview_calendar_accepts_observed_events(
                 persisted_at=datetime(_YEAR, 3, 13, 10, 5, tzinfo=UTC),
             ),
         ),
+        operation=authority_operation,
     )
 
     calendar = build_overview_calendar(
@@ -300,7 +304,9 @@ def test_calendar_preserves_every_applicable_engine_row_for_all_supported_years(
                 obligation.status,
             )
             for obligation in schedule.obligations
-            if derive_modelo_applicability(profile, obligation.modelo, reference_date=latest_period_end()).verdict
+            if derive_modelo_applicability(
+                profile, obligation.modelo, reference_date=latest_period_end(), operation=authority_operation
+            ).verdict
             is ApplicabilityVerdict.APPLICABLE
         )
         actual = tuple(

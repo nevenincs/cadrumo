@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -101,16 +102,18 @@ def _income(categories: str | None) -> CalculationSourceResolution:
         transaction_repository=repository,
         ports=catalogue_read_ports(invoices=InvoiceCatalogue(), transactions=transactions),
     )
-    return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=_YEAR,
-            period=renta_income_aggregation_period(_YEAR, "0A"),
-            revision=published_snapshot("100", filing_year=_YEAR, period="0A").revision,
-            profile=cash_criterion_profile(_YEAR, extra_facts=_declared(categories)),
+    with bundled_indexed_authority().operation() as operation:
+        return resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=_YEAR,
+                period=renta_income_aggregation_period(_YEAR, "0A"),
+                revision=published_snapshot("100", filing_year=_YEAR, period="0A").revision,
+                profile=cash_criterion_profile(_YEAR, extra_facts=_declared(categories)),
+                operation=operation,
+            )
         )
-    )
 
 
 def _expenses(categories: str | None) -> CalculationSourceResolution:

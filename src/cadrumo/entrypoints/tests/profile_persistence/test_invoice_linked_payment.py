@@ -88,7 +88,7 @@ from ....domain.attachments.enums import AttachmentKind, AttachmentSource
 from ....domain.attachments.models import Attachment
 from ....domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from ....domain.buckets.event import BucketEventType
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus
@@ -124,19 +124,21 @@ def _invoice(
     base: str = "1000.00",
 ) -> Invoice:
     """Store an invoice of base 1.000,00 and IVA 21 %: 1.210,00 in all."""
-    built = build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=kind,
-        counterparty_name="Cliente Sintetico SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number=number,
-        issued_at=_ISSUED_ON,
-        taxable_base=Decimal(base),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        built = build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=kind,
+            counterparty_name="Cliente Sintetico SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number=number,
+            issued_at=_ISSUED_ON,
+            taxable_base=Decimal(base),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     invoice = built.model_copy(update={"payment_status": status})
     repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     held = repository.load()
@@ -245,7 +247,10 @@ class _Events:
 
 
 class _Context:
-    def __init__(self, request: OperationRequest[InvoiceUpdateRequest]) -> None:
+    def __init__(
+        self, request: OperationRequest[InvoiceUpdateRequest], authority_operation: PinnedAuthorityOperation
+    ) -> None:
+        self.authority_operation = authority_operation
         self.identity = OperationIdentity(
             operation_id="c" * 64, definition_id=request.definition_id, subject_ref=request.subject_ref
         )
@@ -254,7 +259,7 @@ class _Context:
         self.operands = operation_secure_reference_repository()
 
 
-def _apply_status(invoice_id: str, status: PaymentStatus) -> None:
+def _apply_status(invoice_id: str, status: PaymentStatus, operation: PinnedAuthorityOperation) -> None:
     """Apply the offered status as the window does: the invoice correction, with only the status selected."""
     request = OperationRequest[InvoiceUpdateRequest](
         definition_id=INVOICE_UPDATE_OPERATION_DEFINITION_ID,
@@ -267,7 +272,7 @@ def _apply_status(invoice_id: str, status: PaymentStatus) -> None:
             ),
         ),
     )
-    context = _Context(request)
+    context = _Context(request, operation)
     asyncio.run(
         InvoiceUpdateExecutor(build_invoice_lifecycle_ports).execute(request, cast(OperationExecutorContext, context))
     )
@@ -304,7 +309,7 @@ def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_cha
         None,
     )
 
-    _apply_status(invoice.invoice_id, PaymentStatus.PAID)
+    _apply_status(invoice.invoice_id, PaymentStatus.PAID, operation)
 
     assert _stored_status(objects, invoice.invoice_id) is PaymentStatus.PAID
     events = BucketEventHistoryRepository(objects=objects).load().events.values()

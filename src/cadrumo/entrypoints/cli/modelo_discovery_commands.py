@@ -287,7 +287,7 @@ def casilla(
 def requires(ctx: typer.Context, modelo: str, year: int, period: str) -> None:
     """Report admitted profile data required for one modelo period."""
     guard_ceded_autonomic_modelo(modelo)
-    typed_period = deps.resolve_year_period(year, period, modelo=modelo)
+    typed_period = deps.resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     operation = authority_operation(ctx)
     projection = read_modelo_requires(
         ctx,
@@ -453,7 +453,7 @@ def bindings_resolve(
     """Resolve temporary ``--binding`` overrides without mutating state."""
     modelo, year, period = _required_binding_scope(modelo=modelo, year=year, period=period)
     overrides = dict(deps.parse_binding_override(spec) for spec in binding or ())
-    typed_period = deps.resolve_year_period(year, period, modelo=modelo)
+    typed_period = deps.resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     profile_id = UUID(active_bucket_id_or_refuse())
     resolved_as_of = _as_of(as_of)
     request = ModeloBindingsResolveRequest(

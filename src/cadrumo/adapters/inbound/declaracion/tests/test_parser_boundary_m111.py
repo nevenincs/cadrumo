@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....tests.inventory import FIXTURES_DIR
 from ..parser import parse_declaracion
@@ -44,12 +45,10 @@ def test_parser_extracts_modelo_111_casillas_from_corpus(pdf_stem: str, year: in
     """Round-trip all M111 corpus PDFs through the production bbox_anchored profile."""
     pdf_path = FIXTURES_DIR / "justificantes" / "111" / f"{pdf_stem}.pdf"
 
-    filing = parse_declaracion(
-        pdf_path,
-        modelo_override="111",
-        año_override=year,
-        period_override=period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            pdf_path, modelo_override="111", año_override=year, period_override=period, operation=operation
+        )
 
     assert filing.modelo == "111"
     assert filing.period == expected_period(year, period)

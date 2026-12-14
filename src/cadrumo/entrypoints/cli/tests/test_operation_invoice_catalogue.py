@@ -31,6 +31,7 @@ from ....application.invoices.catalogue_read_projection import CatalogueInvoiceS
 from ....application.invoices.catalogue_selection import InvoiceLookupRefusalReason
 from ....application.operations.public_scalar import PublicDecimal
 from ....core.operations import OperationEffect, OperationTerminalCondition
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.figures import settlement_amount
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
@@ -45,19 +46,21 @@ _OPERATION_ID = "a" * 64
 
 
 def _record() -> tuple[Invoice, CatalogueInvoiceSnapshot]:
-    invoice = build_catalogue_invoice(
-        bucket_id=str(_PROFILE),
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number="2026-0142",
-        issued_at=date(2026, 3, 10),
-        taxable_base=Decimal("137.25"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=str(_PROFILE),
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number="2026-0142",
+            issued_at=date(2026, 3, 10),
+            taxable_base=Decimal("137.25"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
     return invoice, CatalogueInvoiceSnapshot.from_invoice(invoice, documents=InvoiceDocumentIndex.from_manifests(()))
 
 

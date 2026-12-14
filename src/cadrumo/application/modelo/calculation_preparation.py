@@ -287,6 +287,7 @@ def prepare_calculation(
             caller_binding_values=caller_binding_values,
             backend_binding_values=lower_precedence_binding_values,
             decision=iva_compensation_decision,
+            operation=operation,
         )
     channels = resolve_calculation_binding_channels(
         work_unit=work_unit,

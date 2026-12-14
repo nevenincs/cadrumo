@@ -296,14 +296,16 @@ class _StatedFilingNames:
 
 
 def _resolve_later(invoices: tuple[Invoice, ...], profile: ModeloWorkProfile):
-    context = CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="347",
-        filing_year=_LATER_FIRST,
-        period=Period.from_year_and_code(_LATER_FIRST, "0A"),
-        revision=_revision(_LATER_ID),
-        profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="347",
+            filing_year=_LATER_FIRST,
+            period=Period.from_year_and_code(_LATER_FIRST, "0A"),
+            revision=_revision(_LATER_ID),
+            profile=profile,
+            operation=operation,
+        )
     return InvoiceCatalogueSourceResolver(
         ports=InvoiceSourceResolverPorts(
             catalogue_reader=_CatalogueReader(invoices),

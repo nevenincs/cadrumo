@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....application.calculations.observations_repository import ObservationSourceKind
 from ....application.modelo.edit_models import (
@@ -99,14 +101,16 @@ def _store_last_years_return(work: SeededOperatorWork) -> None:
     )
     repository = work.ports.observation_repository
     assert isinstance(repository, CalculationObservationRepository)
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=ObservationSourceKind.APP_FILING,
-            captured_at=_CAPTURED_AT,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=ObservationSourceKind.APP_FILING,
+                captured_at=_CAPTURED_AT,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _work_last_years_return(work: SeededOperatorWork) -> None:

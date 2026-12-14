@@ -9,6 +9,8 @@ from typing import override
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.prorrata_register.ports import ProrrataPriorSettlementSourceSnapshot
 from .....application.prorrata_register.service import (
     ProrrataRegisterService,
@@ -52,16 +54,18 @@ def _observation(
         modelo="303", filing_year=2025, period=period, casilla_values=values
     )
     revision = published_authority_operation().snapshot("303", filing_year=2025, period=period).revision.id
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind="aeat_sede_justificante",
-            stamped_revision_id=str(revision),
-            captured_at=datetime(2026, 1, 10, hour, tzinfo=UTC),
-            source_headers=headers,
-            member_nif=member_nif,
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind="aeat_sede_justificante",
+                stamped_revision_id=str(revision),
+                captured_at=datetime(2026, 1, 10, hour, tzinfo=UTC),
+                source_headers=headers,
+                member_nif=member_nif,
+                operation=operation,
+            )
         )
-    )
 
 
 class _RacingWholeSeedRepository(ProrrataRegisterRepository):

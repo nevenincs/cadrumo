@@ -8,6 +8,7 @@ from datetime import datetime
 from ....core.observed_header_fact import ObservedHeaderFact
 from ....core.period import Period
 from ....core.secure_object_write import SecureObjectWrite
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.calculations.registry.ids import RevisionId
 from ....domain.modelos.filing_kind_evidence import ObservedFilingKind
@@ -76,6 +77,7 @@ class ObservationRepositoryStubs:
         prior_domiciliation_election: PriorDomiciliationElectionProjection | None = None,
         override: ObservationOverride | None = None,
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         del (
             observation,

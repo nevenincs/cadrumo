@@ -35,6 +35,8 @@ __all__ = ["isolated_cli_backend"]
 # Seeded rows and stored records decode against registry facts, so the test
 # body holds the same authority lease a CLI invocation holds. Every command runs
 # through the registered profile's native worker, as an operator's CLI does.
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .source_mesh_calculate_support import (
     ACTIVITY_YEAR,
     IVA_WALLET_DECIDED_AT,
@@ -95,7 +97,8 @@ def _seed_ledger_and_zero_wallet_decision(bucket_id, sale, purchase):
         reason_identity="first_period_zero_aeat_wallet",
         decided_at=IVA_WALLET_DECIDED_AT,
     )
-    IvaWalletDecisionRepository().save_decision(decision)
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(operation=operation).save_decision(decision)
 
 
 def _assert_calculated_source_mesh(payload, persisted, sale, purchase):

@@ -167,16 +167,18 @@ def _resolve_2025_renta_expenses(secure_objects: SecureObjectRepository):
             bucket_id=SECURE_OBJECTS_BUCKET_ID, objects=secure_objects
         ),
     )
-    return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID,
-            modelo="100",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "0A"),
-            revision=m100_2025_renta_expense_revision(),
-            profile=cash_criterion_profile(2025),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID,
+                modelo="100",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "0A"),
+                revision=m100_2025_renta_expense_revision(),
+                profile=cash_criterion_profile(2025),
+                operation=operation,
+            ),
+        )
 
 
 def test_repository_backed_aggregation_loads_persisted_catalogues_and_emits_casilla_values(

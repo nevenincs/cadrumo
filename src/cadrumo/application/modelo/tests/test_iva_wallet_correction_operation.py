@@ -25,6 +25,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 
 from ....core.operations import OperationFrontendProjection
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.observations_repository import CalculationObservationPorts
 from ...ledger.tests.unused_repository_ports import ProfileOnlyCatalogueRepository, UnusedBucketEventRepository
 from ...operations.access_resolution import OperationAccessContext
@@ -61,11 +62,11 @@ class _History:
     def __init__(self, prior: IvaCompensationPeriodState) -> None:
         self.prior = prior
 
-    def load_period(self, period: Period) -> IvaCompensationPeriodState:
+    def load_period(self, period: Period, *, operation: PinnedAuthorityOperation) -> IvaCompensationPeriodState:
         assert period == self.prior.period
         return self.prior
 
-    def list_periods(self) -> tuple[IvaCompensationPeriodState, ...]:
+    def list_periods(self, *, operation: PinnedAuthorityOperation) -> tuple[IvaCompensationPeriodState, ...]:
         return (self.prior,)
 
     def save_period(self, state: IvaCompensationPeriodState) -> None:

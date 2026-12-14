@@ -201,7 +201,7 @@ def calculation_ports_for_test(
         resolved_iva_compensation_decision_repository = (
             iva_compensation_decision_repository
             if iva_compensation_decision_repository is not None
-            else IvaWalletDecisionRepository(objects=objects)
+            else IvaWalletDecisionRepository(objects=objects, operation=operation)
         )
         profile_repository = ProfileRecordRepository.for_current_session(
             normalized_bucket_id,
@@ -600,7 +600,8 @@ def _target_filing_records(
 
 
 def _canonical_work_unit_period(work_unit: WorkUnit) -> Period:
-    return workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        return workflow_period_for_work_unit(work_unit, operation=operation)
 
 
 @dataclass

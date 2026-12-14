@@ -45,6 +45,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.calculations.relation_prefill import resolve_relations_from_local_store
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -128,23 +130,9 @@ _CLOCK = datetime(2028, 1, 20, 9, 0, 0, tzinfo=UTC)
 
 def _seed_m200_cuota_ejercicio(*, source_year: int, cuota: Decimal, obs_repo: CalculationObservationRepository) -> None:
     """Record a prior-year M200 cuota del ejercicio as a filed observation."""
-    obs_repo.save(
-        obs_repo.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo=_MODELO_200,
-                filing_year=source_year,
-                period="0A",
-                observations=registry_grounded_observations(
-                    modelo=_MODELO_200,
-                    filing_year=source_year,
-                    period="0A",
-                    casilla_values={_M200_CUOTA_EJERCICIO_CASILLA: cuota},
-                    grade=RegistryAuthorityGrade.CALCULATION,
-                ),
-            ),
-            source_kind="app_filing",
-            captured_at=_CLOCK,
-            stamped_revision_id=revision_id_for_observation(
+    with bundled_indexed_authority().operation() as operation:
+        obs_repo.save(
+            obs_repo.prepare_observation_envelope(
                 RegistryModeloObservation(
                     modelo=_MODELO_200,
                     filing_year=source_year,
@@ -156,10 +144,26 @@ def _seed_m200_cuota_ejercicio(*, source_year: int, cuota: Decimal, obs_repo: Ca
                         casilla_values={_M200_CUOTA_EJERCICIO_CASILLA: cuota},
                         grade=RegistryAuthorityGrade.CALCULATION,
                     ),
-                )
-            ),
+                ),
+                source_kind="app_filing",
+                captured_at=_CLOCK,
+                stamped_revision_id=revision_id_for_observation(
+                    RegistryModeloObservation(
+                        modelo=_MODELO_200,
+                        filing_year=source_year,
+                        period="0A",
+                        observations=registry_grounded_observations(
+                            modelo=_MODELO_200,
+                            filing_year=source_year,
+                            period="0A",
+                            casilla_values={_M200_CUOTA_EJERCICIO_CASILLA: cuota},
+                            grade=RegistryAuthorityGrade.CALCULATION,
+                        ),
+                    )
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def _seed_m202_1p(
@@ -180,20 +184,9 @@ def _seed_m202_1p(
     observation; the live 1P auto-bind from target year minus two is covered
     separately.
     """
-    obs_repo.save(
-        obs_repo.prepare_observation_envelope(
-            registry_grounded_modelo_observation(
-                modelo=_MODELO_202,
-                filing_year=filing_year,
-                period="1P",
-                casilla_values={
-                    _M202_BASE_CASILLA: base,
-                    _M202_1P_PAGO_CASILLA: pago,
-                },
-            ),
-            source_kind="app_filing",
-            captured_at=_CLOCK,
-            stamped_revision_id=revision_id_for_observation(
+    with bundled_indexed_authority().operation() as operation:
+        obs_repo.save(
+            obs_repo.prepare_observation_envelope(
                 registry_grounded_modelo_observation(
                     modelo=_MODELO_202,
                     filing_year=filing_year,
@@ -202,10 +195,23 @@ def _seed_m202_1p(
                         _M202_BASE_CASILLA: base,
                         _M202_1P_PAGO_CASILLA: pago,
                     },
-                )
-            ),
+                ),
+                source_kind="app_filing",
+                captured_at=_CLOCK,
+                stamped_revision_id=revision_id_for_observation(
+                    registry_grounded_modelo_observation(
+                        modelo=_MODELO_202,
+                        filing_year=filing_year,
+                        period="1P",
+                        casilla_values={
+                            _M202_BASE_CASILLA: base,
+                            _M202_1P_PAGO_CASILLA: pago,
+                        },
+                    )
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def _calculate_202_2p(

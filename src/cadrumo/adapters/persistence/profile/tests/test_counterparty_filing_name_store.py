@@ -32,6 +32,7 @@ from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.iva.schema import IvaTerritorialScope
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -92,13 +93,15 @@ def test_a_name_keeps_the_establishment_answers_and_their_attribution(
         asserted_at=_FIRST_STATED,
         repository=repository,
     )
-    record_counterparty_provincia(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        provincia_code="35",
-        asserted_by="first operator",
-        repository=repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        record_counterparty_provincia(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            provincia_code="35",
+            asserted_by="first operator",
+            repository=repository,
+            operation=operation,
+        )
 
     named = record_counterparty_filing_name(
         bucket_id=_BUCKET_ID,

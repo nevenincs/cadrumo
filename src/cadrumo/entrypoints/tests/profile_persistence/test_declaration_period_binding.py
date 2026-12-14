@@ -132,7 +132,7 @@ def _calculate_303(
         # gate added by peer registry work without fabricating prior-period
         # compensation that AEAT did not record.
         decision = _iva_compensation_zero_decision(filing_year=filing_year, period=period)
-        IvaWalletDecisionRepository().save_decision(decision)
+        IvaWalletDecisionRepository(operation=operation).save_decision(decision)
         with calculation_ports_for_test(
             bucket_id=work_repo.bucket_id,
             work_unit_repository=work_repo,

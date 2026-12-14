@@ -24,6 +24,8 @@ from pathlib import Path
 import pytest
 from pydantic import AnyHttpUrl, ValidationError
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ......core.casilla_id import CasillaId, validated_casilla_id
 from ......core.casilla_value_kind import CasillaValueKind
 from ......core.config import Settings
@@ -109,7 +111,8 @@ def test_filed_declaration_observation_roundtrips_through_encrypted_store(
         assert loaded_body == body
 
         observation = _populated_observation(persisted_artefact)
-        logical_path = store.persist_observation(observation)
+        with bundled_indexed_authority().operation() as operation:
+            logical_path = store.persist_observation(observation, operation=operation)
         loaded = store.load_observation(logical_path)
 
         assert loaded == observation
@@ -171,7 +174,8 @@ def test_filed_declaration_observation_dropped_artefacts_surfaces_at_load(
         observation_key = ("100", _EJERCICIO, Period.from_year_and_code(_EJERCICIO, "0A"), "202310013522456T")
         persisted_artefact = store.persist_artefact(observation_key, artefact, body)
         observation = _populated_observation(persisted_artefact)
-        logical_path = store.persist_observation(observation)
+        with bundled_indexed_authority().operation() as operation:
+            logical_path = store.persist_observation(observation, operation=operation)
 
         with session_scope(profile.repository._engine) as session:
             all_rows = session.execute(select(secure_objects_table)).all()

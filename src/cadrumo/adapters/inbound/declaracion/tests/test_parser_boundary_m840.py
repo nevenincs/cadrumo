@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from .....core.casilla_id import CasillaId
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_casillas import (
     M840_EJERCICIO_CASILLA,
@@ -37,12 +38,14 @@ def test_parser_extracts_modelo_840_synthetic_fixture_targets() -> None:
     The fixture reproduces the corpus-confirmed labels "14Ejercicio:" and
     "15Declaracion de:" with sanitized values on the same line.
     """
-    filing = parse_declaracion(
-        MODELO_840_SYNTHETIC_FIXTURE,
-        modelo_override="840",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="0A",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_840_SYNTHETIC_FIXTURE,
+            modelo_override="840",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="0A",
+            operation=operation,
+        )
 
     assert filing.modelo == "840"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "0A")

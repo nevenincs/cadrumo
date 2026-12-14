@@ -35,6 +35,7 @@ import pytest
 from cadrumo.adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.application.user_profile.custody_ports import profile_custody_port
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .test_config_reset import (
     OVERRIDE_REASON,
@@ -73,12 +74,14 @@ def test_resume_pauses_when_a_content_covered_custody_record_changed(tmp_path: P
         # a target could be tampered with.
         persist_filing(_PROFILE_ID, filing_year=2025, seed="7")
 
-        operation = start_config_reset(
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            operation = start_config_reset(
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         original = operation.targets[0].fingerprint
         assert original is not None
 
@@ -86,15 +89,17 @@ def test_resume_pauses_when_a_content_covered_custody_record_changed(tmp_path: P
         planted = _capsule_dir(root) / "planted.v1.json"
         planted.write_bytes(b'{"planted": true}')
 
-        resumed = resume_config_reset(
-            operation.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            resumed = resume_config_reset(
+                operation.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
 
         assert resumed.status is ConfigResetOperationStatus.PAUSED
         assert resumed.pause_reason is ConfigResetPauseReason.TARGET_STATE_CHANGED

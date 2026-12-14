@@ -299,27 +299,29 @@ def test_observe_local_overrides_official_evidence_with_audit_and_clear_restores
     declared = casillas_by_id(revision)[casilla_id]
     with open_test_profile_session(runtime_profile.bucket_id):
         repository = CalculationObservationRepository()
-        repository.save(
-            repository.prepare_observation_envelope(
-                RegistryModeloObservation(
-                    modelo="130",
-                    filing_year=2025,
-                    period=period.registry_token,
-                    observations=(
-                        CasillaObservation(
-                            casilla_id=casilla_id,
-                            value=Decimal("1000.00"),
-                            legal_refs=declared.legal_refs,
-                            source_refs=declared.source_refs,
+        with bundled_indexed_authority().operation() as operation:
+            repository.save(
+                repository.prepare_observation_envelope(
+                    RegistryModeloObservation(
+                        modelo="130",
+                        filing_year=2025,
+                        period=period.registry_token,
+                        observations=(
+                            CasillaObservation(
+                                casilla_id=casilla_id,
+                                value=Decimal("1000.00"),
+                                legal_refs=declared.legal_refs,
+                                source_refs=declared.source_refs,
+                            ),
                         ),
                     ),
+                    source_kind="aeat_sede_justificante",
+                    captured_at=datetime(2025, 4, 18, 9, 30, tzinfo=UTC),
+                    stamped_revision_id=str(revision.id),
+                    source_metadata={"aeat_register_status": "ALTA", "aeat_expediente_id": "202513000000001Z"},
+                    operation=operation,
                 ),
-                source_kind="aeat_sede_justificante",
-                captured_at=datetime(2025, 4, 18, 9, 30, tzinfo=UTC),
-                stamped_revision_id=str(revision.id),
-                source_metadata={"aeat_register_status": "ALTA", "aeat_expediente_id": "202513000000001Z"},
-            ),
-        )
+            )
 
     overridden = _observe_local("--reason", "receipt mistyped the income", "--set", "01=1100.00")
 

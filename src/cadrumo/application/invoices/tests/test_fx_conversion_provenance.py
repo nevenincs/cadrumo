@@ -31,6 +31,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.service import resolve_fx_conversion_stamp
 from ....domain.currency.tests.fx_lookup import eur_rate_lookup
@@ -69,19 +70,21 @@ def _rated_provider() -> CatalogueInvoiceRateProviderPort:
 
 
 def _invoice(*, currency: str, provider):
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Überseehandel GmbH",
-        counterparty_tax_id="DE811907980",
-        counterparty_country="DE",
-        invoice_number="OS-2025-0031",
-        issued_at=_QUOTE_DATE,
-        taxable_base=_BASE,
-        iva_rate=None,
-        currency=currency,
-        rate_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Überseehandel GmbH",
+            counterparty_tax_id="DE811907980",
+            counterparty_country="DE",
+            invoice_number="OS-2025-0031",
+            issued_at=_QUOTE_DATE,
+            taxable_base=_BASE,
+            iva_rate=None,
+            currency=currency,
+            rate_provider=provider,
+            operation=operation,
+        )
 
 
 def test_a_rated_conversion_reaches_the_record_with_its_full_provenance() -> None:

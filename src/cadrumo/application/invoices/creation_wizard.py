@@ -452,7 +452,7 @@ def derived_domestic_category(
     country_code: str,
     iva_rate: Decimal | None,
     on_date: date,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> IvaCategory | None:
     """Return the domestic category the rate denotes, or ``None`` to leave it unset.
 
@@ -478,13 +478,6 @@ def derived_domestic_category(
     """
     if country_code != _DOMESTIC_COUNTRY or iva_rate is None:
         return None
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-    if operation is None:
-        with bundled_indexed_authority().operation() as pinned:
-            return derived_domestic_category(
-                country_code=country_code, iva_rate=iva_rate, on_date=on_date, operation=pinned
-            )
     rate_kind = unique_rate_kind_for_declared_rate(
         spanish_eu_member_state(effective_date=on_date, authority=operation),
         iva_rate / Decimal("100"),
@@ -738,7 +731,7 @@ def _build_wizard_invoice(
     operation_type: IntracomOperationType | None,
     notes: str,
     ports: CatalogueCreationPorts,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     try:
         # Derived once, before construction, so the built candidate and the
@@ -862,7 +855,7 @@ def create_invoice_via_wizard(
     exercised_deduction_period: str | None = None,
     art_80_tres_obligations_attested: bool | None = None,
     recargo_amount: str | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     actor: str = "cli",
 ) -> InvoiceWizardResult:
     """Validate every field, then create (or resolve) one catalogue invoice.

@@ -35,12 +35,14 @@ _RANGE = OverviewCalendarRange(from_date=date(2025, 1, 1), to_date=date(2025, 12
 
 
 def test_live_events_loader_degrades_to_notice() -> None:
-    events, notice = local_live_calendar_events(
-        "bogus-bucket",
-        _RANGE,
-        as_of=date(2025, 6, 1),
-        expedientes_ports=build_expedientes_ports(bucket_id="bogus-bucket"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events, notice = local_live_calendar_events(
+            "bogus-bucket",
+            _RANGE,
+            as_of=date(2025, 6, 1),
+            expedientes_ports=build_expedientes_ports(bucket_id="bogus-bucket"),
+            operation=operation,
+        )
     assert events == ()
     assert notice is not None
     assert notice.severity is NoticeSeverity.WARNING

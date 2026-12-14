@@ -109,12 +109,14 @@ def test_reachability_answers_both_ways_and_an_open_session_removes_the_out_of_b
                     is False
                 )
 
-                result = reset_operator_auth(
-                    all_providers=True,
-                    certificate_secret_backend_factory=certificate_secret_backend_factory,
-                    target_bucket_id=_PROFILE_ID,
-                    operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-                )
+                with bundled_indexed_authority().operation() as operation:
+                    result = reset_operator_auth(
+                        all_providers=True,
+                        certificate_secret_backend_factory=certificate_secret_backend_factory,
+                        target_bucket_id=_PROFILE_ID,
+                        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                        operation=operation,
+                    )
 
             assert result.removed_certificate_secrets == 1
             assert _certificate_secret_present(_PROFILE_ID, certificate_secret_backend_factory) is False
@@ -147,12 +149,16 @@ def test_a_locked_profile_refuses_the_revocation_that_reachability_predicted(
             operator_auth_revocation_is_reachable(bucket_id=_PROFILE_ID, operator_scope_ports=_OPERATOR_SCOPE_PORTS)
             is False
         )
-        with pytest.raises(AuthOperationRequiresCustodySessionError) as refused:
+        with (
+            pytest.raises(AuthOperationRequiresCustodySessionError) as refused,
+            bundled_indexed_authority().operation() as operation,
+        ):
             reset_operator_auth(
                 all_providers=True,
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 target_bucket_id=_PROFILE_ID,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                operation=operation,
             )
         assert refused.value.translated_message == "application.auth.operator.errors.revoke_requires_custody_session"
 

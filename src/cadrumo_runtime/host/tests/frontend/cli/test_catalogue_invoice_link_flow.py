@@ -190,6 +190,7 @@ def test_link_refuses_cross_bucket_catalogue_invoice(
                 iva_rate=Decimal("21"),
                 currency="EUR",
                 rate_provider=recorded_ecb_rate_provider(),
+                operation=authority_operation,
             )
         with password_profile_session(session.profile_id, authority_operation):
             _write_raw_catalogue(build_invoice_catalogue([foreign_invoice]))
@@ -266,6 +267,7 @@ def test_link_refuses_an_ambiguous_invoice_prefix_naming_the_candidates(
                     iva_rate=Decimal("21"),
                     currency="EUR",
                     rate_provider=recorded_ecb_rate_provider(),
+                    operation=authority_operation,
                 )
                 for number in range(1, 18)
             ]

@@ -193,9 +193,7 @@ def test_verify_rechecks_sources_for_a_closed_past_period_real_registry(
         reads.append("load")
         return load(operation=operation)
 
-    def counted_load_revisioned(
-        *, operation: PinnedAuthorityOperation | None = None
-    ) -> tuple[CalculationRevisionCatalogue, str]:
+    def counted_load_revisioned(*, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         reads.append("load_revisioned")
         return load_revisioned(operation=operation)
 

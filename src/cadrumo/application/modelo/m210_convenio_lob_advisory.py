@@ -40,6 +40,7 @@ from collections.abc import Mapping
 from datetime import date
 
 from ...core.casilla_id import CasillaId
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.irnr_tipo_renta import require_tipo_renta_irnr
 from ...domain.calculations.registry.schema import RegistrySnapshot
@@ -63,6 +64,7 @@ def m210_convenio_lob_advisory_finding(
     input_values_by_casilla_id: Mapping[CasillaId, str],
     *,
     devengo_date: date,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloVerificationFinding | None:
     """Warn to confirm treaty LOB eligibility when a Convenio override applies.
 
@@ -107,6 +109,7 @@ def m210_convenio_lob_advisory_finding(
         country_code=country,
         tipo_renta=tipo_renta,
         devengo_date=devengo_date,
+        operation=operation,
     )
     if override is None:
         return None

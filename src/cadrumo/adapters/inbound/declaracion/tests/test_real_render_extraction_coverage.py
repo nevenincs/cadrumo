@@ -95,6 +95,7 @@ from pathlib import Path
 import pytest
 
 from .....core.authority_grade import RegistryAuthorityGrade
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.inventory import FIXTURES_DIR
 from ..errors import DeclaracionParseError
 from ..parser import extract_profile_values, parse_declaracion
@@ -511,12 +512,13 @@ def test_parser_refuses_reproduced_declaration_below_the_supported_floor(
     specimen: _ReplacementSpecimen,
 ) -> None:
     """A render for a year outside the support envelope is refused, never resolved."""
-    with pytest.raises(DeclaracionParseError):
+    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
         parse_declaracion(
             specimen.pdf,
             modelo_override=specimen.modelo,
             año_override=specimen.filing_year,
             period_override=specimen.period,
+            operation=operation,
         )
 
 

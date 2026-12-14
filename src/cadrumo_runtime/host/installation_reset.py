@@ -61,6 +61,7 @@ def _serve_start(request: ResetStartRequest, exchange: InstallationActExchange) 
         start_config_reset,
     )
     from cadrumo.application.config_reset_documents import ConfigResetOperationPayload
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
     require_config_reset_confirmation(request.confirmed)
     override = normalise_retention_override(
@@ -72,6 +73,7 @@ def _serve_start(request: ResetStartRequest, exchange: InstallationActExchange) 
         composed_profile_persistence_ports(automation_secrets_store=exchange.secret_store()) as ports,
         # Listing the profiles reads their capsules, which needs the ports bound first.
         exchange.reserve_profiles(_profiles_to_fence(exchange)) as reservation,
+        bundled_indexed_authority().operation() as authority_operation,
     ):
         reservation.retire_hosted()
         exchange.require_login()
@@ -83,6 +85,7 @@ def _serve_start(request: ResetStartRequest, exchange: InstallationActExchange) 
             confirmed=True,
             acknowledge_retention_override=override.acknowledged,
             retention_override_reason=override.reason,
+            authority_operation=authority_operation,
         )
     return exchange.reply(ResetStartReply, operation=ConfigResetOperationPayload.from_operation(operation))
 
@@ -120,6 +123,7 @@ def _serve_resume(request: ResetResumeRequest, exchange: InstallationActExchange
     )
     from cadrumo.application.config_reset_documents import ConfigResetOperationPayload
     from cadrumo.application.config_reset_models import ConfigResetOperationStatus
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
     require_config_reset_confirmation(request.confirmed)
     override = normalise_retention_override(
@@ -129,6 +133,7 @@ def _serve_resume(request: ResetResumeRequest, exchange: InstallationActExchange
     with (
         exchange.served_settings(),
         composed_profile_persistence_ports(automation_secrets_store=exchange.secret_store()) as ports,
+        bundled_indexed_authority().operation() as authority_operation,
     ):
         operation_id = request.operation_id or latest_incomplete_config_reset_id()
         journal = _readable_journal(operation_id)
@@ -148,6 +153,7 @@ def _serve_resume(request: ResetResumeRequest, exchange: InstallationActExchange
                 confirmed=True,
                 acknowledge_retention_override=override.acknowledged,
                 retention_override_reason=override.reason,
+                authority_operation=authority_operation,
             )
     return exchange.reply(ResetResumeReply, operation=ConfigResetOperationPayload.from_operation(operation))
 

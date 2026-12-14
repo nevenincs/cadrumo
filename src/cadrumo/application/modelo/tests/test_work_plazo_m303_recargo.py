@@ -97,7 +97,7 @@ def test_late_m303_quarter_surfaces_unassessed_rate_preview() -> None:
         for quarter, filing_year in _quarter_year_cases():
             case_id = f"M303 {filing_year} {quarter}"
             period = Period.from_year_and_code(filing_year, quarter)
-            resolution = resolve_filing_window("303", filing_year, period)
+            resolution = resolve_filing_window("303", filing_year, period, authority=_authority_operation_for_test)
             window = None if resolution is None else resolution.dated_window
             assert window is not None, f"registry must carry an {case_id} window"
             closes_on = window.closes_on
@@ -106,7 +106,9 @@ def test_late_m303_quarter_surfaces_unassessed_rate_preview() -> None:
             reference_today = closes_on + timedelta(days=40)
             work_unit = _work_unit_for(quarter, filing_year)
 
-            summary = modelo_work_deadline_posture(work_unit, reference_on=reference_today)
+            summary = modelo_work_deadline_posture(
+                work_unit, reference_on=reference_today, operation=_authority_operation_for_test
+            )
 
             assert summary is not None, case_id
             assert summary.closes_on == closes_on, case_id
@@ -144,7 +146,8 @@ def test_in_time_m303_quarter_is_silent() -> None:
     for quarter, filing_year in _quarter_year_cases():
         case_id = f"M303 {filing_year} {quarter}"
         period = Period.from_year_and_code(filing_year, quarter)
-        resolution = resolve_filing_window("303", filing_year, period)
+        with bundled_indexed_authority().operation() as operation:
+            resolution = resolve_filing_window("303", filing_year, period, authority=operation)
         window = None if resolution is None else resolution.dated_window
         assert window is not None, case_id
         closes_on = window.closes_on
@@ -153,7 +156,8 @@ def test_in_time_m303_quarter_is_silent() -> None:
         reference_today = closes_on - timedelta(days=5)
         work_unit = _work_unit_for(quarter, filing_year)
 
-        summary = modelo_work_deadline_posture(work_unit, reference_on=reference_today)
+        with bundled_indexed_authority().operation() as operation:
+            summary = modelo_work_deadline_posture(work_unit, reference_on=reference_today, operation=operation)
 
         assert summary is not None, case_id
         assert summary.closes_on == closes_on, case_id
@@ -174,7 +178,8 @@ def test_m303_quarterly_resolver_returns_dates_for_full_cluster() -> None:
     for filing_year in _FILING_YEARS:
         for quarter in _QUARTERS:
             period = Period.from_year_and_code(filing_year, quarter)
-            resolution = resolve_filing_window("303", filing_year, period)
+            with bundled_indexed_authority().operation() as operation:
+                resolution = resolve_filing_window("303", filing_year, period, authority=operation)
             window = None if resolution is None else resolution.dated_window
             assert window is not None, f"M303 {filing_year} {quarter} window missing"
             closes_on = window.closes_on

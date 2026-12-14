@@ -8,6 +8,7 @@ import pytest
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.casilla_membership import row_field_template_records_by_casilla
 from ....domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -29,12 +30,13 @@ def test_an_override_of_a_row_field_casilla_is_refused_naming_its_records() -> N
     ).revision
     records = row_field_template_records_by_casilla(revision)[_ROW_FIELD]
 
-    with pytest.raises(AmendmentOverrideCasillaError) as refusal:
+    with bundled_indexed_authority().operation() as operation, pytest.raises(AmendmentOverrideCasillaError) as refusal:
         reject_unknown_override_casillas(
             modelo="180",
             filing_year=_YEAR,
             period=_PERIOD,
             overrides={_ROW_FIELD: Decimal("100.00"), _SCALAR: Decimal("1")},
+            operation=operation,
         )
 
     assert refusal.value.translated_message == "errors.calc.row_field_template_supplied_as_input"
@@ -43,11 +45,9 @@ def test_an_override_of_a_row_field_casilla_is_refused_naming_its_records() -> N
 
 def test_an_override_of_a_scalar_casilla_is_accepted() -> None:
     """Detector teeth: the refusal keys on row fields, not on every Modelo 180 override."""
-    accepted = reject_unknown_override_casillas(
-        modelo="180",
-        filing_year=_YEAR,
-        period=_PERIOD,
-        overrides={_SCALAR: Decimal("1")},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        accepted = reject_unknown_override_casillas(
+            modelo="180", filing_year=_YEAR, period=_PERIOD, overrides={_SCALAR: Decimal("1")}, operation=operation
+        )
 
     assert {str(casilla_id) for casilla_id in accepted} == {_SCALAR}

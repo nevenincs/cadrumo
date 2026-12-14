@@ -117,6 +117,7 @@ def _declare_counts(
             source_kind="app_filing",
             captured_at=_NOW,
             stamped_revision_id=operation.snapshot("111", filing_year=_YEAR, period=period).revision.id,
+            operation=operation,
         )
     )
 

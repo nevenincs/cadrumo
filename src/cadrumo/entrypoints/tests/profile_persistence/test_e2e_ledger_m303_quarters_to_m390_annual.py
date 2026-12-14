@@ -175,6 +175,7 @@ def test_first_activity_2026_m303_calculates_linked_invoices_without_joint_retur
         iva_rate=Decimal("21"),
         currency="EUR",
         rate_provider=invoice_ports.rate_provider,
+        operation=operation,
     )
     invoices = InvoiceCatalogueRepository(objects=secure_objects)
     invoices.save(build_invoice_catalogue((*invoices.load().invoices.values(), issued)))
@@ -404,7 +405,7 @@ def test_irene_sl_local_m303_files_support_m390_verify_and_annual_export(
     verification_repo = VerificationReportCatalogueRepository(objects=secure_objects)
     event_repo = BucketEventHistoryRepository(objects=secure_objects)
     observation_repo = CalculationObservationRepository(objects=secure_objects)
-    wallet_repo = IvaWalletDecisionRepository(objects=secure_objects)
+    wallet_repo = IvaWalletDecisionRepository(objects=secure_objects, operation=operation)
     tx_repo = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
 
     computed: ComputedM303CasillasByPeriod = {}

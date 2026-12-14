@@ -89,7 +89,7 @@ def _deadline_window_period_for_registry_period(
     modelo: str,
     filing_year: int,
     registry_period: str,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Period | None:
     """Return the typed :class:`~cadrumo.core.period.Period` declared by the registry deadline window.
 
@@ -112,7 +112,7 @@ def _deadline_window_period_for_registry_period(
 def workflow_period_for_work_unit(
     work_unit: WorkUnit,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> Period:
     """Return the canonical :class:`~cadrumo.core.period.Period` consumed by the workflow engine.
 

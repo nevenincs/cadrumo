@@ -29,6 +29,7 @@ import pytest
 
 from ......application.live.filed_capture_queries import list_filed_data_bulk
 from ......application.live.filed_data import BulkFiledDataListingReport
+from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.tests.authored_editions import supported_authored_exercises
 from .declarations_register_test_support import (
     RoutedFiledDataCapturePort,
@@ -71,12 +72,14 @@ def test_a_truncated_pair_is_reported_while_the_other_pair_still_yields_rows() -
 
     async def _sweep() -> BulkFiledDataListingReport:
         async with open_routed_declarations_register(documents) as (register, routed):
-            report = await list_filed_data_bulk(
-                year_from=_YEAR_FROM,
-                year_to=_YEAR_TO,
-                modelos=(_MODELO,),
-                filed_data_port=RoutedFiledDataCapturePort(register),
-            )
+            with bundled_indexed_authority().operation() as operation:
+                report = await list_filed_data_bulk(
+                    year_from=_YEAR_FROM,
+                    year_to=_YEAR_TO,
+                    modelos=(_MODELO,),
+                    filed_data_port=RoutedFiledDataCapturePort(register),
+                    operation=operation,
+                )
             assert not routed.pending
             return report
 

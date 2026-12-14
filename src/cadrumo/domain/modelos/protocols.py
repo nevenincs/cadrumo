@@ -66,9 +66,7 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         """
         ...
 
-    def load_revisioned(
-        self, *, operation: PinnedAuthorityOperation | None = None
-    ) -> tuple[CalculationRevisionCatalogue, str]:
+    def load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         """Return the catalogue together with its current persistence revision.
 
         Co-commit callers must carry this revision into their guarded write so

@@ -918,36 +918,49 @@ def test_export_draft_routes_m303_only_through_the_full_envelope_and_refuses_ope
         ),
     )
     output_path = tmp_path / "modelo-303-envelope.boe"
-    receipt = export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=producer_snapshot,
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        product_software_identity=product_identity,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        receipt = export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=producer_snapshot,
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            product_software_identity=product_identity,
+            schema_provider=provider,
+            operation=operation,
+        )
 
     assert output_path.read_bytes() == rendered.payload
     assert receipt.byte_size == len(rendered.payload)
     assert receipt.file_sha256 == sha256(rendered.payload).hexdigest()
 
-    with pytest.raises(FilingExportValidationError, match="prior-domiciliation election"):
+    with (
+        pytest.raises(FilingExportValidationError, match="prior-domiciliation election"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         export_draft(
             draft,
             output_path=tmp_path / "missing-election.boe",
             producer_snapshot=producer_snapshot,
             product_software_identity=product_identity,
             schema_provider=provider,
+            operation=operation,
         )
-    with pytest.raises(FilingExportValidationError, match="product/software identity"):
+    with (
+        pytest.raises(FilingExportValidationError, match="product/software identity"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         export_draft(
             draft,
             output_path=tmp_path / "missing-product.boe",
             producer_snapshot=producer_snapshot,
             prior_domiciliation_election=PriorDomiciliationElection.KEEP,
             schema_provider=provider,
+            operation=operation,
         )
-    with pytest.raises(ValueError, match="election must match"):
+    with (
+        pytest.raises(ValueError, match="election must match"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         export_draft(
             draft,
             output_path=tmp_path / "mismatched-election.boe",
@@ -955,6 +968,7 @@ def test_export_draft_routes_m303_only_through_the_full_envelope_and_refuses_ope
             prior_domiciliation_election=PriorDomiciliationElection.CANCEL_OR_MODIFY,
             product_software_identity=product_identity,
             schema_provider=provider,
+            operation=operation,
         )
 
 

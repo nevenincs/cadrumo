@@ -42,7 +42,7 @@ from cadrumo.core.operator_action_enums import (
 )
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.deadlines.models import ObligationStatus
 from cadrumo.entrypoints.adapter_composition_work_ports import build_work_lifecycle_ports
 
@@ -435,7 +435,8 @@ def test_resume_accepts_exact_run_with_matching_expected_period() -> None:
 
 def test_resume_accepts_modelo_year_period_without_raw_id() -> None:
     work_unit = _seed_work_unit()
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     run_id = "f" * 16
     save_run(
         _aborted_run(run_id, reason=WorkflowAbortReason.SITE_UNAVAILABLE).model_copy(
@@ -453,7 +454,8 @@ def test_resume_accepts_modelo_year_period_without_raw_id() -> None:
 
 def test_resume_accepts_exact_work_unit_id() -> None:
     work_unit = _seed_work_unit()
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     earlier = _aborted_run("1" * 16, reason=WorkflowAbortReason.SITE_UNAVAILABLE).model_copy(
         update={
             "obligation": _obligation("130", workflow_period),
@@ -478,7 +480,8 @@ def test_resume_accepts_exact_work_unit_id() -> None:
 
 def test_resume_refuses_ambiguous_modelo_year_period_with_candidate_guidance() -> None:
     work_unit = _seed_work_unit()
-    workflow_period = workflow_period_for_work_unit(work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        workflow_period = workflow_period_for_work_unit(work_unit, operation=operation)
     save_run(
         _aborted_run("3" * 16, reason=WorkflowAbortReason.SITE_UNAVAILABLE).model_copy(
             update={

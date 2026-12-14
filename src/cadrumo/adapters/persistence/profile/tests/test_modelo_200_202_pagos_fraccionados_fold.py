@@ -84,19 +84,21 @@ def test_m200_fold_in_credits_modalidad_40_2_instalments(tmp_path: Path) -> None
         amounts = {"1P": Decimal("300.00"), "2P": Decimal("450.00"), "3P": Decimal("250.00")}
         repository = CalculationObservationRepository()
         for period, amount in amounts.items():
-            repository.save(
-                repository.prepare_observation_envelope(
-                    _m202_observation(
-                        filing_year=_filing_year(), period=period, casilla_03=amount, casilla_34=Decimal("0")
-                    ),
-                    source_kind="app_filing",
-                    stamped_revision_id=revision_id_for_observation(
+            with bundled_indexed_authority().operation() as operation:
+                repository.save(
+                    repository.prepare_observation_envelope(
                         _m202_observation(
                             filing_year=_filing_year(), period=period, casilla_03=amount, casilla_34=Decimal("0")
-                        )
-                    ),
+                        ),
+                        source_kind="app_filing",
+                        stamped_revision_id=revision_id_for_observation(
+                            _m202_observation(
+                                filing_year=_filing_year(), period=period, casilla_03=amount, casilla_34=Decimal("0")
+                            )
+                        ),
+                        operation=operation,
+                    )
                 )
-            )
         values = _resolve_m200_pagos_fraccionados(repository)
         # Each 40.2 relation captures its modalidad-cuota instalment: the casilla-03
         # value persisted for that period.
@@ -112,19 +114,21 @@ def test_m200_fold_in_credits_modalidad_40_3_instalments(tmp_path: Path) -> None
         amounts = {"1P": Decimal("100.00"), "2P": Decimal("200.00"), "3P": Decimal("150.00")}
         repository = CalculationObservationRepository()
         for period, amount in amounts.items():
-            repository.save(
-                repository.prepare_observation_envelope(
-                    _m202_observation(
-                        filing_year=_filing_year(), period=period, casilla_03=Decimal("0"), casilla_34=amount
-                    ),
-                    source_kind="app_filing",
-                    stamped_revision_id=revision_id_for_observation(
+            with bundled_indexed_authority().operation() as operation:
+                repository.save(
+                    repository.prepare_observation_envelope(
                         _m202_observation(
                             filing_year=_filing_year(), period=period, casilla_03=Decimal("0"), casilla_34=amount
-                        )
-                    ),
+                        ),
+                        source_kind="app_filing",
+                        stamped_revision_id=revision_id_for_observation(
+                            _m202_observation(
+                                filing_year=_filing_year(), period=period, casilla_03=Decimal("0"), casilla_34=amount
+                            )
+                        ),
+                        operation=operation,
+                    )
                 )
-            )
         values = _resolve_m200_pagos_fraccionados(repository)
         assert {period: values.get(_REL_40_3[period]) for period in amounts} == amounts
         assert {values.get(_REL_40_2[period]) for period in amounts} == {Decimal("0")}
@@ -177,19 +181,21 @@ def test_is3_first_year_flag_never_overrides_a_filed_m202_value(tmp_path: Path) 
         amounts = {"1P": Decimal("300.00"), "2P": Decimal("450.00"), "3P": Decimal("250.00")}
         repository = CalculationObservationRepository()
         for period, amount in amounts.items():
-            repository.save(
-                repository.prepare_observation_envelope(
-                    _m202_observation(
-                        filing_year=_filing_year(), period=period, casilla_03=amount, casilla_34=Decimal("0")
-                    ),
-                    source_kind="app_filing",
-                    stamped_revision_id=revision_id_for_observation(
+            with bundled_indexed_authority().operation() as operation:
+                repository.save(
+                    repository.prepare_observation_envelope(
                         _m202_observation(
                             filing_year=_filing_year(), period=period, casilla_03=amount, casilla_34=Decimal("0")
-                        )
-                    ),
+                        ),
+                        source_kind="app_filing",
+                        stamped_revision_id=revision_id_for_observation(
+                            _m202_observation(
+                                filing_year=_filing_year(), period=period, casilla_03=amount, casilla_34=Decimal("0")
+                            )
+                        ),
+                        operation=operation,
+                    )
                 )
-            )
         values = _all_m202_relation_values(repository, no_base_periods=("1P", "2P", "3P"))
         # filed values preserved (each quarter's casilla-03 input), NOT zeroed
         assert {period: values.get(_REL_40_2[period]) for period in amounts} == amounts
@@ -211,13 +217,15 @@ def test_second_year_first_instalment_without_base_folds_the_filed_later_instalm
             observation = _m202_observation(
                 filing_year=_filing_year(), period=period, casilla_03=amount, casilla_34=Decimal("0")
             )
-            repository.save(
-                repository.prepare_observation_envelope(
-                    observation,
-                    source_kind="app_filing",
-                    stamped_revision_id=revision_id_for_observation(observation),
+            with bundled_indexed_authority().operation() as operation:
+                repository.save(
+                    repository.prepare_observation_envelope(
+                        observation,
+                        source_kind="app_filing",
+                        stamped_revision_id=revision_id_for_observation(observation),
+                        operation=operation,
+                    )
                 )
-            )
         assert _all_m202_relation_values(repository, no_base_periods=()).get(_REL_40_2["1P"]) is None
         values = _all_m202_relation_values(repository, no_base_periods=("1P",))
         assert values.get(_REL_40_2["1P"]) == Decimal("0")

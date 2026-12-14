@@ -46,6 +46,7 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import wor
 from cadrumo.application.modelo.verification_predicates import evaluate_verification_predicates
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.calculations.registry.schema_verification import VerificationPredicateDefinition
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFindingKind, ModeloVerificationFindingSeverity
@@ -168,7 +169,10 @@ def test_medios_ajenos_personal_asalariado_both_positive_fires_advisory() -> Non
         _CASILLA_1541_PERSONAL_ASALARIADO: Decimal("0.90"),
     }
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -186,7 +190,11 @@ def test_medios_ajenos_personal_asalariado_single_letra_holds() -> None:
     """Declaring only letra a), only letra b), or neither, never fires the advisory."""
     predicate = _predicate(_AB_PREDICATE_ID)
     for case_label, casilla_values in _AB_SINGLE_LETRA_CASES:
-        assert evaluate_verification_predicates((predicate,), casilla_values, workflow_profile()) == [], case_label
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), operation=operation)
+                == []
+            ), case_label
 
 
 def test_forestal_and_any_other_letra_both_positive_fires_advisory() -> None:
@@ -198,7 +206,10 @@ def test_forestal_and_any_other_letra_both_positive_fires_advisory() -> None:
             other_letra_casilla: Decimal("0.75"),
         }
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
 
         assert len(findings) == 1, other_letra_casilla
         assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY, other_letra_casilla
@@ -211,7 +222,11 @@ def test_forestal_alone_holds_for_every_pairing() -> None:
     casilla_values: dict[CasillaId, Decimal] = {_CASILLA_1547_FORESTAL: Decimal("0.80")}
     for predicate_id in _FORESTAL_PREDICATE_IDS:
         predicate = _predicate(predicate_id)
-        assert evaluate_verification_predicates((predicate,), casilla_values, workflow_profile()) == [], predicate_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), operation=operation)
+                == []
+            ), predicate_id
 
 
 def test_other_letra_alone_holds_for_every_pairing() -> None:
@@ -222,4 +237,8 @@ def test_other_letra_alone_holds_for_every_pairing() -> None:
         # single-casilla-positive case for exactly that pairing.
         other_id = next(cid for cid in _FORESTAL_OTHER_LETRA_CASILLAS if cid in predicate.expression)
         casilla_values: dict[CasillaId, Decimal] = {other_id: Decimal("0.75")}
-        assert evaluate_verification_predicates((predicate,), casilla_values, workflow_profile()) == [], predicate_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), operation=operation)
+                == []
+            ), predicate_id

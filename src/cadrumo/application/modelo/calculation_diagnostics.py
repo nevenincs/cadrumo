@@ -41,7 +41,7 @@ from contextlib import nullcontext
 from decimal import Decimal
 
 from ...core.casilla_id import CasillaId
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..aggregation.source_mesh import CalculationSourceDiagnostic
@@ -166,7 +166,7 @@ def collect_bucket_aggregation_advisory_diagnostics(
     bienes_inversion_repository: BienesInversionIvaRegisterRepositoryProtocol,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     invoice_reader: InvoiceCatalogueReader,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None = None,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return advisory diagnostics raised after bucket aggregation calculation.
@@ -238,7 +238,7 @@ def collect_bucket_aggregation_advisory_diagnostics(
             Appends this tuple to the source mesh diagnostics on the returned
             bucket aggregation result.
     """
-    with nullcontext(operation) if operation is not None else bundled_indexed_authority().operation() as authority:
+    with nullcontext(operation) as authority:
         profile_diagnostics = _profile_advisories(
             revision, casilla_values, modelo, period_token, filing_year, bucket_id, authority, profile
         )

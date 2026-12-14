@@ -813,7 +813,8 @@ def test_stale_pre_activity_m303_calculate_refuses_before_wallet_or_revision(tmp
         _store_ready_profile(_OPERATOR_PROFILE_ID, activity_start_date=date(2026, 5, 1))
         work_repository = WorkUnitCatalogueRepository(objects=profile.repository)
         calculation_repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        wallet_repository = IvaWalletDecisionRepository(objects=profile.repository)
+        with bundled_indexed_authority().operation() as operation:
+            wallet_repository = IvaWalletDecisionRepository(objects=profile.repository, operation=operation)
         work_unit = _store_work_unit(
             work_repository,
             bucket_id=_OPERATOR_PROFILE_ID,
@@ -907,7 +908,7 @@ def test_first_active_m303_period_allows_create_and_calculate(
         _store_ready_profile(_OPERATOR_PROFILE_ID, activity_start_date=date(2026, 5, 1))
         work_repository = WorkUnitCatalogueRepository(objects=profile.repository)
         calculation_repository = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        wallet_repository = IvaWalletDecisionRepository(objects=profile.repository)
+        wallet_repository = IvaWalletDecisionRepository(objects=profile.repository, operation=operation)
 
         with bundled_indexed_authority().operation() as operation:
             work_unit = create_work_unit(

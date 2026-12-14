@@ -33,6 +33,7 @@ from .....application.modelo.settlement_casilla import SETTLEMENT_SEMANTIC_ROLES
 from .....application.modelo.tests.advisory_diagnostic_repositories import advisory_diagnostic_repositories
 from .....core.casilla_id import CasillaId
 from .....core.modelo import Modelo
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.calculations.registry.schema_input_kind import InputKind
 from .....domain.calculations.registry.schema_references import TemporalProjectionDirection
@@ -95,19 +96,21 @@ def _source_diagnostics(
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Every diagnostic the COORDINATOR raises for this bucket."""
     repositories = advisory_diagnostic_repositories(bucket_id=_BUCKET_ID)
-    return collect_bucket_aggregation_advisory_diagnostics(
-        _revision(),
-        casilla_values,
-        modelo=Modelo("100").value,
-        period_token=_ANNUAL_PERIOD,
-        filing_year=_newest_authored_year(),
-        bucket_id=_BUCKET_ID,
-        observation_repository=repositories.observation,
-        prorrata_register_repository=repositories.prorrata_register,
-        bienes_inversion_repository=repositories.bienes_inversion,
-        transaction_repository=repositories.transactions,
-        invoice_reader=repositories.invoices,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return collect_bucket_aggregation_advisory_diagnostics(
+            _revision(),
+            casilla_values,
+            modelo=Modelo("100").value,
+            period_token=_ANNUAL_PERIOD,
+            filing_year=_newest_authored_year(),
+            bucket_id=_BUCKET_ID,
+            observation_repository=repositories.observation,
+            prorrata_register_repository=repositories.prorrata_register,
+            bienes_inversion_repository=repositories.bienes_inversion,
+            transaction_repository=repositories.transactions,
+            invoice_reader=repositories.invoices,
+            operation=operation,
+        )
 
 
 def _source_kinds(casilla_values: dict[CasillaId, Decimal]) -> set[str]:
@@ -185,19 +188,21 @@ def test_the_settlement_advisory_reaches_the_coordinator() -> None:
     assert any(casilla.semantic_role in SETTLEMENT_SEMANTIC_ROLES for casilla in authored.casillas)
     revision = _with_manual_settlement(authored)
     repositories = advisory_diagnostic_repositories(bucket_id=_BUCKET_ID)
-    diagnostics = collect_bucket_aggregation_advisory_diagnostics(
-        revision,
-        {},
-        modelo=Modelo("100").value,
-        period_token=_ANNUAL_PERIOD,
-        filing_year=filing_year,
-        bucket_id=_BUCKET_ID,
-        observation_repository=repositories.observation,
-        prorrata_register_repository=repositories.prorrata_register,
-        bienes_inversion_repository=repositories.bienes_inversion,
-        transaction_repository=repositories.transactions,
-        invoice_reader=repositories.invoices,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        diagnostics = collect_bucket_aggregation_advisory_diagnostics(
+            revision,
+            {},
+            modelo=Modelo("100").value,
+            period_token=_ANNUAL_PERIOD,
+            filing_year=filing_year,
+            bucket_id=_BUCKET_ID,
+            observation_repository=repositories.observation,
+            prorrata_register_repository=repositories.prorrata_register,
+            bienes_inversion_repository=repositories.bienes_inversion,
+            transaction_repository=repositories.transactions,
+            invoice_reader=repositories.invoices,
+            operation=operation,
+        )
     assert _SETTLEMENT in {diagnostic.source_kind for diagnostic in diagnostics}
 
 
@@ -212,19 +217,21 @@ def test_the_settlement_advisory_is_absent_where_the_revision_computes_it() -> N
     filing_year = _newest_authored_year()
     revision = published_authority_operation().snapshot("100", filing_year=filing_year, period=_ANNUAL_PERIOD).revision
     repositories = advisory_diagnostic_repositories(bucket_id=_BUCKET_ID)
-    diagnostics = collect_bucket_aggregation_advisory_diagnostics(
-        revision,
-        {},
-        modelo=Modelo("100").value,
-        period_token=_ANNUAL_PERIOD,
-        filing_year=filing_year,
-        bucket_id=_BUCKET_ID,
-        observation_repository=repositories.observation,
-        prorrata_register_repository=repositories.prorrata_register,
-        bienes_inversion_repository=repositories.bienes_inversion,
-        transaction_repository=repositories.transactions,
-        invoice_reader=repositories.invoices,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        diagnostics = collect_bucket_aggregation_advisory_diagnostics(
+            revision,
+            {},
+            modelo=Modelo("100").value,
+            period_token=_ANNUAL_PERIOD,
+            filing_year=filing_year,
+            bucket_id=_BUCKET_ID,
+            observation_repository=repositories.observation,
+            prorrata_register_repository=repositories.prorrata_register,
+            bienes_inversion_repository=repositories.bienes_inversion,
+            transaction_repository=repositories.transactions,
+            invoice_reader=repositories.invoices,
+            operation=operation,
+        )
     assert _SETTLEMENT not in {diagnostic.source_kind for diagnostic in diagnostics}
 
 

@@ -19,6 +19,7 @@ import inspect
 
 import pytest
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ..filed_capture_accumulator import FiledCaptureAccumulator
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -76,7 +77,8 @@ class TestTheAdvisoryReachesTheOperator:
     """A notice nothing forwards is the defect this closes."""
 
     def test_the_accumulator_carries_the_notices_it_reads(self) -> None:
-        accumulator = FiledCaptureAccumulator()
+        with bundled_indexed_authority().operation() as operation:
+            accumulator = FiledCaptureAccumulator(operation=operation)
         assert accumulator.recapture_notices == []
 
     def test_the_run_model_exposes_the_notices(self) -> None:

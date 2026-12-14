@@ -338,30 +338,32 @@ def import_official_quarter_observation(
             clock=FILE_AT,
             operation=operation,
         )
-    observation_repo.save(
-        observation_repo.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo=modelo,
-                filing_year=YEAR,
-                period=period,
-                observations=registry_grounded_observations(
+    with bundled_indexed_authority().operation() as operation:
+        observation_repo.save(
+            observation_repo.prepare_observation_envelope(
+                RegistryModeloObservation(
                     modelo=modelo,
                     filing_year=YEAR,
                     period=period,
-                    casilla_values=casilla_values,
+                    observations=registry_grounded_observations(
+                        modelo=modelo,
+                        filing_year=YEAR,
+                        period=period,
+                        casilla_values=casilla_values,
+                    ),
                 ),
-            ),
-            source_kind="aeat_sede_justificante",
-            captured_at=FILE_AT,
-            stamped_revision_id=snapshot.revision.id,
-            source_metadata={
-                "aeat_register_status": "ALTA",
-                "aeat_expediente_id": f"EXP-{modelo}-{YEAR}-{period}",
-                "aeat_justificante_csv": evidence_reference_id,
-                "authenticated_identity": TAX_ID,
-            },
+                source_kind="aeat_sede_justificante",
+                captured_at=FILE_AT,
+                stamped_revision_id=snapshot.revision.id,
+                source_metadata={
+                    "aeat_register_status": "ALTA",
+                    "aeat_expediente_id": f"EXP-{modelo}-{YEAR}-{period}",
+                    "aeat_justificante_csv": evidence_reference_id,
+                    "authenticated_identity": TAX_ID,
+                },
+                operation=operation,
+            )
         )
-    )
 
 
 def _prior_year_m100_filed_values() -> dict[CasillaId, Decimal]:

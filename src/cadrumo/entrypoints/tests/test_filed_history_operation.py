@@ -185,6 +185,7 @@ class _DeterministicFiledHistoryDiscovery:
         today: date | None = None,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> FiledHistoryDiscoveryReport:
         del filed_data_port
         assert effect_guard is not None and on_session_write is not None
@@ -228,27 +229,31 @@ def _local_pull(
         effect_guard: FiledEffectGuard,
         on_session_write: SessionWriteReporter,
         iva_wallet_target: FiledHistoryWalletTarget,
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> FiledHistoryOnboardingRun:
-        return await pull_filed_history(
-            certificate_secret_backend_factory=certificate_secret_backend_factory,
-            browser_session_factory=browser_session_factory,
-            operator_scope_ports=operator_scope_ports,
-            iva_remote_state_port=iva_remote_state_port,
-            notifications_ports=notifications_ports,
-            ports=ports,
-            filed_data_port=filed_data_port,
-            output_root=payload.resolved_output_root(),
-            iva_wallet_target=iva_wallet_target,
-            profile=profile,
-            today=payload.today,
-            limit=payload.limit,
-            dry_run=payload.dry_run,
-            discover=discover,
-            sync_run_repository=repository,
-            events=events,
-            effect_guard=effect_guard,
-            on_session_write=on_session_write,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            return await pull_filed_history(
+                certificate_secret_backend_factory=certificate_secret_backend_factory,
+                browser_session_factory=browser_session_factory,
+                operator_scope_ports=operator_scope_ports,
+                iva_remote_state_port=iva_remote_state_port,
+                notifications_ports=notifications_ports,
+                ports=ports,
+                filed_data_port=filed_data_port,
+                output_root=payload.resolved_output_root(),
+                iva_wallet_target=iva_wallet_target,
+                profile=profile,
+                today=payload.today,
+                limit=payload.limit,
+                dry_run=payload.dry_run,
+                discover=discover,
+                sync_run_repository=repository,
+                events=events,
+                effect_guard=effect_guard,
+                on_session_write=on_session_write,
+                operation=operation,
+            )
 
     return pull
 
@@ -280,29 +285,33 @@ def _routed_pull(discover: FiledHistoryDiscoveryPort):
         effect_guard: FiledEffectGuard,
         on_session_write: SessionWriteReporter,
         iva_wallet_target: FiledHistoryWalletTarget,
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> FiledHistoryOnboardingRun:
         del filed_data_port
         async with open_routed_declarations_register((document,), ver_click_timeout_ms=1500) as (register, routed):
-            run = await pull_filed_history(
-                certificate_secret_backend_factory=certificate_secret_backend_factory,
-                browser_session_factory=browser_session_factory,
-                operator_scope_ports=operator_scope_ports,
-                iva_remote_state_port=iva_remote_state_port,
-                notifications_ports=notifications_ports,
-                ports=ports,
-                filed_data_port=RoutedFiledDataCapturePort(register),
-                output_root=payload.resolved_output_root(),
-                iva_wallet_target=iva_wallet_target,
-                profile=profile,
-                today=payload.today,
-                limit=payload.limit,
-                dry_run=payload.dry_run,
-                discover=discover,
-                sync_run_repository=repository,
-                events=events,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-            )
+            with bundled_indexed_authority().operation() as operation:
+                run = await pull_filed_history(
+                    certificate_secret_backend_factory=certificate_secret_backend_factory,
+                    browser_session_factory=browser_session_factory,
+                    operator_scope_ports=operator_scope_ports,
+                    iva_remote_state_port=iva_remote_state_port,
+                    notifications_ports=notifications_ports,
+                    ports=ports,
+                    filed_data_port=RoutedFiledDataCapturePort(register),
+                    output_root=payload.resolved_output_root(),
+                    iva_wallet_target=iva_wallet_target,
+                    profile=profile,
+                    today=payload.today,
+                    limit=payload.limit,
+                    dry_run=payload.dry_run,
+                    discover=discover,
+                    sync_run_repository=repository,
+                    events=events,
+                    effect_guard=effect_guard,
+                    on_session_write=on_session_write,
+                    operation=operation,
+                )
             assert not routed.pending
             return run
 
@@ -322,6 +331,7 @@ def _composition_discovery(
         today: date | None = None,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> FiledHistoryDiscoveryReport:
         del filed_data_port, profile, today, effect_guard, on_session_write
         return FiledHistoryDiscoveryReport(
@@ -358,23 +368,25 @@ def _run_composition(
     iva_wallet_target: FiledHistoryWalletTarget = _unserved_wallet_target,
 ):
     composition = _test_filed_history_composition(tmp_path)
-    return asyncio.run(
-        pull_filed_history(
-            certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
-            browser_session_factory=composition.browser_session_factory,
-            operator_scope_ports=composition.operator_scope_ports,
-            iva_remote_state_port=composition.iva_remote_state_port,
-            notifications_ports=composition.notifications_ports,
-            ports=composition.ports,
-            filed_data_port=composition.filed_data_port,
-            output_root=tmp_path,
-            iva_wallet_target=iva_wallet_target,
-            profile=profile,
-            today=_COMPOSITION_TODAY,
-            dry_run=dry_run,
-            discover=_composition_discovery(*pairs),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return asyncio.run(
+            pull_filed_history(
+                certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
+                browser_session_factory=composition.browser_session_factory,
+                operator_scope_ports=composition.operator_scope_ports,
+                iva_remote_state_port=composition.iva_remote_state_port,
+                notifications_ports=composition.notifications_ports,
+                ports=composition.ports,
+                filed_data_port=composition.filed_data_port,
+                output_root=tmp_path,
+                iva_wallet_target=iva_wallet_target,
+                profile=profile,
+                today=_COMPOSITION_TODAY,
+                dry_run=dry_run,
+                discover=_composition_discovery(*pairs),
+                operation=operation,
+            ),
+        )
 
 
 def test_canonical_composition_preserves_every_discovered_pair_and_refusal(tmp_path: Path) -> None:
@@ -410,20 +422,22 @@ def test_canonical_composition_preserves_the_discovery_scoping_signal(tmp_path: 
     )
     composition = _test_filed_history_composition(tmp_path)
 
-    run = asyncio.run(
-        pull_filed_history(
-            certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
-            browser_session_factory=composition.browser_session_factory,
-            operator_scope_ports=composition.operator_scope_ports,
-            iva_remote_state_port=composition.iva_remote_state_port,
-            notifications_ports=composition.notifications_ports,
-            ports=composition.ports,
-            filed_data_port=composition.filed_data_port,
-            output_root=tmp_path,
-            iva_wallet_target=_unserved_wallet_target,
-            discover=discovery,
+    with bundled_indexed_authority().operation() as operation:
+        run = asyncio.run(
+            pull_filed_history(
+                certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
+                browser_session_factory=composition.browser_session_factory,
+                operator_scope_ports=composition.operator_scope_ports,
+                iva_remote_state_port=composition.iva_remote_state_port,
+                notifications_ports=composition.notifications_ports,
+                ports=composition.ports,
+                filed_data_port=composition.filed_data_port,
+                output_root=tmp_path,
+                iva_wallet_target=_unserved_wallet_target,
+                discover=discovery,
+                operation=operation,
+            )
         )
-    )
 
     assert run.scoping_signal is RegisterScopingSignal.LIKELY_UNIVERSAL
 
@@ -445,20 +459,22 @@ def test_canonical_composition_dry_run_preserves_scope_without_provenance(tmp_pa
 def test_canonical_composition_empty_discovery_short_circuits_truthfully(tmp_path: Path) -> None:
     discovery = _composition_discovery(scoping_signal=RegisterScopingSignal.LIKELY_NIF_SCOPED)
     composition = _test_filed_history_composition(tmp_path)
-    run = asyncio.run(
-        pull_filed_history(
-            certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
-            browser_session_factory=composition.browser_session_factory,
-            operator_scope_ports=composition.operator_scope_ports,
-            iva_remote_state_port=composition.iva_remote_state_port,
-            notifications_ports=composition.notifications_ports,
-            ports=composition.ports,
-            filed_data_port=composition.filed_data_port,
-            output_root=tmp_path,
-            iva_wallet_target=_unserved_wallet_target,
-            discover=discovery,
+    with bundled_indexed_authority().operation() as operation:
+        run = asyncio.run(
+            pull_filed_history(
+                certificate_secret_backend_factory=composition.certificate_secret_backend_factory,
+                browser_session_factory=composition.browser_session_factory,
+                operator_scope_ports=composition.operator_scope_ports,
+                iva_remote_state_port=composition.iva_remote_state_port,
+                notifications_ports=composition.notifications_ports,
+                ports=composition.ports,
+                filed_data_port=composition.filed_data_port,
+                output_root=tmp_path,
+                iva_wallet_target=_unserved_wallet_target,
+                discover=discovery,
+                operation=operation,
+            )
         )
-    )
 
     assert run.pairs == ()
     assert run.scoping_signal is RegisterScopingSignal.LIKELY_NIF_SCOPED
@@ -1176,6 +1192,8 @@ def test_supervisor_retains_filed_provider_cleanup_before_terminal_settlement(
             effect_guard: FiledEffectGuard,
             on_session_write: SessionWriteReporter,
             iva_wallet_target: FiledHistoryWalletTarget,
+            *,
+            operation: PinnedAuthorityOperation,
         ) -> FiledHistoryOnboardingRun:
             try:
                 if attached_primary:

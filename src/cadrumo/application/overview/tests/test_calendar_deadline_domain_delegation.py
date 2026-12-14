@@ -24,6 +24,7 @@ import pytest
 
 from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.effective_close import EffectiveFilingDeadline
 from ....domain.deadlines.festivos import DeadlineHolidayCoverage
@@ -96,17 +97,17 @@ def test_overview_window_lookup_returns_the_domain_entry() -> None:
     explicit while the deadline domain remains the sole matching authority.
     """
     unit = _work_unit()
-    assert registry_window_for_work_unit(unit) == resolve_filing_window(
-        _MODELO,
-        _FILING_YEAR,
-        unit.period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert registry_window_for_work_unit(unit, operation=operation) == resolve_filing_window(
+            _MODELO, _FILING_YEAR, unit.period, authority=operation
+        )
 
 
 def test_overview_reads_the_published_first_quarter_close_date() -> None:
     """The overview window retains the published M130 Q1 closing date."""
     unit = _work_unit()
-    window = registry_window_for_work_unit(unit)
+    with bundled_indexed_authority().operation() as operation:
+        window = registry_window_for_work_unit(unit, operation=operation)
     assert window is not None, "Modelo 130 1T must have a bundled registry deadline window"
 
     assert window.closes_on == date(_FILING_YEAR, 4, 20)
@@ -121,7 +122,8 @@ def test_overview_keeps_its_local_period_fallback_when_no_window_exists() -> Non
     """
     unmatched = Period.from_year_and_code(FOUR_DIGIT_YEAR_FIRST, "1T")
 
-    assert resolve_filing_window(_MODELO, FOUR_DIGIT_YEAR_FIRST, unmatched) is None
+    with bundled_indexed_authority().operation() as operation:
+        assert resolve_filing_window(_MODELO, FOUR_DIGIT_YEAR_FIRST, unmatched, authority=operation) is None
 
 
 # ---------------------------------------------------------------------------

@@ -77,6 +77,7 @@ from ...domain.attachments.m303_filing_evidence import (
     M303Exonerado390ApplicabilityAssertion,
     parse_m303_exonerado_390_applicability_attestation,
 )
+from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.modelos.work_unit import WorkUnitState
 from . import modelo_operation_test_support
 from .aggregate_operation_test_support import aggregate_conformance_command
@@ -309,7 +310,8 @@ def assert_iva_wallet_history_outcome(ctx: ExecutorOutcome) -> None:
     assert history.carry_forward_lots[0].remaining_amount == "40.00"
     assert history.authority_decision_count == 0
     assert ctx.iva_history_before is not None
-    assert IvaCompensationHistoryRepository().list_periods() == ctx.iva_history_before
+    with bundled_indexed_authority().operation() as operation:
+        assert IvaCompensationHistoryRepository().list_periods(operation=operation) == ctx.iva_history_before
 
 
 def assert_modelo_iva_wallet_correction_outcome(ctx: ExecutorOutcome) -> None:
@@ -323,9 +325,10 @@ def assert_modelo_iva_wallet_correction_outcome(ctx: ExecutorOutcome) -> None:
     assert correction.provenance is IvaCompensationStateProvenance.OPERATOR_CORRECTION
     assert correction.register_status is None
     assert correction.reason == "corrected opening balance"
-    persisted = IvaCompensationHistoryRepository(bucket_id=str(ctx.profile_id)).load_period(
-        correction.period.to_period()
-    )
+    with bundled_indexed_authority().operation() as operation:
+        persisted = IvaCompensationHistoryRepository(bucket_id=str(ctx.profile_id)).load_period(
+            correction.period.to_period(), operation=operation
+        )
     assert persisted is not None
     assert persisted.available_end_amount == Decimal("1200.50")
 
@@ -352,9 +355,10 @@ def assert_modelo_iva_wallet_seed_outcome(ctx: ExecutorOutcome) -> None:
     assert seeded.period.to_period() == Period.from_year_and_code(2024, "4T")
     assert seeded.amount == "500.00"
     assert seeded.provenance is IvaCompensationStateProvenance.OPERATOR_SEED
-    persisted_seed = IvaCompensationHistoryRepository(bucket_id=str(ctx.profile_id)).load_period(
-        seeded.period.to_period()
-    )
+    with bundled_indexed_authority().operation() as operation:
+        persisted_seed = IvaCompensationHistoryRepository(bucket_id=str(ctx.profile_id)).load_period(
+            seeded.period.to_period(), operation=operation
+        )
     assert persisted_seed is not None
     assert persisted_seed.available_end_amount == Decimal("500.00")
 
@@ -370,9 +374,10 @@ def assert_modelo_iva_wallet_override_outcome(ctx: ExecutorOutcome) -> None:
     assert overridden.evidence_locator == "synthetic:conformance:prior-compensation"
     assert str(overridden.selected_authority) == "taxpayer_override"
     assert str(overridden.divergence) == "override"
-    persisted_override = IvaWalletDecisionRepository().load_decision(
-        SEEDED_SOURCE_TAX_ID, overridden.period.to_period()
-    )
+    with bundled_indexed_authority().operation() as operation:
+        persisted_override = IvaWalletDecisionRepository(operation=operation).load_decision(
+            SEEDED_SOURCE_TAX_ID, overridden.period.to_period()
+        )
     assert persisted_override is not None
     assert str(persisted_override.selected_authority) == "taxpayer_override"
 

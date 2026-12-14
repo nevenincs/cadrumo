@@ -79,6 +79,7 @@ def _calculate(
         period=Period.from_year_and_code(_YEAR, "0A"),
         revision=revision,
         profile=withholding_work_profile(operation, facts=facts),
+        operation=operation,
     )
     resolved = InventorySourceResolver(inventory_repository=store).resolve(context)
     return resolved, add_expected_missing_binding_diagnostics(revision, resolved)

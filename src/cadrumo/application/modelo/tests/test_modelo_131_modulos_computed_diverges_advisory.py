@@ -20,6 +20,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.deadlines.models import IVARegime
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -113,6 +114,7 @@ def test_emits_single_advisory_warning_finding_when_violated() -> None:
         _CASILLA_01: Decimal("15000.00"),
         _COMPUTED: Decimal("21995.99"),
     }
-    findings = evaluate_verification_predicates((_predicate(),), values, _profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((_predicate(),), values, _profile(), operation=operation)
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY

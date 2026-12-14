@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ...application.invoices.catalogue_read_projection import InvoiceDocumentIndex
@@ -66,7 +68,7 @@ def prepare_invoice_evidence_conformance_case(
             without=("identity.",),
         ),
     )
-    ports = build_invoice_evidence_operation_ports(bucket_id=str(profile_id))
+    ports = build_invoice_evidence_operation_ports(bucket_id=str(profile_id), operation=operation)
     source = (
         Path(__file__).resolve().parents[2]
         / "application/ledger/tests/_evidence_corpus/facturae_32_recargo_invoice.xml"
@@ -134,7 +136,8 @@ def assert_invoice_evidence_confirmation_persisted(
     """Compare the full disclosure with encrypted invoice, link and audit records."""
     assert case.prepared is not None
     prepared = case.prepared
-    ports = build_invoice_evidence_operation_ports(bucket_id=prepared.bucket_id)
+    with bundled_indexed_authority().operation() as operation:
+        ports = build_invoice_evidence_operation_ports(bucket_id=prepared.bucket_id, operation=operation)
     catalogue = InvoiceCatalogueRepository(bucket_id=prepared.bucket_id).load()
     assert len(catalogue.invoices) == 1
     stored = catalogue.invoices[prepared.candidate.invoice_id]

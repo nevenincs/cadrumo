@@ -74,7 +74,7 @@ from ....core.casilla_value_kind import CasillaValueKind
 from ....core.config import Settings
 from ....core.modelo import Modelo
 from ....core.period import Period
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.tests.registry_observations import (
@@ -190,9 +190,11 @@ def _pull_the_m130_history(
         objects=objects,
         operation=published_authority_operation(),
     )
-    return tuple(
-        persist_filed_calculation_observation(_synthetic_register_row(period), ports=ports) for period in _M130_QUARTERS
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return tuple(
+            persist_filed_calculation_observation(_synthetic_register_row(period), ports=ports, operation=operation)
+            for period in _M130_QUARTERS
+        )
 
 
 def _seed_prior_year_m100_zero_carry(secure_objects: SecureObjectRepository) -> None:

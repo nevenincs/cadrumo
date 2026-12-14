@@ -40,10 +40,9 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 
 def apoderado_catalogue(ctx: typer.Context) -> ApoderamientosCatalogue:
     """Load the public scope catalogue through the command's pinned authority."""
-    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+    from .profile_support import authority_operation
 
-    with bundled_indexed_authority().operation() as operation:
-        return load_default_catalogue(operation=operation)
+    return load_default_catalogue(operation=authority_operation(ctx))
 
 
 def read_apoderado_status(ctx: typer.Context) -> ApoderadoStatusSnapshot:

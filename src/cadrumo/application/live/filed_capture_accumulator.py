@@ -95,7 +95,7 @@ class FiledCaptureAccumulator:
     ordering is preserved verbatim so report values stay byte-identical.
     """
 
-    operation: PinnedAuthorityOperation | None = None
+    operation: PinnedAuthorityOperation
     observation_paths: list[str] = field(default_factory=list)
     observation_ids: list[str] = field(default_factory=list)
     artefact_refs: list[str] = field(default_factory=list)
@@ -176,7 +176,7 @@ class FiledCaptureAccumulator:
             # Everything past this point writes. The divergence read above is
             # the preview's whole answer and it has already happened.
             return
-        manifest_path = ports.observation_persistence.persist_observation(observation)
+        manifest_path = ports.observation_persistence.persist_observation(observation, operation=self.operation)
         self.observation_paths.append(capture_report_path(manifest_path, output_root=output_root))
         self.observation_ids.append(manifest_path.name)
         self.artefact_refs.extend(
@@ -185,7 +185,9 @@ class FiledCaptureAccumulator:
             for storage_ref in (artefact.storage_ref,)
             if storage_ref is not None
         )
-        enrollment = enroll_filed_justificante_evidence(observation, ports=ports, bucket_id=bucket_id)
+        enrollment = enroll_filed_justificante_evidence(
+            observation, ports=ports, bucket_id=bucket_id, operation=self.operation
+        )
         self.justificante_csvs.extend(enrollment.justificante_csvs)
         self.justificante_csvs_by_observation[filed_observation_identity_key(observation)] = (
             enrollment.justificante_csvs

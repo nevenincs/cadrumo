@@ -41,10 +41,11 @@ def work_address_for_cli(
     period: str | None,
     revision: str | None,
     bucket_id: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkAddress:
     """Build the Modelo work address from the operator's CLI selectors."""
     exact_id = validate_work_unit_selector(work_unit_id) if work_unit_id is not None else None
-    typed_period = resolve_optional_cli_period(year=year, period=period, modelo=modelo)
+    typed_period = resolve_optional_cli_period(year=year, period=period, modelo=modelo, operation=operation)
     try:
         return modelo_work_address_from_operator_target(
             work_unit_id=exact_id,
@@ -53,6 +54,7 @@ def work_address_for_cli(
             period=typed_period,
             registry_revision_id=revision,
             bucket_id=bucket_id,
+            operation=operation,
         )
     except ModeloWorkPeriodTokenError as exc:
         raise bad_parameter_from_localized_context(exc) from exc
@@ -73,7 +75,7 @@ def require_active_profile() -> None:
         raise no_active_profile_refusal()
 
 
-def declared_period_tokens(modelo: str | None, *, operation: PinnedAuthorityOperation | None = None) -> tuple[str, ...]:
+def declared_period_tokens(modelo: str | None, *, operation: PinnedAuthorityOperation) -> tuple[str, ...]:
     """Return the registry-declared period tokens for one modelo.
 
     Pulls ``period_selector.declared_periods`` from every revision of the modelo
@@ -86,12 +88,7 @@ def declared_period_tokens(modelo: str | None, *, operation: PinnedAuthorityOper
     if not (modelo is not None and modelo) or not modelo.strip():
         return ()
     try:
-        if operation is not None:
-            return declared_modelo_period_tokens(modelo, operation=operation)
-        from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as operation:
-            return declared_modelo_period_tokens(modelo, operation=operation)
+        return declared_modelo_period_tokens(modelo, operation=operation)
     except CadrumoError:
         return ()
     except Exception:
@@ -103,7 +100,9 @@ def declared_period_tokens(modelo: str | None, *, operation: PinnedAuthorityOper
         return ()
 
 
-def resolve_year_period(year: int, period: str, *, modelo: str | None = None) -> Period:
+def resolve_year_period(
+    year: int, period: str, *, operation: PinnedAuthorityOperation, modelo: str | None = None
+) -> Period:
     """Normalise CLI ``--year/--period`` into a typed :class:`Period`.
 
     Operators pass AEAT registry tokens (``1T``, ``0A``, ``01``); the
@@ -117,41 +116,44 @@ def resolve_year_period(year: int, period: str, *, modelo: str | None = None) ->
     ``modelo`` is supplied the error instead explains the composition
     and enumerates the registry-declared period tokens for that modelo.
     """
-    admission = _period_admission(modelo, year, period)
+    admission = _period_admission(modelo, year, period, operation=operation)
     if admission is None:
         try:
             return Period.from_year_and_code(year, period.strip())
         except PeriodError as exc:
-            raise typer.BadParameter(_period_token_error(year, period, modelo, fallback=str(exc))) from exc
+            raise typer.BadParameter(
+                _period_token_error(year, period, modelo, operation=operation, fallback=str(exc))
+            ) from exc
     if admission.period is not None:
         return admission.period
     if admission.refusal_locale_key is not None and modelo is not None:
         raise CliRefusedBoundaryError(
             translated_message=admission.refusal_locale_key, context={"modelo": modelo.strip()}
         )
-    raise typer.BadParameter(_period_token_error(year, period, modelo))
+    raise typer.BadParameter(_period_token_error(year, period, modelo, operation=operation))
 
 
-def _period_admission(modelo: str | None, year: int, period: str) -> ModeloPeriodAdmission | None:
+def _period_admission(
+    modelo: str | None, year: int, period: str, *, operation: PinnedAuthorityOperation
+) -> ModeloPeriodAdmission | None:
     """The registry's admission of ``period`` for ``modelo``, or ``None`` without a modelo or a readable registry."""
     if modelo is None or not modelo.strip():
         return None
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
-
     try:
-        with bundled_indexed_authority().operation() as operation:
-            return admit_modelo_period(modelo.strip(), year, period, operation=operation)
+        return admit_modelo_period(modelo.strip(), year, period, operation=operation)
     except CadrumoError:
         return None
 
 
-def resolve_optional_cli_period(*, year: int | None, period: str | None, modelo: str | None) -> Period | None:
+def resolve_optional_cli_period(
+    *, year: int | None, period: str | None, modelo: str | None, operation: PinnedAuthorityOperation
+) -> Period | None:
     """Resolve a raw CLI period string when enough year context was supplied."""
     if period is None:
         return None
     if year is None:
         raise typer.BadParameter(tr("cli.common.errors.period_missing_year", token=period))
-    return resolve_year_period(year, period, modelo=modelo)
+    return resolve_year_period(year, period, modelo=modelo, operation=operation)
 
 
 def _period_token_error(
@@ -159,6 +161,7 @@ def _period_token_error(
     token: str,
     modelo: str | None,
     *,
+    operation: PinnedAuthorityOperation,
     fallback: str | None = None,
 ) -> str:
     """Build an operator-facing period-token error.
@@ -168,7 +171,7 @@ def _period_token_error(
     back to ``fallback`` (the raw registry message) only when no
     modelo-specific token set is available.
     """
-    declared = declared_period_tokens(modelo)
+    declared = declared_period_tokens(modelo, operation=operation)
     if declared:
         return tr(
             "cli.app.modelo.work.period_token_invalid",
@@ -191,7 +194,7 @@ def bare_period_error(
     period: str,
     *,
     fallback: str = "",
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> str:
     """Build an operator-facing error for an invalid bare ``--period`` token.
 

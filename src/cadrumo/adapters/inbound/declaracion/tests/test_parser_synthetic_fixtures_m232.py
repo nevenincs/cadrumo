@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..errors import DeclaracionParseError
 from ..parser import parse_declaracion
 from .parser_boundary_support import (
@@ -90,8 +91,10 @@ def test_parser_refuses_modelo_232_synthetic_fixture_below_the_supported_floor(
     expected_ejercicio: str,
 ) -> None:
     """A fixture for a year outside the support envelope is refused, never resolved."""
-    with pytest.raises(DeclaracionParseError):
-        parse_declaracion(fixture_path, modelo_override="232", año_override=year, period_override="0A")
+    with pytest.raises(DeclaracionParseError), bundled_indexed_authority().operation() as operation:
+        parse_declaracion(
+            fixture_path, modelo_override="232", año_override=year, period_override="0A", operation=operation
+        )
 
 
 def _assert_modelo_232_round_trip(
@@ -101,12 +104,10 @@ def _assert_modelo_232_round_trip(
     revision_id: str,
     expected_ejercicio: str,
 ) -> None:
-    filing = parse_declaracion(
-        fixture_path,
-        modelo_override="232",
-        año_override=year,
-        period_override="0A",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            fixture_path, modelo_override="232", año_override=year, period_override="0A", operation=operation
+        )
 
     assert filing.modelo == "232"
     assert filing.period == expected_period(year, "0A")

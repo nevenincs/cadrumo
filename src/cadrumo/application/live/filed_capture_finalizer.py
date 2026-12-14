@@ -21,6 +21,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .errors import LiveApplicationError
 from .filed_observation_persistence import (
     justificante_csvs_for_observation,
@@ -62,6 +63,7 @@ def finalize_filed_capture(
     justificante_csvs_by_observation: Mapping[tuple[str, int, str, str], tuple[str, ...]] | None = None,
     policy: FiledCaptureFailurePolicy,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> FiledCaptureFinalization:
     """Persist the latest filed observation per period into calculation history.
 
@@ -87,6 +89,7 @@ def finalize_filed_capture(
                         justificante_csvs_by_observation,
                     ),
                     ports=ports,
+                    operation=operation,
                 ),
             )
         except LiveApplicationError as exc:

@@ -8,6 +8,7 @@ import pytest
 
 from ....core.aggregation import BindingSourceKind, CounterpartSourceKind
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ..counterpart import (
     CounterpartAggregation,
     CounterpartObservation,
@@ -80,7 +81,8 @@ class TestAggregate347:
             _obs(nif="X1", op_kind="entregas_y_prestaciones", base="5000", source_id="t1"),
             _obs(nif="X1", op_kind="entrega_intracomunitaria_bienes", base="999", source_id="t2"),
         )
-        result = aggregate_counterpart_347(observations, period=_P_2025_ANNUAL)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_347(observations, period=_P_2025_ANNUAL, operation=operation)
         assert result.modelo == "347"
         assert len(result.rollups) == 1
         assert result.rollups[0].operation_kind == "entregas_y_prestaciones"
@@ -92,7 +94,8 @@ class TestAggregate347:
             _obs(nif="X1", op_kind="adquisiciones_y_recepciones", base="500", source_id="t3"),
             _obs(nif="X2", op_kind="entregas_y_prestaciones", base="1000", source_id="t4"),
         )
-        result = aggregate_counterpart_347(observations, period=_P_2025_ANNUAL)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_347(observations, period=_P_2025_ANNUAL, operation=operation)
         assert result.total_counterparties == 2
         x1_delivery = next(
             r for r in result.rollups if r.counterparty_nif == "X1" and r.operation_kind == "entregas_y_prestaciones"
@@ -107,7 +110,8 @@ class TestAggregate349:
             _obs(nif="DE1", op_kind="entrega_intracomunitaria_bienes", base="10000", country="DE", source_id="t1"),
             _obs(nif="DE1", op_kind="entregas_y_prestaciones", base="5000", country="DE", source_id="t2"),
         )
-        result = aggregate_counterpart_349(observations, period=_P_2025_Q1)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_349(observations, period=_P_2025_Q1, operation=operation)
         assert result.modelo == "349"
         assert len(result.rollups) == 1
         assert result.rollups[0].operation_kind == "entrega_intracomunitaria_bienes"
@@ -117,7 +121,8 @@ class TestAggregate349:
             _obs(nif="DE1", op_kind="entrega_intracomunitaria_bienes", base="10000", country="DE", source_id="t1"),
             _obs(nif="FR1", op_kind="entrega_intracomunitaria_bienes", base="5000", country="FR", source_id="t2"),
         )
-        result = aggregate_counterpart_349(observations, period=_P_2025_Q1)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_349(observations, period=_P_2025_Q1, operation=operation)
         de1 = next(r for r in result.rollups if r.counterparty_nif == "DE1")
         fr1 = next(r for r in result.rollups if r.counterparty_nif == "FR1")
         assert de1.counterparty_country == "DE"
@@ -143,7 +148,8 @@ class TestAggregate349:
             ),
         )
 
-        result = aggregate_counterpart_349(observations, period=_P_2025_Q1)
+        with bundled_indexed_authority().operation() as operation:
+            result = aggregate_counterpart_349(observations, period=_P_2025_Q1, operation=operation)
 
         assert {rollup.source_kind for rollup in result.rollups} == {
             BindingSourceKind.COLLECTIBLE_INVOICE,
@@ -218,8 +224,12 @@ class TestInvariants:
             _obs(nif="Z1", op_kind="arrendamientos_locales", base="500", source_id="t1"),
             _obs(nif="A1", op_kind="entregas_y_prestaciones", base="800", source_id="t2"),
         )
-        forward = aggregate_counterpart_347(observations, period=_P_2025_ANNUAL)
-        reverse = aggregate_counterpart_347(tuple(reversed(observations)), period=_P_2025_ANNUAL)
+        with bundled_indexed_authority().operation() as operation:
+            forward = aggregate_counterpart_347(observations, period=_P_2025_ANNUAL, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            reverse = aggregate_counterpart_347(
+                tuple(reversed(observations)), period=_P_2025_ANNUAL, operation=operation
+            )
         assert forward.model_dump_json() == reverse.model_dump_json()
 
 
@@ -304,8 +314,11 @@ class TestObservationBoundaryAuthorities:
         observation = _obs(nif="A1", op_kind=uncanonical, base="10000")
 
         for aggregate in (aggregate_counterpart_347, aggregate_counterpart_349):
-            with pytest.raises(ValueError, match="not a declared 347/349 clave"):
-                aggregate((observation,), period=_P_2025_ANNUAL)
+            with (
+                bundled_indexed_authority().operation() as operation,
+                pytest.raises(ValueError, match="not a declared 347/349 clave"),
+            ):
+                aggregate((observation,), period=_P_2025_ANNUAL, operation=operation)
 
     def test_a_349_clave_still_routes_past_the_347_pass(self) -> None:
         """Cross-modelo filtering is correct and is deliberately left intact.
@@ -316,7 +329,8 @@ class TestObservationBoundaryAuthorities:
         """
         observation = _obs(nif="A1", op_kind="entrega_intracomunitaria_bienes", base="10000")
 
-        aggregation = aggregate_counterpart_347((observation,), period=_P_2025_ANNUAL)
+        with bundled_indexed_authority().operation() as operation:
+            aggregation = aggregate_counterpart_347((observation,), period=_P_2025_ANNUAL, operation=operation)
         assert aggregation.total_counterparties == 0
 
     def test_canonical_observation_is_admitted_and_aggregates(self) -> None:
@@ -335,5 +349,6 @@ class TestObservationBoundaryAuthorities:
         assert observation.operation_period == "0A"
         assert observation.accrued_on == "2025-03-15"
 
-        aggregation = aggregate_counterpart_347((observation,), period=_P_2025_ANNUAL)
+        with bundled_indexed_authority().operation() as operation:
+            aggregation = aggregate_counterpart_347((observation,), period=_P_2025_ANNUAL, operation=operation)
         assert aggregation.total_counterparties == 1

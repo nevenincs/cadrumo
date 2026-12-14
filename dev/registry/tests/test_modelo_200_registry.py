@@ -819,12 +819,14 @@ def _render_scenario_payload(scenario, *, registry_root, authority, period) -> t
         ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
         sink = _ScenarioPayloadSink()
         producer_snapshot = scenario.producer_snapshot()
-        export_draft(
-            draft,
-            payload_consumer=sink,
-            producer_snapshot=producer_snapshot,
-            prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=scenario.product_software_identity_factory(),
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft,
+                payload_consumer=sink,
+                producer_snapshot=producer_snapshot,
+                prior_domiciliation_election=scenario.prior_domiciliation_election,
+                product_software_identity=scenario.product_software_identity_factory(),
+                schema_provider=provider,
+                operation=operation,
+            )
     return sink.payload, producer_snapshot.model_profile

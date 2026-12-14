@@ -13,6 +13,7 @@ from datetime import date
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.period import Period
@@ -35,7 +36,10 @@ def test_subview_projects_revision_completeness_manifest() -> None:
 
 def test_build_runtime_schema_provider_subview_carries_manifest() -> None:
     period = Period.from_year_and_code(2025, "1T")
-    provider = build_runtime_schema_provider(modelos=("130",), filing_year=period.filing_year, period=period)
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(
+            modelos=("130",), filing_year=period.filing_year, period=period, operation=operation
+        )
 
     subview = provider.get_subview("130")
 

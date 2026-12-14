@@ -33,6 +33,7 @@ from ....application.diagnostics_repair_documents import (
 from ....core.bucket_pointer import resolve_active_bucket_id
 from ....core.json_contract import strict_round_trip
 from ..common import emit_envelope, resolve_cli_precondition_action
+from ..state_projection_support import authority_operation
 from .connectivity_rendering import render_browser_connectivity_text
 
 if TYPE_CHECKING:
@@ -48,7 +49,7 @@ def repair(ctx: typer.Context) -> None:
 
     from ..state_projection_support import diagnostics_ports
 
-    report = build_config_repair_report(ports=diagnostics_ports(ctx))
+    report = build_config_repair_report(ports=diagnostics_ports(ctx), operation=authority_operation(ctx))
     result = resolved_payload(
         ConfigRepairResult, repair_report_document(report), resolve_action=resolve_cli_precondition_action
     )

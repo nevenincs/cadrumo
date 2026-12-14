@@ -15,6 +15,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.errors.error_codes import ErrorCategory, get_registered_error_code
 from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -75,7 +77,11 @@ def _blocked_decision() -> IvaCompensationReconciliationDecision:
 
 
 def _refused_through_the_door() -> ModeloIvaWalletReconciliationBlockedError:
-    with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised, iva_wallet_door(_WORK_UNIT_ID):
+    with (
+        pytest.raises(ModeloIvaWalletReconciliationBlockedError) as raised,
+        iva_wallet_door(_WORK_UNIT_ID),
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             "303",
             _YEAR,
@@ -88,6 +94,7 @@ def _refused_through_the_door() -> ModeloIvaWalletReconciliationBlockedError:
             caller_binding_values={},
             backend_binding_values={},
             decision=_blocked_decision(),
+            operation=operation,
         )
     return raised.value
 

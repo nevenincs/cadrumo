@@ -31,6 +31,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.contribuyente.renta_codes import FiscalResidency
 from cadrumo.domain.deadlines.models import IVARegime
 
@@ -98,7 +99,10 @@ def test_m210_advisory_fires_when_rendimientos_positive_but_base_zero() -> None:
         _BASE_IMPONIBLE: Decimal("0"),
     }
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -114,7 +118,10 @@ def test_m210_advisory_silent_when_base_imponible_present() -> None:
         _BASE_IMPONIBLE: Decimal("4500.00"),
     }
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
     assert findings == []
 
 
@@ -132,9 +139,14 @@ def test_m210_advisory_silent_when_no_rendimientos() -> None:
     }
     absent: dict[CasillaId, Decimal] = {}
 
-    assert evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile()) == []
-    assert evaluate_verification_predicates((predicate,), negative, workflow_profile()) == []
-    assert evaluate_verification_predicates((predicate,), absent, workflow_profile()) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile(), operation=operation) == []
+        )
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((predicate,), negative, workflow_profile(), operation=operation) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((predicate,), absent, workflow_profile(), operation=operation) == []
 
 
 def _m210_inmobiliaria_advisory_predicate() -> VerificationPredicateDefinition:
@@ -160,7 +172,10 @@ def test_m210_inmobiliaria_advisory_fires_when_tipo_renta_inmobiliaria_and_base_
     casilla_values: dict[CasillaId, Decimal] = {_BASE_IMPONIBLE: Decimal("0")}
     text_values: dict[CasillaId, str] = {_TIPO_RENTA: "inmobiliaria"}
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), text_values)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), text_values, operation=operation
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -174,7 +189,10 @@ def test_m210_inmobiliaria_advisory_silent_when_base_imponible_present() -> None
     casilla_values: dict[CasillaId, Decimal] = {_BASE_IMPONIBLE: Decimal("2200.50")}
     text_values: dict[CasillaId, str] = {_TIPO_RENTA: "inmobiliaria"}
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), text_values)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), text_values, operation=operation
+        )
     assert findings == []
 
 
@@ -186,9 +204,19 @@ def test_m210_inmobiliaria_advisory_silent_when_tipo_renta_is_not_inmobiliaria()
     general_text: dict[CasillaId, str] = {_TIPO_RENTA: "general"}
     no_text_values: dict[CasillaId, Decimal] = {_BASE_IMPONIBLE: Decimal("0")}
 
-    assert evaluate_verification_predicates((predicate,), general_zero_base, workflow_profile(), general_text) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            evaluate_verification_predicates(
+                (predicate,), general_zero_base, workflow_profile(), general_text, operation=operation
+            )
+            == []
+        )
     # No text_values at all (tipo_renta unresolved) also holds trivially.
-    assert evaluate_verification_predicates((predicate,), no_text_values, workflow_profile()) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            evaluate_verification_predicates((predicate,), no_text_values, workflow_profile(), operation=operation)
+            == []
+        )
 
 
 def _non_eea_irnr_profile() -> TaxpayerProfile:
@@ -237,7 +265,10 @@ def test_m210_ue_residente_advisory_fires_when_country_is_not_eu_eea() -> None:
     assert profile.ue_eee_status_on(_ON) is False
     text_values: dict[CasillaId, str] = {_TIPO_RENTA: "ue_residente"}
 
-    findings = evaluate_verification_predicates((predicate,), {}, profile, text_values, fact_date=_ON)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), {}, profile, text_values, fact_date=_ON, operation=operation
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -252,7 +283,10 @@ def test_m210_ue_residente_advisory_silent_when_country_is_eu_eea() -> None:
     assert profile.ue_eee_status_on(_ON) is True
     text_values: dict[CasillaId, str] = {_TIPO_RENTA: "ue_residente"}
 
-    findings = evaluate_verification_predicates((predicate,), {}, profile, text_values, fact_date=_ON)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), {}, profile, text_values, fact_date=_ON, operation=operation
+        )
     assert findings == []
 
 
@@ -262,6 +296,8 @@ def test_m210_ue_residente_advisory_silent_when_tipo_renta_is_not_ue_residente()
     profile = _non_eea_irnr_profile()
 
     general_text: dict[CasillaId, str] = {_TIPO_RENTA: "general"}
-    assert evaluate_verification_predicates((predicate,), {}, profile, general_text) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((predicate,), {}, profile, general_text, operation=operation) == []
     # No text_values at all (tipo_renta unresolved) also holds trivially.
-    assert evaluate_verification_predicates((predicate,), {}, profile) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((predicate,), {}, profile, operation=operation) == []

@@ -23,6 +23,8 @@ from types import MappingProxyType
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....tests.log_records import delivered_records
 from ..categories import PortalCategory
 from ..codes import Portal
@@ -121,20 +123,23 @@ def test_get_portal_unknown_string_raises() -> None:
 
 def test_portals_for_modelo_scope_is_filing_and_borrador() -> None:
     """``portals_for_modelo`` returns FILING / BORRADOR only."""
-    entries = portals_for_modelo("130")
+    with bundled_indexed_authority().operation() as operation:
+        entries = portals_for_modelo("130", operation=operation)
     categories = {e.category for e in entries}
     assert categories == {PortalCategory.FILING}
 
 
 def test_portals_for_modelo_excludes_censo_for_036() -> None:
     """Modelo 036 CENSO portal is not surfaced by ``portals_for_modelo``."""
-    entries = portals_for_modelo("036")
+    with bundled_indexed_authority().operation() as operation:
+        entries = portals_for_modelo("036", operation=operation)
     assert entries == ()
 
 
 def test_portals_for_modelo_accepts_string_code() -> None:
     """``portals_for_modelo`` accepts the canonical string code."""
-    entries = portals_for_modelo("130")
+    with bundled_indexed_authority().operation() as operation:
+        entries = portals_for_modelo("130", operation=operation)
     assert len(entries) > 0
     # Pin sort contract — entries must be sorted by portal value so callers
     # can rely on deterministic iteration.
@@ -152,7 +157,8 @@ def test_portals_for_modelo_accepts_string_code() -> None:
 
 def test_portals_for_modelo_without_portal_returns_empty_tuple() -> None:
     """A valid identifier without portal metadata returns no entries."""
-    assert portals_for_modelo("999") == ()
+    with bundled_indexed_authority().operation() as operation:
+        assert portals_for_modelo("999", operation=operation) == ()
 
 
 def test_portals_by_category_counts_and_sort_match_reference_breakdown() -> None:

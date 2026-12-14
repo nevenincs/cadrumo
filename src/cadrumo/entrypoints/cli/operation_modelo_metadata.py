@@ -32,10 +32,12 @@ from ...application.modelo.work_change_contracts import (
 )
 from ...application.operations.public_period import PublicPeriod
 from ...core.bucket_pointer import resolve_active_bucket_id
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.modelos.work_unit import WorkUnit
 from .common import no_active_profile_refusal
 from .modelo_behavior_support import work_address_for_cli
 from .modelo_cli_support import selector_bad_parameter
+from .state_projection_support import authority_operation
 
 _TIMEOUT_SECONDS = 120.0
 
@@ -58,6 +60,7 @@ def _request(
     period: str | None,
     revision: str | None,
     bucket_id: str | None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkMetadataRequest:
     if bucket_id is not None and bucket_id.strip() and bucket_id.strip() != str(client.profile_id):
         raise FrontendRefusedError(AccessDenialCode.PROFILE_MISMATCH.value)
@@ -69,6 +72,7 @@ def _request(
             period=period,
             revision=revision,
             bucket_id=bucket_id,
+            operation=operation,
         )
     except ModeloWorkAddressNotFoundError as error:
         raise selector_bad_parameter(error) from error
@@ -92,6 +96,7 @@ def _read_unit(
     revision: str | None,
     bucket_id: str | None,
     deadline: float,
+    operation: PinnedAuthorityOperation,
 ) -> WorkUnit:
     request = _request(
         client,
@@ -101,6 +106,7 @@ def _read_unit(
         period=period,
         revision=revision,
         bucket_id=bucket_id,
+        operation=operation,
     )
     observed = read_modelo_work_metadata(client, request, timeout=remaining_budget(deadline))
     return observed.projection.unit.to_work_unit()
@@ -149,6 +155,7 @@ def read_modelo_work_unit(
             revision=revision,
             bucket_id=bucket_id,
             deadline=time.monotonic() + _TIMEOUT_SECONDS,
+            operation=authority_operation(ctx),
         )
     except (ModeloMetadataRunError, FrontendRefusedError, RefusalError) as error:
         raise _refuse(error) from error
@@ -179,6 +186,7 @@ def rename_modelo_work(
             revision=revision,
             bucket_id=bucket_id,
             deadline=deadline,
+            operation=authority_operation(ctx),
         )
         completed = run_modelo_metadata_mutation(
             client,
@@ -224,6 +232,7 @@ def discard_modelo_work(
             revision=revision,
             bucket_id=bucket_id,
             deadline=deadline,
+            operation=authority_operation(ctx),
         )
         completed = run_modelo_metadata_mutation(
             client,

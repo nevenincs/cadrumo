@@ -372,7 +372,7 @@ class DeadlineEngine:
         self,
         *,
         due_soon_days: int = DEFAULT_DUE_SOON_DAYS,
-        authority: PinnedAuthorityOperation | None = None,
+        authority: PinnedAuthorityOperation,
         profile_for_period: Callable[[Period], TaxpayerProfile] | None = None,
     ) -> None:
         """Construct an engine.
@@ -380,8 +380,7 @@ class DeadlineEngine:
         Args:
             due_soon_days: Days before ``closes_on`` that flag
                 ``DUE_SOON``. Must be ``>= 0``.
-            authority: Optional generation-pinned authority operation. When
-                omitted, one indexed operation is opened per public query.
+            authority: Generation-pinned authority operation.
             profile_for_period: Optional projection of the facts in force for
                 each period when computing a schedule.
 
@@ -722,13 +721,7 @@ class DeadlineEngine:
     @contextmanager
     def _operation_context(self) -> Generator[PinnedAuthorityOperation]:
         """Yield one pinned operation for a complete deadline query."""
-        if self._authority is not None:
-            yield self._authority
-            return
-        from ..calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as operation:
-            yield operation
+        yield self._authority
 
     def _deadline_windows(
         self,
@@ -1118,21 +1111,23 @@ def compute_obligation_schedule(
     return engine.compute(profile, today.year, today=today)
 
 
-def applies_to(profile: TaxpayerProfile, modelo: str) -> bool:
+def applies_to(profile: TaxpayerProfile, modelo: str, *, operation: PinnedAuthorityOperation) -> bool:
     """Return whether registry deadline conditions match for ``modelo``.
 
     Args:
         profile: The :class:`TaxpayerProfile` to evaluate conditions against.
         modelo: The AEAT modelo identifier to check.
+        operation: Generation-pinned authority operation.
     """
-    return DeadlineEngine().applies_to(profile, modelo)
+    return DeadlineEngine(authority=operation).applies_to(profile, modelo)
 
 
-def explain(profile: TaxpayerProfile, modelo: str) -> str:
+def explain(profile: TaxpayerProfile, modelo: str, *, operation: PinnedAuthorityOperation) -> str:
     """Return registry-backed deadline applicability text for ``modelo``.
 
     Args:
         profile: The :class:`TaxpayerProfile` to evaluate conditions against.
         modelo: The AEAT modelo identifier to look up.
+        operation: Generation-pinned authority operation.
     """
-    return DeadlineEngine().explain(profile, modelo)
+    return DeadlineEngine(authority=operation).explain(profile, modelo)

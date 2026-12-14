@@ -668,6 +668,7 @@ def prepare_invoice_confirmation(
             draft,
             invoice_date=classification_date,
             operator_restated_amounts=operator_restated_amounts,
+            operation=operation,
         ),
         supply_nature=supply_nature,
         operator_category=iva_category,
@@ -728,6 +729,7 @@ def build_confirmed_invoice_candidate(
     notes: str,
     catalogue_creation_ports: CatalogueCreationPorts,
     preparation: InvoiceConfirmationPreparation,
+    operation: PinnedAuthorityOperation,
 ) -> Invoice:
     """Resolve operator/document fields and build the exact catalogue candidate."""
     draft = preparation.draft
@@ -737,8 +739,7 @@ def build_confirmed_invoice_candidate(
     # supplier invoice may legitimately omit.  Reporting that omission first
     # would hide the document's positive evidence that somebody else issued it.
     refuse_an_issued_document_the_filer_did_not_issue(
-        kind=kind,
-        extracted_supplier_tax_id=draft.supplier_tax_id,
+        kind=kind, extracted_supplier_tax_id=draft.supplier_tax_id, operation=operation
     )
     counterparty_side = counterparty_draft_side(draft, kind=kind)
     resolved_counterparty_tax_id = agreed_counterparty_tax_id(
@@ -748,7 +749,7 @@ def build_confirmed_invoice_candidate(
     )
     if resolved_counterparty_tax_id is None:
         refuse_an_absent_confirmed_field(field="counterparty_tax_id")
-    refuse_a_counterparty_that_is_the_filer(resolved_counterparty_tax_id)
+    refuse_a_counterparty_that_is_the_filer(resolved_counterparty_tax_id, operation=operation)
     resolved_invoice_number = operator_value_or_reading(invoice_number, draft.invoice_number)
     if resolved_invoice_number is None:
         refuse_an_absent_confirmed_field(field="invoice_number")
@@ -812,6 +813,7 @@ def build_confirmed_invoice_candidate(
             suplido_amount=draft.suplidos_amount,
             lines=confirmed_lines,
             rate_provider=catalogue_creation_ports.rate_provider,
+            operation=operation,
         )
     except ValidationError as error:
         refusal = _retention_figure_refusal(error)
@@ -1118,6 +1120,7 @@ def prepare_invoice_confirmation_from_evidence(
         notes=notes,
         catalogue_creation_ports=catalogue_creation_ports,
         preparation=preparation,
+        operation=operation,
     )
     return PreparedInvoiceConfirmation(
         candidate=candidate,

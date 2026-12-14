@@ -123,13 +123,15 @@ def _context(
     bucket_id: str = _BUCKET_ID,
 ) -> CalculationSourceContext:
     snapshot = published_authority_operation().snapshot(modelo, filing_year=_FILING_YEAR, period=period)
-    return CalculationSourceContext(
-        bucket_id=bucket_id,
-        modelo=modelo,
-        filing_year=_FILING_YEAR,
-        period=Period.from_year_and_code(_FILING_YEAR, period),
-        revision=snapshot.revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=bucket_id,
+            modelo=modelo,
+            filing_year=_FILING_YEAR,
+            period=Period.from_year_and_code(_FILING_YEAR, period),
+            revision=snapshot.revision,
+            operation=operation,
+        )
 
 
 def _m303_revision() -> ModeloRevision:
@@ -191,32 +193,34 @@ def _save_current_year_m303_prorrata_observation(
         {_CURRENT_YEAR_PRORRATA_ID: percentage},
         source_locator="justificante:303-4T",
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo="303",
-                filing_year=_FILING_YEAR,
-                period="4T",
-                observations=tuple(
-                    CasillaObservation(
-                        casilla_id=casilla_id,
-                        value=value,
-                        legal_refs=("ley-37-1992:art-104",),
-                        source_refs=("aeat-dr-303-2025",),
-                    )
-                    for casilla_id, value in values.items()
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                RegistryModeloObservation(
+                    modelo="303",
+                    filing_year=_FILING_YEAR,
+                    period="4T",
+                    observations=tuple(
+                        CasillaObservation(
+                            casilla_id=casilla_id,
+                            value=value,
+                            legal_refs=("ley-37-1992:art-104",),
+                            source_refs=("aeat-dr-303-2025",),
+                        )
+                        for casilla_id, value in values.items()
+                    ),
                 ),
-            ),
-            source_kind="aeat_sede_justificante",
-            source_headers=headers,
-            stamped_revision_id=snapshot.revision.id,
-            source_metadata={
-                "aeat_register_status": "ALTA",
-                "aeat_expediente_id": "EXP-303-4T",
-                "authenticated_identity": "12345678Z",
-            },
+                source_kind="aeat_sede_justificante",
+                source_headers=headers,
+                stamped_revision_id=snapshot.revision.id,
+                source_metadata={
+                    "aeat_register_status": "ALTA",
+                    "aeat_expediente_id": "EXP-303-4T",
+                    "authenticated_identity": "12345678Z",
+                },
+                operation=operation,
+            )
         )
-    )
 
 
 def test_advisory_surfaces_proposed_casilla_43_for_in_window_goods() -> None:
@@ -660,6 +664,7 @@ def test_nonempty_early_m303_register_admits_period_figures_and_preserves_defini
             filing_year=2026,
             period=period,
             revision=snapshot.revision,
+            operation=operation,
         )
         record = _register().records[0]
         if not in_window_good:

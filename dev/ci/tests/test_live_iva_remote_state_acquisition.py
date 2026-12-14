@@ -745,6 +745,7 @@ def test_remote_state_capture_refuses_without_active_profile(
                 year_to=FILING_YEAR,
                 target_year=FILING_YEAR,
                 target_period=_TARGET_2T,
+                authority_operation=operation,
             )
 
         asyncio.run(run())
@@ -757,7 +758,9 @@ def test_standalone_iva_wallet_capture_refuses_without_active_profile(
         ports = _remote_state_port(tmp_path / "remote-state", operation=operation)
 
         async def run() -> None:
-            await capture_iva_compensation_wallet(ports=ports, target_year=FILING_YEAR, target_period=_TARGET_2T)
+            await capture_iva_compensation_wallet(
+                ports=ports, target_year=FILING_YEAR, target_period=_TARGET_2T, authority_operation=operation
+            )
 
         asyncio.run(run())
 
@@ -774,6 +777,7 @@ def test_standalone_iva_history_capture_refuses_without_active_profile(
                 year_from=FILING_YEAR,
                 year_to=FILING_YEAR,
                 output_root=tmp_path / "history",
+                authority_operation=operation,
             )
 
         asyncio.run(run())

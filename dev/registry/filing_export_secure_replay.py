@@ -141,15 +141,17 @@ def _export_to_consumer(
     payload_consumer: FilingExportPayloadConsumer,
     schema_provider: RegistrySchemaAccessor,
 ) -> FilingExportConsumedResult:
-    return export_draft(
-        proof_input.draft,
-        payload_consumer=payload_consumer,
-        producer_snapshot=proof_input.producer_snapshot,
-        dictionary_values=dictionary_mapping(proof_input.dictionary_values),
-        prior_domiciliation_election=proof_input.prior_domiciliation_election,
-        product_software_identity=proof_input.product_software_identity,
-        schema_provider=schema_provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return export_draft(
+            proof_input.draft,
+            payload_consumer=payload_consumer,
+            producer_snapshot=proof_input.producer_snapshot,
+            dictionary_values=dictionary_mapping(proof_input.dictionary_values),
+            prior_domiciliation_election=proof_input.prior_domiciliation_election,
+            product_software_identity=proof_input.product_software_identity,
+            schema_provider=schema_provider,
+            operation=operation,
+        )
 
 
 def _require_source_evidence(

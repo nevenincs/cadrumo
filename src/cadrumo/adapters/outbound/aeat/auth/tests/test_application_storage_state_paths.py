@@ -112,6 +112,7 @@ def test_all_provider_reset_leaves_unrelated_bucket_session_bytes_identical(
                 all_providers=True,
                 certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                operation=operation,
             )
             assert session_store.exists(session_a) is False
 

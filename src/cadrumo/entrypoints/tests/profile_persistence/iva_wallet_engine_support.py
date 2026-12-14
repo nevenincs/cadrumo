@@ -13,6 +13,7 @@ from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCom
 from cadrumo.application.modelo.iva_wallet_gate import resolve_iva_compensation_decision_for_calculation
 from cadrumo.application.user_profile.projections import profile_path_values_for_bucket
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
 )
@@ -185,26 +186,28 @@ def store_prior_303_compensation(
     filing_year: int = TARGET_YEAR,
     period: str = "1T",
 ) -> None:
-    repo.save(
-        repo.prepare_observation_envelope(
-            _prior_303_compensation_observation(
-                amount=amount,
-                filing_year=filing_year,
-                period=period,
-            ),
-            source_kind="aeat_sede_justificante",
-            source_headers=(
-                ObservedHeaderFact(
-                    header_key="filing.result_disposition",
-                    value="C",
-                    source_artefact_kind="submitted_file",
-                    source_locator="test:iva-wallet:prior-declaration-type",
+    with bundled_indexed_authority().operation() as operation:
+        repo.save(
+            repo.prepare_observation_envelope(
+                _prior_303_compensation_observation(
+                    amount=amount,
+                    filing_year=filing_year,
+                    period=period,
                 ),
-            ),
-            stamped_revision_id=snapshot_303(filing_year=filing_year, period=period).revision.id,
-            captured_at=DECIDED_AT,
+                source_kind="aeat_sede_justificante",
+                source_headers=(
+                    ObservedHeaderFact(
+                        header_key="filing.result_disposition",
+                        value="C",
+                        source_artefact_kind="submitted_file",
+                        source_locator="test:iva-wallet:prior-declaration-type",
+                    ),
+                ),
+                stamped_revision_id=snapshot_303(filing_year=filing_year, period=period).revision.id,
+                captured_at=DECIDED_AT,
+                operation=operation,
+            )
         )
-    )
 
 
 def work_unit_repositories() -> tuple[
@@ -374,35 +377,36 @@ def work_unit_and_revision_for_wallet_gate(
 
 
 def save_wallet_gate_decision(*, amount: Decimal, blocked: bool = False) -> None:
-    IvaWalletDecisionRepository().save_decision(
-        IvaCompensationReconciliationDecision(
-            taxpayer_nif=TAXPAYER_NIF,
-            target_year=TARGET_YEAR,
-            target_period=period(TARGET_YEAR, TARGET_PERIOD),
-            target_registry_snapshot_ref=snapshot_303().snapshot_ref,
-            source_registry_snapshot_refs=(),
-            authority_sources=(
-                IvaCompensationAuthoritySource(
-                    source_kind="aeat_wallet",
-                    amount=amount,
-                    source_locator="test://wallet",
-                    captured_at=DECIDED_AT,
-                    registry_snapshot_refs=(),
+    with bundled_indexed_authority().operation() as operation:
+        IvaWalletDecisionRepository(operation=operation).save_decision(
+            IvaCompensationReconciliationDecision(
+                taxpayer_nif=TAXPAYER_NIF,
+                target_year=TARGET_YEAR,
+                target_period=period(TARGET_YEAR, TARGET_PERIOD),
+                target_registry_snapshot_ref=snapshot_303().snapshot_ref,
+                source_registry_snapshot_refs=(),
+                authority_sources=(
+                    IvaCompensationAuthoritySource(
+                        source_kind="aeat_wallet",
+                        amount=amount,
+                        source_locator="test://wallet",
+                        captured_at=DECIDED_AT,
+                        registry_snapshot_refs=(),
+                    ),
                 ),
+                selected_authority="aeat_wallet" if not blocked else "missing",
+                selected_amount=amount if not blocked else None,
+                wallet_amount=amount,
+                local_recurrence_amount=None,
+                override_amount=None,
+                divergence="match" if not blocked else "filed_history_only",
+                blocked=blocked,
+                stale_wallet=False,
+                reason_identity="aeat_wallet_validated",
+                wallet_captured_at=DECIDED_AT,
+                decided_at=DECIDED_AT,
             ),
-            selected_authority="aeat_wallet" if not blocked else "missing",
-            selected_amount=amount if not blocked else None,
-            wallet_amount=amount,
-            local_recurrence_amount=None,
-            override_amount=None,
-            divergence="match" if not blocked else "filed_history_only",
-            blocked=blocked,
-            stale_wallet=False,
-            reason_identity="aeat_wallet_validated",
-            wallet_captured_at=DECIDED_AT,
-            decided_at=DECIDED_AT,
-        ),
-    )
+        )
 
 
 def resolve_without_caller_inputs(
@@ -426,7 +430,7 @@ def resolve_without_caller_inputs(
         backend_binding_values=None,
         casilla_inputs=None,
         backend_casilla_inputs=None,
-        profile_values=profile_path_values_for_bucket(work_unit.bucket_id),
+        profile_values=profile_path_values_for_bucket(work_unit.bucket_id, operation=operation),
     )
     assert decision is None or isinstance(decision, IvaCompensationReconciliationDecision)
     return decision

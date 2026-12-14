@@ -83,19 +83,21 @@ def test_iva_source_mesh_resolver_resolves_general_sale_and_purchase() -> None:
     )
     tx_repo.save(TransactionCatalogue.from_transactions((incoming, outgoing)))
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values  # non-empty: at least one IVA binding resolved
     assert set(resolution.source_transaction_ids) == {
@@ -137,19 +139,21 @@ def test_iva_source_mesh_resolver_carries_prorrata_apportionment_provenance() ->
         ),
     )
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=prorrata_repo,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=prorrata_repo,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     prorrata_provenance = [
         item for item in resolution.provenance if item.source_ref.startswith("prorrata-apportionment:")
@@ -170,19 +174,21 @@ def _resolve_invoices_alone(*invoices: Invoice, code: str = "1T") -> Calculation
     """Resolve 2025 ``code`` over these invoices with no transaction ledger at all."""
     invoice_repo = InMemoryInvoiceCatalogueRepository()
     invoice_repo.save(build_invoice_catalogue(invoices))
-    return ledger_iva_resolver(
-        transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
-        invoice_repository=invoice_repo,
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, code),
-            revision=m303_revision(),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ledger_iva_resolver(
+            transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
+            invoice_repository=invoice_repo,
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, code),
+                revision=m303_revision(),
+                operation=operation,
+            ),
+        )
 
 
 def test_iva_source_mesh_declares_an_issued_invoice_without_a_ledger_movement() -> None:
@@ -309,19 +315,21 @@ def _resolve_laura_first_quarter_sale(
     tx_repo.save(TransactionCatalogue.from_transactions((transaction,)))
     invoice_repo.save(build_invoice_catalogue((invoice,)))
 
-    return transaction, ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=invoice_repo,
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return transaction, ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=invoice_repo,
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
 
 def test_iva_source_mesh_resolver_declares_the_invoice_when_its_payment_movement_is_linked() -> None:
@@ -405,19 +413,21 @@ def test_iva_source_mesh_resolver_routes_domestic_reverse_charge_to_box_13_and_3
     )
     tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale, reverse_charge)))
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     # The reverse-charge observation is now CONSUMED: the unconsumed-declarable-IVA
     # advisory no longer flags it once the binding routes its self-assessed cuota.
@@ -472,19 +482,21 @@ def test_iva_source_mesh_resolver_does_not_flag_cuota_less_by_law_observation() 
     )
     tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale, exempt_supply)))
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values
     cuota_less_diagnostics = [
@@ -515,19 +527,21 @@ def test_iva_source_mesh_resolver_surfaces_no_unconsumed_diagnostic_when_all_con
     )
     tx_repo.save(TransactionCatalogue.from_transactions((domestic_sale,)))
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values
     assert _apart_from_the_bank_date_advisory(resolution) == []
@@ -557,19 +571,21 @@ def test_iva_source_mesh_resolver_summarizes_out_of_period_personal_source_diagn
     raw_aggregation = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(2026, "1T"))
     assert [issue.reason for issue in raw_aggregation.issues] == [IvaLedgerAggregationIssueReason.OUTSIDE_PERIOD]
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert len(resolution.diagnostics) == 1
     diagnostic = resolution.diagnostics[0]
@@ -601,19 +617,21 @@ def test_iva_source_mesh_resolver_keeps_in_period_missing_fact_diagnostic() -> N
     raw_aggregation = aggregate_iva_ledger_observations(catalogue, period=Period.from_year_and_code(2026, "1T"))
     assert [issue.reason for issue in raw_aggregation.issues] == [IvaLedgerAggregationIssueReason.MISSING_IVA_RATE]
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert [diagnostic.reason for diagnostic in resolution.diagnostics] == ["iva_selected_scope_evidence_failure"]
     assert resolution.diagnostics[0].source_ref == f"transaction:{missing_rate.transaction_id}"
@@ -638,18 +656,20 @@ def test_oss_source_mesh_resolver_matches_candidate_binding_aggregation() -> Non
 
     with bundled_indexed_authority().operation() as operation:
         aggregated = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
-    resolution = OssIossLedgerSourceResolver(
-        ports=empty_catalogue_read_ports(),
-        candidates=candidates,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="369",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "4T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = OssIossLedgerSourceResolver(
+            ports=empty_catalogue_read_ports(),
+            candidates=candidates,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="369",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "4T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert {binding_id: resolution.binding_values[binding_id] for binding_id in aggregated} == aggregated
     assert resolution.source_transaction_ids == ("oss-ledger-1",)
@@ -691,18 +711,20 @@ def test_oss_source_mesh_resolver_surfaces_advisory_for_unrouted_observation() -
         ),
     )
 
-    resolution = OssIossLedgerSourceResolver(
-        ports=empty_catalogue_read_ports(),
-        candidates=candidates,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="369",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "4T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = OssIossLedgerSourceResolver(
+            ports=empty_catalogue_read_ports(),
+            candidates=candidates,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="369",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "4T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     unrouted = [
         diagnostic
@@ -760,18 +782,20 @@ def test_an_exempt_intracommunity_invoice_does_not_trip_the_widened_screen() -> 
     )
     invoice_repo.save(build_invoice_catalogue((exempt,)))
 
-    resolution = ledger_iva_resolver(
-        transaction_repository=tx_repo,
-        invoice_repository=invoice_repo,
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=tx_repo,
+            invoice_repository=invoice_repo,
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.resolver_id == "ledger_iva_aggregation"

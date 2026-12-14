@@ -249,23 +249,25 @@ def test_2t_credit_carries_to_3t_across_the_official_design_boundary(tmp_path: P
         )
         assert source_result.values[_M303_RESULTADO_CASILLA] == -_EARLY_DESIGN_CARRY
         assert source_result.values[_M303_SALDO_COMPENSACION_CASILLA] == _EARLY_DESIGN_CARRY
-        observation_repository.save(
-            observation_repository.prepare_observation_envelope(
-                registry_observation(
-                    filing_year=_SPLIT_DESIGN_EXERCISE,
-                    period=_EARLY_DESIGN_PERIOD,
-                    result=source_result,
-                ),
-                source_kind="app_filing",
-                result_disposition=ResultDispositionProjection(
-                    disposition=ResultDisposition.COMPENSACION,
-                    provenance_kind="app_filing",
-                    provenance_locator="test-local-filing:compensacion-carry",
-                ),
-                captured_at=_CLOCK,
-                stamped_revision_id=source_snapshot.revision.id,
+        with bundled_indexed_authority().operation() as operation:
+            observation_repository.save(
+                observation_repository.prepare_observation_envelope(
+                    registry_observation(
+                        filing_year=_SPLIT_DESIGN_EXERCISE,
+                        period=_EARLY_DESIGN_PERIOD,
+                        result=source_result,
+                    ),
+                    source_kind="app_filing",
+                    result_disposition=ResultDispositionProjection(
+                        disposition=ResultDisposition.COMPENSACION,
+                        provenance_kind="app_filing",
+                        provenance_locator="test-local-filing:compensacion-carry",
+                    ),
+                    captured_at=_CLOCK,
+                    stamped_revision_id=source_snapshot.revision.id,
+                    operation=operation,
+                )
             )
-        )
 
         target_snapshot = published_authority_operation().snapshot(
             _MODELO,
@@ -302,23 +304,25 @@ def test_3t_refuses_a_2t_observation_stamped_with_the_late_revision(tmp_path: Pa
             cuota_binding_overrides=_EARLY_DESIGN_CREDIT_INPUTS,
             relation_values={},
         )
-        observation_repository.save(
-            observation_repository.prepare_observation_envelope(
-                registry_observation(
-                    filing_year=_SPLIT_DESIGN_EXERCISE,
-                    period=_EARLY_DESIGN_PERIOD,
-                    result=source_result,
-                ),
-                source_kind="app_filing",
-                result_disposition=ResultDispositionProjection(
-                    disposition=ResultDisposition.COMPENSACION,
-                    provenance_kind="app_filing",
-                    provenance_locator="test-local-filing:compensacion-carry",
-                ),
-                captured_at=_CLOCK,
-                stamped_revision_id=_EARLY_DESIGN_REVISION,
+        with bundled_indexed_authority().operation() as operation:
+            observation_repository.save(
+                observation_repository.prepare_observation_envelope(
+                    registry_observation(
+                        filing_year=_SPLIT_DESIGN_EXERCISE,
+                        period=_EARLY_DESIGN_PERIOD,
+                        result=source_result,
+                    ),
+                    source_kind="app_filing",
+                    result_disposition=ResultDispositionProjection(
+                        disposition=ResultDisposition.COMPENSACION,
+                        provenance_kind="app_filing",
+                        provenance_locator="test-local-filing:compensacion-carry",
+                    ),
+                    captured_at=_CLOCK,
+                    stamped_revision_id=_EARLY_DESIGN_REVISION,
+                    operation=operation,
+                )
             )
-        )
         statement = select(secure_objects_table).where(
             secure_objects_table.c.namespace == CalculationObservationRepository.namespace,
             secure_objects_table.c.object_key

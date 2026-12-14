@@ -29,6 +29,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.schema_verification import VerificationPredicateDefinition
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
@@ -137,7 +139,8 @@ def test_emits_single_advisory_warning_finding_when_violated() -> None:
         _BASE_LIQUIDABLE_GENERAL: Decimal("18000"),
         _CUOTA_RESULTANTE: Decimal("0"),
     }
-    findings = evaluate_verification_predicates((_predicate(),), values, _profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((_predicate(),), values, _profile(), operation=operation)
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
     assert findings[0].severity is ModeloVerificationFindingSeverity.WARNING
@@ -150,7 +153,8 @@ def test_emits_no_finding_when_satisfied() -> None:
         _BASE_LIQUIDABLE_GENERAL: Decimal("18000"),
         _CUOTA_RESULTANTE: Decimal("2480.50"),
     }
-    assert evaluate_verification_predicates((_predicate(),), values, _profile()) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((_predicate(),), values, _profile(), operation=operation) == []
 
 
 # ---------------------------------------------------------------------------

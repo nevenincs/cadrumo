@@ -9,6 +9,7 @@ from functools import cache
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
     published_snapshot,
@@ -189,6 +190,7 @@ def test_profile_source_resolver_matches_direct_profile_binding_resolution(
             filing_year=2025,
             period=Period.from_year_and_code(2025, "0A"),
             revision=snapshot.revision,
+            operation=authority_operation,
         ),
     )
 
@@ -223,6 +225,7 @@ def test_profile_source_resolver_respects_caller_owned_precedence(
             filing_year=2025,
             period=Period.from_year_and_code(2025, "0A"),
             revision=snapshot.revision,
+            operation=authority_operation,
         ),
     )
 
@@ -304,6 +307,7 @@ def test_profile_source_resolver_projects_each_registered_modelo_revision(
             filing_year=filing_year,
             period=Period.from_year_and_code(filing_year, "0A" if modelo == "036" else period),
             revision=snapshot.revision,
+            operation=authority_operation,
         ),
     )
 
@@ -336,15 +340,17 @@ def test_live_iva_wallet_source_resolution_carries_decision_fingerprint() -> Non
         decided_at=_CLOCK,
     )
 
-    resolution = IvaWalletDecisionSourceResolver(decision).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "2T"),
-            revision=snapshot.revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = IvaWalletDecisionSourceResolver(decision).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "2T"),
+                revision=snapshot.revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values == {"modelo-303-compensacion-pendiente-anteriores": Decimal("1200")}
     assert resolution.provenance

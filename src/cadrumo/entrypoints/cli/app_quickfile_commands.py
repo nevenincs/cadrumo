@@ -27,6 +27,7 @@ from ...core.payment_election import PaymentElection
 from ...core.period import Period
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.refund_election import RefundElection
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .app_quickfile_results import QuickfileResultPayload, quickfile_stage_message
 from .common import emit_envelope, resolve_cli_precondition_action
 from .modelo_behavior_support import resolve_year_period
@@ -36,10 +37,11 @@ from .modelo_cli_support import (
 )
 from .modelo_rendering import verification_report_notices
 from .operation_quickfile import run_quickfile
+from .state_projection_support import authority_operation
 
 
-def _resolve_period(*, modelo: str, year: int, period: str) -> Period:
-    return resolve_year_period(year, period, modelo=modelo)
+def _resolve_period(*, modelo: str, year: int, period: str, operation: PinnedAuthorityOperation) -> Period:
+    return resolve_year_period(year, period, modelo=modelo, operation=operation)
 
 
 def _optional_profile_id(raw: str | None) -> UUID | None:
@@ -134,7 +136,7 @@ def quickfile(
     if output is None or not str(output).strip() or str(output).strip() == ".":
         raise typer.BadParameter(tr("cli.app.modelo.export.errors.output_required"))
 
-    resolved_period = _resolve_period(modelo=modelo, year=year, period=period)
+    resolved_period = _resolve_period(modelo=modelo, year=year, period=period, operation=authority_operation(ctx))
     client = bound_profile_client(ctx)
     request = _quickfile_request(
         profile_id=client.profile_id,
@@ -162,7 +164,7 @@ def quickfile(
         command="quickfile",
         result=payload,
         lines=_quickfile_lines(result, output_path_display=str(output)),
-        notices=_quickfile_notices(result),
+        notices=_quickfile_notices(result, operation=authority_operation(ctx)),
     )
     if not result.completed:
         raise typer.Exit(code=1)
@@ -194,7 +196,7 @@ def _quickfile_lines(result: QuickfileProjection, *, output_path_display: str) -
     return lines
 
 
-def _quickfile_notices(result: QuickfileProjection) -> list[Notice]:
+def _quickfile_notices(result: QuickfileProjection, *, operation: PinnedAuthorityOperation) -> list[Notice]:
     """Render safe stage notices and canonical verification finding notices."""
     notices = [
         stage_notice(stage)
@@ -202,7 +204,7 @@ def _quickfile_notices(result: QuickfileProjection) -> list[Notice]:
         if stage.status not in (QuickfileStageStatus.OK, QuickfileStageStatus.SKIPPED)
     ]
     if result.stopped_at_stage is QuickfileStage.VERIFY and result.verification_report is not None:
-        notices.extend(verification_report_notices(result.verification_report.to_report()))
+        notices.extend(verification_report_notices(result.verification_report.to_report(), operation=operation))
     return notices
 
 

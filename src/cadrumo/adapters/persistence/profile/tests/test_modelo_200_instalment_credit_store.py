@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.calculations.modelo_202_instalment_resolution import Modelo202InstalmentResolver
 from .....application.calculations.observations_repository import ObservationSourceKind
 from .....application.calculations.relation_prefill import resolve_relations_from_local_store
@@ -91,13 +93,15 @@ def _save(
         casilla_values=casilla_values,
         grade=RegistryAuthorityGrade.CALCULATION,
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=ObservationSourceKind.APP_FILING,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=ObservationSourceKind.APP_FILING,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _file_april_instalment(repository: CalculationObservationRepository) -> None:

@@ -43,6 +43,7 @@ from cadrumo.adapters.persistence.profile.tests.observation_lookup_support impor
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.registry_observations import (
     registry_grounded_observations,
@@ -147,22 +148,26 @@ def _save_both_events(
     repo: CalculationObservationRepository, obs_n: RegistryModeloObservation, obs_n1: RegistryModeloObservation
 ) -> None:
     """Persist the year-N alta and the year-N+1 modificacion as app filings captured on their own dates."""
-    repo.save(
-        repo.prepare_observation_envelope(
-            obs_n,
-            source_kind="app_filing",
-            captured_at=_CLOCK_N,
-            stamped_revision_id=revision_id_for_observation(obs_n, on=_CLOCK_N.date()),
+    with bundled_indexed_authority().operation() as operation:
+        repo.save(
+            repo.prepare_observation_envelope(
+                obs_n,
+                source_kind="app_filing",
+                captured_at=_CLOCK_N,
+                stamped_revision_id=revision_id_for_observation(obs_n, on=_CLOCK_N.date()),
+                operation=operation,
+            )
         )
-    )
-    repo.save(
-        repo.prepare_observation_envelope(
-            obs_n1,
-            source_kind="app_filing",
-            captured_at=_CLOCK_N_PLUS_1,
-            stamped_revision_id=revision_id_for_observation(obs_n1, on=_CLOCK_N_PLUS_1.date()),
+    with bundled_indexed_authority().operation() as operation:
+        repo.save(
+            repo.prepare_observation_envelope(
+                obs_n1,
+                source_kind="app_filing",
+                captured_at=_CLOCK_N_PLUS_1,
+                stamped_revision_id=revision_id_for_observation(obs_n1, on=_CLOCK_N_PLUS_1.date()),
+                operation=operation,
+            )
         )
-    )
 
 
 def test_alta_observation_persists_and_reloads_strictly(tmp_path: Path) -> None:
@@ -174,14 +179,16 @@ def test_alta_observation_persists_and_reloads_strictly(tmp_path: Path) -> None:
     obs = _alta_observation()
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                obs,
-                source_kind="app_filing",
-                captured_at=_CLOCK_N,
-                stamped_revision_id=revision_id_for_observation(obs, on=_CLOCK_N.date()),
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    obs,
+                    source_kind="app_filing",
+                    captured_at=_CLOCK_N,
+                    stamped_revision_id=revision_id_for_observation(obs, on=_CLOCK_N.date()),
+                    operation=operation,
+                )
             )
-        )
         loaded = find_observation(repo, _MODELO, filing_year=_YEAR_N, period=_ALTA_PERIOD)
 
         assert loaded is not None, (
@@ -200,14 +207,16 @@ def test_modificacion_observation_persists_and_reloads_strictly(tmp_path: Path) 
     obs = _modificacion_observation()
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                obs,
-                source_kind="app_filing",
-                captured_at=_CLOCK_N_PLUS_1,
-                stamped_revision_id=revision_id_for_observation(obs, on=_CLOCK_N_PLUS_1.date()),
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    obs,
+                    source_kind="app_filing",
+                    captured_at=_CLOCK_N_PLUS_1,
+                    stamped_revision_id=revision_id_for_observation(obs, on=_CLOCK_N_PLUS_1.date()),
+                    operation=operation,
+                )
             )
-        )
         loaded = find_observation(repo, _MODELO, filing_year=_YEAR_N_PLUS_1, period=_MODIFICACION_PERIOD)
 
         assert loaded is not None
@@ -303,14 +312,16 @@ def test_anti_tautology_proof_missing_casilla_surfaces_as_inequality(tmp_path: P
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                obs_n,
-                source_kind="app_filing",
-                captured_at=_CLOCK_N,
-                stamped_revision_id=revision_id_for_observation(obs_n, on=_CLOCK_N.date()),
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    obs_n,
+                    source_kind="app_filing",
+                    captured_at=_CLOCK_N,
+                    stamped_revision_id=revision_id_for_observation(obs_n, on=_CLOCK_N.date()),
+                    operation=operation,
+                )
             )
-        )
         loaded = find_observation(repo, _MODELO, filing_year=_YEAR_N, period=_ALTA_PERIOD)
 
         assert loaded is not None
@@ -341,28 +352,32 @@ def test_enrollment_recorder_evidences_two_distinct_annual_contexts_and_matches_
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
         # --- Year N: alta -----------------------------------------------
-        repo.save(
-            repo.prepare_observation_envelope(
-                obs_n,
-                source_kind="app_filing",
-                captured_at=_CLOCK_N,
-                stamped_revision_id=revision_id_for_observation(obs_n, on=_CLOCK_N.date()),
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    obs_n,
+                    source_kind="app_filing",
+                    captured_at=_CLOCK_N,
+                    stamped_revision_id=revision_id_for_observation(obs_n, on=_CLOCK_N.date()),
+                    operation=operation,
+                )
             )
-        )
         loaded_n = find_observation(repo, _MODELO, filing_year=_YEAR_N, period=_ALTA_PERIOD)
         assert loaded_n is not None
         assert loaded_n.observation == obs_n
         _count_n = sum(1 for _p in repo.iter_modelo(_MODELO) if _p.observation.filing_year == _YEAR_N)
 
         # --- Year N+1: modificacion -------------------------------------
-        repo.save(
-            repo.prepare_observation_envelope(
-                obs_n1,
-                source_kind="app_filing",
-                captured_at=_CLOCK_N_PLUS_1,
-                stamped_revision_id=revision_id_for_observation(obs_n1, on=_CLOCK_N_PLUS_1.date()),
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    obs_n1,
+                    source_kind="app_filing",
+                    captured_at=_CLOCK_N_PLUS_1,
+                    stamped_revision_id=revision_id_for_observation(obs_n1, on=_CLOCK_N_PLUS_1.date()),
+                    operation=operation,
+                )
             )
-        )
         loaded_n1 = find_observation(repo, _MODELO, filing_year=_YEAR_N_PLUS_1, period=_MODIFICACION_PERIOD)
         assert loaded_n1 is not None
         assert loaded_n1.observation == obs_n1

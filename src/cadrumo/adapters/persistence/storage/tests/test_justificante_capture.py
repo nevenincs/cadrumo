@@ -48,6 +48,7 @@ from cadrumo.application.live.justificante import (
 from cadrumo.application.live.snapshot_base import SnapshotLifecycleState
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -219,7 +220,8 @@ def test_local_receipt_does_not_replace_an_identical_authenticated_capture(tmp_p
         local = service.capture(**local_arguments, source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE)
 
         assert live.snapshot_id != local.snapshot_id
-        assert len(service.list_snapshots()) == 2
+        with bundled_indexed_authority().operation() as operation:
+            assert len(service.list_snapshots(operation=operation)) == 2
         reloaded = service.show(local.snapshot_id)
         assert reloaded.expediente_id is None
         assert reloaded.source_kind is ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
@@ -382,7 +384,8 @@ def test_service_capture_supersedes_prior_on_refile(tmp_path: Path) -> None:
         )
 
         assert second.snapshot_id != first.snapshot_id
-        active = service.list_snapshots()
+        with bundled_indexed_authority().operation() as operation:
+            active = service.list_snapshots(operation=operation)
         assert active == (second,)
         prior = service.show(first.snapshot_id)
         assert prior.state is SnapshotLifecycleState.SUPERSEDED
@@ -408,4 +411,5 @@ def test_service_capture_is_idempotent_on_same_receipt(tmp_path: Path) -> None:
         second = service.capture(**kwargs)
 
         assert first.snapshot_id == second.snapshot_id
-        assert service.list_snapshots() == (first,)
+        with bundled_indexed_authority().operation() as operation:
+            assert service.list_snapshots(operation=operation) == (first,)

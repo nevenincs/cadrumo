@@ -66,7 +66,10 @@ _COUNTERPARTY_CIF = "B00010157"
 
 
 def _schema_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD, operation=operation
+        )
 
 
 def _ready_draft(schema_provider: CasillaSchemaProvider) -> ModeloDraft:
@@ -86,19 +89,21 @@ def _ready_draft(schema_provider: CasillaSchemaProvider) -> ModeloDraft:
 
 
 def _invoice(invoice_number: str, *, taxable_base: Decimal, bucket_id: str = _RUNTIME_BUCKET_ID) -> Invoice:
-    return build_catalogue_invoice(
-        bucket_id=bucket_id,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id=_COUNTERPARTY_CIF,
-        counterparty_country="ES",
-        invoice_number=invoice_number,
-        issued_at=date(2026, 3, 10),
-        taxable_base=taxable_base,
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=recorded_ecb_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=bucket_id,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id=_COUNTERPARTY_CIF,
+            counterparty_country="ES",
+            invoice_number=invoice_number,
+            issued_at=date(2026, 3, 10),
+            taxable_base=taxable_base,
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=recorded_ecb_rate_provider(),
+            operation=operation,
+        )
 
 
 def test_approval_goes_stale_when_invoice_source_data_changes(
@@ -113,7 +118,8 @@ def test_approval_goes_stale_when_invoice_source_data_changes(
         repository.save(
             build_invoice_catalogue([_invoice("2026-0001", taxable_base=Decimal("100.00"), bucket_id=bucket_id)]),
         )
-        ports = build_draft_review_ports(bucket_id=bucket_id)
+        with bundled_indexed_authority().operation() as operation:
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
         approved = approve_draft(
             draft,
             bucket_id=bucket_id,
@@ -164,7 +170,8 @@ def test_approval_not_stale_when_invoice_source_unchanged(
         repository.save(
             build_invoice_catalogue([_invoice("2026-0001", taxable_base=Decimal("100.00"), bucket_id=bucket_id)]),
         )
-        ports = build_draft_review_ports(bucket_id=bucket_id)
+        with bundled_indexed_authority().operation() as operation:
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
         approved = approve_draft(
             draft,
             bucket_id=bucket_id,

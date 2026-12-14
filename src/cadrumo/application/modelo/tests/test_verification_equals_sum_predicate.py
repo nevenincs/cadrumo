@@ -13,6 +13,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.schema_verification import (
@@ -113,11 +114,13 @@ def test_fewer_than_two_addends_refuses_on_both_routes() -> None:
 
 
 def test_a_violation_raises_a_blocking_printed_total_finding_naming_the_box_and_the_printed_sum() -> None:
-    findings = evaluate_verification_predicates(
-        (_predicate(),),
-        _values("231.00", "1.00", "20.00", "10.00"),
-        workflow_profile(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (_predicate(),),
+            _values("231.00", "1.00", "20.00", "10.00"),
+            workflow_profile(),
+            operation=operation,
+        )
 
     assert len(findings) == 1
     finding = findings[0]
@@ -136,16 +139,21 @@ def test_a_violation_raises_a_blocking_printed_total_finding_naming_the_box_and_
 def test_a_consistent_total_raises_no_finding() -> None:
     consistent = _values("31.00", "1.00", "20.00", "10.00")
 
-    assert evaluate_verification_predicates((_predicate(),), consistent, workflow_profile()) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            evaluate_verification_predicates((_predicate(),), consistent, workflow_profile(), operation=operation) == []
+        )
 
 
 def test_an_advisory_declaration_warns_naming_the_box_and_the_printed_sum() -> None:
     """An advisory total check only warns, in the same words that name the box and the sum its boxes give."""
-    findings = evaluate_verification_predicates(
-        (_predicate(finding_kind="ADVISORY"),),
-        _values("231.00", "1.00", "20.00", "10.00"),
-        workflow_profile(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (_predicate(finding_kind="ADVISORY"),),
+            _values("231.00", "1.00", "20.00", "10.00"),
+            workflow_profile(),
+            operation=operation,
+        )
 
     assert [(finding.kind, finding.severity, finding.message_locale_key) for finding in findings] == [
         (

@@ -52,7 +52,7 @@ from cadrumo.application.operations.next_step import (
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.core.external_constants import PROVENANCE_SOURCE_MANUAL_CLI, OutputLanguage
 from cadrumo.core.i18n.render import tr
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
@@ -182,7 +182,9 @@ def test_a_calculated_prior_quarter_feeds_the_next_at_calculation_grade(
             quarter: quarters.calculate(filing_year, quarter, repercutido=_REPERCUTIDO[quarter], soportado=_SOPORTADO)
             for quarter in ("1T", "2T", "3T", "4T")
         }
-        decision_4t = IvaWalletDecisionRepository().load_decision(_TAXPAYER_NIF, period(filing_year, "4T"))
+        decision_4t = IvaWalletDecisionRepository(operation=operation).load_decision(
+            _TAXPAYER_NIF, period(filing_year, "4T")
+        )
 
     expected_result = {"1T": "724.50", "2T": "304.50", "3T": "-325.50", "4T": "399.00"}
     expected_carry_in = {"1T": "0", "2T": "0", "3T": "0", "4T": "325.50"}
@@ -254,7 +256,9 @@ def test_a_positive_prior_quarter_carries_nothing(tmp_path: Path, *, operation: 
         quarters = _Quarters(operation=operation)
         quarters.calculate(filing_year, "1T", repercutido=_REPERCUTIDO["1T"], soportado=_SOPORTADO)
         revision_2t = quarters.calculate(filing_year, "2T", repercutido=_REPERCUTIDO["2T"], soportado=_SOPORTADO)
-        decision = IvaWalletDecisionRepository().load_decision(_TAXPAYER_NIF, period(filing_year, "2T"))
+        decision = IvaWalletDecisionRepository(operation=operation).load_decision(
+            _TAXPAYER_NIF, period(filing_year, "2T")
+        )
 
     assert revision_2t.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("0")
     assert decision is not None
@@ -278,13 +282,13 @@ def test_checking_a_quarter_carried_from_a_calculation_refuses_with_the_iva_bala
             require_persisted_iva_compensation_decision_matches_revision(
                 quarters.work_unit(filing_year, "4T"),
                 revision_4t,
-                repository=IvaWalletDecisionRepository(),
+                repository=IvaWalletDecisionRepository(operation=operation),
                 observation_repository=CalculationObservationRepository(),
                 history_repository=IvaCompensationHistoryRepository(),
                 operation=operation,
                 subject_leaf_key="modelo.work.verify",
             )
-        kept = IvaWalletDecisionRepository().load_decision(_TAXPAYER_NIF, period(filing_year, "4T"))
+        kept = IvaWalletDecisionRepository(operation=operation).load_decision(_TAXPAYER_NIF, period(filing_year, "4T"))
 
     step = refused.value.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationOpenIvaWalletStepV1)
@@ -309,7 +313,9 @@ def test_recalculating_the_prior_quarter_refreshes_the_carry(
         # The 3T sale is then recorded and 3T recalculated, leaving 325.50.
         quarters.calculate(filing_year, "3T", repercutido=_REPERCUTIDO["3T"], soportado=_SOPORTADO)
         second_4t = quarters.calculate(filing_year, "4T", repercutido=_REPERCUTIDO["4T"], soportado=_SOPORTADO)
-        decision = IvaWalletDecisionRepository().load_decision(_TAXPAYER_NIF, period(filing_year, "4T"))
+        decision = IvaWalletDecisionRepository(operation=operation).load_decision(
+            _TAXPAYER_NIF, period(filing_year, "4T")
+        )
 
     assert first_4t.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("535.50")
     assert second_4t.casilla_values[M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA] == Decimal("325.50")
@@ -329,23 +335,24 @@ def _sealed(revision: CalculationRevision, state: CalculationRevisionState, at: 
 
 def _wallet_ports() -> ModeloIvaWalletSeedPorts:
     work_repo, calc_repo, event_repo = work_unit_repositories()
-    return ModeloIvaWalletSeedPorts(
-        work_unit_repository=work_repo,
-        calculation_repository=calc_repo,
-        bucket_event_repository=event_repo,
-        calculation_observation_ports=CalculationObservationPorts(
-            observation_repository=CalculationObservationRepository(),
-            iva_wallet_decision_repository=IvaWalletDecisionRepository(),
-        ),
-        iva_compensation_history_repository=IvaCompensationHistoryRepository(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ModeloIvaWalletSeedPorts(
+            work_unit_repository=work_repo,
+            calculation_repository=calc_repo,
+            bucket_event_repository=event_repo,
+            calculation_observation_ports=CalculationObservationPorts(
+                observation_repository=CalculationObservationRepository(),
+                iva_wallet_decision_repository=IvaWalletDecisionRepository(operation=operation),
+            ),
+            iva_compensation_history_repository=IvaCompensationHistoryRepository(),
+        )
 
 
 def _check_carry(work_unit: WorkUnit, revision: CalculationRevision, operation: PinnedAuthorityOperation):
     return require_persisted_iva_compensation_decision_matches_revision(
         work_unit,
         revision,
-        repository=IvaWalletDecisionRepository(),
+        repository=IvaWalletDecisionRepository(operation=operation),
         observation_repository=CalculationObservationRepository(),
         history_repository=IvaCompensationHistoryRepository(),
         operation=operation,
@@ -460,7 +467,7 @@ def test_the_declared_amount_is_refused_once_a_later_return_is_filed(
                 ports=_wallet_ports(),
                 operation=operation,
             )
-        kept = IvaWalletDecisionRepository().load_decision(_TAXPAYER_NIF, period(filing_year, "2T"))
+        kept = IvaWalletDecisionRepository(operation=operation).load_decision(_TAXPAYER_NIF, period(filing_year, "2T"))
 
     assert refused.value.context is not None
     assert refused.value.context["blocking_period"] == "3T"

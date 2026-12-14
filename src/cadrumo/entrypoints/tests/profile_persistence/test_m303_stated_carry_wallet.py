@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....application.cli_exception_preconditions import nested_terminal_precondition_verdict
 from ....application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
@@ -76,11 +78,12 @@ def _intent(kind: ModeloEditBindingIntentKind, value: str | None = None) -> Mode
 
 def _decision(work: SeededOperatorWork) -> IvaCompensationReconciliationDecision | None:
     unit = work.work_unit
-    return load_persisted_iva_compensation_decision_for_work_unit(
-        unit,
-        repository=work.ports.iva_compensation_decision_repository,
-        profile_values=profile_path_values_for_bucket(unit.bucket_id),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return load_persisted_iva_compensation_decision_for_work_unit(
+            unit,
+            repository=work.ports.iva_compensation_decision_repository,
+            profile_values=profile_path_values_for_bucket(unit.bucket_id, operation=operation),
+        )
 
 
 def _replayed(work: SeededOperatorWork) -> IvaCompensationReconciliationDecision | None:

@@ -47,7 +47,6 @@ from ...core.errors.hierarchy import InternalInvariantError
 from ...core.period import Period
 from ...core.sync_surface import SyncSurface
 from ...core.time.clock import now
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ..storage.sync_runs.persist import record_sync_run
 from ..storage.sync_runs.records import (
     SyncRunRecordRepositoryProtocol,
@@ -118,7 +117,7 @@ async def capture_filed_data(
     limit: int | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> FiledDataCaptureReport:
     """Capture filed-declaration artefacts and return a :class:`FiledDataCaptureReport`.
 
@@ -127,26 +126,14 @@ async def capture_filed_data(
     :class:`~ModeloRecord` ids, conflicts, and calculation
     observation keys produced from the captured AEAT rows.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return await capture_filed_data(
-                filed_data_port=filed_data_port,
-                modelo=modelo,
-                year=year,
-                output_root=output_root,
-                ports=ports,
-                period=period,
-                expediente_id=expediente_id,
-                limit=limit,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                operation=indexed_operation,
-            )
     accumulator = FiledCaptureAccumulator(operation=operation)
     bucket_id = require_active_bucket_id()
 
     async with filed_data_port.open_register(
-        operation="live-filed-read", effect_guard=effect_guard, on_session_write=on_session_write
+        operation="live-filed-read",
+        authority_operation=operation,
+        effect_guard=effect_guard,
+        on_session_write=on_session_write,
     ) as register:
         declarations = await await_filed_register_walk(
             register.walk(modelo=modelo, ejercicio=year),
@@ -181,6 +168,7 @@ async def capture_filed_data(
             justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
             policy=FiledCaptureFailurePolicy.FAIL_FAST,
             ports=ports,
+            operation=operation,
         )
     else:
         async with effect_guard():
@@ -189,6 +177,7 @@ async def capture_filed_data(
                 justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
                 policy=FiledCaptureFailurePolicy.FAIL_FAST,
                 ports=ports,
+                operation=operation,
             )
     calculation_observation_keys = finalization.calculation_observation_keys
 
@@ -619,6 +608,7 @@ async def _capture_filed_data_query_pairs(
     events: FiledHistoryEventSink | None = None,
     pair_completed: int = 0,
     pair_total: int | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> int:
     """Walk, cap, and absorb every queryable pair in canonical sweep order."""
     total = pair_total if pair_total is not None else len(query_pairs)
@@ -626,7 +616,10 @@ async def _capture_filed_data_query_pairs(
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_PAIR_WALK)
     phase_state = _CapturePairPhaseState()
     async with filed_data_port.open_register(
-        operation="live-expedientes-read", effect_guard=effect_guard, on_session_write=on_session_write
+        operation="live-expedientes-read",
+        authority_operation=operation,
+        effect_guard=effect_guard,
+        on_session_write=on_session_write,
     ) as opened_register:
         for code, year in query_pairs:
             pair_completed, limit_reached = await _capture_filed_data_query_pair(
@@ -694,6 +687,7 @@ def _persisted_bulk_filed_capture_report(
     sync_run_repository: SyncRunRecordRepositoryProtocol,
     ports: FiledObservationPersistencePorts,
     pair_outcomes: Sequence[FiledCapturePairOutcome],
+    operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Finalize persisted observations, then record the completed sweep provenance."""
     finalization = finalize_filed_capture(
@@ -701,6 +695,7 @@ def _persisted_bulk_filed_capture_report(
         justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
         policy=FiledCaptureFailurePolicy.BEST_EFFORT,
         ports=ports,
+        operation=operation,
     )
     calculation_observation_keys = finalization.calculation_observation_keys
     failures.extend(finalization.failures)
@@ -791,6 +786,7 @@ async def _settle_bulk_filed_capture_report(
     ports: FiledObservationPersistencePorts,
     events: FiledHistoryEventSink | None,
     effect_guard: FiledEffectGuard | None,
+    operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Settle preview directly, or finalize and persist the completed-run evidence."""
     if dry_run:
@@ -823,6 +819,7 @@ async def _settle_bulk_filed_capture_report(
                 sync_run_repository=sync_run_repository,
                 ports=ports,
                 pair_outcomes=pair_outcomes,
+                operation=operation,
             )
     return _persisted_bulk_filed_capture_report(
         output_root=output_root,
@@ -835,6 +832,7 @@ async def _settle_bulk_filed_capture_report(
         sync_run_repository=sync_run_repository,
         ports=ports,
         pair_outcomes=pair_outcomes,
+        operation=operation,
     )
 
 
@@ -920,7 +918,7 @@ async def capture_filed_data_bulk(
     events: FiledHistoryEventSink | None = None,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> BulkFiledDataCaptureReport:
     """Capture filed declarations across a year range and return a :class:`BulkFiledDataCaptureReport`.
 
@@ -952,8 +950,7 @@ async def capture_filed_data_bulk(
         sync_run_repository: Persistence port for the completed-run provenance
             record. Required for a non-preview capture that reaches a supported
             query pair; the outer entrypoint composes the concrete adapter.
-        operation: Caller-held generation-pinned authority operation; opened from
-            the indexed bundled authority when omitted.
+        operation: Generation-pinned authority operation.
         events: Optional operation event emitter. The composed filed-history
             pull supplies it to publish phase, safe unit-count, and refusal-scope
             facts at the canonical workflow boundaries.
@@ -964,25 +961,6 @@ async def capture_filed_data_bulk(
         raise LiveApplicationInputError(
             translated_message="live.errors.year_range_invalid",
         )
-
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return await capture_filed_data_bulk(
-                filed_data_port=filed_data_port,
-                year_from=year_from,
-                year_to=year_to,
-                output_root=output_root,
-                ports=ports,
-                modelos=modelos,
-                pairs=pairs,
-                limit=limit,
-                dry_run=dry_run,
-                sync_run_repository=sync_run_repository,
-                events=events,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                operation=indexed_operation,
-            )
     resolved_modelos, year_from, year_to = _bulk_capture_scope(
         year_from=year_from,
         year_to=year_to,
@@ -1019,6 +997,7 @@ async def capture_filed_data_bulk(
 
     await _capture_filed_data_query_pairs(
         query_pairs,
+        operation=operation,
         filed_data_port=filed_data_port,
         accumulator=accumulator,
         ports=ports,
@@ -1049,6 +1028,7 @@ async def capture_filed_data_bulk(
         ports=ports,
         events=events,
         effect_guard=effect_guard,
+        operation=operation,
     )
 
 
@@ -1062,7 +1042,7 @@ async def capture_source_filed_data(
     ports: FiledObservationPersistencePorts,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> SourceFiledDataCaptureReport:
     """Capture source observations and return a :class:`SourceFiledDataCaptureReport`.
 
@@ -1070,19 +1050,6 @@ async def capture_source_filed_data(
     Caller-controlled registry and source roots are deliberately not accepted:
     live evidence capture must use the same validated legal snapshot as filing.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return await capture_source_filed_data(
-                filed_data_port=filed_data_port,
-                modelo=modelo,
-                year=year,
-                period=period,
-                output_root=output_root,
-                ports=ports,
-                effect_guard=effect_guard,
-                on_session_write=on_session_write,
-                operation=indexed_operation,
-            )
     revision = operation.snapshot(
         modelo,
         filing_year=year,
@@ -1099,6 +1066,7 @@ async def capture_source_filed_data(
             period=period,
             artefact_sink=ports.observation_persistence.persist_artefact,
             operation="live-filed-read",
+            authority_operation=operation,
         )
     else:
         deferred = await filed_data_port.capture_source_observations_deferred(
@@ -1106,6 +1074,7 @@ async def capture_source_filed_data(
             filing_year=year,
             period=period,
             operation="live-filed-read",
+            authority_operation=operation,
             effect_guard=effect_guard,
             on_session_write=on_session_write,
         )
@@ -1141,6 +1110,7 @@ async def capture_source_filed_data(
             justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
             policy=FiledCaptureFailurePolicy.FAIL_FAST,
             ports=ports,
+            operation=operation,
         )
     else:
         async with effect_guard():
@@ -1149,6 +1119,7 @@ async def capture_source_filed_data(
                 justificante_csvs_by_observation=accumulator.justificante_csvs_by_observation,
                 policy=FiledCaptureFailurePolicy.FAIL_FAST,
                 ports=ports,
+                operation=operation,
             )
     calculation_observation_keys = finalization.calculation_observation_keys
 

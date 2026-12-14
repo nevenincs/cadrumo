@@ -40,6 +40,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.calculations.binding_prefill import resolve_bindings_from_local_store
 from .....application.calculations.relation_prefill import resolve_relations_from_local_store
 from .....core.authority_grade import RegistryAuthorityGrade
@@ -117,23 +119,9 @@ _CLOCK = datetime(2027, 1, 20, 9, 0, 0, tzinfo=UTC)
 
 def _seed_m200_bin_stock(*, source_year: int, stock: Decimal, obs_repo: CalculationObservationRepository) -> None:
     """Record a prior-year M200 end-of-year BIN stock (casilla 00671)."""
-    obs_repo.save(
-        obs_repo.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo=_MODELO_200,
-                filing_year=source_year,
-                period="0A",
-                observations=registry_grounded_observations(
-                    modelo=_MODELO_200,
-                    filing_year=source_year,
-                    period="0A",
-                    casilla_values={_M200_BIN_PENDIENTE_FUTUROS: stock, _M200_TURNOVER: _PRIOR_TURNOVER},
-                    grade=RegistryAuthorityGrade.CALCULATION,
-                ),
-            ),
-            source_kind="app_filing",
-            captured_at=_CLOCK,
-            stamped_revision_id=revision_id_for_observation(
+    with bundled_indexed_authority().operation() as operation:
+        obs_repo.save(
+            obs_repo.prepare_observation_envelope(
                 RegistryModeloObservation(
                     modelo=_MODELO_200,
                     filing_year=source_year,
@@ -145,10 +133,26 @@ def _seed_m200_bin_stock(*, source_year: int, stock: Decimal, obs_repo: Calculat
                         casilla_values={_M200_BIN_PENDIENTE_FUTUROS: stock, _M200_TURNOVER: _PRIOR_TURNOVER},
                         grade=RegistryAuthorityGrade.CALCULATION,
                     ),
-                )
-            ),
+                ),
+                source_kind="app_filing",
+                captured_at=_CLOCK,
+                stamped_revision_id=revision_id_for_observation(
+                    RegistryModeloObservation(
+                        modelo=_MODELO_200,
+                        filing_year=source_year,
+                        period="0A",
+                        observations=registry_grounded_observations(
+                            modelo=_MODELO_200,
+                            filing_year=source_year,
+                            period="0A",
+                            casilla_values={_M200_BIN_PENDIENTE_FUTUROS: stock, _M200_TURNOVER: _PRIOR_TURNOVER},
+                            grade=RegistryAuthorityGrade.CALCULATION,
+                        ),
+                    )
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def _calculate_200(

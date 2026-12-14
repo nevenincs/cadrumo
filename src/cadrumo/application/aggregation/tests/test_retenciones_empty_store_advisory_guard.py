@@ -112,9 +112,7 @@ def _m180_retenciones_revision() -> ModeloRevision:
 
 
 def test_resolver_empty_application_port_fails_before_silent_zero() -> None:
-    with (
-        pytest.raises(RetencionesWindowEmptyError) as exc_info,
-    ):
+    with pytest.raises(RetencionesWindowEmptyError) as exc_info, bundled_indexed_authority().operation() as operation:
         RetencionesAggregationSourceResolver(
             ports=RetencionObservationPorts(repository=_EmptyRetencionObservationRepository()),
         ).resolve(
@@ -124,6 +122,7 @@ def test_resolver_empty_application_port_fails_before_silent_zero() -> None:
                 filing_year=2024,
                 period=Period.from_year_and_code(2024, "0A"),
                 revision=_m180_retenciones_revision(),
+                operation=operation,
             ),
         )
 
@@ -139,13 +138,15 @@ def test_resolver_empty_application_port_fails_before_silent_zero() -> None:
 
 
 def _m180_context(revision: ModeloRevision) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo="180",
-        filing_year=2024,
-        period=Period.from_year_and_code(2024, "0A"),
-        revision=revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo="180",
+            filing_year=2024,
+            period=Period.from_year_and_code(2024, "0A"),
+            revision=revision,
+            operation=operation,
+        )
 
 
 def test_the_pre_calculation_check_refuses_the_window_resolve_refuses_with_the_same_words() -> None:

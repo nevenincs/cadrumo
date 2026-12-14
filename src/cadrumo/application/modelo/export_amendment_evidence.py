@@ -11,7 +11,7 @@ from typing import Protocol
 
 from ...core.modelo import Modelo
 from ...core.operator_action_enums import ActionEvidenceProvenance
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.calculations.registry.tax_id_format import SubjectTaxId
@@ -61,7 +61,7 @@ def resolve_persisted_amendment_export_evidence(
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     filing_repository: ModeloRecordCatalogueRepositoryProtocol,
     justificante_repository: JustificanteRepositoryProtocol | None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> AmendmentEvidence | None:
     """Resolve immutable amendment evidence exclusively from persisted authority.
 
@@ -69,18 +69,6 @@ def resolve_persisted_amendment_export_evidence(
     :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`,
     :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return resolve_persisted_amendment_export_evidence(
-                command,
-                revision,
-                work_unit=work_unit,
-                workflow_profile=workflow_profile,
-                work_unit_repository=work_unit_repository,
-                filing_repository=filing_repository,
-                justificante_repository=justificante_repository,
-                operation=indexed_operation,
-            )
     identity = revision.amendment_identity
     if identity is None:
         if command.amendment_evidence is not None:

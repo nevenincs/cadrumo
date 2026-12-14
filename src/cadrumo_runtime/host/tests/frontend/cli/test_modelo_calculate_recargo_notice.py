@@ -207,11 +207,10 @@ def _calculate_m130(session: NativeApiCliSession[None], work_unit_id: str, *, ou
 
 
 def _closes_on(filing_year: int, period_token: str) -> date:
-    resolution = resolve_filing_window(
-        "130",
-        filing_year,
-        Period.from_year_and_code(filing_year, period_token),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolve_filing_window(
+            "130", filing_year, Period.from_year_and_code(filing_year, period_token), authority=operation
+        )
     window = None if resolution is None else resolution.dated_window
     assert window is not None, f"registry must register an M130 {period_token} {filing_year} deadline window"
     assert window.closes_on is not None, f"the M130 {period_token} {filing_year} window must carry a close date"
@@ -222,15 +221,16 @@ def _registered_quarterly_closes() -> list[tuple[int, str, date]]:
     """(filing_year, period_token, closes_on) for every supported M130 quarter with a registry window."""
     supported_years = published_supported_filing_years()
     assert supported_years is not None
-    pairs = [
-        (filing_year, token, _closes_on(filing_year, token))
-        for filing_year in supported_years.years
-        for token in {
-            window.period.registry_token
-            for modelo, _revision, window in DeadlineEngine().deadline_windows(filing_year)
-            if modelo == "130" and registry_period_kind(window.period.registry_token) is PeriodKind.QUARTERLY
-        }
-    ]
+    with bundled_indexed_authority().operation() as operation:
+        pairs = [
+            (filing_year, token, _closes_on(filing_year, token))
+            for filing_year in supported_years.years
+            for token in {
+                window.period.registry_token
+                for modelo, _revision, window in DeadlineEngine(authority=operation).deadline_windows(filing_year)
+                if modelo == "130" and registry_period_kind(window.period.registry_token) is PeriodKind.QUARTERLY
+            }
+        ]
     return sorted(pairs, key=lambda pair: pair[2])
 
 

@@ -8,6 +8,8 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.field_origin import FieldOrigin
 from ....core.modelo import Modelo
@@ -290,11 +292,13 @@ def export_schema_provider(
     provider = _SCHEMA_PROVIDER_CACHE.get(key)
     if provider is None:
         typed_period = Period.from_year_and_code(filing_year, period)
-        provider = build_runtime_schema_provider(
-            filing_year=filing_year,
-            period=typed_period,
-            modelos=selected_modelos,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            provider = build_runtime_schema_provider(
+                filing_year=filing_year,
+                period=typed_period,
+                modelos=selected_modelos,
+                operation=operation,
+            )
         _SCHEMA_PROVIDER_CACHE[key] = provider
     return provider
 

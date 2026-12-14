@@ -12,6 +12,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ....core.config_support import LLMProvider
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import InvoiceKind
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
 from ...operations.models import OperationRequest
@@ -38,6 +39,7 @@ def _registrations() -> tuple[OperationRegistry, tuple[OperationPublicDefinition
     def unused_factory(
         *,
         bucket_id: str,
+        operation: PinnedAuthorityOperation,
         before_consent_save: Callable[[], None] | None = None,
         after_consent_save: Callable[[bool], None] | None = None,
     ) -> InvoiceEvidenceOperationPorts:

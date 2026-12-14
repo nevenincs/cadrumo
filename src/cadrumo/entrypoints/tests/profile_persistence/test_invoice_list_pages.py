@@ -58,7 +58,7 @@ from ....application.tests.operation_host_fakes import (
     executor_context,
 )
 from ....core.operations import profile_operation_subject
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.invoices.catalogue import InvoiceCatalogue
@@ -88,19 +88,21 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
 
 def _built(number: int, kind: InvoiceKind) -> Invoice:
     """Invoice ``number``, issued ``number`` days after the first day: base 1.000,00 and IVA 21 %."""
-    return build_catalogue_invoice(
-        bucket_id=_BUCKET,
-        kind=kind,
-        counterparty_name="Cliente Sintetico SL",
-        counterparty_tax_id="B00010157",
-        counterparty_country="ES",
-        invoice_number=f"PAG-{number:04d}",
-        issued_at=_FIRST_DAY + timedelta(days=number),
-        taxable_base=Decimal("1000.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=exchange_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return build_catalogue_invoice(
+            bucket_id=_BUCKET,
+            kind=kind,
+            counterparty_name="Cliente Sintetico SL",
+            counterparty_tax_id="B00010157",
+            counterparty_country="ES",
+            invoice_number=f"PAG-{number:04d}",
+            issued_at=_FIRST_DAY + timedelta(days=number),
+            taxable_base=Decimal("1000.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=exchange_rate_provider(),
+            operation=operation,
+        )
 
 
 def _store(objects: SecureObjectRepository, numbers: range, *, received: frozenset[int] = frozenset()) -> list[Invoice]:

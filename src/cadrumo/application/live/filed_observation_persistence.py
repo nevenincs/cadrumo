@@ -36,6 +36,7 @@ from ...core.logging import get_logger
 from ...core.modelo import Modelo
 from ...core.period import Period, PeriodKind
 from ...core.time.clock import madrid_wall_clock_to_utc
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.iva_compensation.carry_forward import iva_compensation_period_sort_key
 from ...domain.justificante.schema import Justificante
@@ -131,6 +132,7 @@ def persist_filed_calculation_observation(
     *,
     ports: FiledObservationPersistencePorts,
     justificante_csvs: tuple[str, ...] = (),
+    operation: PinnedAuthorityOperation,
 ) -> str:
     """Promote one AEAT filed-declaration observation into calculation history.
 
@@ -173,7 +175,8 @@ def persist_filed_calculation_observation(
         filing_kind=filed_observation_filing_kind(observation),
         # Canonical ingress: official evidence must recover its one typed
         # disposition from the submitted-file header before it can participate
-        # in M303 carry. No compensación default is admitted here.
+        # in M303 carry. No compensación default is admitted here.,
+        operation=operation,
     )
     if observation.modelo == form_for_role("iva.periodic"):
         source_artefact_sha256 = next(
@@ -191,6 +194,7 @@ def persist_filed_calculation_observation(
                 f"303:{observation.ejercicio}:{observation.period.registry_token}:{observation.expediente_id}"
             ),
             source_artefact_sha256=source_artefact_sha256,
+            operation=operation,
         )
     else:
         repo.save(payload)
@@ -237,6 +241,7 @@ def enroll_filed_justificante_evidence(
     *,
     ports: FiledObservationPersistencePorts,
     bucket_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> FiledJustificanteEnrollmentResult:
     """Persist matching justificante metadata and reconcile the filing chain with it.
 
@@ -256,10 +261,7 @@ def enroll_filed_justificante_evidence(
 
     saved_csvs, notices, receipts = _persist_matching_justificante_receipts(observation, ports=ports)
     results = _reconcile_matching_justificante_receipts(
-        observation,
-        receipts=receipts,
-        bucket_id=bucket_id,
-        ports=ports,
+        observation, receipts=receipts, bucket_id=bucket_id, ports=ports, operation=operation
     )
     return _filed_justificante_enrollment_result(saved_csvs=saved_csvs, notices=notices, results=results)
 
@@ -300,12 +302,15 @@ def _reconcile_matching_justificante_receipts(
     receipts: list[tuple[Justificante, FiledObservationArtefactProtocol]],
     bucket_id: str,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> list[FilingReconciliationResult]:
     """Create filing-chain entries only for stored receipts under matching identity."""
     results: list[FilingReconciliationResult] = []
-    if receipts and _chain_identity_matches(observation, bucket_id=bucket_id, ports=ports):
+    if receipts and _chain_identity_matches(observation, bucket_id=bucket_id, ports=ports, operation=operation):
         for justificante, artefact in receipts:
-            lexicals, casilla_values = _register_casillas(observation, receipt_csv=justificante.csv)
+            lexicals, casilla_values = _register_casillas(
+                observation, receipt_csv=justificante.csv, operation=operation
+            )
             results.append(
                 ports.filing_reconciliation.reconcile(
                     _register_entry(
@@ -317,6 +322,7 @@ def _reconcile_matching_justificante_receipts(
                     ),
                     actor="aeat-filed-history",
                     clock=artefact.captured_at,
+                    authority_operation=operation,
                 ),
             )
     return results
@@ -357,6 +363,7 @@ def _chain_identity_matches(
     *,
     bucket_id: str,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Return whether the period's in-force entry belongs to the authenticated taxpayer."""
     from .justificante import expected_tax_id_for_filing_record
@@ -370,7 +377,7 @@ def _chain_identity_matches(
     if current is None:
         return True
     try:
-        expected_tax_id = expected_tax_id_for_filing_record(current)
+        expected_tax_id = expected_tax_id_for_filing_record(current, authority_operation=operation)
     except LiveApplicationInputError:
         logger.warning(
             "filed observation: could not resolve profile tax identity for filing record %s",
@@ -382,9 +389,7 @@ def _chain_identity_matches(
 
 
 def _register_casillas(
-    observation: FiledObservationProtocol,
-    *,
-    receipt_csv: str,
+    observation: FiledObservationProtocol, *, receipt_csv: str, operation: PinnedAuthorityOperation
 ) -> tuple[dict[CasillaId, str] | None, dict[CasillaId, Decimal] | None]:
     """Return the complete numeric content AEAT holds for the presentation, when the capture carries it.
 
@@ -418,7 +423,7 @@ def _register_casillas(
         casilla_lexicals=lexicals,
     )
     try:
-        return external_filing_source_casillas(source)
+        return external_filing_source_casillas(source, operation=operation)
     except ExternalModeloImportError as exc:
         raise LiveApplicationError(
             translated_message=exc.translated_message,
@@ -465,6 +470,7 @@ def persistiva_compensation_history_observations_strict(
     observations: tuple[FiledObservationProtocol, ...],
     *,
     ports: FiledObservationPersistencePorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Persist latest Modelo 303 observations and verify each history row reloads."""
     for observation in observations:
@@ -480,13 +486,13 @@ def persistiva_compensation_history_observations_strict(
         if not _is_active_filed_observation(observation):
             continue
         try:
-            key = persist_filed_calculation_observation(observation, ports=ports)
+            key = persist_filed_calculation_observation(observation, ports=ports, operation=operation)
         except LiveApplicationError as exc:
             raise LiveApplicationError(
                 translated_message="application.live.filed_observations.errors.iva_history_promotion_failed",
                 context={"modelo": Modelo("303").value, "period": str(observation.period)},
             ) from exc
-        if history_repo.load_period(observation.period) is None:
+        if history_repo.load_period(observation.period, operation=operation) is None:
             raise LiveApplicationError(
                 translated_message="application.live.filed_observations.errors.iva_history_reload_missing",
                 context={"modelo": Modelo("303").value, "period": str(observation.period)},

@@ -31,6 +31,7 @@ from ....core.config import load_settings
 from ....core.period import Period
 from ....core.storage_taxonomy import StorageCategory
 from ....core.storage_taxonomy_locations import storage_path
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....tests.live_gate import requires_live_enabled
 from ...live_state_composition import compose_live_state
 
@@ -62,19 +63,25 @@ def test_live_iva_wallet_capture_persists_reconciles_and_feeds_local_guard() -> 
         bucket_id=bucket_id,
         operation=published_authority_operation(),
     )
-    report = asyncio.run(
-        capture_iva_compensation_wallet(
-            ports=composition.iva_remote_state_port,
-            target_year=target_year,
-            target_period=target_filing_period,
-            output_root=composition.output_root,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        report = asyncio.run(
+            capture_iva_compensation_wallet(
+                ports=composition.iva_remote_state_port,
+                target_year=target_year,
+                target_period=target_filing_period,
+                output_root=composition.output_root,
+                authority_operation=operation,
+            ),
+        )
     observation = FiledDeclaracionObservationStore(
         composition.output_root,
     ).load_iva_wallet_observation(Path(report.observation_path))
-    decision = IvaWalletDecisionRepository().load_decision(taxpayer_nif, target_filing_period)
-    history = load_decision_history(IvaWalletDecisionRepository(), taxpayer_nif, target_filing_period)
+    with bundled_indexed_authority().operation() as operation:
+        decision = IvaWalletDecisionRepository(operation=operation).load_decision(taxpayer_nif, target_filing_period)
+    with bundled_indexed_authority().operation() as operation:
+        history = load_decision_history(
+            IvaWalletDecisionRepository(operation=operation), taxpayer_nif, target_filing_period
+        )
 
     if decision is None:
         pytest.fail("live IVA wallet capture did not persist a reconciliation decision")
@@ -102,7 +109,10 @@ def test_live_iva_wallet_capture_persists_reconciles_and_feeds_local_guard() -> 
         .revision
     )
     if decision.blocked:
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked):
+        with (
+            pytest.raises(ModeloIvaWalletReconciliationBlocked),
+            bundled_indexed_authority().operation() as operation,
+        ):
             apply_iva_compensation_decision_binding(
                 "303",
                 target_year,
@@ -115,22 +125,25 @@ def test_live_iva_wallet_capture_persists_reconciles_and_feeds_local_guard() -> 
                 caller_binding_values={},
                 backend_binding_values=backend_bindings,
                 decision=decision,
+                operation=operation,
             )
         return
 
-    apply_iva_compensation_decision_binding(
-        "303",
-        target_year,
-        target_filing_period,
-        bucket_id=bucket_id,
-        revision=revision,
-        taxpayer_nif=taxpayer_nif,
-        casilla_inputs={},
-        backend_casilla_inputs={},
-        caller_binding_values={},
-        backend_binding_values=backend_bindings,
-        decision=decision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        apply_iva_compensation_decision_binding(
+            "303",
+            target_year,
+            target_filing_period,
+            bucket_id=bucket_id,
+            revision=revision,
+            taxpayer_nif=taxpayer_nif,
+            casilla_inputs={},
+            backend_casilla_inputs={},
+            caller_binding_values={},
+            backend_binding_values=backend_bindings,
+            decision=decision,
+            operation=operation,
+        )
     if backend_bindings.get("modelo-303-compensacion-pendiente-anteriores") != decision.selected_amount:
         pytest.fail("live IVA wallet decision did not feed the local Modelo 303 guard")
 

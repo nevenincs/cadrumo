@@ -191,13 +191,12 @@ def _resolve_captured_casillas(
     snapshot: RegistrySnapshot,
     metadata: dict[str, str],
     extraction_coverage: dict[str, float],
+    operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[ObservedCasillaValue, ...], dict[str, float]]:
     """Choose submitted-file observations, PDF fallback, or refuse no source."""
     if not casillas and declaration_pdf_body is not None:
         casillas = observed_casillas_from_declaration_pdf(
-            snapshot=snapshot,
-            declaration=declaration,
-            body=declaration_pdf_body,
+            snapshot=snapshot, declaration=declaration, body=declaration_pdf_body, operation=operation
         )
         extraction_coverage["declaration_pdf"] = 1.0
         if declaration_pdf_extraction_profile_provisional(snapshot):
@@ -294,6 +293,7 @@ async def capture_filed_declaration_observation_from_row(
         snapshot=snapshot,
         metadata=metadata,
         extraction_coverage=extraction_coverage,
+        operation=operation,
     )
 
     return FiledDeclaracionObservation(

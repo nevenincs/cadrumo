@@ -22,6 +22,7 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import (
     verification_substance_casilla_values,
     workflow_profile,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.errors.error_codes import get_registered_error_code
@@ -143,7 +144,10 @@ def test_cap_le_when_positive_emits_blocking_rule_finding_for_violated_predicate
     # C14 = 1000 (positive ceiling), C15 = 1500 (exceeds cap)
     casilla_values = {CASILLA_14: Decimal("1000"), CASILLA_15: Decimal("1500")}
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
@@ -163,7 +167,10 @@ def test_cap_le_when_positive_emits_no_finding_when_within_cap() -> None:
     # C14 = 1000, C15 = 600 — within cap
     casilla_values = {CASILLA_14: Decimal("1000"), CASILLA_15: Decimal("600")}
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
     assert findings == []
 
 
@@ -269,11 +276,13 @@ def test_positive_application_le_present_stock_emits_block_when_stock_is_absent(
         expression=_M200_POSITIVE_APPLICATION_STOCK,
         finding_kind="BLOCKING_RULE",
     )
-    findings = evaluate_verification_predicates(
-        (predicate,),
-        {M200_BIN_APPLIED_CASILLA: Decimal("1")},
-        workflow_profile(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,),
+            {M200_BIN_APPLIED_CASILLA: Decimal("1")},
+            workflow_profile(),
+            operation=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
@@ -323,11 +332,13 @@ def _application_maximum_predicate() -> VerificationPredicateDefinition:
 
 def test_application_equals_present_maximum_names_entered_and_required_amounts() -> None:
     """A known maximum the application misses is refused on the application box with both amounts."""
-    findings = evaluate_verification_predicates(
-        (_application_maximum_predicate(),),
-        {CASILLA_15: Decimal("40"), CASILLA_14: Decimal("100")},
-        workflow_profile(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (_application_maximum_predicate(),),
+            {CASILLA_15: Decimal("40"), CASILLA_14: Decimal("100")},
+            workflow_profile(),
+            operation=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
@@ -343,11 +354,13 @@ def test_application_equals_present_maximum_names_entered_and_required_amounts()
 
 def test_application_equals_present_maximum_blocks_an_unknown_maximum_as_unresolved() -> None:
     """An absent maximum blocks with its own unresolved finding rather than passing."""
-    findings = evaluate_verification_predicates(
-        (_application_maximum_predicate(),),
-        {CASILLA_15: Decimal("0")},
-        workflow_profile(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (_application_maximum_predicate(),),
+            {CASILLA_15: Decimal("0")},
+            workflow_profile(),
+            operation=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
@@ -402,11 +415,13 @@ def _application_order_predicate() -> VerificationPredicateDefinition:
 
 
 def test_application_order_names_the_capacity_and_the_pending_total_it_falls_short_of() -> None:
-    findings = evaluate_verification_predicates(
-        (_application_order_predicate(),),
-        {CASILLA_10: Decimal("700"), CASILLA_11: Decimal("2100"), CASILLA_14: Decimal("1000")},
-        workflow_profile(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (_application_order_predicate(),),
+            {CASILLA_10: Decimal("700"), CASILLA_11: Decimal("2100"), CASILLA_14: Decimal("1000")},
+            workflow_profile(),
+            operation=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
@@ -419,11 +434,13 @@ def test_application_order_names_the_capacity_and_the_pending_total_it_falls_sho
 
 
 def test_application_order_with_an_unknown_capacity_blocks_as_unresolved() -> None:
-    findings = evaluate_verification_predicates(
-        (_application_order_predicate(),),
-        {CASILLA_10: Decimal("700"), CASILLA_11: Decimal("2100")},
-        workflow_profile(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (_application_order_predicate(),),
+            {CASILLA_10: Decimal("700"), CASILLA_11: Decimal("2100")},
+            workflow_profile(),
+            operation=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].message_locale_key == "application.modelo.findings.application_order_capacity_unresolved"
@@ -453,7 +470,8 @@ def test_at_most_one_positive_emits_blocking_rule_finding() -> None:
     )
     values = verification_substance_casilla_values((CASILLA_01, "1200"), (CASILLA_02, "800"))
 
-    findings = evaluate_verification_predicates((predicate,), values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((predicate,), values, workflow_profile(), operation=operation)
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
@@ -600,7 +618,8 @@ def test_roll_forward_balances_emits_advisory_finding_on_discontinuity() -> None
         M200_BIN_GENERATED_CASILLA: Decimal("5000"),
         M200_BIN_CLOSING_CASILLA: Decimal("0"),
     }
-    findings = evaluate_verification_predicates((predicate,), values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((predicate,), values, workflow_profile(), operation=operation)
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
     assert "ley-27-2014:art-26" in findings[0].legal_refs
@@ -621,7 +640,8 @@ def test_roll_forward_balances_emits_no_finding_when_continuous() -> None:
         M200_BIN_GENERATED_CASILLA: Decimal("5000"),
         M200_BIN_CLOSING_CASILLA: Decimal("7000"),
     }
-    assert evaluate_verification_predicates((predicate,), values, workflow_profile()) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((predicate,), values, workflow_profile(), operation=operation) == []
 
 
 def test_unknown_expression_refuses_on_both_routes() -> None:
@@ -761,18 +781,20 @@ def test_each_verification_route_refuses_its_own_malformed_predicate() -> None:
         expression='advisory_when_positive(["01"])',
         finding_kind="BLOCKING_RULE",
     )
-    _assert_predicate_refused(
-        lambda: evaluate_verification_predicates((advisory,), values, profile),
-        refusal=VerificationPredicateRefusal.OPERATOR_FAMILY,
-        operator=VerificationPredicateOperator.ALL_NONZERO,
-        route=VerificationPredicateRoute.ADVISORY,
-    )
-    _assert_predicate_refused(
-        lambda: evaluate_verification_predicates((blocking,), values, profile),
-        refusal=VerificationPredicateRefusal.OPERATOR_FAMILY,
-        operator=VerificationPredicateOperator.ADVISORY_WHEN_POSITIVE,
-        route=VerificationPredicateRoute.BLOCKING,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        _assert_predicate_refused(
+            lambda: evaluate_verification_predicates((advisory,), values, profile, operation=operation),
+            refusal=VerificationPredicateRefusal.OPERATOR_FAMILY,
+            operator=VerificationPredicateOperator.ALL_NONZERO,
+            route=VerificationPredicateRoute.ADVISORY,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        _assert_predicate_refused(
+            lambda: evaluate_verification_predicates((blocking,), values, profile, operation=operation),
+            refusal=VerificationPredicateRefusal.OPERATOR_FAMILY,
+            operator=VerificationPredicateOperator.ADVISORY_WHEN_POSITIVE,
+            route=VerificationPredicateRoute.BLOCKING,
+        )
 
 
 def test_repeated_evaluation_reuses_the_parse_and_keeps_its_verdicts(
@@ -929,18 +951,23 @@ def test_casilla_equals_implies_nonzero_emits_advisory_finding_via_evaluate_veri
     values: dict[CasillaId, Decimal] = {CASILLA_07: Decimal("0")}
     text_values = {CASILLA_01: "literal-value"}
 
-    findings = evaluate_verification_predicates((predicate,), values, workflow_profile(), text_values)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), values, workflow_profile(), text_values, operation=operation
+        )
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
     assert "ley-35-2006:art-99" in findings[0].legal_refs
 
     # When the antecedent text value does not match, no finding is produced.
-    assert evaluate_verification_predicates((predicate,), values, workflow_profile(), {}) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates((predicate,), values, workflow_profile(), {}, operation=operation) == []
 
 
 def test_evaluate_verification_predicates_empty_returns_no_findings() -> None:
     """Empty predicate tuple yields empty findings list."""
-    findings = evaluate_verification_predicates((), {}, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((), {}, workflow_profile(), operation=operation)
     assert findings == []
 
 
@@ -954,7 +981,8 @@ def test_evaluate_verification_predicates_violation_produces_blocking_rule() -> 
         finding_kind="BLOCKING_RULE",
     )
     values: dict[CasillaId, Decimal] = {CASILLA_01: Decimal("1000"), CASILLA_02: Decimal("0")}
-    findings = evaluate_verification_predicates((predicate,), values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((predicate,), values, workflow_profile(), operation=operation)
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
     assert findings[0].message_locale_key == "application.modelo.findings.cross_casilla_invariant_violated"
@@ -971,7 +999,8 @@ def test_evaluate_verification_predicates_passing_predicate_no_finding() -> None
         finding_kind="BLOCKING_RULE",
     )
     values: dict[CasillaId, Decimal] = {CASILLA_01: Decimal("1000"), CASILLA_02: Decimal("500")}
-    findings = evaluate_verification_predicates((predicate,), values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((predicate,), values, workflow_profile(), operation=operation)
     assert findings == []
 
 
@@ -1006,12 +1035,20 @@ def test_shipped_m100_m200_cap_predicates_allow_the_ceiling_and_refuse_an_overag
         limited, ceiling = (
             validated_casilla_id(token, surface="verification predicate substance test") for token in parsed.casilla_ids
         )
-        assert evaluate_verification_predicates((predicate,), {limited: unit, ceiling: unit}, workflow_profile()) == []
-        findings = evaluate_verification_predicates(
-            (predicate,),
-            {limited: unit + unit, ceiling: unit},
-            workflow_profile(),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates(
+                    (predicate,), {limited: unit, ceiling: unit}, workflow_profile(), operation=operation
+                )
+                == []
+            )
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,),
+                {limited: unit + unit, ceiling: unit},
+                workflow_profile(),
+                operation=operation,
+            )
         assert tuple(dict(finding.message_facts)["predicate_id"] for finding in findings) == (predicate.predicate_id,)
 
 
@@ -1028,28 +1065,34 @@ def test_shipped_m100_m200_advisory_implications_fire_only_for_a_positive_missin
         antecedent, consequent = (
             validated_casilla_id(token, surface="verification predicate substance test") for token in parsed.casilla_ids
         )
-        findings = evaluate_verification_predicates(
-            (predicate,),
-            {antecedent: unit, consequent: Decimal("0")},
-            workflow_profile(),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,),
+                {antecedent: unit, consequent: Decimal("0")},
+                workflow_profile(),
+                operation=operation,
+            )
         assert tuple(dict(finding.message_facts)["predicate_id"] for finding in findings) == (predicate.predicate_id,)
-        assert (
-            evaluate_verification_predicates(
-                (predicate,),
-                {antecedent: unit, consequent: unit},
-                workflow_profile(),
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates(
+                    (predicate,),
+                    {antecedent: unit, consequent: unit},
+                    workflow_profile(),
+                    operation=operation,
+                )
+                == []
             )
-            == []
-        )
-        assert (
-            evaluate_verification_predicates(
-                (predicate,),
-                {antecedent: Decimal("0"), consequent: Decimal("0")},
-                workflow_profile(),
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates(
+                    (predicate,),
+                    {antecedent: Decimal("0"), consequent: Decimal("0")},
+                    workflow_profile(),
+                    operation=operation,
+                )
+                == []
             )
-            == []
-        )
 
 
 @pytest.mark.parametrize("marker", ["C ", " S"])
@@ -1064,7 +1107,10 @@ def test_categorical_blocking_rule_reports_required_field(marker, receipt) -> No
         finding_kind="BLOCKING_RULE",
     )
     values = {} if receipt is None else {CASILLA_07: Decimal(receipt)}
-    findings = evaluate_verification_predicates((predicate,), values, workflow_profile(), {CASILLA_01: marker})
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), values, workflow_profile(), {CASILLA_01: marker}, operation=operation
+        )
     if receipt == "1560000000001":
         assert findings == []
     else:
@@ -1072,7 +1118,13 @@ def test_categorical_blocking_rule_reports_required_field(marker, receipt) -> No
         assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
         assert findings[0].casilla_id == CASILLA_07
         assert findings[0].message_locale_key == "application.modelo.findings.selected_option_requires_nonzero"
-    assert evaluate_verification_predicates((predicate,), values, workflow_profile(), {CASILLA_01: "  "}) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            evaluate_verification_predicates(
+                (predicate,), values, workflow_profile(), {CASILLA_01: "  "}, operation=operation
+            )
+            == []
+        )
 
 
 @pytest.mark.parametrize("marker", [None, "  ", "C ", " S", " "])
@@ -1089,7 +1141,10 @@ def test_categorical_zero_rule_requires_explicit_zero_only_for_exact_marker(mark
     values = {} if receipt is None else {CASILLA_07: Decimal(receipt)}
     texts = {} if marker is None else {CASILLA_01: marker}
     violation = marker == "  " and receipt != "0"
-    findings = evaluate_verification_predicates((predicate,), values, workflow_profile(), texts)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), values, workflow_profile(), texts, operation=operation
+        )
     assert bool(findings) is violation
     assert evaluate_advisory_predicate_fires(expression, values, texts) is violation
     if violation:

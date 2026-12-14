@@ -158,7 +158,7 @@ def _calculate_and_verify_303(
         profile_id=api.profile_id,
         authority_operation=authority_operation,
     )
-    IvaWalletDecisionRepository().save_decision(
+    IvaWalletDecisionRepository(operation=authority_operation).save_decision(
         IvaCompensationReconciliationDecision(
             taxpayer_nif=directa_normal_tax_id(),
             target_year=2025,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_support import MODELO_347_SYNTHETIC_FIXTURE, expected_period, specimen_period
 
@@ -49,12 +50,14 @@ def test_parser_extracts_modelo_347_synthetic_fixture_targets() -> None:
     of "Ejercicio" in the page (over-match risk); one that adds non-AEAT text will
     produce a zero-match parse failure on this fixture.
     """
-    filing = parse_declaracion(
-        MODELO_347_SYNTHETIC_FIXTURE,
-        modelo_override="347",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="0A",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_347_SYNTHETIC_FIXTURE,
+            modelo_override="347",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="0A",
+            operation=operation,
+        )
 
     assert filing.modelo == "347"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "0A")

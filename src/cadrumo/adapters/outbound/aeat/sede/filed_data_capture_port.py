@@ -6,7 +6,7 @@ Source acquisition is scoped by the requested :class:`ModeloRevision`.
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import cast, override
 
@@ -32,7 +32,7 @@ from .....application.live.session import SessionWriteReporter, active_verified_
 from .....application.user_profile.access_errors import ProfileAccessRefusedError
 from .....core.errors.hierarchy import AuthError
 from .....core.period import Period
-from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.schema import ModeloRevision
 from .declarations import (
     DeclaracionesRegisterSession,
@@ -232,43 +232,37 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
         self,
         *,
         operation: str,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AsyncGenerator[FiledDataRegisterPort]:
         """Open one browser-backed register for the complete operation scope."""
         try:
-            authority_scope = (
-                nullcontext(authority_operation)
-                if authority_operation is not None
-                else bundled_indexed_authority().operation()
+            session, settings = await call_adapter(
+                "filed_register_session",
+                lambda: active_verified_session(
+                    certificate_secret_backend_factory=self._certificate_secret_backend_factory,
+                    browser_session_factory=self._browser_session_factory,
+                    operation=operation,
+                    operator_scope_ports=self._operator_scope_ports,
+                    authority_operation=authority_operation,
+                    effect_guard=effect_guard,
+                    on_session_write=on_session_write,
+                ),
             )
-            with authority_scope as indexed_operation:
-                session, settings = await call_adapter(
-                    "filed_register_session",
-                    lambda: active_verified_session(
-                        certificate_secret_backend_factory=self._certificate_secret_backend_factory,
-                        browser_session_factory=self._browser_session_factory,
-                        operation=operation,
-                        operator_scope_ports=self._operator_scope_ports,
-                        authority_operation=indexed_operation,
-                        effect_guard=effect_guard,
-                        on_session_write=on_session_write,
-                    ),
+            async with (
+                shared_playwright(session) as playwright,
+                open_declarations_register(
+                    session,
+                    operation=authority_operation,
+                    settings=settings,
+                    playwright=playwright,
+                ) as register,
+            ):
+                yield _SedeFiledDataRegisterPort(
+                    register,
+                    walk_timeout_ms=settings.cadrumo_live_filed_register_walk_timeout_ms,
                 )
-                async with (
-                    shared_playwright(session) as playwright,
-                    open_declarations_register(
-                        session,
-                        operation=indexed_operation,
-                        settings=settings,
-                        playwright=playwright,
-                    ) as register,
-                ):
-                    yield _SedeFiledDataRegisterPort(
-                        register,
-                        walk_timeout_ms=settings.cadrumo_live_filed_register_walk_timeout_ms,
-                    )
         except (
             LiveApplicationError,
             ProfileAccessRefusedError,
@@ -287,6 +281,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ):
         """Read the register option lists through the application port."""
         session, settings = await call_adapter(
@@ -298,6 +293,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
                 operator_scope_ports=self._operator_scope_ports,
                 effect_guard=effect_guard,
                 on_session_write=on_session_write,
+                authority_operation=authority_operation,
             ),
         )
         try:
@@ -332,51 +328,52 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> tuple[FiledObservationProtocol, ...]:
         """Capture registry-selected source rows in one authenticated browser.
 
         Core types:
         :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
         """
-        with bundled_indexed_authority().operation() as indexed_operation:
-            session, settings = await call_adapter(
-                "filed_register_session",
-                lambda: active_verified_session(
-                    certificate_secret_backend_factory=self._certificate_secret_backend_factory,
-                    browser_session_factory=self._browser_session_factory,
-                    operation=operation,
-                    operator_scope_ports=self._operator_scope_ports,
-                    effect_guard=effect_guard,
-                    on_session_write=on_session_write,
-                ),
-            )
-            concrete_sink = _concrete_artefact_sink(artefact_sink)
+        session, settings = await call_adapter(
+            "filed_register_session",
+            lambda: active_verified_session(
+                certificate_secret_backend_factory=self._certificate_secret_backend_factory,
+                browser_session_factory=self._browser_session_factory,
+                operation=operation,
+                operator_scope_ports=self._operator_scope_ports,
+                effect_guard=effect_guard,
+                on_session_write=on_session_write,
+                authority_operation=authority_operation,
+            ),
+        )
+        concrete_sink = _concrete_artefact_sink(artefact_sink)
 
-            async def _capture() -> tuple[FiledObservationProtocol, ...]:
-                async with shared_playwright(session) as playwright:
-                    previous = await capture_previous_filing_observations(
-                        session,
-                        revision,
-                        filing_year=filing_year,
-                        period=period,
-                        operation=indexed_operation,
-                        settings=settings,
-                        playwright=playwright,
-                        artefact_sink=concrete_sink,
-                    )
-                    related = await capture_relation_source_observations(
-                        session,
-                        revision,
-                        filing_year=filing_year,
-                        period=period,
-                        operation=indexed_operation,
-                        settings=settings,
-                        playwright=playwright,
-                        artefact_sink=concrete_sink,
-                    )
-                    return previous + related
+        async def _capture() -> tuple[FiledObservationProtocol, ...]:
+            async with shared_playwright(session) as playwright:
+                previous = await capture_previous_filing_observations(
+                    session,
+                    revision,
+                    filing_year=filing_year,
+                    period=period,
+                    operation=authority_operation,
+                    settings=settings,
+                    playwright=playwright,
+                    artefact_sink=concrete_sink,
+                )
+                related = await capture_relation_source_observations(
+                    session,
+                    revision,
+                    filing_year=filing_year,
+                    period=period,
+                    operation=authority_operation,
+                    settings=settings,
+                    playwright=playwright,
+                    artefact_sink=concrete_sink,
+                )
+                return previous + related
 
-            return await call_adapter("filed_source_capture", _capture)
+        return await call_adapter("filed_source_capture", _capture)
 
     @override
     async def capture_source_observations_deferred(
@@ -388,6 +385,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         """Stage :class:`ModeloRevision` source artefacts for a later commit fence."""
         staged: list[tuple[tuple[str, int, Period, str], FiledDeclaracionArtefact, bytes]] = []
@@ -404,6 +402,7 @@ class SedeFiledDataCapturePort(FiledDataCapturePort):
             period=period,
             artefact_sink=stage,
             operation=operation,
+            authority_operation=authority_operation,
             effect_guard=effect_guard,
             on_session_write=on_session_write,
         )

@@ -317,6 +317,7 @@ def test_professional_payment_producer_reopens_and_feeds_pinned_m111_resolver(tm
                     filing_year=2025,
                     period=Period.from_year_and_code(2025, "2T"),
                     revision=snapshot.revision,
+                    operation=operation,
                 )
             )
 

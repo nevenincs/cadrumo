@@ -32,6 +32,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.aggregation import BindingSourceKind
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -153,7 +155,8 @@ def _compensation_findings(
         if "compensacion-saldo-neg-" in predicate.predicate_id
     )
     assert predicates
-    return evaluate_verification_predicates(predicates, values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        return evaluate_verification_predicates(predicates, values, workflow_profile(), operation=operation)
 
 
 @pytest.mark.parametrize("year", _renta_years())

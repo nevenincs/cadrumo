@@ -34,7 +34,6 @@ from ...core.casilla_id import CasillaId
 from ...core.period import Period
 from ...domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
-    bundled_indexed_authority,
 )
 from ...domain.calculations.registry.binding_grade_cap_reach import snapshot_output_redirects
 from ...domain.calculations.registry.binding_targets import bound_casilla_binding_ids, revision_bindings_by_id
@@ -65,7 +64,6 @@ from .action_errors import (
     WorkUnitRevisionDivergenceError,
 )
 from .calculation_input_refusal_doors import casilla_provenance_missing_verdict, work_unit_revision_divergence_verdict
-from .registry_helpers import absent_authority_file
 from .registry_input_refusals import RegistryInputCondition, registry_input_verdict
 from .work_lifecycle import ActiveWorkUnitUse, require_active_work_unit
 
@@ -145,7 +143,7 @@ def resolve_registry_snapshot_for_work_unit(
     work_unit: WorkUnit,
     *,
     grade: RegistryAuthorityGrade | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> RegistrySnapshot:
     """Resolve and return the :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
 
@@ -171,52 +169,36 @@ def resolve_registry_snapshot_for_work_unit(
     """
     from ...domain.calculations.registry.errors import RegistrySnapshotError
 
-    if operation is not None:
-        try:
-            snapshot = (
-                operation.reading_snapshot(
-                    work_unit.modelo,
-                    filing_year=work_unit.filing_year,
-                    period=work_unit.period.registry_token,
-                )
-                if grade is None
-                else operation.snapshot(
-                    work_unit.modelo,
-                    filing_year=work_unit.filing_year,
-                    period=work_unit.period.registry_token,
-                    grade=grade,
-                )
-            )
-        except RegistrySnapshotError as exc:
-            raise CalculationRegistryUnavailableError(
-                translated_message="application.modelo.errors.calculation_registry_snapshot_unresolved",
-                context={
-                    "modelo": work_unit.modelo,
-                    "filing_year": work_unit.filing_year,
-                    "period": work_unit.period.registry_token,
-                },
-                precondition_verdict=registry_input_verdict(
-                    RegistryInputCondition.AUTHORITY_AVAILABLE,
-                    facts={"modelo": str(work_unit.modelo), "available": False},
-                ),
-            ) from exc
-        assert_snapshot_matches_work_unit_revision(work_unit, snapshot)
-        return snapshot
     try:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return resolve_registry_snapshot_for_work_unit(
-                work_unit,
-                grade=grade,
-                operation=indexed_operation,
+        snapshot = (
+            operation.reading_snapshot(
+                work_unit.modelo,
+                filing_year=work_unit.filing_year,
+                period=work_unit.period.registry_token,
             )
-    except FileNotFoundError as exc:
+            if grade is None
+            else operation.snapshot(
+                work_unit.modelo,
+                filing_year=work_unit.filing_year,
+                period=work_unit.period.registry_token,
+                grade=grade,
+            )
+        )
+    except RegistrySnapshotError as exc:
         raise CalculationRegistryUnavailableError(
-            translated_message="application.modelo.errors.calculation_registry_root_missing",
-            context={"missing_path": absent_authority_file(exc)},
+            translated_message="application.modelo.errors.calculation_registry_snapshot_unresolved",
+            context={
+                "modelo": work_unit.modelo,
+                "filing_year": work_unit.filing_year,
+                "period": work_unit.period.registry_token,
+            },
             precondition_verdict=registry_input_verdict(
-                RegistryInputCondition.AUTHORITY_AVAILABLE, facts={"available": False}
+                RegistryInputCondition.AUTHORITY_AVAILABLE,
+                facts={"modelo": str(work_unit.modelo), "available": False},
             ),
         ) from exc
+    assert_snapshot_matches_work_unit_revision(work_unit, snapshot)
+    return snapshot
 
 
 def build_typed_observations(

@@ -170,14 +170,16 @@ def _export(authority: ValidatedRegistryAuthority, revision_id: str, rows: Model
         identity_factory = scenario.product_software_identity_factory
         assert identity_factory is not None
         sink = _PayloadSink()
-        export_draft(
-            draft,
-            payload_consumer=sink,
-            producer_snapshot=producer_snapshot,
-            prior_domiciliation_election=scenario.prior_domiciliation_election,
-            product_software_identity=identity_factory(),
-            schema_provider=provider,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            export_draft(
+                draft,
+                payload_consumer=sink,
+                producer_snapshot=producer_snapshot,
+                prior_domiciliation_election=scenario.prior_domiciliation_election,
+                product_software_identity=identity_factory(),
+                schema_provider=provider,
+                operation=operation,
+            )
     planned: dict[str, tuple[int, ...]] = {}
     for context in plan.contexts:
         planned[str(context.record.id)] = (*planned.get(str(context.record.id), ()), context.occurrence)

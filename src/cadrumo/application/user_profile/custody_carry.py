@@ -16,6 +16,7 @@ from ...domain.user_profile.portable_export import CarriedSecureObject, Coverage
 from .custody_ports import ProfileCustodyCarryMaterial, profile_custody_port
 
 if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
 
 
@@ -36,11 +37,13 @@ def _carry_material(
     bucket_id: str,
     profile: StorageCustodyProfile,
     profile_decode_context: ProfileDecodeContext,
+    operation: PinnedAuthorityOperation,
 ) -> ProfileCustodyCarryMaterial:
     return profile_custody_port().collect_profile_custody_carry(
         bucket_id=bucket_id,
         profile=profile,
         profile_decode_context=profile_decode_context,
+        operation=operation,
     )
 
 
@@ -49,12 +52,14 @@ def build_secure_object_custody_payload(
     bucket_id: str,
     custody_profile: StorageCustodyProfile,
     profile_decode_context: ProfileDecodeContext,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[tuple[CarriedSecureObject, ...], CoverageManifest]:
     """Build generic custody rows and their exact namespace-coverage fact."""
     material = _carry_material(
         bucket_id=bucket_id,
         profile=custody_profile,
         profile_decode_context=profile_decode_context,
+        operation=operation,
     )
     if custody_profile is StorageCustodyProfile.FULL and material.unclassified_namespaces:
         raise ProfileExportError(

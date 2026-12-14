@@ -29,6 +29,7 @@ from cadrumo.domain.calculations.registry.applicability_payer_facts import (
     resolve_payer_fact_catalogue,
 )
 from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority as CompiledAuthority
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.facts.payloads import MappingFactEntry
 from cadrumo.domain.calculations.registry.facts.resolution import (
@@ -138,13 +139,19 @@ on every enrolment still leaves the fact unanswered until this is stated too.
 
 
 def _rule_not_applicable_reason(modelo: str) -> str:
-    return next(rule.not_applicable_reason for rule in iter_modelo_applicability_rules() if rule.modelo == modelo)
+    with bundled_indexed_authority().operation() as operation:
+        return next(
+            rule.not_applicable_reason
+            for rule in iter_modelo_applicability_rules(operation=operation)
+            if rule.modelo == modelo
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("case", _THREE_STATE_CASES, ids=lambda case: case.modelo)
 def test_unanswered_payer_fact_is_incomplete(case: _Case) -> None:
-    result = derive_modelo_applicability(_natural_person(), case.modelo, reference_date=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(_natural_person(), case.modelo, reference_date=_TODAY, operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "Hecho requerido para este modelo" in result.reason
@@ -153,7 +160,10 @@ def test_unanswered_payer_fact_is_incomplete(case: _Case) -> None:
 @pytest.mark.usefixtures("governed_fact_scope")
 @pytest.mark.parametrize("case", _THREE_STATE_CASES, ids=lambda case: case.modelo)
 def test_declared_no_is_not_applicable_with_the_rule_reason(case: _Case) -> None:
-    result = derive_modelo_applicability(_natural_person(**{case.field: False}), case.modelo, reference_date=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            _natural_person(**{case.field: False}), case.modelo, reference_date=_TODAY, operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.reason == _rule_not_applicable_reason(case.modelo)
@@ -165,10 +175,11 @@ def test_declared_yes_is_applicable(case: _Case) -> None:
     sii_answers = {"iva": _iva_block(), "enrollment": _NOT_A_LARGE_COMPANY} if case.answers_the_sii_exclusion else {}
     profile = _natural_person(**{case.field: True, **dict(case.yes_extras), **sii_answers})
 
-    assert (
-        derive_modelo_applicability(profile, case.modelo, reference_date=_TODAY).verdict
-        is ApplicabilityVerdict.APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(profile, case.modelo, reference_date=_TODAY, operation=operation).verdict
+            is ApplicabilityVerdict.APPLICABLE
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -181,7 +192,8 @@ def test_modelo_136_yes_without_quarters_is_incomplete_and_names_the_quarters(
         premio_loteria_gravamen_especial_trimestres=quarters,
     )
 
-    result = derive_modelo_applicability(profile, "136", reference_date=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(profile, "136", reference_date=_TODAY, operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "Periodos sin declarar: trimestres naturales en que se cobraron esos premios." in result.reason
@@ -199,16 +211,18 @@ def test_modelo_136_is_not_applicable_to_a_legal_entity_whatever_the_fact_says()
         },
     )
 
-    assert (
-        derive_modelo_applicability(profile, "136", reference_date=_TODAY).verdict
-        is ApplicabilityVerdict.NOT_APPLICABLE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(profile, "136", reference_date=_TODAY, operation=operation).verdict
+            is ApplicabilityVerdict.NOT_APPLICABLE
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
 def test_modelo_136_undeclared_is_incomplete_across_its_revisions() -> None:
     for today in _M136_EXERCISE_DATES:
-        result = derive_modelo_applicability(_natural_person(), "136", reference_date=today)
+        with bundled_indexed_authority().operation() as operation:
+            result = derive_modelo_applicability(_natural_person(), "136", reference_date=today, operation=operation)
         assert result.verdict is ApplicabilityVerdict.INCOMPLETE, today
         assert "orden-hap-70-2013:art-6" in result.legal_refs, today
 
@@ -240,7 +254,10 @@ def test_the_capital_income_fact_reads_three_states_from_its_optional_profile_fi
     profile = _natural_person(pays_capital_income_with_retencion=answer)
 
     assert payer_fact_declaration(profile, fact) is declaration
-    assert derive_modelo_applicability(profile, "193", reference_date=_TODAY).verdict is verdict
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            derive_modelo_applicability(profile, "193", reference_date=_TODAY, operation=operation).verdict is verdict
+        )
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
@@ -519,9 +536,10 @@ def test_resident_withholding_alone_does_not_open_the_irnr_modelos(
     """
     profile = _natural_person(has_employees=True, pays_professionals_with_retencion=True)
 
-    result = derive_modelo_applicability(
-        profile, modelo, reference_date=date(int(year), 6, 30), authority=registry_authority
-    )
+    with bundled_indexed_authority().operation() as operation:
+        result = derive_modelo_applicability(
+            profile, modelo, reference_date=date(int(year), 6, 30), authority=registry_authority, operation=operation
+        )
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert "trlirnr-rdleg-5-2004:art-31" in result.legal_refs
@@ -548,9 +566,14 @@ def test_the_new_payer_facts_decide_their_modelos_in_every_supported_year(
     today = date(int(year), 6, 30)
 
     def verdict(**facts: object) -> ApplicabilityVerdict:
-        return derive_modelo_applicability(
-            _natural_person(**facts), modelo, reference_date=today, authority=registry_authority
-        ).verdict
+        with bundled_indexed_authority().operation() as operation:
+            return derive_modelo_applicability(
+                _natural_person(**facts),
+                modelo,
+                reference_date=today,
+                authority=registry_authority,
+                operation=operation,
+            ).verdict
 
     assert verdict() is ApplicabilityVerdict.INCOMPLETE
     assert verdict(**{field: False}) is ApplicabilityVerdict.NOT_APPLICABLE

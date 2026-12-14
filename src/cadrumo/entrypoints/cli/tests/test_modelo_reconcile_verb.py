@@ -37,6 +37,7 @@ from ....application.modelo.reconciliation_records import (
 from ....core.i18n.render import tr
 from ....core.json_contract import Notice, NoticeSeverity
 from ....core.operations import OperationEffect, profile_operation_subject
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from .. import modelo_reconcile_commands as handler
 from .. import operation_modelo_reconciliation_import as bridge
 from ..modelo_reconcile_results import ModeloReconcileResult
@@ -144,17 +145,19 @@ def test_import_handler_renders_registered_declaration_report(
 
     monkeypatch.setattr(handler, "emit_envelope", capture_envelope)
 
-    handler.reconcile_file_verb(
-        cast(typer.Context, cast(object, None)),
-        file=evidence_path,
-        modelo=modelo,
-        year=filing_year,
-        period=period,
-        revision="selected-revision",
-        bucket_id=str(_PROFILE),
-        actor="reviewer@example",
-        kind=ModeloReconciliationEvidenceKind.DECLARATION,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(bridge, "authority_operation", lambda _ctx: operation)
+        handler.reconcile_file_verb(
+            cast(typer.Context, cast(object, None)),
+            file=evidence_path,
+            modelo=modelo,
+            year=filing_year,
+            period=period,
+            revision="selected-revision",
+            bucket_id=str(_PROFILE),
+            actor="reviewer@example",
+            kind=ModeloReconciliationEvidenceKind.DECLARATION,
+        )
 
     assert submitted == [
         ModeloReconciliationImportRequest(

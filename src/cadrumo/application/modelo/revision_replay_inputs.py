@@ -122,7 +122,7 @@ def revision_filing_replay_inputs(
         **dict(revision.binding_overrides),
         **dict(revision.row_binding_values),
         **detail_binding_inputs,
-        **_m232_detail_row_replay_inputs(revision=revision, work_unit=work_unit),
+        **_m232_detail_row_replay_inputs(revision=revision, work_unit=work_unit, operation=operation),
         **_not_applicable_relation_zero_inputs(
             snapshot=snapshot,
             workflow_profile=workflow_profile,
@@ -333,9 +333,7 @@ def _m349_row_binding_replay_inputs(
 
 
 def _m232_detail_row_replay_inputs(
-    *,
-    revision: CalculationRevision,
-    work_unit: WorkUnit,
+    *, revision: CalculationRevision, work_unit: WorkUnit, operation: PinnedAuthorityOperation
 ) -> dict[CasillaId, ModeloInputScalar]:
     """Project persisted Modelo 232 related-party rows into positional casillas.
 
@@ -362,7 +360,7 @@ def _m232_detail_row_replay_inputs(
         return {}
     return {
         casilla_id: canonical_decimal_string(value) if isinstance(value, Decimal) else value
-        for casilla_id, value in m232_related_party_row_casilla_values(rows).items()
+        for casilla_id, value in m232_related_party_row_casilla_values(rows, operation=operation).items()
     }
 
 

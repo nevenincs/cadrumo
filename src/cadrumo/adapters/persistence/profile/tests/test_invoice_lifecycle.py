@@ -59,19 +59,21 @@ _COUNTERPARTY_CIF = "B00010157"
 
 
 def _build(invoice_number: str, *, linked: tuple[str, ...] = ()) -> Invoice:
-    invoice = build_catalogue_invoice(
-        bucket_id=_BUCKET_ID,
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Papeleria Sol SL",
-        counterparty_tax_id=_COUNTERPARTY_CIF,
-        counterparty_country="ES",
-        invoice_number=invoice_number,
-        issued_at=date(2026, 3, 10),
-        taxable_base=Decimal("100.00"),
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        rate_provider=recorded_ecb_rate_provider(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        invoice = build_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Papeleria Sol SL",
+            counterparty_tax_id=_COUNTERPARTY_CIF,
+            counterparty_country="ES",
+            invoice_number=invoice_number,
+            issued_at=date(2026, 3, 10),
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            rate_provider=recorded_ecb_rate_provider(),
+            operation=operation,
+        )
     if linked:
         invoice = invoice.model_copy(update={"linked_transaction_ids": linked})
     return invoice
@@ -118,22 +120,24 @@ def _two_invoices_sharing_a_prefix() -> tuple[str, list[Invoice]]:
 def test_remove_catalogue_invoice_deletes_unlinked_record(tmp_path: Path) -> None:
     """An unlinked invoice is removed and the updated catalogue persists."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
-        created = create_catalogue_invoice(
-            invoice=build_catalogue_invoice(
-                bucket_id=_BUCKET_ID,
-                kind=InvoiceKind.RECEIVED,
-                counterparty_name="Papeleria Sol SL",
-                counterparty_tax_id=_COUNTERPARTY_CIF,
-                counterparty_country="ES",
-                invoice_number="2026-0142",
-                issued_at=date(2026, 3, 10),
-                taxable_base=Decimal("100.00"),
-                iva_rate=Decimal("21"),
-                currency="EUR",
-                rate_provider=recorded_ecb_rate_provider(),
-            ),
-            ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            created = create_catalogue_invoice(
+                invoice=build_catalogue_invoice(
+                    bucket_id=_BUCKET_ID,
+                    kind=InvoiceKind.RECEIVED,
+                    counterparty_name="Papeleria Sol SL",
+                    counterparty_tax_id=_COUNTERPARTY_CIF,
+                    counterparty_country="ES",
+                    invoice_number="2026-0142",
+                    issued_at=date(2026, 3, 10),
+                    taxable_base=Decimal("100.00"),
+                    iva_rate=Decimal("21"),
+                    currency="EUR",
+                    rate_provider=recorded_ecb_rate_provider(),
+                    operation=operation,
+                ),
+                ports=build_catalogue_creation_ports(bucket_id=_BUCKET_ID),
+            )
         invoice_id = created.invoice.invoice_id
 
         # Resolve through the repository before removal to prove the read path.

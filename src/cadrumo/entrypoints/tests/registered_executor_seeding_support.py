@@ -285,7 +285,7 @@ def _seeded_ledger_track_with_finalized_participation(profile_id: UUID, *, opera
             captured_at=decided_at,
         ),
         repository=observation_repository,
-        decision_repository=IvaWalletDecisionRepository(),
+        decision_repository=IvaWalletDecisionRepository(operation=operation),
         decided_at=decided_at,
         local_recurrence=local_recurrence,
         prefill_report=prefill_report,

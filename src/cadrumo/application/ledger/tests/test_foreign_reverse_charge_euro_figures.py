@@ -52,6 +52,8 @@ from uuid import UUID
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ....core.iva_deduction_fact import IvaDeductionFactKind
@@ -315,19 +317,21 @@ def _preflight(scenario: ClassificationScenario, operation: PinnedAuthorityOpera
 def _declared(catalogue: TransactionCatalogue, year: int) -> dict[str, Decimal]:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(catalogue)
-    resolution = ledger_iva_resolver(
-        transaction_repository=repository,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "2T"),
-            revision=published_snapshot("303", filing_year=year, period="2T").revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=repository,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "2T"),
+                revision=published_snapshot("303", filing_year=year, period="2T").revision,
+                operation=operation,
+            ),
+        )
     assert resolution.binding_values, [(d.reason, d.message) for d in resolution.diagnostics]
     return {str(key): value for key, value in resolution.binding_values.items() if value}
 
@@ -553,19 +557,21 @@ def _non_subject(
 def _iva_diagnostic_reasons(catalogue: TransactionCatalogue, year: int) -> set[str]:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(catalogue)
-    resolution = ledger_iva_resolver(
-        transaction_repository=repository,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "2T"),
-            revision=published_snapshot("303", filing_year=year, period="2T").revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=repository,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "2T"),
+                revision=published_snapshot("303", filing_year=year, period="2T").revision,
+                operation=operation,
+            ),
+        )
     return {str(diagnostic.reason) for diagnostic in resolution.diagnostics} | {
         diagnostic.message for diagnostic in resolution.diagnostics
     }

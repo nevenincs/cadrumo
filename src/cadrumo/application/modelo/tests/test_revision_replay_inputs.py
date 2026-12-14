@@ -334,7 +334,7 @@ def test_revision_replay_inputs_reuse_the_callers_pinned_operation_for_relation_
         modelo_arg: str,
         *,
         reference_date: date,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> object:
         observed_operations.append(operation)
         return original(profile_arg, modelo_arg, reference_date=reference_date, operation=operation)
@@ -501,17 +501,19 @@ def test_revision_replay_inputs_project_m720_row_binding_values_into_draft_rows(
 
     with bundled_indexed_authority().operation() as operation:
         replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
-    draft = build_draft(
-        modelo="720",
-        period=work_unit.period,
-        profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="TEST DECLARANTE"),
-        inputs=replay_inputs,
-        schema_provider=build_runtime_schema_provider(
-            modelos=("720",),
-            filing_year=work_unit.filing_year,
+    with bundled_indexed_authority().operation() as operation:
+        draft = build_draft(
+            modelo="720",
             period=work_unit.period,
-        ),
-    )
+            profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="TEST DECLARANTE"),
+            inputs=replay_inputs,
+            schema_provider=build_runtime_schema_provider(
+                modelos=("720",),
+                filing_year=work_unit.filing_year,
+                period=work_unit.period,
+                operation=operation,
+            ),
+        )
 
     assert revision.binding_overrides == {}
     assert revision.row_binding_values == row_binding_values
@@ -567,11 +569,13 @@ def _replayed_annual_draft(
 ):
     """Rehydrate one calculated annual revision through the public draft path."""
     work_unit = _work_unit(modelo=modelo, filing_year=filing_year, period_code="0A")
-    provider = build_runtime_schema_provider(
-        modelos=(modelo,),
-        filing_year=work_unit.filing_year,
-        period=work_unit.period,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(
+            modelos=(modelo,),
+            filing_year=work_unit.filing_year,
+            period=work_unit.period,
+            operation=operation,
+        )
     resolved_bound_inputs = resolve_available_bound_inputs_by_casilla_id(
         provider.get_snapshot(modelo).revision,
         scalar_bindings,
@@ -650,12 +654,14 @@ def test_persisted_m180_row_bindings_export_two_records_with_control_totals(
     )
     output_path = tmp_path / "modelo-180.txt"
 
-    receipt = export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=_annual_export_snapshot("180"),
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        receipt = export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=_annual_export_snapshot("180"),
+            schema_provider=provider,
+            operation=operation,
+        )
     layout = provider.get_subview("180").export_layouts[0]
     parsed = parse_export_payload(layout, output_path.read_bytes(), sources=provider.sources)
 
@@ -707,12 +713,14 @@ def test_persisted_m190_row_bindings_export_optional_zero_filled_rows_with_contr
     )
     output_path = tmp_path / "modelo-190.txt"
 
-    receipt = export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=_annual_export_snapshot("190"),
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        receipt = export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=_annual_export_snapshot("190"),
+            schema_provider=provider,
+            operation=operation,
+        )
     layout = provider.get_subview("190").export_layouts[0]
     parsed = parse_export_payload(layout, output_path.read_bytes(), sources=provider.sources)
 
@@ -798,12 +806,14 @@ def test_absent_m190_2022_text_contact_fields_stay_absent_and_blank_fill_the_rec
     draft, provider = _m190_2022_draft()
     output_path = tmp_path / "modelo-190-2022.txt"
 
-    export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=_annual_export_snapshot("190"),
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=_annual_export_snapshot("190"),
+            schema_provider=provider,
+            operation=operation,
+        )
     layout = provider.get_subview("190").export_layouts[0]
     fields = {field.id: field for record in layout.records for field in record.fields}
     parsed = _parsed_declarante_fields(
@@ -832,12 +842,14 @@ def test_populated_m190_2022_text_contact_fields_round_trip_through_the_fichero(
     draft, provider = _m190_2022_draft(text_inputs=supplied)
     output_path = tmp_path / "modelo-190-2022-contact.txt"
 
-    export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=_annual_export_snapshot("190"),
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=_annual_export_snapshot("190"),
+            schema_provider=provider,
+            operation=operation,
+        )
     layout = provider.get_subview("190").export_layouts[0]
     parsed = _parsed_declarante_fields(
         parse_export_payload(layout, output_path.read_bytes(), sources=provider.sources),
@@ -904,12 +916,16 @@ def test_m180_required_row_binding_refuses_before_any_export_bytes_are_written(
     )
     assert not field.required
 
-    with pytest.raises(FilingExportValidationError, match="modelo-180-perc-inmueble-provincia") as exc_info:
+    with (
+        pytest.raises(FilingExportValidationError, match="modelo-180-perc-inmueble-provincia") as exc_info,
+        bundled_indexed_authority().operation() as operation,
+    ):
         export_draft(
             draft,
             output_path=output_path,
             producer_snapshot=_annual_export_snapshot("180"),
             schema_provider=provider,
+            operation=operation,
         )
 
     assert f"binding-row {missing_row}" in str(exc_info.value)

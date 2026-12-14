@@ -16,6 +16,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.iva_compensation.carry_forward import build_iva_compensation_carry_forward_report
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .iva_compensation_history_support import period_state
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
@@ -29,8 +30,9 @@ def test_iva_compensation_history_round_trips_a_period_bound_encrypted_payload(t
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_HISTORY_BUCKET_ID):
         repository = IvaCompensationHistoryRepository()
         repository.save_period(state)
-        loaded = repository.load_period(state.period)
-        listed = repository.list_periods()
+        with bundled_indexed_authority().operation() as operation:
+            loaded = repository.load_period(state.period, operation=operation)
+        listed = repository.list_periods(operation=operation)
 
     assert loaded == state
     assert listed == (state,)
@@ -48,7 +50,7 @@ def test_replaying_the_same_period_state_does_not_duplicate_a_compensation_lot(
         repository.save_period(state)
         repository.save_period(state)
 
-        listed = repository.list_periods()
+        listed = repository.list_periods(operation=operation)
     report = build_iva_compensation_carry_forward_report(listed, as_of_year=2026, operation=operation)
 
     assert listed == (state,)
@@ -75,10 +77,16 @@ def test_iva_compensation_history_refuses_a_period_payload_rekeyed_under_foreign
 
         # The adapter reports the application-owned persistence error; the
         # storage identity refusal it translates is carried as the cause.
-        with pytest.raises(IvaCompensationHistoryPersistenceError) as load_error:
-            repository.load_period(foreign_period)
-        with pytest.raises(IvaCompensationHistoryPersistenceError) as list_error:
-            repository.list_periods()
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(IvaCompensationHistoryPersistenceError) as load_error,
+        ):
+            repository.load_period(foreign_period, operation=operation)
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(IvaCompensationHistoryPersistenceError) as list_error,
+        ):
+            repository.list_periods(operation=operation)
 
     load_cause = load_error.value.__cause__
     list_cause = list_error.value.__cause__

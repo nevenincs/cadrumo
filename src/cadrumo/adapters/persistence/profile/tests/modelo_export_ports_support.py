@@ -47,6 +47,7 @@ from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.user_profile.projections import record_to_path_values
 from cadrumo.application.workflow.persistence import workflow_state_repository
 from cadrumo.domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.filing.software_identity import AeatProductSoftwareIdentity, development_mock_software_identity
 from cadrumo.domain.justificante.protocols import JustificanteRepositoryProtocol
 from cadrumo.domain.modelos.protocols import (
@@ -93,38 +94,39 @@ def _compose_modelo_export_ports(
     objects: SecureObjectRepository,
 ) -> ModeloExportPorts:
     """Compose every concrete export and draft-review authority over one store."""
-    return ModeloExportPorts(
-        activity_assets=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
-        calculation=CalculationRevisionCatalogueRepository(
-            bucket_id=bucket_id,
-            objects=objects,
-            m303_rectificativa_taxpayer_tax_id=taxpayer_tax_id,
-        ),
-        work_unit=WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        filing=ModeloRecordCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        verification=VerificationReportCatalogueRepository(
-            bucket_id=bucket_id,
-            objects=objects,
-            m303_rectificativa_taxpayer_tax_id=taxpayer_tax_id,
-        ),
-        bucket_event=BucketEventHistoryRepository(objects=objects),
-        observation=CalculationObservationRepository(objects=objects),
-        iva_compensation_history=IvaCompensationHistoryRepository(objects=objects),
-        iva_compensation_decision=IvaWalletDecisionRepository(objects=objects),
-        justificante=JustificanteRepository(objects=objects),
-        prorrata_register=ProrrataRegisterRepository(bucket_id=bucket_id, objects=objects),
-        bienes_inversion=BienesInversionIvaRegisterRepository(bucket_id=bucket_id, objects=objects),
-        m360_solicitud=Modelo360SolicitudRepository(bucket_id=bucket_id, objects=objects),
-        own_accounts=OwnAccountRepository(bucket_id=bucket_id, objects=objects),
-        transaction=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        invoices=InvoiceCatalogueRepository(bucket_id=bucket_id, objects=objects),
-        draft_review_ports=_draft_review_ports_for_test(bucket_id=bucket_id, objects=objects),
-        retencion_observation_ports=RetencionObservationPorts(
-            repository=RetencionObservationRepositoryAdapter(objects=objects),
-        ),
-        credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
-        product_software_identity=development_mock_software_identity(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ModeloExportPorts(
+            activity_assets=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
+            calculation=CalculationRevisionCatalogueRepository(
+                bucket_id=bucket_id,
+                objects=objects,
+                m303_rectificativa_taxpayer_tax_id=taxpayer_tax_id,
+            ),
+            work_unit=WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            filing=ModeloRecordCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            verification=VerificationReportCatalogueRepository(
+                bucket_id=bucket_id,
+                objects=objects,
+                m303_rectificativa_taxpayer_tax_id=taxpayer_tax_id,
+            ),
+            bucket_event=BucketEventHistoryRepository(objects=objects),
+            observation=CalculationObservationRepository(objects=objects),
+            iva_compensation_history=IvaCompensationHistoryRepository(objects=objects),
+            iva_compensation_decision=IvaWalletDecisionRepository(objects=objects, operation=operation),
+            justificante=JustificanteRepository(objects=objects),
+            prorrata_register=ProrrataRegisterRepository(bucket_id=bucket_id, objects=objects),
+            bienes_inversion=BienesInversionIvaRegisterRepository(bucket_id=bucket_id, objects=objects),
+            m360_solicitud=Modelo360SolicitudRepository(bucket_id=bucket_id, objects=objects),
+            own_accounts=OwnAccountRepository(bucket_id=bucket_id, objects=objects),
+            transaction=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            invoices=InvoiceCatalogueRepository(bucket_id=bucket_id, objects=objects),
+            draft_review_ports=_draft_review_ports_for_test(bucket_id=bucket_id, objects=objects),
+            retencion_observation_ports=RetencionObservationPorts(
+                repository=RetencionObservationRepositoryAdapter(objects=objects),
+            ),
+            credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
+            product_software_identity=development_mock_software_identity(),
+        )
 
 
 def empty_modelo_export_ports_for_test() -> ModeloExportPorts:

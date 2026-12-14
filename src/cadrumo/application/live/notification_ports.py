@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from ...core.config import Settings
 from ...core.identity.aeat_certificado import AeatCertificadoId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.notifications.sancion import SancionLiquidacion
 from ..auth.session_types import AeatSession
 from .snapshot_base import PagedSnapshotRepository
@@ -170,8 +171,7 @@ class NotificationDocumentReaderProtocol(Protocol):
     """Read document bytes into a domain reading or an explicit refusal."""
 
     def read(
-        self,
-        document: NotificationDocumentProtocol,
+        self, document: NotificationDocumentProtocol, *, operation: PinnedAuthorityOperation
     ) -> tuple[SancionLiquidacion | None, NotificationParseRefusal | None]:
         """Execute this public contract operation."""
         ...

@@ -50,6 +50,7 @@ from cadrumo.application.modelo.verification_predicates import (
     evaluate_verification_predicates,
 )
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFindingKind, ModeloVerificationFindingSeverity
 
 from .m131_incompatibility_advisory_support import (
@@ -160,12 +161,14 @@ def test_emits_single_advisory_warning_finding_when_violated() -> None:
     }
     predicate = predicate_by_id(_AUTOTAXI_PREDICATE_ID)
 
-    findings = evaluate_verification_predicates(
-        (predicate,),
-        values,
-        taxpayer_profile(),
-        text_values={_CASILLA_EPIGRAFE: "721.2"},
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,),
+            values,
+            taxpayer_profile(),
+            text_values={_CASILLA_EPIGRAFE: "721.2"},
+            operation=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY

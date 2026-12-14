@@ -164,7 +164,7 @@ class _SyntheticFiledPort:
         self,
         *,
         operation: str,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AsyncGenerator[FiledDataRegisterPort]:
@@ -188,6 +188,7 @@ class _SyntheticFiledPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> tuple[FiledObservationProtocol, ...]:
         del revision, filing_year, period, artefact_sink, operation
         raise AssertionError("single-pair capture must not capture filing sources")
@@ -201,6 +202,7 @@ class _SyntheticFiledPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         del revision, filing_year, period, operation
         raise AssertionError("single-pair capture must not defer filing source capture")
@@ -267,10 +269,12 @@ def test_supervisor_binds_single_capture_to_exact_profile_and_projects_guarded_a
             guarded_writes.append("artefact")
             return persist_artefact(observation_key, artifact, body)
 
-        def guarded_persist_observation(_self: object, observed: FiledObservationProtocol) -> Path:
+        def guarded_persist_observation(
+            _self: object, observed: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+        ) -> Path:
             assert is_guarded()
             guarded_writes.append("manifest")
-            return persist_observation(observed)
+            return persist_observation(observed, operation=operation)
 
         monkeypatch.setattr(type(observation_persistence), "persist_artefact", guarded_persist_artefact)
         monkeypatch.setattr(type(observation_persistence), "persist_observation", guarded_persist_observation)
@@ -302,7 +306,7 @@ def test_supervisor_binds_single_capture_to_exact_profile_and_projects_guarded_a
             limit: int | None = None,
             effect_guard: FiledEffectGuard | None = None,
             on_session_write: SessionWriteReporter | None = None,
-            operation: PinnedAuthorityOperation | None = None,
+            operation: PinnedAuthorityOperation,
         ) -> FiledDataCaptureReport:
             assert effect_guard is not None
             assert on_session_write is not None

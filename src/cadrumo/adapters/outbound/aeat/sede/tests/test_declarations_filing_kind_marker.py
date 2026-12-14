@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ......application.filing.draft_construction import build_draft
 from ......application.filing.export import export_draft
 from ......application.filing.producer_snapshot import GeneralFilingProfileFacts, build_filing_producer_snapshot
@@ -234,14 +236,16 @@ def _m131_multi_activity_file(tmp_path: Path, *, complementaria: bool, filing_ye
         schema_provider=provider,
     ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
     output_path = tmp_path / "modelo-131.txt"
-    export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=producer_snapshot,
-        product_software_identity=development_mock_software_identity(),
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=producer_snapshot,
+            product_software_identity=development_mock_software_identity(),
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            schema_provider=provider,
+            operation=operation,
+        )
     return output_path.read_bytes()
 
 

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -178,20 +179,22 @@ def _m100(
             transactions = link_invoice(transactions, row.transaction_id, invoice.invoice_id)
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(transactions)
-    return LedgerRentaIncomeAggregationSourceResolver(
-        activity_asset_history_repository=MemoryRepository(),
-        transaction_repository=repository,
-        ports=catalogue_read_ports(invoices=invoices, transactions=transactions),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=_YEAR,
-            period=renta_income_aggregation_period(_YEAR, "0A"),
-            revision=published_snapshot("100", filing_year=_YEAR, period="0A").revision,
-            profile=cash_criterion_profile(_YEAR) if profile is None else profile,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaIncomeAggregationSourceResolver(
+            activity_asset_history_repository=MemoryRepository(),
+            transaction_repository=repository,
+            ports=catalogue_read_ports(invoices=invoices, transactions=transactions),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=_YEAR,
+                period=renta_income_aggregation_period(_YEAR, "0A"),
+                revision=published_snapshot("100", filing_year=_YEAR, period="0A").revision,
+                profile=cash_criterion_profile(_YEAR) if profile is None else profile,
+                operation=operation,
+            ),
+        )
 
 
 def _messages(resolution: CalculationSourceResolution) -> str:

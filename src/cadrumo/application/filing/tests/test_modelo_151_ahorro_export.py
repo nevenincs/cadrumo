@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import validated_casilla_id
 from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
@@ -114,14 +116,16 @@ def test_boxes_18_and_20_carry_the_computed_ahorro_chain(coordinate: _Coordinate
     assert Decimal(str(draft_values[str(_CUOTA_AHORRO)])) == expected
 
     output_path = tmp_path / f"modelo-151-{coordinate.year}.txt"
-    export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=m151_producer_snapshot(),
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        product_software_identity=_software(),
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=m151_producer_snapshot(),
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            product_software_identity=_software(),
+            schema_provider=provider,
+            operation=operation,
+        )
 
     layout = provider.get_subview("151").export_layouts[0]
     record = next(item for item in layout.records if str(item.id) == coordinate.liquidation_record)

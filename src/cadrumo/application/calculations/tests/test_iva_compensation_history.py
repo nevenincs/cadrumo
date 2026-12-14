@@ -35,7 +35,7 @@ _WALLET_YEAR = filing_year_envelope().horizon - 1
 
 def _wallet_history(*states: IvaCompensationPeriodState) -> IvaCompensationHistoryRepositoryProtocol:
     class ReadOnlyHistory:
-        def list_periods(self) -> tuple[IvaCompensationPeriodState, ...]:
+        def list_periods(self, *, operation: PinnedAuthorityOperation) -> tuple[IvaCompensationPeriodState, ...]:
             return states
 
     return cast(IvaCompensationHistoryRepositoryProtocol, ReadOnlyHistory())

@@ -369,7 +369,7 @@ def _gather_single_key_observation(
     )
     if requirement_modelo == form_for_role("iva.periodic"):
         state = iva_history_repository.load_period(
-            Period.from_year_and_code(requirement_filing_year, requirement_period),
+            Period.from_year_and_code(requirement_filing_year, requirement_period), operation=operation
         )
         # A balance stated for a period outside the support envelope has no
         # design to read casillas from; it reaches the carry through the wallet

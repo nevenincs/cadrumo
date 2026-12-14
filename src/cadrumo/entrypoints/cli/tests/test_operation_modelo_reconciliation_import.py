@@ -30,6 +30,7 @@ from ....application.modelo.reconciliation_records import (
     ModeloReconciliationVerdict,
 )
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from .. import operation_modelo_reconciliation_import as bridge
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -192,13 +193,15 @@ def test_bridge_forwards_natural_selectors_and_preserves_full_report(monkeypatch
     submitted: list[ModeloReconciliationImportRequest] = []
     _bind(monkeypatch, _completion(projection), submitted)
 
-    result = _invoke(
-        modelo="303",
-        year=2024,
-        period=" 1T ",
-        revision="2024-revision",
-        bucket_id=str(_PROFILE),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(bridge, "authority_operation", lambda _ctx: operation)
+        result = _invoke(
+            modelo="303",
+            year=2024,
+            period=" 1T ",
+            revision="2024-revision",
+            bucket_id=str(_PROFILE),
+        )
 
     assert result == report
     assert submitted == [

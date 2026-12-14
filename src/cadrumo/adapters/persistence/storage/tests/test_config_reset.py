@@ -219,9 +219,11 @@ def fingerprint(bucket_id: str) -> str:
     from cadrumo.application.bucket_maintenance.contracts import AssessBucketDeletionCommand
     from cadrumo.application.bucket_maintenance.service import BucketMaintenanceService
 
-    assessment = BucketMaintenanceService(bucket_storage=profile_custody_port().bucket_storage()).assess_deletion(
-        AssessBucketDeletionCommand(bucket_id=bucket_id),
-    )
+    with bundled_indexed_authority().operation() as authority_operation:
+        assessment = BucketMaintenanceService(bucket_storage=profile_custody_port().bucket_storage()).assess_deletion(
+            AssessBucketDeletionCommand(bucket_id=bucket_id),
+            operation=authority_operation,
+        )
     assert assessment.fingerprint is not None
     return assessment.fingerprint.digest
 
@@ -234,20 +236,28 @@ def test_start_and_resume_require_explicit_confirmation(tmp_path: Path) -> None:
     )
 
     with isolated_reset_root(tmp_path):
-        with pytest.raises(ConfigResetConfirmationRequiredError):
+        with (
+            pytest.raises(ConfigResetConfirmationRequiredError),
+            bundled_indexed_authority().operation() as authority_operation,
+        ):
             start_config_reset(
                 confirmed=False,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 bucket_storage=profile_custody_port().bucket_storage(),
                 certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
             )
-        with pytest.raises(ConfigResetConfirmationRequiredError):
+        with (
+            pytest.raises(ConfigResetConfirmationRequiredError),
+            bundled_indexed_authority().operation() as authority_operation,
+        ):
             resume_config_reset(
                 "a" * 64,
                 confirmed=False,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 bucket_storage=profile_custody_port().bucket_storage(),
                 certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
             )
 
 
@@ -407,12 +417,14 @@ def test_start_discovers_live_and_dangling_targets_then_completes(
             ):
                 assert lock_path.is_file()
                 _write_active_pointer(root, _DANGLING_ID)
-                operation = start_config_reset(
-                    confirmed=True,
-                    operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-                    bucket_storage=profile_custody_port().bucket_storage(),
-                    certificate_secret_backend_factory=build_certificate_secret_backend,
-                )
+                with bundled_indexed_authority().operation() as authority_operation:
+                    operation = start_config_reset(
+                        confirmed=True,
+                        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                        bucket_storage=profile_custody_port().bucket_storage(),
+                        certificate_secret_backend_factory=build_certificate_secret_backend,
+                        authority_operation=authority_operation,
+                    )
                 assert lock_path.exists() is False
 
             _assert_reset_completed_for_both_targets(operation)
@@ -461,12 +473,14 @@ def test_a_locked_dangling_target_has_its_key_free_lock_cleared_and_says_what_it
             operation="test-dangling-target-auth-phase",
         ):
             assert lock_path.is_file()
-            operation = start_config_reset(
-                confirmed=True,
-                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-                bucket_storage=profile_custody_port().bucket_storage(),
-                certificate_secret_backend_factory=build_certificate_secret_backend,
-            )
+            with bundled_indexed_authority().operation() as authority_operation:
+                operation = start_config_reset(
+                    confirmed=True,
+                    operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    bucket_storage=profile_custody_port().bucket_storage(),
+                    certificate_secret_backend_factory=build_certificate_secret_backend,
+                    authority_operation=authority_operation,
+                )
 
         assert operation.status is ConfigResetOperationStatus.COMPLETE
         target = operation.targets[0]
@@ -506,15 +520,21 @@ def test_a_profile_from_the_seeding_door_alone_is_deletion_assessable(
             register_minimal_profile(profile_id=PROFILE_A_ID, display_name="Alpha operator")
 
         service = BucketMaintenanceService(bucket_storage=profile_custody_port().bucket_storage())
-        assessment = service.assess_deletion(AssessBucketDeletionCommand(bucket_id=PROFILE_A_ID))
+        with bundled_indexed_authority().operation() as authority_operation:
+            assessment = service.assess_deletion(
+                AssessBucketDeletionCommand(bucket_id=PROFILE_A_ID), operation=authority_operation
+            )
         assert assessment.exists is True
         assert assessment.retention is not None
         assert assessment.retention.blocks_erase is False
         assert assessment.retention.retained == ()
 
         FilingRetentionAuthority(root=root).path(UUID(PROFILE_A_ID)).unlink()
-        with pytest.raises(BucketDeleteRefusedError):
-            service.assess_deletion(AssessBucketDeletionCommand(bucket_id=PROFILE_A_ID))
+        with (
+            pytest.raises(BucketDeleteRefusedError),
+            bundled_indexed_authority().operation() as authority_operation,
+        ):
+            service.assess_deletion(AssessBucketDeletionCommand(bucket_id=PROFILE_A_ID), operation=authority_operation)
 
 
 def test_retention_preflight_pauses_before_auth_pointer_or_bucket_mutation(
@@ -543,12 +563,14 @@ def test_retention_preflight_pauses_before_auth_pointer_or_bucket_mutation(
             PROFILE_B_ID: fingerprint(PROFILE_B_ID),
         }
 
-        operation = start_config_reset(
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            operation = start_config_reset(
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
 
         assert operation.status is ConfigResetOperationStatus.PAUSED
         assert operation.pause_reason is ConfigResetPauseReason.RETENTION_UNRESOLVED
@@ -565,24 +587,30 @@ def test_retention_preflight_pauses_before_auth_pointer_or_bucket_mutation(
         }
         assert all(target.retention is not None for target in operation.targets)
 
-        with pytest.raises(ConfigResetAlreadyRunningError) as raised:
+        with (
+            pytest.raises(ConfigResetAlreadyRunningError) as raised,
+            bundled_indexed_authority().operation() as authority_operation,
+        ):
             start_config_reset(
                 confirmed=True,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 bucket_storage=profile_custody_port().bucket_storage(),
                 certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
             )
         assert raised.value.context == {"operation_id": operation.operation_id}
 
-        completed = resume_config_reset(
-            operation.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            completed = resume_config_reset(
+                operation.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert completed.status is ConfigResetOperationStatus.COMPLETE
         assert completed.summary is not None
         assert completed.summary.retention_override_count == 1
@@ -604,24 +632,28 @@ def test_resume_converges_after_a_target_is_removed_out_of_band(
         persist_filing(PROFILE_B_ID, filing_year=2025, seed="a")
         _write_active_pointer(root, PROFILE_A_ID)
 
-        paused = start_config_reset(
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            paused = start_config_reset(
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert paused.status is ConfigResetOperationStatus.PAUSED
         assert paused.pause_reason is ConfigResetPauseReason.RETENTION_UNRESOLVED
 
         _remove_bucket_directory_out_of_band(PROFILE_B_ID, root=root)
 
-        changed = resume_config_reset(
-            paused.operation_id,
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            changed = resume_config_reset(
+                paused.operation_id,
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert changed.status is ConfigResetOperationStatus.PAUSED
         assert changed.pause_reason is ConfigResetPauseReason.TARGET_STATE_CHANGED
         assert changed.paused_target_ids == (PROFILE_B_ID,)
@@ -629,13 +661,15 @@ def test_resume_converges_after_a_target_is_removed_out_of_band(
         assert vanished.exists_at_snapshot is False
         assert vanished.fingerprint is None
 
-        completed = resume_config_reset(
-            changed.operation_id,
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            completed = resume_config_reset(
+                changed.operation_id,
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert completed.status is ConfigResetOperationStatus.COMPLETE
         assert completed.summary is not None
         assert completed.summary.deleted_count == 1
@@ -654,12 +688,14 @@ def test_status_is_a_read_only_journal_view(tmp_path: Path) -> None:
     with isolated_reset_root(tmp_path):
         create_profile(PROFILE_A_ID, label="Alpha operator", tax_id="00000000T")
         persist_filing(PROFILE_A_ID, filing_year=2025, seed="c")
-        operation = start_config_reset(
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            operation = start_config_reset(
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         repository = ConfigResetJournalRepository()
         journal_path = repository.path_for(operation.operation_id)
         before = journal_path.read_bytes()
@@ -678,12 +714,14 @@ def test_resume_pauses_once_when_target_content_changed_then_accepts_new_snapsho
     with isolated_reset_root(tmp_path) as root:
         create_profile(PROFILE_A_ID, label="Alpha operator", tax_id="00000000T")
         persist_filing(PROFILE_A_ID, filing_year=2025, seed="e")
-        operation = start_config_reset(
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            operation = start_config_reset(
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         original_fingerprint = operation.targets[0].fingerprint
         assert original_fingerprint is not None
 
@@ -692,15 +730,17 @@ def test_resume_pauses_once_when_target_content_changed_then_accepts_new_snapsho
         # that lives outside the capsule. Planting a file inside the capsule is
         # what actually changes the target this reset snapshotted.
         (_capsule_dir_for(root, PROFILE_A_ID) / "planted.v1.json").write_bytes(b'{"planted": true}')
-        changed = resume_config_reset(
-            operation.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            changed = resume_config_reset(
+                operation.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
 
         assert changed.status is ConfigResetOperationStatus.PAUSED
         assert changed.pause_reason is ConfigResetPauseReason.TARGET_STATE_CHANGED
@@ -708,15 +748,17 @@ def test_resume_pauses_once_when_target_content_changed_then_accepts_new_snapsho
         assert changed.targets[0].fingerprint is not None
         assert changed.targets[0].fingerprint.digest != original_fingerprint.digest
 
-        completed = resume_config_reset(
-            operation.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            completed = resume_config_reset(
+                operation.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert completed.status is ConfigResetOperationStatus.COMPLETE
 
 
@@ -730,23 +772,27 @@ def test_resume_adds_changed_pointer_target_under_the_same_operation(
     with isolated_reset_root(tmp_path) as root:
         create_profile(PROFILE_A_ID, label="Alpha operator", tax_id="00000000T")
         persist_filing(PROFILE_A_ID, filing_year=2025, seed="3")
-        operation = start_config_reset(
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            operation = start_config_reset(
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
 
         create_profile(_PROFILE_C_ID, label="Gamma operator", tax_id="00001000B")
-        changed = resume_config_reset(
-            operation.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            changed = resume_config_reset(
+                operation.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
 
         assert changed.status is ConfigResetOperationStatus.PAUSED
         assert changed.pause_reason is ConfigResetPauseReason.POINTER_CHANGED
@@ -758,15 +804,17 @@ def test_resume_adds_changed_pointer_target_under_the_same_operation(
         assert bucket_paths(root, PROFILE_A_ID).bucket_dir.is_dir()
         assert bucket_paths(root, _PROFILE_C_ID).bucket_dir.is_dir()
 
-        completed = resume_config_reset(
-            operation.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            completed = resume_config_reset(
+                operation.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert completed.status is ConfigResetOperationStatus.COMPLETE
         assert tuple(target.bucket_id for target in completed.targets) == (
             PROFILE_A_ID,
@@ -783,12 +831,14 @@ def test_resume_detects_an_a_to_b_to_a_pointer_coordinate_change(tmp_path: Path)
     with isolated_reset_root(tmp_path) as root:
         create_profile(PROFILE_A_ID, label="Alpha operator", tax_id="00000000T")
         persist_filing(PROFILE_A_ID, filing_year=2025, seed="c")
-        operation = start_config_reset(
-            confirmed=True,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            operation = start_config_reset(
+                confirmed=True,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         before = operation.pointer_snapshot.record
         assert before.bucket_id == PROFILE_A_ID
 
@@ -800,14 +850,16 @@ def test_resume_detects_an_a_to_b_to_a_pointer_coordinate_change(tmp_path: Path)
         assert returned.bucket_id == before.bucket_id
         assert returned != before
 
-        resumed = resume_config_reset(
-            operation.operation_id,
-            confirmed=True,
-            acknowledge_retention_override=True,
-            retention_override_reason=OVERRIDE_REASON,
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            bucket_storage=profile_custody_port().bucket_storage(),
-            certificate_secret_backend_factory=build_certificate_secret_backend,
-        )
+        with bundled_indexed_authority().operation() as authority_operation:
+            resumed = resume_config_reset(
+                operation.operation_id,
+                confirmed=True,
+                acknowledge_retention_override=True,
+                retention_override_reason=OVERRIDE_REASON,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                bucket_storage=profile_custody_port().bucket_storage(),
+                certificate_secret_backend_factory=build_certificate_secret_backend,
+                authority_operation=authority_operation,
+            )
         assert resumed.pause_reason is ConfigResetPauseReason.POINTER_CHANGED
         assert resumed.pointer_snapshot.record == returned

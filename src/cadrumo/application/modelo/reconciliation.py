@@ -498,6 +498,7 @@ def prepare_modelo_reconcile(
                 modelo=str(work_unit.modelo),
                 filing_year=work_unit.filing_year,
                 period=work_unit.period.registry_token,
+                operation=operation,
             )
         except ReconciliationDeclaracionParseError as exc:
             raise _evidence_invalid_refusal(
@@ -591,6 +592,7 @@ def prepare_parsed_justificante(
             evidence_period=justificante.period,
             evidence_tax_id=justificante.tax_id,
             advisories=advisories,
+            operation=operation,
         ),
     )
 
@@ -669,6 +671,7 @@ def prepare_parsed_declaracion(
             evidence_period=declaracion.period,
             evidence_tax_id=declaracion.tax_id,
             advisories=advisories,
+            operation=operation,
         ),
     )
 
@@ -745,6 +748,7 @@ def prepare_filed_observation_reconciliation(
         evidence_period=observation.period,
         evidence_tax_id=observation.authenticated_identity,
         advisories=advisories,
+        operation=operation,
     )
     values = {
         row.casilla_id: coerce_decimal_strict(row.value)
@@ -789,6 +793,7 @@ def _identity_header_diffs(
     evidence_period: Period,
     evidence_tax_id: str,
     advisories: list[ModeloReconciliationAdvisory],
+    operation: PinnedAuthorityOperation,
 ) -> list[ModeloReconciliationDiff]:
     """Return the shared modelo/ejercicio/period/tax_id header diffs.
 
@@ -834,7 +839,7 @@ def _identity_header_diffs(
                 diff_kind=ModeloReconciliationDiffKind.HEADER_FIELD,
             ),
         )
-    profile_tax_id = _active_profile_tax_id(active_bucket_id)
+    profile_tax_id = _active_profile_tax_id(active_bucket_id, operation=operation)
     if not profile_tax_id:
         advisories.append(_identity_anchor_unverified("tax_id", modelo=str(work_unit.modelo)))
     elif not same_tax_identifier(profile_tax_id, evidence_tax_id):
@@ -1179,24 +1184,22 @@ def _bounded_payload_reference(reference: str) -> str:
     return _REFERENCE_ELISION + reference[-keep:]
 
 
-def _active_profile_tax_id(bucket_id: str) -> str:
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
+def _active_profile_tax_id(bucket_id: str, *, operation: PinnedAuthorityOperation) -> str:
     from ..user_profile.profile_record_repository import ProfileRecordRepository
     from ..user_profile.projections import record_to_path_values, record_to_values
 
-    with bundled_indexed_authority().operation() as operation:
-        profile_decode_context = operation.profile_decode_context()
-        repository = ProfileRecordRepository.for_current_session(
-            bucket_id,
-            profile_decode_context=profile_decode_context,
-        )
-        record = repository.load(bucket_id)
-        path_values = record_to_path_values(record)
-        profile_tax_id = _normalise_tax_id(path_values.get("identity.tax_id"))
-        if profile_tax_id:
-            return profile_tax_id
-        selector_values = record_to_values(record, schema=profile_decode_context.schema)
-        return _normalise_tax_id(selector_values.get("tax.id"))
+    profile_decode_context = operation.profile_decode_context()
+    repository = ProfileRecordRepository.for_current_session(
+        bucket_id,
+        profile_decode_context=profile_decode_context,
+    )
+    record = repository.load(bucket_id)
+    path_values = record_to_path_values(record)
+    profile_tax_id = _normalise_tax_id(path_values.get("identity.tax_id"))
+    if profile_tax_id:
+        return profile_tax_id
+    selector_values = record_to_values(record, schema=profile_decode_context.schema)
+    return _normalise_tax_id(selector_values.get("tax.id"))
 
 
 def _normalise_tax_id(value: object) -> str:

@@ -107,13 +107,15 @@ def _save(modelo: str, filing_year: int, period: str, casilla_values: dict[Casil
         casilla_values=casilla_values,
         grade=RegistryAuthorityGrade.CALCULATION,
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=ObservationSourceKind.APP_FILING,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=ObservationSourceKind.APP_FILING,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _calculate_december_instalment(tmp_path: Path, *, incn: Decimal, elected: bool) -> dict[CasillaId, Decimal]:

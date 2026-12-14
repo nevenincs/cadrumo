@@ -25,6 +25,7 @@ from ....application.modelo.edit_models import (
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
 )
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.iva.schema import InvoiceKind
@@ -92,21 +93,23 @@ def keep_unplaced_expense_quarter(work: SeededOperatorWork) -> None:
     """Store the quarter's records and state last year's net income through the production edit executor."""
     year = work.work_unit.filing_year
     bucket_id = work.work_unit.bucket_id
-    sale = build_catalogue_invoice(
-        bucket_id=bucket_id,
-        kind=InvoiceKind.ISSUED,
-        counterparty_name="Alfa SL",
-        counterparty_tax_id="B00010009",
-        counterparty_country="ES",
-        invoice_number="V-0210",
-        issued_at=date(year, 2, 10),
-        taxable_base=SALE_BASE,
-        iva_rate=Decimal("21"),
-        currency="EUR",
-        retention_amount=None,
-        iva_category=None,
-        rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        sale = build_catalogue_invoice(
+            bucket_id=bucket_id,
+            kind=InvoiceKind.ISSUED,
+            counterparty_name="Alfa SL",
+            counterparty_tax_id="B00010009",
+            counterparty_country="ES",
+            invoice_number="V-0210",
+            issued_at=date(year, 2, 10),
+            taxable_base=SALE_BASE,
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            retention_amount=None,
+            iva_category=None,
+            rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
+            operation=operation,
+        )
     income = _movement("cobro-v-0210", date(year, 2, 10), Decimal("2420.00"), incoming=True)
     expense = _movement(UNPLACED_PAYMENT, date(year, 2, 12), Decimal("50.00"), incoming=False)
     linked = link_invoice_transaction_catalogues(

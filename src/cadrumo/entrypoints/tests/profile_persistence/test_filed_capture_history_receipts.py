@@ -166,10 +166,12 @@ def test_persisted_source_metadata_carries_the_register_request_type_signal(tmp_
         "the raw observation does not carry the signal, so this test cannot show it being carried"
     )
 
-    with secure_backend(tmp_path):
+    with (
+        secure_backend(tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
         persist_filed_calculation_observation(
-            observation,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+            observation, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
         )
         loaded = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
@@ -195,16 +197,20 @@ def test_persisted_source_metadata_omits_an_absent_request_type_rather_than_writ
     blank = _filed_130_observation().model_copy(update={"metadata": {"tipo_solicitud": "   "}})
     missing = _filed_130_observation().model_copy(update={"metadata": {"observaciones": ""}})
 
-    with secure_backend(tmp_path / "blank"):
+    with (
+        secure_backend(tmp_path / "blank"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         persist_filed_calculation_observation(
-            blank,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+            blank, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
         )
         blank_row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
-    with secure_backend(tmp_path / "missing"):
+    with (
+        secure_backend(tmp_path / "missing"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         persist_filed_calculation_observation(
-            missing,
-            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+            missing, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
         )
         missing_row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
@@ -229,11 +235,15 @@ def test_the_request_type_signal_survives_a_strict_persistence_roundtrip(tmp_pat
     observation = _filed_130_observation().model_copy(
         update={"metadata": {"tipo_solicitud": _SYNTHETIC_REQUEST_TYPE, "observaciones": "OBS"}},
     )
-    with secure_backend(tmp_path):
+    with (
+        secure_backend(tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
         persist_filed_calculation_observation(
             observation,
             ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
             justificante_csvs=("CSV13020261T",),
+            operation=operation,
         )
         first = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
         second = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
@@ -290,9 +300,13 @@ def test_a_receipt_reaches_its_filing_even_though_its_identifier_is_not_the_regi
         observation = stored_130_justificante_observation(store, expediente_id=register_expediente_id)
         filing = seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         current = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -333,9 +347,13 @@ def test_a_receipt_is_refused_when_its_csv_is_not_the_csv_its_bytes_were_fetched
         observation = stored_130_justificante_observation(store, captured_csv="QQQQ7777WWWW3333")
         seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         current = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -380,9 +398,13 @@ def test_a_receipt_is_refused_when_no_csv_can_be_recovered_from_the_artefact_url
         )
         seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
     assert result.justificante_csvs == ()
     assert result.filing_record_ids == ()
@@ -429,9 +451,13 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
             expediente_id="202630300000412B",
             captured_csv=other_filing_csv,
         )
-        refused = enroll_filed_justificante_evidence(
-            wrong_filing, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            refused = enroll_filed_justificante_evidence(
+                wrong_filing,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         after_refusal = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -444,9 +470,13 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
         )
 
         right_filing = stored_303_justificante_observation(store)
-        accepted = enroll_filed_justificante_evidence(
-            right_filing, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            accepted = enroll_filed_justificante_evidence(
+                right_filing,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
         after_acceptance = (
             ModeloRecordCatalogueRepository()
             .load()
@@ -543,9 +573,13 @@ def test_each_unreached_justificante_outcome_reports_its_own_reason(tmp_path: Pa
             observation = mutate(store)
             seed_current_130_filing(bucket_id=bucket_id)
 
-            result = enroll_filed_justificante_evidence(
-                observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-            )
+            with bundled_indexed_authority().operation() as operation:
+                result = enroll_filed_justificante_evidence(
+                    observation,
+                    ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                    bucket_id=bucket_id,
+                    operation=operation,
+                )
 
             assert result.justificante_csvs == (), case_id
             assert len(result.notices) == 1, case_id
@@ -584,9 +618,13 @@ def test_an_enrollment_that_saves_evidence_raises_no_unreached_notice(tmp_path: 
         observation = stored_130_justificante_observation(store)
         seed_current_130_filing(bucket_id=bucket_id)
 
-        result = enroll_filed_justificante_evidence(
-            observation, ports=filed_ports(bucket_id=bucket_id, root=tmp_path), bucket_id=bucket_id
-        )
+        with bundled_indexed_authority().operation() as operation:
+            result = enroll_filed_justificante_evidence(
+                observation,
+                ports=filed_ports(bucket_id=bucket_id, root=tmp_path),
+                bucket_id=bucket_id,
+                operation=operation,
+            )
 
     assert result.justificante_csvs == (MODELO_130_FIXTURE_CSV,)
     assert result.notices == ()
@@ -627,12 +665,16 @@ def test_an_incomplete_prior_filing_observation_never_reaches_the_store(tmp_path
     )
     with bundled_indexed_authority().operation(), secure_backend(tmp_path):
         repository = CalculationObservationRepository()
-        with pytest.raises(M303CarryIngressError):
+        with (
+            pytest.raises(M303CarryIngressError),
+            bundled_indexed_authority().operation() as operation,
+        ):
             repository.prepare_observation_envelope(
                 observation,
                 source_kind="aeat_sede_justificante",
                 captured_at=CAPTURED_AT,
                 stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
             )
         assert tuple(repository.iter_records()) == ()
 
@@ -708,11 +750,15 @@ def test_discovery_driven_capture_stamps_the_same_official_source_kind(tmp_path:
     observation = _filed_130_observation()
     period = Period.from_year_and_code(2026, "1T")
 
-    with secure_backend(tmp_path / "single"):
+    with (
+        secure_backend(tmp_path / "single"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         single_finalization = finalize_filed_capture(
             (observation,),
             policy=FiledCaptureFailurePolicy.FAIL_FAST,
             ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "single"),
+            operation=operation,
         )
         single_row = CalculationObservationRepository().load_observation("130", period)
 
@@ -720,11 +766,15 @@ def test_discovery_driven_capture_stamps_the_same_official_source_kind(tmp_path:
     # finalizer policy is BEST_EFFORT because partial success is the expected
     # outcome of a history walk. That policy is the ONLY thing the discovery route
     # changes about finalization, which is why it is the arm under test.
-    with secure_backend(tmp_path / "discovered"):
+    with (
+        secure_backend(tmp_path / "discovered"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         discovered_finalization = finalize_filed_capture(
             (observation,),
             policy=FiledCaptureFailurePolicy.BEST_EFFORT,
             ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "discovered"),
+            operation=operation,
         )
         discovered_row = CalculationObservationRepository().load_observation("130", period)
 
@@ -755,11 +805,15 @@ def test_no_discovery_signal_token_reaches_the_observation_provenance(tmp_path: 
     """
     from cadrumo.core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 
-    with secure_backend(tmp_path):
+    with (
+        secure_backend(tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
         finalize_filed_capture(
             (_filed_130_observation(),),
             policy=FiledCaptureFailurePolicy.BEST_EFFORT,
             ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+            operation=operation,
         )
         row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 

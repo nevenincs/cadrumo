@@ -35,6 +35,7 @@ from cadrumo.application.user_profile.tests.persona_profile_facts import directa
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     PublishedGovernedFactSource,
     published_snapshot,
@@ -84,8 +85,11 @@ def _seed_operator(request: pytest.FixtureRequest) -> None:
     assert bucket_id is not None
     decided_at = datetime(_year(), 4, 1, 10, tzinfo=UTC)
     snapshot_ref = published_snapshot("303", filing_year=_year(), period="1T").snapshot_ref
-    with open_test_profile_session(bucket_id):
-        IvaWalletDecisionRepository().save_decision(
+    with (
+        open_test_profile_session(bucket_id),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        IvaWalletDecisionRepository(operation=operation).save_decision(
             IvaCompensationReconciliationDecision(
                 taxpayer_nif=directa_normal_tax_id(),
                 target_year=_year(),

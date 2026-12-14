@@ -571,7 +571,8 @@ class TestSubmittedFileObservation:
                 extraction_coverage={"submitted_file": 1.0},
                 registry_snapshot_ref=snapshot.snapshot_ref,
             )
-            manifest_path = store.persist_observation(observation)
+            with bundled_indexed_authority().operation() as operation:
+                manifest_path = store.persist_observation(observation, operation=operation)
             loaded = store.load_observation(manifest_path)
 
             assert loaded == observation
@@ -611,6 +612,7 @@ class TestDeclaracionPdfObservation:
                 snapshot=snapshot,
                 declaration=declaration,
                 body=declaration_pdf_payload(values, profile=profile),
+                operation=_authority_operation_for_test,
             )
 
             assert {item.casilla_id: Decimal(item.value) for item in observed} == values
@@ -634,6 +636,7 @@ class TestDeclaracionPdfObservation:
                     snapshot=snapshot,
                     declaration=declaration,
                     body=b"not a declaration PDF",
+                    operation=_authority_operation_for_test,
                 )
 
             err = exc_info.value
@@ -667,6 +670,7 @@ class TestDeclaracionPdfObservation:
                 snapshot=snapshot,
                 declaration=declaration,
                 body=declaration_pdf_payload(values, modelo="111", ejercicio=_M111_EJERCICIO, profile=profile),
+                operation=_authority_operation_for_test,
             )
 
             assert {item.casilla_id: Decimal(item.value) for item in observed} == values
@@ -775,7 +779,8 @@ class TestFiledObservationBindings:
                 casilla_values=casilla_values,
             )
 
-            manifest_path = store.persist_observation(observation)
+            with bundled_indexed_authority().operation() as operation:
+                manifest_path = store.persist_observation(observation, operation=operation)
             loaded = store.load_observation(manifest_path)
             resolved = resolve_previous_filing_from_observations(
                 snapshot.revision,

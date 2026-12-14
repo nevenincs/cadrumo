@@ -17,6 +17,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.notifications.sancion import SancionLiquidacion
 from ..errors import SancionArithmeticError, SancionParseError
 from ..sancion import parse_sancion_document
@@ -63,7 +64,8 @@ Importe a ingresar 774,29euros
 
 
 def _parse(text: str) -> SancionLiquidacion:
-    return parse_sancion_document(text, certificado_id=_CERT, document_sha256=_SHA)
+    with bundled_indexed_authority().operation() as operation:
+        return parse_sancion_document(text, certificado_id=_CERT, document_sha256=_SHA, authority=operation)
 
 
 def test_flat_layout_reads_every_printed_figure() -> None:
@@ -398,18 +400,21 @@ Porcentaje mínimo de sanción 50,00%
     # 1.000,05 x 50% = 500,025 -> AEAT prints 500,03; a one-cent-off 500,02 is
     # still accepted, while two cents off is not.
     for printed in ("500,03", "500,02"):
-        record = parse_sancion_document(
-            f"{head}Sanción resultante {printed}euros\nImporte a ingresar {printed}euros\n",
-            certificado_id=_CERT,
-            document_sha256=_SHA,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            record = parse_sancion_document(
+                f"{head}Sanción resultante {printed}euros\nImporte a ingresar {printed}euros\n",
+                certificado_id=_CERT,
+                document_sha256=_SHA,
+                authority=operation,
+            )
         assert record.sancion_resultante == Decimal(printed.replace(",", "."))
 
-    with pytest.raises(SancionArithmeticError):
+    with pytest.raises(SancionArithmeticError), bundled_indexed_authority().operation() as operation:
         parse_sancion_document(
             f"{head}Sanción resultante 500,01euros\nImporte a ingresar 500,01euros\n",
             certificado_id=_CERT,
             document_sha256=_SHA,
+            authority=operation,
         )
 
 

@@ -180,7 +180,7 @@ def agreed_counterparty_tax_id(
     return supplied
 
 
-def refuse_a_counterparty_that_is_the_filer(counterparty_tax_id: str) -> None:
+def refuse_a_counterparty_that_is_the_filer(counterparty_tax_id: str, *, operation: PinnedAuthorityOperation) -> None:
     """Refuse an invoice recording the taxpayer as their own counterparty.
 
     The reader no longer scans for the first checksum-valid tax id, and the
@@ -208,21 +208,18 @@ def refuse_a_counterparty_that_is_the_filer(counterparty_tax_id: str) -> None:
 
     Args:
         counterparty_tax_id: The identifier about to be recorded.
+        operation: Generation-pinned authority operation.
 
     Raises:
         PurchaseInvoiceEvidenceInputError: When the identifier is the filer's
             own.
     """
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
     from ..invoices.self_counterparty import counterparty_is_the_filer
     from ..wizard.status import WizardStatusError, load_active_taxpayer_profile
     from ..workflow.persistence import workflow_state_repository
 
     try:
-        with bundled_indexed_authority().operation() as operation:
-            profile = load_active_taxpayer_profile(
-                workflow_state_repository().load(), schema=operation.profile_schema()
-            )
+        profile = load_active_taxpayer_profile(workflow_state_repository().load(), schema=operation.profile_schema())
     except WizardStatusError:
         return
     if not counterparty_is_the_filer(counterparty_tax_id=counterparty_tax_id, profile=profile):
@@ -251,9 +248,7 @@ def _without_printed_country_prefix(tax_id: str, *, operation: PinnedAuthorityOp
 
 
 def refuse_an_issued_document_the_filer_did_not_issue(
-    *,
-    kind: InvoiceKind,
-    extracted_supplier_tax_id: str | None,
+    *, kind: InvoiceKind, extracted_supplier_tax_id: str | None, operation: PinnedAuthorityOperation
 ) -> None:
     """Refuse a document confirmed as ISSUED that someone else issued.
 
@@ -287,6 +282,7 @@ def refuse_an_issued_document_the_filer_did_not_issue(
         kind: The direction the operator is confirming the document as.
         extracted_supplier_tax_id: Issuer identity recovered from the document,
             or ``None`` when the scan found none.
+        operation: Generation-pinned authority operation.
 
     Raises:
         PurchaseInvoiceEvidenceInputError: The document names an issuer who is
@@ -295,17 +291,13 @@ def refuse_an_issued_document_the_filer_did_not_issue(
     if kind is not InvoiceKind.ISSUED or extracted_supplier_tax_id is None:
         return
 
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
     from ..invoices.self_counterparty import counterparty_is_the_filer
     from ..wizard.status import WizardStatusError, load_active_taxpayer_profile
     from ..workflow.persistence import workflow_state_repository
 
     try:
-        with bundled_indexed_authority().operation() as operation:
-            profile = load_active_taxpayer_profile(
-                workflow_state_repository().load(), schema=operation.profile_schema()
-            )
-            printed_issuer = _without_printed_country_prefix(extracted_supplier_tax_id, operation=operation)
+        profile = load_active_taxpayer_profile(workflow_state_repository().load(), schema=operation.profile_schema())
+        printed_issuer = _without_printed_country_prefix(extracted_supplier_tax_id, operation=operation)
     except WizardStatusError:
         return
     # The loader raises rather than returning None, and that failure is already

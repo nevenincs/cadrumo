@@ -17,6 +17,7 @@ import pytest
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
 from ....domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from ....domain.calculations.registry.schema import RegistrySnapshot
@@ -167,14 +168,25 @@ def _verify(
     revision = _revision(exercise, work_unit, result, inputs)
     findings: list[ModeloVerificationFinding] = []
     failures: dict[int, ModeloPreconditionFailure] = {}
-    for append in (append_registry_predicate_findings, append_unresolved_outcome_findings):
-        append(
+    with bundled_indexed_authority().operation() as operation:
+        append_registry_predicate_findings(
             work_unit=work_unit,
             target=revision,
             snapshot=snapshot,
             predicate_profile=workflow_profile(),
             findings=findings,
             failures_by_finding_id=failures,
+            operation=operation,
+        )
+    with bundled_indexed_authority().operation() as operation:
+        append_unresolved_outcome_findings(
+            work_unit=work_unit,
+            target=revision,
+            snapshot=snapshot,
+            predicate_profile=workflow_profile(),
+            findings=findings,
+            failures_by_finding_id=failures,
+            operation=operation,
         )
     return findings, failures
 

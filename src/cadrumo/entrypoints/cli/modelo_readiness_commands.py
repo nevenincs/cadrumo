@@ -13,6 +13,7 @@ from ...core.i18n.render import output_language, tr
 from ...core.identity.digest import ContentDigest
 from ...core.json_contract import Notice, NoticeSeverity, ResolvedPreconditionAction
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ids import RevisionId
 from .action_rendering import resolved_precondition_action_json_cell
 from .common import active_bucket_id_or_refuse, emit_envelope, resolve_cli_precondition_action
@@ -46,10 +47,12 @@ def modelo_readiness(
     the CLI from a script discovers the gap through the shell status and not
     only by reading the payload.
     """
-    resolved_period = _resolve_readiness_period(modelo=modelo, filing_year=filing_year, period=period)
+    operation = authority_operation(ctx)
+    resolved_period = _resolve_readiness_period(
+        modelo=modelo, filing_year=filing_year, period=period, operation=operation
+    )
     from uuid import UUID
 
-    operation = authority_operation(ctx)
     language = OutputLanguage(output_language())
     projection = read_modelo_readiness(
         ctx,
@@ -103,10 +106,12 @@ def modelo_readiness(
         raise typer.Exit(code=2)
 
 
-def _resolve_readiness_period(*, modelo: str, filing_year: int, period: str | None) -> Period | None:
+def _resolve_readiness_period(
+    *, modelo: str, filing_year: int, period: str | None, operation: PinnedAuthorityOperation
+) -> Period | None:
     if period is None:
         return None
-    return resolve_year_period(filing_year, period, modelo=modelo)
+    return resolve_year_period(filing_year, period, modelo=modelo, operation=operation)
 
 
 def modelo_readiness_commands_readiness_result(

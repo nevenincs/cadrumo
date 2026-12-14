@@ -89,6 +89,7 @@ def _history_state_from_filed_observation(observation: object, *, operation: Pin
                 casilla_values={casilla.casilla_id: casilla.decimal_value() for casilla in observation.casillas},
             )
         ),
+        operation=operation,
     )
     return iva_compensation_state_from_observation_envelope(
         envelope,
@@ -138,7 +139,8 @@ def test_three_year_filed_history_repository_projects_compensation_lots(
         for observation in observations:
             repository.save_period(_history_state_from_filed_observation(observation, operation=operation))
 
-        reloaded = IvaCompensationHistoryRepository().list_periods()
+        with bundled_indexed_authority().operation() as operation:
+            reloaded = IvaCompensationHistoryRepository().list_periods(operation=operation)
         report = build_iva_compensation_carry_forward_report(reloaded, as_of_year=2026, operation=operation)
 
     assert tuple(state.source_observation_key for state in reloaded) == (
@@ -234,24 +236,26 @@ def test_a_filing_with_no_posterior_casilla_still_carries_the_credit_it_generate
 def test_iva_compensation_history_refuses_a_non_303_envelope() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         observation = filed_observation(modelo="130")
-        envelope = CalculationObservationRepository().prepare_observation_envelope(
-            registry_grounded_modelo_observation(
-                modelo=observation.modelo,
-                filing_year=observation.ejercicio,
-                period=observation.period.registry_token,
-                casilla_values={},
-            ),
-            source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
-            captured_at=observation.presented_at,
-            stamped_revision_id=revision_id_for_observation(
+        with bundled_indexed_authority().operation() as operation:
+            envelope = CalculationObservationRepository().prepare_observation_envelope(
                 registry_grounded_modelo_observation(
                     modelo=observation.modelo,
                     filing_year=observation.ejercicio,
                     period=observation.period.registry_token,
                     casilla_values={},
-                )
-            ),
-        )
+                ),
+                source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+                captured_at=observation.presented_at,
+                stamped_revision_id=revision_id_for_observation(
+                    registry_grounded_modelo_observation(
+                        modelo=observation.modelo,
+                        filing_year=observation.ejercicio,
+                        period=observation.period.registry_token,
+                        casilla_values={},
+                    )
+                ),
+                operation=operation,
+            )
         with pytest.raises(M303CarryIngressError):
             iva_compensation_state_from_observation_envelope(
                 envelope,

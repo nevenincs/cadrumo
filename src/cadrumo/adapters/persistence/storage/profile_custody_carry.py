@@ -96,6 +96,7 @@ from .secure_object_namespaces import (
 from .sql.secure_object_records import SecureObjectRecord
 
 if TYPE_CHECKING:
+    from ....domain.calculations.registry.authority import PinnedAuthorityOperation
     from ....domain.calculations.registry.authority_artifact import ProfileDecodeContext
 
 _TYPED_CATEGORY_NAMESPACES: frozenset[str] = frozenset(
@@ -216,9 +217,7 @@ def _sha256_payload_resolver(record: SecureObjectRecord, _bucket_id: str) -> str
 
 
 def _natural_key_resolvers(
-    *,
-    bucket_id: str,
-    profile_decode_context: ProfileDecodeContext,
+    *, bucket_id: str, profile_decode_context: ProfileDecodeContext, operation: PinnedAuthorityOperation
 ) -> dict[str, NaturalKeyResolver]:
     """Return the single natural-key resolver registry for carried namespaces."""
     resolvers: dict[str, NaturalKeyResolver] = {}
@@ -238,7 +237,7 @@ def _natural_key_resolvers(
     resolvers["cadrumo.calculations.iva_compensation.history"] = _bound_resolver(_iva_history_repo)
 
     def _iva_wallet_repo() -> IvaWalletDecisionRepository:
-        return IvaWalletDecisionRepository()
+        return IvaWalletDecisionRepository(operation=operation)
 
     resolvers["cadrumo.calculations.iva_wallet.reconciliation_decisions"] = _bound_resolver(_iva_wallet_repo)
 
@@ -554,11 +553,13 @@ def _serialize_carried_objects(
     profile: StorageCustodyProfile,
     definitions: tuple[SecureObjectNamespaceDefinition, ...],
     profile_decode_context: ProfileDecodeContext,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CarriedSecureObject, ...]:
     repository = secure_object_repository_for_bucket(bucket_id)
     resolvers = _natural_key_resolvers(
         bucket_id=bucket_id,
         profile_decode_context=profile_decode_context,
+        operation=operation,
     )
     carried: list[CarriedSecureObject] = []
     for definition in definitions:
@@ -611,6 +612,7 @@ def collect_profile_custody_carry(
     bucket_id: str,
     profile: StorageCustodyProfile,
     profile_decode_context: ProfileDecodeContext,
+    operation: PinnedAuthorityOperation,
 ) -> ProfileCustodyCarryMaterial:
     """Resolve persisted carry rows and coverage facts for one active bucket."""
     repository = secure_object_repository_for_bucket(bucket_id)
@@ -624,6 +626,7 @@ def collect_profile_custody_carry(
         profile=profile,
         definitions=definitions,
         profile_decode_context=profile_decode_context,
+        operation=operation,
     )
     return ProfileCustodyCarryMaterial(
         carried_objects=carried_objects,

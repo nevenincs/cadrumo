@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.application.aggregation.tests.withholding_observation_support import perceptor_observation
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .....application.aggregation.percepciones_observations_repository import PercepcionObservationPorts
 from .....application.aggregation.retencion_observations_repository import RetencionObservationPorts
@@ -58,21 +59,23 @@ def test_m190_percepciones_count_resolves_distinct_from_store_to_bound_casilla(t
             ],
         )
         snapshot = published_authority_operation().snapshot("190", filing_year=2024, period="0A")
-        resolution = WithholdingSourceResolver(
-            ports=ports,
-            retencion_ports=RetencionObservationPorts(
-                repository=RetencionObservationRepositoryAdapter(objects=profile.repository),
-            ),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="190",
-                filing_year=2024,
-                period=annual_period,
-                revision=snapshot.revision,
-                profile=withholding_work_profile(published_authority_operation(), profile_id=_BUCKET_ID),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = WithholdingSourceResolver(
+                ports=ports,
+                retencion_ports=RetencionObservationPorts(
+                    repository=RetencionObservationRepositoryAdapter(objects=profile.repository),
+                ),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="190",
+                    filing_year=2024,
+                    period=annual_period,
+                    revision=snapshot.revision,
+                    profile=withholding_work_profile(published_authority_operation(), profile_id=_BUCKET_ID),
+                    operation=operation,
+                ),
+            )
         binding_values = dict(resolution.binding_values)
         # The engine binds the resolved count onto the now-``bound`` casilla. We
         # assert the bound-input resolution (store -> resolver -> binding_values ->

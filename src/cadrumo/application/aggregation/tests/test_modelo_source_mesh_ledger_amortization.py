@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
 )
@@ -104,21 +105,23 @@ def test_renta_source_mesh_resolver_preserves_purchase_invoice_evidence_provenan
     tx_repo.save(TransactionCatalogue.from_transactions((linked,)))
     invoice_repo.save(build_invoice_catalogue((invoice,)))
 
-    resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=catalogue_read_ports(invoice_repository=invoice_repo, transaction_repository=tx_repo),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "0A"),
-            revision=revision,
-            profile=cash_criterion_profile(2025),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=catalogue_read_ports(invoice_repository=invoice_repo, transaction_repository=tx_repo),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "0A"),
+                revision=revision,
+                profile=cash_criterion_profile(2025),
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values  # non-empty: renta expense binding resolved
     assert resolution.source_transaction_ids == (linked.transaction_id,)
@@ -200,23 +203,25 @@ def test_renta_source_mesh_blocks_a_separate_depreciation_row_and_never_deducts_
         schedule_fingerprint="b" * 64,
     )
 
-    resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=catalogue_read_ports(
-            invoice_repository=InMemoryInvoiceCatalogueRepository(),
-            transaction_repository=tx_repo,
-        ),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "0A"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=catalogue_read_ports(
+                invoice_repository=InMemoryInvoiceCatalogueRepository(),
+                transaction_repository=tx_repo,
+            ),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "0A"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     notes = [item for item in resolution.diagnostics if item.reason == "ledger_amortization_row_unregistered"]
     assert [note.source_ref for note in notes] == [f"transaction:{separate_depreciation.transaction_id}"]
@@ -230,20 +235,22 @@ def test_renta_source_mesh_projects_recorded_asset_claim_without_full_cost() -> 
         observed_transaction_id="c" * 64, evidence_fingerprint="d" * 64, schedule_fingerprint="e" * 64
     )
 
-    resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=empty_catalogue_read_ports(),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "0A"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=empty_catalogue_read_ports(),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "0A"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
     target_binding = next(
         binding
         for binding in revision.bindings
@@ -272,25 +279,27 @@ def test_renta_source_mesh_declares_only_the_claim_for_a_register_owned_acquisit
     asset = machine_asset(acquisition.transaction_id)
     claim = machine_claim(asset)
 
-    resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=catalogue_read_ports(
-            invoice_repository=InMemoryInvoiceCatalogueRepository(),
-            transaction_repository=tx_repo,
-        ),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(
-            ActivityAssetHistory(revisions=(asset,), claims=(claim,)),
-        ),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "0A"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=catalogue_read_ports(
+                invoice_repository=InMemoryInvoiceCatalogueRepository(),
+                transaction_repository=tx_repo,
+            ),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(
+                ActivityAssetHistory(revisions=(asset,), claims=(claim,)),
+            ),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "0A"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values[renta_expense_binding_id(revision, "0208")] == Decimal("120.00")
     assert Decimal("1000.00") not in resolution.binding_values.values()
@@ -310,22 +319,24 @@ def test_renta_gasto_keeps_only_in_window_held_back_identity_as_durable_evidence
     transaction = renta_transaction("missing-base-gasto", purchase_invoice_evidence_id=None)
     tx_repo = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     tx_repo.save(TransactionCatalogue.from_transactions((transaction,)))
-    resolution = LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-        transaction_repository=tx_repo,
-        invoice_reader=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=no_stored_usage_ratios,
-        activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="130",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, period),
-            revision=ledger_source_mesh_revision("130", "2019-y-siguientes"),
-            profile=cash_criterion_profile(2025),
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
+            transaction_repository=tx_repo,
+            invoice_reader=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=no_stored_usage_ratios,
+            activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="130",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, period),
+                revision=ledger_source_mesh_revision("130", "2019-y-siguientes"),
+                profile=cash_criterion_profile(2025),
+                operation=operation,
+            )
         )
-    )
     held_back = [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "source_domain_not_ready"]
     if period == "1T":
         assert held_back == []
@@ -342,23 +353,25 @@ def _resolve_m130_gastos(
     claim: AmortizationClaim,
 ) -> CalculationSourceResolution:
     """Resolve the Modelo 130 fourth-quarter gastos source over the ledger and one asset claim."""
-    return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-        transaction_repository=tx_repo,
-        invoice_reader=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=no_stored_usage_ratios,
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(
-            ActivityAssetHistory(revisions=(asset,), claims=(claim,)),
-        ),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="130",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "4T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
+            transaction_repository=tx_repo,
+            invoice_reader=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=no_stored_usage_ratios,
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(
+                ActivityAssetHistory(revisions=(asset,), claims=(claim,)),
+            ),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="130",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "4T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
 
 def test_renta_gasto_source_mesh_declares_only_the_claim_for_a_register_owned_acquisition() -> None:
@@ -723,35 +736,39 @@ def test_an_unreadable_residence_leaves_registered_assets_out_with_a_finding(res
 
 
 def test_an_unreadable_history_surfaces_as_a_typed_diagnostic_on_both_resolvers() -> None:
-    annual = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=empty_catalogue_read_ports(),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=UnreadableActivityAssetHistoryRepository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "0A"),
-            revision=ledger_source_mesh_revision("100", "2025"),
-        ),
-    )
-    quarterly = LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
-        transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
-        invoice_reader=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=no_stored_usage_ratios,
-        activity_asset_history_repository=UnreadableActivityAssetHistoryRepository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="130",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "1T"),
-            revision=ledger_source_mesh_revision("130", "2019-y-siguientes"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        annual = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=empty_catalogue_read_ports(),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=UnreadableActivityAssetHistoryRepository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "0A"),
+                revision=ledger_source_mesh_revision("100", "2025"),
+                operation=operation,
+            ),
+        )
+    with bundled_indexed_authority().operation() as operation:
+        quarterly = LedgerRentaGastosPagoFraccionadoAggregationSourceResolver(
+            transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
+            invoice_reader=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=no_stored_usage_ratios,
+            activity_asset_history_repository=UnreadableActivityAssetHistoryRepository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="130",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "1T"),
+                revision=ledger_source_mesh_revision("130", "2019-y-siguientes"),
+                operation=operation,
+            ),
+        )
 
     assert set(reasons(annual)) == {"storage_degraded"}
     assert set(reasons(quarterly)) == {"storage_degraded"}
@@ -847,23 +864,25 @@ def test_an_edition_without_a_box_for_a_kind_names_the_element_and_keeps_the_kin
         ),
     )
 
-    resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=catalogue_read_ports(
-            invoice_repository=InMemoryInvoiceCatalogueRepository(),
-            transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
-        ),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "0A"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=catalogue_read_ports(
+                invoice_repository=InMemoryInvoiceCatalogueRepository(),
+                transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
+            ),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(history),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "0A"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert unbound_kind not in resolution.binding_values
     assert resolution.binding_values[renta_expense_binding_id(bound, "0227")] == Decimal("700.00")
@@ -891,23 +910,27 @@ def _resolve_without_the_material_box(*assets: ActivityAssetRevision, year: int 
             )
         }
     )
-    return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=catalogue_read_ports(
-            invoice_repository=InMemoryInvoiceCatalogueRepository(),
-            transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
-        ),
-        prorrata_register_repository=empty_prorrata_repository(),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=StaticActivityAssetHistoryRepository(ActivityAssetHistory(revisions=assets)),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "0A"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=catalogue_read_ports(
+                invoice_repository=InMemoryInvoiceCatalogueRepository(),
+                transaction_repository=InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID),
+            ),
+            prorrata_register_repository=empty_prorrata_repository(),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=StaticActivityAssetHistoryRepository(
+                ActivityAssetHistory(revisions=assets)
+            ),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "0A"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
 
 def _unbound_findings(resolution: CalculationSourceResolution) -> list[str]:

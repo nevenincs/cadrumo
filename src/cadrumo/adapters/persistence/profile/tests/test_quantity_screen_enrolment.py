@@ -39,6 +39,7 @@ from cadrumo.application.invoices.catalogue_reads_ports import InvoiceCatalogueR
 from cadrumo.application.modelo.work_profile import ModeloWorkProfile
 from cadrumo.core.period import Period
 from cadrumo.domain.bienes_inversion.register import BienesInversionIvaRegister
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.iva.schema import IvaCategory
@@ -240,24 +241,26 @@ def _iva_sale() -> Transaction:
 
 def _resolve_iva(repository: TransactionCatalogueRepository) -> CalculationSourceResolution:
     repository.save(TransactionCatalogue.from_transactions((_iva_sale(),)))
-    return LedgerIvaAggregationSourceResolver(
-        transaction_repository=repository,
-        invoice_catalogue_read_ports=_catalogue_read_ports(
-            invoices=InvoiceCatalogue(),
-            transactions=TransactionCatalogue(),
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID),
-        investment_asset_register=BienesInversionIvaRegister(),
-        investment_asset_profile_id=_BUCKET_ID,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=_without_fact(_m303_revision(), "ledger_iva_aggregation", "base_amount_sum"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerIvaAggregationSourceResolver(
+            transaction_repository=repository,
+            invoice_catalogue_read_ports=_catalogue_read_ports(
+                invoices=InvoiceCatalogue(),
+                transactions=TransactionCatalogue(),
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID),
+            investment_asset_register=BienesInversionIvaRegister(),
+            investment_asset_profile_id=_BUCKET_ID,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=_without_fact(_m303_revision(), "ledger_iva_aggregation", "base_amount_sum"),
+                operation=operation,
+            ),
+        )
 
 
 def _renta_net_paid_invoice() -> Transaction:
@@ -297,27 +300,29 @@ def _cash_criterion_profile(year: int) -> ModeloWorkProfile:
 
 def _resolve_renta(repository: TransactionCatalogueRepository) -> CalculationSourceResolution:
     repository.save(TransactionCatalogue.from_transactions((_renta_net_paid_invoice(),)))
-    return LedgerRentaIncomeAggregationSourceResolver(
-        activity_asset_history_repository=ActividadAssetHistoryRepository(bucket_id=_BUCKET_ID),
-        transaction_repository=repository,
-        ports=_catalogue_read_ports(
-            invoices=InvoiceCatalogue(),
-            transactions=repository.load(),
-        ),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="130",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=_without_fact(
-                _m130_revision(),
-                "ledger_renta_income_aggregation",
-                "declared_withheld_amount_sum",
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaIncomeAggregationSourceResolver(
+            activity_asset_history_repository=ActividadAssetHistoryRepository(bucket_id=_BUCKET_ID),
+            transaction_repository=repository,
+            ports=_catalogue_read_ports(
+                invoices=InvoiceCatalogue(),
+                transactions=repository.load(),
             ),
-            profile=_cash_criterion_profile(2026),
-        ),
-    )
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="130",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=_without_fact(
+                    _m130_revision(),
+                    "ledger_renta_income_aggregation",
+                    "declared_withheld_amount_sum",
+                ),
+                profile=_cash_criterion_profile(2026),
+                operation=operation,
+            ),
+        )
 
 
 #: Every family whose adapter declares a quantity screen, paired with a drive of

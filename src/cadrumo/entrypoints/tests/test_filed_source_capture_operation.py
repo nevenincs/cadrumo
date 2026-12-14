@@ -143,6 +143,7 @@ class _SyntheticSourcePort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         assert not self._is_guarded(), "source acquisition must finish before local writes"
         assert effect_guard is not None and on_session_write is not None
@@ -188,7 +189,7 @@ class _SyntheticReconciliation:
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         assert self._is_guarded(), "filing-chain enrollment must use the operation write fence"
         assert actor == "aeat-filed-history"
@@ -389,10 +390,12 @@ def test_supervisor_binds_source_capture_to_exact_profile_and_projects_reconcili
             guarded_writes.append("artefact")
             return persist_artefact(observation_key, artefact, body)
 
-        def guarded_persist_observation(_self: object, observed: FiledObservationProtocol) -> Path:
+        def guarded_persist_observation(
+            _self: object, observed: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+        ) -> Path:
             assert is_guarded()
             guarded_writes.append("manifest")
-            return persist_observation(observed)
+            return persist_observation(observed, operation=operation)
 
         monkeypatch.setattr(type(observation_persistence), "persist_artefact", guarded_persist_artefact)
         monkeypatch.setattr(type(observation_persistence), "persist_observation", guarded_persist_observation)
@@ -422,7 +425,7 @@ def test_supervisor_binds_source_capture_to_exact_profile_and_projects_reconcili
             ports: FiledObservationPersistencePorts,
             effect_guard: FiledEffectGuard | None = None,
             on_session_write: SessionWriteReporter | None = None,
-            operation: PinnedAuthorityOperation | None = None,
+            operation: PinnedAuthorityOperation,
         ) -> SourceFiledDataCaptureReport:
             assert effect_guard is not None
             assert on_session_write is not None

@@ -25,6 +25,7 @@ from cadrumo_client.contracts.google_auth import (
 from .....core.config import override_settings
 from .....core.errors.hierarchy import TerminalPreconditionErrorMixin
 from .....core.operator_action_enums import ActionConditionality, ActionEvidenceProvenance, NoRecoveryOutcome
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....tests.terminal_precondition_ast import call_name, fact_expressions, keyword_value
 from ....persistence.storage.tests.secure_sql import isolated_runtime_profile
@@ -367,13 +368,14 @@ def test_profile_record_session_refusal_has_an_exact_operator_decision_verdict(t
         profile_id = profile.bucket_id
 
     with (
+        bundled_indexed_authority().operation() as operation,
         override_settings(
             cadrumo_storage_root=storage_root,
             cadrumo_active_profile=profile_id,
         ),
         pytest.raises(GoogleAuthProfileUnboundError) as raised,
     ):
-        require_resolvable_profile_record(profile_id)
+        require_resolvable_profile_record(profile_id, operation=operation)
 
     _assert_terminal_contract(
         raised.value,

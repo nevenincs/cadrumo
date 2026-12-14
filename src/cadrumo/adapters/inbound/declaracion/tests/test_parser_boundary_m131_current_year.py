@@ -35,6 +35,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.tests.authored_editions import single_exercise_editions
 from .....tests.inventory import FIXTURES_DIR
 from ..parser import parse_declaracion
@@ -113,13 +114,15 @@ def test_parser_extracts_modelo_131_current_year_profile_targets_from_committed_
     # the target revision explicitly (as the existing 2026 round-trip test
     # already does) rather than relying on año-detection, since this single
     # fixture is reused to ground the 2024 and 2025 profiles alike.
-    filing = parse_declaracion(
-        pdf_path,
-        modelo_override="131",
-        template_revision_override=str(year),
-        año_override=year,
-        period_override="1T",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            pdf_path,
+            modelo_override="131",
+            template_revision_override=str(year),
+            año_override=year,
+            period_override="1T",
+            operation=operation,
+        )
 
     assert filing.modelo == "131"
     assert filing.period == expected_period(year, "1T")

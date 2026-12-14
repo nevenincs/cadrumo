@@ -205,7 +205,7 @@ def preview_maritime_exemption_for_active_profile(
             Art. 7.p).
         gross_navigation_income: Optional gross navigation income in EUR for
             REBECA.
-        operation: Optional caller-held generation-pinned registry operation.
+        operation: Generation-pinned authority operation.
         filing_year: The tax year asked about, which fixes its days, cap and fraction.
             The exemption refuses a trabajador del mar profile without it, never
             falling back to the run date.

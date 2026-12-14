@@ -22,6 +22,7 @@ from .modelo_behavior_support import resolve_year_period
 from .modelo_cli_support import resolve_explicit_or_active_bucket_id
 from .modelo_results import M303Exonerado390AttestationResult
 from .operation_modelo_attestation import run_modelo_m303_attestation
+from .state_projection_support import authority_operation
 
 
 def work_attest_m303_exonerado_390(
@@ -37,7 +38,7 @@ def work_attest_m303_exonerado_390(
     activate_subcommand_output_language(ctx, output_language)
     resolved_bucket = resolve_explicit_or_active_bucket_id(bucket_id)
     client = require_profile_client(ctx, expected_profile_id=UUID(resolved_bucket))
-    resolved_period = resolve_year_period(year, period, modelo="303")
+    resolved_period = resolve_year_period(year, period, modelo="303", operation=authority_operation(ctx))
     request = ModeloWorkM303AttestationRequest(
         profile_id=client.profile_id,
         period=PublicPeriod.from_period(resolved_period),

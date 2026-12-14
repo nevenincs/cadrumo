@@ -18,6 +18,8 @@ from ....domain.transactions.models import (
 )
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
+    from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+
     pass
 
 
@@ -68,20 +70,19 @@ def migrated_iva_deduction_fact(transaction: Transaction) -> MigratedIvaDeductio
 def migrated_iva_rate_kind(
     transaction: Transaction,
     fact: MigratedIvaDeductionFact,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> IvaRateKind:
     """Resolve the one dated legal rate tier for persisted IVA evidence."""
     operation_date = transaction.operation_date or transaction.raw.value_date or transaction.raw.booked_date
-    from ....domain.calculations.registry.authority import bundled_indexed_authority
-
-    with bundled_indexed_authority().operation() as operation:
-        if is_iva_deduction_kind(fact.kind, "kind.reagp"):
-            return resolve_iva_rate_kind_catalogue(effective_date=operation_date, authority=operation).exempt_token
-        rate_kind = unique_rate_kind_for_declared_rate(
-            spanish_eu_member_state(effective_date=operation_date, authority=operation),
-            fact.iva_rate,
-            operation_date,
-            operation=operation,
-        )
+    if is_iva_deduction_kind(fact.kind, "kind.reagp"):
+        return resolve_iva_rate_kind_catalogue(effective_date=operation_date, authority=operation).exempt_token
+    rate_kind = unique_rate_kind_for_declared_rate(
+        spanish_eu_member_state(effective_date=operation_date, authority=operation),
+        fact.iva_rate,
+        operation_date,
+        operation=operation,
+    )
     if rate_kind is None:
         raise LedgerStorageError(
             f"transaction {transaction.transaction_id}: persisted IVA rate does not resolve to exactly one legal tier"

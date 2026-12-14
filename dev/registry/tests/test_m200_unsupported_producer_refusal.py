@@ -201,6 +201,7 @@ def _export(filing_year: int, sink: _PayloadSink, **facts: str) -> ModeloRevisio
             prior_domiciliation_election=scenario.prior_domiciliation_election,
             product_software_identity=None if identity is None else identity(),
             schema_provider=provider,
+            operation=operation,
         )
     return revision
 

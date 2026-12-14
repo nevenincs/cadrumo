@@ -54,6 +54,7 @@ from cadrumo.core.directory_scan import scan_directory
 from cadrumo.core.hashing import sha256_hex
 from cadrumo.domain.attachments.enums import AttachmentKind
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .notification_document_support import (
     BUCKET_ID,
     CERT_READ,
@@ -78,7 +79,10 @@ def test_a_captured_document_survives_the_encrypted_roundtrip(tmp_path: Path) ->
         service = build_service()
         document = served_document()
 
-        persisted = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=document).record
+        with bundled_indexed_authority().operation() as operation:
+            persisted = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=document, operation=operation
+            ).record
         loaded = service.show(bucket_id=BUCKET_ID, certificado_id=CERT_READ)
 
         assert profile.paths.database_file.is_file()
@@ -109,7 +113,10 @@ def test_the_document_bytes_land_in_the_encrypted_attachment_store(tmp_path: Pat
         service = build_service()
         document = served_document()
 
-        record = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=document).record
+        with bundled_indexed_authority().operation() as operation:
+            record = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=document, operation=operation
+            ).record
 
         store = AttachmentStore()
         manifest = store.load_manifest(record.attachment_id)
@@ -131,8 +138,14 @@ def test_re_pulling_one_notification_stores_nothing_and_returns_what_is_held(tmp
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service()
 
-        first = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
-        second = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
+        with bundled_indexed_authority().operation() as operation:
+            first = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
+            )
+        with bundled_indexed_authority().operation() as operation:
+            second = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
+            )
 
         assert first.already_in_custody is False
         assert second.already_in_custody is True
@@ -160,11 +173,15 @@ def test_an_unread_notification_is_refused_before_any_byte_is_stored(tmp_path: P
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service()
 
-        with pytest.raises(SedeNavigationError, match=r"comparecencia|read"):
+        with (
+            pytest.raises(SedeNavigationError, match=r"comparecencia|read"),
+            bundled_indexed_authority().operation() as operation,
+        ):
             service.persist_document(
                 bucket_id=BUCKET_ID,
                 row=unread,
                 document=served_document(certificado_id=CERT_UNREAD),
+                operation=operation,
             )
 
         assert service.list_documents(bucket_id=BUCKET_ID) == ()
@@ -177,11 +194,12 @@ def test_a_pending_notification_with_no_read_column_is_refused(tmp_path: Path) -
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service()
 
-        with pytest.raises(SedeNavigationError):
+        with pytest.raises(SedeNavigationError), bundled_indexed_authority().operation() as operation:
             service.persist_document(
                 bucket_id=BUCKET_ID,
                 row=pending,
                 document=served_document(certificado_id=CERT_UNREAD),
+                operation=operation,
             )
 
         assert service.list_documents(bucket_id=BUCKET_ID) == ()
@@ -211,11 +229,12 @@ async def test_a_refused_row_never_reaches_the_wire(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service()
 
-        with pytest.raises(SedeNavigationError):
+        with pytest.raises(SedeNavigationError), bundled_indexed_authority().operation() as operation:
             await service.pull_document(
                 bucket_id=BUCKET_ID,
                 session=_Tripwire(),  # type: ignore[arg-type]
                 row=unread,
+                operation=operation,
             )
 
         assert service.list_documents(bucket_id=BUCKET_ID) == ()
@@ -226,14 +245,18 @@ def test_a_document_for_another_notification_is_refused(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service()
 
-        with pytest.raises(
-            LiveApplicationInputError,
-            match=r"application\.live\.notifications\.errors\.document_row_mismatch",
+        with (
+            pytest.raises(
+                LiveApplicationInputError,
+                match=r"application\.live\.notifications\.errors\.document_row_mismatch",
+            ),
+            bundled_indexed_authority().operation() as operation,
         ):
             service.persist_document(
                 bucket_id=BUCKET_ID,
                 row=read_row(),
                 document=served_document(certificado_id=CERT_UNREAD),
+                operation=operation,
             )
 
         assert service.list_documents(bucket_id=BUCKET_ID) == ()
@@ -272,11 +295,10 @@ def test_an_unreadable_document_keeps_its_bytes_and_records_the_refusal(tmp_path
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service()
 
-        record = service.persist_document(
-            bucket_id=BUCKET_ID,
-            row=read_row(),
-            document=served_document(data=truncated),
-        ).record
+        with bundled_indexed_authority().operation() as operation:
+            record = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=truncated), operation=operation
+            ).record
         loaded = service.show(bucket_id=BUCKET_ID, certificado_id=CERT_READ)
 
         assert loaded == record
@@ -298,7 +320,10 @@ def test_deleting_the_attachment_id_on_disk_makes_the_load_refuse(tmp_path: Path
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
-        service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
+        with bundled_indexed_authority().operation() as operation:
+            service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
+            )
 
         def _drop(decoded: dict[str, Any]) -> None:
             payload = decoded["payload"]
@@ -328,7 +353,10 @@ def test_dropping_a_figure_from_the_nested_reading_makes_the_load_refuse(tmp_pat
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
-        service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
+        with bundled_indexed_authority().operation() as operation:
+            service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
+            )
 
         def _drop(decoded: dict[str, Any]) -> None:
             sancion = decoded["payload"]["sancion"]  # type: ignore[index]
@@ -366,11 +394,10 @@ def test_deleting_the_parse_refusal_on_disk_makes_the_load_refuse(tmp_path: Path
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
-        persisted = service.persist_document(
-            bucket_id=BUCKET_ID,
-            row=read_row(),
-            document=served_document(data=truncated),
-        ).record
+        with bundled_indexed_authority().operation() as operation:
+            persisted = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=truncated), operation=operation
+            ).record
         assert persisted.parse_refusal is not None
 
         def _drop(decoded: dict[str, Any]) -> None:
@@ -408,11 +435,10 @@ def test_a_refused_reading_keeps_no_document_text_in_the_record_or_the_log(
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         service = build_service()
-        record = service.persist_document(
-            bucket_id=BUCKET_ID,
-            row=read_row(),
-            document=served_document(data=malformed),
-        ).record
+        with bundled_indexed_authority().operation() as operation:
+            record = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=malformed), operation=operation
+            ).record
         loaded = service.show(bucket_id=BUCKET_ID, certificado_id=CERT_READ)
 
     assert loaded == record
@@ -427,7 +453,10 @@ def test_a_free_text_refusal_stored_before_codes_reads_as_not_recorded(tmp_path:
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
-        service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=truncated))
+        with bundled_indexed_authority().operation() as operation:
+            service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(data=truncated), operation=operation
+            )
 
         def _legacy(decoded: dict[str, Any]) -> None:
             decoded["payload"]["parse_refusal"] = "SancionParseError: not an AEAT money shape: '5Q7,00'"
@@ -450,7 +479,10 @@ def test_a_zero_byte_size_on_disk_makes_the_load_refuse(tmp_path: Path) -> None:
     """A custody record claiming zero bytes is a contradiction, not a small document."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
-        service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document())
+        with bundled_indexed_authority().operation() as operation:
+            service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
+            )
 
         def _zero(decoded: dict[str, Any]) -> None:
             decoded["payload"]["byte_size"] = 0  # type: ignore[index]
@@ -480,7 +512,10 @@ def test_the_stored_record_is_not_readable_as_plaintext_on_disk(tmp_path: Path) 
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
-        record = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=served_document()).record
+        with bundled_indexed_authority().operation() as operation:
+            record = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=served_document(), operation=operation
+            ).record
 
         raw = profile.paths.database_file.read_bytes()
         assert b"A2860024500012345" not in raw
@@ -507,7 +542,10 @@ def test_no_file_anywhere_under_the_profile_root_carries_the_plaintext_document(
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         service = build_service()
         document = served_document()
-        record = service.persist_document(bucket_id=BUCKET_ID, row=read_row(), document=document).record
+        with bundled_indexed_authority().operation() as operation:
+            record = service.persist_document(
+                bucket_id=BUCKET_ID, row=read_row(), document=document, operation=operation
+            ).record
 
         files = [path for path in scan_directory(tmp_path, recursive=True) if path.is_file()]
         # Anti-vacuity: the walk must find the real artefacts this cycle

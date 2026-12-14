@@ -179,7 +179,9 @@ class ModeloIvaWalletCorrectionExecutor:
                 if require_active_bucket_id() != profile_id:
                     raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
                 await context.events.phase(_COMMIT_PHASE)
-                previous = await asyncio.to_thread(ports.iva_compensation_history_repository.load_period, period)
+                previous = await asyncio.to_thread(
+                    ports.iva_compensation_history_repository.load_period, period, operation=context.authority_operation
+                )
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
                     state = await asyncio.to_thread(

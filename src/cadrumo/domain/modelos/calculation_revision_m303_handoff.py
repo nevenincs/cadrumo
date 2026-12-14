@@ -23,7 +23,7 @@ from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ...core.period import Period
-from ..calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ..calculations.registry.ids import RevisionId
 from ..calculations.registry.m303_orden_projection_models import M303RegimenSimplificadoSnapshot
@@ -80,18 +80,9 @@ def _resolve_m303_m390_handoff_declarations(
     source_period: str,
     target_filing_year: int,
     target_period: str,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[object, object, object]:
     """Resolve selected cross-model handoff surfaces without local declarations."""
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _resolve_m303_m390_handoff_declarations(
-                source_filing_year=source_filing_year,
-                source_period=source_period,
-                target_filing_year=target_filing_year,
-                target_period=target_period,
-                operation=indexed_operation,
-            )
     source_report = operation.revision_for_context(
         "303",
         filing_year=source_filing_year,
@@ -192,6 +183,7 @@ class M303RegimenSimplificadoAnnualSummaryHandoff(BaseModel):
         target_filing_year: int,
         target_period_code: str,
         values: Mapping[CasillaId, Decimal],
+        operation: PinnedAuthorityOperation,
     ) -> Self:
         """Build an unsigned handoff with its content digest.
 
@@ -204,6 +196,7 @@ class M303RegimenSimplificadoAnnualSummaryHandoff(BaseModel):
             source_period=source_period_code,
             target_filing_year=target_filing_year,
             target_period=target_period_code,
+            operation=operation,
         )
         source_period = Period.from_year_and_code(source_filing_year, source_period_code)
         target_period = Period.from_year_and_code(target_filing_year, target_period_code)

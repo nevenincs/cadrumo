@@ -47,6 +47,7 @@ from cadrumo.application.persistence_errors import PersistenceDegradationError
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.registry_observations import revision_id_for_observation
 
@@ -130,17 +131,19 @@ def _save(repo: CalculationObservationRepository) -> ObservationEnvelopePayload:
     this fixture establishes: a payload saved as a member row and read as a
     single-filer row would come back as ``None``.
     """
-    repo.save(
-        repo.prepare_observation_envelope(
-            _observation(),
-            source_kind="aeat_sede_justificante",
-            captured_at=_CAPTURED_AT,
-            member_nif="B12345678",
-            source_metadata={"aeat_register_status": "ALTA", "aeat_expediente_id": "202530300000001Z"},
-            source_headers=_header_facts(),
-            stamped_revision_id=revision_id_for_observation(_observation()),
+    with bundled_indexed_authority().operation() as operation:
+        repo.save(
+            repo.prepare_observation_envelope(
+                _observation(),
+                source_kind="aeat_sede_justificante",
+                captured_at=_CAPTURED_AT,
+                member_nif="B12345678",
+                source_metadata={"aeat_register_status": "ALTA", "aeat_expediente_id": "202530300000001Z"},
+                source_headers=_header_facts(),
+                stamped_revision_id=revision_id_for_observation(_observation()),
+                operation=operation,
+            )
         )
-    )
     loaded = repo.load(member_observation_key("303", _PERIOD, "B12345678"))
     assert loaded is not None, "the observation did not come back at all"
     return loaded

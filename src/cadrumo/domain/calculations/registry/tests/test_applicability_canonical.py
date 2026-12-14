@@ -37,11 +37,13 @@ from ..authority import PinnedAuthorityOperation
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 
-def test_annual_withholding_summary_applicability_uses_art_108_not_art_109() -> None:
+def test_annual_withholding_summary_applicability_uses_art_108_not_art_109(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """M180/M190 filing duty is RIRPF art. 108, not pago-fraccionado art. 109."""
     domain_mod = importlib.import_module("..applicability", package=__package__)
     core_mod = importlib.import_module(".....core.modelo", package=__package__)
-    rules_by_modelo = {rule.modelo: rule for rule in domain_mod.iter_modelo_applicability_rules()}
+    rules_by_modelo = {rule.modelo: rule for rule in domain_mod.iter_modelo_applicability_rules(operation=operation)}
 
     for modelo in (core_mod.Modelo("180"), core_mod.Modelo("190")):
         legal_refs = rules_by_modelo[modelo].legal_refs
@@ -73,6 +75,7 @@ def test_ledger_yes_overrides_a_declared_no_and_keeps_the_disagreement(
     result = rule.evaluate(
         _m720_profile(False),
         ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_YES},
+        operation=operation,
     )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
@@ -90,8 +93,7 @@ def test_ledger_yes_answers_an_unanswered_fact_without_a_disagreement(
     assert isinstance(fact, PayerFactProjection)
 
     result = rule.evaluate(
-        _m720_profile(None),
-        ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_YES},
+        _m720_profile(None), ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_YES}, operation=operation
     )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
@@ -107,8 +109,7 @@ def test_ledger_no_preserves_a_declared_yes_and_reports_the_disagreement(
     assert isinstance(fact, PayerFactProjection)
 
     result = rule.evaluate(
-        _m720_profile(True),
-        ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_NO},
+        _m720_profile(True), ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_NO}, operation=operation
     )
 
     assert result.verdict is ApplicabilityVerdict.APPLICABLE
@@ -126,8 +127,7 @@ def test_ledger_no_does_not_turn_an_unanswered_fact_into_not_applicable(
     assert isinstance(fact, PayerFactProjection)
 
     result = rule.evaluate(
-        _m720_profile(None),
-        ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_NO},
+        _m720_profile(None), ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_NO}, operation=operation
     )
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
@@ -144,9 +144,9 @@ def test_unknown_and_missing_ledger_derivations_leave_the_profile_decisive(
 
     for derivation in (LedgerPayerFactDerivation.UNKNOWN, None):
         ledger = {} if derivation is None else {fact.token: derivation}
-        declared_yes = rule.evaluate(_m720_profile(True), ledger_payer_facts=ledger)
-        declared_no = rule.evaluate(_m720_profile(False), ledger_payer_facts=ledger)
-        unanswered = rule.evaluate(_m720_profile(None), ledger_payer_facts=ledger)
+        declared_yes = rule.evaluate(_m720_profile(True), ledger_payer_facts=ledger, operation=operation)
+        declared_no = rule.evaluate(_m720_profile(False), ledger_payer_facts=ledger, operation=operation)
+        unanswered = rule.evaluate(_m720_profile(None), ledger_payer_facts=ledger, operation=operation)
 
         assert declared_yes.verdict is ApplicabilityVerdict.APPLICABLE
         assert declared_no.verdict is ApplicabilityVerdict.NOT_APPLICABLE
@@ -174,8 +174,7 @@ def test_period_companion_fact_does_not_accept_a_ledger_derivation(
         premio_loteria_gravamen_especial_sin_retencion=True,
     )
     result = rule.evaluate(
-        profile,
-        ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_YES},
+        profile, ledger_payer_facts={fact.token: LedgerPayerFactDerivation.DERIVED_YES}, operation=operation
     )
 
     assert result.verdict is ApplicabilityVerdict.INCOMPLETE
@@ -234,7 +233,7 @@ def test_holding_legal_exclusion_wins_even_after_an_undetermined_exclusion(
     # holding legal NOT_APPLICABLE finding and must still decide.
     reordered_rule = rule.model_copy(update={"exclusions": tuple(reversed(rule.exclusions))})
 
-    result = reordered_rule.evaluate(profile)
+    result = reordered_rule.evaluate(profile, operation=operation)
 
     assert result.verdict is ApplicabilityVerdict.NOT_APPLICABLE
     assert result.reason == legal_exclusion.reason
@@ -262,8 +261,8 @@ def test_undetermined_exclusions_keep_their_authored_order(operation: PinnedAuth
     assert sii_finding is not None
     assert activity_finding is not None
 
-    original_order_result = rule.evaluate(profile)
-    reversed_order_result = reversed_rule.evaluate(profile)
+    original_order_result = rule.evaluate(profile, operation=operation)
+    reversed_order_result = reversed_rule.evaluate(profile, operation=operation)
 
     assert original_order_result.verdict is ApplicabilityVerdict.INCOMPLETE
     assert original_order_result.reason == sii_finding.applicability.reason

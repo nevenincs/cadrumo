@@ -52,7 +52,6 @@ from ...core.payment_election import PaymentElection
 from ...core.period import Period
 from ...core.refund_election import RefundElection
 from ...core.result_disposition import ResultDisposition, result_disposition_declares
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.casilla_membership import (
     casilla_noncanonical_reference_targets,
     declared_casilla_ids,
@@ -99,7 +98,7 @@ def resolve_modelo_result_disposition(
     period: Period,
     refund_election: RefundElection = RefundElection.COMPENSAR,
     payment_election: PaymentElection = PaymentElection.INGRESO,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     refund_account_country: str | None = None,
 ) -> ResultDisposition | None:
     """Resolve the single fichero "Tipo de declaración" result disposition.
@@ -150,18 +149,6 @@ def resolve_modelo_result_disposition(
             ``DEVOLVER`` but the period is not a lawful refund period for a
             non-REDEME taxpayer.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return resolve_modelo_result_disposition(
-                work_unit=work_unit,
-                revision=revision,
-                workflow_profile=workflow_profile,
-                period=period,
-                refund_election=refund_election,
-                payment_election=payment_election,
-                operation=indexed_operation,
-                refund_account_country=refund_account_country,
-            )
     base_disposition = base_modelo_result_disposition(
         work_unit=work_unit,
         revision=revision,

@@ -55,6 +55,7 @@ from .....core.document_shape import STRUCTURED_DOCUMENT_SHAPES, DocumentShape
 from .....core.period import Period
 from .....domain.attachments.enums import AttachmentKind, AttachmentSource
 from .....domain.attachments.service import AttachmentFileContent, AttachmentIngestionRequest, add_attachment
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....domain.calculations.registry.schema import ModeloRevision
 from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import InvoiceKind
@@ -365,22 +366,24 @@ class TestHop5ConfirmAndHop6Invoice:
     def _confirm(runtime_profile: TestRuntimeProfile) -> Invoice:
         draft = _structured_draft()
         catalogue_ports = build_catalogue_creation_ports(bucket_id=_BUCKET_ID)
-        return create_catalogue_invoice(
-            invoice=build_catalogue_invoice(
-                bucket_id=_BUCKET_ID,
-                kind=InvoiceKind.RECEIVED,
-                counterparty_name="Proveedor Waist SL",
-                counterparty_tax_id=draft.supplier_tax_id,
-                counterparty_country="ES",
-                invoice_number=draft.invoice_number or "FAC-2024-0007",
-                issued_at=date(2024, 3, 15),
-                taxable_base=draft.taxable_base or Decimal("0"),
-                iva_rate=Decimal("21"),
-                currency="EUR",
-                rate_provider=catalogue_ports.rate_provider,
-            ),
-            ports=catalogue_ports,
-        ).invoice
+        with bundled_indexed_authority().operation() as operation:
+            return create_catalogue_invoice(
+                invoice=build_catalogue_invoice(
+                    bucket_id=_BUCKET_ID,
+                    kind=InvoiceKind.RECEIVED,
+                    counterparty_name="Proveedor Waist SL",
+                    counterparty_tax_id=draft.supplier_tax_id,
+                    counterparty_country="ES",
+                    invoice_number=draft.invoice_number or "FAC-2024-0007",
+                    issued_at=date(2024, 3, 15),
+                    taxable_base=draft.taxable_base or Decimal("0"),
+                    iva_rate=Decimal("21"),
+                    currency="EUR",
+                    rate_provider=catalogue_ports.rate_provider,
+                    operation=operation,
+                ),
+                ports=catalogue_ports,
+            ).invoice
 
     def test_the_invoice_carries_the_facts_the_draft_carried(self, runtime_profile: TestRuntimeProfile) -> None:
         invoice = self._confirm(runtime_profile)
@@ -473,13 +476,15 @@ class TestHop7WhereTheChainActuallyTerminates:
         """The resolver is reached and declines, rather than silently never running."""
         TestHop5ConfirmAndHop6Invoice._confirm(runtime_profile)
         period = Period.from_year_and_code(2024, "1T")
-        context = CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="303",
-            filing_year=2024,
-            period=period,
-            revision=self._revision(),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            context = CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=2024,
+                period=period,
+                revision=self._revision(),
+                operation=operation,
+            )
 
         resolution = InvoiceCatalogueSourceResolver(
             ports=InvoiceSourceResolverPorts(

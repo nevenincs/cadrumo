@@ -242,9 +242,7 @@ def test_amendment_co_commit_refuses_each_stale_catalogue_without_partial_writes
             calculation_repository = cast(CalculationRevisionCatalogueRepository, ports.calculation_repository)
             original_calculation_load = calculation_repository.load_revisioned
 
-            def load_revisioned(
-                *, operation: PinnedAuthorityOperation | None = None
-            ) -> tuple[CalculationRevisionCatalogue, str]:
+            def load_revisioned(*, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
                 catalogue, revision_id = original_calculation_load(operation=operation)
                 if not raced:
                     assert calculation_revision_id is not None

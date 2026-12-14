@@ -63,7 +63,10 @@ def _stamped_revision_id() -> str:
 
 
 def _schema_provider() -> CasillaSchemaProvider:
-    return build_runtime_schema_provider(modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD)
+    with bundled_indexed_authority().operation() as operation:
+        return build_runtime_schema_provider(
+            modelos=("130",), filing_year=_PERIOD.filing_year, period=_PERIOD, operation=operation
+        )
 
 
 def _ready_draft(schema_provider: CasillaSchemaProvider) -> ModeloDraft:
@@ -108,13 +111,15 @@ def _save_prior_filing(
     repository: CalculationObservationRepository, value: str, *, source_kind: str = "app_filing"
 ) -> None:
     """Store the prior filing's observation at ``value``, replacing any earlier one at the same key."""
-    repository.save(
-        repository.prepare_observation_envelope(
-            _prior_observation(value=value),
-            source_kind=source_kind,
-            stamped_revision_id=_stamped_revision_id(),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                _prior_observation(value=value),
+                source_kind=source_kind,
+                stamped_revision_id=_stamped_revision_id(),
+                operation=operation,
+            )
         )
-    )
 
 
 def _approve_operator_draft(
@@ -145,7 +150,8 @@ def test_approval_goes_stale_when_prior_filing_observation_changes(
         repository = CalculationObservationRepository(bucket_id=bucket_id)
 
         _save_prior_filing(repository, "100.00")
-        ports = build_draft_review_ports(bucket_id=bucket_id)
+        with bundled_indexed_authority().operation() as operation:
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
         approved = _approve_operator_draft(
             draft,
             bucket_id=bucket_id,
@@ -192,7 +198,8 @@ def test_approval_not_stale_when_prior_filing_observations_unchanged(
         repository = CalculationObservationRepository(bucket_id=bucket_id)
 
         _save_prior_filing(repository, "100.00")
-        ports = build_draft_review_ports(bucket_id=bucket_id)
+        with bundled_indexed_authority().operation() as operation:
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
         approved = _approve_operator_draft(
             draft,
             bucket_id=bucket_id,
@@ -222,7 +229,7 @@ def test_pending_correction_changes_approval_but_hidden_official_refresh_does_no
         bucket_id = _active_bucket_runtime.bucket_id
         schema_provider = _schema_provider()
         repository = CalculationObservationRepository(bucket_id=bucket_id)
-        ports = build_draft_review_ports(bucket_id=bucket_id)
+        ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
         draft = _ready_draft(schema_provider)
         _save_prior_filing(repository, "100.00", source_kind="aeat_csv_register")
         approved = _approve_operator_draft(

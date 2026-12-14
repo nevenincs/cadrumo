@@ -19,6 +19,7 @@ from cadrumo.application.user_profile.custody_ports import (
     ProfileBucketStoragePathsPort,
     ProfileBucketStoragePort,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .operator_scope_fakes import build_inward_operator_scope_ports_for_active_route
 
@@ -47,20 +48,28 @@ def test_start_and_resume_require_explicit_confirmation() -> None:
     operator_scope_ports = build_inward_operator_scope_ports_for_active_route()
     bucket_storage: ProfileBucketStoragePort = _NeverReachedBucketStorage()
 
-    with pytest.raises(ConfigResetConfirmationRequiredError):
+    with (
+        pytest.raises(ConfigResetConfirmationRequiredError),
+        bundled_indexed_authority().operation() as authority_operation,
+    ):
         start_config_reset(
             confirmed=False,
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=operator_scope_ports,
             bucket_storage=bucket_storage,
+            authority_operation=authority_operation,
         )
-    with pytest.raises(ConfigResetConfirmationRequiredError):
+    with (
+        pytest.raises(ConfigResetConfirmationRequiredError),
+        bundled_indexed_authority().operation() as authority_operation,
+    ):
         resume_config_reset(
             "a" * 64,
             confirmed=False,
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=operator_scope_ports,
             bucket_storage=bucket_storage,
+            authority_operation=authority_operation,
         )
 
 

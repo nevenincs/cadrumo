@@ -211,7 +211,9 @@ def test_every_edition_places_one_detail_record_per_occurrence_and_reads_it_back
         assert read == [_figure(selector.quantity, index) for index in range(count)]
     output = tmp_path / f"modelo-100-{year}.xml"
     output.write_bytes(payload)
-    assert verify_export(draft, file_path=output, schema_provider=provider).verdict.value == "match"
+    assert (
+        verify_export(draft, file_path=output, schema_provider=provider, operation=operation).verdict.value == "match"
+    )
 
 
 def test_more_occurrences_than_the_schema_admits_are_refused_with_served_words(

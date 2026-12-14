@@ -40,6 +40,7 @@ from cadrumo.application.user_profile.tests.persona_profile_facts import directa
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.core.errors.error_codes import ErrorCategory, get_error_exit_code
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import operator_profile_facts
@@ -100,8 +101,11 @@ def added_transaction_id(result: Result) -> str:
 def seed_zero_compensation_wallet_decision(bucket_id: str) -> None:
     """Record the first-period nil compensation decision 303 asks before calculating."""
     snapshot_ref = published_snapshot("303", filing_year=2025, period="1T").snapshot_ref
-    with open_test_profile_session(bucket_id):
-        IvaWalletDecisionRepository().save_decision(
+    with (
+        open_test_profile_session(bucket_id),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        IvaWalletDecisionRepository(operation=operation).save_decision(
             IvaCompensationReconciliationDecision(
                 taxpayer_nif=directa_normal_tax_id(),
                 target_year=2025,

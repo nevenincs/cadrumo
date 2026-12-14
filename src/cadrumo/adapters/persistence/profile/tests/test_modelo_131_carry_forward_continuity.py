@@ -240,6 +240,7 @@ def test_second_quarter_carry_forward_resolves_from_first_quarter_saldo(
                 stamped_revision_id=revision_id_for_observation(
                     _131_observation(filing_year=_YEAR_N, period="1T", result=q1)
                 ),
+                operation=operation,
             )
         )
         q2_snapshot = published_authority_operation().snapshot(_MODELO, filing_year=_YEAR_N, period="2T")

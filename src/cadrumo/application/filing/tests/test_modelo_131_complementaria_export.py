@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import validated_casilla_id
 from ....core.modelo import Modelo
 from ....core.period import Period
@@ -64,14 +66,16 @@ def _exported_file(tmp_path: Path, *, filing_year: int, period: str, complementa
         schema_provider=provider,
     ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
     output_path = tmp_path / "modelo-131.txt"
-    export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=snapshot,
-        product_software_identity=development_mock_software_identity(),
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=snapshot,
+            product_software_identity=development_mock_software_identity(),
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            schema_provider=provider,
+            operation=operation,
+        )
     return output_path.read_bytes()
 
 

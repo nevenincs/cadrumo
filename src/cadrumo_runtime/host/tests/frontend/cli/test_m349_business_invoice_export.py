@@ -348,6 +348,7 @@ def test_emilio_catalogue_service_invoice_feeds_m349(authority_operation: Pinned
                 filing_year=2024,
                 period=Period.from_year_and_code(2024, "1T"),
                 revision=authority_operation.revision_with_export_layouts("349", "2020-y-siguientes"),
+                operation=authority_operation,
             ),
         )
 

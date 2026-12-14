@@ -26,6 +26,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
     published_supported_filing_years,
@@ -107,11 +108,17 @@ def _resolve(
         ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
         invoice_catalogue=invoice_catalogue_ports(invoices, movements),
     )
-    resolution = resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET, modelo=modelo, filing_year=_YEAR, period=_Q1, revision=snapshot.revision
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET,
+                modelo=modelo,
+                filing_year=_YEAR,
+                period=_Q1,
+                revision=snapshot.revision,
+                operation=operation,
+            )
         )
-    )
     return snapshot, resolution
 
 
@@ -175,10 +182,18 @@ def test_an_unpaid_invoice_is_not_yet_a_retencion_for_a_natural_person() -> None
         invoice_catalogue=invoice_catalogue_ports(invoices, TransactionCatalogue.from_transactions(())),
     )
 
-    with pytest.raises(RetencionesWindowEmptyError):
+    with (
+        pytest.raises(RetencionesWindowEmptyError),
+        bundled_indexed_authority().operation() as operation,
+    ):
         resolver.resolve(
             CalculationSourceContext(
-                bucket_id=BUCKET, modelo="111", filing_year=_YEAR, period=_Q1, revision=snapshot.revision
+                bucket_id=BUCKET,
+                modelo="111",
+                filing_year=_YEAR,
+                period=_Q1,
+                revision=snapshot.revision,
+                operation=operation,
             )
         )
 
@@ -210,15 +225,17 @@ def test_the_quarters_modelo_111_is_held_back_by_an_unpaid_slp_fee() -> None:
         ),
     )
 
-    resolution = resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET,
-            modelo="111",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "1T"),
-            revision=snapshot.revision,
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET,
+                modelo="111",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "1T"),
+                revision=snapshot.revision,
+                operation=operation,
+            )
         )
-    )
 
     assert resolution.binding_values == {}
     assert [item.fact.sentence if item.fact else None for item in resolution.diagnostics] == [
@@ -235,7 +252,10 @@ def test_another_quarters_modelo_111_is_not_held_back_by_it() -> None:
         ),
     )
 
-    with pytest.raises(RetencionesWindowEmptyError):
+    with (
+        pytest.raises(RetencionesWindowEmptyError),
+        bundled_indexed_authority().operation() as operation,
+    ):
         resolver.resolve(
             CalculationSourceContext(
                 bucket_id=BUCKET,
@@ -243,6 +263,7 @@ def test_another_quarters_modelo_111_is_not_held_back_by_it() -> None:
                 filing_year=2026,
                 period=Period.from_year_and_code(2026, "2T"),
                 revision=snapshot.revision,
+                operation=operation,
             )
         )
 
@@ -264,15 +285,17 @@ def _resolve_professional(
         ports=RetencionObservationPorts(repository=EmptyRetencionStore()),
         invoice_catalogue=invoice_catalogue_ports(invoices, movements),
     )
-    resolution = resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET,
-            modelo="111",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "1T"),
-            revision=snapshot.revision,
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET,
+                modelo="111",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "1T"),
+                revision=snapshot.revision,
+                operation=operation,
+            )
         )
-    )
     return snapshot, resolution
 
 

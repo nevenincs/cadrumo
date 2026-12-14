@@ -64,6 +64,7 @@ def test_a_stored_evidence_bundle_is_carried_under_its_bundle_id_with_the_stored
             bucket_id=profile.bucket_id,
             profile=StorageCustodyProfile.FULL,
             profile_decode_context=operation.profile_decode_context(),
+            operation=operation,
         )
         carried = [item for item in material.carried_objects if item.namespace == namespace.namespace]
         assert [item.object_key for item in carried] == [_BUNDLE_ID]
@@ -88,6 +89,7 @@ def test_a_structured_export_does_not_carry_evidence_bundles(
             bucket_id=profile.bucket_id,
             profile=StorageCustodyProfile.STRUCTURED,
             profile_decode_context=operation.profile_decode_context(),
+            operation=operation,
         )
         assert all(
             item.namespace != APPLICATION_EVIDENCE_BUNDLE_NAMESPACE.namespace for item in material.carried_objects

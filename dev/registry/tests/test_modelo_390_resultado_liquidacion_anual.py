@@ -19,6 +19,7 @@ import pytest
 
 from cadrumo.application.modelo.verification_predicates import evaluate_verification_predicates
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.formula_runtime import RegistryCalculationResult
 from cadrumo.domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
@@ -163,7 +164,8 @@ def _identity_findings(filing_year: int, annual: RegistryCalculationResult) -> l
     predicate = next(
         predicate for predicate in revision.verification_predicates if predicate.predicate_id == _IDENTITY_PREDICATE_ID
     )
-    return evaluate_verification_predicates((predicate,), annual.values, _profile())
+    with bundled_indexed_authority().operation() as operation:
+        return evaluate_verification_predicates((predicate,), annual.values, _profile(), operation=operation)
 
 
 # Credit of 1000.00 brought from the previous ejercicio. Quarter results at 21 %:

@@ -17,7 +17,6 @@ from ...core.json_contract import Notice, NoticeSeverity
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.register_scoping_signal import RegisterScopingSignal
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.bindings import RegistryModeloObservation
 from ...domain.calculations.registry.verification_tolerance import verification_tolerance_or_exact
 from ...domain.deadlines.errors import ProfileError
@@ -75,7 +74,7 @@ async def discover_filed_history(
     filed_data_port: FiledDataCapturePort,
     profile: TaxpayerProfile | None = None,
     today: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     effect_guard: FiledEffectGuard | None = None,
     on_session_write: SessionWriteReporter | None = None,
 ) -> FiledHistoryDiscoveryReport:
@@ -118,7 +117,10 @@ async def discover_filed_history(
     from ...core.time.clock import today_madrid
 
     availability = await filed_data_port.discover_availability(
-        operation="live-expedientes-read", effect_guard=effect_guard, on_session_write=on_session_write
+        operation="live-expedientes-read",
+        effect_guard=effect_guard,
+        on_session_write=on_session_write,
+        authority_operation=operation,
     )
     resolved_today = today or today_madrid()
     expected = (
@@ -291,7 +293,7 @@ def expected_filed_declaration_grid(
     profile: TaxpayerProfile,
     *,
     today: date,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ExpectedFiledDeclarationGrid:
     """Derive the taxpayer-specific candidate grid from the profile's declared facts.
 
@@ -429,7 +431,7 @@ def classify_register_scoping_signal(
     availability: FiledDeclarationAvailabilityReportProtocol,
     *,
     today: date,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> RegisterScopingSignal:
     """Say what the offered modelo set SUGGESTS about its own scoping, for free.
 
@@ -687,7 +689,7 @@ def recapture_divergence_notices(
     captured: tuple[FiledObservationProtocol, ...],
     *,
     repository: _RecaptureObservationRepository,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[Notice, ...]:
     """Warn for every re-captured filing whose casilla values changed.
 
@@ -699,13 +701,6 @@ def recapture_divergence_notices(
 
     Read BEFORE the capture is persisted; afterwards the prior values are gone.
     """
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return recapture_divergence_notices(
-                captured,
-                repository=repository,
-                operation=indexed_operation,
-            )
     notices: list[Notice] = []
     for observation in captured:
         stored = repository.load_observation(observation.modelo, observation.period)

@@ -176,7 +176,8 @@ def seed_verified_participation(
     now: datetime,
 ) -> None:
     """Seed the verified state and prior index rows for the filing co-write proof."""
-    revisions, revisions_revision_id = calculation_repository.load_revisioned()
+    with bundled_indexed_authority().operation() as operation:
+        revisions, revisions_revision_id = calculation_repository.load_revisioned(operation=operation)
     verified = target.model_copy(
         update={
             "state": CalculationRevisionState.VERIFICADO_COMPLETO,

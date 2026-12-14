@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_support import (
     MODELO_193_SYNTHETIC_FIXTURE,
@@ -41,12 +42,14 @@ def test_parser_extracts_modelo_193_synthetic_fixture_targets() -> None:
     declarante totals: numero total de perceptores, base total, and
     retenciones total.
     """
-    filing = parse_declaracion(
-        MODELO_193_SYNTHETIC_FIXTURE,
-        modelo_override="193",
-        año_override=_SPECIMEN_PERIOD.filing_year,
-        period_override="0A",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_193_SYNTHETIC_FIXTURE,
+            modelo_override="193",
+            año_override=_SPECIMEN_PERIOD.filing_year,
+            period_override="0A",
+            operation=operation,
+        )
 
     assert filing.modelo == "193"
     assert filing.period == expected_period(_SPECIMEN_PERIOD.filing_year, "0A")

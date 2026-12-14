@@ -65,7 +65,10 @@ def test_local_calendar_filing_evidence_is_scoped_to_profile_storage_session() -
             casilla_values={validated_casilla_id("iva.resultado"): Decimal("10.00")},
         ),
     )
-    with open_test_profile_session(PRIMARY_PROFILE_ID):
+    with (
+        open_test_profile_session(PRIMARY_PROFILE_ID),
+        bundled_indexed_authority().operation() as operation,
+    ):
         CalculationObservationRepository().save(
             CalculationObservationRepository().prepare_observation_envelope(
                 observation,
@@ -85,6 +88,7 @@ def test_local_calendar_filing_evidence_is_scoped_to_profile_storage_session() -
                         source_locator="overview-calendar-local-evidence:declaration-type",
                     ),
                 ),
+                operation=operation,
             )
         )
         artefact_body = b"modelo-303-2025-1T-justificante"
@@ -101,46 +105,50 @@ def test_local_calendar_filing_evidence_is_scoped_to_profile_storage_session() -
             ),
             artefact_body,
         )
-        store.persist_observation(
-            FiledDeclaracionObservation(
-                modelo="303",
-                ejercicio=2025,
-                period=Period.from_year_and_code(2025, "1T"),
-                expediente_id="12345678901234567890",
-                status="ALTA",
-                presented_at=datetime(2025, 4, 15, 9, 30, tzinfo=UTC),
-                authenticated_identity="X0001500M",
-                artefacts=(artefact,),
-                registry_snapshot_ref=_registry_snapshot_ref(
-                    modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "1T")
-                ),
-            ),
-        )
-        store.persist_observation(
-            FiledDeclaracionObservation(
-                modelo="303",
-                ejercicio=2025,
-                period=Period.from_year_and_code(2025, "2T"),
-                expediente_id="12345678901234567891",
-                status="ALTA",
-                presented_at=datetime(2025, 7, 15, 9, 30, tzinfo=UTC),
-                authenticated_identity="X0001500M",
-                artefacts=(
-                    FiledDeclaracionArtefact(
-                        kind="justificante_pdf",
-                        source_url=SOURCE_URL,
-                        content_type="application/pdf",
-                        byte_count=32,
-                        sha256="f" * 64,
-                        captured_at=datetime(2025, 7, 16, 12, 1, tzinfo=UTC),
-                        storage_ref="secure-object:financial:" + "f" * 64,
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                FiledDeclaracionObservation(
+                    modelo="303",
+                    ejercicio=2025,
+                    period=Period.from_year_and_code(2025, "1T"),
+                    expediente_id="12345678901234567890",
+                    status="ALTA",
+                    presented_at=datetime(2025, 4, 15, 9, 30, tzinfo=UTC),
+                    authenticated_identity="X0001500M",
+                    artefacts=(artefact,),
+                    registry_snapshot_ref=_registry_snapshot_ref(
+                        modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "1T")
                     ),
                 ),
-                registry_snapshot_ref=_registry_snapshot_ref(
-                    modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "2T")
+                operation=operation,
+            )
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                FiledDeclaracionObservation(
+                    modelo="303",
+                    ejercicio=2025,
+                    period=Period.from_year_and_code(2025, "2T"),
+                    expediente_id="12345678901234567891",
+                    status="ALTA",
+                    presented_at=datetime(2025, 7, 15, 9, 30, tzinfo=UTC),
+                    authenticated_identity="X0001500M",
+                    artefacts=(
+                        FiledDeclaracionArtefact(
+                            kind="justificante_pdf",
+                            source_url=SOURCE_URL,
+                            content_type="application/pdf",
+                            byte_count=32,
+                            sha256="f" * 64,
+                            captured_at=datetime(2025, 7, 16, 12, 1, tzinfo=UTC),
+                            storage_ref="secure-object:financial:" + "f" * 64,
+                        ),
+                    ),
+                    registry_snapshot_ref=_registry_snapshot_ref(
+                        modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "2T")
+                    ),
                 ),
-            ),
-        )
+                operation=operation,
+            )
         wrong_identity_body = b"modelo-303-2025-3T-justificante"
         wrong_identity_artefact = store.persist_artefact(
             ("303", 2025, Period.from_year_and_code(2025, "3T"), "12345678901234567892"),
@@ -154,21 +162,23 @@ def test_local_calendar_filing_evidence_is_scoped_to_profile_storage_session() -
             ),
             wrong_identity_body,
         )
-        store.persist_observation(
-            FiledDeclaracionObservation(
-                modelo="303",
-                ejercicio=2025,
-                period=Period.from_year_and_code(2025, "3T"),
-                expediente_id="12345678901234567892",
-                status="ALTA",
-                presented_at=datetime(2025, 10, 15, 9, 30, tzinfo=UTC),
-                authenticated_identity="Y0001503E",
-                artefacts=(wrong_identity_artefact,),
-                registry_snapshot_ref=_registry_snapshot_ref(
-                    modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "3T")
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                FiledDeclaracionObservation(
+                    modelo="303",
+                    ejercicio=2025,
+                    period=Period.from_year_and_code(2025, "3T"),
+                    expediente_id="12345678901234567892",
+                    status="ALTA",
+                    presented_at=datetime(2025, 10, 15, 9, 30, tzinfo=UTC),
+                    authenticated_identity="Y0001503E",
+                    artefacts=(wrong_identity_artefact,),
+                    registry_snapshot_ref=_registry_snapshot_ref(
+                        modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "3T")
+                    ),
                 ),
-            ),
-        )
+                operation=operation,
+            )
         non_active_body = b"modelo-303-2025-4T-non-active-justificante"
         non_active_artefact = store.persist_artefact(
             ("303", 2025, Period.from_year_and_code(2025, "4T"), "12345678901234567893"),
@@ -182,21 +192,23 @@ def test_local_calendar_filing_evidence_is_scoped_to_profile_storage_session() -
             ),
             non_active_body,
         )
-        store.persist_observation(
-            FiledDeclaracionObservation(
-                modelo="303",
-                ejercicio=2025,
-                period=Period.from_year_and_code(2025, "4T"),
-                expediente_id="12345678901234567893",
-                status="BAJA",
-                presented_at=datetime(2026, 1, 15, 9, 30, tzinfo=UTC),
-                authenticated_identity="X0001500M",
-                artefacts=(non_active_artefact,),
-                registry_snapshot_ref=_registry_snapshot_ref(
-                    modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "4T")
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                FiledDeclaracionObservation(
+                    modelo="303",
+                    ejercicio=2025,
+                    period=Period.from_year_and_code(2025, "4T"),
+                    expediente_id="12345678901234567893",
+                    status="BAJA",
+                    presented_at=datetime(2026, 1, 15, 9, 30, tzinfo=UTC),
+                    authenticated_identity="X0001500M",
+                    artefacts=(non_active_artefact,),
+                    registry_snapshot_ref=_registry_snapshot_ref(
+                        modelo="303", filing_year=2025, period=Period.from_year_and_code(2025, "4T")
+                    ),
                 ),
-            ),
-        )
+                operation=operation,
+            )
 
     with open_test_profile_session(_SECOND_PROFILE_ID):
         register_minimal_profile(profile_id=_SECOND_PROFILE_ID, display_name="Second Operator")
@@ -256,36 +268,40 @@ def test_local_calendar_filing_evidence_requires_parseable_matching_filed_justif
             ),
             pdf_bytes,
         )
-        store.persist_observation(
-            FiledDeclaracionObservation(
-                modelo="130",
-                ejercicio=2026,
-                period=Period.from_year_and_code(2026, "1T"),
-                expediente_id="202613000010001A",
-                status="ALTA",
-                presented_at=datetime(2026, 4, 18, 9, 30, tzinfo=UTC),
-                authenticated_identity="00000000T",
-                artefacts=(artefact,),
-                registry_snapshot_ref=_registry_snapshot_ref(
-                    modelo="130", filing_year=2026, period=Period.from_year_and_code(2026, "1T")
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                FiledDeclaracionObservation(
+                    modelo="130",
+                    ejercicio=2026,
+                    period=Period.from_year_and_code(2026, "1T"),
+                    expediente_id="202613000010001A",
+                    status="ALTA",
+                    presented_at=datetime(2026, 4, 18, 9, 30, tzinfo=UTC),
+                    authenticated_identity="00000000T",
+                    artefacts=(artefact,),
+                    registry_snapshot_ref=_registry_snapshot_ref(
+                        modelo="130", filing_year=2026, period=Period.from_year_and_code(2026, "1T")
+                    ),
                 ),
-            ),
-        )
-        store.persist_observation(
-            FiledDeclaracionObservation(
-                modelo="130",
-                ejercicio=2026,
-                period=Period.from_year_and_code(2026, "2T"),
-                expediente_id="202613000010002A",
-                status="ALTA",
-                presented_at=datetime(2026, 7, 18, 9, 30, tzinfo=UTC),
-                authenticated_identity="00000000T",
-                artefacts=(artefact,),
-                registry_snapshot_ref=_registry_snapshot_ref(
-                    modelo="130", filing_year=2026, period=Period.from_year_and_code(2026, "2T")
+                operation=operation,
+            )
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(
+                FiledDeclaracionObservation(
+                    modelo="130",
+                    ejercicio=2026,
+                    period=Period.from_year_and_code(2026, "2T"),
+                    expediente_id="202613000010002A",
+                    status="ALTA",
+                    presented_at=datetime(2026, 7, 18, 9, 30, tzinfo=UTC),
+                    authenticated_identity="00000000T",
+                    artefacts=(artefact,),
+                    registry_snapshot_ref=_registry_snapshot_ref(
+                        modelo="130", filing_year=2026, period=Period.from_year_and_code(2026, "2T")
+                    ),
                 ),
-            ),
-        )
+                operation=operation,
+            )
 
         with bundled_indexed_authority().operation() as operation:
             evidence, _notice = local_calendar_filing_evidence(

@@ -33,8 +33,10 @@ def profile_questions() -> dict[str, Any]:
     from cadrumo.application.reference_catalogue import read_pinned_reference
     from cadrumo.application.wizard.catalogue import build_setup_flow
     from cadrumo.core.i18n.render import tr
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
-    flow = read_pinned_reference(build_setup_flow)
+    with bundled_indexed_authority().operation() as operation:
+        flow = read_pinned_reference(build_setup_flow, operation=operation)
     questions = [
         {
             "question_id": question.id,

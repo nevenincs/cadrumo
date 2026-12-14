@@ -9,6 +9,7 @@ import pytest
 
 from .....application.live.notification_ports import NotificationParseRefusal
 from .....core.hashing import sha256_hex
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.pdf_fixtures import text_pdf_bytes
 from ..document_reader import NotificationDocumentReader
 
@@ -53,7 +54,8 @@ def _with_line(index: int, line: str) -> tuple[str, ...]:
 
 
 def test_a_complete_sancion_reads_with_no_refusal() -> None:
-    reading, refusal = NotificationDocumentReader().read(served_document())
+    with bundled_indexed_authority().operation() as operation:
+        reading, refusal = NotificationDocumentReader().read(served_document(), operation=operation)
 
     assert reading is not None
     assert refusal is None
@@ -87,7 +89,10 @@ def test_each_failing_step_has_its_own_code_and_none_repeats_the_document(
 ) -> None:
     caplog.set_level(logging.DEBUG)
 
-    reading, refusal = NotificationDocumentReader().read(served_document(data=sancion_pdf_bytes(lines)))
+    with bundled_indexed_authority().operation() as operation:
+        reading, refusal = NotificationDocumentReader().read(
+            served_document(data=sancion_pdf_bytes(lines)), operation=operation
+        )
 
     assert reading is None
     assert refusal is expected
@@ -96,7 +101,10 @@ def test_each_failing_step_has_its_own_code_and_none_repeats_the_document(
 
 
 def test_bytes_that_are_not_a_readable_pdf_are_refused_as_unreadable() -> None:
-    reading, refusal = NotificationDocumentReader().read(served_document(data=b"%PDF-1.4 not a document"))
+    with bundled_indexed_authority().operation() as operation:
+        reading, refusal = NotificationDocumentReader().read(
+            served_document(data=b"%PDF-1.4 not a document"), operation=operation
+        )
 
     assert reading is None
     assert refusal is NotificationParseRefusal.DOCUMENT_UNREADABLE

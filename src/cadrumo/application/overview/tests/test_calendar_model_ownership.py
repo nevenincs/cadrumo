@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....tests.aeat_literal_fixtures import SEDE_ROOT_URL_FIXTURE
 from ...live.notification_ports import RemoteNotification
@@ -45,12 +46,14 @@ def test_calendar_event_projection_materialises_models_from_their_canonical_owne
         persisted_at=datetime(_YEAR, 3, 13, 10, 5, tzinfo=UTC),
     )
 
-    events = calendar_events_from_notification_snapshots(
-        (snapshot,),
-        OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
-        as_of=date(_YEAR, 3, 22),
-        expected_tax_id="B12345678",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        events = calendar_events_from_notification_snapshots(
+            (snapshot,),
+            OverviewCalendarRange(from_date=date(_YEAR, 3, 1), to_date=date(_YEAR, 3, 31)),
+            as_of=date(_YEAR, 3, 22),
+            expected_tax_id="B12345678",
+            operation=operation,
+        )
 
     assert len(events) == 1
     assert type(events[0]) is calendar_models.OverviewCalendarEvent

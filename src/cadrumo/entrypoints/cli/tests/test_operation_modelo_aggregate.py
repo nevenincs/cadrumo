@@ -308,7 +308,9 @@ def test_cli_routes_regular_aggregate_through_the_profile_operation(
     monkeypatch.setattr(aggregate_cli, "run_modelo_aggregate", run)
     monkeypatch.setattr(aggregate_cli, "emit_envelope", lambda _ctx, **kwargs: rendered.update(kwargs))
 
-    aggregate_cli.aggregate_modelo(cast(typer.Context, cast(object, None)), modelo="111", year=2025, period="1T")
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(aggregate_cli, "authority_operation", lambda _ctx: operation)
+        aggregate_cli.aggregate_modelo(cast(typer.Context, cast(object, None)), modelo="111", year=2025, period="1T")
 
     assert len(submitted) == 1
     command, ledger_payment = submitted[0]
@@ -371,7 +373,9 @@ def test_cli_renders_an_annual_summary_breakdown_and_names_each_absent_source(
     monkeypatch.setattr(aggregate_cli, "run_modelo_aggregate", lambda *_args, **_kwargs: projection)
     monkeypatch.setattr(aggregate_cli, "emit_envelope", lambda _ctx, **kwargs: rendered.update(kwargs))
 
-    aggregate_cli.aggregate_modelo(cast(typer.Context, cast(object, None)), modelo="190", year=2025, period="0A")
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(aggregate_cli, "authority_operation", lambda _ctx: operation)
+        aggregate_cli.aggregate_modelo(cast(typer.Context, cast(object, None)), modelo="190", year=2025, period="0A")
 
     result = cast(ModeloAggregateResult, rendered["result"])
     assert [

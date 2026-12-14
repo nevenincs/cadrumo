@@ -284,6 +284,7 @@ def test_confirmation_boundary_refuses_a_reader_or_operator_self_counterparty(
             notes="",
             catalogue_creation_ports=cast(CatalogueCreationPorts, object()),
             preparation=_preparation(draft),
+            operation=operation,
         )
 
     verdict = refusal.value.terminal_precondition_verdict

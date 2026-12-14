@@ -74,7 +74,8 @@ def _wallet(captured_at: datetime) -> IvaCompensationWalletObservation:
 def test_a_wallet_retrieved_twice_credits_the_prior_compensation_once(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         observations = CalculationObservationRepository(objects=profile.repository)
-        decisions = IvaWalletDecisionRepository(objects=profile.repository)
+        with bundled_indexed_authority().operation() as operation:
+            decisions = IvaWalletDecisionRepository(objects=profile.repository, operation=operation)
         snapshot = published_authority_operation().snapshot("303", filing_year=2026, period="2T")
 
         with bundled_indexed_authority().operation() as operation:
@@ -98,14 +99,16 @@ def test_a_wallet_retrieved_twice_credits_the_prior_compensation_once(tmp_path: 
         assert current is not None
         assert current.wallet_amount == _PENDING
 
-        resolution = IvaWalletDecisionSourceResolver(current).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="303",
-                filing_year=2026,
-                period=_PERIOD,
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = IvaWalletDecisionSourceResolver(current).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="303",
+                    filing_year=2026,
+                    period=_PERIOD,
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
 
     assert resolution.binding_values == {_BINDING: _PENDING}

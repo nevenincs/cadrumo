@@ -124,7 +124,7 @@ def emit_work_create_result(
         lines = [
             f"operation\t{operation}",
             f"status\t{status}",
-            *work_unit_lines(unit),
+            *work_unit_lines(unit, operation=authority_operation(ctx)),
             status_message,
             *obligation_lines,
         ]
@@ -169,7 +169,7 @@ def work_create(
     requested_revision = revision.strip() if revision is not None else None
     causante_ccaa = parse_tax_region(causante_ccaa_raw) if causante_ccaa_raw is not None else None
     guard_unsupported_work_modelo(modelo)
-    resolved_period = resolve_year_period(year, period, modelo=modelo)
+    resolved_period = resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     resolved_year = resolved_period.filing_year
     operation = authority_operation(ctx)
     _validate_registry_target_before_profile_if_needed(
@@ -259,7 +259,7 @@ def work_status(
     lines = [
         f"active_profile\t{active_profile_label() or ''}",
         "operation\tmodelo.work.status",
-        *work_unit_lines(unit, include_bucket_id=False),
+        *work_unit_lines(unit, include_bucket_id=False, operation=authority_operation(ctx)),
     ]
     next_step = resolve_lifecycle_continuation_notice(lifecycle_continuation_for_work_status(unit))
     emit_envelope(ctx, command="modelo.work.status", result=result, lines=lines, notices=[next_step])
@@ -291,7 +291,7 @@ def work_rename(
         actor=actor,
     )
     result = WorkRenameResult.model_validate(work_unit_payload(unit).model_dump(mode="python"))
-    lines = ["operation\tmodelo.work.rename", *work_unit_lines(unit)]
+    lines = ["operation\tmodelo.work.rename", *work_unit_lines(unit, operation=authority_operation(ctx))]
     emit_envelope(ctx, command="modelo.work.rename", result=result, lines=lines)
 
 
@@ -323,5 +323,5 @@ def work_discard(
         reason=reason,
     )
     result = WorkDiscardResult.model_validate(work_unit_payload(unit).model_dump(mode="python"))
-    lines = ["operation\tmodelo.work.discard", *work_unit_lines(unit)]
+    lines = ["operation\tmodelo.work.discard", *work_unit_lines(unit, operation=authority_operation(ctx))]
     emit_envelope(ctx, command="modelo.work.discard", result=result, lines=lines)

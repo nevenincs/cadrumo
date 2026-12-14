@@ -399,6 +399,7 @@ def test_m202_calculation_revision_replays_to_draft_on_the_same_sanctioned_filin
             modelos=(_M202,),
             filing_year=work_unit.filing_year,
             period=work_unit.period,
+            operation=operation,
         ),
     )
     draft_values = {value.casilla_id: value.value for value in draft.values}

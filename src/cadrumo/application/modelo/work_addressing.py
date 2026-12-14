@@ -39,7 +39,7 @@ from ...core.hex import HEX_PATTERN_12
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
-from ...domain.calculations.registry.authority import RegistryAuthorityCapture, bundled_indexed_authority
+from ...domain.calculations.registry.authority import RegistryAuthorityCapture
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.static_inspection import RegistryRevisionInspection
 from ...domain.contribuyente.ccaa import CCAA
@@ -315,12 +315,9 @@ def work_address_for_modelo_target(target: ModeloWorkTarget) -> ModeloWorkAddres
 
 
 def _modelo_work_period_from_core(
-    year: int, period: Period, *, modelo: str | None = None, operation: PinnedAuthorityOperation | None = None
+    year: int, period: Period, *, modelo: str | None = None, operation: PinnedAuthorityOperation
 ) -> Period:
     """Resolve a modelo work period through the core ``Period`` value object only."""
-    if operation is None:
-        with bundled_indexed_authority().operation() as pinned:
-            return _modelo_work_period_from_core(year, period, modelo=modelo, operation=pinned)
     declared = declared_modelo_period_tokens(modelo, operation=operation)
     if period.filing_year != year or (declared and period.registry_token not in declared):
         raise ModeloWorkPeriodTokenError(
@@ -345,7 +342,7 @@ def modelo_work_address_from_operator_target(
     period: Period | None,
     registry_revision_id: RevisionId | None,
     bucket_id: str | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloWorkAddress:
     """Build a :class:`ModeloWorkAddress` from exact or visible operator input.
 
@@ -388,7 +385,7 @@ def resolve_modelo_work_unit_for_operator_target(
     bucket_id: str | None = None,
     catalogue: WorkUnitCatalogue,
     resolved_bucket_id: str,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> WorkUnit:
     """Resolve exact or visible operator input to one active :class:`~WorkUnit`.
 
@@ -418,6 +415,7 @@ def calculation_revision_work_unit_target_error[UnresolvedError: Exception](
     default_for: ModeloCalculationRevisionDefault | None,
     catalogue: WorkUnitCatalogue,
     resolved_bucket_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> UnresolvedError | CalculationRevisionNotFoundError:
     """Attach the declared calculate recovery when an exact work unit was supplied.
 
@@ -438,6 +436,7 @@ def calculation_revision_work_unit_target_error[UnresolvedError: Exception](
             work_unit_id=calculation_revision_id,
             catalogue=catalogue,
             resolved_bucket_id=resolved_bucket_id,
+            operation=operation,
         )
     except ModeloWorkUnitNotFoundError:
         return error
@@ -971,6 +970,7 @@ def _resolve_modelo_calculation_revision_address(
                     default_for=default_for,
                     catalogue=catalogue,
                     resolved_bucket_id=resolved_bucket_id,
+                    authority_operation=operation,
                 ),
                 ModeloCalculationRevisionSelector.EXPLICIT,
             )
@@ -994,6 +994,7 @@ def _resolve_modelo_calculation_revision_address(
                 default_for=default_for,
                 catalogue=catalogue,
                 resolved_bucket_id=resolved_bucket_id,
+                authority_operation=operation,
             ),
             selection.selector,
         )
@@ -1005,6 +1006,7 @@ def _resolve_modelo_calculation_revision_address(
             default_for=default_for,
             catalogue=catalogue,
             resolved_bucket_id=resolved_bucket_id,
+            operation=operation,
         )
         if recovery_error is error:
             raise
@@ -1065,6 +1067,7 @@ def _resolve_exact_calculation_revision_or_current_work_unit_revision(
                 work_unit_id=calculation_revision_id,
                 catalogue=catalogue,
                 resolved_bucket_id=resolved_bucket_id,
+                operation=operation,
             )
         except ModeloWorkUnitNotFoundError:
             raise missing from None
@@ -1101,6 +1104,7 @@ def _require_revision_parent_admitted_for_operation(
     default_for: ModeloCalculationRevisionDefault | None,
     catalogue: WorkUnitCatalogue,
     resolved_bucket_id: str,
+    authority_operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     """Refuse verify/file when a resolved revision belongs to a discarded work unit."""
     if default_for == "verify":
@@ -1113,6 +1117,7 @@ def _require_revision_parent_admitted_for_operation(
         work_unit_id=revision.work_unit_id,
         catalogue=catalogue,
         resolved_bucket_id=resolved_bucket_id,
+        operation=authority_operation,
     )
     require_revision_parent_active(
         work_unit=work_unit,
@@ -1149,6 +1154,7 @@ def resolve_modelo_revision_pick(
             work_unit_id=revision.work_unit_id,
             catalogue=catalogue,
             resolved_bucket_id=resolved_bucket_id,
+            operation=operation,
         )
         raise CalculationRevisionStateError(
             translated_message="errors.error.error_modelo_calculation_revision_state",

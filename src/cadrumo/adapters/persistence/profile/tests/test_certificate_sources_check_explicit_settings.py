@@ -971,6 +971,7 @@ def test_login_refuses_selected_missing_file_before_unrelated_valid_global_certi
                     browser_session_factory=default_browser_session_factory,
                     operator_probe_ports=OPERATOR_PROBE_PORTS,
                     operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                    authority_operation=_certificate_authority_operation_for_test,
                 ),
             )
 

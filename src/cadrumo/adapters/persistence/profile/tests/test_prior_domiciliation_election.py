@@ -385,6 +385,7 @@ def test_cancel_or_modify_refuses_every_missing_baseline_u_link(
                 source_headers=source_headers,
                 result_disposition=result_disposition,
                 stamped_revision_id=revision_id_for_observation(_filed_observation()),
+                operation=authority_operation,
             )
         )
         revision = _revision(
@@ -435,17 +436,19 @@ def test_official_evidence_stores_the_header_projection_not_the_supplied_one(
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         observation_repository = CalculationObservationRepository(objects=profile.repository)
-        observation_repository.save(
-            observation_repository.prepare_observation_envelope(
-                _filed_observation(),
-                source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
-                captured_at=_WHEN,
-                source_metadata={"aeat_justificante_csv": _EVIDENCE_REFERENCE},
-                source_headers=(_submitted_file_declaration_type("U"),),
-                result_disposition=supplied,
-                stamped_revision_id=revision_id_for_observation(_filed_observation()),
+        with bundled_indexed_authority().operation() as operation:
+            observation_repository.save(
+                observation_repository.prepare_observation_envelope(
+                    _filed_observation(),
+                    source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+                    captured_at=_WHEN,
+                    source_metadata={"aeat_justificante_csv": _EVIDENCE_REFERENCE},
+                    source_headers=(_submitted_file_declaration_type("U"),),
+                    result_disposition=supplied,
+                    stamped_revision_id=revision_id_for_observation(_filed_observation()),
+                    operation=operation,
+                )
             )
-        )
         loaded = observation_repository.load_observation("303", Period.from_year_and_code(2025, "1T"))
 
     assert loaded is not None
@@ -472,6 +475,7 @@ def test_cancel_or_modify_persists_only_join_safe_baseline_u_provenance(
                 source_headers=(_submitted_file_declaration_type("U"),),
                 result_disposition=_source_header_disposition(ResultDisposition.DOMICILIACION),
                 stamped_revision_id=revision_id_for_observation(_filed_observation()),
+                operation=authority_operation,
             )
         )
         revision = _revision(

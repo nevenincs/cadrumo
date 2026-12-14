@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal
 
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.registry_observations import revision_id_for_observation
 
@@ -44,14 +45,16 @@ def _assert_ejercicio_round_trip(
     captured_at: datetime,
     year_label: str,
 ) -> ObservationEnvelopePayload:
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind="app_filing",
-            captured_at=captured_at,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind="app_filing",
+                captured_at=captured_at,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
     loaded = _find_modelo_observation(
         repository,
         modelo=modelo,
@@ -132,14 +135,16 @@ def assert_omitted_casilla_is_detected(
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                observation,
-                source_kind="app_filing",
-                captured_at=captured_at,
-                stamped_revision_id=revision_id_for_observation(observation),
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    observation,
+                    source_kind="app_filing",
+                    captured_at=captured_at,
+                    stamped_revision_id=revision_id_for_observation(observation),
+                    operation=operation,
+                )
             )
-        )
         loaded = find_observation(
             repo, observation.modelo, filing_year=observation.filing_year, period=observation.period
         )

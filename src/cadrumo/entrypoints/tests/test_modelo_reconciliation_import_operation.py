@@ -41,7 +41,7 @@ from ...core.config import override_settings
 from ...core.errors.error_codes import ErrorCategory, get_registered_error_code
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.buckets.event import BucketEvent
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from . import modelo_operation_test_support
 from . import registered_executor_case_support as conformance
@@ -293,7 +293,7 @@ class _PathSwappingParser(ReconciliationEvidenceParserPort):
 
     @override
     def parse_declaracion(
-        self, source: Path, *, modelo: str, filing_year: int, period: str
+        self, source: Path, *, modelo: str, filing_year: int, period: str, operation: PinnedAuthorityOperation
     ) -> ReconciliationDeclaracionObservation:
         raise AssertionError("a declaración is parsed from its verified bytes, never from its path")
 
@@ -306,6 +306,7 @@ class _PathSwappingParser(ReconciliationEvidenceParserPort):
         filing_year: int,
         period: str,
         registry_snapshot: RegistrySnapshot | None,
+        operation: PinnedAuthorityOperation,
     ) -> ReconciliationDeclaracionObservation:
         del modelo, filing_year, period
         assert registry_snapshot is None
@@ -373,8 +374,11 @@ def test_a_source_the_guard_does_not_accept_never_reaches_a_parser(
         guarded = HandleVerifiedEvidenceParser(parser, max_bytes=ceiling)
         with pytest.raises(ReconciliationEvidenceInvalidError) as justificante_refusal:
             guarded.parse_justificante(path)
-        with pytest.raises(ReconciliationEvidenceInvalidError) as declaracion_refusal:
-            guarded.parse_declaracion(path, modelo="130", filing_year=2024, period="1T")
+        with (
+            pytest.raises(ReconciliationEvidenceInvalidError) as declaracion_refusal,
+            bundled_indexed_authority().operation() as operation,
+        ):
+            guarded.parse_declaracion(path, modelo="130", filing_year=2024, period="1T", operation=operation)
 
         assert _refusal_reason(justificante_refusal.value) == reason
         assert _refusal_reason(declaracion_refusal.value) == reason
@@ -393,22 +397,24 @@ def test_a_declaracion_swapped_while_it_is_parsed_is_parsed_from_its_verified_by
 
     def swap_and_restore() -> None:
         source.write_bytes(swapped_in)
-        swapped.append(composed.parse_declaracion(source, modelo="130", filing_year=2024, period="2T"))
+        swapped.append(
+            composed.parse_declaracion(source, modelo="130", filing_year=2024, period="2T", operation=operation)
+        )
         source.write_bytes(original)
 
     swapping = _PathSwappingParser(
         swap_and_restore,
         lambda content: composed.parse_declaracion_bytes(
-            content, modelo="130", filing_year=2024, period="1T", registry_snapshot=None
+            content, modelo="130", filing_year=2024, period="1T", registry_snapshot=None, operation=operation
         ),
     )
 
     with validating_governed_facts(operation):
         observation = HandleVerifiedEvidenceParser(swapping).parse_declaracion(
-            source, modelo="130", filing_year=2024, period="1T"
+            source, modelo="130", filing_year=2024, period="1T", operation=operation
         )
         expected = composed.parse_declaracion_bytes(
-            original, modelo="130", filing_year=2024, period="1T", registry_snapshot=None
+            original, modelo="130", filing_year=2024, period="1T", registry_snapshot=None, operation=operation
         )
 
     assert swapping.parsed == [original]
@@ -432,13 +438,17 @@ def test_a_declaracion_observation_of_other_bytes_is_refused(tmp_path: Path) -> 
         SimpleNamespace(source_pdf_sha256=hashlib.sha256(source.read_bytes()).hexdigest()),
     )
 
-    with pytest.raises(ReconciliationEvidenceInvalidError) as refusal:
+    with (
+        pytest.raises(ReconciliationEvidenceInvalidError) as refusal,
+        bundled_indexed_authority().operation() as operation,
+    ):
         HandleVerifiedEvidenceParser(_PathSwappingParser(lambda: None, lambda _content: foreign)).parse_declaracion(
-            source, modelo="130", filing_year=2024, period="1T"
+            source, modelo="130", filing_year=2024, period="1T", operation=operation
         )
-    observation = HandleVerifiedEvidenceParser(
-        _PathSwappingParser(lambda: None, lambda _content: bound)
-    ).parse_declaracion(source, modelo="130", filing_year=2024, period="1T")
+    with bundled_indexed_authority().operation() as operation:
+        observation = HandleVerifiedEvidenceParser(
+            _PathSwappingParser(lambda: None, lambda _content: bound)
+        ).parse_declaracion(source, modelo="130", filing_year=2024, period="1T", operation=operation)
 
     assert _refusal_reason(refusal.value) == "parsed_digest_mismatch"
     assert observation is bound

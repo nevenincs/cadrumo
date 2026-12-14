@@ -84,15 +84,17 @@ def _save_prior_prorrata_observation(repo: CalculationObservationRepository, *, 
         period=_SETTLEMENT_PERIOD,
         casilla_values=casilla_values,
     )
-    repo.save(
-        repo.prepare_observation_envelope(
-            observation,
-            source_kind=_SOURCE_KIND,
-            captured_at=_CLOCK,
-            source_headers=source_headers,
-            stamped_revision_id=_prior_revision_id(),
+    with bundled_indexed_authority().operation() as operation:
+        repo.save(
+            repo.prepare_observation_envelope(
+                observation,
+                source_kind=_SOURCE_KIND,
+                captured_at=_CLOCK,
+                source_headers=source_headers,
+                stamped_revision_id=_prior_revision_id(),
+                operation=operation,
+            )
         )
-    )
 
 
 def _carried_entry(*, percentage: Decimal) -> ProrrataRegisterEntry:

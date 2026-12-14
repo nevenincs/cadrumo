@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from .....core.casilla_id import CasillaId
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from ..parser import parse_declaracion
 from .parser_boundary_casillas import M036_EVENT_KIND_CASILLA
 from .parser_boundary_support import (
@@ -28,12 +29,14 @@ def test_parser_extracts_modelo_036_synthetic_fixture_targets() -> None:
     """
     # The fixture is filed under its own ejercicio.
     year = int(MODELO_036_SYNTHETIC_FIXTURE.stem.split("-")[0])
-    filing = parse_declaracion(
-        MODELO_036_SYNTHETIC_FIXTURE,
-        modelo_override="036",
-        año_override=year,
-        period_override="alta",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            MODELO_036_SYNTHETIC_FIXTURE,
+            modelo_override="036",
+            año_override=year,
+            period_override="alta",
+            operation=operation,
+        )
 
     assert filing.modelo == "036"
     assert filing.period == expected_period(year, "0A")

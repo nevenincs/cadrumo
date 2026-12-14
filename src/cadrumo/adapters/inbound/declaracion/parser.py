@@ -38,7 +38,7 @@ from ....core.logging import get_logger
 from ....core.period import Period, PeriodError, is_administrative_period_token
 from ....core.text_fold import fold_diacritics
 from ....core.time.clock import now
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.casilla_membership import casillas_by_id
 from ....domain.calculations.registry.errors import AmbiguousRevisionSelectionError, RegistrySnapshotError
 from ....domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
@@ -129,7 +129,7 @@ def parse_declaracion(
     period_override: str | None = None,
     extraction_profile_id: str | None = None,
     registry_snapshot: RegistrySnapshot | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> InboundDeclaracionObservation:
     """Parse an AEAT declaración PDF into a :class:`InboundDeclaracionObservation`.
 
@@ -151,9 +151,8 @@ def parse_declaracion(
         registry_snapshot: Pre-built validated :class:`RegistrySnapshot`. When
             omitted, the parser loads the committed registry and builds
             one from the detected modelo, tax year, and period.
-        operation: Existing generation-pinned authority operation used when a
-            snapshot must be loaded. Omit it only at a top-level composition
-            boundary; one indexed operation is opened for the parse.
+        operation: Existing generation-pinned authority operation used when a snapshot must be
+            loaded.
 
     Returns:
         A strict :class:`InboundDeclaracionObservation` populated with the extracted
@@ -192,7 +191,7 @@ def parse_declaracion_bytes(
     period_override: str | None = None,
     extraction_profile_id: str | None = None,
     registry_snapshot: RegistrySnapshot | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> InboundDeclaracionObservation:
     """Parse declaración PDF bytes without writing them to a plaintext temp file.
 
@@ -214,9 +213,8 @@ def parse_declaracion_bytes(
         registry_snapshot: Pre-built validated :class:`RegistrySnapshot`. When
             omitted, the parser loads the committed registry and builds
             one from the detected modelo, tax year, and period.
-        operation: Existing generation-pinned authority operation used when a
-            snapshot must be loaded. Omit it only at a top-level composition
-            boundary; one indexed operation is opened for the parse.
+        operation: Existing generation-pinned authority operation used when a snapshot must be
+            loaded.
 
     Returns:
         A :class:`InboundDeclaracionObservation` populated with the extracted casillas,
@@ -257,7 +255,7 @@ def _parse_declaracion_pages(
     period_override: str | None,
     extraction_profile_id: str | None,
     registry_snapshot: RegistrySnapshot | None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     pdf_bytes: bytes | None = None,
 ) -> InboundDeclaracionObservation:
     """Assemble the shared registry-grounded parse result.
@@ -549,16 +547,8 @@ def _load_registry_snapshot(
     template: TemplateRevision,
     period: str,
     presented_on: date | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> RegistrySnapshot:
-    if operation is None:
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _load_registry_snapshot(
-                template=template,
-                period=period,
-                presented_on=presented_on,
-                operation=indexed_operation,
-            )
     try:
         try:
             return operation.snapshot(

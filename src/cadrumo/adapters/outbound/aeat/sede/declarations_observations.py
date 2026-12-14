@@ -412,10 +412,7 @@ def declaration_pdf_extraction_profile_provisional(snapshot: RegistrySnapshot) -
 
 
 def observed_casillas_from_declaration_pdf(
-    *,
-    snapshot: RegistrySnapshot,
-    declaration: ExpedientesDeclaration,
-    body: bytes,
+    *, snapshot: RegistrySnapshot, declaration: ExpedientesDeclaration, body: bytes, operation: PinnedAuthorityOperation
 ) -> tuple[ObservedCasillaValue, ...]:
     """Parse a declaration PDF in memory into observed casilla values against a snapshot.
 
@@ -432,6 +429,7 @@ def observed_casillas_from_declaration_pdf(
             filing_year=declaration.ejercicio,
             period=declaration_period,
             registry_snapshot=snapshot,
+            operation=operation,
         )
     except ReconciliationDeclaracionParseError:
         filing = None

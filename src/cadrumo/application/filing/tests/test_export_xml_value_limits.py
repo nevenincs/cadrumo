@@ -18,6 +18,8 @@ from xml.etree.ElementTree import Element
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.errors.error_codes import render_error_text, resolve_error_message
 from ....core.modelo import Modelo
 from ....core.period import Period
@@ -369,7 +371,7 @@ def test_ordinary_text_is_capitalized_where_the_type_admits_only_capitals(
     _export(provider, draft, output_path)
 
     assert _written(output_path.read_bytes(), entry) == typed.upper()
-    assert verify_export(draft, file_path=output_path, schema_provider=provider).verdict is (
+    assert verify_export(draft, file_path=output_path, schema_provider=provider, operation=operation).verdict is (
         DeclaracionVerifyVerdict.MATCH
     )
 
@@ -424,7 +426,7 @@ def test_a_file_from_elsewhere_in_lowercase_is_not_excused_by_normalization(
     held.write_bytes(good.read_bytes().replace(typed.encode(), typed.lower().encode(), 1))
 
     with pytest.raises(ModeloApplicationError) as refused:
-        verify_export(draft, file_path=held, schema_provider=provider)
+        verify_export(draft, file_path=held, schema_provider=provider, operation=operation)
 
     assert _message(refused.value) == "xml_value_illegal_characters"
 
@@ -478,14 +480,16 @@ def test_zero_placeholders_of_a_type_starting_at_one_do_not_reach_the_check(
 
 
 def _export(provider: RegistrySchemaAccessor, draft: ModeloDraft, output_path: Path) -> None:
-    export_draft(
-        draft,
-        output_path=output_path,
-        producer_snapshot=m151_producer_snapshot().model_copy(update={"modelo": Modelo("100")}),
-        prior_domiciliation_election=PriorDomiciliationElection.KEEP,
-        product_software_identity=None,
-        schema_provider=provider,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        export_draft(
+            draft,
+            output_path=output_path,
+            producer_snapshot=m151_producer_snapshot().model_copy(update={"modelo": Modelo("100")}),
+            prior_domiciliation_election=PriorDomiciliationElection.KEEP,
+            product_software_identity=None,
+            schema_provider=provider,
+            operation=operation,
+        )
 
 
 def _overflow_casilla_inputs(provider: RegistrySchemaAccessor, length: int) -> dict[str, ModeloInputValue]:
@@ -527,7 +531,7 @@ def test_verification_refuses_a_file_that_agrees_with_its_draft_but_not_with_the
     draft, bad_path = _overflowing_file(provider, tmp_path)
 
     with pytest.raises(ModeloApplicationError) as refused:
-        verify_export(draft, file_path=bad_path, schema_provider=provider)
+        verify_export(draft, file_path=bad_path, schema_provider=provider, operation=operation)
 
     assert _message(refused.value) == "xml_value_too_long"
     assert refused.value.context is not None
@@ -541,7 +545,7 @@ def test_verification_still_matches_a_file_at_the_limit(operation: PinnedAuthori
     output_path = tmp_path / "good.xml"
     _export(provider, draft, output_path)
 
-    assert verify_export(draft, file_path=output_path, schema_provider=provider).verdict is (
+    assert verify_export(draft, file_path=output_path, schema_provider=provider, operation=operation).verdict is (
         DeclaracionVerifyVerdict.MATCH
     )
 
@@ -557,7 +561,7 @@ def test_verification_refuses_a_value_the_schema_has_no_place_for(
     extended.write_bytes(good.read_bytes().replace(b"</Aux>", b"<NOT_DECLARED>1</NOT_DECLARED></Aux>", 1))
 
     with pytest.raises(ModeloApplicationError) as refused:
-        verify_export(draft, file_path=extended, schema_provider=provider)
+        verify_export(draft, file_path=extended, schema_provider=provider, operation=operation)
 
     assert _message(refused.value) == "xml_value_undeclared"
 
@@ -576,7 +580,7 @@ def test_verification_refuses_more_decimals_than_the_type_declares(
     held.write_bytes(payload.replace(f">{good}<".encode(), f">{good}5<".encode(), 1))
 
     with pytest.raises(ModeloApplicationError) as refused:
-        verify_export(_draft(provider), file_path=held, schema_provider=provider)
+        verify_export(_draft(provider), file_path=held, schema_provider=provider, operation=operation)
 
     assert _message(refused.value) == "xml_value_too_many_decimals"
     assert refused.value.context is not None
@@ -585,7 +589,10 @@ def test_verification_refuses_more_decimals_than_the_type_declares(
     # A trailing zero is not a digit of the value, so the next file is within the type.
     within = tmp_path / "within.xml"
     within.write_bytes(payload.replace(f">{good}<".encode(), f">{good}0<".encode(), 1))
-    assert verify_export(_draft(provider), file_path=within, schema_provider=provider).file_sha256 is not None
+    assert (
+        verify_export(_draft(provider), file_path=within, schema_provider=provider, operation=operation).file_sha256
+        is not None
+    )
 
 
 def test_every_box_refused_is_listed(operation: PinnedAuthorityOperation) -> None:

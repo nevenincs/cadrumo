@@ -13,6 +13,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
@@ -60,7 +62,10 @@ def _refuse_unseeded_carry(filing_year: int, period_code: str = _PERIOD_CODE) ->
     """Ask Modelo 303 to carry a prior compensation with no recorded wallet authority."""
     period = Period.from_year_and_code(filing_year, period_code)
     backend: dict[BindingId, Decimal] = {}
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with (
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             form_for_role("iva.periodic"),
             filing_year,
@@ -77,6 +82,7 @@ def _refuse_unseeded_carry(filing_year: int, period_code: str = _PERIOD_CODE) ->
             caller_binding_values={},
             backend_binding_values=backend,
             decision=None,
+            operation=operation,
         )
     assert backend == {}, "a refused carry writes no binding value"
     return raised.value
@@ -140,7 +146,10 @@ def test_refusal_detail_carries_the_opening_balance_step() -> None:
 def test_a_refusal_the_opening_balance_would_not_settle_names_no_door() -> None:
     """A wallet decision of an unsupported type is not put right by declaring a balance."""
     filing_year = _supported_filing_years()[-1]
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with (
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             form_for_role("iva.periodic"),
             filing_year,
@@ -157,6 +166,7 @@ def test_a_refusal_the_opening_balance_would_not_settle_names_no_door() -> None:
             caller_binding_values={},
             backend_binding_values={},
             decision=object(),
+            operation=operation,
         )
 
     assert raised.value.translated_message == "application.modelo.errors.iva_wallet_unsupported_decision_type"

@@ -116,6 +116,7 @@ def _property_row(operation: PinnedAuthorityOperation, **lease_fields: object) -
             period=Period.from_year_and_code(_YEAR, _PERIOD),
             revision=_snapshot().revision,
             profile=profile,
+            operation=operation,
         )
     )
 

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.period import Period
 from ....domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from ..runtime import build_runtime_schema_provider
@@ -24,11 +26,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 def _modelo_100_bindings(filing_year: int):
-    provider = build_runtime_schema_provider(
-        modelos=("100",),
-        filing_year=filing_year,
-        period=Period.from_year_and_code(filing_year, "0A"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(
+            modelos=("100",),
+            filing_year=filing_year,
+            period=Period.from_year_and_code(filing_year, "0A"),
+            operation=operation,
+        )
     return provider.get_subview("100").profile_export_bindings
 
 
@@ -60,7 +64,10 @@ def test_a_fixed_width_modelo_projects_nothing() -> None:
     make the assertions above vacuous.
     """
     period = Period.from_year_and_code(2025, "4T")
-    provider = build_runtime_schema_provider(modelos=("303",), filing_year=period.filing_year, period=period)
+    with bundled_indexed_authority().operation() as operation:
+        provider = build_runtime_schema_provider(
+            modelos=("303",), filing_year=period.filing_year, period=period, operation=operation
+        )
 
     assert provider.get_subview("303").profile_export_bindings == ()
 

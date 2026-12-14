@@ -12,6 +12,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import TestRuntimePro
 from cadrumo.application.aggregation.source_mesh import CalculationSourceContext
 from cadrumo.application.invoices.source_resolver import InvoiceCatalogueSourceResolver
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine
@@ -197,13 +198,15 @@ def test_the_informativas_are_unaffected_by_that_divergence(
     """
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
     repository.save(build_invoice_catalogue((_same_facts_invoice(with_category=False),)))
-    context = CalculationSourceContext(
-        bucket_id=BUCKET_ID,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2011-2024"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=BUCKET_ID,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2011-2024"),
+            operation=operation,
+        )
 
     resolution = source_resolver(repository).resolve(context)
 
@@ -328,13 +331,15 @@ def test_m347_declarable_facts_are_reachable_on_the_canonical_path(
     """
     from cadrumo.domain.invoices.models import derive_invoice_id
 
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2025,
-        period=Period.from_year_and_code(2025, "0A"),
-        revision=modelo_revision("347", "2011-2024"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2025,
+            period=Period.from_year_and_code(2025, "0A"),
+            revision=modelo_revision("347", "2011-2024"),
+            operation=operation,
+        )
 
     # Pinned for the same reason as the M349 proof above: these are the facts
     # the retired slim store declared, every one of them read off the fixture.

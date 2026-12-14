@@ -47,11 +47,13 @@ composition.enter_context(composed_profile_persistence_ports())
 from cadrumo.adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.application.user_profile.custody_ports import profile_custody_port
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 reset_ports = {
     "certificate_secret_backend_factory": build_certificate_secret_backend,
     "operator_scope_ports": build_operator_scope_ports(),
     "bucket_storage": profile_custody_port().bucket_storage(),
+    "authority_operation": composition.enter_context(bundled_indexed_authority().operation()),
 }
 """
 

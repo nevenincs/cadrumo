@@ -199,13 +199,15 @@ def _obs(
 
 
 def _context(revision: ModeloRevision | None = None) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo="720",
-        filing_year=2025,
-        period=_P_2025_ANNUAL,
-        revision=revision or _m720_revision(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo="720",
+            filing_year=2025,
+            period=_P_2025_ANNUAL,
+            revision=revision or _m720_revision(),
+            operation=operation,
+        )
 
 
 def _registered(
@@ -399,17 +401,20 @@ class TestThreshold720:
     def test_declarable_strict_above_50000(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="50000.01", asset_external_id="A1"),)
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        assert ForeignAssetClass.ACCOUNT in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT in declarable_asset_classes_720(result, operation=operation)
 
     def test_not_declarable_at_exactly_50000(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="50000.00", asset_external_id="A1"),)
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
 
     def test_not_declarable_below_threshold(self) -> None:
         observations = (_obs(asset_class=ForeignAssetClass.ACCOUNT, valuation="49999.99", asset_external_id="A1"),)
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
-        assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
 
     def test_security_and_insurance_share_valores_obligation_block_threshold(self) -> None:
         observations = (
@@ -435,15 +440,19 @@ class TestThreshold720:
 
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
 
-        assert declarable_asset_classes_720(result) == frozenset(
-            {
-                ForeignAssetClass.SECURITY,
-                ForeignAssetClass.INSURANCE,
-            },
-        )
-        assert ForeignAssetClass.SECURITY in declarable_asset_classes_720(result)
-        assert ForeignAssetClass.INSURANCE in declarable_asset_classes_720(result)
-        assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert declarable_asset_classes_720(result, operation=operation) == frozenset(
+                {
+                    ForeignAssetClass.SECURITY,
+                    ForeignAssetClass.INSURANCE,
+                },
+            )
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.SECURITY in declarable_asset_classes_720(result, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.INSURANCE in declarable_asset_classes_720(result, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.ACCOUNT not in declarable_asset_classes_720(result, operation=operation)
 
     def test_shared_obligation_block_threshold_stays_strict_at_exactly_50000(self) -> None:
         observations = (
@@ -463,9 +472,12 @@ class TestThreshold720:
 
         result = aggregate_foreign_assets_720(observations, period=_P_2025_ANNUAL)
 
-        assert declarable_asset_classes_720(result) == frozenset()
-        assert ForeignAssetClass.SECURITY not in declarable_asset_classes_720(result)
-        assert ForeignAssetClass.INSURANCE not in declarable_asset_classes_720(result)
+        with bundled_indexed_authority().operation() as operation:
+            assert declarable_asset_classes_720(result, operation=operation) == frozenset()
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.SECURITY not in declarable_asset_classes_720(result, operation=operation)
+        with bundled_indexed_authority().operation() as operation:
+            assert ForeignAssetClass.INSURANCE not in declarable_asset_classes_720(result, operation=operation)
 
 
 class TestForeignAssetSourceResolver:
@@ -501,15 +513,17 @@ class TestForeignAssetSourceResolver:
         )
         revision = _m720_revision()
 
-        resolution = _resolver(observations=observations).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="720",
-                filing_year=2025,
-                period=period,
-                revision=revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(observations=observations).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="720",
+                    filing_year=2025,
+                    period=period,
+                    revision=revision,
+                    operation=operation,
+                ),
+            )
 
         assert resolution.owned_sources == (BindingSourceKind.FOREIGN_ASSET,)
         assert resolution.binding_values == {}
@@ -562,15 +576,17 @@ class TestForeignAssetSourceResolver:
                 source_id="tx-real-ad",
             ),
         )
-        resolution = _resolver(observations=observations).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="720",
-                filing_year=2025,
-                period=period,
-                revision=_m720_revision(),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(observations=observations).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="720",
+                    filing_year=2025,
+                    period=period,
+                    revision=_m720_revision(),
+                    operation=operation,
+                ),
+            )
         row_values = dict(resolution.row_binding_values)
 
         assert row_values[("modelo-720-asset-row-class", 1)] == "B"
@@ -595,23 +611,25 @@ class TestForeignAssetSourceResolver:
             _resolver(observations=observations).resolve(_context())
 
     def test_resolver_silent_when_revision_declares_no_foreign_asset_source(self) -> None:
-        resolution = _resolver(
-            observations=(
-                _obs(
-                    asset_class=ForeignAssetClass.ACCOUNT,
-                    valuation="60000.00",
-                    source_id="tx-account",
+        with bundled_indexed_authority().operation() as operation:
+            resolution = _resolver(
+                observations=(
+                    _obs(
+                        asset_class=ForeignAssetClass.ACCOUNT,
+                        valuation="60000.00",
+                        source_id="tx-account",
+                    ),
                 ),
-            ),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="303",
-                filing_year=2025,
-                period=Period.from_year_and_code(2025, "1T"),
-                revision=_revision_without_foreign_asset_source(),
-            ),
-        )
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="303",
+                    filing_year=2025,
+                    period=Period.from_year_and_code(2025, "1T"),
+                    revision=_revision_without_foreign_asset_source(),
+                    operation=operation,
+                ),
+            )
 
         assert resolution.binding_values == {}
         assert dict(resolution.row_binding_values) == {}
@@ -811,15 +829,17 @@ def test_resolved_ledger_ids_satisfy_the_revision_identity_contract() -> None:
         ),
     )
 
-    resolution = _resolver(observations=observations).resolve(
-        CalculationSourceContext(
-            bucket_id="operator",
-            modelo="720",
-            filing_year=2025,
-            period=period,
-            revision=_m720_revision(),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = _resolver(observations=observations).resolve(
+            CalculationSourceContext(
+                bucket_id="operator",
+                modelo="720",
+                filing_year=2025,
+                period=period,
+                revision=_m720_revision(),
+                operation=operation,
+            ),
+        )
 
     assert resolution.source_transaction_ids
     adapter = TypeAdapter(TransactionId)

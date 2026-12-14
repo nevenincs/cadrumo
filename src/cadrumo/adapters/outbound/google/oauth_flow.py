@@ -74,7 +74,7 @@ if TYPE_CHECKING:
 _CONSENT_WAIT_TIMEOUT_SECONDS = 300
 
 
-def require_resolvable_profile_record(profile_id: str, *, operation: PinnedAuthorityOperation | None = None) -> None:
+def require_resolvable_profile_record(profile_id: str, *, operation: PinnedAuthorityOperation) -> None:
     """Refuse the consent flow when the active profile cannot be resolved.
 
     ``profile_id`` is the immutable profile identity returned by
@@ -98,7 +98,6 @@ def require_resolvable_profile_record(profile_id: str, *, operation: PinnedAutho
     """
     from ....application.user_profile.profile_record_repository import ProfileRecordRepository
     from ....application.workflow.profile_bucket_scan import read_profile_bucket_by_id
-    from ....domain.calculations.registry.authority import bundled_indexed_authority
 
     pointer = read_profile_bucket_by_id(profile_id)
     if pointer is None:
@@ -113,7 +112,7 @@ def require_resolvable_profile_record(profile_id: str, *, operation: PinnedAutho
                 outcome=NoRecoveryOutcome.OPERATOR_DECISION,
             ),
         )
-    authority_scope = nullcontext(operation) if operation is not None else bundled_indexed_authority().operation()
+    authority_scope = nullcontext(operation)
     with authority_scope as active_operation:
         try:
             ProfileRecordRepository.for_current_session(
@@ -238,7 +237,7 @@ def run_login_flow(
     client: OAuthClient,
     profile: str,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     terminal_admission: Callable[[], None] | None = None,
     before_handoff: GoogleConfigurationHandoff | None = None,
     acknowledged: GoogleConfigurationAcknowledgement | None = None,
@@ -272,10 +271,7 @@ def run_login_flow(
         :exc:`cadrumo_client.contracts.google_auth.GoogleAuthError`: Any
             typed OAuth refusal with concrete remediation context.
     """
-    if operation is None:
-        require_resolvable_profile_record(profile)
-    else:
-        require_resolvable_profile_record(profile, operation=operation)
+    require_resolvable_profile_record(profile, operation=operation)
     # Gate the blocking loopback consent receiver: refuse fast in a
     # non-interactive shell rather than hang forever waiting for a browser
     # redirect no operator can complete. Placed after the profile gate so

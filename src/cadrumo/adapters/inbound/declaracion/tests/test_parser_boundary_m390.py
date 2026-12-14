@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from .....core.casilla_id import CasillaId
+from .....domain.calculations.registry.authority import bundled_indexed_authority
 from .....tests.inventory import FIXTURES_DIR
 from ..parser import parse_declaracion
 from .parser_boundary_support import (
@@ -54,12 +55,10 @@ def test_parser_extracts_modelo_390_profile_targets_from_corpus(pdf_stem: str, y
     expected = _M390_EXPECTED[pdf_stem]
     pdf_path = FIXTURES_DIR / "justificantes" / "390" / f"{pdf_stem}.pdf"
 
-    filing = parse_declaracion(
-        pdf_path,
-        modelo_override="390",
-        año_override=year,
-        period_override="0A",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        filing = parse_declaracion(
+            pdf_path, modelo_override="390", año_override=year, period_override="0A", operation=operation
+        )
 
     assert filing.modelo == "390"
     assert filing.period == expected_period(year, "0A")

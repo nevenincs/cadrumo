@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.period import Period
@@ -85,15 +86,17 @@ def _resolve(invoice_reader: InvoiceCatalogueReader) -> CalculationSourceResolut
         investment_asset_register=BienesInversionIvaRegister(),
         investment_asset_profile_id=BUCKET_ID,
     )
-    return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=_YEAR,
-            period=Period.from_year_and_code(_YEAR, _PERIOD_CODE),
-            revision=published_snapshot("303", filing_year=_YEAR, period=_PERIOD_CODE).revision,
+    with bundled_indexed_authority().operation() as operation:
+        return resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=_YEAR,
+                period=Period.from_year_and_code(_YEAR, _PERIOD_CODE),
+                revision=published_snapshot("303", filing_year=_YEAR, period=_PERIOD_CODE).revision,
+                operation=operation,
+            )
         )
-    )
 
 
 def test_an_unreadable_catalogue_degrades_the_iva_source_instead_of_reading_as_empty() -> None:

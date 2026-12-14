@@ -128,6 +128,7 @@ if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     from sqlalchemy import Connection
 
     from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
+    from ....domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..storage.envelope.contract import Envelope
     from ..storage.sql.secure_object_records import SecureObjectDeletion
     from ..storage.sql.secure_objects import SecureObjectRepository
@@ -463,6 +464,7 @@ class TransactionCatalogueRepository:
         self,
         *,
         asset_profile_id: str,
+        operation: PinnedAuthorityOperation,
     ) -> BienesInversionIvaRegister:
         """Migrate the catalogue and return its reciprocal Bienes authority."""
         if asset_profile_id != self._bucket_id:
@@ -507,6 +509,7 @@ class TransactionCatalogueRepository:
                 bienes_definition=bienes_definition,
                 bienes_key=bienes_key,
                 asset_profile_id=asset_profile_id,
+                operation=operation,
             ),
             write_provenance="transaction-catalogue:iva-deduction-migration",
         )
