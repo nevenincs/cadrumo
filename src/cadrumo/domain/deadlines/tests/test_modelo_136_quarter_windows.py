@@ -31,11 +31,14 @@ _TODAY = date(_YEAR, 1, 2)
 
 
 def _profile(**facts: object) -> TaxpayerProfile:
+    authority = PublishedGovernedFactSource()
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
-            "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
+            "entity_type": require_entity_type("natural_person", authority=authority),
+            "irpf_income_categories": frozenset(
+                {require_irpf_income_category("actividad_economica", authority=authority)}
+            ),
             "iva_regime": IVARegime("GENERAL"),
             **facts,
         },

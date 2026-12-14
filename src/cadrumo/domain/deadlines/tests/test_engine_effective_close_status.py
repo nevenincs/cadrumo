@@ -38,13 +38,15 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_domain]
 
 
 @pytest.fixture(name="taxpayer")
-def _taxpayer() -> TaxpayerProfile:
+def _taxpayer(operation: PinnedAuthorityOperation) -> TaxpayerProfile:
     """An autónomo with employees and rent, so the schedule covers several modelos."""
     return TaxpayerProfile.model_validate(
         {
             "tax_id": "X0001500M",
-            "entity_type": require_entity_type("natural_person"),
-            "irpf_income_categories": frozenset({require_irpf_income_category("actividad_economica")}),
+            "entity_type": require_entity_type("natural_person", authority=operation),
+            "irpf_income_categories": frozenset(
+                {require_irpf_income_category("actividad_economica", authority=operation)}
+            ),
             "iva_regime": IVARegime("GENERAL"),
             "has_employees": True,
             "pays_rent_with_retencion": True,

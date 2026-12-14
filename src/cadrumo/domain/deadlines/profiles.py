@@ -29,6 +29,8 @@ from ...core.parsing.dates import parse_date
 from ...core.parsing.utils import parse_bool
 from ...core.period import Period
 from ..calculations.registry.errors import RegistryValidationError
+from ..calculations.registry.governed_fact_boundary import validate_governed_model
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.irpf_income_categories import (
     irpf_income_category_actividad_economica_token,
     require_irpf_income_category,
@@ -79,6 +81,7 @@ def taxpayer_profile_from_mapping(
     tax_id_default: str,
     iva_regime_default: IVARegime | None = None,
     withhold_unanswered_iva_block: bool = False,
+    authority: GovernedFactSource | None = None,
 ) -> TaxpayerProfile:
     """Build an :class:`TaxpayerProfile` from a profile-values mapping.
 
@@ -101,17 +104,24 @@ def taxpayer_profile_from_mapping(
     composition is left out, so the consumer can report what depends on them
     as undetermined instead of failing whole.
     """
-    iva_regime_default = default_iva_regime() if iva_regime_default is None else require_iva_regime(iva_regime_default)
+    selected = require_governed_fact_authority(authority, subject="taxpayer profile from mapping")
+    iva_regime_default = (
+        default_iva_regime(authority=selected)
+        if iva_regime_default is None
+        else require_iva_regime(iva_regime_default, authority=selected)
+    )
     canonical, padded = _canonicalize_and_pad(values, tax_id_default=tax_id_default)
     typed = project_setup_answers(padded)
     try:
-        return _build_taxpayer_profile(
+        profile = _build_taxpayer_profile(
             canonical,
             typed,
             tax_id_default=tax_id_default,
             iva_regime_default=iva_regime_default,
             withhold_unanswered_iva_block=withhold_unanswered_iva_block,
+            authority=selected,
         )
+        return validate_governed_model(profile, authority=selected)
     except ValidationError as error:
         raise unreadable_profile_facts(error) from None
 
@@ -282,6 +292,7 @@ def _build_taxpayer_profile(
     tax_id_default: str,
     iva_regime_default: IVARegime,
     withhold_unanswered_iva_block: bool,
+    authority: GovernedFactSource,
 ) -> TaxpayerProfile:
     """Assemble the profile from ordered, domain-specific field families."""
     return TaxpayerProfile(
@@ -290,6 +301,7 @@ def _build_taxpayer_profile(
             typed,
             tax_id_default=tax_id_default,
             iva_regime_default=iva_regime_default,
+            authority=authority,
         ),
         **_resolve_profile_withholding_fields(typed),
         **_objective_estimation_fields(canonical),
@@ -301,7 +313,7 @@ def _build_taxpayer_profile(
         ),
         **_resolve_profile_activity_fields(canonical),
         **_resolve_profile_establishment_fields(canonical),
-        **_resolve_profile_regime_fields(canonical, typed),
+        **_resolve_profile_regime_fields(canonical, typed, authority=authority),
         **_resolve_profile_representative_fields(canonical),
     )
 
@@ -312,17 +324,19 @@ def _resolve_profile_axes(
     *,
     tax_id_default: str,
     iva_regime_default: IVARegime,
+    authority: GovernedFactSource,
 ) -> _ProfileAxisFields:
     """Resolve identity, tax axes, and the profile-level IVA default."""
     entity_type = typed.entity_type or None
     legal_entity_form = typed.legal_entity_form or None
-    declaration_roles = _resolve_declaration_roles(typed.declaration_roles)
+    declaration_roles = _resolve_declaration_roles(typed.declaration_roles, authority=authority)
     estimation_regime = typed.irpf_estimation_regime or None
     activity_kind = typed.irpf_activity_kind or None
     income_categories = _income_categories_with_proven_activity(
-        _resolve_income_categories(typed.irpf_income_categories),
+        _resolve_income_categories(typed.irpf_income_categories, authority=authority),
         entity_type=entity_type,
         activity_axis_declared=estimation_regime is not None or activity_kind is not None,
+        authority=authority,
     )
     tax_id = canonical.get("identity.tax_id") or canonical.get("tax.id") or tax_id_default
     iva_regime = _resolve_iva_regime(
@@ -331,7 +345,9 @@ def _resolve_profile_axes(
             entity_type=entity_type,
             income_categories=income_categories,
             configured_default=iva_regime_default,
+            authority=authority,
         ),
+        authority=authority,
     )
     return {
         "tax_id": tax_id,
@@ -453,6 +469,8 @@ def _resolve_profile_establishment_fields(canonical: Mapping[str, str]) -> _Prof
 def _resolve_profile_regime_fields(
     canonical: Mapping[str, str],
     typed: SetupAnswers,
+    *,
+    authority: GovernedFactSource,
 ) -> _ProfileRegimeFields:
     """Resolve special-regime and fiscal-residency fallback facts."""
     # Prefer typed wizard answers; fall back to canonical path-keyed values so
@@ -460,12 +478,14 @@ def _resolve_profile_regime_fields(
     return {
         "irpf_special_regime": _resolve_special_regime(
             typed.irpf_special_regime or canonical.get("irpf.special_regime", ""),
+            authority=authority,
         ),
         "special_regime_start_date": profiles_parse_date(
             typed.irpf_special_regime_start_date or canonical.get("irpf.special_regime_start_date"),
         ),
         "fiscal_residency": _resolve_fiscal_residency(
             typed.fiscal_residency or canonical.get("taxpayer_type.fiscal_residency", ""),
+            authority=authority,
         ),
         "country_of_fiscal_residence": _coerce_country_code(
             typed.country_of_fiscal_residence or canonical.get("taxpayer_type.country_of_fiscal_residence", ""),
@@ -872,7 +892,11 @@ def _stringify(raw: object) -> str:
     return str(raw).strip()
 
 
-def _resolve_income_categories(raw: str) -> frozenset[IrpfIncomeCategory]:
+def _resolve_income_categories(
+    raw: str,
+    *,
+    authority: GovernedFactSource,
+) -> frozenset[IrpfIncomeCategory]:
     """Parse the comma-separated income-category token into a typed set.
 
     ``SetupAnswers.irpf_income_categories`` carries the canonical
@@ -880,7 +904,7 @@ def _resolve_income_categories(raw: str) -> frozenset[IrpfIncomeCategory]:
     it into the typed ``frozenset`` ``TaxpayerProfile`` declares.
     """
     tokens = [token.strip() for token in raw.split(",") if token.strip()]
-    return frozenset(require_irpf_income_category(token) for token in tokens)
+    return frozenset(require_irpf_income_category(token, authority=authority) for token in tokens)
 
 
 def _income_categories_with_proven_activity(
@@ -888,6 +912,7 @@ def _income_categories_with_proven_activity(
     *,
     entity_type: EntityType | None,
     activity_axis_declared: bool,
+    authority: GovernedFactSource,
 ) -> frozenset[IrpfIncomeCategory]:
     """Complete undeclared categories that the activity axes already prove.
 
@@ -897,12 +922,16 @@ def _income_categories_with_proven_activity(
     declares either has economic-activity income. A category set the operator
     did declare is their statement and is kept as declared.
     """
-    if declared or not activity_axis_declared or entity_type != entity_type_natural_person_token():
+    if declared or not activity_axis_declared or entity_type != entity_type_natural_person_token(authority=authority):
         return declared
-    return frozenset({irpf_income_category_actividad_economica_token()})
+    return frozenset({irpf_income_category_actividad_economica_token(authority=authority)})
 
 
-def _resolve_declaration_roles(raw: str) -> frozenset[ThirdPartyDeclarationRole]:
+def _resolve_declaration_roles(
+    raw: str,
+    *,
+    authority: GovernedFactSource,
+) -> frozenset[ThirdPartyDeclarationRole]:
     """Parse the comma-separated role token into a typed set.
 
     Mirrors :func:`_resolve_income_categories`: ``SetupAnswers.declaration_roles``
@@ -910,14 +939,19 @@ def _resolve_declaration_roles(raw: str) -> frozenset[ThirdPartyDeclarationRole]
     this projects it into the typed ``frozenset`` ``TaxpayerProfile`` declares.
     """
     tokens = [token.strip() for token in raw.split(",") if token.strip()]
-    return frozenset(require_third_party_declaration_role(token) for token in tokens)
+    return frozenset(require_third_party_declaration_role(token, authority=authority) for token in tokens)
 
 
-def _resolve_iva_regime(raw: str | None, default: IVARegime) -> IVARegime:
+def _resolve_iva_regime(
+    raw: str | None,
+    default: IVARegime,
+    *,
+    authority: GovernedFactSource,
+) -> IVARegime:
     if raw is None or raw == "":
         return default
     canonical = raw.strip().upper().replace("-", "_")
-    return require_iva_regime(canonical)
+    return require_iva_regime(canonical, authority=authority)
 
 
 def _default_iva_regime_for_profile(
@@ -925,16 +959,21 @@ def _default_iva_regime_for_profile(
     entity_type: EntityType | None,
     income_categories: frozenset[IrpfIncomeCategory],
     configured_default: IVARegime,
+    authority: GovernedFactSource,
 ) -> IVARegime:
     if (
-        entity_type == entity_type_natural_person_token()
-        and irpf_income_category_actividad_economica_token() not in income_categories
+        entity_type == entity_type_natural_person_token(authority=authority)
+        and irpf_income_category_actividad_economica_token(authority=authority) not in income_categories
     ):
-        return iva_regime_no_aplica_token()
+        return iva_regime_no_aplica_token(authority=authority)
     return configured_default
 
 
-def _resolve_fiscal_residency(raw: FiscalResidency | str) -> FiscalResidency | None:
+def _resolve_fiscal_residency(
+    raw: FiscalResidency | str,
+    *,
+    authority: GovernedFactSource,
+) -> FiscalResidency | None:
     """Project the SetupAnswers fiscal-residency field to a typed enum or None.
 
     A blank string means the operator has not declared fiscal residency, and
@@ -946,7 +985,7 @@ def _resolve_fiscal_residency(raw: FiscalResidency | str) -> FiscalResidency | N
         return None
     if isinstance(raw, FiscalResidency):
         return raw
-    return require_fiscal_residency(raw)
+    return require_fiscal_residency(raw, authority=authority)
 
 
 def _coerce_country_code(raw: str) -> str | None:
@@ -956,7 +995,11 @@ def _coerce_country_code(raw: str) -> str | None:
     return raw.strip().upper()
 
 
-def _resolve_special_regime(raw: IrpfSpecialRegime | str) -> IrpfSpecialRegime | None:
+def _resolve_special_regime(
+    raw: IrpfSpecialRegime | str,
+    *,
+    authority: GovernedFactSource,
+) -> IrpfSpecialRegime | None:
     """Project the SetupAnswers special-regime field to a typed enum or None.
 
     A blank string means the operator has not declared a special regime
@@ -965,4 +1008,4 @@ def _resolve_special_regime(raw: IrpfSpecialRegime | str) -> IrpfSpecialRegime |
     """
     if raw == "":
         return None
-    return require_irpf_special_regime(raw)
+    return require_irpf_special_regime(raw, authority=authority)

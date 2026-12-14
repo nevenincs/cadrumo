@@ -49,6 +49,10 @@ from ...core.terminal_encoding import encode_terminal_text
 from ...core.text_bounds import NonEmptyStr
 from .operator_surface_reconciliation import operator_surface_target_reconciliation
 
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 
 # The accepted-code set for every ``--modelo`` option and argument comes from the
 # same published authority the command body will query. A missing or invalid
@@ -95,13 +99,21 @@ class _PublishedIvaTerritorialScope:
 
     def __call__(self, value: object) -> str:
         """Return the projected token, listing the accepted set on a refusal."""
-        from ...core.time.clock import today_madrid
         from ...domain.calculations.registry.authority import bundled_indexed_authority
-        from ...domain.iva.classification import require_iva_territorial_scope
 
-        CliChoice.of(self.choices)(value)
         with bundled_indexed_authority().operation() as operation:
-            return require_iva_territorial_scope(value, effective_date=today_madrid(), operation=operation)
+            return parse_iva_territorial_scope(value, operation=operation)
+
+
+def parse_iva_territorial_scope(value: object, *, operation: PinnedAuthorityOperation) -> str:
+    """Project an IVA territorial scope through ``operation``, listing accepted values on refusal."""
+    from ...core.time.clock import today_madrid
+    from ...domain.iva.classification import require_iva_territorial_scope, resolve_iva_classification_catalogue
+
+    catalogue = resolve_iva_classification_catalogue(today_madrid(), operation=operation)
+    accepted = tuple(sorted(str(scope) for scope in catalogue.territorial_scopes))
+    CliChoice.of(accepted)(value)
+    return require_iva_territorial_scope(value, effective_date=today_madrid(), operation=operation)
 
 
 class _PublishedEuMemberState:
@@ -119,17 +131,25 @@ class _PublishedEuMemberState:
     def __call__(self, value: object) -> str:
         """Return the projected token, listing the accepted set on a refusal."""
         from ...domain.calculations.registry.authority import bundled_indexed_authority
-        from ...domain.calculations.registry.errors import RegistryValidationError
-        from ...domain.calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
 
         with bundled_indexed_authority().operation() as operation:
-            catalogue = resolve_eu_member_state_catalogue(authority=operation)
-            try:
-                return catalogue.require(value)
-            except RegistryValidationError:
-                accepted = tuple(str(state) for state in catalogue.choices)
-        CliChoice.of(accepted)(value)
-        refuse_cli_value(str(value))
+            return parse_eu_member_state(value, authority=operation)
+
+
+def parse_eu_member_state(value: object, *, authority: GovernedFactSource) -> str:
+    """Project an EU IVA member-state token through ``authority``, listing accepted values on refusal."""
+    from ...domain.calculations.registry.errors import RegistryValidationError
+    from ...domain.calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
+    from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+
+    selected = require_explicit_authority(authority, subject="parse_eu_member_state")
+    catalogue = resolve_eu_member_state_catalogue(authority=selected)
+    try:
+        return catalogue.require(value)
+    except RegistryValidationError:
+        accepted = tuple(str(state) for state in catalogue.choices)
+    CliChoice.of(accepted)(value)
+    refuse_cli_value(str(value))
 
 
 def parse_published_irpf_category(value: object) -> str:

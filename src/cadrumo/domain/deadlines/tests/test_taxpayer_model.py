@@ -21,6 +21,7 @@ from ....core.aggregation import ThirdPartyDeclarationRole
 from ....core.period import Period
 from ...calculations.registry.applicability import derive_tax_route
 from ...calculations.registry.applicability_routes import TaxRoute
+from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
 from ...calculations.registry.schema_base import DateAxis
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -31,6 +32,7 @@ from ...calculations.registry.tests.published_authority import (
 from ...calculations.registry.third_party_declaration_roles import third_party_declaration_role_choices
 from ...contribuyente.entity_type import EntityType, LegalEntityForm
 from ...contribuyente.renta_codes import FiscalResidency
+from ..errors import DeadlineValidationError
 from ..fact_context import DeadlineFactResolutionContext
 from ..models import (
     CrossPeriodGroupMemberRoster,
@@ -43,7 +45,10 @@ from ..models import (
     ModeloIVAProfile,
     TaxpayerProfile,
     evaluate_multiple_pagadores_obligation,
+    load_taxpayer_profile,
+    load_taxpayer_profile_json,
     resolve_multiple_pagadores_reduced_limit,
+    validate_taxpayer_profile,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
@@ -111,9 +116,9 @@ def _fully_populated_taxpayer() -> TaxpayerProfile:
 class TestTaxpayerModelRoundTrip:
     """The new typed axes survive a strict pydantic JSON roundtrip."""
 
-    def test_every_new_axis_round_trips_with_strict_equality(self) -> None:
+    def test_every_new_axis_round_trips_with_strict_equality(self, operation: PinnedAuthorityOperation) -> None:
         original = _fully_populated_taxpayer()
-        restored = TaxpayerProfile.model_validate_json(original.model_dump_json())
+        restored = load_taxpayer_profile_json(original.model_dump_json(), authority=operation)
         assert restored == original
         # Spot-check each axis explicitly so a regression names the axis.
         assert restored.entity_type == EntityType.from_registry("legal_entity")
@@ -145,7 +150,7 @@ class TestTaxpayerModelRoundTrip:
             ),
         )
 
-    def test_objetiva_regime_round_trips_as_structured_axis(self) -> None:
+    def test_objetiva_regime_round_trips_as_structured_axis(self, operation: PinnedAuthorityOperation) -> None:
         """An OBJETIVA regime survives without a derived boolean side channel."""
 
         original = TaxpayerProfile(
@@ -153,7 +158,7 @@ class TestTaxpayerModelRoundTrip:
             iva_regime=IVARegime("SIMPLIFICADO"),
             irpf_estimation_regime=IrpfEstimationRegime.from_registry("objetiva"),
         )
-        restored = TaxpayerProfile.model_validate_json(original.model_dump_json())
+        restored = load_taxpayer_profile_json(original.model_dump_json(), authority=operation)
         assert restored == original
         assert restored.irpf_estimation_regime == IrpfEstimationRegime.from_registry("objetiva")
 
@@ -193,7 +198,9 @@ class TestObjectiveEstimationRegimeAxis:
 class TestTaxpayerModelAntiTautology:
     """Mutating or dropping a new field in the payload surfaces on reload."""
 
-    def test_dropped_enrolment_field_re_reads_as_unanswered_and_surfaces_inequality(self) -> None:
+    def test_dropped_enrolment_field_re_reads_as_unanswered_and_surfaces_inequality(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """Deleting sii_enrolled from the payload makes the reload differ.
 
         If this test passed with the field deleted, the roundtrip would
@@ -204,7 +211,7 @@ class TestTaxpayerModelAntiTautology:
         original = _fully_populated_taxpayer()
         payload = json.loads(original.model_dump_json())
         del payload["iva"]["sii_enrolled"]
-        reloaded = TaxpayerProfile.model_validate_json(json.dumps(payload))
+        reloaded = load_taxpayer_profile_json(json.dumps(payload), authority=operation)
         # The enrolment is three-state, so the dropped field re-reads as
         # unanswered rather than as the taxpayer's own no.
         iva = reloaded.iva
@@ -213,13 +220,13 @@ class TestTaxpayerModelAntiTautology:
         # Strict equality therefore breaks — the proof the roundtrip bites.
         assert reloaded != original
 
-    def test_mutated_income_category_surfaces_inequality(self) -> None:
+    def test_mutated_income_category_surfaces_inequality(self, operation: PinnedAuthorityOperation) -> None:
         """Swapping an income-category token in the payload breaks equality."""
 
         original = _fully_populated_taxpayer()
         payload = json.loads(original.model_dump_json())
         payload["irpf_income_categories"] = [IrpfIncomeCategory.from_registry("actividad_economica").value]
-        reloaded = TaxpayerProfile.model_validate_json(json.dumps(payload))
+        reloaded = load_taxpayer_profile_json(json.dumps(payload), authority=operation)
         assert reloaded.irpf_income_categories != original.irpf_income_categories
         assert reloaded != original
 
@@ -245,22 +252,25 @@ class TestTaxpayerModelAntiTautology:
 class TestImpatriado:
     """SCHEMA-001: IMPATRIADO requires special_regime_start_date."""
 
-    def test_impatriado_without_start_date_is_rejected(self) -> None:
-        """Constructing IMPATRIADO without a start date raises ValidationError.
+    def test_impatriado_without_start_date_is_rejected(self, operation: PinnedAuthorityOperation) -> None:
+        """Validating IMPATRIADO without a start date raises DeadlineValidationError.
 
         This enforces the Art. 93 / RIRPF Art. 116 requirement that the
         election date is known so beckham_window_active can compute the
-        6-year expiry. A missing date must surface immediately at construction,
+        6-year expiry. A missing date must surface at governed-fact validation,
         not silently default.
         """
 
-        with pytest.raises(ValidationError, match=r"special_regime_start_date is required"):
-            TaxpayerProfile(
-                tax_id="X0001500M",
-                entity_type=EntityType.from_registry("natural_person"),
-                iva_regime=IVARegime("GENERAL"),
-                irpf_special_regime=IrpfSpecialRegime.from_registry("impatriado"),
-                # special_regime_start_date intentionally omitted
+        with pytest.raises(DeadlineValidationError, match=r"special_regime_start_date is required"):
+            validate_taxpayer_profile(
+                TaxpayerProfile(
+                    tax_id="X0001500M",
+                    entity_type=EntityType.from_registry("natural_person"),
+                    iva_regime=IVARegime("GENERAL"),
+                    irpf_special_regime=IrpfSpecialRegime.from_registry("impatriado"),
+                    # special_regime_start_date intentionally omitted
+                ),
+                authority=operation,
             )
 
     def test_impatriado_with_start_date_is_accepted(self) -> None:
@@ -297,14 +307,14 @@ class TestImpatriado:
         assert profile.irpf_special_regime is None
         assert profile.special_regime_start_date is None
 
-    def test_impatriado_roundtrip_preserves_start_date(self) -> None:
+    def test_impatriado_roundtrip_preserves_start_date(self, operation: PinnedAuthorityOperation) -> None:
         """IMPATRIADO + start_date survive the pydantic dict cycle unchanged.
 
         The non-default election date (2023-01-15) ensures a
         save-drops-field / load-re-defaults-field regression surfaces as
         strict inequality rather than passing silently.
 
-        Dict roundtrip (model_dump / model_validate) preserves Python date
+        Dict roundtrip (model_dump / load_taxpayer_profile) preserves Python date
         objects; JSON roundtrip is unsuitable because strict=True rejects
         ISO strings for date fields.
         """
@@ -316,10 +326,10 @@ class TestImpatriado:
             irpf_special_regime=IrpfSpecialRegime.from_registry("impatriado"),
             special_regime_start_date=_ELECTION_DATE,
         )
-        restored = TaxpayerProfile.model_validate(original.model_dump())
+        restored = load_taxpayer_profile(original.model_dump(), authority=operation)
         assert restored == original
 
-    def test_anti_tautology_dropping_start_date_breaks_equality(self) -> None:
+    def test_anti_tautology_dropping_start_date_breaks_equality(self, operation: PinnedAuthorityOperation) -> None:
         """Dropping special_regime_start_date from the dict payload raises
         a validation error — confirming the roundtrip gate is functional.
 
@@ -337,8 +347,8 @@ class TestImpatriado:
         payload = original.model_dump()
         del payload["special_regime_start_date"]
         # SCHEMA-001 validator rejects IMPATRIADO without start_date.
-        with pytest.raises(ValidationError, match=r"special_regime_start_date is required"):
-            TaxpayerProfile.model_validate(payload)
+        with pytest.raises(DeadlineValidationError, match=r"special_regime_start_date is required"):
+            load_taxpayer_profile(payload, authority=operation)
 
 
 class TestBeckhamWindow:
@@ -393,13 +403,16 @@ class TestNonResidentAxis:
     the validator, the dated ue_eee_status_on reading, and the roundtrip contract.
     """
 
-    def test_non_resident_without_country_is_rejected(self) -> None:
-        with pytest.raises(ValidationError, match=r"country_of_fiscal_residence is required"):
-            TaxpayerProfile(
-                tax_id="X0001500M",
-                iva_regime=IVARegime("GENERAL"),
-                fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
-                country_of_fiscal_residence=None,
+    def test_non_resident_without_country_is_rejected(self, operation: PinnedAuthorityOperation) -> None:
+        with pytest.raises(DeadlineValidationError, match=r"country_of_fiscal_residence is required"):
+            validate_taxpayer_profile(
+                TaxpayerProfile(
+                    tax_id="X0001500M",
+                    iva_regime=IVARegime("GENERAL"),
+                    fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
+                    country_of_fiscal_residence=None,
+                ),
+                authority=operation,
             )
 
     def test_non_resident_with_country_is_accepted(self) -> None:
@@ -440,19 +453,23 @@ class TestNonResidentAxis:
         profile = TaxpayerProfile(tax_id="12345678Z", iva_regime=IVARegime("GENERAL"))
         assert profile.ue_eee_status_on(_ON) is False
 
-    def test_non_resident_roundtrip_preserves_fiscal_residency_and_country(self) -> None:
+    def test_non_resident_roundtrip_preserves_fiscal_residency_and_country(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         original = TaxpayerProfile(
             tax_id="X0001500M",
             iva_regime=IVARegime("GENERAL"),
             fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
             country_of_fiscal_residence="DE",
         )
-        restored = TaxpayerProfile.model_validate_json(original.model_dump_json())
+        restored = load_taxpayer_profile_json(original.model_dump_json(), authority=operation)
         assert restored == original
 
-    def test_anti_tautology_dropping_country_breaks_when_non_resident(self) -> None:
+    def test_anti_tautology_dropping_country_breaks_when_non_resident(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         # Verify the anti-tautology contract: removing country_of_fiscal_residence
-        # from a NON_RESIDENT_IRNR payload must surface as a ValidationError.
+        # from a NON_RESIDENT_IRNR payload must surface as a DeadlineValidationError.
         original = TaxpayerProfile(
             tax_id="X0001500M",
             iva_regime=IVARegime("GENERAL"),
@@ -461,8 +478,8 @@ class TestNonResidentAxis:
         )
         payload = json.loads(original.model_dump_json())
         del payload["country_of_fiscal_residence"]
-        with pytest.raises(ValidationError, match=r"country_of_fiscal_residence is required"):
-            TaxpayerProfile.model_validate_json(json.dumps(payload))
+        with pytest.raises(DeadlineValidationError, match=r"country_of_fiscal_residence is required"):
+            load_taxpayer_profile_json(json.dumps(payload), authority=operation)
 
 
 class TestRepresentanteFiscalAxis:
@@ -473,27 +490,37 @@ class TestRepresentanteFiscalAxis:
     validator, the roundtrip contract, and the anti-tautology proof.
     """
 
-    def test_non_eu_non_resident_without_representante_is_rejected(self) -> None:
+    def test_non_eu_non_resident_without_representante_is_rejected(self, operation: PinnedAuthorityOperation) -> None:
         # GB is outside EU/EEA post-Brexit; representative required.
-        with pytest.raises(ValidationError, match=r"representante_fiscal_nif and representante_fiscal_nombre required"):
-            TaxpayerProfile(
-                tax_id="X0001500M",
-                iva_regime=IVARegime("GENERAL"),
-                fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
-                country_of_fiscal_residence="GB",
-                representante_fiscal_nif=None,
-                representante_fiscal_nombre=None,
+        with pytest.raises(
+            DeadlineValidationError, match=r"representante_fiscal_nif and representante_fiscal_nombre required"
+        ):
+            validate_taxpayer_profile(
+                TaxpayerProfile(
+                    tax_id="X0001500M",
+                    iva_regime=IVARegime("GENERAL"),
+                    fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
+                    country_of_fiscal_residence="GB",
+                    representante_fiscal_nif=None,
+                    representante_fiscal_nombre=None,
+                ),
+                authority=operation,
             )
 
-    def test_non_eu_non_resident_with_partial_representante_is_rejected(self) -> None:
-        with pytest.raises(ValidationError, match=r"representante_fiscal_nombre required"):
-            TaxpayerProfile(
-                tax_id="X0001500M",
-                iva_regime=IVARegime("GENERAL"),
-                fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
-                country_of_fiscal_residence="GB",
-                representante_fiscal_nif="12345678Z",
-                representante_fiscal_nombre=None,
+    def test_non_eu_non_resident_with_partial_representante_is_rejected(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
+        with pytest.raises(DeadlineValidationError, match=r"representante_fiscal_nombre required"):
+            validate_taxpayer_profile(
+                TaxpayerProfile(
+                    tax_id="X0001500M",
+                    iva_regime=IVARegime("GENERAL"),
+                    fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
+                    country_of_fiscal_residence="GB",
+                    representante_fiscal_nif="12345678Z",
+                    representante_fiscal_nombre=None,
+                ),
+                authority=operation,
             )
 
     def test_non_eu_non_resident_with_full_representante_is_accepted(self) -> None:
@@ -524,7 +551,7 @@ class TestRepresentanteFiscalAxis:
         assert profile.representante_fiscal_nif is None
         assert profile.representante_fiscal_nombre is None
 
-    def test_representante_roundtrip_preserves_fields(self) -> None:
+    def test_representante_roundtrip_preserves_fields(self, operation: PinnedAuthorityOperation) -> None:
         original = TaxpayerProfile(
             tax_id="X0001500M",
             iva_regime=IVARegime("GENERAL"),
@@ -533,10 +560,12 @@ class TestRepresentanteFiscalAxis:
             representante_fiscal_nif="87654321A",
             representante_fiscal_nombre="Jane Doe",
         )
-        restored = TaxpayerProfile.model_validate_json(original.model_dump_json())
+        restored = load_taxpayer_profile_json(original.model_dump_json(), authority=operation)
         assert restored == original
 
-    def test_anti_tautology_dropping_representante_nif_breaks_non_eu_non_resident(self) -> None:
+    def test_anti_tautology_dropping_representante_nif_breaks_non_eu_non_resident(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         original = TaxpayerProfile(
             tax_id="X0001500M",
             iva_regime=IVARegime("GENERAL"),
@@ -547,8 +576,8 @@ class TestRepresentanteFiscalAxis:
         )
         payload = json.loads(original.model_dump_json())
         del payload["representante_fiscal_nif"]
-        with pytest.raises(ValidationError, match=r"representante_fiscal_nif"):
-            TaxpayerProfile.model_validate_json(json.dumps(payload))
+        with pytest.raises(DeadlineValidationError, match=r"representante_fiscal_nif"):
+            load_taxpayer_profile_json(json.dumps(payload), authority=operation)
 
 
 class TestMultiplePagadoresObligation:
@@ -678,7 +707,9 @@ class TestThirdPartyDeclarationRoleOrthogonality:
     by every possible role membership, singly and combined.
     """
 
-    def test_every_role_combination_leaves_the_legal_entity_tax_route_unchanged(self) -> None:
+    def test_every_role_combination_leaves_the_legal_entity_tax_route_unchanged(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         baseline = TaxpayerProfile(
             tax_id="B00015016",
             entity_type=EntityType.from_registry("legal_entity"),
@@ -686,7 +717,7 @@ class TestThirdPartyDeclarationRoleOrthogonality:
         )
         assert derive_tax_route(baseline) is TaxRoute.IMPUESTO_SOCIEDADES
 
-        role_choices = third_party_declaration_role_choices(effective_date=date(_YEAR, 12, 31))
+        role_choices = third_party_declaration_role_choices(effective_date=date(_YEAR, 12, 31), authority=operation)
         all_roles = frozenset(role_choices)
         for role in (*role_choices, None):
             roles = all_roles if role is None else frozenset({role})
@@ -699,9 +730,11 @@ class TestThirdPartyDeclarationRoleOrthogonality:
             assert derive_tax_route(colegio_profesional) is TaxRoute.IMPUESTO_SOCIEDADES
             assert colegio_profesional.entity_type == EntityType.from_registry("legal_entity")
 
-    def test_every_role_combination_leaves_the_natural_person_tax_route_unchanged(self) -> None:
+    def test_every_role_combination_leaves_the_natural_person_tax_route_unchanged(
+        self, operation: PinnedAuthorityOperation
+    ) -> None:
         """The same proof for IRPF, so the axis is orthogonal on both routes it could distort."""
-        role_choices = third_party_declaration_role_choices(effective_date=date(_YEAR, 12, 31))
+        role_choices = third_party_declaration_role_choices(effective_date=date(_YEAR, 12, 31), authority=operation)
         all_roles = frozenset(role_choices)
         for role in (*role_choices, None):
             roles = all_roles if role is None else frozenset({role})

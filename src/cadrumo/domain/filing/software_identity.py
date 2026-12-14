@@ -23,7 +23,7 @@ from .errors import FilingExportDesignIntegrityError
 _PACKAGE_VERSION_AEAT_AUX_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$", re.ASCII)
 
 
-def aeat_aux_version() -> str:
+def aeat_aux_version(*, authority: GovernedFactSource | None = None) -> str:
     """Return the AEAT ``Aux/VERSION`` token for this installed product build.
 
     AEAT permits at most four characters in the slot.  The product version is
@@ -40,7 +40,8 @@ def aeat_aux_version() -> str:
             },
         )
     aux_version = PACKAGE_VERSION.replace(".", "")
-    limit = int(resolve_form_codes("form-row-codes").code("aeat.aux.version_width"))
+    selected = require_governed_fact_authority(authority, subject="aeat aux version")
+    limit = int(resolve_form_codes("form-row-codes", authority=selected).code("aeat.aux.version_width"))
     if len(aux_version) > limit:
         raise FilingExportDesignIntegrityError(
             context={"reason": "package_version_exceeds_aux_width", "package_version": PACKAGE_VERSION, "limit": limit},

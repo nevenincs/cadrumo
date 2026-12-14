@@ -16,6 +16,9 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.period import Period
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.governed_fact_boundary import load_governed_model_json
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..errors import ProfileError
 from ..festivos import DeadlineHolidayCoverage
@@ -29,6 +32,7 @@ from ..models import (
     ObligationStatus,
     Schedule,
     TaxpayerProfile,
+    load_taxpayer_profile,
 )
 from ..profiles import taxpayer_profile_from_mapping
 
@@ -92,9 +96,9 @@ class TestTaxpayerProfile:
                 },
             )
 
-    def test_iva_regime_must_be_known(self) -> None:
-        with pytest.raises(ValidationError, match=r"IVA regime 'WHATEVER' is not declared"):
-            TaxpayerProfile.model_validate(
+    def test_iva_regime_must_be_known(self, operation: PinnedAuthorityOperation) -> None:
+        with pytest.raises(RegistryValidationError, match=r"IVA regime 'WHATEVER' is not declared"):
+            load_taxpayer_profile(
                 {
                     "tax_id": "12345678Z",
                     "iva_regime": "WHATEVER",
@@ -106,6 +110,7 @@ class TestTaxpayerProfile:
                     "third_party_transactions_above_347_threshold": False,
                     "bienes_extranjero_above_threshold": False,
                 },
+                authority=operation,
             )
 
     def test_modelo_iva_profile_keeps_an_unanswered_redeme_unanswered(self) -> None:
@@ -227,7 +232,7 @@ class TestModeloDeadline:
 class TestScheduleRoundTrip:
     """Pydantic v2 JSON round-trip preserves the full schedule shape."""
 
-    def test_round_trip_equality(self) -> None:
+    def test_round_trip_equality(self, operation: PinnedAuthorityOperation) -> None:
         obligation = ModeloDeadline(
             modelo="303",
             period=_P_YEAR_1T,
@@ -247,5 +252,5 @@ class TestScheduleRoundTrip:
             generated_at=datetime(_YEAR, 1, 1, 12, 0, 0, tzinfo=UTC),
         )
         payload = schedule.model_dump_json()
-        restored = Schedule.model_validate_json(payload)
+        restored = load_governed_model_json(Schedule, payload, authority=operation)
         assert restored == schedule

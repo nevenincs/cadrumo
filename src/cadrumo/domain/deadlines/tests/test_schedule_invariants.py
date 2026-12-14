@@ -25,6 +25,8 @@ from cadrumo.domain.deadlines.models import IVARegime
 
 from ....core.modelo import Modelo
 from ....core.period import Period
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import load_governed_model_json
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..festivos import DeadlineHolidayCoverage
 from ..models import (
@@ -99,8 +101,8 @@ class TestTargetYearIsNotBoundToObligationFilingYear:
     def test_an_empty_schedule_remains_valid(self) -> None:
         assert _schedule(obligations=()).obligations == ()
 
-    def test_the_schedule_survives_a_json_round_trip(self) -> None:
-        restored = Schedule.model_validate_json(_schedule().model_dump_json())
+    def test_the_schedule_survives_a_json_round_trip(self, operation: PinnedAuthorityOperation) -> None:
+        restored = load_governed_model_json(Schedule, _schedule().model_dump_json(), authority=operation)
 
         assert restored == _schedule()
 
@@ -160,8 +162,8 @@ class TestModeloIdentitySyntax:
         with pytest.raises(ValidationError):
             _roster(raw)
 
-    def test_a_schedule_json_round_trip_preserves_the_identity(self) -> None:
-        restored = Schedule.model_validate_json(_schedule().model_dump_json())
+    def test_a_schedule_json_round_trip_preserves_the_identity(self, operation: PinnedAuthorityOperation) -> None:
+        restored = load_governed_model_json(Schedule, _schedule().model_dump_json(), authority=operation)
 
         assert restored.obligations[0].modelo == Modelo("303")
 

@@ -55,7 +55,12 @@ class PeriodValidationError(RegistryPeriodError):
     """Raised when a bare registry token cannot be mapped to helper dates."""
 
 
-def period_start_date(filing_year: int, registry_period: str) -> date:
+def period_start_date(
+    filing_year: int,
+    registry_period: str,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> date:
     """Return the inclusive start-of-period date for a registry token.
 
     Args:
@@ -63,6 +68,7 @@ def period_start_date(filing_year: int, registry_period: str) -> date:
         registry_period: Bare registry token such as ``"1T"`` ... ``"4T"``,
             ``"01"`` ... ``"12"``, ``"0A"``, or Modelo 202 instalments
             ``"1P"`` ... ``"3P"``.
+        authority: Optional governed-fact authority for instalment tokens.
 
     Returns:
         The first day of the period the token covers (e.g. ``"1T"`` →
@@ -77,13 +83,18 @@ def period_start_date(filing_year: int, registry_period: str) -> date:
     period = _periodfrom_registry_token(filing_year, registry_period)
     if period.has_date_span():
         return period.start_date
-    month = _instalment_month(registry_period)
+    month = _instalment_month(registry_period, authority=authority)
     if month is None:
         raise PeriodValidationError(f"invalid registry period {registry_period!r}")
     return date(filing_year, month, 1)
 
 
-def period_end_date(filing_year: int, registry_period: str) -> date:
+def period_end_date(
+    filing_year: int,
+    registry_period: str,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> date:
     """Return the inclusive end-of-period date for a registry token.
 
     Args:
@@ -91,6 +102,7 @@ def period_end_date(filing_year: int, registry_period: str) -> date:
         registry_period: Bare registry token such as ``"1T"`` ... ``"4T"``,
             ``"01"`` ... ``"12"``, ``"0A"``, or Modelo 202 instalments
             ``"1P"`` ... ``"3P"``.
+        authority: Optional governed-fact authority for instalment tokens.
 
     Returns:
         The last day of the period the token covers (e.g. ``"1T"`` →
@@ -104,7 +116,7 @@ def period_end_date(filing_year: int, registry_period: str) -> date:
     period = _periodfrom_registry_token(filing_year, registry_period)
     if period.has_date_span():
         return period.end_date
-    month = _instalment_month(registry_period)
+    month = _instalment_month(registry_period, authority=authority)
     if month is None:
         raise PeriodValidationError(f"invalid registry period {registry_period!r}")
     return _last_day_of_month(filing_year, month)
