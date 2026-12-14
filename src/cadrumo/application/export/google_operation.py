@@ -379,12 +379,10 @@ class GoogleSheetsExportService:
         self,
         *,
         prepare_port: GoogleSheetsExportPreparePort = _unconfigured_google_sheets_export_prepare_port,
-        snapshot_resolver: GoogleSnapshotResolver = resolve_published_snapshot,
         plan_builder: GoogleExportPlanBuilder = build_export_plan,
     ) -> None:
         """Bind the ports and policies this export service resolves through."""
         self._prepare_port = prepare_port
-        self._snapshot_resolver = snapshot_resolver
         self._plan_builder = plan_builder
 
     def admit(self, payload: GoogleSheetsExportOperationRequest) -> str:
@@ -393,9 +391,14 @@ class GoogleSheetsExportService:
             raise GoogleSheetsExportCapabilityDisabledError("Google Sheets export capability is disabled")
         return _require_active_profile(payload.profile_id)
 
-    def snapshot(self, payload: GoogleSheetsExportOperationRequest) -> RegistrySnapshot:
+    def snapshot(
+        self,
+        payload: GoogleSheetsExportOperationRequest,
+        *,
+        snapshot_resolver: GoogleSnapshotResolver,
+    ) -> RegistrySnapshot:
         """Resolve the exact temporal registry authority snapshot."""
-        return self._snapshot_resolver(payload.modelo, payload.filing_period)
+        return snapshot_resolver(payload.modelo, payload.filing_period)
 
     def plan(self, snapshot: RegistrySnapshot, *, prefill_relations: bool) -> SheetExportPlan:
         """Build one canonical workbook plan from the resolved snapshot.
@@ -477,7 +480,12 @@ class GoogleSheetsExportOperationExecutor:
             # The workbook a person keeps in Google is published from a saved
             # calculation review; this scenario export can only preview.
             raise GoogleSheetsExportSavedReviewRequiredError("Google Sheets export writes through a saved review")
-        snapshot = self._service.snapshot(payload)
+        operation = context.authority_operation
+
+        def snapshot_resolver(modelo: ModeloId, period: Period) -> RegistrySnapshot:
+            return resolve_published_snapshot(modelo, period, operation=operation)
+
+        snapshot = self._service.snapshot(payload, snapshot_resolver=snapshot_resolver)
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PLAN)
         plan = self._service.plan(snapshot, prefill_relations=payload.prefill_relations)
         prepared = await asyncio.to_thread(self._service.prepare, active_bucket_id)
@@ -525,7 +533,6 @@ def _result(
 def build_google_sheets_export_operation_definition(
     *,
     prepare_port: GoogleSheetsExportPreparePort = _unconfigured_google_sheets_export_prepare_port,
-    snapshot_resolver: GoogleSnapshotResolver = resolve_published_snapshot,
     plan_builder: GoogleExportPlanBuilder = build_export_plan,
 ) -> OperationDefinition:
     """Bind an injected remote-export port without importing concrete adapters."""
@@ -534,7 +541,6 @@ def build_google_sheets_export_operation_definition(
         return GoogleSheetsExportOperationExecutor(
             service=build_google_sheets_export_service(
                 prepare_port=prepare_port,
-                snapshot_resolver=snapshot_resolver,
                 plan_builder=plan_builder,
             ),
         )
@@ -560,13 +566,11 @@ def build_google_sheets_export_operation_definition(
 def build_google_sheets_export_service(
     *,
     prepare_port: GoogleSheetsExportPreparePort = _unconfigured_google_sheets_export_prepare_port,
-    snapshot_resolver: GoogleSnapshotResolver = resolve_published_snapshot,
     plan_builder: GoogleExportPlanBuilder = build_export_plan,
 ) -> GoogleSheetsExportService:
     """Build the reusable application service from injected boundary ports."""
     return GoogleSheetsExportService(
         prepare_port=prepare_port,
-        snapshot_resolver=snapshot_resolver,
         plan_builder=plan_builder,
     )
 

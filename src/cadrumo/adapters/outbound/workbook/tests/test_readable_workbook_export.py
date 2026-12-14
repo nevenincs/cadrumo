@@ -19,11 +19,17 @@ from openpyxl.workbook.workbook import Workbook
 
 from .....application.storage.calc_sheets.engine import build_export_plan
 from .....application.storage.calc_sheets.records import TabName
-from .....application.storage.calc_sheets.workbook_export import export_modelo_workbook
+from .....application.storage.calc_sheets.workbook_export import (
+    WorkbookSnapshotResolver,
+    export_modelo_workbook,
+    resolve_published_snapshot,
+)
 from .....core.config import override_settings
 from .....core.period import Period
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.ids import ModeloId
+from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from .....domain.calculations.registry.tests.published_authority import published_snapshot
 from ..calc_sheets_xlsx import materialize_export_plan
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -83,12 +89,20 @@ _INPUT_ORIGIN = {"es": "Dato de entrada", "en": "Input value"}
 _ENGLISH_ONLY = ("Transaction ID", "Attachment IDs", "Document link IDs", "Snapshot fingerprint", "Registry SHA")
 
 
-def _export(modelo: str, language: str) -> bytes:
+def _snapshot_resolver(operation: PinnedAuthorityOperation) -> WorkbookSnapshotResolver:
+    def resolve(modelo: ModeloId, period: Period) -> RegistrySnapshot:
+        return resolve_published_snapshot(modelo, period, operation=operation)
+
+    return resolve
+
+
+def _export(modelo: str, language: str, operation: PinnedAuthorityOperation) -> bytes:
     with override_settings(cadrumo_output_language=language):
         return export_modelo_workbook(
             modelo=modelo,
             period=Period.from_year_and_code(_YEAR, _PERIOD),
             materializer=materialize_export_plan,
+            snapshot_resolver=_snapshot_resolver(operation),
         ).payload
 
 
@@ -109,8 +123,10 @@ def _texts(book: Workbook) -> list[str]:
 
 @pytest.mark.parametrize("language", ["es", "en"])
 @pytest.mark.parametrize("modelo", ["130", "303"])
-def test_delivered_workbook_headings_are_words_in_the_operator_language(modelo: str, language: str) -> None:
-    book = load_workbook(BytesIO(_export(modelo, language)))
+def test_delivered_workbook_headings_are_words_in_the_operator_language(
+    modelo: str, language: str, operation: PinnedAuthorityOperation
+) -> None:
+    book = load_workbook(BytesIO(_export(modelo, language, operation)))
 
     for tab, expected in _HEADINGS[language].items():
         assert _row(book, tab, 1) == expected, tab
@@ -119,15 +135,17 @@ def test_delivered_workbook_headings_are_words_in_the_operator_language(modelo: 
 
 
 @pytest.mark.parametrize("modelo", ["130", "303"])
-def test_delivered_workbook_carries_no_identifier_digest_or_engine_stamp(modelo: str) -> None:
-    snapshot = published_snapshot(modelo, filing_year=_YEAR, period=_PERIOD)
+def test_delivered_workbook_carries_no_identifier_digest_or_engine_stamp(
+    modelo: str, operation: PinnedAuthorityOperation
+) -> None:
+    snapshot = resolve_published_snapshot(modelo, Period.from_year_and_code(_YEAR, _PERIOD), operation=operation)
     engine_plan = build_export_plan(snapshot)
     internal = (
         {binding.id for binding in snapshot.revision.bindings}
         | {parameter.id for parameter in snapshot.revision.parameters}
         | {formula.id for formula in snapshot.revision.formulas}
     )
-    payload = _export(modelo, "es")
+    payload = _export(modelo, "es", operation)
     book = load_workbook(BytesIO(payload))
     texts = _texts(book)
 

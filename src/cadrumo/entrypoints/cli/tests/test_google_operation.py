@@ -20,6 +20,7 @@ from ....adapters.persistence.operations.journal import OperationJournalReposito
 from ....adapters.persistence.operations.lease import OperationLeaseFilesystemRepository
 from ....adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from ....application.export import google_operation
 from ....application.export.google_operation import (
     GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID,
     GOOGLE_SHEETS_EXPORT_PHASE_PLAN,
@@ -41,6 +42,10 @@ from ....core.operations import (
     OperationEventKind,
     OperationTerminalCondition,
 )
+from ....core.period import Period
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.ids import ModeloId
+from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...operation_composition import compose_operation_dependencies
 from ..modelo_spreadsheet_results import ModeloSpreadsheetPushResult
@@ -76,7 +81,7 @@ def test_cli_projects_registered_export_refusals_without_an_owner_allowlist(code
     assert projected.translated_message == message_key
 
 
-def _services(root: Path, *, definition=None):
+def _services(root: Path, *, authority_operation: PinnedAuthorityOperation, definition=None):
     """Compose the actual encrypted supervision stack around the default owner."""
     definition = definition or build_google_sheets_export_operation_definition()
     journal = OperationJournalRepository(storage_root=root)
@@ -86,7 +91,7 @@ def _services(root: Path, *, definition=None):
             definitions=(definition,),
             public_registrations=(build_google_sheets_export_operation_registration(definition),),
         ),
-        authority_operation=unread_authority_operation(),
+        authority_operation=authority_operation,
         journal=journal,
         reader=journal,
         event_stream=journal,
@@ -143,10 +148,25 @@ def test_google_sheets_export_definition_declares_one_safe_credential_free_contr
 
 def test_default_owner_builds_a_real_registry_plan_then_refuses_uncomposed_remote_execution(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """No fabricated snapshot, plan, port, mock, or patched transport is used here."""
+    resolved_operations: list[PinnedAuthorityOperation] = []
+    original_resolver = google_operation.resolve_published_snapshot
+
+    def observe_resolver(
+        modelo: ModeloId,
+        period: Period,
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> RegistrySnapshot:
+        resolved_operations.append(operation)
+        return original_resolver(modelo, period, operation=operation)
+
+    monkeypatch.setattr(google_operation, "resolve_published_snapshot", observe_resolver)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        services, journal, leases = _services(profile.storage_root)
+        services, journal, leases = _services(profile.storage_root, authority_operation=authority_operation)
         request = OperationRequest(
             definition_id=GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID,
             subject_ref=f"profile:{profile.bucket_id}",
@@ -165,6 +185,8 @@ def test_default_owner_builds_a_real_registry_plan_then_refuses_uncomposed_remot
 
     assert terminal.terminal_condition is OperationTerminalCondition.FAILED
     assert terminal.effect is OperationEffect.NONE
+    assert len(resolved_operations) == 1
+    assert resolved_operations[0] is authority_operation
     scope_ref = operation_conflict_scope_reference(
         definition_id=terminal.identity.definition_id,
         subject_ref=terminal.identity.subject_ref,
@@ -182,7 +204,7 @@ def test_a_write_request_is_refused_before_any_plan_or_effect_and_names_the_save
 ) -> None:
     """Only the preview runs here, so a write request says why at once instead of failing later."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        services, journal, _ = _services(profile.storage_root)
+        services, journal, _ = _services(profile.storage_root, authority_operation=unread_authority_operation())
         request = OperationRequest(
             definition_id=GOOGLE_SHEETS_EXPORT_OPERATION_DEFINITION_ID,
             subject_ref=f"profile:{profile.bucket_id}",
