@@ -32,7 +32,7 @@ from ....core.hashing import sha256_hex
 from ....core.identity.digest import ContentDigest
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.period import Period
-from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.ids import ModeloId, RevisionId
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ...calculations.relation_prefill import resolve_relations_from_local_store
@@ -97,14 +97,18 @@ class ModeloWorkbookExport(BaseModel):
         return self
 
 
-def resolve_published_snapshot(modelo: ModeloId, period: Period) -> RegistrySnapshot:
-    """Resolve one snapshot from the published authority, as runtime reads it."""
-    with bundled_indexed_authority().operation() as operation:
-        return operation.reading_snapshot(
-            modelo,
-            filing_year=period.filing_year,
-            period=period.registry_token,
-        )
+def resolve_published_snapshot(
+    modelo: ModeloId,
+    period: Period,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> RegistrySnapshot:
+    """Resolve one snapshot through the caller's pinned authority operation."""
+    return operation.reading_snapshot(
+        modelo,
+        filing_year=period.filing_year,
+        period=period.registry_token,
+    )
 
 
 def build_modelo_export_plan(
@@ -154,8 +158,8 @@ def export_modelo_workbook(
     modelo: ModeloId,
     period: Period,
     materializer: SheetWorkbookMaterializer,
+    snapshot_resolver: WorkbookSnapshotResolver,
     prefill_relations: bool = False,
-    snapshot_resolver: WorkbookSnapshotResolver = resolve_published_snapshot,
     plan_builder: WorkbookPlanBuilder = build_export_plan,
 ) -> ModeloWorkbookExport:
     """Materialize the workbook for one modelo and filing period.
@@ -165,8 +169,8 @@ def export_modelo_workbook(
         period: The filing period, which carries its own filing year.
         materializer: The transport that turns the plan into bytes.
         prefill_relations: Forwarded to :func:`build_modelo_export_plan`.
-        snapshot_resolver: Resolves the registry snapshot; the published
-            authority reader unless injected.
+        snapshot_resolver: Resolves the registry snapshot through the authority
+            operation held by the caller.
         plan_builder: Builds the plan; the engine's builder unless injected.
 
     Returns:

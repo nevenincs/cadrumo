@@ -1,28 +1,32 @@
 """The workbook export entry: one plan, one injected transport, honest facts.
 
 The transport here is a recording stand-in, which is the point of these cases:
-what is under test is the sequence the entry owns -- resolve the snapshot, build
-the one canonical plan, hand exactly that plan to the transport, and report facts
-that describe the bytes it returned. The real transport is exercised where it
-lives, beside the offline materializer.
+what is under test is the sequence the entry owns -- use the caller's pinned
+snapshot resolver, build the one canonical plan, hand exactly that plan to the
+transport, and report facts that describe the bytes it returned. The real
+transport is exercised where it lives, beside the offline materializer.
 """
 
 from __future__ import annotations
 
 import hashlib
-from datetime import date
 
 import pytest
 from pydantic import ValidationError
 
 from .....core.period import Period
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.ids import ModeloId
 from .....domain.calculations.registry.schema import RegistrySnapshot
-from .....domain.calculations.registry.tests.published_authority import published_snapshot
 from ..engine import build_export_plan
 from ..human_workbook import human_workbook
 from ..records import AnySheetExportPlan, SheetExportMetadata, TabName
-from ..workbook_export import ModeloWorkbookExport, export_modelo_workbook
+from ..workbook_export import (
+    ModeloWorkbookExport,
+    WorkbookSnapshotResolver,
+    export_modelo_workbook,
+    resolve_published_snapshot,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -40,23 +44,27 @@ class _RecordingMaterializer:
         return _PAYLOAD
 
 
-def _m303_snapshot() -> RegistrySnapshot:
-    return published_snapshot("303", filing_year=2025, period="1T", on=date(2025, 4, 1))
+def _m303_snapshot(operation: PinnedAuthorityOperation) -> RegistrySnapshot:
+    return resolve_published_snapshot("303", Period.from_year_and_code(2025, "1T"), operation=operation)
 
 
-def _resolver(_modelo: ModeloId, _period: Period) -> RegistrySnapshot:
-    return _m303_snapshot()
+def _resolver(operation: PinnedAuthorityOperation) -> WorkbookSnapshotResolver:
+    def resolve(modelo: ModeloId, period: Period) -> RegistrySnapshot:
+        return resolve_published_snapshot(modelo, period, operation=operation)
+
+    return resolve
 
 
-def test_entry_hands_the_canonical_plan_to_the_transport() -> None:
+def test_entry_hands_the_canonical_plan_to_the_transport(operation: PinnedAuthorityOperation) -> None:
     materializer = _RecordingMaterializer()
-    expected = human_workbook(build_export_plan(_m303_snapshot()), _m303_snapshot())
+    expected_snapshot = _m303_snapshot(operation)
+    expected = human_workbook(build_export_plan(expected_snapshot), expected_snapshot)
 
     export_modelo_workbook(
         modelo="303",
         period=Period.from_year_and_code(2025, "1T"),
         materializer=materializer,
-        snapshot_resolver=_resolver,
+        snapshot_resolver=_resolver(operation),
     )
 
     assert len(materializer.plans) == 1
@@ -69,14 +77,14 @@ def test_entry_hands_the_canonical_plan_to_the_transport() -> None:
     assert handed.metadata.revision_id == expected.metadata.revision_id
 
 
-def test_reported_facts_describe_the_returned_payload() -> None:
+def test_reported_facts_describe_the_returned_payload(operation: PinnedAuthorityOperation) -> None:
     materializer = _RecordingMaterializer()
 
     export = export_modelo_workbook(
         modelo="303",
         period=Period.from_year_and_code(2025, "1T"),
         materializer=materializer,
-        snapshot_resolver=_resolver,
+        snapshot_resolver=_resolver(operation),
     )
 
     plan = materializer.plans[0]
