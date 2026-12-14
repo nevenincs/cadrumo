@@ -190,7 +190,7 @@ def cross_period_clean_state_verdict_for_work_unit(
         # Only the taxpayer's explicit attestation scopes a Modelo 111 period
         # out; a missing profile attests nothing.
         m111_no_retenciones_periods = m111_no_retenciones_periods_from_profile_values(
-            profile_path_values_for_bucket(work_unit.bucket_id),
+            profile_path_values_for_bucket(work_unit.bucket_id, operation=operation),
         )
     verdict = evaluate_cross_period_clean_state(
         snapshot,

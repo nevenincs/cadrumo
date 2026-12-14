@@ -430,7 +430,7 @@ def resolve_without_caller_inputs(
         backend_binding_values=None,
         casilla_inputs=None,
         backend_casilla_inputs=None,
-        profile_values=profile_path_values_for_bucket(work_unit.bucket_id),
+        profile_values=profile_path_values_for_bucket(work_unit.bucket_id, operation=operation),
     )
     assert decision is None or isinstance(decision, IvaCompensationReconciliationDecision)
     return decision

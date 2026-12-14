@@ -500,7 +500,7 @@ def require_persisted_iva_compensation_decision_matches_revision(
             evaluated_at=evaluated_at,
             work_unit_repository=work_unit_repository,
             persist_refresh=persist_refresh,
-            profile_values=profile_path_values_for_bucket(work_unit.bucket_id)
+            profile_values=profile_path_values_for_bucket(work_unit.bucket_id, operation=operation)
             if profile_values is None
             else profile_values,
         )

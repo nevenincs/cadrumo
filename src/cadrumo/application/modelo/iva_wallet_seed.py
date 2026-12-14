@@ -198,7 +198,7 @@ def seed_iva_compensation_period_for_bucket(
         the prior-compensation binding.
     """
     _require_non_negative_wallet_amount(amount)
-    taxpayer_nif = taxpayer_nif_for_bucket(bucket_id)
+    taxpayer_nif = taxpayer_nif_for_bucket(bucket_id, operation=operation)
     if taxpayer_nif is None:
         raise _missing_taxpayer_error(bucket_id=bucket_id, subject_leaf_key="modelo.iva_wallet.seed")
     return seed_iva_compensation_period(
@@ -303,7 +303,7 @@ def correct_iva_compensation_period_for_bucket(
         Declares the ``MODELO_IVA_WALLET_CORRECTED`` audit event emitted here.
     """
     _require_non_negative_wallet_amount(amount)
-    taxpayer_nif = taxpayer_nif_for_bucket(bucket_id)
+    taxpayer_nif = taxpayer_nif_for_bucket(bucket_id, operation=operation)
     if taxpayer_nif is None:
         raise _missing_taxpayer_error(bucket_id=bucket_id, subject_leaf_key="modelo.iva_wallet.correct")
 
@@ -400,14 +400,16 @@ def _emit_iva_wallet_corrected_event(
     )
 
 
-def _require_override_inputs(bucket_id: str, amount: Decimal, reason: str, evidence_locator: str) -> str:
+def _require_override_inputs(
+    bucket_id: str, amount: Decimal, reason: str, evidence_locator: str, *, operation: PinnedAuthorityOperation
+) -> str:
     _require_non_negative_wallet_amount(amount)
     for field_name, value in (("reason", reason), ("evidence_locator", evidence_locator)):
         if len(value) > BUCKET_EVENT_PAYLOAD_VALUE_MAX_LENGTH:
             # The same values are written to the audit event after the decision.
             # Refuse before either write when the event cannot represent them.
             raise ValueError(f"{field_name} exceeds the bucket-event payload limit")
-    taxpayer_nif = taxpayer_nif_for_bucket(bucket_id)
+    taxpayer_nif = taxpayer_nif_for_bucket(bucket_id, operation=operation)
     if taxpayer_nif is None:
         raise _missing_taxpayer_error(bucket_id=bucket_id, subject_leaf_key="modelo.iva_wallet.override")
 
@@ -504,7 +506,7 @@ def record_iva_compensation_override_for_bucket(
         Replay gate that ensures exported/filed revisions still match the
         persisted decision.
     """
-    taxpayer_nif = _require_override_inputs(bucket_id, amount, reason, evidence_locator)
+    taxpayer_nif = _require_override_inputs(bucket_id, amount, reason, evidence_locator, operation=operation)
 
     blocker = _sealed_modelo_303_blocker_for_period(
         bucket_id=bucket_id, period=period, ports=ports, operation=operation, states=FILED_REVISION_STATES

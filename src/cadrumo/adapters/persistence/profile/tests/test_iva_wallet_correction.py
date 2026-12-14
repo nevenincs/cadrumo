@@ -94,7 +94,8 @@ def _runtime(tmp_path: Path) -> Iterator[None]:
 
 
 def _taxpayer_nif() -> str:
-    nif = taxpayer_nif_for_bucket(_BUCKET_ID)
+    with bundled_indexed_authority().operation() as operation:
+        nif = taxpayer_nif_for_bucket(_BUCKET_ID, operation=operation)
     assert nif is not None
     return nif
 
@@ -377,7 +378,7 @@ def test_corrected_seed_refreshes_previously_accepted_zero(*, operation: PinnedA
     ports = _seed_ports()
     unit = next(iter(ports.work_unit_repository.load().work_units.values()))
     snapshot = operation.snapshot("303", filing_year=2025, period="1T")
-    taxpayer = taxpayer_nif_for_bucket(_BUCKET_ID)
+    taxpayer = taxpayer_nif_for_bucket(_BUCKET_ID, operation=operation)
     assert taxpayer is not None
 
     def resolve():

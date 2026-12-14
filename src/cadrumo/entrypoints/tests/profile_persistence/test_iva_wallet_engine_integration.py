@@ -913,7 +913,7 @@ def test_normal_wallet_replay_revalidates_prior_envelope_recurrence(
                 backend_binding_values=None,
                 casilla_inputs=None,
                 backend_casilla_inputs=None,
-                profile_values=profile_path_values_for_bucket(target.bucket_id),
+                profile_values=profile_path_values_for_bucket(target.bucket_id, operation=operation),
             )
 
     assert replayed is not None
@@ -967,7 +967,7 @@ def test_normal_wallet_replay_preserves_override_with_envelope_like_locator(
                 backend_binding_values=None,
                 casilla_inputs=None,
                 backend_casilla_inputs=None,
-                profile_values=profile_path_values_for_bucket(target.bucket_id),
+                profile_values=profile_path_values_for_bucket(target.bucket_id, operation=operation),
             )
 
         assert decision.selected_authority == "taxpayer_override"
@@ -1009,7 +1009,7 @@ def test_persisted_wallet_refresh_uses_the_supplied_evaluation_instant(
             backend_binding_values=None,
             casilla_inputs=None,
             backend_casilla_inputs=None,
-            profile_values=profile_path_values_for_bucket(target.bucket_id),
+            profile_values=profile_path_values_for_bucket(target.bucket_id, operation=operation),
             evaluated_at=evaluated_at,
         )
         assert isinstance(refreshed, IvaCompensationReconciliationDecision)

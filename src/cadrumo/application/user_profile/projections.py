@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from ...core.hashing import content_hash_hex
 from ...core.identity.hex_ids import SnapshotId
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.iva_regime_vocabulary import default_iva_regime
 from ...domain.deadlines.models import IVARegime, TaxpayerProfile
 from ...domain.deadlines.profiles import taxpayer_profile_from_mapping
@@ -521,7 +522,7 @@ def _merged_taxpayer_values(
     return mapping
 
 
-def profile_path_values_for_bucket(bucket_id: str) -> dict[str, str] | None:
+def profile_path_values_for_bucket(bucket_id: str, *, operation: PinnedAuthorityOperation) -> dict[str, str] | None:
     """Wizard-free canonical projection of a bucket's profile, or ``None`` when absent.
 
     Reads the operator profile through :func:`record_to_path_values` WITHOUT
@@ -536,18 +537,16 @@ def profile_path_values_for_bucket(bucket_id: str) -> dict[str, str] | None:
     each carried a copy that described itself as reading through "the SINGLE
     projection" while being one of two.
     """
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
     from ...domain.user_profile.errors import ProfileNotFoundError
     from .profile_record_repository import ProfileRecordRepository
 
-    with bundled_indexed_authority().operation() as operation:
-        try:
-            record = ProfileRecordRepository.for_current_session(
-                bucket_id,
-                profile_decode_context=operation.profile_decode_context(),
-            ).load(bucket_id)
-        except ProfileNotFoundError:
-            return None
+    try:
+        record = ProfileRecordRepository.for_current_session(
+            bucket_id,
+            profile_decode_context=operation.profile_decode_context(),
+        ).load(bucket_id)
+    except ProfileNotFoundError:
+        return None
     return record_to_path_values(record)
 
 
