@@ -668,6 +668,7 @@ def prepare_invoice_confirmation(
             draft,
             invoice_date=classification_date,
             operator_restated_amounts=operator_restated_amounts,
+            operation=operation,
         ),
         supply_nature=supply_nature,
         operator_category=iva_category,

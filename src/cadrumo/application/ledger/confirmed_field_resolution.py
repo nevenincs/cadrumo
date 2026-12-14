@@ -37,7 +37,7 @@ from typing import NoReturn
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.percentage import fraction_of_percentage
-from ...domain.calculations.registry.authority import bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.enums import (
     InvoiceClass,
     invoice_class_ordinaria,
@@ -216,7 +216,9 @@ def operator_restated_the_amounts(
     return taxable_base is not None or iva_rate is not None or iva_amount is not None
 
 
-def domestic_rate_tier_from_the_document(draft: InvoiceDraft, *, invoice_date: date) -> IvaRateKind | None:
+def domestic_rate_tier_from_the_document(
+    draft: InvoiceDraft, *, invoice_date: date, operation: PinnedAuthorityOperation
+) -> IvaRateKind | None:
     """Return the domestic rate tier the document's own lines charged, or ``None``.
 
     **A tier, not a category.** This resolution used to end in a domestic
@@ -259,6 +261,7 @@ def domestic_rate_tier_from_the_document(draft: InvoiceDraft, *, invoice_date: d
     Args:
         draft: The re-run extraction being confirmed.
         invoice_date: The resolved issue date the rate must be read against.
+        operation: Generation-pinned authority operation.
 
     Returns:
         The resolved :class:`~domain.iva.schema.IvaRateKind`, or ``None`` when the
@@ -273,13 +276,12 @@ def domestic_rate_tier_from_the_document(draft: InvoiceDraft, *, invoice_date: d
         return None
     # The lookup takes the rate as a FRACTION, matching how a transaction stores
     # it; the draft carries the bare percentage the document prints.
-    with bundled_indexed_authority().operation() as operation:
-        rate_kind = unique_rate_kind_for_declared_rate(
-            spanish_eu_member_state(effective_date=invoice_date, authority=operation),
-            entry.iva_rate / Decimal("100"),
-            invoice_date,
-            operation=operation,
-        )
+    rate_kind = unique_rate_kind_for_declared_rate(
+        spanish_eu_member_state(effective_date=invoice_date, authority=operation),
+        entry.iva_rate / Decimal("100"),
+        invoice_date,
+        operation=operation,
+    )
     return rate_kind
 
 
@@ -288,6 +290,7 @@ def rate_tier_the_document_charged(
     *,
     invoice_date: date | None,
     operator_restated_amounts: bool,
+    operation: PinnedAuthorityOperation,
 ) -> IvaRateKind | None:
     """Return the domestic rate tier to hand the establishment ladder, or ``None``.
 
@@ -301,7 +304,7 @@ def rate_tier_the_document_charged(
     """
     if operator_restated_amounts or invoice_date is None:
         return None
-    return domestic_rate_tier_from_the_document(draft, invoice_date=invoice_date)
+    return domestic_rate_tier_from_the_document(draft, invoice_date=invoice_date, operation=operation)
 
 
 def _document_breakdown_lines(

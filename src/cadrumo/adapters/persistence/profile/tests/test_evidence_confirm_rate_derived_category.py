@@ -207,11 +207,16 @@ def test_a_rate_unregistered_on_the_issue_date_resolves_to_nothing() -> None:
     two_per_cent = InvoiceDraft(iva_breakdown=(InvoiceDraftRateBreakdown(iva_rate=Decimal("2")),))
     general = InvoiceDraft(iva_breakdown=(InvoiceDraftRateBreakdown(iva_rate=Decimal("21")),))
 
-    assert domestic_rate_tier_from_the_document(two_per_cent, invoice_date=floor) is None
+    with bundled_indexed_authority().operation() as operation:
+        assert domestic_rate_tier_from_the_document(two_per_cent, invoice_date=floor, operation=operation) is None
     # The same lookup on a rate registered that day resolves, so the decline
     # above is attributable to the rate's date and not to an unusable draft.
-    assert domestic_rate_tier_from_the_document(general, invoice_date=floor) == require_iva_rate_kind(
-        "general", effective_date=_ON_DATE
-    )
-    with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        domestic_rate_tier_from_the_document(general, invoice_date=floor - timedelta(days=1))
+    with bundled_indexed_authority().operation() as operation:
+        assert domestic_rate_tier_from_the_document(
+            general, invoice_date=floor, operation=operation
+        ) == require_iva_rate_kind("general", effective_date=_ON_DATE)
+    with (
+        pytest.raises(RegistryValidationError, match="outside the supported filing years"),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        domestic_rate_tier_from_the_document(general, invoice_date=floor - timedelta(days=1), operation=operation)
