@@ -38,6 +38,8 @@ from .m210_snapshot_fixture import m210_snapshot
 
 __all__ = ["m210_snapshot"]
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.deadlines.models import TaxpayerProfile
@@ -59,12 +61,14 @@ def _m210_convenio_lob_advisory_finding(
     input_values_by_casilla_id: Mapping[CasillaId, str],
 ) -> ModeloVerificationFinding | None:
     """Call the application advisory with the explicit test devengo coordinate."""
-    return m210_convenio_lob_advisory_finding(
-        snapshot,
-        profile,
-        input_values_by_casilla_id,
-        devengo_date=date(snapshot.filing_year, 12, 31),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return m210_convenio_lob_advisory_finding(
+            snapshot,
+            profile,
+            input_values_by_casilla_id,
+            devengo_date=date(snapshot.filing_year, 12, 31),
+            operation=operation,
+        )
 
 
 def _irnr_profile(country_code: str) -> TaxpayerProfile:

@@ -128,6 +128,7 @@ def test_modelo_130_verification_requires_supported_territorial_evidence_in_the_
         ),
         findings=findings,
         failures_by_finding_id={},
+        operation=operation,
     )
 
     assert classify_verification_outcome(findings=findings, missing_required=[])[1] is (pending_box is None)
@@ -182,6 +183,7 @@ def test_modelo_130_territorial_figures_gate_verification_at_the_first_unresolve
         ),
         findings=findings,
         failures_by_finding_id={},
+        operation=operation,
     )
 
     assert classify_verification_outcome(findings=findings, missing_required=[])[1] is (pending_box is None)

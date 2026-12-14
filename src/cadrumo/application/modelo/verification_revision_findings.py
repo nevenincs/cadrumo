@@ -127,6 +127,7 @@ def append_revision_advisory_findings(
             profile,
             target.input_values_by_casilla_id,
             devengo_date=fact_coordinate,
+            operation=operation,
         ),
     ):
         if finding is not None:
@@ -472,6 +473,7 @@ def append_unresolved_outcome_findings(
     predicate_profile: TaxpayerProfile,
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Append unresolved calculation outcomes and their required operator preconditions.
 
@@ -509,6 +511,7 @@ def append_unresolved_outcome_findings(
                     provenance=ActionEvidenceProvenance.DOMAIN_EVALUATION,
                 ),
             ),
+            operation=operation,
         ),
     )
 
@@ -770,6 +773,7 @@ def collect_revision_verification_findings(
         predicate_profile=predicate_profile,
         findings=findings,
         failures_by_finding_id=failures_by_finding_id,
+        operation=operation,
     )
     append_revision_advisory_findings(
         findings,

@@ -25,6 +25,7 @@ from .registry_input_refusals import registry_integrity_verdict
 
 if TYPE_CHECKING:
     from ...core.casilla_id import CasillaId
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.ids import LegalRefId, SourceRefId
     from ...domain.calculations.registry.schema_formula import ParameterDefinition
     from ...domain.deadlines.models import TaxpayerProfile
@@ -118,6 +119,7 @@ def _treaty_rate(
     devengo_date: date,
     baseline_rate: Decimal | None,
     casilla_id: CasillaId | None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[Decimal | None, list[ModeloVerificationFinding]]:
     """Resolve the shared dated treaty fact and apply its typed result."""
     income_kind = require_tipo_renta_irnr(tipo_renta)
@@ -126,6 +128,7 @@ def _treaty_rate(
         country_code=country_code,
         tipo_renta=income_kind,
         devengo_date=devengo_date,
+        operation=operation,
     )
     legal_refs: tuple[LegalRefId, ...] = tuple(baseline.legal_refs)
     source_refs: tuple[SourceRefId, ...] = tuple(baseline.source_refs)
@@ -172,6 +175,7 @@ def resolve_m210_rate(
     *,
     devengo_date: date,
     casilla_id: CasillaId | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[Decimal | None, list[ModeloVerificationFinding]]:
     """Resolve the scalar rate or return a typed application finding.
 
@@ -195,6 +199,7 @@ def resolve_m210_rate(
             devengo_date=devengo_date,
             baseline_rate=baseline_rate,
             casilla_id=casilla_id,
+            operation=operation,
         )
 
     if baseline_rate is not None:

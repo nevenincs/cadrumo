@@ -91,14 +91,16 @@ def _resolve_m210_rate(
     casilla_id: CasillaId | None = None,
 ) -> tuple[Decimal | None, list[ModeloVerificationFinding]]:
     """Call the public helper with the explicit test devengo coordinate."""
-    return resolve_m210_rate(
-        profile,
-        tipo_renta,
-        year,
-        snapshot,
-        devengo_date=_DEVENGO_DATE,
-        casilla_id=casilla_id,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return resolve_m210_rate(
+            profile,
+            tipo_renta,
+            year,
+            snapshot,
+            devengo_date=_DEVENGO_DATE,
+            casilla_id=casilla_id,
+            operation=operation,
+        )
 
 
 def _irnr_profile(country_code: str) -> TaxpayerProfile:
@@ -134,24 +136,36 @@ def _resident_profile() -> TaxpayerProfile:
 def test_committed_convenio_fact_rows_resolve_corrected_legal_anchors() -> None:
     """Committed treaty overrides cite the treaty article and, where needed, domestic rate law."""
 
-    gb_general = resolve_m210_convenio_override(
-        country_code="GB", tipo_renta=_tipo_renta("general"), devengo_date=_DEVENGO_DATE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        gb_general = resolve_m210_convenio_override(
+            country_code="GB",
+            tipo_renta=_tipo_renta("general"),
+            devengo_date=_DEVENGO_DATE,
+            operation=operation,
+        )
     assert gb_general is not None
     assert gb_general.fact.legal_refs == (
         "convenio-es-gb-2013:art-6",
         "trlirnr-rdleg-5-2004:art-25.1.a",
     )
 
-    ma_interest = resolve_m210_convenio_override(
-        country_code="MA", tipo_renta=_tipo_renta("interest"), devengo_date=_DEVENGO_DATE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        ma_interest = resolve_m210_convenio_override(
+            country_code="MA",
+            tipo_renta=_tipo_renta("interest"),
+            devengo_date=_DEVENGO_DATE,
+            operation=operation,
+        )
     assert ma_interest is not None
     assert ma_interest.fact.legal_refs == ("convenio-es-ma-1978:art-11",)
 
-    ar_pension = resolve_m210_convenio_override(
-        country_code="AR", tipo_renta=_tipo_renta("pension"), devengo_date=_DEVENGO_DATE
-    )
+    with bundled_indexed_authority().operation() as operation:
+        ar_pension = resolve_m210_convenio_override(
+            country_code="AR",
+            tipo_renta=_tipo_renta("pension"),
+            devengo_date=_DEVENGO_DATE,
+            operation=operation,
+        )
     assert ar_pension is not None
     assert ar_pension.delegates_to_domestic_tariff
     assert ar_pension.rate is None
@@ -326,14 +340,16 @@ def test_m210_unresolved_outcome_findings_passes_through_empty_outcomes(
 ) -> None:
     """No typed unresolved outcomes means no M210 verification finding."""
 
-    findings = m210_unresolved_outcome_findings(
-        (),
-        profile=_irnr_profile("GB"),
-        snapshot=m210_snapshot,
-        year=2025,
-        devengo_date=_DEVENGO_DATE,
-        tipo_renta="general",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = m210_unresolved_outcome_findings(
+            (),
+            profile=_irnr_profile("GB"),
+            snapshot=m210_snapshot,
+            year=2025,
+            devengo_date=_DEVENGO_DATE,
+            tipo_renta="general",
+            operation=operation,
+        )
 
     assert findings == []
 
@@ -347,14 +363,16 @@ def test_m210_unresolved_outcome_findings_emits_convenio_missing_finding(
         RegistryUnresolvedOutcomeReason.M210_CONVENIO_RATE_MISSING,
         snapshot=m210_snapshot,
     )
-    findings = m210_unresolved_outcome_findings(
-        (outcome,),
-        profile=_irnr_profile("ZW"),
-        snapshot=m210_snapshot,
-        year=2025,
-        devengo_date=_DEVENGO_DATE,
-        tipo_renta="general",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = m210_unresolved_outcome_findings(
+            (outcome,),
+            profile=_irnr_profile("ZW"),
+            snapshot=m210_snapshot,
+            year=2025,
+            devengo_date=_DEVENGO_DATE,
+            tipo_renta="general",
+            operation=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].casilla_id == outcome.casilla_id
@@ -372,7 +390,10 @@ def test_m210_unresolved_outcome_findings_refuses_an_undeclared_tipo(
         tipo_renta="royalty",
         country="",
     )
-    with pytest.raises(RegistryValidationError, match="'royalty' is not declared"):
+    with (
+        pytest.raises(RegistryValidationError, match="'royalty' is not declared"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         m210_unresolved_outcome_findings(
             (outcome,),
             profile=_resident_profile(),
@@ -380,6 +401,7 @@ def test_m210_unresolved_outcome_findings_refuses_an_undeclared_tipo(
             year=2025,
             devengo_date=_DEVENGO_DATE,
             tipo_renta="royalty",
+            operation=operation,
         )
 
 
@@ -388,21 +410,23 @@ def test_m210_unresolved_outcome_findings_omits_finding_when_rate_resolves(
 ) -> None:
     """A typed outcome paired with a resolvable Convenio row emits no finding."""
 
-    findings = m210_unresolved_outcome_findings(
-        (
-            _unresolved_rate_outcome(
-                RegistryUnresolvedOutcomeReason.M210_CONVENIO_RATE_MISSING,
-                snapshot=m210_snapshot,
-                tipo_renta="interest",
-                country="MA",
+    with bundled_indexed_authority().operation() as operation:
+        findings = m210_unresolved_outcome_findings(
+            (
+                _unresolved_rate_outcome(
+                    RegistryUnresolvedOutcomeReason.M210_CONVENIO_RATE_MISSING,
+                    snapshot=m210_snapshot,
+                    tipo_renta="interest",
+                    country="MA",
+                ),
             ),
-        ),
-        profile=_irnr_profile("MA"),
-        snapshot=m210_snapshot,
-        year=2025,
-        devengo_date=_DEVENGO_DATE,
-        tipo_renta="interest",
-    )
+            profile=_irnr_profile("MA"),
+            snapshot=m210_snapshot,
+            year=2025,
+            devengo_date=_DEVENGO_DATE,
+            tipo_renta="interest",
+            operation=operation,
+        )
 
     assert findings == []
 
