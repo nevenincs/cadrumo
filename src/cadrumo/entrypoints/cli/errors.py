@@ -528,11 +528,17 @@ def render_error_payload(
     notice = sandbox_notice_for_error(error)
     from cadrumo_client.commands.profile_authentication_notice import drain_profile_authentication_notices
 
+    from ...domain.calculations.registry.authority import bundled_indexed_authority
     from ..payer_fact_migration_notices import drain_payer_fact_migration_notices
     from .common import resolve_notice_actions
 
     authentication_notices = resolve_notice_actions(
-        (*drain_profile_authentication_notices(), *drain_payer_fact_migration_notices()),
+        (
+            *drain_profile_authentication_notices(),
+            *drain_payer_fact_migration_notices(
+                open_authority=lambda: bundled_indexed_authority().operation(),
+            ),
+        ),
     )
     remedy_context = _error_remedy_context(error)
     if as_json:

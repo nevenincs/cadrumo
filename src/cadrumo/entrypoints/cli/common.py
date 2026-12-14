@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Generator, Iterable, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from functools import cache, partial
 from pathlib import Path
@@ -803,11 +803,12 @@ def emit_envelope(
         from cadrumo_client.commands.profile_authentication_notice import drain_profile_authentication_notices
 
         from ..payer_fact_migration_notices import drain_payer_fact_migration_notices
+        from .state_projection_support import authority_operation
 
         supplied_notices = (
             *supplied_notices,
             *drain_profile_authentication_notices(),
-            *drain_payer_fact_migration_notices(),
+            *drain_payer_fact_migration_notices(open_authority=lambda: nullcontext(authority_operation(ctx))),
         )
         resolved_notices = resolve_notice_actions(supplied_notices)
     if output_format is OutputFormat.JSON:

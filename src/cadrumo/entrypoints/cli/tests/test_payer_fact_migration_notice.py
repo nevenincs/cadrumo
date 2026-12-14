@@ -34,6 +34,7 @@ from cadrumo.core.json_contract import ResolvedNoticeAction
 from ....core.config import override_settings
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.user_profile.values import UserProfileFact
+from ... import payer_fact_migration_notices
 from ...payer_fact_migration_notices import (
     NOTICE_CODE,
     drain_payer_fact_migration_notices,
@@ -136,6 +137,17 @@ def test_the_residency_flag_exists_on_the_live_profile_edit_verb_and_takes_a_val
     assert f"--no-{_RESIDENCY_FLAG}" not in result.output
 
 
+def test_the_migration_drain_does_not_open_authority_without_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(payer_fact_migration_notices, "drain_migration_cleared_paths", lambda: ())
+
+    assert (
+        drain_payer_fact_migration_notices(
+            open_authority=lambda: pytest.fail("authority should stay closed when there are no migration notices"),
+        )
+        == ()
+    )
+
+
 def test_the_migration_delivers_the_residency_notice_once_for_the_invocation(tmp_path: Path) -> None:
     with bundled_indexed_authority().operation() as operation:
         create_context, decode_context = operation.profile_create_context(), operation.profile_decode_context()
@@ -154,8 +166,12 @@ def test_the_migration_delivers_the_residency_notice_once_for_the_invocation(tmp
     try:
         migrate_profile_record_on_open(session, root=tmp_path)
         with override_settings(cadrumo_output_language="en"):
-            first = drain_payer_fact_migration_notices()
-            second = drain_payer_fact_migration_notices()
+            first = drain_payer_fact_migration_notices(
+                open_authority=lambda: bundled_indexed_authority().operation(),
+            )
+            second = drain_payer_fact_migration_notices(
+                open_authority=lambda: bundled_indexed_authority().operation(),
+            )
     finally:
         session.close()
         drain_migration_cleared_paths()
@@ -209,8 +225,12 @@ def test_a_migration_delivers_its_notice_once_for_the_invocation(fact: str, flag
     try:
         migrate_profile_record_on_open(session, root=tmp_path)
         with override_settings(cadrumo_output_language="en"):
-            first = drain_payer_fact_migration_notices()
-            second = drain_payer_fact_migration_notices()
+            first = drain_payer_fact_migration_notices(
+                open_authority=lambda: bundled_indexed_authority().operation(),
+            )
+            second = drain_payer_fact_migration_notices(
+                open_authority=lambda: bundled_indexed_authority().operation(),
+            )
     finally:
         session.close()
         drain_migration_cleared_paths()

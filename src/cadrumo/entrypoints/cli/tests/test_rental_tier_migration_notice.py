@@ -50,8 +50,12 @@ def test_the_migration_delivers_the_lease_finding_once_in_the_operator_language(
     try:
         migrate_profile_record_on_open(session, root=tmp_path)
         with override_settings(cadrumo_output_language=locale):
-            first = drain_payer_fact_migration_notices()
-            second = drain_payer_fact_migration_notices()
+            first = drain_payer_fact_migration_notices(
+                open_authority=lambda: bundled_indexed_authority().operation(),
+            )
+            second = drain_payer_fact_migration_notices(
+                open_authority=lambda: bundled_indexed_authority().operation(),
+            )
             expected = tr("cli.config.profile.notices.rental_tier_cleared")
     finally:
         session.close()
