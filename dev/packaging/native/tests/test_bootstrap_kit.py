@@ -82,7 +82,7 @@ def test_public_kit_publication_repairs_private_acl_and_allows_native_standard_r
     users = win32security.CreateWellKnownSid(win32security.WinBuiltinUsersSid, None)
     administrators = win32security.CreateWellKnownSid(win32security.WinBuiltinAdministratorsSid, None)
     # The native API accepts SID_AND_ATTRIBUTES pairs; installed stubs model them nominally.
-    filtered = win32security.CreateRestrictedToken(token, 1, ((administrators, 0),), (), ((users, 0),))  # ty: ignore[invalid-argument-type]
+    filtered = win32security.CreateRestrictedToken(token, 1, ((administrators, 0),), (), ((users, 0),))
     try:
         win32security.ImpersonateLoggedOnUser(filtered)
         try:

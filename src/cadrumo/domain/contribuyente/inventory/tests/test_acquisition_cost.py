@@ -126,7 +126,7 @@ def test_omitted_inventory_rate_resolves_general_iva_on_movement_devengo() -> No
         assert (
             movement.iva_rate
             == lookup_rate(
-                require_eu_member_state("ES"),
+                require_eu_member_state("ES", authority=_authority_operation_for_test),
                 IvaRateKind("general"),
                 movement_date,
                 operation=_authority_operation_for_test,

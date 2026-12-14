@@ -756,7 +756,7 @@ def with_derived_303_compensation_available_observation(
 ) -> FiledDeclaracionObservation:
     """Add Modelo 303 carry-forward availability derived from canonical filed casillas."""
     target_id = M303_COMPENSATION_AVAILABLE_CASILLA
-    if observation.modelo != form_for_role("iva.periodic") or any(
+    if observation.modelo != form_for_role("iva.periodic", authority=operation) or any(
         casilla.casilla_id == target_id for casilla in observation.casillas
     ):
         return observation

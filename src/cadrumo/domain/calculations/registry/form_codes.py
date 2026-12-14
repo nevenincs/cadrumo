@@ -26,6 +26,8 @@ from typing import Self, override
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ....core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
 from .errors import RegistryValidationError
 from .facts.resolution import unique_mapping_tokens
@@ -80,24 +82,21 @@ def resolve_form_codes(
     fact_id: str,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> FormCodes:
-    """Resolve one form-code fact from the explicit authority or the pinned scope."""
-    if authority is None or authority is governed_facts_in_scope():
-        # Read once per edition span: validators and per-record routing ask again for every row.
-        return answer_per_edition((fact_id,), _scoped_form_codes, fact_id, effective_date=effective_date)
+    """Resolve one form-code fact from the supplied governed-fact authority."""
+    # Read once per edition span: validators and per-record routing ask again for every row.
+    return answer_per_edition(
+        (fact_id,), _scoped_form_codes, fact_id, effective_date=effective_date, authority=authority
+    )
+
+
+def _scoped_form_codes(fact_id: str, *, effective_date: date | None, authority: GovernedFactSource) -> FormCodes:
+    """Resolve one form-code fact from the supplied authority."""
     return _form_codes(fact_id, effective_date=effective_date, authority=authority)
 
 
-def _scoped_form_codes(
-    fact_id: str, *, effective_date: date | None, authority: GovernedFactSource | None = None
-) -> FormCodes:
-    """Resolve one form-code fact from the authority in scope; ``authority`` is the scope's own."""
-    del authority
-    return _form_codes(fact_id, effective_date=effective_date, authority=None)
-
-
-def _form_codes(fact_id: str, *, effective_date: date | None, authority: GovernedFactSource | None) -> FormCodes:
+def _form_codes(fact_id: str, *, effective_date: date | None, authority: GovernedFactSource) -> FormCodes:
     fact = StringMappingFact(
         fact_id=fact_id,
         date_axis=DateAxis.FILING_PERIOD,
@@ -121,7 +120,8 @@ def form_codes_in_scope(fact_id: str = _FORM_ROW_CODES_FACT) -> FormCodes | None
     Only a validator may use this reader. Code that needs the value itself resolves it
     with :func:`resolve_form_codes`, which refuses outside a scope.
     """
-    return None if governed_facts_in_scope() is None else resolve_form_codes(fact_id)
+    authority = governed_facts_in_scope()
+    return None if authority is None else resolve_form_codes(fact_id, authority=authority)
 
 
 def exceeds_form_bound(count: int, key: str) -> bool:
@@ -169,12 +169,12 @@ def form_fit_validator(key: str) -> Callable[[str], str]:
     return validate
 
 
-def form_for_role(role: str, *, authority: GovernedFactSource | None = None) -> str:
+def form_for_role(role: str, *, authority: GovernedFactSource) -> str:
     """Return the form that holds ``role``, from the registry's role routing."""
     return resolve_form_codes(_ROLE_ROUTING_FACT, authority=authority).code(role)
 
 
-def forms_for_role(role: str, *, authority: GovernedFactSource | None = None) -> frozenset[str]:
+def forms_for_role(role: str, *, authority: GovernedFactSource) -> frozenset[str]:
     """Return the forms a rule named ``role`` covers, from the registry's role routing."""
     return resolve_form_codes(_ROLE_ROUTING_FACT, authority=authority).codes(role)
 
@@ -240,7 +240,11 @@ class RegistryCodedEnum(StrEnum):
     ) -> Mapping[Self, str]:
         """Return every member's declared code."""
         fact_id, prefix = cls._form_code_source()
-        declared = resolve_form_codes(fact_id, effective_date=effective_date, authority=authority).under(prefix)
+        declared = resolve_form_codes(
+            fact_id,
+            effective_date=effective_date,
+            authority=require_governed_fact_authority(authority, subject="resolve form codes"),
+        ).under(prefix)
         members = {member.value for member in cls}
         if set(declared) != members:
             raise RegistryValidationError(

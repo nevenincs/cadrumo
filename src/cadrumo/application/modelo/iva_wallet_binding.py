@@ -246,7 +246,7 @@ def apply_iva_compensation_decision_binding(
     the calculation source mesh records the IVA-wallet provenance instead of a
     generic ``previous_filing`` source.
     """
-    if modelo != form_for_role("iva.periodic"):
+    if modelo != form_for_role("iva.periodic", authority=operation):
         return
     target = _WalletBindingTarget(
         bucket_id=bucket_id,

@@ -411,7 +411,7 @@ def test_cross_border_criteria_do_not_require_rate_tier() -> None:
             transaction_date=date(2025, 6, 15),
             issuer_residency=IvaTerritorialScope.from_registry("es_mainland"),
             customer_residency=IvaTerritorialScope.from_registry("eu_member"),
-            customer_identification_state=require_eu_member_state("DE"),
+            customer_identification_state=require_eu_member_state("DE", authority=_authority_operation_for_test),
             customer_tax_status=CustomerTaxStatus.from_registry("b2b_iva_registered"),
             kind=TransactionKind("goods"),
             direction=InvoiceKind.ISSUED,

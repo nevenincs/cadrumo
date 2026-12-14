@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Self
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
 
 if TYPE_CHECKING:
@@ -127,7 +129,7 @@ def family_for(
 
     return resolve_spending_category_catalogue(
         effective_date=effective_date,
-        authority=authority,
+        authority=require_governed_fact_authority(authority, subject="spending category catalogue"),
     ).family_for(category)
 
 
@@ -142,7 +144,7 @@ def categories_for_family(
 
     return resolve_spending_category_catalogue(
         effective_date=effective_date,
-        authority=authority,
+        authority=require_governed_fact_authority(authority, subject="spending category catalogue"),
     ).categories_for_family(family)
 
 

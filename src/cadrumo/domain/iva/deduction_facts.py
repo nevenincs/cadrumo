@@ -9,6 +9,8 @@ from typing import Final
 
 from pydantic import BaseModel, Field, field_validator
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.digest import ContentDigest
 from ...core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
@@ -57,7 +59,10 @@ class IvaDeductionClassificationProvenance(BaseModel):
         if isinstance(value, IvaDeductionEvidenceAuthority):
             return value
         try:
-            return require_iva_deduction_evidence_authority(value)
+            return require_iva_deduction_evidence_authority(
+                value,
+                authority=require_governed_fact_authority(None, subject="require iva deduction evidence authority"),
+            )
         except RegistryValidationError as exc:
             raise IvaValidationError(str(exc)) from exc
 

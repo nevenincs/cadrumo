@@ -156,7 +156,7 @@ def collect_prorrata_regularizacion_diagnostics(
         classify-to-enable prompt while any deducible input is unclassified).
         Empty when no advisory fires.
     """
-    if modelo != form_for_role("iva.periodic"):
+    if modelo != form_for_role("iva.periodic", authority=operation):
         return ()
 
     with nullcontext(operation) as authority:

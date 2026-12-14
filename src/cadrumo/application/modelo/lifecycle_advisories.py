@@ -220,7 +220,7 @@ def build_modelo_lifecycle_advisories(
     require_calculation_revision_coordinates_current(revision, operation=operation)
 
     m210_plazo = None
-    if str(work_unit.modelo) == form_for_role("irnr.income"):
+    if str(work_unit.modelo) == form_for_role("irnr.income", authority=operation):
         resolution = calculated_m210_plazo_resolution(
             work_unit=work_unit,
             revision=revision,
@@ -231,7 +231,7 @@ def build_modelo_lifecycle_advisories(
             m210_plazo = ModeloM210PlazoAdvisoryV1.from_resolution(resolution)
 
     handoffs: tuple[Modelo184SocioHandoffV1, ...] = ()
-    if str(work_unit.modelo) == form_for_role("attribution.annual_informative"):
+    if str(work_unit.modelo) == form_for_role("attribution.annual_informative", authority=operation):
         rows = tuple(row for row in revision.detail_rows if isinstance(row, Modelo184MemberRow))
         if rows:
             code = modelo_rendering_value("m184.socio_handoff.code", authority=operation)

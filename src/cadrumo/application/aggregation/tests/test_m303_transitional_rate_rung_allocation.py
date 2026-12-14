@@ -322,7 +322,10 @@ def test_the_narrowed_rate_sets_are_exhaustive_against_the_rate_table() -> None:
             for on_date in probe_dates:
                 for pct in candidates:
                     if tier in rate_kinds_for_declared_rate(
-                        require_eu_member_state("ES"), pct, on_date, operation=_authority_operation_for_test
+                        require_eu_member_state("ES", authority=_authority_operation_for_test),
+                        pct,
+                        on_date,
+                        operation=_authority_operation_for_test,
                     ):
                         assert pct in covered, (
                             f"{tier.value} admits {pct} on {on_date} but no Modelo 303 rung accepts it"

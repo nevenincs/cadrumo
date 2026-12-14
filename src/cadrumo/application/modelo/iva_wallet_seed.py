@@ -239,7 +239,7 @@ def _sealed_modelo_303_blocker_for_period(
         work_unit = work_units.work_units.get(revision.work_unit_id)
         if work_unit is None or work_unit.bucket_id != bucket_id:
             continue
-        if work_unit.modelo != form_for_role("iva.periodic"):
+        if work_unit.modelo != form_for_role("iva.periodic", authority=operation):
             continue
         consuming_key = (work_unit.period.filing_year, iva_compensation_period_sort_key(work_unit.period))
         if consuming_key < seeded_key:

@@ -155,7 +155,7 @@ def test_baseline_is_frozen_and_rejects_unknown_fields() -> None:
         baseline.baseline_id = "changed"  # type: ignore[misc]  # reason: mutating a frozen field IS the refusal under test
     with pytest.raises(ValidationError, match="Extra inputs"):
         ModeloEditBaselineV1(
-            **{**baseline.model_dump(mode="python"), "unexpected_field": "x"}  # ty: ignore[invalid-argument-type]  # reason: deliberately malformed kwargs to prove the strict extra="forbid" refusal
+            **{**baseline.model_dump(mode="python"), "unexpected_field": "x"}  # reason: deliberately malformed kwargs to prove the strict extra="forbid" refusal
         )
 
 

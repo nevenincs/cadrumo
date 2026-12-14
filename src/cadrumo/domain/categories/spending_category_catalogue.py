@@ -20,7 +20,7 @@ from ..calculations.registry.facts.string_mapping import (
 )
 from ..calculations.registry.facts.variants import FactSelector
 from ..calculations.registry.governed_fact_editions import answer_per_edition
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.schema_base import DateAxis
 from .spending_category import SpendingCategory, SpendingCategoryFamily
 
@@ -108,7 +108,7 @@ _ENTRIES_FACT = StringMappingFact(
 def resolve_spending_category_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SpendingCategoryCatalogue:
     """Resolve and validate the dated spending-category catalogue."""
     # Read once per edition span: thousands of ledger rows share a handful of editions.
@@ -117,12 +117,9 @@ def resolve_spending_category_catalogue(
     )
 
 
-def _resolved_catalogue(
-    *, effective_date: date | None, authority: GovernedFactSource | None
-) -> SpendingCategoryCatalogue:
+def _resolved_catalogue(*, effective_date: date | None, authority: GovernedFactSource) -> SpendingCategoryCatalogue:
     coordinate = effective_date or today_madrid()
-    selected = require_governed_fact_authority(authority, subject="spending category catalogue")
-    entries = _ENTRIES_FACT.resolve_entries(selected, effective_date=coordinate)
+    entries = _ENTRIES_FACT.resolve_entries(authority, effective_date=coordinate)
     categories = _spending_categories(entries)
     family_members = _spending_category_families(entries, categories)
     return SpendingCategoryCatalogue(
@@ -181,7 +178,7 @@ def require_spending_category(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> SpendingCategory:
     """Return one registry-declared spending category or refuse it."""
     return resolve_spending_category_catalogue(
@@ -193,7 +190,7 @@ def require_spending_category(
 def amortizable_spending_categories(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[SpendingCategory, ...]:
     """Return the categories whose deduction only the activity-asset register carries."""
     return resolve_spending_category_catalogue(
@@ -205,7 +202,7 @@ def amortizable_spending_categories(
 def spending_category_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[SpendingCategory, ...]:
     """Return category choices in the authority-authored order."""
     return resolve_spending_category_catalogue(

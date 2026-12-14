@@ -264,7 +264,11 @@ def _current_year_values_for_context(
     """Combine injected current-year values with the M390 stamped M303 fallback."""
     values = dict(current_year_values)
     prorrata_id = prorrata_definitive_percentage_source_casilla_id(revision.bindings)
-    if prorrata_id is not None and prorrata_id not in values and modelo == form_for_role("iva.annual_summary"):
+    if (
+        prorrata_id is not None
+        and prorrata_id not in values
+        and modelo == form_for_role("iva.annual_summary", authority=operation)
+    ):
         observed_pct = _current_year_prorrata_from_m303_observation(
             observation_repository,
             filing_year=filing_year,
@@ -603,7 +607,7 @@ class BienesInversionRegularizacionSourceResolver:
         if not declared_binding_ids:
             return CalculationSourceResolution(resolver_id=self.resolver_id, owned_sources=self.owned_sources)
 
-        if context.modelo not in forms_for_role("capital_goods_regularization.modelos"):
+        if context.modelo not in forms_for_role("capital_goods_regularization.modelos", authority=context.operation):
             return CalculationSourceResolution(
                 resolver_id=self.resolver_id,
                 owned_sources=self.owned_sources,

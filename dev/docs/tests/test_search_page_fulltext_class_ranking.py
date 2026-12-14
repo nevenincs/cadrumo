@@ -144,7 +144,7 @@ def test_fulltext_user_doc_ranks_above_dev_machinery(tmp_path: Path) -> None:
     # The anchor does not match the query, so the query still returns only the two
     # pages, whose ordering is then decided purely by the page-band class rank.
     async def inject(index: object) -> None:
-        await inject_records(index, Materialised(records=[_ANCHOR_CARD], concepts=1), {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, Materialised(records=[_ANCHOR_CARD], concepts=1), {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     build_search_index(build, inject=inject)
 

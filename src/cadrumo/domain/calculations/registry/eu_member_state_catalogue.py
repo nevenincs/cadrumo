@@ -179,7 +179,7 @@ def _validate_member_state_catalogue(
 def resolve_eu_member_state_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EuMemberStateCatalogue:
     """Resolve the complete EU member-state vocabulary through fact 0131.
 
@@ -188,8 +188,7 @@ def resolve_eu_member_state_catalogue(
     state an edition inside the supported filing years declares, and the dated
     read that decides a tax fact refuses one its date does not carry.
     """
-    selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
-    with validating_governed_facts(selected):
+    with validating_governed_facts(authority):
         return _scoped_catalogue(effective_date)
 
 
@@ -197,7 +196,7 @@ def require_eu_member_state(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EUMemberState:
     """Return one EU member-state token only when fact 0131 declares it."""
     return resolve_eu_member_state_catalogue(

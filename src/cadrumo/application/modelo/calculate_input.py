@@ -825,7 +825,7 @@ def modelo_202_modality_for_record(
     Core types:
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
-    if str(work_unit.modelo) != form_for_role("sociedades.instalment"):
+    if str(work_unit.modelo) != form_for_role("sociedades.instalment", authority=operation):
         return None
 
     from ...domain.calculations.registry.applicability_modelo202 import derive_modelo_202_modality

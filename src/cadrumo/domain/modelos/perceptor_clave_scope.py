@@ -89,7 +89,9 @@ class PerceptorClaveScope:
 
 def governs_perceptor_records(modelo: object, *, authority: GovernedFactSource | None = None) -> bool:
     """Return whether ``modelo`` is the form whose perceptor records the scope fact governs."""
-    return str(modelo) == form_for_role(_PERCEPTOR_RECORDS_ROLE, authority=authority)
+    return str(modelo) == form_for_role(
+        _PERCEPTOR_RECORDS_ROLE, authority=require_governed_fact_authority(authority, subject="form for role")
+    )
 
 
 def resolve_perceptor_clave_scope(

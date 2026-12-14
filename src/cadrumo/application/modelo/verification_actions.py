@@ -239,7 +239,7 @@ def _prepare_verification_profile(
         ),
         operation=operation,
     )
-    require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=target)
+    require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=target, operation=operation)
 
     checked_profile = require_profile_ready_for_work_unit(
         work_unit,

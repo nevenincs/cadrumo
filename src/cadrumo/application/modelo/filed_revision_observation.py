@@ -183,7 +183,9 @@ def prepare_filed_revision_observation(
     )
     key = observation_key(work_unit.modelo, work_unit.period)
     projects_iva_history = (
-        work_unit.modelo == form_for_role("iva.periodic") and taxpayer_nif is not None and bool(taxpayer_nif.strip())
+        work_unit.modelo == form_for_role("iva.periodic", authority=operation)
+        and taxpayer_nif is not None
+        and bool(taxpayer_nif.strip())
     )
     # Resolve the history repository BEFORE the carry write: both rows describe
     # the one filed period, so a mismatched pair must refuse with neither

@@ -150,7 +150,7 @@ def record_stated_prior_compensation(
 
     ``snapshot`` is the :class:`RegistrySnapshot` of the carrying period.
     """
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=operation):
         return None
     taxpayer_nif = taxpayer_nif_from_path_values(profile_values)
     if taxpayer_nif is None:
@@ -486,7 +486,7 @@ def require_persisted_iva_compensation_decision_matches_revision(
         The matching :class:`IvaCompensationReconciliationDecision` for Modelo
         303, or ``None`` for non-Modelo 303 work units.
     """
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=operation):
         return None
     with iva_wallet_door(work_unit.work_unit_id):
         return _persisted_decision_matching_revision(

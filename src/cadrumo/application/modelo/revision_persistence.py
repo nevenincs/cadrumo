@@ -84,6 +84,7 @@ def _source_provenance_trace_sha256(source_provenance: tuple[CalculationSourceRe
 
 def _validate_calculation_revision_target(
     *,
+    operation: PinnedAuthorityOperation,
     work_unit: WorkUnit,
     registry_snapshot_ref: RegistrySnapshotRef,
     row_casilla_provenance: Mapping[RowCasillaKey, DirectRowMaterializationProvenance],
@@ -94,6 +95,7 @@ def _validate_calculation_revision_target(
         work_unit=work_unit,
         evidence=filing_instance_evidence,
         operation="calculation revision creation",
+        authority=operation,
     )
     expected_snapshot_ref = RegistrySnapshotRef(
         modelo=work_unit.modelo,
@@ -500,6 +502,7 @@ def _validate_calculation_publication_scope(
     closed_record_row_sets: tuple[ClosedRecordRowSet, ...],
 ) -> None:
     _validate_calculation_revision_target(
+        operation=operation,
         work_unit=work_unit,
         registry_snapshot_ref=registry_snapshot_ref,
         row_casilla_provenance=row_casilla_provenance,

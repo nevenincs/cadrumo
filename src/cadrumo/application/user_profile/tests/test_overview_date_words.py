@@ -40,7 +40,9 @@ def _rows(language: OutputLanguage, *, alta: date | None) -> dict[str, ProfileFi
             setup_state=ProfileSetupState.INCOMPLETE,
             facts=(
                 UserProfileFact(path="identity.tax_id", value="12345678Z"),
-                UserProfileFact(path="taxpayer_type.entity_type", value=entity_type_natural_person_token().value),
+                UserProfileFact(
+                    path="taxpayer_type.entity_type", value=entity_type_natural_person_token(authority=operation).value
+                ),
                 *(() if alta is None else (UserProfileFact(path=_ALTA, value=alta),)),
             ),
         )

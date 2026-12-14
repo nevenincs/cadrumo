@@ -150,7 +150,7 @@ def test_the_shipped_mutualidad_cap_matches_the_figures_aeat_publishes(
     method). If the registry drifts from what AEAT publishes, this reds.
     """
     rule = load_category_profiles(operation=operation)[
-        require_spending_category("mutualidad_alternativa")
+        require_spending_category("mutualidad_alternativa", authority=operation)
     ].proportionality
 
     assert rule.statutory_cap_schedule, "the shipped mutualidad cap carries no schedule; it regressed to a constant"
@@ -171,7 +171,7 @@ def test_the_retired_flat_fifteen_thousand_is_not_the_figure_for_any_ejercicio(
     assert Decimal("15000") not in set(_AEAT_PUBLISHED_CUOTA_MAXIMA.values())
 
     rule = load_category_profiles(operation=operation)[
-        require_spending_category("mutualidad_alternativa")
+        require_spending_category("mutualidad_alternativa", authority=operation)
     ].proportionality
     shipped = {amount.value for amount in rule.statutory_cap_schedule}
 
@@ -184,7 +184,7 @@ def test_resolving_a_year_materialises_that_years_cap_and_drops_the_schedule(
     """Consumers read one cap and cannot reach past the resolver for another year's."""
     for year in sorted(category_profile_years(operation=operation)):
         rule = resolve_category_profiles(year, operation=operation)[
-            require_spending_category("mutualidad_alternativa")
+            require_spending_category("mutualidad_alternativa", authority=operation)
         ].proportionality
 
         assert rule.statutory_cap_schedule == ()
@@ -202,7 +202,7 @@ def test_a_year_without_a_cap_amount_is_not_reported_as_covered(
     """
     grounded = category_profile_years(operation=operation)
     rule = load_category_profiles(operation=operation)[
-        require_spending_category("mutualidad_alternativa")
+        require_spending_category("mutualidad_alternativa", authority=operation)
     ].proportionality
 
     for year in grounded:

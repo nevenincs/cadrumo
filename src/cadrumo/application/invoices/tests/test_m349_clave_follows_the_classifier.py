@@ -73,7 +73,7 @@ def test_an_acquired_service_files_under_a_different_clave_than_acquired_goods()
         assert goods.matched_rule_id == "R11_intra_community_acquisition"
         assert services.matched_rule_id == "R13_services_b2b_eu_inbound"
 
-        catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+        catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=_authority_operation_for_test)
         goods_clave = IntracomOperationType(
             catalogue.operation_type("received.intra_community_acquisition_reverse_charge"),
         )
@@ -98,7 +98,7 @@ def test_every_category_the_inbound_classifier_can_emit_for_the_eu_has_a_clave()
     the two cannot drift apart silently.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE)
+        catalogue = resolve_iva_category_catalogue(effective_date=_ON_DATE, authority=_authority_operation_for_test)
         operation_by_category = {
             IvaCategory("intra_community_acquisition_reverse_charge"): IntracomOperationType(
                 catalogue.operation_type("received.intra_community_acquisition_reverse_charge"),

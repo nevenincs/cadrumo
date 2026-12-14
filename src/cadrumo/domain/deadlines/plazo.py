@@ -131,7 +131,7 @@ def _resolve_filing_window_with_operation(
     # this modelo fixes in code.
     filing_year_close = date(filing_year, 12, 31)
     if tipo_renta_code is not None and (
-        modelo != form_for_role("irnr.income")
+        modelo != form_for_role("irnr.income", authority=operation)
         or tipo_renta_code
         not in m210_tipo_renta_code_projection(
             effective_date=filing_year_close,

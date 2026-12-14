@@ -304,7 +304,7 @@ def clave_probe_invoice(kind: InvoiceKind, category: IvaCategory) -> Invoice:
     # invoice_id is omitted deliberately: a before-validator on the model derives
     # it from the identity-bearing fields, so supplying one here would test a
     # different construction path than production uses.
-    return Invoice(  # ty: ignore[missing-argument]
+    return Invoice(
         kind=kind,
         invoice_number="CLAVE/1",
         issued_at=date(2026, 2, 1),

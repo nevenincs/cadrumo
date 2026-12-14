@@ -108,7 +108,7 @@ def require_persisted_revision_required_bindings_resolved(
             generation-pinned revision.
         profile: The checked work profile the action already loaded.
     """
-    if str(work_unit.modelo) != form_for_role("sociedades.instalment"):
+    if str(work_unit.modelo) != form_for_role("sociedades.instalment", authority=operation):
         return
     registry_revision = operation.revision_for_context(
         str(work_unit.modelo),

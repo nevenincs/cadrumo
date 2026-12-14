@@ -298,7 +298,7 @@ def normalize_m303_carry_observation_envelope(
     projection, and the normalized available/generated pair are checked before
     a later reader can treat the observation as carry evidence.
     """
-    if envelope.observation.modelo != form_for_role("iva.periodic"):
+    if envelope.observation.modelo != form_for_role("iva.periodic", authority=operation):
         return envelope
 
     registry_mapping = selected_registry_mapping(
@@ -339,7 +339,7 @@ def validate_normalized_m303_carry_observation_envelope(
     Every supported Modelo 303 writer produces this canonical shape; an
     unnormalized payload is invalid persisted state, not a compatibility form.
     """
-    if envelope.observation.modelo != form_for_role("iva.periodic"):
+    if envelope.observation.modelo != form_for_role("iva.periodic", authority=operation):
         raise M303CarryIngressError(
             translated_message=_translated_error("non_target_modelo_envelope"),
             context={"modelo": envelope.observation.modelo},

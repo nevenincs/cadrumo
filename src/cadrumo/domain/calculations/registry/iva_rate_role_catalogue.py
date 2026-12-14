@@ -141,14 +141,14 @@ def _catalogue_from_entries(entries: Mapping[str, str]) -> IvaRateRoleCatalogue:
 def resolve_iva_rate_role_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaRateRoleCatalogue:
     """Resolve the IVA rate-role vocabulary through the selected facts authority."""
     # Read once per edition span: thousands of ledger rows share a handful of editions.
     return answer_per_edition((_FACT_ID,), _resolved_catalogue, effective_date=effective_date, authority=authority)
 
 
-def _resolved_catalogue(*, effective_date: date | None, authority: GovernedFactSource | None) -> IvaRateRoleCatalogue:
+def _resolved_catalogue(*, effective_date: date | None, authority: GovernedFactSource) -> IvaRateRoleCatalogue:
     return _catalogue_from_entries(
         _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
     )

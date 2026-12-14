@@ -307,7 +307,9 @@ class RetencionesAggregationSourceResolver:
 
     def _m115_attested(self, context: CalculationSourceContext) -> bool:
         """Report whether ``context`` is a Modelo 115 period attested to have no relevant payment."""
-        return context.modelo == form_for_role("withholding.lease_periodic") and is_m115_no_relevant_payment_period(
+        return context.modelo == form_for_role(
+            "withholding.lease_periodic", authority=context.operation
+        ) and is_m115_no_relevant_payment_period(
             filing_year=context.filing_year,
             period_token=context.period.registry_token,
             attested_periods=self._m115_no_relevant_payment_periods,
@@ -432,14 +434,14 @@ def _empty_window_refusal(context: CalculationSourceContext) -> RetencionesWindo
 
     modelo = str(context.modelo)
     period = period_words(context.period, served_words_language())
-    if context.modelo == form_for_role("withholding.work_periodic"):
+    if context.modelo == form_for_role("withholding.work_periodic", authority=context.operation):
         return _refusal_with_words(
             tr("application.aggregation.retenciones.window_empty_work"),
             source=context,
             context={"modelo": modelo, "period": period},
             profile_path=M111_NO_RETENCIONES_PROFILE_PATH,
         )
-    if context.modelo == form_for_role("withholding.lease_periodic"):
+    if context.modelo == form_for_role("withholding.lease_periodic", authority=context.operation):
         return _refusal_with_words(
             tr("application.aggregation.retenciones.window_empty_lease"),
             source=context,

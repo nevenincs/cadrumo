@@ -613,7 +613,7 @@ def _guarderia_descendants(
     Assembled once so the two cannot drift into disagreeing about when they
     apply.
     """
-    if modelo != form_for_role("renta.annual"):
+    if modelo != form_for_role("renta.annual", authority=operation):
         return None
     casilla_id = casilla_id_for_unambiguous_revision_semantic_role(
         revision,

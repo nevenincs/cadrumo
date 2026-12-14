@@ -149,7 +149,7 @@ class TestARegistrationAloneSettlesNoTerritory:
         """
         resolved = _resolve(repository, tax_identifier=_GERMAN_IVA, operation=operation)
 
-        assert resolved.identification_state == require_eu_member_state("DE")
+        assert resolved.identification_state == require_eu_member_state("DE", authority=operation)
         assert resolved.scope is None
 
 
@@ -182,7 +182,7 @@ class TestConcordantPapersResolveSilently:
 
         assert resolved.scope == IvaTerritorialScope.from_registry("eu_member")
         assert resolved.rung is EstablishmentRung.CONCORDANT_REGISTRATION
-        assert resolved.identification_state == require_eu_member_state("DE")
+        assert resolved.identification_state == require_eu_member_state("DE", authority=operation)
         assert resolved.registration_conflict is None
 
     def test_the_mention_corroborates_nothing_without_a_registration(
@@ -233,7 +233,7 @@ class TestConflictedPapersSurface:
         assert resolved.registration_conflict is not None
         assert resolved.scope is None
         assert resolved.registration_conflict is not None
-        assert resolved.registration_conflict.identification_state == require_eu_member_state("DE")
+        assert resolved.registration_conflict.identification_state == require_eu_member_state("DE", authority=operation)
         assert resolved.registration_conflict.spain_indicating
 
     def test_a_spanish_address_beside_a_foreign_registration_conflicts(

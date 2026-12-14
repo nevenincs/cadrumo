@@ -122,7 +122,7 @@ def _palette_site(out: Path, *, with_index: bool) -> Path:
         materialised = approved_concept_records()
 
         async def inject(index: object) -> None:
-            await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+            await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
         build_search_index(build, inject=inject)
     return build

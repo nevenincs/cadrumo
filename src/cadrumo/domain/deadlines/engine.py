@@ -238,6 +238,7 @@ def public_window_deadline(
             ),
             legal_entity_token=entity_type_legal_entity_token(
                 effective_date=window.period.end_date if window.period.has_date_span() else window.closes_on,
+                authority=operation,
             ),
         )
     with _PUBLIC_WINDOW_DEADLINES_LOCK:

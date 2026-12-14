@@ -260,7 +260,7 @@ def invoice_observation(
         # simplificada legitimately carries none (RD 1619/2012 art. 6.1.d), so
         # it has nothing these informativas can declare rather than a defect.
         return None
-    if context.modelo == form_for_role("third_party.annual_operations"):
+    if context.modelo == form_for_role("third_party.annual_operations", authority=context.operation):
         return _m347_invoice_observation(
             invoice,
             m347_filer=m347_filer,
@@ -269,7 +269,9 @@ def invoice_observation(
     clave = intracommunity_clave(invoice)
     if clave is None:
         return None
-    if context.modelo == form_for_role("iva.intracommunity_summary") and not is_rectificativa(invoice):
+    if context.modelo == form_for_role(
+        "iva.intracommunity_summary", authority=context.operation
+    ) and not is_rectificativa(invoice):
         validate_m349_country_prefix_context(
             country_code=invoice.counterparty_country,
             clave_operacion=clave,
@@ -330,7 +332,7 @@ def resolve_m347_filer(context: CalculationSourceContext) -> M347Filer:
     operation: claves C, D and E simply do not classify, and nothing is left
     out that art. 32.b has not been shown to exclude.
     """
-    if context.modelo != form_for_role("third_party.annual_operations"):
+    if context.modelo != form_for_role("third_party.annual_operations", authority=context.operation):
         return _UNSCOPED_M347_FILER
     from ..user_profile.projections import projection_for_taxpayer
 

@@ -89,7 +89,9 @@ def test_home_office_suministros_deduct_iva_at_the_degree_of_use(
     year: int,
 ) -> None:
     """DISCRIMINATING. Every supported year, 2022 included, declares the use-proportional share."""
-    rule = resolve_category_profile(require_spending_category(category_id), year, operation=operation).proportionality
+    rule = resolve_category_profile(
+        require_spending_category(category_id, authority=operation), year, operation=operation
+    ).proportionality
 
     assert rule.iva_mixed_use is not None
     assert rule.iva_mixed_use.share is IvaMixedUseShare.DEGREE_OF_USE
@@ -101,7 +103,9 @@ def test_home_office_suministros_deduct_iva_at_the_degree_of_use(
 
 @pytest.mark.parametrize("year", _SUPPORTED_YEARS)
 def test_a_mixed_use_mobile_phone_deducts_no_iva(operation: PinnedAuthorityOperation, year: int) -> None:
-    rule = resolve_category_profile(require_spending_category("telefonia_movil"), year, operation=operation)
+    rule = resolve_category_profile(
+        require_spending_category("telefonia_movil", authority=operation), year, operation=operation
+    )
 
     assert rule.proportionality.iva_mixed_use is not None
     assert rule.proportionality.iva_mixed_use.share is IvaMixedUseShare.NOT_DEDUCTIBLE
@@ -111,7 +115,7 @@ def test_a_mixed_use_mobile_phone_deducts_no_iva(operation: PinnedAuthorityOpera
 def test_suministros_cite_the_manual_edition_of_their_own_year(operation: PinnedAuthorityOperation, year: int) -> None:
     """The bundled Manual práctico IVA editions that print the rule are each cited by their own year."""
     rule = resolve_category_profile(
-        require_spending_category("suministros_home_office_luz"), year, operation=operation
+        require_spending_category("suministros_home_office_luz", authority=operation), year, operation=operation
     ).proportionality
     assert rule.iva_mixed_use is not None
     manuals = [c for c in rule.iva_mixed_use.citations if c.source is CategoryCitationSource.MANUAL_IVA]
@@ -124,7 +128,9 @@ def test_suministros_cite_the_manual_edition_of_their_own_year(operation: Pinned
 def test_the_bundled_renta_manual_is_cited_as_verified_not_unbundled(operation: PinnedAuthorityOperation) -> None:
     """DISCRIMINATING. The newest bundled Manual de Renta is bundled, so its citation is read, not excused."""
     rule = resolve_category_profile(
-        require_spending_category("suministros_home_office_luz"), _RENTA_MANUAL, operation=operation
+        require_spending_category("suministros_home_office_luz", authority=operation),
+        _RENTA_MANUAL,
+        operation=operation,
     ).proportionality
     manual = [c for c in rule.citations if c.source is CategoryCitationSource.MANUAL_RENTA]
 
@@ -156,7 +162,9 @@ def test_vehicle_running_costs_carry_the_fifty_per_cent_presumption(
     year: int,
 ) -> None:
     """LIVA art. 95.Tres.2.ª presumes a turismo 50 per cent affected; 95.Cuatro extends it to its running costs."""
-    rule = resolve_category_profile(require_spending_category(category_id), year, operation=operation).proportionality
+    rule = resolve_category_profile(
+        require_spending_category(category_id, authority=operation), year, operation=operation
+    ).proportionality
 
     assert rule.iva_mixed_use is not None
     assert rule.iva_mixed_use.share is IvaMixedUseShare.VEHICLE_PRESUMPTION
@@ -169,7 +177,7 @@ def test_equipment_deducts_iva_by_use_only_as_a_bien_de_inversion(
     operation: PinnedAuthorityOperation, category_id: str
 ) -> None:
     rule = resolve_category_profile(
-        require_spending_category(category_id), _ENVELOPE.horizon, operation=operation
+        require_spending_category(category_id, authority=operation), _ENVELOPE.horizon, operation=operation
     ).proportionality
 
     assert rule.iva_mixed_use is not None
@@ -248,7 +256,7 @@ def test_a_statutory_citation_may_not_name_an_edition() -> None:
 
 def test_the_loader_refuses_a_manual_quotation_the_build_did_not_check(operation: PinnedAuthorityOperation) -> None:
     """DISCRIMINATING. Dropping the variant's source citation leaves the quotation unread."""
-    category = require_spending_category("suministros_home_office_luz")
+    category = require_spending_category("suministros_home_office_luz", authority=operation)
     fact = operation.resolve_governed_fact(
         MappingFactQuery(
             fact_id=CATEGORY_PROFILE_FACT_ID,

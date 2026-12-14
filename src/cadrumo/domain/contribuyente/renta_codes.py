@@ -18,6 +18,8 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final, override
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.registry_token import StrictRegistryToken
 from ..calculations.registry.form_codes import RegistryCodedEnum, resolve_form_codes
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
@@ -110,7 +112,9 @@ def renta_modelo100_ccaa_codigos(*, authority: GovernedFactSource | None = None)
     from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
 
     catalogue = resolve_ccaa_catalogue(authority=authority)
-    declared = resolve_form_codes(_PROFILE_FORM_CODES_FACT, authority=authority).under("ccaa")
+    declared = resolve_form_codes(
+        _PROFILE_FORM_CODES_FACT, authority=require_governed_fact_authority(authority, subject="resolve form codes")
+    ).under("ccaa")
     return MappingProxyType({catalogue.require(token): codigo for token, codigo in declared.items()})
 
 

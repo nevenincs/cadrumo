@@ -172,7 +172,7 @@ def derive_art109_activity_income_coverage_for_work_unit(
     movements fail closed because they cannot prove whether the receipt was
     subject to withholding.
     """
-    if str(work_unit.modelo) != form_for_role("renta.direct_instalment"):
+    if str(work_unit.modelo) != form_for_role("renta.direct_instalment", authority=operation):
         return _insufficient("not_modelo_130")
     period = work_unit.period
     if not period.has_date_span():

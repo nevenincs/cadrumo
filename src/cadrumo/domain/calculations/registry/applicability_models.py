@@ -475,7 +475,7 @@ class ModeloApplicabilityRule(BaseModel):
     ) -> ModeloApplicability | None:
         if profile.entity_type in self.applicable_entity_types:
             return None
-        if self.cuota_bearing and profile.entity_type == entity_type_attribution_entity_token():
+        if self.cuota_bearing and profile.entity_type == entity_type_attribution_entity_token(authority=operation):
             return ModeloApplicability(
                 modelo=self.modelo,
                 verdict=ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH,

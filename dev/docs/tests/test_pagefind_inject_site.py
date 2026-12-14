@@ -80,7 +80,7 @@ def test_injection_lands_one_record_per_concept_reachable_from_every_language(
     captured: list[InjectionStats] = []
 
     async def inject(index: object) -> None:
-        stats = await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        stats = await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
         captured.append(stats)
 
     result = build_search_index(site, inject=inject)
@@ -115,7 +115,7 @@ def test_sorted_by_weight_returns_only_injected_cards(tmp_path: Path) -> None:
     materialised = concept_records()
 
     async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     build_search_index(site, inject=inject)
 
@@ -196,7 +196,7 @@ def test_compile_search_index_wires_the_real_injector_over_built_html(
     materialised = concept_records()
 
     async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     compile_search_index(site, _REPO_ROOT, injector=inject)
 

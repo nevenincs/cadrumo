@@ -9,6 +9,8 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import NoReturn
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.money.rounding import round_to_cents
 from ..calculations.registry.form_codes import form_for_role
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
@@ -203,10 +205,12 @@ def withholding_route_context(*, authority: GovernedFactSource | None = None) ->
         {
             **_WITHHOLDING_ROUTE_TOKENS,
             "issued_invoice_modelos": ", ".join(
-                form_for_role(role, authority=authority) for role in _ISSUED_INVOICE_RETENTION_ROLES
+                form_for_role(role, authority=require_governed_fact_authority(authority, subject="form for role"))
+                for role in _ISSUED_INVOICE_RETENTION_ROLES
             ),
             "received_invoice_modelos": ", ".join(
-                form_for_role(role, authority=authority) for role in _RECEIVED_INVOICE_RETENTION_ROLES
+                form_for_role(role, authority=require_governed_fact_authority(authority, subject="form for role"))
+                for role in _RECEIVED_INVOICE_RETENTION_ROLES
             ),
         }
     )
@@ -383,7 +387,9 @@ def gross_reconstitution_finding(
         return GrossReconstitutionFinding.RECONSTITUTES
     expected = round_to_cents(abs(raw_amount))
     if iva_category is not None and iva_category in registry_category_projection(
-        "self_assessed", effective_date=effective_date, authority=authority
+        "self_assessed",
+        effective_date=effective_date,
+        authority=require_governed_fact_authority(authority, subject="IVA category projection"),
     ):
         if round_to_cents(taxable_base) != expected:
             return GrossReconstitutionFinding.SELF_ASSESSED_BASE_MISMATCH

@@ -22,14 +22,14 @@ _CATALOGUE_FACT: Final = "cnae-classification-catalogue"
 _BY_EJERCICIO_FACT: Final = "cnae-classification-by-ejercicio"
 
 
-def cnae_classification_names(*, authority: GovernedFactSource | None = None) -> Mapping[str, str]:
+def cnae_classification_names(*, authority: GovernedFactSource) -> Mapping[str, str]:
     """Return each classification identifier with the name the design prints for it, in authored order."""
     codes = resolve_form_codes(_CATALOGUE_FACT, authority=authority)
     names = codes.under("name")
     return {code: names[code] for code in codes.ordered_codes("codes")}
 
 
-def required_cnae_classification(*, effective_date: date, authority: GovernedFactSource | None = None) -> str:
+def required_cnae_classification(*, effective_date: date, authority: GovernedFactSource) -> str:
     """Return the classification identifier the ejercicio containing ``effective_date`` consigns its C.N.A.E. in.
 
     Raises:

@@ -593,7 +593,7 @@ def build_export_producer_snapshot(
                 period=work_unit.period,
                 operation=operation,
             )
-            if cites_period_start or modelo == form_for_role("sociedades.instalment")
+            if cites_period_start or modelo == form_for_role("sociedades.instalment", authority=operation)
             else None
         )
         model_profile, m303_filing_facts = resolve_export_model_profile(
@@ -868,7 +868,7 @@ def resolve_export_model_profile(
     """
     if m360_solicitud is not None:
         return m360_solicitud.facts, None
-    if modelo == form_for_role("iva.periodic"):
+    if modelo == form_for_role("iva.periodic", authority=operation):
         if iva_profile is None:
             raise ModeloProfileReadinessError(
                 precondition_failure=m303_profile_readiness_failure(
@@ -882,7 +882,7 @@ def resolve_export_model_profile(
             export_ports=export_ports,
             operation=operation,
         )
-    if modelo == form_for_role("sociedades.annual"):
+    if modelo == form_for_role("sociedades.annual", authority=operation):
         if export_layout is None:
             raise export_design_fault_refusal(
                 cause="m200_export_layout_absent",
@@ -895,7 +895,7 @@ def resolve_export_model_profile(
             export_layout=export_layout,
             profile_record=record if isinstance(record, UserProfileRecord) else None,
         ), None
-    if modelo == form_for_role("sociedades.instalment"):
+    if modelo == form_for_role("sociedades.instalment", authority=operation):
         if periodo is None:
             # Every pago fraccionado period lacks a calendar span, so the caller resolves its período.
             raise ValueError("a Modelo 202 export reached its producer view without its período impositivo")
@@ -944,9 +944,9 @@ def _remaining_model_profile(
     operation: PinnedAuthorityOperation,
 ) -> FilingModelProfileFacts:
     """Return the profile facts of a modelo whose export reads no Modelo 303 filing facts."""
-    if modelo == form_for_role("withholding.work_periodic"):
+    if modelo == form_for_role("withholding.work_periodic", authority=operation):
         return _modelo_111_profile_facts(workflow_profile=workflow_profile, work_unit=work_unit, operation=operation)
-    if modelo == form_for_role("iae.census_declaration"):
+    if modelo == form_for_role("iae.census_declaration", authority=operation):
         record = load_export_profile_record(bucket_id=work_unit.bucket_id, operation=operation, profile_record=None)
         return modelo_840_profile_facts(
             work_unit=work_unit,
@@ -1003,6 +1003,7 @@ def _resolve_m303_filing_facts_for_export(
     filing_instance_evidence = require_filing_instance_evidence_for_work_unit(
         work_unit=work_unit,
         revision=revision,
+        operation=operation,
     )
     if filing_instance_evidence is None:
         raise ModeloExportEvidenceMissingError(

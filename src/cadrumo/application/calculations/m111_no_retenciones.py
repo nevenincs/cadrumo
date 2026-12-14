@@ -66,7 +66,7 @@ def is_m111_no_retenciones_period(
 ) -> bool:
     """Return whether a source requirement is an attested no-obligation Modelo 111 period."""
     if (
-        source_modelo != form_for_role("withholding.work_periodic")
+        source_modelo != form_for_role("withholding.work_periodic", authority=operation)
         or (filing_year, period_token) not in attested_periods
     ):
         return False

@@ -109,7 +109,7 @@ def test_liva_art_90_corpus_excerpt_quotes_21_per_cent_general_rate() -> None:
 def test_liva_art_90_substrate_general_rate_resolves_to_21_per_cent_for_es() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         rate = lookup_rate(
-            require_eu_member_state("ES"),
+            require_eu_member_state("ES", authority=_authority_operation_for_test),
             IvaRateKind("general"),
             _BINDING_DATE,
             operation=_authority_operation_for_test,
@@ -122,7 +122,7 @@ def test_iva_rate_21_helper_resolves_to_substrate_general_rate() -> None:
     rate divided by 100, anchored to LIVA art 90."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         expected = lookup_rate(
-            require_eu_member_state("ES"),
+            require_eu_member_state("ES", authority=_authority_operation_for_test),
             IvaRateKind("general"),
             _BINDING_DATE,
             operation=_authority_operation_for_test,
@@ -152,7 +152,7 @@ def test_liva_art_91_corpus_excerpt_quotes_10_and_4_per_cent_reduced_rates() -> 
 def test_liva_art_91_substrate_reduced_rate_resolves_to_10_per_cent_for_es() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         rate = lookup_rate(
-            require_eu_member_state("ES"),
+            require_eu_member_state("ES", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             _BINDING_DATE,
             operation=_authority_operation_for_test,
@@ -163,7 +163,7 @@ def test_liva_art_91_substrate_reduced_rate_resolves_to_10_per_cent_for_es() -> 
 def test_iva_rate_10_helper_resolves_to_substrate_reduced_rate() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         expected = lookup_rate(
-            require_eu_member_state("ES"),
+            require_eu_member_state("ES", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             _BINDING_DATE,
             operation=_authority_operation_for_test,
@@ -179,7 +179,7 @@ def test_iva_rate_10_helper_resolves_to_substrate_reduced_rate() -> None:
 def test_liva_art_91_substrate_super_reduced_rate_resolves_to_4_per_cent_for_es() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         rate = lookup_rate(
-            require_eu_member_state("ES"),
+            require_eu_member_state("ES", authority=_authority_operation_for_test),
             IvaRateKind("super_reduced"),
             _BINDING_DATE,
             operation=_authority_operation_for_test,
@@ -190,7 +190,7 @@ def test_liva_art_91_substrate_super_reduced_rate_resolves_to_4_per_cent_for_es(
 def test_iva_rate_4_helper_resolves_to_substrate_super_reduced_rate() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         expected = lookup_rate(
-            require_eu_member_state("ES"),
+            require_eu_member_state("ES", authority=_authority_operation_for_test),
             IvaRateKind("super_reduced"),
             _BINDING_DATE,
             operation=_authority_operation_for_test,
@@ -357,7 +357,12 @@ def test_iva_rate_slot_to_iva_rate_kind_mapping_is_total_and_consistent() -> Non
             (resolve_iva_rate_token("RATE_21", date.today()), IvaRateKind("general")),
         ):
             assert (
-                lookup_rate(require_eu_member_state("ES"), kind, _BINDING_DATE, operation=_authority_operation_for_test)
+                lookup_rate(
+                    require_eu_member_state("ES", authority=_authority_operation_for_test),
+                    kind,
+                    _BINDING_DATE,
+                    operation=_authority_operation_for_test,
+                )
                 is not None
             )
             assert iva_rate_percentage(rate, on_date=_BINDING_DATE) is not None

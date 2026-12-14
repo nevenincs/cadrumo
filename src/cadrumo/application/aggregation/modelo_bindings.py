@@ -326,7 +326,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             activity_category_matcher = modelo_bindings_activity_category_matcher(operation)
             employment_category_matcher = modelo_bindings_employment_category_matcher(operation)
             try:
-                if context.modelo == form_for_role("renta.annual"):
+                if context.modelo == form_for_role("renta.annual", authority=context.operation):
                     rental = _rental_activity_screen(context, aggregation_period, operation)
                     aggregation = self._aggregate_annual(
                         context,
@@ -355,7 +355,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                         authority=operation,
                         resolver_id=self.resolver_id,
                     )
-                elif context.modelo == form_for_role("renta.objective_instalment"):
+                elif context.modelo == form_for_role("renta.objective_instalment", authority=context.operation):
                     aggregation = self._aggregate_objective_instalment(
                         context,
                         aggregation_period,
@@ -376,7 +376,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
                     )
                 disposal_excess = (
                     ()
-                    if context.modelo == form_for_role("renta.annual")
+                    if context.modelo == form_for_role("renta.annual", authority=context.operation)
                     else activity_asset_disposal_excess(
                         self._activity_asset_history_repository.load(),
                         context=context,
@@ -703,7 +703,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
         cumulative box never does, so each is asked about its own rows: a filer with no
         agrarian row has nothing to place there, whatever the criterion.
         """
-        if context.modelo == form_for_role("renta.objective_instalment"):
+        if context.modelo == form_for_role("renta.objective_instalment", authority=context.operation):
             return ()
         agrarian_target = _agrarian_quarter_target_casilla(context)
         agrarian_bindings = frozenset(
@@ -839,7 +839,7 @@ class LedgerRentaIncomeAggregationSourceResolver:
             )
             + (
                 activity_asset_disposal_excess_m131_findings(disposal_excess, resolver_id=self.resolver_id)
-                if context.modelo == form_for_role("renta.objective_instalment")
+                if context.modelo == form_for_role("renta.objective_instalment", authority=context.operation)
                 else ()
             )
         )
@@ -909,7 +909,7 @@ def _declared_disposal_excess(
     disposal_excess: tuple[ActivityAssetDisposalExcess, ...],
 ) -> tuple[ActivityAssetDisposalExcess, ...]:
     """Keep the disposal excess a direct-estimation calculation declares as income."""
-    if context.modelo != form_for_role("renta.direct_instalment"):
+    if context.modelo != form_for_role("renta.direct_instalment", authority=context.operation):
         return ()
     return tuple(row for row in disposal_excess if not row.agrarian and row.error is None)
 

@@ -63,7 +63,7 @@ def next_iva_wallet_target(
     Raises:
         DeadlineError: When the deadline engine cannot compute the profile's schedule.
     """
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=operation)
     engine = DeadlineEngine(authority=operation)
     years = sorted(year for year in operation.supported_filing_years().years if today.year - 1 <= year <= today.year)
     found: list[ModeloDeadline] = []

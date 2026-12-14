@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from .errors import RegistryValidationError
 from .facts.resolution import required_mapping_entry
@@ -116,14 +118,14 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_iva_deduction_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaDeductionCatalogue:
     """Resolve all fifteen IVA-deduction axis tokens from fact 0085."""
     # Read once per edition span: thousands of ledger rows share a handful of editions.
     return answer_per_edition((_FACT_ID,), _resolved_catalogue, effective_date=effective_date, authority=authority)
 
 
-def _resolved_catalogue(*, effective_date: date | None, authority: GovernedFactSource | None) -> IvaDeductionCatalogue:
+def _resolved_catalogue(*, effective_date: date | None, authority: GovernedFactSource) -> IvaDeductionCatalogue:
     declarations = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
     kinds = tuple(
         IvaDeductionFactKind(value, _registry_validated=True)
@@ -154,7 +156,7 @@ def require_iva_deduction_fact_kind(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaDeductionFactKind:
     """Project one IVA deduction kind through fact 0085."""
     return resolve_iva_deduction_catalogue(
@@ -167,7 +169,7 @@ def require_iva_deduction_evidence_authority(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaDeductionEvidenceAuthority:
     """Project one evidence authority through fact 0085."""
     return resolve_iva_deduction_catalogue(
@@ -179,7 +181,7 @@ def require_iva_deduction_evidence_authority(
 def iva_deduction_fact_kinds(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[IvaDeductionFactKind, ...]:
     """Return all non-owner-only deduction kinds in registry order."""
     return resolve_iva_deduction_catalogue(
@@ -196,7 +198,10 @@ def is_iva_deduction_kind(
     authority: GovernedFactSource | None = None,
 ) -> bool:
     """Test membership in one fact-0085 projection without local values."""
-    catalogue = resolve_iva_deduction_catalogue(effective_date=effective_date, authority=authority)
+    catalogue = resolve_iva_deduction_catalogue(
+        effective_date=effective_date,
+        authority=require_governed_fact_authority(authority, subject="resolve iva deduction catalogue"),
+    )
     token = catalogue.require_kind(value)
     return token in catalogue.projection(projection_key)
 

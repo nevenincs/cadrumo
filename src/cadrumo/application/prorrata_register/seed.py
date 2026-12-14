@@ -381,7 +381,7 @@ def _prior_annual_summary_definitiva(
     operation: PinnedAuthorityOperation,
 ) -> _OfficialPriorDefinitiva:
     """Read box [118] of the prior whole-entity Modelo 390, refusing a several-activity summary."""
-    annual_modelo = form_for_role("iva.annual_summary")
+    annual_modelo = form_for_role("iva.annual_summary", authority=operation)
     annual_period = StandardPeriodCode.ANNUAL.value
     payload = _latest_whole_entity_annual_summary(
         observations, annual_modelo=annual_modelo, annual_period=annual_period, prior_year=prior_year
@@ -466,7 +466,7 @@ def _operator_stated_seed(
     operation: PinnedAuthorityOperation,
 ) -> ProrrataPriorDefinitivaSeed | None:
     """Carry the taxpayer's statement, naming the annual summary box it stands in for."""
-    annual_modelo = form_for_role("iva.annual_summary")
+    annual_modelo = form_for_role("iva.annual_summary", authority=operation)
     prior_year = ejercicio - 1
     try:
         revision = operation.snapshot(
@@ -695,7 +695,7 @@ def _prior_settlement_observations(
     prior_year: int,
     operation: PinnedAuthorityOperation,
 ) -> tuple[_PriorSettlementObservation, ...]:
-    periodic_modelo = form_for_role("iva.periodic")
+    periodic_modelo = form_for_role("iva.periodic", authority=operation)
     observations: list[_PriorSettlementObservation] = []
     for payload in source_observations:
         observation = payload.observation

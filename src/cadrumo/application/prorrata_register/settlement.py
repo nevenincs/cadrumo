@@ -83,7 +83,7 @@ def prorrata_settlement_values(
 
     Parameter types: ``revision`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
-    if str(work_unit.modelo) != form_for_role("iva.periodic"):
+    if str(work_unit.modelo) != form_for_role("iva.periodic", authority=operation):
         return None
     if not is_m303_annual_settlement_period(work_unit.period, authority=operation):
         return None

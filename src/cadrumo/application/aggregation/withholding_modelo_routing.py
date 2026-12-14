@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.casilla_id import CasillaId, validated_casilla_id
 from ...core.modelo import Modelo
 from ...domain.calculations.registry.form_codes import FormCodes, form_codes_in_scope, resolve_form_codes
@@ -51,7 +53,9 @@ class AnnualWithholdingComposition:
 
 
 def _routing(authority: GovernedFactSource | None = None) -> FormCodes:
-    return resolve_form_codes(_ROUTING_FACT, authority=authority)
+    return resolve_form_codes(
+        _ROUTING_FACT, authority=require_governed_fact_authority(authority, subject="resolve form codes")
+    )
 
 
 def periodic_withholding_modelos(*, authority: GovernedFactSource | None = None) -> tuple[str, ...]:

@@ -256,7 +256,7 @@ def test_record_without_in_store_attachment_is_unconstructable() -> None:
     carries no byte-custody guard, because it cannot be reached.
     """
     with pytest.raises(ValidationError) as excinfo:
-        PurchaseInvoiceEvidence(  # type: ignore[call-arg]  # ty: ignore[missing-argument]  # reason: omitting attachment_id is the refusal under test
+        PurchaseInvoiceEvidence(  # type: ignore[call-arg]  # reason: omitting attachment_id is the refusal under test
             evidence_id="ev-orphan",
             bucket_id=BUCKET_ID,
             source_path="/some/cleartext/path.pdf",

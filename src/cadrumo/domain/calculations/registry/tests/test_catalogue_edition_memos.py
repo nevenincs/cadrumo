@@ -23,7 +23,10 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
 from cadrumo.domain.calculations.registry.governed_fact_editions import governed_fact_edition_span
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from cadrumo.domain.calculations.registry.governed_fact_scope import (
+    require_governed_fact_authority,
+    validating_governed_facts,
+)
 from cadrumo.domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from cadrumo.domain.calculations.registry.third_party_declaration_roles import (
     resolve_third_party_declaration_role_catalogue,
@@ -38,19 +41,33 @@ type _Resolve = Callable[[date | None, PinnedAuthorityOperation | None], object]
 
 def _iva_categories(on: date | None, authority: PinnedAuthorityOperation | None) -> object:
     assert on is not None
-    return resolve_iva_category_catalogue(effective_date=on, authority=authority)
+    return resolve_iva_category_catalogue(
+        effective_date=on,
+        authority=require_governed_fact_authority(authority, subject="resolve iva category catalogue"),
+    )
 
 
 def _declaration_roles(on: date | None, authority: PinnedAuthorityOperation | None) -> object:
-    return resolve_third_party_declaration_role_catalogue(effective_date=on, authority=authority)
+    return resolve_third_party_declaration_role_catalogue(
+        effective_date=on,
+        authority=require_governed_fact_authority(authority, subject="resolve third party declaration role catalogue"),
+    )
 
 
 def _role_routing(on: date | None, authority: PinnedAuthorityOperation | None) -> object:
-    return resolve_form_codes("modelo-role-routing", effective_date=on, authority=authority)
+    return resolve_form_codes(
+        "modelo-role-routing",
+        effective_date=on,
+        authority=require_governed_fact_authority(authority, subject="resolve form codes"),
+    )
 
 
 def _row_codes(on: date | None, authority: PinnedAuthorityOperation | None) -> object:
-    return resolve_form_codes("form-row-codes", effective_date=on, authority=authority)
+    return resolve_form_codes(
+        "form-row-codes",
+        effective_date=on,
+        authority=require_governed_fact_authority(authority, subject="resolve form codes"),
+    )
 
 
 _CASES: tuple[tuple[str, str, _Resolve, bool], ...] = (

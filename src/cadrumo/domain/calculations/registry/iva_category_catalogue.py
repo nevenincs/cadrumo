@@ -23,8 +23,6 @@ from .governed_fact_editions import answer_per_edition
 from .governed_fact_scope import (
     GovernedFactSource,
     cache_governed_projection,
-    governed_facts_in_scope,
-    require_governed_fact_authority,
 )
 from .schema_base import DateAxis
 
@@ -339,31 +337,27 @@ def _scoped_catalogue(effective_date: date) -> IvaCategoryCatalogue:
     return _catalogue_from_entries(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None))
 
 
-def _edition_catalogue(*, effective_date: date, authority: GovernedFactSource | None = None) -> IvaCategoryCatalogue:
-    """Project the catalogue in scope on one day of an edition span; ``authority`` is the scope's own."""
-    del authority
-    return _scoped_catalogue(effective_date)
+def _edition_catalogue(*, effective_date: date, authority: GovernedFactSource) -> IvaCategoryCatalogue:
+    """Project the catalogue from the supplied authority on one day of an edition span."""
+    entries = _ENTRIES_FACT.resolve_entries(authority, effective_date=effective_date)
+    return _catalogue_from_entries(entries)
 
 
 def resolve_iva_category_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCategoryCatalogue:
     """Resolve the complete IVA category vocabulary through fact 0084."""
-    coordinate = effective_date
-    selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
-    if selected is governed_facts_in_scope():
-        # Read once per edition span: every invoice asks on its own devengo date.
-        return answer_per_edition((_FACT_ID,), _edition_catalogue, effective_date=coordinate)
-    return _catalogue_from_entries(_ENTRIES_FACT.resolve_entries(selected, effective_date=coordinate))
+    # Read once per edition span: every invoice asks on its own devengo date.
+    return answer_per_edition((_FACT_ID,), _edition_catalogue, effective_date=effective_date, authority=authority)
 
 
 def require_iva_category(
     value: object,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCategory:
     """Return one registry-declared IVA category or refuse it."""
     return resolve_iva_category_catalogue(
@@ -376,7 +370,7 @@ def registry_category_projection(
     name: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> frozenset[IvaCategory]:
     """Return one explicit category projection from fact 0084."""
     return resolve_iva_category_catalogue(

@@ -18,7 +18,7 @@ from .facts.string_mapping import (
     StringMappingPolicy,
 )
 from .governed_fact_editions import answer_per_edition
-from .governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from .governed_fact_scope import GovernedFactSource
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "third-party declaration role catalogue"
@@ -150,28 +150,25 @@ def _catalogue_selections(
 def resolve_third_party_declaration_role_catalogue(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ThirdPartyDeclarationRoleCatalogue:
     """Resolve the dated third-party declaration-role vocabulary."""
-    if authority is None or authority is governed_facts_in_scope():
-        # Read once per edition span: every Modelo 347 invoice asks again.
-        return answer_per_edition((_FACT_ID,), _scoped_catalogue, effective_date=effective_date)
-    return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
+    # Read once per edition span: every Modelo 347 invoice asks again.
+    return answer_per_edition((_FACT_ID,), _scoped_catalogue, effective_date=effective_date, authority=authority)
 
 
 def _scoped_catalogue(
-    *, effective_date: date | None, authority: GovernedFactSource | None = None
+    *, effective_date: date | None, authority: GovernedFactSource
 ) -> ThirdPartyDeclarationRoleCatalogue:
-    """Resolve the catalogue from the authority in scope; ``authority`` is the scope's own."""
-    del authority
-    return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None))
+    """Resolve the catalogue from the supplied authority."""
+    return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
 
 
 def require_third_party_declaration_role(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ThirdPartyDeclarationRole:
     """Project one role through the dated facts-registry catalogue."""
     return resolve_third_party_declaration_role_catalogue(
@@ -183,7 +180,7 @@ def require_third_party_declaration_role(
 def third_party_declaration_role_choices(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[ThirdPartyDeclarationRole, ...]:
     """Return registry-declared role choices in canonical order."""
     return resolve_third_party_declaration_role_catalogue(

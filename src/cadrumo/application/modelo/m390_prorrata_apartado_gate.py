@@ -123,7 +123,7 @@ def _unrendered_activity_rows(
     operation: PinnedAuthorityOperation,
 ) -> int | None:
     """The activity rows the apartado would print, or ``None`` where this gate does not apply."""
-    if work_unit.modelo != form_for_role(_ANNUAL_SUMMARY_ROLE):
+    if work_unit.modelo != form_for_role(_ANNUAL_SUMMARY_ROLE, authority=operation):
         return None
     if registry_renders_prorrata_apartado(
         operation.revision(work_unit.modelo, registry_revision_id), operation=operation

@@ -331,7 +331,7 @@ def _prorrata_only_exempt_output(
     operation: PinnedAuthorityOperation,
 ) -> _ProrrataOnlyExemptOutput | None:
     """The exempt output the periodic return leaves to the prorrata, or ``None`` on any other modelo."""
-    if context.modelo != form_for_role("iva.periodic"):
+    if context.modelo != form_for_role("iva.periodic", authority=operation):
         return None
     sin_derecho = resolve_prorrata_volume_catalogue(effective_date=period.end_date, authority=operation).sin_derecho
     categories = sin_derecho & frozenset(structurally_unroutable_iva_base_categories(context.revision))
@@ -705,7 +705,7 @@ def _observation_source_ref(observation: IvaLedgerObservation) -> str:
 def _present_unroutable_iva_categories(
     context: CalculationSourceContext, observations: Iterable[IvaLedgerObservation]
 ) -> tuple[IvaCategory, ...]:
-    if context.modelo != form_for_role("iva.periodic"):
+    if context.modelo != form_for_role("iva.periodic", authority=context.operation):
         return ()
     present_categories = {observation.category for observation in declarable_ledger_iva_observations(observations)}
     return tuple(

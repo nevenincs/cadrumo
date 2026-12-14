@@ -26,6 +26,7 @@ from pydantic import (
 )
 from pydantic_core import core_schema
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
 from ...core.aggregation import ThirdPartyDeclarationRole
@@ -333,19 +334,22 @@ def _iva_profile_token_resolvers() -> Mapping[str, Callable[[object], StrictRegi
 def _taxpayer_profile_token_resolvers() -> Mapping[str, Callable[[object], StrictRegistryToken]]:
     from ..calculations.registry.activity_kind_catalogue import require_irpf_activity_kind
     from ..calculations.registry.entity_type import require_entity_type, require_legal_entity_form
+    from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
     from ..calculations.registry.irpf_income_categories import require_irpf_income_category
     from ..calculations.registry.irpf_regimes import require_irpf_estimation_regime, require_irpf_special_regime
     from ..calculations.registry.renta_codes_catalogue import require_fiscal_residency
     from ..calculations.registry.third_party_declaration_roles import require_third_party_declaration_role
 
+    authority = require_governed_fact_authority(None, subject="taxpayer profile registry tokens")
+
     return {
-        "entity_type": require_entity_type,
-        "declaration_roles": require_third_party_declaration_role,
-        "legal_entity_form": require_legal_entity_form,
+        "entity_type": lambda value: require_entity_type(value, authority=authority),
+        "declaration_roles": lambda value: require_third_party_declaration_role(value, authority=authority),
+        "legal_entity_form": lambda value: require_legal_entity_form(value, authority=authority),
         "irpf_income_categories": require_irpf_income_category,
-        "irpf_estimation_regime": require_irpf_estimation_regime,
+        "irpf_estimation_regime": lambda value: require_irpf_estimation_regime(value, authority=authority),
         "irpf_activity_kind": require_irpf_activity_kind,
-        "irpf_special_regime": require_irpf_special_regime,
+        "irpf_special_regime": lambda value: require_irpf_special_regime(value, authority=authority),
         "fiscal_residency": require_fiscal_residency,
     }
 
@@ -749,7 +753,10 @@ class TaxpayerProfile(BaseModel):
         from ..calculations.registry.irpf_regimes import irpf_special_regime_impatriado_token
 
         if (
-            self.irpf_special_regime == irpf_special_regime_impatriado_token()
+            self.irpf_special_regime
+            == irpf_special_regime_impatriado_token(
+                authority=require_governed_fact_authority(None, subject="irpf special regime impatriado token")
+            )
             and self.special_regime_start_date is None
         ):
             raise DeadlineValidationError(

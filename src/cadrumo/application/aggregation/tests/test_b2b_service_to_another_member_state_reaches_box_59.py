@@ -63,7 +63,7 @@ def _classified_category(on: date, operation: PinnedAuthorityOperation) -> IvaCa
         transaction_date=on,
         issuer_residency=IvaTerritorialScope.from_registry("es_mainland"),
         customer_residency=IvaTerritorialScope.from_registry("eu_member"),
-        customer_identification_state=require_eu_member_state("DE"),
+        customer_identification_state=require_eu_member_state("DE", authority=operation),
         customer_tax_status=CustomerTaxStatus.from_registry("b2b_iva_registered"),
         kind=TransactionKind("services_general"),
         direction=InvoiceKind.ISSUED,

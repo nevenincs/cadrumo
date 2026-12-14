@@ -114,7 +114,7 @@ def _populate_filing_history(table: DataTable[str], controller: DeclarationsWork
         if kind == "lifecycle":
             _add_lifecycle_row(table, occurred_at, cast("DeclarationsWorkspaceLifecycleRefV1", source))
             continue
-        _add_filing_row(table, occurred_at, cast("DeclarationsWorkspaceFilingRefV1", source))
+        _add_filing_row(table, occurred_at, source)
 
 
 def _restore_filing_history_focus(
