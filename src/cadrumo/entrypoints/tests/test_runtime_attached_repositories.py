@@ -169,6 +169,11 @@ def _diagnostics_ports() -> DiagnosticsPorts:
     )
 
 
+def _load_iva_compensation_history_for_test(*, bucket_id: str) -> object:
+    with bundled_indexed_authority().operation() as operation:
+        return IvaCompensationHistoryRepository(bucket_id=bucket_id).list_periods(operation=operation)
+
+
 def _load_usage_ratios_for_test(*, bucket_id: str) -> UsageRatioProfile:
     with bundled_indexed_authority().operation() as operation:
         return load_usage_ratios(bucket_id=bucket_id, operation=operation)
@@ -237,7 +242,7 @@ _RUNTIME_DEFAULT_REFUSAL_CASES: tuple[tuple[str, Callable[[], object]], ...] = (
             IvaWalletDecisionRepository(), WALLET_SUBJECT_ID, Period.from_year_and_code(2026, "2T")
         ),
     ),
-    ("iva_compensation_history", lambda: IvaCompensationHistoryRepository(bucket_id=BUCKET_A_ID).list_periods()),
+    ("iva_compensation_history", lambda: _load_iva_compensation_history_for_test(bucket_id=BUCKET_A_ID)),
     ("usage_ratios", lambda: _load_usage_ratios_for_test(bucket_id=BUCKET_A_ID)),
     (
         "borrador_100_snapshot",
@@ -604,7 +609,8 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
             )
             == ()
         )
-        assert IvaCompensationHistoryRepository(bucket_id=BUCKET_B_ID).list_periods() == ()
+        with bundled_indexed_authority().operation() as operation:
+            assert IvaCompensationHistoryRepository(bucket_id=BUCKET_B_ID).list_periods(operation=operation) == ()
         assert _load_usage_ratios_for_test(bucket_id=BUCKET_B_ID) == UsageRatioProfile()
         ModeloHistoryRepository(
             ports=FilingHistoryPorts(
@@ -642,7 +648,8 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
         wallet_repo = IvaWalletDecisionRepository()
         decisions = wallet_repo.list_decisions()
         decision_history = load_decision_history(wallet_repo, WALLET_SUBJECT_ID, Period.from_year_and_code(2026, "2T"))
-        iva_periods = IvaCompensationHistoryRepository(bucket_id=BUCKET_A_ID).list_periods()
+        with bundled_indexed_authority().operation() as operation:
+            iva_periods = IvaCompensationHistoryRepository(bucket_id=BUCKET_A_ID).list_periods(operation=operation)
         usage = _load_usage_ratios_for_test(bucket_id=BUCKET_A_ID)
 
     assert modelo_ids == ("303",)

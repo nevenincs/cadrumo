@@ -43,7 +43,7 @@ def query_iva_wallet_balance(
     summarising reconstructed lots and the observed closing carry as of ``as_of_year``.
     """
     return build_iva_wallet_balance_from_history(
-        repository.list_periods(),
+        repository.list_periods(operation=operation),
         as_of_year=as_of_year,
         operation=operation,
     )

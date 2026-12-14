@@ -164,7 +164,7 @@ def run_registered_executor_conformance_case(
             else None
         )
         iva_history_before = (
-            IvaCompensationHistoryRepository().list_periods()
+            IvaCompensationHistoryRepository().list_periods(operation=operation)
             if case.definition_id == IVA_WALLET_HISTORY_OPERATION_DEFINITION_ID
             else None
         )

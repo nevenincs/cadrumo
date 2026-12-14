@@ -66,7 +66,7 @@ class _History:
         assert period == self.prior.period
         return self.prior
 
-    def list_periods(self) -> tuple[IvaCompensationPeriodState, ...]:
+    def list_periods(self, *, operation: PinnedAuthorityOperation) -> tuple[IvaCompensationPeriodState, ...]:
         return (self.prior,)
 
     def save_period(self, state: IvaCompensationPeriodState) -> None:

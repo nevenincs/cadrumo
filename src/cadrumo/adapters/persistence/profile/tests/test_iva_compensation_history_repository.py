@@ -32,7 +32,7 @@ def test_iva_compensation_history_round_trips_a_period_bound_encrypted_payload(t
         repository.save_period(state)
         with bundled_indexed_authority().operation() as operation:
             loaded = repository.load_period(state.period, operation=operation)
-        listed = repository.list_periods()
+        listed = repository.list_periods(operation=operation)
 
     assert loaded == state
     assert listed == (state,)
@@ -50,7 +50,7 @@ def test_replaying_the_same_period_state_does_not_duplicate_a_compensation_lot(
         repository.save_period(state)
         repository.save_period(state)
 
-        listed = repository.list_periods()
+        listed = repository.list_periods(operation=operation)
     report = build_iva_compensation_carry_forward_report(listed, as_of_year=2026, operation=operation)
 
     assert listed == (state,)
@@ -82,8 +82,11 @@ def test_iva_compensation_history_refuses_a_period_payload_rekeyed_under_foreign
             pytest.raises(IvaCompensationHistoryPersistenceError) as load_error,
         ):
             repository.load_period(foreign_period, operation=operation)
-        with pytest.raises(IvaCompensationHistoryPersistenceError) as list_error:
-            repository.list_periods()
+        with (
+            bundled_indexed_authority().operation() as operation,
+            pytest.raises(IvaCompensationHistoryPersistenceError) as list_error,
+        ):
+            repository.list_periods(operation=operation)
 
     load_cause = load_error.value.__cause__
     list_cause = list_error.value.__cause__

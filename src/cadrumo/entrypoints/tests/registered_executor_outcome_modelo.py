@@ -310,7 +310,8 @@ def assert_iva_wallet_history_outcome(ctx: ExecutorOutcome) -> None:
     assert history.carry_forward_lots[0].remaining_amount == "40.00"
     assert history.authority_decision_count == 0
     assert ctx.iva_history_before is not None
-    assert IvaCompensationHistoryRepository().list_periods() == ctx.iva_history_before
+    with bundled_indexed_authority().operation() as operation:
+        assert IvaCompensationHistoryRepository().list_periods(operation=operation) == ctx.iva_history_before
 
 
 def assert_modelo_iva_wallet_correction_outcome(ctx: ExecutorOutcome) -> None:

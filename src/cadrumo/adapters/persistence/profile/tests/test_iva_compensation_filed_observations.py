@@ -138,7 +138,8 @@ def test_three_year_filed_history_repository_projects_compensation_lots(
         for observation in observations:
             repository.save_period(_history_state_from_filed_observation(observation, operation=operation))
 
-        reloaded = IvaCompensationHistoryRepository().list_periods()
+        with bundled_indexed_authority().operation() as operation:
+            reloaded = IvaCompensationHistoryRepository().list_periods(operation=operation)
         report = build_iva_compensation_carry_forward_report(reloaded, as_of_year=2026, operation=operation)
 
     assert tuple(state.source_observation_key for state in reloaded) == (

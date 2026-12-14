@@ -399,7 +399,7 @@ def _persist_every_legitimate_row(
 
 def _wallet_balance_census(*, operation: PinnedAuthorityOperation) -> _PathCensus:
     """Measure the rows the offline wallet-balance projection loads and folds."""
-    rows = IvaCompensationHistoryRepository().list_periods()
+    rows = IvaCompensationHistoryRepository().list_periods(operation=operation)
     report = query_iva_wallet_balance(
         as_of_year=_AS_OF_YEAR,
         repository=IvaCompensationHistoryRepository(),

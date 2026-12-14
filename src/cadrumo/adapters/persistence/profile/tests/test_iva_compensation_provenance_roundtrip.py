@@ -116,7 +116,8 @@ def test_app_filing_history_round_trips_through_list_and_load_under_a_bundled_au
         repository = IvaCompensationHistoryRepository()
         repository.save_period(original)
         with outside_governed_fact_validation():
-            listed = repository.list_periods()
+            with bundled_indexed_authority().operation() as operation:
+                listed = repository.list_periods(operation=operation)
             with bundled_indexed_authority().operation() as operation:
                 loaded = repository.load_period(original.period, operation=operation)
 

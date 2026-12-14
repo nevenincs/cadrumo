@@ -27,7 +27,7 @@ class IvaCompensationHistoryRepositoryProtocol(Protocol):
         """Persist one period state."""
         ...
 
-    def list_periods(self) -> tuple[IvaCompensationPeriodState, ...]:
+    def list_periods(self, *, operation: PinnedAuthorityOperation) -> tuple[IvaCompensationPeriodState, ...]:
         """Return all period states in chronological order."""
         ...
 

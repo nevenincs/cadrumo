@@ -24,7 +24,7 @@ from ....application.calculations.iva_compensation_history_ports import (
 from ....core.classification.policies import SensitivityClass
 from ....core.period import Period
 from ....core.secure_object_write import SecureObjectWrite
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva_compensation.carry_forward import IvaCompensationPeriodState, iva_compensation_period_sort_key
 from ..storage.envelope.secure_bound_repository import SecureBoundRepository
 from ..storage.secure_object_namespaces import IVA_COMPENSATION_HISTORY_NAMESPACE
@@ -85,19 +85,18 @@ class IvaCompensationHistoryRepository(
         _call_storage("save", lambda: self.save(state))
 
     @override
-    def list_periods(self) -> tuple[IvaCompensationPeriodState, ...]:
+    def list_periods(self, *, operation: PinnedAuthorityOperation) -> tuple[IvaCompensationPeriodState, ...]:
         """Load and sort all persisted period states."""
 
         def _list() -> tuple[IvaCompensationPeriodState, ...]:
-            with bundled_indexed_authority().operation() as operation:
-                states = tuple(
-                    sorted(
-                        self.iter_records(),
-                        key=lambda item: (item.filing_year, iva_compensation_period_sort_key(item.period)),
-                    ),
-                )
-                for state in states:
-                    require_iva_compensation_period_coordinates_current(state, operation=operation)
+            states = tuple(
+                sorted(
+                    self.iter_records(),
+                    key=lambda item: (item.filing_year, iva_compensation_period_sort_key(item.period)),
+                ),
+            )
+            for state in states:
+                require_iva_compensation_period_coordinates_current(state, operation=operation)
             return states
 
         return _call_storage("list", _list)
