@@ -389,10 +389,12 @@ def test_supervisor_binds_source_capture_to_exact_profile_and_projects_reconcili
             guarded_writes.append("artefact")
             return persist_artefact(observation_key, artefact, body)
 
-        def guarded_persist_observation(_self: object, observed: FiledObservationProtocol) -> Path:
+        def guarded_persist_observation(
+            _self: object, observed: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+        ) -> Path:
             assert is_guarded()
             guarded_writes.append("manifest")
-            return persist_observation(observed)
+            return persist_observation(observed, operation=operation)
 
         monkeypatch.setattr(type(observation_persistence), "persist_artefact", guarded_persist_artefact)
         monkeypatch.setattr(type(observation_persistence), "persist_observation", guarded_persist_observation)

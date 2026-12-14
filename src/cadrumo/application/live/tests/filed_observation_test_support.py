@@ -76,7 +76,9 @@ class _InMemoryObservationPersistence:
     artefacts: dict[str, bytes] = field(default_factory=dict)
     _next_ref: int = 0
 
-    def persist_observation(self, observation: FiledObservationProtocol) -> Path:
+    def persist_observation(
+        self, observation: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+    ) -> Path:
         """Record one manifest and return a deterministic logical path."""
         self.observations.append(observation)
         return Path(f"memory-observations/{len(self.observations)}/manifest.json")

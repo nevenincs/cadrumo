@@ -170,11 +170,13 @@ class FiledObservationStoreAdapter(FiledObservationPersistencePort):
         self._store = FiledDeclaracionObservationStore(Path(root), objects=objects)
 
     @override
-    def persist_observation(self, observation: FiledObservationProtocol) -> Path:
+    def persist_observation(
+        self, observation: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+    ) -> Path:
         """Persist one encrypted observation manifest."""
         return _call_adapter(
             "persist_observation",
-            lambda: self._store.persist_observation(_concrete_observation(observation)),
+            lambda: self._store.persist_observation(_concrete_observation(observation), operation=operation),
         )
 
     @override

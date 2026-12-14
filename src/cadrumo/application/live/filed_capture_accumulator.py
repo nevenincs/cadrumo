@@ -176,7 +176,7 @@ class FiledCaptureAccumulator:
             # Everything past this point writes. The divergence read above is
             # the preview's whole answer and it has already happened.
             return
-        manifest_path = ports.observation_persistence.persist_observation(observation)
+        manifest_path = ports.observation_persistence.persist_observation(observation, operation=self.operation)
         self.observation_paths.append(capture_report_path(manifest_path, output_root=output_root))
         self.observation_ids.append(manifest_path.name)
         self.artefact_refs.extend(

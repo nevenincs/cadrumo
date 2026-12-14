@@ -618,7 +618,14 @@ class AppIvaRemoteStatePort:
                         _stage_iva_history_declaration_progress(progress_context, declaration)
                         capture_timeout = settings.cadrumo_live_iva_declaration_capture_timeout_ms / 1000
                         captured = await _capture_one_iva_history_declaration(
-                            register, declaration, store, persist_artefact, capture_timeout, effect_guard, failures
+                            register,
+                            declaration,
+                            store,
+                            persist_artefact,
+                            capture_timeout,
+                            effect_guard,
+                            failures,
+                            operation,
                         )
                         if captured is None:
                             continue
@@ -902,6 +909,7 @@ async def _capture_one_iva_history_declaration(
     capture_timeout: float,
     effect_guard: FiledEffectGuard | None,
     failures: list[str],
+    operation: PinnedAuthorityOperation,
 ) -> tuple[FiledObservationProtocol, Path] | None:
     """Capture one declaration under the original refusal, timeout, and artefact-write fence."""
     if effect_guard is None:
@@ -917,7 +925,7 @@ async def _capture_one_iva_history_declaration(
                 f"period={declaration.period.registry_token};failure_type={type(exc).__name__}"
             )
             return None
-        manifest_path = store.persist_observation(observation)
+        manifest_path = store.persist_observation(observation, operation=operation)
     else:
         try:
             deferred = await asyncio.wait_for(
@@ -935,7 +943,7 @@ async def _capture_one_iva_history_declaration(
             return None
         async with effect_guard():
             observation = deferred.persist_artefacts(persist_artefact)
-            manifest_path = store.persist_observation(observation)
+            manifest_path = store.persist_observation(observation, operation=operation)
     return observation, manifest_path
 
 

@@ -26,6 +26,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ......core.config import Settings
 from ......core.period import Period
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
@@ -66,7 +68,8 @@ def test_persisted_rows_carry_registry_declared_classification_and_version(
             declaration_pdf_artefact(body),
             body,
         )
-        store.persist_observation(filed_declaration_observation(artefact))
+        with bundled_indexed_authority().operation() as operation:
+            store.persist_observation(filed_declaration_observation(artefact), operation=operation)
         store.persist_iva_wallet_observation(
             pending_wallet_observation(datetime(filing_year_envelope().horizon, 5, 19, 12, 0, 0, tzinfo=UTC))
         )

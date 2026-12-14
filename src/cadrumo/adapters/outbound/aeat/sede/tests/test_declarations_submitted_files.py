@@ -571,7 +571,8 @@ class TestSubmittedFileObservation:
                 extraction_coverage={"submitted_file": 1.0},
                 registry_snapshot_ref=snapshot.snapshot_ref,
             )
-            manifest_path = store.persist_observation(observation)
+            with bundled_indexed_authority().operation() as operation:
+                manifest_path = store.persist_observation(observation, operation=operation)
             loaded = store.load_observation(manifest_path)
 
             assert loaded == observation
@@ -778,7 +779,8 @@ class TestFiledObservationBindings:
                 casilla_values=casilla_values,
             )
 
-            manifest_path = store.persist_observation(observation)
+            with bundled_indexed_authority().operation() as operation:
+                manifest_path = store.persist_observation(observation, operation=operation)
             loaded = store.load_observation(manifest_path)
             resolved = resolve_previous_filing_from_observations(
                 snapshot.revision,

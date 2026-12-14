@@ -241,7 +241,9 @@ class FiledDeclarationTransformationPort(Protocol):
 class FiledObservationPersistencePort(Protocol):
     """Encrypted custody of captured observation manifests and artefacts."""
 
-    def persist_observation(self, observation: FiledObservationProtocol) -> Path:
+    def persist_observation(
+        self, observation: FiledObservationProtocol, *, operation: PinnedAuthorityOperation
+    ) -> Path:
         """Persist an observation manifest and return its logical path.
 
         The final element of the path is the identifier the stored observation
