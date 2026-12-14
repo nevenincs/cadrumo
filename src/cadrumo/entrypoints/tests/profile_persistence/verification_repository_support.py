@@ -66,7 +66,7 @@ def build_test_verification_repository_bundle() -> VerificationRepositoryBundle:
             participation_index=TransactionParticipationIndexRepository(bucket_id=bucket_id, objects=objects),
             workflow_run=WorkflowRunRepository(objects=objects),
             justificante=JustificanteRepository(objects=objects),
-            draft_review_ports=build_draft_review_ports(bucket_id=bucket_id),
+            draft_review_ports=build_draft_review_ports(bucket_id=bucket_id, operation=operation),
             workflow_gate_ports=build_workflow_gate_ports(bucket_id=bucket_id),
             retencion_observation_ports=RetencionObservationPorts(
                 repository=RetencionObservationRepositoryAdapter(objects=objects),

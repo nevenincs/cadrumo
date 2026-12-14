@@ -57,6 +57,7 @@ from .catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefuse
 
 if TYPE_CHECKING:
     from ...domain.attachments.protocols import AttachmentStoreProtocol
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..ledger.evidence_ports import LedgerEvidencePorts
     from .catalogue_reads_ports import InvoiceCatalogueReader
 
@@ -80,7 +81,7 @@ class InvoiceDocumentAttachPorts:
 class InvoiceDocumentAttachPortsFactory(Protocol):
     """Construct the complete document-attach bundle for one profile bucket."""
 
-    def __call__(self, *, bucket_id: str) -> InvoiceDocumentAttachPorts:
+    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> InvoiceDocumentAttachPorts:
         """Return every capability bound to ``bucket_id``."""
         ...
 
@@ -162,7 +163,7 @@ class InvoiceDocumentAttachExecutor:
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=_PERSON_FRONTEND_ACTOR)
 
         def preflight() -> tuple[InvoiceDocumentAttachPorts, str, tuple[Path, MediaKind] | ContentDigest]:
-            ports = self._ports_factory(bucket_id=bucket_id)
+            ports = self._ports_factory(bucket_id=bucket_id, operation=context.authority_operation)
             require_exact_evidence_ports(ports.evidence, bucket_id=bucket_id)
             # Resolve the selector once and check document admission before taking the write fence.
             invoice = resolve_catalogue_invoice(ports.invoice_reader.load(), payload.invoice_id)

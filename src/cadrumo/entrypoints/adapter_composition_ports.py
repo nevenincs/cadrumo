@@ -122,7 +122,10 @@ def build_censal_fetch_port() -> CensalFetchPort:
 
 
 def build_invoice_lifecycle_ports(
-    *, bucket_id: str, mutation_writer: Callable[[Callable[[], None]], None] | None = None
+    *,
+    bucket_id: str,
+    operation: PinnedAuthorityOperation,
+    mutation_writer: Callable[[Callable[[], None]], None] | None = None,
 ) -> CatalogueLifecyclePorts:
     """Bind the invoice lifecycle bundle with the profile's own tax identity.
 
@@ -133,16 +136,14 @@ def build_invoice_lifecycle_ports(
     """
     from ..adapters.persistence.profile.catalogue_creation import build_catalogue_lifecycle_ports
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
     from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
 
     normalized_bucket_id = bucket_id.strip()
-    with bundled_indexed_authority().operation() as operation:
-        binding = bind_calculation_revision_persistence_from_profile(
-            bucket_id=normalized_bucket_id,
-            objects=secure_object_repository_for_bucket(normalized_bucket_id),
-            operation=operation,
-        )
+    binding = bind_calculation_revision_persistence_from_profile(
+        bucket_id=normalized_bucket_id,
+        objects=secure_object_repository_for_bucket(normalized_bucket_id),
+        operation=operation,
+    )
     return build_catalogue_lifecycle_ports(
         bucket_id=normalized_bucket_id, taxpayer_tax_id=binding.taxpayer_tax_id, mutation_writer=mutation_writer
     )
@@ -346,9 +347,9 @@ def build_diagnostics_ports(*, bucket_id: str | None = None) -> DiagnosticsPorts
 
 
 def build_draft_review_ports(
-    *, bucket_id: str, operation: PinnedAuthorityOperation | None = None, objects: SecureObjectRepository | None = None
+    *, bucket_id: str, operation: PinnedAuthorityOperation, objects: SecureObjectRepository | None = None
 ) -> DraftReviewPorts:
-    """Compose draft review using the caller's authority pin when supplied.
+    """Compose draft review under the caller's authority pin.
 
     Parameter types: ``objects``
     (:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`).
@@ -361,16 +362,11 @@ def build_draft_review_ports(
     from ..application.filing.draft_review_ports import DraftReviewPorts
     from ..application.user_profile.profile_record_repository import ProfileRecordRepository
     from ..application.user_profile.projections import record_to_path_values
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
     from ..domain.user_profile.errors import ProfileNotFoundError
 
     normalized_bucket_id = bucket_id.strip()
     objects = objects if objects is not None else secure_object_repository_for_bucket(normalized_bucket_id)
-    if operation is not None:
-        profile_decode_context = operation.profile_decode_context()
-    else:
-        with bundled_indexed_authority().operation() as selected_operation:
-            profile_decode_context = selected_operation.profile_decode_context()
+    profile_decode_context = operation.profile_decode_context()
 
     class ProfileActivityReader:
         """Translate the session-bound profile record into an application map."""

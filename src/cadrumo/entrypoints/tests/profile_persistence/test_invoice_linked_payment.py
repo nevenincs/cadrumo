@@ -247,7 +247,10 @@ class _Events:
 
 
 class _Context:
-    def __init__(self, request: OperationRequest[InvoiceUpdateRequest]) -> None:
+    def __init__(
+        self, request: OperationRequest[InvoiceUpdateRequest], authority_operation: PinnedAuthorityOperation
+    ) -> None:
+        self.authority_operation = authority_operation
         self.identity = OperationIdentity(
             operation_id="c" * 64, definition_id=request.definition_id, subject_ref=request.subject_ref
         )
@@ -256,7 +259,7 @@ class _Context:
         self.operands = operation_secure_reference_repository()
 
 
-def _apply_status(invoice_id: str, status: PaymentStatus) -> None:
+def _apply_status(invoice_id: str, status: PaymentStatus, operation: PinnedAuthorityOperation) -> None:
     """Apply the offered status as the window does: the invoice correction, with only the status selected."""
     request = OperationRequest[InvoiceUpdateRequest](
         definition_id=INVOICE_UPDATE_OPERATION_DEFINITION_ID,
@@ -269,7 +272,7 @@ def _apply_status(invoice_id: str, status: PaymentStatus) -> None:
             ),
         ),
     )
-    context = _Context(request)
+    context = _Context(request, operation)
     asyncio.run(
         InvoiceUpdateExecutor(build_invoice_lifecycle_ports).execute(request, cast(OperationExecutorContext, context))
     )
@@ -306,7 +309,7 @@ def test_linking_the_paying_transfer_offers_paid_and_applying_it_records_the_cha
         None,
     )
 
-    _apply_status(invoice.invoice_id, PaymentStatus.PAID)
+    _apply_status(invoice.invoice_id, PaymentStatus.PAID, operation)
 
     assert _stored_status(objects, invoice.invoice_id) is PaymentStatus.PAID
     events = BucketEventHistoryRepository(objects=objects).load().events.values()

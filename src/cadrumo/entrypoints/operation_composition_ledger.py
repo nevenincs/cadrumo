@@ -206,10 +206,10 @@ def compose_invoices_document_attach_operation(inputs: OperationCompositionInput
     lifecycle = inputs.invoice_lifecycle()
     attachments = inputs.attachments()
 
-    def ports(*, bucket_id: str) -> InvoiceDocumentAttachPorts:
+    def ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> InvoiceDocumentAttachPorts:
         return InvoiceDocumentAttachPorts(
             evidence=build_ledger_evidence_ports(bucket_id=bucket_id),
-            invoice_reader=lifecycle(bucket_id=bucket_id).read_ports.invoice_reader,
+            invoice_reader=lifecycle(bucket_id=bucket_id, operation=operation).read_ports.invoice_reader,
             attachment_store=attachments(bucket_id),
             associate=build_catalogue_document_association(bucket_id=bucket_id),
         )

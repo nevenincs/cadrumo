@@ -115,7 +115,8 @@ def test_approval_goes_stale_when_invoice_source_data_changes(
         repository.save(
             build_invoice_catalogue([_invoice("2026-0001", taxable_base=Decimal("100.00"), bucket_id=bucket_id)]),
         )
-        ports = build_draft_review_ports(bucket_id=bucket_id)
+        with bundled_indexed_authority().operation() as operation:
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
         approved = approve_draft(
             draft,
             bucket_id=bucket_id,
@@ -166,7 +167,8 @@ def test_approval_not_stale_when_invoice_source_unchanged(
         repository.save(
             build_invoice_catalogue([_invoice("2026-0001", taxable_base=Decimal("100.00"), bucket_id=bucket_id)]),
         )
-        ports = build_draft_review_ports(bucket_id=bucket_id)
+        with bundled_indexed_authority().operation() as operation:
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
         approved = approve_draft(
             draft,
             bucket_id=bucket_id,

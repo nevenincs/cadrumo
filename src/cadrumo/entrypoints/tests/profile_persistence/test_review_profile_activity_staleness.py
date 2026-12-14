@@ -128,8 +128,11 @@ def test_approval_goes_stale_when_profile_activity_changes(_profile_storage: Non
         schema_provider = _schema_provider()
         draft = _ready_draft(schema_provider)
 
-        with open_test_profile_session(bucket_id):
-            ports = build_draft_review_ports(bucket_id=bucket_id)
+        with (
+            open_test_profile_session(bucket_id),
+            bundled_indexed_authority().operation() as operation,
+        ):
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
             approved = approve_draft(
                 draft,
                 bucket_id=bucket_id,
@@ -148,8 +151,11 @@ def test_approval_goes_stale_when_profile_activity_changes(_profile_storage: Non
         # digest changes.
         _edit_profile_activity("comercio")
 
-        with open_test_profile_session(bucket_id):
-            ports = build_draft_review_ports(bucket_id=bucket_id)
+        with (
+            open_test_profile_session(bucket_id),
+            bundled_indexed_authority().operation() as operation,
+        ):
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
             reasons = approval_stale_reasons(
                 approved,
                 bucket_id=bucket_id,
@@ -178,8 +184,11 @@ def test_approval_not_stale_when_profile_unchanged(_profile_storage: None) -> No
         schema_provider = _schema_provider()
         draft = _ready_draft(schema_provider)
 
-        with open_test_profile_session(bucket_id):
-            ports = build_draft_review_ports(bucket_id=bucket_id)
+        with (
+            open_test_profile_session(bucket_id),
+            bundled_indexed_authority().operation() as operation,
+        ):
+            ports = build_draft_review_ports(bucket_id=bucket_id, operation=operation)
             approved = approve_draft(
                 draft,
                 bucket_id=bucket_id,

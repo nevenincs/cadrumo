@@ -579,11 +579,16 @@ def test_invoice_lifecycle_scan_reads_a_sealed_rectificativa_only_with_the_profi
 
             # Both stored revisions are drafts, so none is cited: what is proven is that the scan
             # decodes the catalogue holding the rectificativa instead of refusing it.
-            assert build_invoice_lifecycle_ports(bucket_id=_BUCKET_ID).sealed_revisions.sealed_revisions() == ()
+            assert (
+                build_invoice_lifecycle_ports(
+                    bucket_id=_BUCKET_ID, operation=operation
+                ).sealed_revisions.sealed_revisions()
+                == ()
+            )
 
         seed_test_profile_record(_taxpayer_profile_record(operation=operation, tax_id="12345678Z"))
         with open_test_profile_session(_BUCKET_ID):
-            mismatched = build_invoice_lifecycle_ports(bucket_id=_BUCKET_ID)
+            mismatched = build_invoice_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation)
             with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid"):
                 mismatched.sealed_revisions.sealed_revisions()
 

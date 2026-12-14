@@ -73,12 +73,13 @@ def test_compute_current_approval_basis_refuses_missing_runtime_session(tmp_path
         with (
             override_settings(cadrumo_storage_root=tmp_path, cadrumo_active_profile=_BUCKET_ID),
             pytest.raises(StorageValidationError) as refusal,
+            bundled_indexed_authority().operation() as operation,
         ):
             compute_current_approval_basis(
                 draft,
                 bucket_id=_BUCKET_ID,
                 schema_provider=schema_provider,
-                ports=build_draft_review_ports(bucket_id=_BUCKET_ID),
+                ports=build_draft_review_ports(bucket_id=_BUCKET_ID, operation=operation),
                 operation=_authority_operation_for_test,
             )
 
@@ -94,8 +95,11 @@ def test_approval_stale_reasons_reloads_transaction_catalogue_from_runtime_defau
         )
         draft = _ready_modelo_130_draft(operation=_authority_operation_for_test)
 
-        with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-            ports = build_draft_review_ports(bucket_id=profile.bucket_id)
+        with (
+            isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile,
+            bundled_indexed_authority().operation() as operation,
+        ):
+            ports = build_draft_review_ports(bucket_id=profile.bucket_id, operation=operation)
             TransactionCatalogueRepository(bucket_id=profile.bucket_id).save(
                 TransactionCatalogue.from_transactions((review_runtime_transaction("initial"),)),
             )

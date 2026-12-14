@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ....core.operations import profile_operation_subject
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations import profile_guard
 from ...operations.models import OperationIdentity, OperationRequest
 from ...operations.owner import OperationExecutorContext
@@ -108,7 +109,10 @@ def test_update_executor_refuses_foreign_active_profile_before_phase_or_factory(
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_OTHER_PROFILE))
 
     def unused_factory(
-        *, bucket_id: str, mutation_writer: Callable[[Callable[[], None]], None] | None = None
+        *,
+        bucket_id: str,
+        mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> CatalogueLifecyclePorts:
         del mutation_writer
         pytest.fail(f"foreign active profile reached invoice update ports for {bucket_id}")

@@ -75,7 +75,7 @@ class InvoiceRemoveExecutor:
         await context.events.phase(INVOICE_REMOVE_OPERATION_DEFINITION_ID)
 
         def remove() -> InvoiceRemoveResult:
-            ports = self._factory(bucket_id=profile)
+            ports = self._factory(bucket_id=profile, operation=context.authority_operation)
             removed = remove_catalogue_invoice(bucket_id=profile, invoice_id=payload.invoice_id, ports=ports)
             return InvoiceRemoveResult(
                 profile_id=payload.profile_id,

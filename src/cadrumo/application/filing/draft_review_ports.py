@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.filing.schema import ModeloDraft
 from ...domain.invoices.protocols import InvoiceCatalogueRepositoryProtocol
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
@@ -55,7 +56,7 @@ class DraftReviewPorts:
 class DraftReviewPortsFactory(Protocol):
     """Construct the draft-review authorities for one profile bucket."""
 
-    def __call__(self, *, bucket_id: str) -> DraftReviewPorts:
+    def __call__(self, *, bucket_id: str, operation: PinnedAuthorityOperation) -> DraftReviewPorts:
         """Return all capabilities required for ``bucket_id``."""
         ...
 

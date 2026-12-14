@@ -128,7 +128,8 @@ def test_approval_basis_reloads_persisted_transaction_catalogue(tmp_path: Path) 
                 ),
             )
             repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
-            ports = build_draft_review_ports(bucket_id=profile.bucket_id)
+            with bundled_indexed_authority().operation() as operation:
+                ports = build_draft_review_ports(bucket_id=profile.bucket_id, operation=operation)
 
             repository.save(
                 TransactionCatalogue.from_transactions(

@@ -219,7 +219,7 @@ class InvoiceUpdateExecutor:
                 confirmed_write = True
 
         def update() -> InvoiceUpdateResult:
-            ports = self._factory(bucket_id=profile, mutation_writer=admit_write)
+            ports = self._factory(bucket_id=profile, mutation_writer=admit_write, operation=context.authority_operation)
             if ports.correction_commit is None:
                 raise InternalInvariantError("registered invoice update requires a guarded source commit port")
             updated = update_catalogue_invoice(

@@ -13,6 +13,7 @@ from typing import Protocol
 
 from ...domain.attachments.models import Attachment
 from ...domain.buckets.event import BucketEvent
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.modelos.calculation_revision import CalculationRevision
@@ -78,7 +79,11 @@ class CatalogueLifecyclePortsFactory(Protocol):
     """Construct the complete invoice lifecycle bundle for one bucket."""
 
     def __call__(
-        self, *, bucket_id: str, mutation_writer: Callable[[Callable[[], None]], None] | None = None
+        self,
+        *,
+        bucket_id: str,
+        operation: PinnedAuthorityOperation,
+        mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     ) -> CatalogueLifecyclePorts:
         """Return all lifecycle capabilities bound to ``bucket_id``.
 
