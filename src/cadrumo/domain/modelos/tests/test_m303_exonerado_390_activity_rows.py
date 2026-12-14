@@ -10,11 +10,13 @@ from pydantic import ValidationError
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...filing_evidence import FilingEvidenceReference
 from ..calculation_revision_m303_evidence import (
     M303Exonerado390ActivityRowEvidence,
     M303Exonerado390EndpointEvidence,
     M303Exonerado390FilingEvidence,
+    load_m303_exonerado390_filing_evidence,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -79,14 +81,15 @@ def _applicable_evidence() -> M303Exonerado390FilingEvidence:
 )
 def test_applicable_evidence_refuses_gapped_duplicate_reordered_or_over_capacity_rows(
     replacement_slots: tuple[int, ...],
+    operation: GovernedFactSource,
 ) -> None:
     payload = _applicable_evidence().model_dump(mode="python")
     payload["activity_rows"] = tuple(
         {**payload["activity_rows"][min(index, 5)], "slot": slot} for index, slot in enumerate(replacement_slots)
     )
 
-    with pytest.raises(ValidationError):
-        M303Exonerado390FilingEvidence.model_validate(payload)
+    with pytest.raises((ValidationError, ValueError)):
+        load_m303_exonerado390_filing_evidence(payload, authority=operation)
 
 
 def test_non_applicable_evidence_requires_explicit_empty_rows_and_null_modelo_347_decision() -> None:

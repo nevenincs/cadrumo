@@ -32,6 +32,7 @@ from pydantic import BaseModel, model_validator
 from ...core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ..calculations.registry.detail_record_bindings import Modelo720ValuedRow
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .register import (
     ForeignAssetDeclarationEntry,
     ForeignAssetRegister,
@@ -93,6 +94,10 @@ class Modelo720Record(BaseModel):
         """The record key: the lot's source identity and the declarant condition."""
         return f"{self.row.observation.source_id}#{self.declaration.condition.code}"
 
+    def source_row_identity_for(self, authority: GovernedFactSource) -> str:
+        """The record key using an explicit governed-fact ``authority``."""
+        return f"{self.row.observation.source_id}#{self.declaration.condition.code_for(authority)}"
+
 
 def _register_disagreement(row: Modelo720ValuedRow, asset: ForeignAssetRegisterEntry, filing_year: int) -> str:
     obs = row.observation
@@ -143,6 +148,7 @@ def join_modelo_720_records(
     register: ForeignAssetRegister,
     *,
     filing_year: int,
+    authority: GovernedFactSource | None = None,
 ) -> tuple[Modelo720Record, ...]:
     """Join declarable lots to the register and fan each out over its declarations.
 
@@ -150,11 +156,13 @@ def join_modelo_720_records(
         rows: The euro-valued lots of the declarable obligation blocks.
         register: The declarant's foreign-asset register and declarations.
         filing_year: The declared ejercicio, against which each holding period is read.
+        authority: Optional explicit governed-fact authority for coding condition tokens.
 
     Raises:
         ForeignAssetRecordJoinRefusedError: A lot is unregistered, disagrees with
             its register entry, or is covered by no declaration.
     """
+    selected = require_governed_fact_authority(authority, subject="Modelo 720 record join")
     assets = {asset.asset_ref: asset for asset in register.assets}
     declarations: dict[str, list[ForeignAssetDeclarationEntry]] = {}
     for declaration in register.declarations:
@@ -179,7 +187,7 @@ def join_modelo_720_records(
             )
         records.extend(
             Modelo720Record(row=row, asset=asset, declaration=declaration)
-            for declaration in sorted(declared, key=lambda entry: entry.condition.code)
+            for declaration in sorted(declared, key=lambda entry: entry.condition.code_for(selected))
         )
     return tuple(records)
 

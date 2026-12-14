@@ -23,7 +23,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Final, override
+from typing import Annotated, Final, Self, override
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
@@ -34,7 +34,17 @@ from ...core.iban import IBAN_SHAPE_RE, iban_mod_97, normalise_iban
 from ...core.isin import is_valid_isin
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.percentage import Percentage
-from ..calculations.registry.form_codes import RegistryCodedEnum, form_codes_in_scope, resolve_form_codes
+from ..calculations.registry.form_codes import (
+    RegistryCodedEnum,
+    resolve_form_codes,
+)
+from ..calculations.registry.governed_fact_boundary import (
+    authority_context,
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 FOREIGN_ASSET_REGISTER_SCHEMA_VERSION: Final = "1"
 """Schema version stamped on the register document and every entry."""
@@ -91,14 +101,15 @@ _UNIQUE_SCHEMES: Final = frozenset(
 )
 
 _M720_FORM_CODES_FACT: Final = "modelo-720-type-two-form-codes"
+_FORM_ROW_CODES_FACT: Final = "form-row-codes"
 
 
-def _subclaves_for_class(asset_class: M720AssetClassCode) -> frozenset[int]:
+def _subclaves_for_class(asset_class: M720AssetClassCode, *, authority: GovernedFactSource) -> frozenset[int]:
     """Return the position-103 subclaves the registry declares for one class.
 
     A class declared with none has no subclave, and the design writes it as zero.
     """
-    declared = resolve_form_codes(_M720_FORM_CODES_FACT).code(f"subclaves.{asset_class.value}")
+    declared = resolve_form_codes(_M720_FORM_CODES_FACT, authority=authority).code(f"subclaves.{asset_class.value}")
     return frozenset(int(token) for token in declared.split(",") if token.strip())
 
 
@@ -109,12 +120,17 @@ def _validate_iban_identifier(value: str) -> None:
         raise ForeignAssetRegisterValidationError("IBAN check digits do not verify")
 
 
-def _validate_issuer_country_identifier(value: str) -> None:
-    # The record design's marker clave, then the issuer's country code. Outside a scope the form's marker is unknown.
-    codes = form_codes_in_scope()
-    marker = value[:1] if codes is None else codes.code("m720.issuer_country_marker")
-    country = value.removeprefix(marker)
-    if len(marker) + len(country) != len(value) or len(country) != COUNTRY_CODE_LENGTH or not country.isalpha():
+def _validate_issuer_country_identifier(value: str, *, marker: str | None = None) -> None:
+    # Structural shape checks run in Pydantic without a registry scope; governed
+    # validation supplies the form's declared marker clave explicitly.
+    selected_marker = value[:1] if marker is None else marker
+    country = value.removeprefix(selected_marker)
+    if (
+        len(selected_marker) + len(country) != len(value)
+        or not selected_marker
+        or len(country) != COUNTRY_CODE_LENGTH
+        or not country.isalpha()
+    ):
         raise ForeignAssetRegisterValidationError(
             "a security without ISIN is written as the form's marker plus the issuer country",
         )
@@ -146,6 +162,14 @@ class M720AssetIdentifier(BaseModel):
                 raise ForeignAssetRegisterValidationError("ISIN shape or check digit does not verify")
         elif self.scheme is M720IdentifierScheme.NO_ISIN_ISSUER_COUNTRY:
             _validate_issuer_country_identifier(self.value)
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate issuer-country marker rules against ``authority``."""
+        selected = require_explicit_authority(authority, subject="M720AssetIdentifier.validate_governed_facts")
+        if self.scheme is M720IdentifierScheme.NO_ISIN_ISSUER_COUNTRY:
+            marker = resolve_form_codes(_FORM_ROW_CODES_FACT, authority=selected).code("m720.issuer_country_marker")
+            _validate_issuer_country_identifier(self.value, marker=marker)
         return self
 
 
@@ -182,14 +206,6 @@ class ForeignAssetRegisterEntry(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _class_invariants(self) -> ForeignAssetRegisterEntry:
-        allowed_subclaves = _subclaves_for_class(self.asset_class)
-        if not allowed_subclaves:
-            if self.subclave is not None:
-                raise ForeignAssetRegisterValidationError("clave I carries no subclave (position 103 is zero)")
-        elif self.subclave not in allowed_subclaves:
-            raise ForeignAssetRegisterValidationError(
-                f"subclave {self.subclave!r} is not defined for clave {self.asset_class.value!r}",
-            )
         if self.identifier.scheme not in _SCHEMES_BY_CLASS[self.asset_class]:
             raise ForeignAssetRegisterValidationError(
                 f"identifier scheme {self.identifier.scheme.value!r} is not admitted for clave "
@@ -197,6 +213,20 @@ class ForeignAssetRegisterEntry(BaseModel):
             )
         if self.ceased_on is not None and self.ceased_on < self.held_since:
             raise ForeignAssetRegisterValidationError("an asset cannot cease before it was first held")
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate class subclaves and identifier marker rules against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ForeignAssetRegisterEntry.validate_governed_facts")
+        self.identifier.validate_governed_facts(selected)
+        allowed_subclaves = _subclaves_for_class(self.asset_class, authority=selected)
+        if not allowed_subclaves:
+            if self.subclave is not None:
+                raise ForeignAssetRegisterValidationError("clave I carries no subclave (position 103 is zero)")
+        elif self.subclave not in allowed_subclaves:
+            raise ForeignAssetRegisterValidationError(
+                f"subclave {self.subclave!r} is not defined for clave {self.asset_class.value!r}",
+            )
         return self
 
     def held_in(self, filing_year: int) -> bool:
@@ -272,6 +302,12 @@ class ForeignAssetDeclarationEntry(BaseModel):
         """The declaration key ``(asset_ref, condition)``."""
         return (self.asset_ref, self.condition.value)
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate the declarant condition code against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ForeignAssetDeclarationEntry.validate_governed_facts")
+        self.condition.code_for(selected)
+        return self
+
 
 class ForeignAssetRegister(BaseModel):
     """Encrypted register document: the declarant's foreign assets and declarations."""
@@ -308,12 +344,119 @@ class ForeignAssetRegister(BaseModel):
             raise ForeignAssetRegisterValidationError(f"declarations name unregistered assets: {unknown}")
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate every registered asset and declaration against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ForeignAssetRegister.validate_governed_facts")
+        for asset in self.assets:
+            asset.validate_governed_facts(selected)
+        for declaration in self.declarations:
+            declaration.validate_governed_facts(selected)
+        return self
+
     def asset(self, asset_ref: str) -> ForeignAssetRegisterEntry:
         """Return the entry for ``asset_ref`` or refuse."""
         for asset in self.assets:
             if asset.asset_ref == asset_ref:
                 return asset
         raise ForeignAssetRegisterError(f"asset {asset_ref!r} is not registered")
+
+
+def create_foreign_asset_register_entry(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ForeignAssetRegisterEntry:
+    """Construct a :class:`ForeignAssetRegisterEntry` and validate its governed facts."""
+    return load_governed_model(ForeignAssetRegisterEntry, fields, authority=authority)
+
+
+def load_foreign_asset_register_entry(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ForeignAssetRegisterEntry:
+    """Load a :class:`ForeignAssetRegisterEntry` and validate its governed facts."""
+    return load_governed_model(ForeignAssetRegisterEntry, data, authority=authority, strict=strict)
+
+
+def validate_foreign_asset_register_entry(
+    entry: ForeignAssetRegisterEntry,
+    *,
+    authority: GovernedFactSource,
+) -> ForeignAssetRegisterEntry:
+    """Validate an existing :class:`ForeignAssetRegisterEntry` against ``authority``."""
+    return validate_governed_model(entry, authority=authority)
+
+
+def create_foreign_asset_declaration_entry(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ForeignAssetDeclarationEntry:
+    """Construct a :class:`ForeignAssetDeclarationEntry` and validate its governed facts."""
+    return load_governed_model(ForeignAssetDeclarationEntry, fields, authority=authority)
+
+
+def load_foreign_asset_declaration_entry(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ForeignAssetDeclarationEntry:
+    """Load a :class:`ForeignAssetDeclarationEntry` and validate its governed facts."""
+    return load_governed_model(ForeignAssetDeclarationEntry, data, authority=authority, strict=strict)
+
+
+def validate_foreign_asset_declaration_entry(
+    entry: ForeignAssetDeclarationEntry,
+    *,
+    authority: GovernedFactSource,
+) -> ForeignAssetDeclarationEntry:
+    """Validate an existing :class:`ForeignAssetDeclarationEntry` against ``authority``."""
+    return validate_governed_model(entry, authority=authority)
+
+
+def create_foreign_asset_register(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ForeignAssetRegister:
+    """Construct a :class:`ForeignAssetRegister` and validate its governed facts."""
+    return load_governed_model(ForeignAssetRegister, fields, authority=authority)
+
+
+def load_foreign_asset_register(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ForeignAssetRegister:
+    """Load a :class:`ForeignAssetRegister` and validate its governed facts."""
+    selected = require_explicit_authority(authority, subject="load_foreign_asset_register")
+    register = ForeignAssetRegister.model_validate(data, strict=strict, context=authority_context(selected))
+    return validate_governed_model(register, authority=selected)
+
+
+def load_foreign_asset_register_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ForeignAssetRegister:
+    """Load a :class:`ForeignAssetRegister` from JSON and validate its governed facts."""
+    selected = require_explicit_authority(authority, subject="load_foreign_asset_register_json")
+    register = ForeignAssetRegister.model_validate_json(payload, strict=strict, context=authority_context(selected))
+    return validate_governed_model(register, authority=selected)
+
+
+def validate_foreign_asset_register(
+    register: ForeignAssetRegister,
+    *,
+    authority: GovernedFactSource,
+) -> ForeignAssetRegister:
+    """Validate an existing :class:`ForeignAssetRegister` against ``authority``."""
+    return validate_governed_model(register, authority=authority)
 
 
 __all__ = [
@@ -327,4 +470,14 @@ __all__ = [
     "M720AssetRef",
     "M720DeclarantCondition",
     "M720IdentifierScheme",
+    "create_foreign_asset_declaration_entry",
+    "create_foreign_asset_register",
+    "create_foreign_asset_register_entry",
+    "load_foreign_asset_declaration_entry",
+    "load_foreign_asset_register",
+    "load_foreign_asset_register_entry",
+    "load_foreign_asset_register_json",
+    "validate_foreign_asset_declaration_entry",
+    "validate_foreign_asset_register",
+    "validate_foreign_asset_register_entry",
 ]

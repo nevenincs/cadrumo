@@ -15,7 +15,10 @@ import pydantic
 import pytest
 
 from ....core.foreign_asset_obligation import M720AssetClassCode
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.governed_fact_boundary import dump_governed_model_json
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
+from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ..register import (
     ForeignAssetDeclarationEntry,
     ForeignAssetRegister,
@@ -25,10 +28,13 @@ from ..register import (
     M720AssetIdentifier,
     M720DeclarantCondition,
     M720IdentifierScheme,
+    create_foreign_asset_register_entry,
+    load_foreign_asset_register_json,
+    validate_foreign_asset_register,
 )
 from .register_authoring import with_declaration
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _YEAR = filing_year_envelope().horizon
 #: A holding start long before any ejercicio under test.
@@ -93,7 +99,7 @@ def _assert_refused(build: Callable[[], object], match: str) -> None:
     assert match in str(error)
 
 
-def test_a_register_with_every_class_round_trips_through_json() -> None:
+def test_a_register_with_every_class_round_trips_through_json(operation: PinnedAuthorityOperation) -> None:
     register = ForeignAssetRegister(
         assets=(
             _account(_ref("1")),
@@ -128,7 +134,10 @@ def test_a_register_with_every_class_round_trips_through_json() -> None:
         ),
     )
 
-    restored = ForeignAssetRegister.model_validate_json(register.model_dump_json())
+    with outside_governed_fact_validation():
+        validated = validate_foreign_asset_register(register, authority=operation)
+        dumped = dump_governed_model_json(validated, authority=operation)
+        restored = load_foreign_asset_register_json(dumped, authority=operation)
 
     assert restored == register
     assert restored.asset(_ref("2")).identifier.value == _ISIN
@@ -166,13 +175,31 @@ def test_a_scheme_the_class_does_not_admit_is_refused() -> None:
     _assert_refused(lambda: _entry(_ref("1"), M720AssetClassCode.CUENTA, isin), "not admitted")
 
 
-def test_a_subclave_outside_the_class_vocabulary_is_refused() -> None:
+def test_a_subclave_outside_the_class_vocabulary_is_refused(operation: PinnedAuthorityOperation) -> None:
     isin = M720AssetIdentifier(scheme=M720IdentifierScheme.ISIN, value=_ISIN)
-    _assert_refused(lambda: _entry(_ref("1"), M720AssetClassCode.VALOR, isin, subclave=5), "not defined")
-    _assert_refused(
-        lambda: _entry(_ref("1"), M720AssetClassCode.INSTITUCION_INVERSION_COLECTIVA, isin, subclave=1),
-        "no subclave",
-    )
+    with outside_governed_fact_validation():
+        with pytest.raises(ForeignAssetRegisterValidationError, match="not defined"):
+            create_foreign_asset_register_entry(
+                authority=operation,
+                asset_ref=_ref("1"),
+                asset_class=M720AssetClassCode.VALOR,
+                subclave=5,
+                country_code="DE",
+                identifier=isin,
+                description="synthetic asset",
+                held_since=_LONG_HELD,
+            )
+        with pytest.raises(ForeignAssetRegisterValidationError, match="no subclave"):
+            create_foreign_asset_register_entry(
+                authority=operation,
+                asset_ref=_ref("1"),
+                asset_class=M720AssetClassCode.INSTITUCION_INVERSION_COLECTIVA,
+                subclave=1,
+                country_code="DE",
+                identifier=isin,
+                description="synthetic asset",
+                held_since=_LONG_HELD,
+            )
 
 
 def test_a_repeated_asset_ref_is_refused() -> None:

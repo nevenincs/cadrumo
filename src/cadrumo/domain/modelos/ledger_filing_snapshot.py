@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from decimal import Decimal
 from enum import StrEnum
+from typing import Self
 
 from pydantic import BaseModel, Field, NonNegativeInt, field_validator
 
@@ -30,7 +31,13 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.codes import IsoCurrencyCode
 from ...core.time.utc import UtcInstant
 from ...core.unit_proportion import UnitProportion
-from ...domain.calculations.registry.form_codes import require_form_width
+from ..calculations.registry.form_codes import require_form_width_for
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.ids import LegalRefId, SourceRefId
 
 
@@ -311,11 +318,11 @@ class LedgerEvidenceRow(BaseModel):
             raise ValueError("ledger evidence amount must be a non-negative magnitude; flow is carried by direction")
         return value
 
-    @field_validator("m210_official_tipo_renta_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m210.tipo_renta_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-declared field widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="LedgerEvidenceRow.validate_governed_facts")
+        require_form_width_for(self.m210_official_tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+        return self
 
 
 class ManualFactBasisEntry(BaseModel):
@@ -360,6 +367,61 @@ class LedgerFilingEvidence(BaseModel):
     #: basis it shows is only as wide as the set that produced it.
     fingerprint_field_set_version: int = 1
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate nested evidence rows against ``authority``."""
+        selected = require_explicit_authority(authority, subject="LedgerFilingEvidence.validate_governed_facts")
+        for row in self.rows:
+            row.validate_governed_facts(selected)
+        return self
+
+
+def create_ledger_evidence_row(*, authority: GovernedFactSource, **fields: object) -> LedgerEvidenceRow:
+    """Construct and validate one :class:`LedgerEvidenceRow` against ``authority``."""
+    return load_governed_model(LedgerEvidenceRow, fields, authority=authority)
+
+
+def load_ledger_evidence_row(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> LedgerEvidenceRow:
+    """Validate serialized ``data`` into a :class:`LedgerEvidenceRow` under ``authority``."""
+    return load_governed_model(LedgerEvidenceRow, data, authority=authority, strict=strict)
+
+
+def validate_ledger_evidence_row(
+    row: LedgerEvidenceRow,
+    *,
+    authority: GovernedFactSource,
+) -> LedgerEvidenceRow:
+    """Validate an existing :class:`LedgerEvidenceRow` against ``authority``."""
+    return validate_governed_model(row, authority=authority)
+
+
+def create_ledger_filing_evidence(*, authority: GovernedFactSource, **fields: object) -> LedgerFilingEvidence:
+    """Construct and validate one :class:`LedgerFilingEvidence` against ``authority``."""
+    return load_governed_model(LedgerFilingEvidence, fields, authority=authority)
+
+
+def load_ledger_filing_evidence(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> LedgerFilingEvidence:
+    """Validate serialized ``data`` into a :class:`LedgerFilingEvidence` under ``authority``."""
+    return load_governed_model(LedgerFilingEvidence, data, authority=authority, strict=strict)
+
+
+def validate_ledger_filing_evidence(
+    evidence: LedgerFilingEvidence,
+    *,
+    authority: GovernedFactSource,
+) -> LedgerFilingEvidence:
+    """Validate an existing :class:`LedgerFilingEvidence` against ``authority``."""
+    return validate_governed_model(evidence, authority=authority)
+
 
 __all__ = [
     "LedgerEvidenceRow",
@@ -368,6 +430,12 @@ __all__ = [
     "LedgerFilingStalenessVerdict",
     "LedgerRowFingerprint",
     "ManualFactBasisEntry",
+    "create_ledger_evidence_row",
+    "create_ledger_filing_evidence",
     "diff_ledger_fingerprints",
+    "load_ledger_evidence_row",
+    "load_ledger_filing_evidence",
     "snapshot_fingerprint",
+    "validate_ledger_evidence_row",
+    "validate_ledger_filing_evidence",
 ]

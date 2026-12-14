@@ -66,7 +66,7 @@ from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
 from ....core.bucket_pointer import resolve_repository_bucket_id
 from ....core.diagnostic_log import diagnostic_event, diagnostic_timing_event
-from ....core.external_constants import UTF_8_ENCODING
+from ....core.errors.hierarchy import CadrumoError
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
 from ....core.modelo import Modelo
@@ -79,7 +79,8 @@ from ....core.secure_object_write import (
 from ....core.time.clock import now, today_madrid
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.form_codes import form_for_role
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from ....domain.calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
@@ -103,6 +104,10 @@ from ....domain.modelos.calculation_revision_rendering import (
 from ....domain.modelos.errors import raise_catalogue_integrity_error
 from ....domain.modelos.work_unit import WorkUnitCatalogue
 from ..storage.crypto.encrypted_columns import secure_object_key_digest
+from ..storage.envelope.governed_fact_codec import (
+    decode_governed_envelope_payload,
+    encode_governed_envelope_payload,
+)
 from ..storage.master_key.active_session import current_active_bucket_session
 from ..storage.runtime_repository import secure_object_repository_for_bucket
 from ..storage.secure_object_namespaces import (
@@ -395,14 +400,20 @@ def _rendering_was_reused(revision: CalculationRevision, rendering_bodies: Mappi
 
 
 def _catalogue_validation_context(
-    aggregate_context: CalculationRevisionAggregateContext, rendering_bodies: Mapping[str, SavedRenderingBody]
+    aggregate_context: CalculationRevisionAggregateContext,
+    rendering_bodies: Mapping[str, SavedRenderingBody],
+    *,
+    authority: GovernedFactSource,
 ) -> dict[str, object]:
     """The validation context a stored catalogue is decoded under, whole or merged from reused revisions."""
-    return {
-        CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context,
-        "secure_calculation_revision": True,
-        SAVED_RENDERING_BODIES_CONTEXT: rendering_bodies,
-    }
+    return authority_context(
+        authority,
+        extra={
+            CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context,
+            "secure_calculation_revision": True,
+            SAVED_RENDERING_BODIES_CONTEXT: rendering_bodies,
+        },
+    )
 
 
 def _with_reused_revisions(
@@ -496,10 +507,12 @@ class CalculationRevisionCatalogueRepository:
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
         m303_rectificativa_taxpayer_tax_id: SubjectTaxId | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Bind the repository to a bucket id and/or an explicit secure-object store."""
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
         self._m303_rectificativa_taxpayer_tax_id = m303_rectificativa_taxpayer_tax_id
+        self._authority = authority
         self._last_validated: _ValidatedCatalogue | None = None
         if objects is not None:
             self._objects = objects
@@ -571,10 +584,26 @@ class CalculationRevisionCatalogueRepository:
                 decoding the record.
         """
         if operation is None:
+            selected = self._authority if isinstance(self._authority, PinnedAuthorityOperation) else None
+            if selected is None:
+                scoped = governed_facts_in_scope()
+                if isinstance(scoped, PinnedAuthorityOperation):
+                    selected = scoped
+            if selected is not None:
+                return self.load(operation=selected)
             with bundled_indexed_authority().operation() as indexed_operation:
                 return self.load(operation=indexed_operation)
         catalogue, _revision_id = self._load_revisioned(operation=operation)
         return catalogue
+
+    def _authority_scope(self, authority: GovernedFactSource | None):
+        selected = authority if authority is not None else self._authority
+        if selected is not None:
+            return contextlib.nullcontext(selected)
+        scoped = governed_facts_in_scope()
+        if scoped is not None:
+            return contextlib.nullcontext(scoped)
+        return bundled_indexed_authority().operation()
 
     def _load_revisioned(self, *, operation: PinnedAuthorityOperation) -> tuple[CalculationRevisionCatalogue, str]:
         """Validate one fresh record with one captured parent catalogue for either read door.
@@ -651,13 +680,17 @@ class CalculationRevisionCatalogueRepository:
         reused = {} if held is None else held.reusable_rendering_bodies(inputs)
         rendering_bodies = {
             **reused,
-            **self._verified_rendering_bodies(tuple(digest for digest in referenced if digest not in reused)),
+            **self._verified_rendering_bodies(
+                tuple(digest for digest in referenced if digest not in reused),
+                authority=inputs.operation,
+            ),
         }
         split = _split_catalogue(payload)
         revisions = {} if held is None or split is None else held.reusable_revisions(inputs, split, reused)
         catalogue = self._validated_catalogue(
             payload if split is None or not revisions else split.without(revisions),
             aggregate_context=inputs.aggregate_context,
+            authority=inputs.operation,
             rendering_bodies=rendering_bodies,
             reused_revisions=(revisions, () if split is None else tuple(split.revisions)),
         )
@@ -690,7 +723,12 @@ class CalculationRevisionCatalogueRepository:
             return self._last_validated
         return _SESSION_VALIDATED_CATALOGUES.held(engine)
 
-    def _verified_rendering_bodies(self, digests: tuple[str, ...]) -> dict[str, SavedRenderingBody]:
+    def _verified_rendering_bodies(
+        self,
+        digests: tuple[str, ...],
+        *,
+        authority: GovernedFactSource,
+    ) -> dict[str, SavedRenderingBody]:
         """Load and verify the stored body of every referenced rendering digest.
 
         Each row is read in one storage access, its AEAD and revision lineage
@@ -739,7 +777,7 @@ class CalculationRevisionCatalogueRepository:
                 raise _persistence_refusal(
                     "saved rendering snapshot row is unreadable", "rendering_snapshot_unreadable"
                 )
-            body = self._decoded_rendering_body(stored.payload)
+            body = self._decoded_rendering_body(stored.payload, authority=authority)
             if not body.holds_rendering_digest(digest):
                 raise _persistence_refusal(
                     "saved rendering snapshot row does not hold the body of its digest",
@@ -751,33 +789,42 @@ class CalculationRevisionCatalogueRepository:
         return bodies
 
     @staticmethod
-    def _decoded_rendering_body(payload: bytes) -> SavedRenderingBody:
+    def _decoded_rendering_body(payload: bytes, *, authority: GovernedFactSource) -> SavedRenderingBody:
         """Decode one stored rendering body and check its envelope's classification and version."""
-        from ..storage.envelope.contract import parameterized_envelope_type
-        from ..storage.schema_lineage import (
-            inner_envelope_classification_is_expected,
-            inner_envelope_version_is_current,
-        )
+        from ..storage.errors import ClassificationError, EnvelopeVersionError
 
         definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
-        envelope = None
-        with contextlib.suppress(ValidationError):
-            envelope = parameterized_envelope_type(SavedRenderingBody).model_validate_json(payload)
-        if envelope is None:
-            raise _persistence_refusal("saved rendering snapshot payload is invalid", "invalid_payload")
-        if not inner_envelope_classification_is_expected(
-            envelope.classification, definition.sensitivity
-        ) or not inner_envelope_version_is_current(envelope.schema_version, definition.schema_version):
+        unreadable = False
+        invalid = False
+        decoded: SavedRenderingBody | None = None
+        try:
+            decoded = decode_governed_envelope_payload(
+                payload,
+                namespace=definition.namespace,
+                object_key=definition.require_default_object_key(),
+                expected_classification=definition.sensitivity,
+                expected_schema_version=definition.schema_version,
+                model_type=SavedRenderingBody,
+                authority=authority,
+            )
+        except (ClassificationError, EnvelopeVersionError):
+            unreadable = True
+        except (ValidationError, CadrumoError, TypeError, ValueError):
+            invalid = True
+        if unreadable:
             raise _persistence_refusal(
                 "saved rendering snapshot envelope does not match its namespace", "rendering_snapshot_unreadable"
             )
-        return envelope.payload
+        if invalid or decoded is None:
+            raise _persistence_refusal("saved rendering snapshot payload is invalid", "invalid_payload")
+        return decoded
 
     def _validated_catalogue(
         self,
         payload: bytes,
         *,
         aggregate_context: CalculationRevisionAggregateContext,
+        authority: GovernedFactSource,
         rendering_bodies: dict[str, SavedRenderingBody] | None = None,
         reused_revisions: tuple[Mapping[str, CalculationRevision], tuple[str, ...]] = ({}, ()),
     ) -> CalculationRevisionCatalogue:
@@ -796,12 +843,17 @@ class CalculationRevisionCatalogueRepository:
             inner_envelope_version_is_current,
         )
 
+        validation_context = _catalogue_validation_context(
+            aggregate_context,
+            rendering_bodies or {},
+            authority=authority,
+        )
         envelope: Envelope[CalculationRevisionCatalogue] | None = None
         validation_failed = False
         try:
             envelope = Envelope[CalculationRevisionCatalogue].model_validate_json(
                 payload,
-                context=_catalogue_validation_context(aggregate_context, rendering_bodies or {}),
+                context=validation_context,
             )
         except ValidationError:
             validation_failed = True
@@ -856,8 +908,15 @@ class CalculationRevisionCatalogueRepository:
         catalogue = _with_reused_revisions(
             envelope.payload,
             *reused_revisions,
-            context=_catalogue_validation_context(aggregate_context, rendering_bodies or {}),
+            context=validation_context,
         )
+        governed_failed = False
+        try:
+            validate_governed_model(catalogue, authority=authority)
+        except (ValidationError, CadrumoError, ValueError):
+            governed_failed = True
+        if governed_failed:
+            raise _persistence_refusal("calculation-revision catalogue payload is invalid", "invalid_payload")
         for revision in catalogue.values():
             assert_revision_snapshot_evidence_coverage(revision)
         self._require_parent_coordinates(catalogue, work_units=aggregate_context.work_units)
@@ -919,7 +978,7 @@ class CalculationRevisionCatalogueRepository:
         from .modelos_work_units import WorkUnitCatalogueRepository
 
         work_units = WorkUnitCatalogueRepository(objects=self._objects).load()
-        filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load()
+        filing_records = ModeloRecordCatalogueRepository(objects=self._objects).load(authority=operation)
         justificantes = tuple(JustificanteRepository(objects=self._objects).iter_justificantes())
         snapshots: dict[str, RegistrySnapshot] = {
             unit.work_unit_id: operation.snapshot(
@@ -938,7 +997,12 @@ class CalculationRevisionCatalogueRepository:
             expected_taxpayer_tax_id=self._m303_rectificativa_taxpayer_tax_id,
         )
 
-    def save(self, catalogue: CalculationRevisionCatalogue) -> None:
+    def save(
+        self,
+        catalogue: CalculationRevisionCatalogue,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
         """Persist the calculation-revision catalogue to encrypted storage.
 
         Commits the :meth:`to_secure_object_write_unit` of ``catalogue`` in one
@@ -950,8 +1014,9 @@ class CalculationRevisionCatalogueRepository:
         Args:
             catalogue: The :class:`CalculationRevisionCatalogue` to serialise and
                 store.
+            authority: Optional governed-fact authority pinning validation.
         """
-        unit = self.to_secure_object_write_unit(catalogue)
+        unit = self.to_secure_object_write_unit(catalogue, authority=authority)
         self._objects.apply_batch(unit.writes, assertions=unit.assertions)
 
     def load_revisioned(
@@ -984,6 +1049,7 @@ class CalculationRevisionCatalogueRepository:
         *,
         expected_revision_id: str | None = None,
         work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> SecureObjectWriteUnit:
         """Return the writes and assertions that persist ``catalogue``, without committing them.
 
@@ -1018,58 +1084,67 @@ class CalculationRevisionCatalogueRepository:
                     work_units, expected_revision_id=work_units_revision_id
                 ),
             )
-        catalogue_write = self._storage.to_secure_object_write(
-            catalogue,
-            expected_revision_id=expected_revision_id,
-        )
-        _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue)
-        renderings: dict[str, CalculationRenderingSnapshot] = {}
-        for revision in catalogue.values():
-            rendering = revision.rendering_snapshot
-            if rendering is not None:
-                renderings.setdefault(rendering.rendering_digest, rendering)
-        definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
-        stored = self._objects.peek_many_revision_ids(definition.namespace, renderings) if renderings else {}
-        body_writes: list[SecureObjectWrite] = []
-        assertions: list[SecureObjectRevisionAssertion] = []
-        for digest, rendering in sorted(renderings.items()):
-            if digest not in stored:
-                body_writes.append(self._rendering_body_write(digest, rendering))
-                continue
-            stored_revision = stored[digest]
-            if stored_revision is None:
-                raise _persistence_refusal(
-                    "saved rendering snapshot row carries no revision", "rendering_snapshot_unreadable"
-                )
-            assertions.append(
-                SecureObjectRevisionAssertion(
-                    namespace=definition.namespace,
-                    object_key=digest,
-                    expected_revision_id=stored_revision,
-                )
+        with self._authority_scope(authority) as active_authority:
+            validate_governed_model(catalogue, authority=active_authority)
+            catalogue_write = self._storage.to_secure_object_write(
+                catalogue,
+                expected_revision_id=expected_revision_id,
+                serialization_context=authority_context(active_authority),
             )
+            _OVERRIDE_FREE_PAYLOADS.remember(catalogue_write.payload, catalogue)
+            renderings: dict[str, CalculationRenderingSnapshot] = {}
+            for revision in catalogue.values():
+                rendering = revision.rendering_snapshot
+                if rendering is not None:
+                    renderings.setdefault(rendering.rendering_digest, rendering)
+            definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
+            stored = self._objects.peek_many_revision_ids(definition.namespace, renderings) if renderings else {}
+            body_writes: list[SecureObjectWrite] = []
+            assertions: list[SecureObjectRevisionAssertion] = []
+            for digest, rendering in sorted(renderings.items()):
+                if digest not in stored:
+                    body_writes.append(self._rendering_body_write(digest, rendering, authority=active_authority))
+                    continue
+                stored_revision = stored[digest]
+                if stored_revision is None:
+                    raise _persistence_refusal(
+                        "saved rendering snapshot row carries no revision", "rendering_snapshot_unreadable"
+                    )
+                assertions.append(
+                    SecureObjectRevisionAssertion(
+                        namespace=definition.namespace,
+                        object_key=digest,
+                        expected_revision_id=stored_revision,
+                    )
+                )
         _catalogue_phase("encode_end")
         return SecureObjectWriteUnit(writes=(*work_writes, catalogue_write, *body_writes), assertions=tuple(assertions))
 
     @staticmethod
-    def _rendering_body_write(digest: str, rendering: CalculationRenderingSnapshot) -> SecureObjectWrite:
+    def _rendering_body_write(
+        digest: str,
+        rendering: CalculationRenderingSnapshot,
+        *,
+        authority: GovernedFactSource,
+    ) -> SecureObjectWrite:
         """Prepare the create-only row holding the shareable body of one rendering digest."""
-        from ..storage.envelope.contract import parameterized_envelope_type
-
         definition = MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE
-        envelope = parameterized_envelope_type(SavedRenderingBody)(
-            schema_version=definition.schema_version,
-            written_at=now(),
+        written_at = now()
+        payload = encode_governed_envelope_payload(
+            rendering.saved_body(),
             classification=definition.sensitivity,
-            payload=rendering.saved_body(),
+            schema_version=definition.schema_version,
+            authority=authority,
+            written_at=written_at,
+            validate_before_encode=True,
         )
         return SecureObjectWrite(
             namespace=definition.namespace,
             object_key=digest,
             classification=definition.sensitivity,
             schema_version=definition.schema_version,
-            written_at=envelope.written_at,
-            payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
+            written_at=written_at,
+            payload=payload,
             expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
         )
 
@@ -1079,6 +1154,7 @@ class CalculationRevisionCatalogueRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
@@ -1100,8 +1176,13 @@ class CalculationRevisionCatalogueRepository:
                 run added between the read and this call is discarded -- and a
                 dropped calculation revision is a dropped tax computation. Omit
                 only when the catalogue was not derived from a read.
+            authority: Optional governed-fact authority pinning validation.
         """
-        unit = self.to_secure_object_write_unit(catalogue, expected_revision_id=expected_revision_id)
+        unit = self.to_secure_object_write_unit(
+            catalogue,
+            expected_revision_id=expected_revision_id,
+            authority=authority,
+        )
         self._objects.apply_batch((*unit.writes, *extra_writes), assertions=unit.assertions)
 
 

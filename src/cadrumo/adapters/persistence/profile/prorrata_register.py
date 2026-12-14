@@ -22,6 +22,7 @@ See Also:
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from decimal import Decimal
 from pathlib import Path
 
@@ -35,7 +36,15 @@ from ....application.prorrata_register.sector_lifecycle import (
 from ....application.prorrata_register.seed import prior_definitiva_source_coordinates
 from ....core.errors.hierarchy import CadrumoError
 from ....core.logging import get_logger
-from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
+from ....core.secure_object_write import (
+    ABSENT_SECURE_OBJECT_REVISION_ID,
+    DEFAULT_WRITE_PROVENANCE,
+    SecureObjectRevisionAssertion,
+    SecureObjectWrite,
+)
+from ....core.time.clock import now
+from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.prorrata_register.register import (
     ProrrataOperatorGrossDeclaration,
@@ -44,13 +53,13 @@ from ....domain.prorrata_register.register import (
     ProrrataRegisterError,
     SectorDefinition,
 )
+from ..storage.envelope.governed_fact_codec import decode_governed_json, encode_governed_json
 from ..storage.errors import StorageValidationError
+from ..storage.namespace_registry import secure_object_logical_path
 from ..storage.secure_object_namespaces import CALCULATION_OBSERVATIONS_NAMESPACE, PROFILE_PRORRATA_REGISTER_NAMESPACE
 from ..storage.sql.secure_objects import SecureObjectRepository
-from .secure_model_document import (
-    ProfileBareModelSecurePersistence,
-    resolve_profile_secure_object_repository,
-)
+from .revision_guarded_singleton_mutation import mutate_revision_guarded_singleton
+from .secure_model_document import resolve_profile_secure_object_repository
 
 _log = get_logger(__name__)
 
@@ -71,6 +80,7 @@ class ProrrataRegisterRepository:
         *,
         bucket_id: str | None = None,
         objects: SecureObjectRepository | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Initialise the repository.
 
@@ -83,16 +93,30 @@ class ProrrataRegisterRepository:
             objects: Explicit :class:`SecureObjectRepository` override (tests).
                 When neither ``objects`` nor ``bucket_id`` is supplied, defaults
                 to the active-bucket secure object store.
+            authority: Optional governed-fact authority pinning loads and writes.
         """
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
         resolved_objects = resolve_profile_secure_object_repository(objects=objects, bucket_id=bucket_id)
         self._objects = resolved_objects
-        self._storage = ProfileBareModelSecurePersistence(
-            objects=resolved_objects,
-            definition=PROFILE_PRORRATA_REGISTER_NAMESPACE,
-            model_type=ProrrataRegister,
-            empty_document=ProrrataRegister,
-        )
+        self._definition = PROFILE_PRORRATA_REGISTER_NAMESPACE
+        self._authority = authority
+
+    @property
+    def _namespace(self) -> str:
+        return self._definition.namespace
+
+    @property
+    def _object_key(self) -> str:
+        return self._definition.require_default_object_key()
+
+    def _authority_scope(self, authority: GovernedFactSource | None):
+        selected = authority if authority is not None else self._authority
+        if selected is not None:
+            return nullcontext(selected)
+        scoped = governed_facts_in_scope()
+        if scoped is not None:
+            return nullcontext(scoped)
+        return bundled_indexed_authority().operation()
 
     @property
     def bucket_id(self) -> str | None:
@@ -109,9 +133,9 @@ class ProrrataRegisterRepository:
     @property
     def envelope_path(self) -> Path:
         """Logical path retained for callers that display the storage target."""
-        return self._storage.logical_path(PRORRATA_REGISTER_FILENAME)
+        return secure_object_logical_path(self._namespace, PRORRATA_REGISTER_FILENAME)
 
-    def load(self) -> ProrrataRegister:
+    def load(self, *, authority: GovernedFactSource | None = None) -> ProrrataRegister:
         """Load the register, returning an empty document when absent.
 
         Returns:
@@ -122,35 +146,42 @@ class ProrrataRegisterRepository:
                 or decrypted.
         """
         try:
-            return self._storage.load()
+            register, _revision_id = self.load_revisioned(authority=authority)
+            return register
         except (OSError, CadrumoError) as exc:
             _log.debug(
                 "prorrata register load failed",
                 extra={
-                    "namespace": self._storage.namespace,
-                    "object_key": self._storage.object_key,
+                    "namespace": self._namespace,
+                    "object_key": self._object_key,
                     "error_type": type(exc).__name__,
                 },
             )
             raise ProrrataRegisterError(
-                f"unable to load prorrata register: {self._storage.object_key}",
-                context={"namespace": self._storage.namespace, "object_key": self._storage.object_key},
+                f"unable to load prorrata register: {self._object_key}",
+                context={"namespace": self._namespace, "object_key": self._object_key},
             ) from exc
 
-    def save(self, register: ProrrataRegister) -> None:
+    def save(
+        self,
+        register: ProrrataRegister,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
         """Persist ``register`` as FINANCIAL-class ciphertext.
 
         Args:
             register: Register document to encrypt and write.
+            authority: Optional governed-fact authority pinning validation.
         """
-        self._storage.save(register)
+        self._objects.save_many((self.to_secure_object_write(register, authority=authority),))
         _log.info(
             "saved %d prorrata register entries to secure object %s",
             len(register.entries),
-            self._storage.object_key,
+            self._object_key,
         )
 
-    def load_revisioned(self) -> tuple[ProrrataRegister, str]:
+    def load_revisioned(self, *, authority: GovernedFactSource | None = None) -> tuple[ProrrataRegister, str]:
         """Return the register and the revision id it was read at.
 
         The read a guarded co-commit needs: this register is composed into the
@@ -158,13 +189,26 @@ class ProrrataRegisterRepository:
         unguarded write puts the whole singleton row back over a sector entry
         another writer added in between.
         """
-        return self._storage.load_revisioned()
+        record = self._objects.load(
+            self._namespace,
+            self._object_key,
+            expected_class=self._definition.sensitivity,
+            max_supported_version=self._definition.schema_version,
+        )
+        if record is None:
+            return ProrrataRegister(), ABSENT_SECURE_OBJECT_REVISION_ID
+        with self._authority_scope(authority) as active_authority:
+            return (
+                decode_governed_json(ProrrataRegister, record.payload, authority=active_authority),
+                record.revision_id,
+            )
 
     def to_secure_object_write(
         self,
         register: ProrrataRegister,
         *,
         expected_revision_id: str | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> SecureObjectWrite:
         """Return the secure-object upsert for ``register`` without committing it.
 
@@ -172,7 +216,43 @@ class ProrrataRegisterRepository:
         the filed revision and filing catalogue in one secure-object transaction,
         mirroring the participation-index write pattern.
         """
-        return self._storage.to_secure_object_write(register, expected_revision_id=expected_revision_id)
+        with self._authority_scope(authority) as active_authority:
+            payload = encode_governed_json(
+                register,
+                authority=active_authority,
+                validate_before_encode=True,
+            )
+        return SecureObjectWrite(
+            namespace=self._namespace,
+            object_key=self._object_key,
+            classification=self._definition.sensitivity,
+            schema_version=self._definition.schema_version,
+            written_at=now(),
+            payload=payload,
+            write_provenance=DEFAULT_WRITE_PROVENANCE,
+            expected_revision_id=expected_revision_id,
+        )
+
+    def mutate(
+        self,
+        mutation: Callable[[ProrrataRegister], ProrrataRegister],
+        *,
+        authority: GovernedFactSource | None = None,
+        attempts: int = 4,
+    ) -> ProrrataRegister:
+        """Apply ``mutation`` to the stored register as one revision-guarded unit of work."""
+        with self._authority_scope(authority) as active_authority:
+            return mutate_revision_guarded_singleton(
+                mutation,
+                load_revisioned=lambda: self.load_revisioned(authority=active_authority),
+                write=lambda document, expected_revision_id: self.to_secure_object_write(
+                    document,
+                    expected_revision_id=expected_revision_id,
+                    authority=active_authority,
+                ),
+                save=lambda write: self._objects.save_many((write,)),
+                attempts=attempts,
+            )
 
     def commit_whole_carried_seed(
         self,
@@ -181,6 +261,7 @@ class ProrrataRegisterRepository:
         ejercicio: int,
         expected_revision_id: str,
         source_snapshot: ProrrataPriorSettlementSourceSnapshot,
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Fence every possible unmembered prior definitive source row and the register in one transaction."""
         if source_snapshot.backend_identity is not self._objects.engine:
@@ -205,11 +286,16 @@ class ProrrataRegisterRepository:
             for revision in source_snapshot.revisions
         )
         self._objects.apply_batch(
-            (self.to_secure_object_write(register, expected_revision_id=expected_revision_id),),
+            (self.to_secure_object_write(register, expected_revision_id=expected_revision_id, authority=authority),),
             assertions=assertions,
         )
 
-    def upsert_entry(self, entry: ProrrataRegisterEntry) -> ProrrataRegister:
+    def upsert_entry(
+        self,
+        entry: ProrrataRegisterEntry,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> ProrrataRegister:
         """Atomically add or replace ``entry`` by its ``(ejercicio, sector_id)`` key.
 
         The register carries one entry per ``(ejercicio, sector_id)`` key across
@@ -229,6 +315,7 @@ class ProrrataRegisterRepository:
 
         Args:
             entry: The entry to insert or update.
+            authority: Optional governed-fact authority pinning validation.
 
         Returns:
             The :class:`ProrrataRegister` including the entry.
@@ -251,7 +338,7 @@ class ProrrataRegisterRepository:
                 gross_declarations=current.gross_declarations,
             )
 
-        return self._storage.mutate(_apply)
+        return self.mutate(_apply, authority=authority)
 
     def seed_sector_carried(
         self,
@@ -259,6 +346,7 @@ class ProrrataRegisterRepository:
         sector_id: str,
         *,
         validate_entry: Callable[[ProrrataRegisterEntry], None],
+        authority: GovernedFactSource | None = None,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         """Read the prior definitive again on every register CAS attempt."""
 
@@ -271,7 +359,7 @@ class ProrrataRegisterRepository:
             validate_entry(entry)
             return _replace_entry(current, entry)
 
-        committed = self._storage.mutate(_apply)
+        committed = self.mutate(_apply, authority=authority)
         entry = committed.entry_for(ejercicio, sector_id=sector_id)
         if entry is None:
             raise ProrrataRegisterError("committed sector carry entry is missing")
@@ -286,6 +374,7 @@ class ProrrataRegisterRepository:
         sin_derecho_volume: Decimal,
         producing_snapshot_ref: RegistrySnapshotRef,
         validate_entry: Callable[[ProrrataRegisterEntry], None],
+        authority: GovernedFactSource | None = None,
     ) -> tuple[ProrrataRegister, ProrrataRegisterEntry]:
         """Settle from the latest current-year sector entry on each CAS attempt."""
 
@@ -304,13 +393,18 @@ class ProrrataRegisterRepository:
             validate_entry(entry)
             return _replace_entry(current, entry)
 
-        committed = self._storage.mutate(_apply)
+        committed = self.mutate(_apply, authority=authority)
         entry = committed.entry_for(ejercicio, sector_id=sector_id)
         if entry is None:
             raise ProrrataRegisterError("committed sector settlement entry is missing")
         return committed, entry
 
-    def upsert_sector_definition(self, definition: SectorDefinition) -> ProrrataRegister:
+    def upsert_sector_definition(
+        self,
+        definition: SectorDefinition,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> ProrrataRegister:
         """Atomically add or replace a differentiated-sector definition by its ``sector_id``.
 
         The register carries one :class:`SectorDefinition` per ``sector_id``
@@ -322,6 +416,7 @@ class ProrrataRegisterRepository:
         Args:
             definition: The differentiated-sector partition entry to insert or
                 update.
+            authority: Optional governed-fact authority pinning validation.
 
         Carries the same revision guard as :meth:`upsert_entry`, and for the
         same reason: the two methods write the SAME singleton row, so an
@@ -347,11 +442,13 @@ class ProrrataRegisterRepository:
                 gross_declarations=current.gross_declarations,
             )
 
-        return self._storage.mutate(_apply)
+        return self.mutate(_apply, authority=authority)
 
     def rewrite_gross_declarations(
         self,
         rewrite: Callable[[ProrrataRegister], tuple[ProrrataOperatorGrossDeclaration, ...]],
+        *,
+        authority: GovernedFactSource | None = None,
     ) -> ProrrataRegister:
         """Atomically replace the operator gross declarations derived from the latest register.
 
@@ -369,7 +466,7 @@ class ProrrataRegisterRepository:
         def _apply(current: ProrrataRegister) -> ProrrataRegister:
             return current.with_gross_declarations(rewrite(current))
 
-        return self._storage.mutate(_apply)
+        return self.mutate(_apply, authority=authority)
 
 
 __all__ = [

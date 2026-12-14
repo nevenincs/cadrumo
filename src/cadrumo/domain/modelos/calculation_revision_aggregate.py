@@ -17,7 +17,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.form_codes import form_for_role
-from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.schema import RegistrySnapshot
 from ..calculations.registry.schema_references import SourceReference
 from ..justificante.schema import Justificante
@@ -60,13 +60,15 @@ def validate_calculation_revision_aggregate(
     revision: CalculationRevision,
     *,
     context: CalculationRevisionAggregateContext,
+    authority: GovernedFactSource | None = None,
 ) -> ValidatedM303RectificativaEvidence | None:
     """Validate one amendment :class:`~CalculationRevision` against its parent and evidence chain."""
     identity = _rectificativa_identity(revision)
     if identity is None:
         return None
+    selected_authority = require_governed_fact_authority(authority, subject="M303 rectificativa revision validation")
     work_unit = _require_parent_work_unit(revision, context)
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=selected_authority):
         if identity.m303_rectificativa_motive is not None:
             raise ModeloValidationError(
                 "an M303 rectificativa motive is forbidden for another modelo",
@@ -77,9 +79,9 @@ def validate_calculation_revision_aggregate(
 
     m303 = _require_m303_filing_evidence(revision)
     record_design = _validate_m303_evidence_coordinate(m303, work_unit)
-    snapshot = _require_registry_snapshot(context, work_unit)
+    snapshot = _require_registry_snapshot(context, work_unit, authority=selected_authority)
     _validate_record_design_authority(snapshot, record_design)
-    motive = _require_rectificativa_motive(identity, work_unit, record_design)
+    motive = _require_rectificativa_motive(identity, work_unit, record_design, authority=selected_authority)
     receipt = _require_target_receipt(identity, context, work_unit)
     if context.expected_taxpayer_tax_id is None:
         raise ModeloValidationError(
@@ -188,6 +190,8 @@ def _validate_m303_evidence_coordinate(
 def _require_registry_snapshot(
     context: CalculationRevisionAggregateContext,
     work_unit: WorkUnit,
+    *,
+    authority: GovernedFactSource,
 ) -> RegistrySnapshot:
     """Resolve the exact law-selected registry snapshot for a work unit.
 
@@ -204,7 +208,10 @@ def _require_registry_snapshot(
             no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
             record=ModeloValidatedRecord.CALCULATION_REVISION,
         )
-    if snapshot.modelo.id != form_for_role("iva.periodic") or snapshot.revision.id != work_unit.revision_id:
+    if (
+        snapshot.modelo.id != form_for_role("iva.periodic", authority=authority)
+        or snapshot.revision.id != work_unit.revision_id
+    ):
         raise ModeloValidationError(
             "M303 rectificativa registry snapshot disagrees with its parent WorkUnit",
             no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
@@ -237,9 +244,10 @@ def _require_rectificativa_motive(
     identity: CalculationRevisionAmendmentIdentity,
     work_unit: WorkUnit,
     record_design: SourceReference,
+    *,
+    authority: GovernedFactSource,
 ) -> M303RectificativaMotive:
     """Validate and return the persisted motive for the exact M303 design."""
-    authority = require_governed_fact_authority(None, subject="M303 rectificativa revision validation")
     if not isinstance(authority, PinnedAuthorityOperation):
         raise ModeloValidationError(
             "M303 rectificativa validation requires a published generation-pinned authority",

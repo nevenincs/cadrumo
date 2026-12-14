@@ -43,7 +43,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -59,8 +59,18 @@ from ...core.prorrata_register import (
     ProrrataRegisterRegime,
     SectorDiferenciadoLetra,
 )
-from ...domain.calculations.registry.form_codes import require_form_width
-from ..calculations.registry.form_codes import exceeds_form_bound, resolve_form_codes
+from ...domain.calculations.registry.form_codes import (
+    exceeds_form_bound_for,
+    require_form_width_for,
+    resolve_form_codes,
+)
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.prorrata_register_catalogue import (
     carried_prior_definitiva_prorrata_provenance,
     especial_prorrata_register_regime,
@@ -121,14 +131,14 @@ def _read_schema_version_forward(value: str, *, record: str) -> str:
 # never be a modelled filing year.
 
 
-def _referenced_provenances() -> frozenset[ProrrataProvisionalProvenance]:
+def _referenced_provenances(*, authority: GovernedFactSource) -> frozenset[ProrrataProvisionalProvenance]:
     """Resolve the registry-declared document-backed provenance partition."""
-    return prorrata_referenced_provenances()
+    return prorrata_referenced_provenances(authority=authority)
 
 
-def _provenance_precedence() -> tuple[ProrrataProvisionalProvenance, ...]:
+def _provenance_precedence(*, authority: GovernedFactSource) -> tuple[ProrrataProvisionalProvenance, ...]:
     """Resolve the registry-declared art. 105 precedence ladder."""
-    return prorrata_provenance_precedence()
+    return prorrata_provenance_precedence(authority=authority)
 
 
 class ProrrataEspecialTransitionEvidence(BaseModel):
@@ -149,13 +159,6 @@ class ProrrataEspecialTransitionEvidence(BaseModel):
     kind: ProrrataEspecialTransitionKind
     evidence_reference: str = Field(min_length=1, max_length=256)
 
-    @field_validator("kind", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _kind_is_registry_declared(cls, value: object) -> ProrrataEspecialTransitionKind:
-        """Translate the persisted token through the domain registry catalogue."""
-        return require_prorrata_transition(value)
-
     @field_validator("evidence_reference")
     @classmethod
     @pydantic_validation_boundary
@@ -164,6 +167,16 @@ class ProrrataEspecialTransitionEvidence(BaseModel):
         if not value.strip():
             raise ProrrataRegisterValidationError("prorrata especial transition evidence_reference must not be blank")
         return value
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate the transition kind against ``authority``."""
+        selected = require_explicit_authority(
+            authority, subject="ProrrataEspecialTransitionEvidence.validate_governed_facts"
+        )
+        normalized = require_prorrata_transition(self.kind, authority=selected)
+        if normalized != self.kind:
+            return self.model_copy(update={"kind": normalized})
+        return self
 
 
 class SectorDefinition(BaseModel):
@@ -198,13 +211,6 @@ class SectorDefinition(BaseModel):
     letra: SectorDiferenciadoLetra
     member_activity_codes: tuple[str, ...] = Field(min_length=1)
 
-    @field_validator("letra", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _letra_is_registry_declared(cls, value: object) -> SectorDiferenciadoLetra:
-        """Translate the persisted sector letter through the domain catalogue."""
-        return require_sector_diferenciado_letra(value)
-
     @field_validator("member_activity_codes")
     @classmethod
     @pydantic_validation_boundary
@@ -215,9 +221,18 @@ class SectorDefinition(BaseModel):
                 raise ProrrataRegisterValidationError("member_activity_codes must not contain a blank code")
         return value
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate the sector letter against ``authority``."""
+        selected = require_explicit_authority(authority, subject="SectorDefinition.validate_governed_facts")
+        normalized = require_sector_diferenciado_letra(self.letra, authority=selected)
+        if normalized != self.letra:
+            return self.model_copy(update={"letra": normalized})
+        return self
 
-def _activity_slots() -> int:
-    return int(resolve_form_codes("form-row-codes").code("m303.prorrata.activity_slots"))
+
+def _activity_slots(*, authority: GovernedFactSource | None = None) -> int:
+    selected = require_governed_fact_authority(authority, subject="m303.prorrata.activity_slots")
+    return int(resolve_form_codes("form-row-codes", authority=selected).code("m303.prorrata.activity_slots"))
 
 
 class ProrrataActivityRow(BaseModel):
@@ -243,14 +258,6 @@ class ProrrataActivityRow(BaseModel):
     percentage: Decimal = Field(ge=Decimal("0"), le=HUNDRED)
     evidence_reference: str = Field(min_length=1, max_length=256)
 
-    @field_validator("slot")
-    @classmethod
-    @pydantic_validation_boundary
-    def _slot_is_a_declared_row(cls, slot: int) -> int:
-        if exceeds_form_bound(slot, "m303.prorrata.activity_slots"):
-            raise ValueError(f"activity row slot {slot} is past the form's declared rows")
-        return slot
-
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _deductible_operations_do_not_exceed_total(self) -> ProrrataActivityRow:
@@ -261,11 +268,13 @@ class ProrrataActivityRow(BaseModel):
             )
         return self
 
-    @field_validator("cnae_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _cnae_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m303.prorrata.cnae_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate slot bounds and CNAE width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ProrrataActivityRow.validate_governed_facts")
+        if exceeds_form_bound_for(self.slot, "m303.prorrata.activity_slots", authority=selected):
+            raise ProrrataRegisterValidationError(f"activity row slot {self.slot} is past the form's declared rows")
+        require_form_width_for(self.cnae_code, "m303.prorrata.cnae_digits", authority=selected)
+        return self
 
 
 class ProrrataRegisterEntry(BaseModel):
@@ -342,23 +351,6 @@ class ProrrataRegisterEntry(BaseModel):
     source_registry_snapshot_refs: tuple[RegistrySnapshotRef, ...]
     schema_version: str = PRORRATA_REGISTER_SCHEMA_VERSION
 
-    @field_validator("regime", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _regime_is_registry_declared(cls, value: object) -> ProrrataRegisterRegime:
-        """Translate the persisted regime through the domain registry catalogue."""
-        return require_prorrata_register_regime(value)
-
-    @field_validator("provisional_provenance", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _provenance_is_registry_declared(
-        cls,
-        value: object,
-    ) -> ProrrataProvisionalProvenance | None:
-        """Translate a persisted provenance through the domain registry catalogue."""
-        return None if value is None else require_prorrata_provenance(value)
-
     @field_validator("schema_version")
     @classmethod
     @pydantic_validation_boundary
@@ -369,14 +361,32 @@ class ProrrataRegisterEntry(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_field_coupling(self) -> ProrrataRegisterEntry:
-        """Enforce that the provisional, referenced, and settlement field groups are coherent."""
+        """Enforce structural coupling of interrupted, provisional, and settlement groups."""
         _validate_interrupted_entry_fields(self)
-        _validate_provisional_field_coupling(self)
+        _validate_provisional_pair(self)
         _validate_settlement_field_coupling(self)
-        _validate_source_observation_provenance(self)
-        _validate_registry_snapshot_coordinates(self)
-        _validate_especial_transition_regime(self)
         return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate regime, provenance, and transition rules against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ProrrataRegisterEntry.validate_governed_facts")
+        regime = require_prorrata_register_regime(self.regime, authority=selected)
+        provenance = (
+            None
+            if self.provisional_provenance is None
+            else require_prorrata_provenance(self.provisional_provenance, authority=selected)
+        )
+        updates: dict[str, object] = {}
+        if regime != self.regime:
+            updates["regime"] = regime
+        if provenance != self.provisional_provenance:
+            updates["provisional_provenance"] = provenance
+        normalized = self.model_copy(update=updates) if updates else self
+        _validate_provisional_authorisation_coupling(normalized, authority=selected)
+        _validate_source_observation_provenance(normalized, authority=selected)
+        _validate_registry_snapshot_coordinates(normalized, authority=selected)
+        _validate_especial_transition_regime(normalized, authority=selected)
+        return normalized
 
 
 def _validate_interrupted_entry_fields(entry: ProrrataRegisterEntry) -> None:
@@ -397,13 +407,21 @@ def _validate_interrupted_entry_fields(entry: ProrrataRegisterEntry) -> None:
         )
 
 
-def _validate_provisional_field_coupling(entry: ProrrataRegisterEntry) -> None:
-    """Validate the provisional percentage, provenance, and referenced-authorisation group."""
+def _validate_provisional_pair(entry: ProrrataRegisterEntry) -> None:
+    """Validate structural pairing of provisional percentage and provenance."""
     if (entry.provisional_percentage is None) != (entry.provisional_provenance is None):
         raise ProrrataRegisterValidationError(
             "provisional_percentage and provisional_provenance must be present or absent together"
         )
-    referenced = entry.provisional_provenance in _referenced_provenances()
+
+
+def _validate_provisional_authorisation_coupling(
+    entry: ProrrataRegisterEntry,
+    *,
+    authority: GovernedFactSource,
+) -> None:
+    """Validate that referenced provenances and authorisation references agree."""
+    referenced = entry.provisional_provenance in _referenced_provenances(authority=authority)
     if referenced and entry.authorisation_reference is None:
         raise ProrrataRegisterValidationError(
             f"provenance {entry.provisional_provenance} requires an authorisation_reference"
@@ -428,36 +446,51 @@ def _validate_settlement_field_coupling(entry: ProrrataRegisterEntry) -> None:
         )
 
 
-def _validate_source_observation_provenance(entry: ProrrataRegisterEntry) -> None:
+def _validate_source_observation_provenance(
+    entry: ProrrataRegisterEntry,
+    *,
+    authority: GovernedFactSource,
+) -> None:
     """Restrict source observations to the carried-prior-definitive lifecycle."""
     if (
         entry.source_observation_ref is not None
-        and entry.provisional_provenance != carried_prior_definitiva_prorrata_provenance()
+        and entry.provisional_provenance != carried_prior_definitiva_prorrata_provenance(authority=authority)
     ):
         raise ProrrataRegisterValidationError(
             "source_observation_ref is permitted only for a carried_prior_definitiva entry"
         )
 
 
-def _validate_registry_snapshot_coordinates(entry: ProrrataRegisterEntry) -> None:
+def _validate_registry_snapshot_coordinates(
+    entry: ProrrataRegisterEntry,
+    *,
+    authority: GovernedFactSource,
+) -> None:
     """Require the producing registry coordinate for every derived percentage."""
-    carries_prior_definitive = entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance()
+    carries_prior_definitive = entry.provisional_provenance == carried_prior_definitiva_prorrata_provenance(
+        authority=authority
+    )
     if carries_prior_definitive and not entry.source_registry_snapshot_refs:
         raise ProrrataRegisterValidationError("carried-prior prorrata values require source_registry_snapshot_refs")
 
 
-def _validate_especial_transition_regime(entry: ProrrataRegisterEntry) -> None:
+def _validate_especial_transition_regime(
+    entry: ProrrataRegisterEntry,
+    *,
+    authority: GovernedFactSource,
+) -> None:
     """Require the regime declared by a typed especial option or revocation."""
     transition = entry.especial_transition
     if transition is None:
         return
+    is_option = transition.kind == opcion_prorrata_transition(authority=authority)
     required_regime = (
-        especial_prorrata_register_regime()
-        if transition.kind == opcion_prorrata_transition()
-        else general_prorrata_register_regime()
+        especial_prorrata_register_regime(authority=authority)
+        if is_option
+        else general_prorrata_register_regime(authority=authority)
     )
     if entry.regime != required_regime:
-        verb = "option" if transition.kind == opcion_prorrata_transition() else "revocation"
+        verb = "option" if is_option else "revocation"
         raise ProrrataRegisterValidationError(
             f"prorrata especial {verb} requires current {required_regime.value} regime"
         )
@@ -487,6 +520,8 @@ class ProrrataProvisionalResolution(BaseModel):
 
 def resolve_provisional_percentage(
     candidates: Iterable[ProrrataRegisterEntry],
+    *,
+    authority: GovernedFactSource | None = None,
 ) -> ProrrataProvisionalResolution:
     """Resolve the in-force provisional percentage among candidate entries by the LIVA art. 105 ladder.
 
@@ -502,17 +537,20 @@ def resolve_provisional_percentage(
         candidates: Register entries to resolve among. In the normal register
             this is the (at most one) entry for a ``(ejercicio, sector)`` key; the
             seeding/override recording path supplies several provenance candidates.
+        authority: Explicit governed-fact authority for the precedence ladder.
 
     Returns:
         A :class:`ProrrataProvisionalResolution` naming the winning percentage and
         provenance, or both ``None`` when unresolved.
     """
+    selected = require_governed_fact_authority(authority, subject="resolve_provisional_percentage")
+    precedence = _provenance_precedence(authority=selected)
     winner: ProrrataRegisterEntry | None = None
     winning_rank: int | None = None
     for entry in candidates:
         if entry.provisional_percentage is None or entry.provisional_provenance is None:
             continue
-        rank = _provenance_precedence().index(entry.provisional_provenance)
+        rank = precedence.index(entry.provisional_provenance)
         if winning_rank is None or rank < winning_rank:
             winner = entry
             winning_rank = rank
@@ -690,12 +728,17 @@ class ProrrataRegister(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _transitions_are_continuous_and_unambiguous(self) -> ProrrataRegister:
-        """Require transition evidence to agree with its prior same-sector state."""
+        """Enforce structural per-ejercicio transition kind and reference uniqueness."""
         kinds_by_ejercicio, references_by_ejercicio = _especial_transition_evidence(self.entries)
         _validate_one_transition_kind_per_ejercicio(kinds_by_ejercicio)
         _validate_one_transition_reference_per_ejercicio(references_by_ejercicio)
-        _validate_option_follows_no_prior_especial_state(self)
-        _validate_revocation_prior_especial_state(self)
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate cross-year transition continuity against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ProrrataRegister.validate_governed_facts")
+        _validate_option_follows_no_prior_especial_state(self, authority=selected)
+        _validate_revocation_prior_especial_state(self, authority=selected)
         return self
 
     @property
@@ -742,19 +785,31 @@ class ProrrataRegister(BaseModel):
         rows = (row for row in self.activity_rows if row.ejercicio == ejercicio)
         return tuple(sorted(rows, key=lambda row: row.slot))
 
-    def requires_activity_rows_for(self, ejercicio: int) -> bool:
+    def requires_activity_rows_for(
+        self,
+        ejercicio: int,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> bool:
         """Whether the recorded prorrata regime makes the five rows applicable."""
+        selected = require_governed_fact_authority(authority, subject="ProrrataRegister.requires_activity_rows_for")
+        no_prorrata = ninguna_prorrata_register_regime(authority=selected)
         return any(
-            not entry.interrupted and entry.regime != ninguna_prorrata_register_regime()
-            for entry in self.entries_for_ejercicio(ejercicio)
+            not entry.interrupted and entry.regime != no_prorrata for entry in self.entries_for_ejercicio(ejercicio)
         )
 
-    def activity_rows_complete_for(self, ejercicio: int) -> bool:
+    def activity_rows_complete_for(
+        self,
+        ejercicio: int,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> bool:
         """Whether an applicable year has exactly the declared official rows."""
-        if not self.requires_activity_rows_for(ejercicio):
+        selected = require_governed_fact_authority(authority, subject="ProrrataRegister.activity_rows_complete_for")
+        if not self.requires_activity_rows_for(ejercicio, authority=selected):
             return True
         rows = self.activity_rows_for_ejercicio(ejercicio)
-        slots = range(1, _activity_slots() + 1)
+        slots = range(1, _activity_slots(authority=selected) + 1)
         return len(rows) == len(slots) and {row.slot for row in rows} == set(slots)
 
     def entry_for(self, ejercicio: int, *, sector_id: str | None = None) -> ProrrataRegisterEntry | None:
@@ -792,7 +847,13 @@ class ProrrataRegister(BaseModel):
             gross_declarations=gross_declarations,
         )
 
-    def resolve_provisional(self, ejercicio: int, *, sector_id: str | None = None) -> ProrrataProvisionalResolution:
+    def resolve_provisional(
+        self,
+        ejercicio: int,
+        *,
+        sector_id: str | None = None,
+        authority: GovernedFactSource | None = None,
+    ) -> ProrrataProvisionalResolution:
         """Resolve the in-force provisional percentage for a ``(ejercicio, sector_id)`` key.
 
         Filters the register to the key's entry and applies
@@ -800,7 +861,7 @@ class ProrrataRegister(BaseModel):
         state when no percentage is recorded.
         """
         entry = self.entry_for(ejercicio, sector_id=sector_id)
-        return resolve_provisional_percentage(() if entry is None else (entry,))
+        return resolve_provisional_percentage(() if entry is None else (entry,), authority=authority)
 
 
 def _especial_transition_evidence(
@@ -847,7 +908,11 @@ def _validate_one_transition_reference_per_ejercicio(
         )
 
 
-def _validate_option_follows_no_prior_especial_state(register: ProrrataRegister) -> None:
+def _validate_option_follows_no_prior_especial_state(
+    register: ProrrataRegister,
+    *,
+    authority: GovernedFactSource,
+) -> None:
     """Reject an option declared over a same-sector especial regime already in force.
 
     The art. 103.Dos option is an election, not a restatement: once it is in
@@ -855,27 +920,185 @@ def _validate_option_follows_no_prior_especial_state(register: ProrrataRegister)
     fresh option on top of an immediately prior especial year would let durable
     state masquerade as current-period evidence.
     """
+    option_kind = opcion_prorrata_transition(authority=authority)
+    especial_regime = especial_prorrata_register_regime(authority=authority)
     for entry in register.entries:
         transition = entry.especial_transition
-        if transition is None or transition.kind != opcion_prorrata_transition():
+        if transition is None or transition.kind != option_kind:
             continue
         prior_entry = register.entry_for(entry.ejercicio - 1, sector_id=entry.sector_id)
-        if prior_entry is not None and prior_entry.regime == especial_prorrata_register_regime():
+        if prior_entry is not None and prior_entry.regime == especial_regime:
             raise ProrrataRegisterValidationError(
                 "prorrata especial option cannot repeat an immediately prior especial regime for "
                 f"sector {entry.sector_id!r}"
             )
 
 
-def _validate_revocation_prior_especial_state(register: ProrrataRegister) -> None:
+def _validate_revocation_prior_especial_state(
+    register: ProrrataRegister,
+    *,
+    authority: GovernedFactSource,
+) -> None:
     """Require every revocation to follow the same sector's prior especial state."""
+    revocation_kind = revocacion_prorrata_transition(authority=authority)
+    especial_regime = especial_prorrata_register_regime(authority=authority)
     for entry in register.entries:
         transition = entry.especial_transition
-        if transition is None or transition.kind != revocacion_prorrata_transition():
+        if transition is None or transition.kind != revocation_kind:
             continue
         prior_entry = register.entry_for(entry.ejercicio - 1, sector_id=entry.sector_id)
-        if prior_entry is None or prior_entry.regime != especial_prorrata_register_regime():
+        if prior_entry is None or prior_entry.regime != especial_regime:
             raise ProrrataRegisterValidationError(
                 "prorrata especial revocation requires a prior-year especial register state for "
                 f"sector {entry.sector_id!r}"
             )
+
+
+def create_prorrata_especial_transition_evidence(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ProrrataEspecialTransitionEvidence:
+    """Construct :class:`ProrrataEspecialTransitionEvidence` and validate against ``authority``."""
+    return load_governed_model(ProrrataEspecialTransitionEvidence, fields, authority=authority)
+
+
+def load_prorrata_especial_transition_evidence(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ProrrataEspecialTransitionEvidence:
+    """Load :class:`ProrrataEspecialTransitionEvidence` and validate against ``authority``."""
+    return load_governed_model(ProrrataEspecialTransitionEvidence, data, authority=authority, strict=strict)
+
+
+def validate_prorrata_especial_transition_evidence(
+    evidence: ProrrataEspecialTransitionEvidence,
+    *,
+    authority: GovernedFactSource,
+) -> ProrrataEspecialTransitionEvidence:
+    """Validate :class:`ProrrataEspecialTransitionEvidence` against ``authority``."""
+    return validate_governed_model(evidence, authority=authority)
+
+
+def create_sector_definition(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> SectorDefinition:
+    """Construct a :class:`SectorDefinition` and validate against ``authority``."""
+    return load_governed_model(SectorDefinition, fields, authority=authority)
+
+
+def load_sector_definition(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> SectorDefinition:
+    """Load a :class:`SectorDefinition` and validate against ``authority``."""
+    return load_governed_model(SectorDefinition, data, authority=authority, strict=strict)
+
+
+def validate_sector_definition(
+    definition: SectorDefinition,
+    *,
+    authority: GovernedFactSource,
+) -> SectorDefinition:
+    """Validate a :class:`SectorDefinition` against ``authority``."""
+    return validate_governed_model(definition, authority=authority)
+
+
+def create_prorrata_activity_row(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ProrrataActivityRow:
+    """Construct a :class:`ProrrataActivityRow` and validate against ``authority``."""
+    return load_governed_model(ProrrataActivityRow, fields, authority=authority)
+
+
+def load_prorrata_activity_row(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ProrrataActivityRow:
+    """Load a :class:`ProrrataActivityRow` and validate against ``authority``."""
+    return load_governed_model(ProrrataActivityRow, data, authority=authority, strict=strict)
+
+
+def validate_prorrata_activity_row(
+    row: ProrrataActivityRow,
+    *,
+    authority: GovernedFactSource,
+) -> ProrrataActivityRow:
+    """Validate a :class:`ProrrataActivityRow` against ``authority``."""
+    return validate_governed_model(row, authority=authority)
+
+
+def create_prorrata_register_entry(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ProrrataRegisterEntry:
+    """Construct a :class:`ProrrataRegisterEntry` and validate against ``authority``."""
+    return load_governed_model(ProrrataRegisterEntry, fields, authority=authority)
+
+
+def load_prorrata_register_entry(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ProrrataRegisterEntry:
+    """Load a :class:`ProrrataRegisterEntry` and validate against ``authority``."""
+    return load_governed_model(ProrrataRegisterEntry, data, authority=authority, strict=strict)
+
+
+def validate_prorrata_register_entry(
+    entry: ProrrataRegisterEntry,
+    *,
+    authority: GovernedFactSource,
+) -> ProrrataRegisterEntry:
+    """Validate a :class:`ProrrataRegisterEntry` against ``authority``."""
+    return validate_governed_model(entry, authority=authority)
+
+
+def create_prorrata_register(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ProrrataRegister:
+    """Construct a :class:`ProrrataRegister` and validate against ``authority``."""
+    return load_governed_model(ProrrataRegister, fields, authority=authority)
+
+
+def load_prorrata_register(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ProrrataRegister:
+    """Load a :class:`ProrrataRegister` and validate against ``authority``."""
+    return load_governed_model(ProrrataRegister, data, authority=authority, strict=strict)
+
+
+def load_prorrata_register_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ProrrataRegister:
+    """Load a :class:`ProrrataRegister` from JSON and validate against ``authority``."""
+    return load_governed_model_json(ProrrataRegister, payload, authority=authority, strict=strict)
+
+
+def validate_prorrata_register(
+    register: ProrrataRegister,
+    *,
+    authority: GovernedFactSource,
+) -> ProrrataRegister:
+    """Validate a :class:`ProrrataRegister` against ``authority``."""
+    return validate_governed_model(register, authority=authority)

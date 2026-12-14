@@ -44,10 +44,14 @@ from ..calculations.registry.field_absence import (
     later_absent_when_false,
     later_absent_when_none,
 )
-from ..calculations.registry.governed_fact_scope import (
-    GovernedFactSource,
-    require_governed_fact_authority,
+from ..calculations.registry.governed_fact_boundary import (
+    authority_context,
+    authority_from_context,
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
 )
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.ids import RevisionId
 from ..calculations.registry.revision_contracts import DeclaredPredecessor, NoPredecessor
 from ..calculations.registry.schema import (
@@ -355,19 +359,19 @@ class VerifiedRegistryMemo:
     ) -> RegistrySnapshot:
         """Return the :class:`RegistrySnapshot` validated from ``payload`` on a cache miss."""
         revision_ids = context.get(MODELO_REVISION_IDS_CONTEXT)
-        if (
-            any(key in context for key in _REGISTRY_VALIDATION_CONTEXT_KEYS)
-            or not (revision_ids is None or _is_revision_id_set(revision_ids))
+        if any(key in context for key in _REGISTRY_VALIDATION_CONTEXT_KEYS) or not (
+            revision_ids is None or _is_revision_id_set(revision_ids)
         ):
             return validate()
-        key: _RegistryKey = (id(authority), sha256_hex(payload), revision_ids)
+        selected = require_explicit_authority(authority, subject="VerifiedRegistryMemo.validated")
+        key: _RegistryKey = (id(selected), sha256_hex(payload), revision_ids)
         with self._lock:
             entry = self._entries.get(key)
-            if entry is not None and entry.owner() is authority:
+            if entry is not None and entry.owner() is selected:
                 return entry.snapshot
         snapshot = validate()
         try:
-            owner_ref = ref(authority)
+            owner_ref = ref(selected)
         except TypeError:
             return snapshot
         self._retain_validated(key, owner_ref, snapshot, len(payload))
@@ -559,13 +563,13 @@ def _saved_registry_snapshot(value: object, info: ValidationInfo) -> object:
         context[MODELO_REVISION_IDS_CONTEXT] = frozenset(identifiers)
     if info.mode == "json":
         payload = _SAVED_JSON_ADAPTER.dump_json(value)
+        authority = authority_from_context(info.context)
+        if authority is None:
+            return RegistrySnapshot.model_validate_json(payload, context=context)
         return VERIFIED_REGISTRY.validated(
             payload,
             context=context,
-            authority=require_governed_fact_authority(
-                None,
-                subject="saved calculation rendering registry snapshot",
-            ),
+            authority=authority,
             validate=lambda: RegistrySnapshot.model_validate_json(payload, context=context),
         )
     return RegistrySnapshot.model_validate(value, context=context)
@@ -633,6 +637,11 @@ class SavedRenderingBody(BaseModel):
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         _require_consistent_body(self.registry_snapshot, self.labels, self.revision_directory_ids)
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Bind governed validation to explicit ``authority``."""
+        require_explicit_authority(authority, subject="SavedRenderingBody.validate_governed_facts")
         return self
 
     def holds_rendering_digest(self, digest: str) -> bool:
@@ -773,6 +782,68 @@ class CalculationRenderingSnapshot(BaseModel):
             labels=labels,
             rendering_digest=_rendering_digest(snapshot, labels, directory_ids),
         )
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Bind governed validation to explicit ``authority``."""
+        require_explicit_authority(authority, subject="CalculationRenderingSnapshot.validate_governed_facts")
+        return self
+
+
+def load_saved_rendering_body(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    context: Mapping[str, object] | None = None,
+    strict: bool | None = None,
+) -> SavedRenderingBody:
+    """Load and validate one :class:`SavedRenderingBody` with explicit ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_saved_rendering_body")
+    body = SavedRenderingBody.model_validate(data, strict=strict, context=authority_context(selected, extra=context))
+    return validate_governed_model(body, authority=selected)
+
+
+def validate_saved_rendering_body(
+    body: SavedRenderingBody,
+    *,
+    authority: GovernedFactSource,
+) -> SavedRenderingBody:
+    """Validate an existing :class:`SavedRenderingBody` against ``authority``."""
+    return validate_governed_model(body, authority=authority)
+
+
+def load_calculation_rendering_snapshot(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    context: Mapping[str, object] | None = None,
+    strict: bool | None = None,
+) -> CalculationRenderingSnapshot:
+    """Load and validate one :class:`CalculationRenderingSnapshot` with explicit ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_calculation_rendering_snapshot")
+    if context is None:
+        return load_governed_model(
+            CalculationRenderingSnapshot,
+            data,
+            authority=selected,
+            strict=strict,
+        )
+    return validate_governed_model(
+        CalculationRenderingSnapshot.model_validate(
+            data,
+            strict=strict,
+            context=authority_context(selected, extra=context),
+        ),
+        authority=selected,
+    )
+
+
+def validate_calculation_rendering_snapshot(
+    snapshot: CalculationRenderingSnapshot,
+    *,
+    authority: GovernedFactSource,
+) -> CalculationRenderingSnapshot:
+    """Validate an existing :class:`CalculationRenderingSnapshot` against ``authority``."""
+    return validate_governed_model(snapshot, authority=authority)
 
 
 def _registry_digest(snapshot: RegistrySnapshot) -> str:

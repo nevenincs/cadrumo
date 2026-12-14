@@ -33,14 +33,13 @@ import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal, NoReturn
+from typing import Annotated, Literal, NoReturn, Self
 
 from pydantic import (
     BaseModel,
     BeforeValidator,
     Field,
     StringConstraints,
-    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -55,9 +54,14 @@ from ...core.time.clock import today_madrid
 from ...core.unit_proportion import UnitProportion
 from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
-from ..calculations.registry.form_codes import form_codes_in_scope, require_form_width
+from ..calculations.registry.form_codes import require_form_width_for, resolve_form_codes
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
+)
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
-from ..calculations.registry.nif_iva_catalogue import nif_iva_format_for_country
+from ..calculations.registry.nif_iva_catalogue import resolve_nif_iva_catalogue
 from ..calculations.registry.schema_base import DateAxis
 from ..transactions.m210_income_classification import resolve_m210_payer_mode
 from .m156_rows import Modelo156AfiliadoRow
@@ -81,7 +85,7 @@ def _registry_detail_catalogue(
     effective_date: date,
     filing_year: int | None = None,
     period: str | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: GovernedFactSource | None = None,
 ) -> tuple[Mapping[str, str], frozenset[str]]:
     """Resolve detail-row declarations and an explicitly selected M349 revision.
 
@@ -143,9 +147,13 @@ def _detail_values(declarations: Mapping[str, str], key: str) -> frozenset[str]:
     )
 
 
-def resolve_detail_row_owning_modelos(*, effective_date: date) -> Mapping[str, str]:
+def resolve_detail_row_owning_modelos(
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> Mapping[str, str]:
     """Project registry-declared ownership for every typed detail-row token."""
-    declarations, _ = _registry_detail_catalogue(effective_date=effective_date)
+    declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     prefix = "detail_row."
     suffix = ".owning_modelo"
     ownership: dict[str, str] = {}
@@ -161,9 +169,13 @@ def resolve_detail_row_owning_modelos(*, effective_date: date) -> Mapping[str, s
     return ownership
 
 
-def resolve_detail_bearing_modelos(*, effective_date: date) -> frozenset[str]:
+def resolve_detail_bearing_modelos(
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> frozenset[str]:
     """Project the registry's repeated-detail modelo membership declaration."""
-    declarations, _ = _registry_detail_catalogue(effective_date=effective_date)
+    declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     return _detail_values(declarations, "detail_bearing_modelos")
 
 
@@ -304,42 +316,21 @@ class Modelo184MemberRow(BaseModel):
             raise ValueError("nif cannot be blank")
         return value.upper()
 
-    @model_validator(mode="after")
-    def _declared_form_codes(self) -> Modelo184MemberRow:
-        codes = form_codes_in_scope(_M184_FORM_CODES_FACT)
-        if codes is None:
-            return self
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate Modelo 184 coded fields and province width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo184MemberRow.validate_governed_facts")
+        require_form_width_for(self.codigo_provincia, "m184.row.provincia_digits", authority=selected)
+        codes = resolve_form_codes(_M184_FORM_CODES_FACT, authority=selected)
         for name, key in _M184_CODED_FIELDS.items():
             value = getattr(self, name)
             if value is not None and value not in codes.codes(key):
                 raise ValueError(f"{name} is not a code the Modelo 184 record design declares")
-        return self
-
-    @model_validator(mode="after")
-    def _subclave_only_where_the_diseno_declares_one(self) -> Modelo184MemberRow:
-        codes = form_codes_in_scope(_M184_FORM_CODES_FACT)
-        if codes is None:
-            return self
         if self.subclave is not None and self.clave not in codes.codes("subclave.bearing_claves"):
             raise ValueError(f"clave {self.clave!r} carries no subclave table; leave subclave unset")
-        return self
-
-    @model_validator(mode="after")
-    def _reduccion_only_where_the_diseno_declares_one(self) -> Modelo184MemberRow:
-        """Refuse a reducción on a row the shared diseño field (positions 109-119) gives none."""
-        codes = form_codes_in_scope(_M184_FORM_CODES_FACT)
-        if codes is None:
-            return self
         bearing = codes.codes("reduccion.bearing")
         if self.reduccion is not None and not {self.clave, f"{self.clave}:{self.subclave}"} & bearing:
             raise ValueError(f"clave {self.clave!r} subclave {self.subclave!r} carries no reducción")
         return self
-
-    @field_validator("codigo_provincia")
-    @classmethod
-    @pydantic_validation_boundary
-    def _provincia_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m184.row.provincia_digits")
 
 
 # ---------------------------------------------------------------------------
@@ -356,16 +347,9 @@ class Modelo184MemberRow(BaseModel):
 # taxpayer never stated.
 
 
-def _hydrate_m232_codigo(*, field_name: str, value: object, key: str) -> object:
-    """Normalise the operator's token and refuse one the scope's record design does not publish."""
-    if not isinstance(value, str):
-        return value
-    token = value.upper()
-    codes = form_codes_in_scope()
-    if token and codes is not None and token not in codes.codes(key):
-        accepted = ", ".join(sorted(codes.codes(key)))
-        raise ValueError(f"{field_name} must be blank or one of {accepted}; got {value!r}")
-    return token
+def _normalise_m232_codigo(value: object) -> object:
+    """Normalise an operator code token without reading ambient governed facts."""
+    return value.upper() if isinstance(value, str) else value
 
 
 class Modelo232VinculadaRow(BaseModel):
@@ -377,8 +361,8 @@ class Modelo232VinculadaRow(BaseModel):
 
     The three coded fields carry the closed catalogues AEAT's diseño de
     registro DR23200 publishes as Tablas A, C and B — off-catalogue codes are
-    refused here rather than travelling into a fichero field that cannot hold
-    them.
+    refused by explicit governed validation rather than travelling into a fichero
+    field that cannot hold them.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -395,21 +379,15 @@ class Modelo232VinculadaRow(BaseModel):
     pais: _IsoCountryCode
     tipo_vinculacion: Annotated[
         str,
-        BeforeValidator(
-            lambda v: _hydrate_m232_codigo(field_name="tipo_vinculacion", value=v, key="m232.tipo_vinculacion.codes"),
-        ),
+        BeforeValidator(_normalise_m232_codigo),
     ] = ""
     tipo_operacion: Annotated[
         str,
-        BeforeValidator(
-            lambda v: _hydrate_m232_codigo(field_name="tipo_operacion", value=v, key="m232.tipo_operacion.codes"),
-        ),
+        BeforeValidator(_normalise_m232_codigo),
     ] = ""
     metodo: Annotated[
         str,
-        BeforeValidator(
-            lambda v: _hydrate_m232_codigo(field_name="metodo", value=v, key="m232.metodo_valoracion.codes")
-        ),
+        BeforeValidator(_normalise_m232_codigo),
     ] = ""
     importe: Decimal
 
@@ -426,6 +404,21 @@ class Modelo232VinculadaRow(BaseModel):
         if not value.strip():
             raise ValueError("nif cannot be blank")
         return value.upper()
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate Tabla A/B/C code tokens against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo232VinculadaRow.validate_governed_facts")
+        codes = resolve_form_codes("form-row-codes", authority=selected)
+        for field_name, key in (
+            ("tipo_vinculacion", "m232.tipo_vinculacion.codes"),
+            ("tipo_operacion", "m232.tipo_operacion.codes"),
+            ("metodo", "m232.metodo_valoracion.codes"),
+        ):
+            token = getattr(self, field_name)
+            if token and token not in codes.codes(key):
+                accepted = ", ".join(sorted(codes.codes(key)))
+                raise ValueError(f"{field_name} must be blank or one of {accepted}; got {token!r}")
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -562,25 +555,8 @@ class Modelo349RectificacionRow(BaseModel):
 
     @field_validator("periodo", mode="before")
     @classmethod
-    @pydantic_validation_boundary
-    def _periodo_uppercase(cls, value: object, info: ValidationInfo) -> object:
-        if isinstance(value, str):
-            normalised = value.strip().upper()
-            ejercicio = info.data.get("ejercicio")
-            if not isinstance(ejercicio, str) or not ejercicio.isdigit():
-                # Let the ejercicio validator report its own malformed year;
-                # period membership cannot be selected without that coordinate.
-                return normalised
-            _, periods = _registry_detail_catalogue(
-                effective_date=date(int(ejercicio), 12, 31),
-                filing_year=int(ejercicio),
-                period=normalised,
-            )
-            if normalised not in periods:
-                accepted = ", ".join(repr(member) for member in sorted(periods))
-                raise ValueError(f"periodo must be one of {accepted}; got {value!r}")
-            return normalised
-        return value
+    def _periodo_uppercase(cls, value: object) -> object:
+        return value.strip().upper() if isinstance(value, str) else value
 
     @field_validator("ejercicio")
     @classmethod
@@ -596,20 +572,41 @@ class Modelo349RectificacionRow(BaseModel):
             raise ValueError("rectification bases must be non-negative")
         return value
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate rectified period membership against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo349RectificacionRow.validate_governed_facts")
+        year = int(self.ejercicio)
+        _, periods = _registry_detail_catalogue(
+            effective_date=date(year, 12, 31),
+            filing_year=year,
+            period=self.periodo,
+            operation=selected,
+        )
+        if self.periodo not in periods:
+            accepted = ", ".join(repr(member) for member in sorted(periods))
+            raise ValueError(f"periodo must be one of {accepted}; got {self.periodo!r}")
+        return self
 
-def validate_m349_nif_format(nif: str, pais: str) -> bool:
+
+def validate_m349_nif_format(
+    nif: str,
+    pais: str,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> bool:
     """Return whether ``nif`` has the NIF-IVA structure Modelo 349 accepts for ``pais``."""
+    selected = require_governed_fact_authority(authority, subject="Modelo 349 NIF validation")
     normalized_pais = pais.upper()
     normalized_nif = nif.upper()
     if not normalized_nif.startswith(normalized_pais):
         return False
     # Post-Brexit UK has no entry in the EU NIF-IVA authority; Modelo 349 keeps
     # its own registry-declared shape for the transition prefix.
-    declarations, _ = _registry_detail_catalogue(effective_date=today_madrid())
+    declarations, _ = _registry_detail_catalogue(effective_date=today_madrid(), operation=selected)
     if normalized_pais == _required_detail_declaration(declarations, "m349.transition.prefix"):
         pattern = re.compile(_required_detail_declaration(declarations, "m349.transition.nif_pattern"))
         return bool(pattern.match(normalized_nif))
-    spec = nif_iva_format_for_country(normalized_pais)
+    spec = resolve_nif_iva_catalogue(authority=selected).format_for_country(normalized_pais)
     if spec is None:
         return False
     return bool(spec.pattern.match(normalized_nif))
@@ -624,6 +621,7 @@ def validate_m349_country_prefix_context(
     is_rectification: bool = False,
     rectified_year: int | None = None,
     rectified_period: str | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> None:
     """Validate the post-Brexit ``GB`` / ``XI`` prefix rules for one Modelo 349 row.
 
@@ -638,6 +636,7 @@ def validate_m349_country_prefix_context(
         effective_date=date(filing_year, 12, 31),
         filing_year=filing_year,
         period=period,
+        operation=authority,
     )
     operation_keys = _detail_values(declarations, "m349.operation_keys")
     _required_detail_declaration(declarations, "m349.country_prefixes")
@@ -872,8 +871,14 @@ class Modelo210AgrupacionRentaRow(BaseModel):
     @classmethod
     @pydantic_validation_boundary
     def _project_pagador_mode(cls, value: object) -> M210PayerMode:
-        """Project the row's payer mode through the selected detail catalogue."""
-        return resolve_m210_payer_mode(value)
+        """Project the structural payer-mode token without reading ambient governed facts."""
+        if isinstance(value, M210PayerMode):
+            return value
+        if isinstance(value, str):
+            stripped = value.strip()
+            if stripped:
+                return M210PayerMode.from_registry(stripped)
+        raise ValueError("payer-mode token must be a non-blank string or M210PayerMode")
 
     @field_validator("tipo_renta_code")
     @classmethod
@@ -892,11 +897,27 @@ class Modelo210AgrupacionRentaRow(BaseModel):
             raise ValueError("bien_derecho_id is only valid when deriva_de_bien_derecho is true")
         return self
 
-    @field_validator("tipo_renta_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _tipo_renta_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m210.tipo_renta_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate tipo_renta width and payer mode declaration against ``authority``."""
+        selected = require_explicit_authority(
+            authority,
+            subject="Modelo210AgrupacionRentaRow.validate_governed_facts",
+        )
+        require_form_width_for(self.tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+        if isinstance(selected, PinnedAuthorityOperation):
+            resolve_m210_payer_mode(self.pagador_mode, operation=selected)
+        else:
+            declarations, _ = _registry_detail_catalogue(effective_date=today_madrid(), operation=selected)
+            declared_modes = tuple(
+                token.strip()
+                for token in _required_detail_declaration(declarations, "m210.payer_modes").split(",")
+                if token.strip()
+            )
+            if self.pagador_mode.value not in declared_modes:
+                raise ValueError(
+                    f"payer-mode token {self.pagador_mode.value!r} is not declared by the selected registry"
+                )
+        return self
 
 
 class Modelo210AgrupacionRentaRowsError(CadrumoError):
@@ -936,8 +957,13 @@ def _resolve_single_agrupacion_tipo_renta_code(rows: Sequence[Modelo210Agrupacio
     return next(iter(codes))
 
 
-def _require_annual_agrupacion_code(code: str, *, effective_date: date) -> None:
-    declarations, _ = _registry_detail_catalogue(effective_date=effective_date)
+def _require_annual_agrupacion_code(
+    code: str,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> None:
+    declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     if code not in _detail_values(declarations, "m210.annual_grouping_codes"):
         raise Modelo210AgrupacionRentaRowsError(
             reason="annual_code_not_lease_or_sublease",
@@ -973,8 +999,9 @@ def _validate_agrupacion_payer_grouping(
     code: str,
     *,
     effective_date: date,
+    authority: GovernedFactSource | None = None,
 ) -> None:
-    declarations, _ = _registry_detail_catalogue(effective_date=effective_date)
+    declarations, _ = _registry_detail_catalogue(effective_date=effective_date, operation=authority)
     _required_detail_declaration(declarations, "m210.grouping_period")
     payer_mode_declarations = _payer_mode_declarations(declarations)
     if _validate_declared_agrupacion_payer_mode(rows, code, payer_mode_declarations):
@@ -1028,15 +1055,16 @@ def validate_m210_agrupacion_renta_rows(
     rows: Sequence[Modelo210AgrupacionRentaRow],
     *,
     effective_date: date,
+    authority: GovernedFactSource | None = None,
 ) -> None:
     """Validate a grouped-renta row set against one dated registry catalogue."""
     _require_nonempty_agrupacion(rows)
     _require_unique_agrupacion_source_ids(rows)
     code = _resolve_single_agrupacion_tipo_renta_code(rows)
-    _require_annual_agrupacion_code(code, effective_date=effective_date)
+    _require_annual_agrupacion_code(code, effective_date=effective_date, authority=authority)
     _require_single_agrupacion_tipo_gravamen(rows)
     _require_shared_agrupacion_bien_derecho(rows)
-    _validate_agrupacion_payer_grouping(rows, code, effective_date=effective_date)
+    _validate_agrupacion_payer_grouping(rows, code, effective_date=effective_date, authority=authority)
 
 
 # ---------------------------------------------------------------------------
@@ -1097,6 +1125,106 @@ def validate_m184_member_share_sum(rows: Sequence[Modelo184MemberRow]) -> None:
         )
 
 
+def create_modelo184_member_row(*, authority: GovernedFactSource, **fields: object) -> Modelo184MemberRow:
+    """Construct and validate one :class:`Modelo184MemberRow` against ``authority``."""
+    return load_governed_model(Modelo184MemberRow, fields, authority=authority)
+
+
+def load_modelo184_member_row(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> Modelo184MemberRow:
+    """Validate serialized ``data`` into a :class:`Modelo184MemberRow` under ``authority``."""
+    return load_governed_model(Modelo184MemberRow, data, authority=authority, strict=strict)
+
+
+def validate_modelo184_member_row(row: Modelo184MemberRow, *, authority: GovernedFactSource) -> Modelo184MemberRow:
+    """Validate an existing :class:`Modelo184MemberRow` against ``authority``."""
+    return validate_governed_model(row, authority=authority)
+
+
+def create_modelo232_vinculada_row(*, authority: GovernedFactSource, **fields: object) -> Modelo232VinculadaRow:
+    """Construct and validate one :class:`Modelo232VinculadaRow` against ``authority``."""
+    return load_governed_model(Modelo232VinculadaRow, fields, authority=authority)
+
+
+def load_modelo232_vinculada_row(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> Modelo232VinculadaRow:
+    """Validate serialized ``data`` into a :class:`Modelo232VinculadaRow` under ``authority``."""
+    return load_governed_model(Modelo232VinculadaRow, data, authority=authority, strict=strict)
+
+
+def validate_modelo232_vinculada_row(
+    row: Modelo232VinculadaRow,
+    *,
+    authority: GovernedFactSource,
+) -> Modelo232VinculadaRow:
+    """Validate an existing :class:`Modelo232VinculadaRow` against ``authority``."""
+    return validate_governed_model(row, authority=authority)
+
+
+def create_modelo349_rectificacion_row(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> Modelo349RectificacionRow:
+    """Construct and validate one :class:`Modelo349RectificacionRow` against ``authority``."""
+    return load_governed_model(Modelo349RectificacionRow, fields, authority=authority)
+
+
+def load_modelo349_rectificacion_row(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> Modelo349RectificacionRow:
+    """Validate serialized ``data`` into a :class:`Modelo349RectificacionRow` under ``authority``."""
+    return load_governed_model(Modelo349RectificacionRow, data, authority=authority, strict=strict)
+
+
+def validate_modelo349_rectificacion_row(
+    row: Modelo349RectificacionRow,
+    *,
+    authority: GovernedFactSource,
+) -> Modelo349RectificacionRow:
+    """Validate an existing :class:`Modelo349RectificacionRow` against ``authority``."""
+    return validate_governed_model(row, authority=authority)
+
+
+def create_modelo210_agrupacion_renta_row(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> Modelo210AgrupacionRentaRow:
+    """Construct and validate one :class:`Modelo210AgrupacionRentaRow` against ``authority``."""
+    return load_governed_model(Modelo210AgrupacionRentaRow, fields, authority=authority)
+
+
+def load_modelo210_agrupacion_renta_row(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> Modelo210AgrupacionRentaRow:
+    """Validate serialized ``data`` into a :class:`Modelo210AgrupacionRentaRow` under ``authority``."""
+    return load_governed_model(Modelo210AgrupacionRentaRow, data, authority=authority, strict=strict)
+
+
+def validate_modelo210_agrupacion_renta_row(
+    row: Modelo210AgrupacionRentaRow,
+    *,
+    authority: GovernedFactSource,
+) -> Modelo210AgrupacionRentaRow:
+    """Validate an existing :class:`Modelo210AgrupacionRentaRow` against ``authority``."""
+    return validate_governed_model(row, authority=authority)
+
+
 __all__ = [
     "Modelo184MemberRow",
     "Modelo184ShareSumError",
@@ -1107,6 +1235,14 @@ __all__ = [
     "Modelo349OperadorRow",
     "Modelo349RectificacionRow",
     "ModeloDetailRow",
+    "create_modelo184_member_row",
+    "create_modelo210_agrupacion_renta_row",
+    "create_modelo232_vinculada_row",
+    "create_modelo349_rectificacion_row",
+    "load_modelo184_member_row",
+    "load_modelo210_agrupacion_renta_row",
+    "load_modelo232_vinculada_row",
+    "load_modelo349_rectificacion_row",
     "m349_nif_number_for_export",
     "resolve_detail_bearing_modelos",
     "resolve_detail_row_owning_modelos",
@@ -1114,4 +1250,8 @@ __all__ = [
     "validate_m210_agrupacion_renta_rows",
     "validate_m349_country_prefix_context",
     "validate_m349_nif_format",
+    "validate_modelo184_member_row",
+    "validate_modelo210_agrupacion_renta_row",
+    "validate_modelo232_vinculada_row",
+    "validate_modelo349_rectificacion_row",
 ]

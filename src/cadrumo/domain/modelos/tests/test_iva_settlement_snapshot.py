@@ -7,10 +7,13 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
+from cadrumo.domain.modelos.errors import ModeloValidationError
 from cadrumo.domain.modelos.filing_record import (
     IvaSettlementPaymentEvidence,
     IvaSettlementRefundState,
+    validate_modelo_record,
 )
 
 from .filing_record_test_support import (
@@ -124,9 +127,12 @@ def test_settlement_snapshot_refuses_negative_declared_liability() -> None:
         build_iva_settlement_snapshot_for_test(declared_liability=Decimal("-0.01"))
 
 
-def test_iva_settlement_cannot_be_attached_to_a_non_iva_record() -> None:
-    with pytest.raises(ValidationError, match="Modelo 303"):
-        build_modelo_filing_record_for_test(modelo="130", settlement=build_iva_settlement_snapshot_for_test())
+def test_iva_settlement_cannot_be_attached_to_a_non_iva_record(
+    authority_operation: GovernedFactSource,
+) -> None:
+    record = build_modelo_filing_record_for_test(modelo="130", settlement=build_iva_settlement_snapshot_for_test())
+    with pytest.raises((ValidationError, ModeloValidationError), match="Modelo 303"):
+        validate_modelo_record(record, authority=authority_operation)
 
 
 def test_settlement_snapshot_must_name_its_filing_record_calculation_revision() -> None:

@@ -21,7 +21,6 @@ from ...core.operator_action_enums import NoRecoveryOutcome
 from ..calculations.record_row_membership import ClosedRecordRowSet, validate_closed_record_row_sets
 from ..calculations.registry.bindings import CasillaObservation
 from ..calculations.registry.ids import BindingId, RelationId
-from ..calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from ..calculations.row_casilla import DirectRowMaterializationProvenance, RowCasillaKey
 from ..calculations.row_coordinate import index_unique_row_coordinates
 from ..calculations.row_source_identity import RowBindingKey, RowSourceIdentity
@@ -318,13 +317,13 @@ def _m210_revision_id_payload(
     m210_official_tipo_renta_code: str | None,
     m210_gross_income_source_mode: M210GrossIncomeSourceMode | None,
 ) -> dict[str, object]:
-    """Build the optional Modelo 210 payload keys, validating the official code."""
+    """Build the optional Modelo 210 payload keys after structural normalization."""
     parts: dict[str, object] = {}
     if m210_official_tipo_renta_code is not None:
         code = m210_official_tipo_renta_code.strip()
-        if code not in m210_tipo_renta_code_projection():
+        if not code:
             raise ModeloValidationError(
-                f"m210_official_tipo_renta_code must be a registry-projected Modelo 210 code, got {code!r}",
+                f"m210_official_tipo_renta_code must not be blank, got {m210_official_tipo_renta_code!r}",
                 no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
                 record=ModeloValidatedRecord.CALCULATION_REVISION,
             )

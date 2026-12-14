@@ -24,7 +24,12 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ...core.period import Period
 from ..calculations.registry.authority import PinnedAuthorityOperation
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.ids import RevisionId
 from ..calculations.registry.m303_orden_projection_models import M303RegimenSimplificadoSnapshot
 from ..calculations.registry.schema_references import RegistrySnapshotRef
@@ -527,6 +532,17 @@ class M303FilingInstanceEvidence(BaseModel):
                 no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
                 record=ModeloValidatedRecord.CALCULATION_REVISION,
             )
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate nested M303 evidence and revision-governed DANA applicability."""
+        selected = require_explicit_authority(
+            authority,
+            subject="M303FilingInstanceEvidence.validate_governed_facts",
+        )
+        if self.exonerado_390 is not None:
+            self.exonerado_390.validate_governed_facts(selected)
+        self.regimen_simplificado.calculation_result.validate_governed_facts(selected)
         eligibility = self.regimen_simplificado.dana_eligibility
         requires_dana_eligibility = (
             is_last_filing_period_of_year(self.period)
@@ -534,7 +550,7 @@ class M303FilingInstanceEvidence(BaseModel):
             and _selected_m303_revision_declares_fact(
                 filing_year=self.period.filing_year,
                 period=self.period,
-                operation=require_governed_fact_authority(None, subject="M303 revision selection"),
+                operation=selected,
             )
         )
         if requires_dana_eligibility != (eligibility is not None):
@@ -552,3 +568,65 @@ class FilingInstanceEvidence(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     m303: M303FilingInstanceEvidence
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate wrapped filing-instance evidence against ``authority``."""
+        selected = require_explicit_authority(authority, subject="FilingInstanceEvidence.validate_governed_facts")
+        self.m303.validate_governed_facts(selected)
+        return self
+
+
+def create_m303_filing_instance_evidence(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> M303FilingInstanceEvidence:
+    """Construct and validate one :class:`M303FilingInstanceEvidence` against ``authority``."""
+    return load_governed_model(M303FilingInstanceEvidence, fields, authority=authority)
+
+
+def load_m303_filing_instance_evidence(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> M303FilingInstanceEvidence:
+    """Validate serialized ``data`` into a :class:`M303FilingInstanceEvidence` under ``authority``."""
+    return load_governed_model(M303FilingInstanceEvidence, data, authority=authority, strict=strict)
+
+
+def validate_m303_filing_instance_evidence(
+    evidence: M303FilingInstanceEvidence,
+    *,
+    authority: GovernedFactSource,
+) -> M303FilingInstanceEvidence:
+    """Validate an existing :class:`M303FilingInstanceEvidence` against ``authority``."""
+    return validate_governed_model(evidence, authority=authority)
+
+
+def create_filing_instance_evidence(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> FilingInstanceEvidence:
+    """Construct and validate one :class:`FilingInstanceEvidence` against ``authority``."""
+    return load_governed_model(FilingInstanceEvidence, fields, authority=authority)
+
+
+def load_filing_instance_evidence(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> FilingInstanceEvidence:
+    """Validate serialized ``data`` into a :class:`FilingInstanceEvidence` under ``authority``."""
+    return load_governed_model(FilingInstanceEvidence, data, authority=authority, strict=strict)
+
+
+def validate_filing_instance_evidence(
+    evidence: FilingInstanceEvidence,
+    *,
+    authority: GovernedFactSource,
+) -> FilingInstanceEvidence:
+    """Validate an existing :class:`FilingInstanceEvidence` against ``authority``."""
+    return validate_governed_model(evidence, authority=authority)

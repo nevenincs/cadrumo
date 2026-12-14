@@ -8,13 +8,19 @@ These records do not by themselves enroll a filing or editor capability.
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field, field_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
-from ..calculations.registry.form_codes import require_form_fit, require_form_width
+from ..calculations.registry.form_codes import require_form_fit_for, require_form_width_for
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class Modelo156MonthlyContribution(BaseModel):
@@ -38,26 +44,6 @@ class Modelo156AfiliadoRow(BaseModel):
     numero_afiliacion: str = Field(pattern=r"^[0-9]+$", max_length=64)
     cotizaciones: tuple[Modelo156MonthlyContribution, ...]
 
-    @field_validator("nif")
-    @classmethod
-    @pydantic_validation_boundary
-    def _nif_fits_the_design(cls, value: str) -> str:
-        require_form_fit(value, "m156.nif_max")
-        return value
-
-    @field_validator("nombre")
-    @classmethod
-    @pydantic_validation_boundary
-    def _nombre_fits_the_design(cls, value: str | None) -> str | None:
-        return require_form_fit(value, "m156.nombre_max")
-
-    @field_validator("numero_afiliacion")
-    @classmethod
-    @pydantic_validation_boundary
-    def _numero_has_the_declared_width(cls, value: str) -> str:
-        require_form_width(value, "m156.numero_afiliacion_digits")
-        return value
-
     @field_validator("cotizaciones")
     @classmethod
     @pydantic_validation_boundary
@@ -67,3 +53,48 @@ class Modelo156AfiliadoRow(BaseModel):
         if {value.month for value in values} != set(range(1, 13)):
             raise ValueError("monthly contributions must name each calendar month exactly once")
         return tuple(sorted(values, key=lambda value: value.month))
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-design field widths and lengths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo156AfiliadoRow.validate_governed_facts")
+        require_form_fit_for(self.nif, "m156.nif_max", authority=selected)
+        require_form_fit_for(self.nombre, "m156.nombre_max", authority=selected)
+        require_form_width_for(self.numero_afiliacion, "m156.numero_afiliacion_digits", authority=selected)
+        return self
+
+
+def create_modelo156_afiliado_row(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> Modelo156AfiliadoRow:
+    """Construct and validate one :class:`Modelo156AfiliadoRow` against ``authority``."""
+    return load_governed_model(Modelo156AfiliadoRow, fields, authority=authority)
+
+
+def load_modelo156_afiliado_row(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> Modelo156AfiliadoRow:
+    """Validate serialized ``data`` into a :class:`Modelo156AfiliadoRow` under ``authority``."""
+    return load_governed_model(Modelo156AfiliadoRow, data, authority=authority, strict=strict)
+
+
+def validate_modelo156_afiliado_row(
+    row: Modelo156AfiliadoRow,
+    *,
+    authority: GovernedFactSource,
+) -> Modelo156AfiliadoRow:
+    """Validate an existing :class:`Modelo156AfiliadoRow` against ``authority``."""
+    return validate_governed_model(row, authority=authority)
+
+
+__all__ = [
+    "Modelo156AfiliadoRow",
+    "Modelo156MonthlyContribution",
+    "create_modelo156_afiliado_row",
+    "load_modelo156_afiliado_row",
+    "validate_modelo156_afiliado_row",
+]

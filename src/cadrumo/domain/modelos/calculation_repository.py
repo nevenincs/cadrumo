@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ..calculations.registry.governed_fact_boundary import authority_context, validate_governed_model
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from .calculation_revision import CalculationRevision, CalculationRevisionCatalogue
 from .errors import ModeloError
 
@@ -36,6 +38,7 @@ def upsert_calculation_revision(
     revision: CalculationRevision,
     *,
     aggregate_context: CalculationRevisionAggregateContext | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> CalculationRevisionCatalogue:
     """Return a new :class:`CalculationRevisionCatalogue` with ``revision`` inserted or replaced.
 
@@ -44,23 +47,35 @@ def upsert_calculation_revision(
         revision: The :class:`CalculationRevision` to insert or replace.
         aggregate_context: Joined authorities required when ``revision`` is a
             context-bound rectificativa revision.
+        authority: Optional governed-fact authority pinning validation.
     """
     mapping = dict(catalogue.revisions)
     mapping[revision.calculation_revision_id] = revision
+    resolved_authority = authority if authority is not None else governed_facts_in_scope()
     if aggregate_context is None:
         if revision.amendment_identity is not None:
             # An amendment is validated with the catalogue; refused here unless it needs no joined authority.
-            return CalculationRevisionCatalogue(revisions=mapping)
+            updated = CalculationRevisionCatalogue(revisions=mapping)
+            return validate_governed_model(updated, authority=authority) if authority is not None else updated
         # The carried revisions were validated, with their joined authorities,
         # when the catalogue was loaded; rebuilding it would re-run that
         # validation without them. Each stays keyed by its own id.
-        return catalogue.model_copy(update={"revisions": mapping})
+        updated = catalogue.model_copy(update={"revisions": mapping})
+        if authority is not None:
+            validate_governed_model(revision, authority=authority)
+        return updated
     from .calculation_revision_aggregate import CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY
 
-    return CalculationRevisionCatalogue.model_validate(
-        {"revisions": mapping},
-        context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context},
+    context = (
+        authority_context(resolved_authority, extra={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context})
+        if resolved_authority is not None
+        else {CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: aggregate_context}
     )
+    validated = CalculationRevisionCatalogue.model_validate(
+        {"revisions": mapping},
+        context=context,
+    )
+    return validate_governed_model(validated, authority=authority) if authority is not None else validated
 
 
 __all__ = [
