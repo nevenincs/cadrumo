@@ -408,7 +408,9 @@ def test_the_engine_reports_an_unknown_close_as_unknown_and_never_overdue(
     operation: PinnedAuthorityOperation,
 ) -> None:
     # A reference date past every nominal close of the future year.
-    schedule = DeadlineEngine().compute(_iva_profile(), _FUTURE_YEAR, today=date(_FUTURE_YEAR + 1, 12, 31))
+    schedule = DeadlineEngine(authority=operation).compute(
+        _iva_profile(), _FUTURE_YEAR, today=date(_FUTURE_YEAR + 1, 12, 31)
+    )
 
     rows = {(item.modelo, item.period.registry_token): item for item in schedule.obligations}
     first_quarter = rows[(Modelo("303"), "1T")]

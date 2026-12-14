@@ -16,6 +16,8 @@ from datetime import date, timedelta
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..engine import DeadlineEngine
 from ..models import TaxpayerProfile
@@ -60,7 +62,10 @@ def _official_quarterly_closes(year: int) -> dict[str, date]:
 
 @pytest.mark.parametrize("year", _SUPPORTED_YEARS)
 def test_a_stated_small_company_files_303_quarterly_by_the_official_closes(year: int) -> None:
-    schedule = DeadlineEngine().compute(_profile(**{_LARGE_COMPANY: "false"}), year, today=date(year, 6, 1))
+    with bundled_indexed_authority().operation() as operation:
+        schedule = DeadlineEngine(authority=operation).compute(
+            _profile(**{_LARGE_COMPANY: "false"}), year, today=date(year, 6, 1)
+        )
 
     closes = {o.period.registry_token: o.closes_on for o in schedule.obligations if str(o.modelo) == "303"}
 
@@ -70,7 +75,10 @@ def test_a_stated_small_company_files_303_quarterly_by_the_official_closes(year:
 
 @pytest.mark.parametrize("year", _SUPPORTED_YEARS)
 def test_a_stated_large_company_files_303_monthly(year: int) -> None:
-    schedule = DeadlineEngine().compute(_profile(**{_LARGE_COMPANY: "true"}), year, today=date(year, 6, 1))
+    with bundled_indexed_authority().operation() as operation:
+        schedule = DeadlineEngine(authority=operation).compute(
+            _profile(**{_LARGE_COMPANY: "true"}), year, today=date(year, 6, 1)
+        )
 
     periods = {o.period.registry_token for o in schedule.obligations if str(o.modelo) == "303"}
 
@@ -80,7 +88,8 @@ def test_a_stated_large_company_files_303_monthly(year: int) -> None:
 
 @pytest.mark.parametrize("year", _SUPPORTED_YEARS)
 def test_an_unanswered_large_company_leaves_every_303_window_undetermined_by_it(year: int) -> None:
-    schedule = DeadlineEngine().compute(_profile(), year, today=date(year, 6, 1))
+    with bundled_indexed_authority().operation() as operation:
+        schedule = DeadlineEngine(authority=operation).compute(_profile(), year, today=date(year, 6, 1))
 
     undetermined = [item for item in schedule.undetermined if str(item.modelo) == "303"]
 

@@ -187,6 +187,7 @@ def build_pending_obligations(
     profile: TaxpayerProfile,
     *,
     today: date,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ProjectionObligation, ...]:
     """Compute the deadline obligations for the active profile.
 
@@ -203,12 +204,13 @@ def build_pending_obligations(
         profile: The :class:`TaxpayerProfile` whose deadline obligations are
             projected.
         today: Reference date for fiscal-year selection and obligation status.
+        operation: Generation-pinned authority operation.
 
     Returns:
         The projected :class:`ProjectionObligation` records.
     """
     try:
-        schedule: Schedule = compute_obligation_schedule(DeadlineEngine(), profile, today=today)
+        schedule: Schedule = compute_obligation_schedule(DeadlineEngine(authority=operation), profile, today=today)
     except (CadrumoError, ValueError, LookupError, AttributeError):
         _log.warning(
             "deadline schedule computation failed; reporting no pending obligations",
@@ -990,6 +992,7 @@ def _assemble_operator_state_projection(
         pending_obligations = build_pending_obligations(
             _taxpayer_profile_from_state(resolved_state, operation=operation),
             today=reference_today,
+            operation=operation,
         )
     else:
         pending_obligations = ()

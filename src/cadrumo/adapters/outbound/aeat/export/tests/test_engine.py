@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ......core.config import Settings
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ......domain.submission.engine import SubmissionEngine
@@ -37,12 +39,13 @@ def _engine_root(tmp_path: Path) -> Path:
 
 def _build_engine(tmp_path: Path) -> SubmissionEngine:
     """Compose the engine with production persistence, deadline, and auth boundaries."""
-    return SubmissionEngine(
-        auth_provider=clave_movil_provider(identity="12345678Z"),
-        deadline_checker=deadline_checker(),
-        repository=SubmissionRepository(),
-        settings=Settings(cadrumo_storage_root=_engine_root(tmp_path)),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return SubmissionEngine(
+            auth_provider=clave_movil_provider(identity="12345678Z"),
+            deadline_checker=deadline_checker(operation=operation),
+            repository=SubmissionRepository(),
+            settings=Settings(cadrumo_storage_root=_engine_root(tmp_path)),
+        )
 
 
 def _historical_filing(draft_label: str = "draft-1", modelo: str = "130") -> ModeloPresentado:

@@ -44,9 +44,9 @@ def no_second_authority(monkeypatch: pytest.MonkeyPatch) -> None:
 class _RecordingEngine(DeadlineEngine):
     """The real engine, recording the authority each instance was built with."""
 
-    built_with: ClassVar[list[PinnedAuthorityOperation | None]] = []
+    built_with: ClassVar[list[PinnedAuthorityOperation]] = []
 
-    def __init__(self, *, authority: PinnedAuthorityOperation | None = None) -> None:
+    def __init__(self, *, authority: PinnedAuthorityOperation) -> None:
         super().__init__(authority=authority)
         type(self).built_with.append(authority)
 

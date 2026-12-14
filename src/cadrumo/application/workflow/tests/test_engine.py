@@ -16,6 +16,7 @@ from datetime import date
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.deadlines.models import IVARegime
 
 from ....core.errors.error_codes import ErrorCategory, build_error_envelope
@@ -200,15 +201,17 @@ def test_workflow_deadline_gate_and_projection_share_the_production_schedule() -
 
     for filing_year in supported_years.years:
         today = date(filing_year, 1, 1)
-        schedule = compute_obligation_schedule(DeadlineEngine(), profile, today=today)
+        with bundled_indexed_authority().operation() as operation:
+            schedule = compute_obligation_schedule(DeadlineEngine(authority=operation), profile, today=today)
         authority_rows = tuple(
             (obligation.modelo, obligation.period, obligation.opens_on, obligation.closes_on, obligation.status)
             for obligation in schedule.obligations
         )
-        projection_rows = tuple(
-            (obligation.modelo, obligation.period, obligation.opens_on, obligation.closes_on, obligation.status)
-            for obligation in build_pending_obligations(profile, today=today)
-        )
+        with bundled_indexed_authority().operation() as operation:
+            projection_rows = tuple(
+                (obligation.modelo, obligation.period, obligation.opens_on, obligation.closes_on, obligation.status)
+                for obligation in build_pending_obligations(profile, today=today, operation=operation)
+            )
 
         assert authority_rows, filing_year
         assert projection_rows == authority_rows, filing_year

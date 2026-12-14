@@ -43,7 +43,8 @@ def _profile(**facts: object) -> TaxpayerProfile:
 
 
 def _m136_periods(profile: TaxpayerProfile, year: int) -> list[Period]:
-    schedule = DeadlineEngine().compute(profile, year, today=_TODAY)
+    with bundled_indexed_authority().operation() as operation:
+        schedule = DeadlineEngine(authority=operation).compute(profile, year, today=_TODAY)
     return [obligation.period for obligation in schedule.obligations if obligation.modelo == _M136]
 
 

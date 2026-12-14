@@ -182,11 +182,6 @@ def observed_revision_id() -> str:
 
 
 @cache
-def calendar_engine() -> DeadlineEngine:
-    return DeadlineEngine()
-
-
-@cache
 def april_2025_range() -> OverviewCalendarRange:
     return OverviewCalendarRange(from_date=date(2025, 4, 1), to_date=date(2025, 4, 30))
 

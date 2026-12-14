@@ -15,6 +15,7 @@ from ......application.modelo.workflow_gate import build_revision_deadline_windo
 from ......core.auth_provider import AuthProviderKind
 from ......core.config import Settings
 from ......core.period import Period
+from ......domain.calculations.registry.authority import PinnedAuthorityOperation
 from ......domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from ......domain.contribuyente.entity_type import EntityType
@@ -67,7 +68,7 @@ def modelo_draft(
 
 
 @cache
-def deadline_checker() -> DeadlineWindowChecker:
+def deadline_checker(operation: PinnedAuthorityOperation) -> DeadlineWindowChecker:
     """Return the production registry-backed filing-window adapter."""
     profile = TaxpayerProfile(
         tax_id="X0001500M",
@@ -86,7 +87,7 @@ def deadline_checker() -> DeadlineWindowChecker:
         fiscal_residency=FiscalResidency.from_registry("resident_irpf"),
         enrollment=ModeloEnrollment(large_company=False),
     )
-    return build_revision_deadline_window_checker(profile=profile, engine=DeadlineEngine())
+    return build_revision_deadline_window_checker(profile=profile, engine=DeadlineEngine(authority=operation))
 
 
 def clave_movil_provider(*, identity: str | None) -> AuthProvider:

@@ -6,6 +6,8 @@ from datetime import date
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ......core.errors.severity import BaseSeverity
 from ......core.i18n.translatable import Translatable as tr
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -23,10 +25,11 @@ _CLOSED_DAY = date(_YEAR, 6, 10)
 
 
 def _preflight(*, identity: str | None = "12345678Z") -> Preflight:
-    return Preflight(
-        deadline_checker=deadline_checker(),
-        auth_provider=clave_movil_provider(identity=identity),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return Preflight(
+            deadline_checker=deadline_checker(operation=operation),
+            auth_provider=clave_movil_provider(identity=identity),
+        )
 
 
 def test_approved_draft_passes_all_real_preflight_boundaries() -> None:
