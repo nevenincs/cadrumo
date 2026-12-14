@@ -928,7 +928,7 @@ class CalculationRevisionCatalogueRepository:
                 period=unit.period.registry_token,
             )
             for unit in work_units.values()
-            if unit.modelo == form_for_role("iva.periodic")
+            if unit.modelo == form_for_role("iva.periodic", authority=operation)
         }
         return CalculationRevisionAggregateContext(
             work_units=work_units,

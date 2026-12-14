@@ -188,7 +188,7 @@ def test_palette_ranks_exact_term_concept_first(tmp_path: Path) -> None:
     materialised = approved_concept_records()
 
     async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     build_search_index(build, inject=inject)
 
@@ -251,7 +251,7 @@ def test_palette_casilla_outranks_cli_and_renders_class_icon(tmp_path: Path) -> 
     materialised = _casilla_and_cli_records()
 
     async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     build_search_index(build, inject=inject)
 

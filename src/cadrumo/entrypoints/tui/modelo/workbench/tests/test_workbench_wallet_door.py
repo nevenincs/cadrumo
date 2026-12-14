@@ -95,11 +95,13 @@ def _not_seeded() -> ServedRefusalV1:
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
-            form_for_role("iva.periodic"),
+            form_for_role("iva.periodic", authority=operation),
             year,
             period,
             bucket_id="34343434-3434-4343-8343-343434343434",
-            revision=published_snapshot(form_for_role("iva.periodic"), filing_year=year, period="2T").revision,
+            revision=published_snapshot(
+                form_for_role("iva.periodic", authority=operation), filing_year=year, period="2T"
+            ).revision,
             taxpayer_nif="taxpayeralpha",
             casilla_inputs={_CASILLA: Decimal(800)},
             backend_casilla_inputs={},

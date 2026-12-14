@@ -85,6 +85,7 @@ def require_filing_instance_evidence_for_work_unit(
     *,
     work_unit: WorkUnit,
     revision: CalculationRevision,
+    operation: PinnedAuthorityOperation,
 ) -> FilingInstanceEvidence | None:
     """Return persisted evidence only when it is valid for the selected work unit.
 
@@ -95,6 +96,7 @@ def require_filing_instance_evidence_for_work_unit(
         work_unit=work_unit,
         evidence=revision.filing_instance_evidence,
         operation="verification or export",
+        authority=operation,
     )
 
 
@@ -103,9 +105,10 @@ def validate_filing_instance_evidence_for_work_unit(
     work_unit: WorkUnit,
     evidence: FilingInstanceEvidence | None,
     operation: str,
+    authority: PinnedAuthorityOperation,
 ) -> FilingInstanceEvidence | None:
     """Validate the closed Modelo 303 evidence branch at creation or replay."""
-    if work_unit.modelo == form_for_role("iva.periodic"):
+    if work_unit.modelo == form_for_role("iva.periodic", authority=authority):
         if evidence is None:
             raise M303FilingEvidenceError(
                 precondition_failure=m303_filing_evidence_failure(
@@ -422,7 +425,7 @@ def _rectificativa_aggregate_context(
                 period=work_unit.period.registry_token,
             )
         }
-        if work_unit.modelo == form_for_role("iva.periodic")
+        if work_unit.modelo == form_for_role("iva.periodic", authority=operation)
         else {},
         expected_taxpayer_tax_id=taxpayer_nif,
     )

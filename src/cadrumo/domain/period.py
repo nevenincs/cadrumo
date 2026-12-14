@@ -29,6 +29,8 @@ import calendar
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ..core.errors.hierarchy import CadrumoError
 from ..core.period import Period
 from ..core.period import PeriodError as CorePeriodError
@@ -195,7 +197,9 @@ def _ejercicio_closing(year: int, month: int, day: int) -> date:
 
 def _instalment_month(token: str, *, authority: GovernedFactSource | None = None) -> int | None:
     """Return the payment month the registry declares for an instalment token, if it is one."""
-    declared = resolve_form_codes(_INSTALMENT_MONTHS_FACT, authority=authority)
+    declared = resolve_form_codes(
+        _INSTALMENT_MONTHS_FACT, authority=require_governed_fact_authority(authority, subject="resolve form codes")
+    )
     return declared.integer(token) if token in declared.entries else None
 
 

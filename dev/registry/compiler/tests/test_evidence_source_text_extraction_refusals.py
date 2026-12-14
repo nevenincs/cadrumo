@@ -49,7 +49,7 @@ def test_unrelated_xlsx_reader_failure_propagates_with_its_own_type_and_message(
         raise _UnrelatedReaderError("openpyxl worksheet helper was removed")
 
     with pytest.raises(_UnrelatedReaderError) as caught:
-        extract_xlsx_text_impl(str(source), open_workbook=broken_open)  # ty: ignore[invalid-argument-type]
+        extract_xlsx_text_impl(str(source), open_workbook=broken_open)
 
     assert str(caught.value) == "openpyxl worksheet helper was removed"
     assert "could not extract text from XLSX source" not in str(caught.value)

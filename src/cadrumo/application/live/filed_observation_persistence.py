@@ -178,7 +178,7 @@ def persist_filed_calculation_observation(
         # in M303 carry. No compensación default is admitted here.,
         operation=operation,
     )
-    if observation.modelo == form_for_role("iva.periodic"):
+    if observation.modelo == form_for_role("iva.periodic", authority=operation):
         source_artefact_sha256 = next(
             (artefact.sha256 for artefact in observation.artefacts if artefact.kind == "submitted_file"),
             None,
@@ -399,7 +399,7 @@ def _register_casillas(
     """
     if (
         not observation.casillas
-        or observation.modelo == form_for_role("iva.periodic")
+        or observation.modelo == form_for_role("iva.periodic", authority=operation)
         or any(casilla.value_kind.value != "numeric" for casilla in observation.casillas)
     ):
         return None, None
@@ -474,7 +474,7 @@ def persistiva_compensation_history_observations_strict(
 ) -> tuple[str, ...]:
     """Persist latest Modelo 303 observations and verify each history row reloads."""
     for observation in observations:
-        if observation.modelo != form_for_role("iva.periodic"):
+        if observation.modelo != form_for_role("iva.periodic", authority=operation):
             raise LiveApplicationInputError(
                 translated_message="live.errors.iva_history_modelo_303_only",
                 context={"modelo": observation.modelo},

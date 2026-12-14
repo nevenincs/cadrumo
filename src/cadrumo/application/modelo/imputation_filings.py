@@ -28,7 +28,7 @@ def imputation_filings_from_repositories(
     return imputation_filing_history(
         bucket_id=bucket_id,
         year=year,
-        annual_form=form_for_role("renta.annual"),
+        annual_form=form_for_role("renta.annual", authority=authority),
         annual_period_code=StandardPeriodCode.ANNUAL.value,
         load_observation=load_filed,
         filing_records=filing_repository.load(),

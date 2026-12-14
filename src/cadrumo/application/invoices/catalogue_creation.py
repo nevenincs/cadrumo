@@ -443,7 +443,7 @@ def _apply_operator_asserted_invoice_facts(
         # received, art. 25 entregas excluded) and is not something this
         # operator-supplied date can assert, so it is not offered here.
         invoice_payload["operation_date"] = operation_date.isoformat()
-        invoice_payload["operation_date_role"] = operation_performed_role().value
+        invoice_payload["operation_date_role"] = operation_performed_role(authority=operation).value
     if retention_rate is not None:
         invoice_payload["retention_rate"] = format(retention_rate, "f")
     if retention_amount is not None:

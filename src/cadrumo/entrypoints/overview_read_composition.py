@@ -126,7 +126,10 @@ def refusal_requirements(
         return ()
     if taxpayer.entity_type is None:
         selectors: tuple[str, ...] = ("taxpayer.entity_type",)
-    elif taxpayer.entity_type == entity_type_natural_person_token() and not taxpayer.irpf_income_categories:
+    elif (
+        taxpayer.entity_type == entity_type_natural_person_token(authority=operation)
+        and not taxpayer.irpf_income_categories
+    ):
         selectors = ("taxpayer.irpf_income_categories",)
     else:
         selectors = ()

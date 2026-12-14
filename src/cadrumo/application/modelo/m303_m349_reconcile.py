@@ -348,7 +348,7 @@ def m303_m349_intracom_reconcile_findings(
         return []
 
     # The finding names each total by its modelo, whichever side is being verified.
-    if contract.sibling_modelo == form_for_role("iva.periodic"):
+    if contract.sibling_modelo == form_for_role("iva.periodic", authority=operation):
         m303_total, m349_total = sibling_total, own_total
     else:
         m303_total, m349_total = own_total, sibling_total

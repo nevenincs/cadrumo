@@ -359,7 +359,7 @@ def _require_ordinary_work_coordinate(
     *, work_unit: WorkUnit, request: OrdinaryM303FilingEvidenceRequest, operation: PinnedAuthorityOperation
 ) -> None:
     if (
-        work_unit.modelo != form_for_role("iva.periodic")
+        work_unit.modelo != form_for_role("iva.periodic", authority=operation)
         or (work_unit.filing_year, work_unit.period) != (request.filing_year, request.period)
         or not ordinary_m303_evidence_coordinate_supported(
             filing_year=request.filing_year, period=request.period, operation=operation

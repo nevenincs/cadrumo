@@ -40,7 +40,9 @@ def _overview(income_category: str):
     with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
         facts = (
             UserProfileFact(path="identity.tax_id", value="12345678Z"),
-            UserProfileFact(path="taxpayer_type.entity_type", value=entity_type_natural_person_token().value),
+            UserProfileFact(
+                path="taxpayer_type.entity_type", value=entity_type_natural_person_token(authority=operation).value
+            ),
             UserProfileFact(path="taxpayer_type.irpf_income_categories", value=income_category),
         )
         record = create_user_profile_record(
@@ -163,7 +165,9 @@ def test_either_name_part_composes_the_name_the_export_prints(stated: str) -> No
             setup_state=ProfileSetupState.INCOMPLETE,
             facts=(
                 UserProfileFact(path="identity.tax_id", value="12345678Z"),
-                UserProfileFact(path="taxpayer_type.entity_type", value=entity_type_natural_person_token().value),
+                UserProfileFact(
+                    path="taxpayer_type.entity_type", value=entity_type_natural_person_token(authority=operation).value
+                ),
                 UserProfileFact(path="taxpayer_type.irpf_income_categories", value="trabajo"),
                 UserProfileFact(path=stated, value="Garcia"),
             ),

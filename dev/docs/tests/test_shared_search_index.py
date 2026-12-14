@@ -173,7 +173,7 @@ def shared_index_site(tmp_path_factory: pytest.TempPathFactory) -> Path:
     materialised = _shared_record()
 
     async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     outcome = build_shared_search_index(
         [

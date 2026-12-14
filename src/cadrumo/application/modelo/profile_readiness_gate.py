@@ -1132,7 +1132,9 @@ def require_profile_ready_for_modelo_work(
         profile_decode_context=resolved_profile_decode_context,
         grounding_index=grounding_index,
     )
-    applicability_first = enforce_applicability and modelo.strip() in forms_for_role(_PRE_ACTIVITY_LIFECYCLE_ROLE)
+    applicability_first = enforce_applicability and modelo.strip() in forms_for_role(
+        _PRE_ACTIVITY_LIFECYCLE_ROLE, authority=operation
+    )
     if applicability_first:
         _require_modelo_applicable_for_local_work(
             record=record,
@@ -1218,7 +1220,9 @@ def require_existing_profile_baseline_ready_for_modelo_work(
         operation=operation,
         profile_decode_context=loaded.profile_decode_context,
     )
-    applicability_first = enforce_applicability and modelo.strip() in forms_for_role(_PRE_ACTIVITY_LIFECYCLE_ROLE)
+    applicability_first = enforce_applicability and modelo.strip() in forms_for_role(
+        _PRE_ACTIVITY_LIFECYCLE_ROLE, authority=operation
+    )
     if applicability_first:
         _require_modelo_applicable_for_local_work(
             record=record,

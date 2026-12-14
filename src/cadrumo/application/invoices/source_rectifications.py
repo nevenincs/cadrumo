@@ -53,7 +53,7 @@ def place_rectifications(
 
     ``catalogue`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if context.modelo == form_for_role("iva.intracommunity_summary"):
+    if context.modelo == form_for_role("iva.intracommunity_summary", authority=context.operation):
         return _place_m349_rectifications(
             observed_items,
             catalogue=catalogue,
@@ -61,7 +61,7 @@ def place_rectifications(
             filed_declarations=filed_declarations,
             resolver_id=resolver_id,
         )
-    if context.modelo == form_for_role("third_party.annual_operations"):
+    if context.modelo == form_for_role("third_party.annual_operations", authority=context.operation):
         return _mark_m347_earlier_year_modifications(observed_items, catalogue=catalogue, context=context), ()
     return observed_items, ()
 

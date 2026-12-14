@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...iva.schema import EUMemberState
 from .eu_member_state_catalogue import resolve_eu_member_state_catalogue
 from .facts.resolution import unique_mapping_tokens
@@ -44,7 +46,10 @@ class GoodsOnlyIdentification:
 @cache_governed_projection(maxsize=512)
 def _scoped(effective_date: date) -> GoodsOnlyIdentification:
     entries = _FACT.resolve_scoped_entries(effective_date=effective_date, authority=None)
-    catalogue = resolve_eu_member_state_catalogue(effective_date=effective_date)
+    catalogue = resolve_eu_member_state_catalogue(
+        effective_date=effective_date,
+        authority=require_governed_fact_authority(None, subject="resolve eu member state catalogue"),
+    )
     return GoodsOnlyIdentification(
         member_states=frozenset(
             catalogue.require(token) for token in unique_mapping_tokens(entries, _GOODS_ONLY_KEY, subject=_SUBJECT)

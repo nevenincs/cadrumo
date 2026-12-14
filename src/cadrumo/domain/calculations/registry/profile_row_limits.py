@@ -39,7 +39,7 @@ class RowLimitOwner:
     group_id: str
 
 
-def row_limit_owners(*, authority: GovernedFactSource | None = None) -> Mapping[str, RowLimitOwner]:
+def row_limit_owners(*, authority: GovernedFactSource) -> Mapping[str, RowLimitOwner]:
     """Return the owner of the repeat limit of each stored profile row object, keyed by object path."""
     codes = resolve_form_codes(_OWNERS_FACT, authority=authority)
     forms = codes.under(_FORM_PREFIX)

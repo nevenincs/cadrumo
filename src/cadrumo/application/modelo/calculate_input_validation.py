@@ -163,7 +163,7 @@ def validate_detail_rows(
             precondition_verdict=calculate_detail_rows_verdict("m184_share_sum_invalid"),
         ) from exc
 
-    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary"):
+    if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary", authority=operation):
         return
     validate_m349_detail_rows(rows, work_unit=work_unit, operation=operation)
 

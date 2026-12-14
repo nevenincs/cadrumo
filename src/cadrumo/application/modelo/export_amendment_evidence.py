@@ -267,7 +267,9 @@ def _evidence(
     receipt_number = receipt.presentation_id
     if receipt_number is None:
         raise _fault(command, "persisted justificante has no AEAT presentation receipt")
-    if identity.kind is not FilingDeclarationKind.RECTIFICATIVA or work_unit.modelo != form_for_role("iva.periodic"):
+    if identity.kind is not FilingDeclarationKind.RECTIFICATIVA or work_unit.modelo != form_for_role(
+        "iva.periodic", authority=operation
+    ):
         return identity.m303_rectificativa_motive, receipt_number
     try:
         validated = validate_calculation_revision_aggregate(

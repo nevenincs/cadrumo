@@ -104,7 +104,7 @@ def test_a_modelo_303_observation_is_the_operators_decision(
 ) -> None:
     error = _refusal_of(
         lambda: record_operator_local_observation(
-            modelo=str(form_for_role("iva.periodic")),
+            modelo=str(form_for_role("iva.periodic", authority=operation)),
             filing_year=_YEAR,
             period=_PERIOD,
             casilla_values={"0001": Decimal(1)},

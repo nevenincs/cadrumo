@@ -32,7 +32,7 @@ _AT = datetime.fromtimestamp(0, tz=UTC)
 def test_the_annual_sociedades_export_refuses_a_profile_with_no_administrador(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    modelo = form_for_role("sociedades.annual")
+    modelo = form_for_role("sociedades.annual", authority=operation)
     exercise = revision_first_exercise(modelo, str(open_ended_revision(modelo).id))
     period = Period.from_year_and_code(exercise, "0A")
     snapshot = published_snapshot(

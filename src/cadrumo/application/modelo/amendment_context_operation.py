@@ -172,7 +172,7 @@ def _rectificativa_motive_applicable(
     revision: CalculationRevision, unit: WorkUnit, context: OperationExecutorContext
 ) -> bool:
     evidence = revision.filing_instance_evidence
-    if evidence is None or str(unit.modelo) != form_for_role("iva.periodic"):
+    if evidence is None or str(unit.modelo) != form_for_role("iva.periodic", authority=context.authority_operation):
         return False
     regimen = evidence.m303.regimen_simplificado.regimen_snapshot
     return m303_rectificativa_motive_is_applicable(

@@ -160,7 +160,7 @@ def _filed_period_states(
     return tuple(
         period_state_from_303_envelope(envelope, operation=operation)
         for envelope in envelopes
-        if envelope.observation.modelo == form_for_role("iva.periodic")
+        if envelope.observation.modelo == form_for_role("iva.periodic", authority=operation)
         and envelope.observation.filing_year == filing_year
     )
 

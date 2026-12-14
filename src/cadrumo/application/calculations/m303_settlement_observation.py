@@ -60,7 +60,7 @@ def m303_annual_settlement_observation(
     operation: PinnedAuthorityOperation,
 ) -> M303SettlementObservation:
     """Return the year's filed Modelo 303 settlement observation, or why it is unavailable."""
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=operation)
     terminals: tuple[Period, ...] = tuple(
         periods[-1]
         for kind in M303_LIQUIDATION_CADENCES

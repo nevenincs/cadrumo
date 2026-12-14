@@ -768,7 +768,7 @@ def load_exportable_revision_target(
             translated_message="application.modelo.errors.work_unit_not_found",
             context={"work_unit_id": revision.work_unit_id},
         )
-    require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=revision)
+    require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=revision, operation=operation)
     # A calculation withdrawn from its work unit stays stored, but it is no longer the declaration's to export.
     require_work_unit_holds_a_calculation(work_unit)
     if work_unit.bucket_id != active_bucket_id:

@@ -1099,7 +1099,8 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                     period=aggregation_period,
                     modelo=context.modelo,
                     target_casilla_id=target_casilla_id,
-                    accept_activity_marker=context.modelo == form_for_role("renta.direct_instalment"),
+                    accept_activity_marker=context.modelo
+                    == form_for_role("renta.direct_instalment", authority=context.operation),
                     transaction_repository=self._transaction_repository,
                     usage_ratios=resolve_effective_usage_ratios(
                         bucket_id=context.bucket_id,

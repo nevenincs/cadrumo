@@ -99,13 +99,13 @@ def _domestic_retention_invoice() -> Invoice:
         return Invoice.model_validate(
             {
                 "kind": InvoiceKind.ISSUED,
-                "invoice_class": invoice_class_rectificativa(effective_date=issued_at),
+                "invoice_class": invoice_class_rectificativa(effective_date=issued_at, authority=operation),
                 "series": "R",
                 "rectifies_invoice_number": "F-2025-099",
                 "invoice_number": "F-2025-100",
                 "issued_at": issued_at,
                 "operation_date": operation_date,
-                "operation_date_role": operation_performed_role(effective_date=operation_date),
+                "operation_date_role": operation_performed_role(effective_date=operation_date, authority=operation),
                 "counterparty_name": "Consultora Ibérica SL",
                 "counterparty_tax_id": "B00015016",
                 "counterparty_country": "ES",
@@ -335,11 +335,13 @@ def _simplificada_advance_payment_invoice() -> Invoice:
         return Invoice.model_validate(
             {
                 "kind": InvoiceKind.ISSUED,
-                "invoice_class": invoice_class_simplificada(effective_date=issued_at),
+                "invoice_class": invoice_class_simplificada(effective_date=issued_at, authority=operation),
                 "invoice_number": "T-2025-500",
                 "issued_at": issued_at,
                 "operation_date": operation_date,
-                "operation_date_role": advance_payment_received_role(effective_date=operation_date),
+                "operation_date_role": advance_payment_received_role(
+                    effective_date=operation_date, authority=operation
+                ),
                 "counterparty_name": "Cliente de mostrador",
                 "counterparty_tax_id": None,
                 "counterparty_country": "ES",

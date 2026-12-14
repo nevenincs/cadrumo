@@ -296,7 +296,7 @@ class WorkUnitCatalogue(BaseModel):
         return self
 
     @override
-    def __iter__(self) -> Iterator[WorkUnit]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields WorkUnit records, not BaseModel field-value tuples
+    def __iter__(self) -> Iterator[WorkUnit]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields WorkUnit records, not BaseModel field-value tuples
         """Iterate the loaded work units (not the keys)."""
         return iter(self.work_units.values())
 

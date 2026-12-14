@@ -123,7 +123,7 @@ def test_search_page_renders_the_tier_ladder(tmp_path: Path) -> None:
     materialised = approved_concept_records()
 
     async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     build_search_index(build, inject=inject)
 

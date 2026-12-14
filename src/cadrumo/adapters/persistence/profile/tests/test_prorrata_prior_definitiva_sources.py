@@ -60,7 +60,7 @@ def _captured_at(prior_year: int) -> datetime:
 
 def _annual_percentage_casillas(operation: PinnedAuthorityOperation, prior_year: int) -> dict[int, CasillaId]:
     revision = operation.snapshot(
-        form_for_role("iva.annual_summary"),
+        form_for_role("iva.annual_summary", authority=operation),
         filing_year=prior_year,
         period=StandardPeriodCode.ANNUAL.value,
         grade=RegistryAuthorityGrade.CALCULATION,
@@ -87,7 +87,7 @@ def _save(
     casilla_values: dict[CasillaId, Decimal],
 ) -> None:
     source_headers = ()
-    if modelo == form_for_role("iva.periodic"):
+    if modelo == form_for_role("iva.periodic", authority=operation):
         casilla_values, source_headers = modelo_303_filed_disposition(
             casilla_values, source_locator="prior-settlement:declaration-type"
         )
@@ -123,7 +123,7 @@ def _save_annual(
     _save(
         repo,
         operation,
-        modelo=form_for_role("iva.annual_summary"),
+        modelo=form_for_role("iva.annual_summary", authority=operation),
         prior_year=prior_year,
         period=StandardPeriodCode.ANNUAL.value,
         casilla_values={rows[slot]: value for slot, value in enumerate(percentages, start=1)},
@@ -136,7 +136,7 @@ def _save_periodic(
     _save(
         repo,
         operation,
-        modelo=form_for_role("iva.periodic"),
+        modelo=form_for_role("iva.periodic", authority=operation),
         prior_year=prior_year,
         period=StandardPeriodCode.Q4.value,
         casilla_values={_PERIODIC_PERCENTAGE: _PERIODIC_PERCENTAGE_VALUE},
@@ -167,7 +167,7 @@ def test_the_prior_annual_summary_box_seeds_before_the_final_periodic_return(
     assert evaluation.findings == ()
     seed = evaluation.seed
     assert seed is not None
-    assert seed.source_modelo == form_for_role("iva.annual_summary")
+    assert seed.source_modelo == form_for_role("iva.annual_summary", authority=operation)
     assert seed.source_period == StandardPeriodCode.ANNUAL.value
     assert seed.source_casilla_id == _annual_percentage_casillas(operation, prior_year)[1]
     assert seed.entry.provisional_percentage == _ANNUAL_PERCENTAGE
@@ -190,7 +190,7 @@ def test_a_filer_exempt_from_the_annual_summary_seeds_from_the_final_periodic_re
     seed = evaluation.seed
     assert evaluation.findings == ()
     assert seed is not None
-    assert seed.source_modelo == form_for_role("iva.periodic")
+    assert seed.source_modelo == form_for_role("iva.periodic", authority=operation)
     assert seed.entry.provisional_percentage == _PERIODIC_PERCENTAGE_VALUE
 
 
@@ -212,7 +212,7 @@ def test_with_neither_return_held_only_a_statement_seeds_and_it_is_disclosed(
     assert seed.entry.provisional_percentage == Decimal("58")
     assert seed.entry.provisional_provenance == operator_stated_prior_definitiva_prorrata_provenance()
     assert seed.entry.source_observation_ref is None
-    assert seed.source_modelo == form_for_role("iva.annual_summary")
+    assert seed.source_modelo == form_for_role("iva.annual_summary", authority=operation)
     assert seed.source_casilla_id == _annual_percentage_casillas(operation, ejercicio - 1)[1]
     assert not stated.blocked
     assert [finding.code for finding in stated.findings] == [PRORRATA_OPERATOR_STATED]

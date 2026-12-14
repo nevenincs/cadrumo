@@ -176,7 +176,7 @@ def test_an_import_against_an_absent_authority_is_terminal(monkeypatch: pytest.M
     with bundled_indexed_authority().operation() as operation:
         error = _refusal_of(
             lambda: registry_helpers.reject_unknown_import_casillas(
-                modelo=form_for_role("iva.periodic"),
+                modelo=form_for_role("iva.periodic", authority=operation),
                 filing_year=_YEAR,
                 period=_PERIOD,
                 casilla_values={},

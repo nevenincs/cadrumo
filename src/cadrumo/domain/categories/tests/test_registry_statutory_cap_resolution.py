@@ -61,7 +61,7 @@ def test_national_diet_cap_carries_both_daily_variants(
 ) -> None:
     """RIRPF art. 9.A.3.a: 26,67 EUR/day without an overnight stay, 53,34 EUR/day with one."""
     rule = resolve_category_profiles(profile_year, operation=operation)[
-        require_spending_category("manutencion_dietas_nacional")
+        require_spending_category("manutencion_dietas_nacional", authority=operation)
     ].proportionality
 
     assert rule.statutory_cap_eur is None
@@ -75,7 +75,9 @@ def test_national_diet_cap_carries_both_daily_variants(
 
 def test_year_referenced_cap_below_the_supported_floor_is_refused(operation: PinnedAuthorityOperation) -> None:
     support = operation.supported_filing_years()
-    fact = _resolved_profile_fact(require_spending_category("mutualidad_alternativa"), support.horizon, operation)
+    fact = _resolved_profile_fact(
+        require_spending_category("mutualidad_alternativa", authority=operation), support.horizon, operation
+    )
     below_floor = support.floor - 1
 
     with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
@@ -83,7 +85,9 @@ def test_year_referenced_cap_below_the_supported_floor_is_refused(operation: Pin
 
 
 def test_unknown_cap_variant_field_is_refused_not_dropped(operation: PinnedAuthorityOperation) -> None:
-    fact = _resolved_profile_fact(require_spending_category("manutencion_dietas_nacional"), _YEAR, operation)
+    fact = _resolved_profile_fact(
+        require_spending_category("manutencion_dietas_nacional", authority=operation), _YEAR, operation
+    )
     tampered = _with_entries(
         fact,
         (*fact.payload.entries, MappingFactEntry(key="statutory_cap_variant.sin-pernocta.eur_per_week", value="1")),
@@ -94,7 +98,9 @@ def test_unknown_cap_variant_field_is_refused_not_dropped(operation: PinnedAutho
 
 
 def test_cap_variant_without_an_amount_is_refused(operation: PinnedAuthorityOperation) -> None:
-    fact = _resolved_profile_fact(require_spending_category("manutencion_dietas_nacional"), _YEAR, operation)
+    fact = _resolved_profile_fact(
+        require_spending_category("manutencion_dietas_nacional", authority=operation), _YEAR, operation
+    )
     stripped = _with_entries(
         fact,
         tuple(e for e in fact.payload.entries if e.key != "statutory_cap_variant.con-pernocta.eur_per_day"),

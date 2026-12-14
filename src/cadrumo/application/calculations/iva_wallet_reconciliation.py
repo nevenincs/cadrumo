@@ -124,7 +124,7 @@ class IvaWalletDecisionSourceResolver:
                 not target this filing year and period, blocks the
                 calculation, or carries no selected amount.
         """
-        if context.modelo != form_for_role("iva.periodic") or self._decision is None:
+        if context.modelo != form_for_role("iva.periodic", authority=context.operation) or self._decision is None:
             return CalculationSourceResolution(
                 resolver_id=self.resolver_id,
                 owned_sources=self.owned_sources,
@@ -327,7 +327,7 @@ def reconcile_modelo_303_iva_compensation(
             Converts a persisted non-blocking decision into the Modelo 303
             ``iva_wallet_decision`` source value.
     """
-    if str(getattr(snapshot.modelo, "id", snapshot.modelo)) != form_for_role("iva.periodic"):
+    if str(getattr(snapshot.modelo, "id", snapshot.modelo)) != form_for_role("iva.periodic", authority=operation):
         raise IvaCompensationReconciliationInputError(
             translated_message="application.calculations.iva_wallet.errors.modelo_303_only",
             context={"modelo": str(getattr(snapshot.modelo, "id", snapshot.modelo))},

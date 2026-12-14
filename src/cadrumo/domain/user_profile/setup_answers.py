@@ -29,6 +29,8 @@ from typing import Final, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.errors.hierarchy import ProfileAnswerTypeError, pydantic_validation_boundary
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.filing_year import YEAR_DIGITS, is_four_digit_year
@@ -438,7 +440,9 @@ class SetupAnswers(BaseModel):
             return value
         if isinstance(value, str):
             try:
-                return require_entity_type(value)
+                return require_entity_type(
+                    value, authority=require_governed_fact_authority(None, subject="require entity type")
+                )
             except RegistryValidationError as exc:
                 raise ProfileAnswerTypeError("entity_type must be declared by the facts registry") from exc
         raise ProfileAnswerTypeError("entity_type must be a registry token or blank")
@@ -453,7 +457,9 @@ class SetupAnswers(BaseModel):
             return value
         if isinstance(value, str):
             try:
-                return require_legal_entity_form(value)
+                return require_legal_entity_form(
+                    value, authority=require_governed_fact_authority(None, subject="require legal entity form")
+                )
             except RegistryValidationError as exc:
                 raise ProfileAnswerTypeError("legal_entity_form must be declared by the facts registry") from exc
         raise ProfileAnswerTypeError("legal_entity_form must be a registry token or blank")
@@ -465,7 +471,9 @@ class SetupAnswers(BaseModel):
         if value == "":
             return ""
         try:
-            return require_irpf_estimation_regime(value)
+            return require_irpf_estimation_regime(
+                value, authority=require_governed_fact_authority(None, subject="require irpf estimation regime")
+            )
         except RegistryValidationError as exc:
             raise ProfileAnswerTypeError("irpf_estimation_regime must be declared by the facts registry") from exc
 
@@ -522,7 +530,9 @@ class SetupAnswers(BaseModel):
         if value == "":
             return ""
         try:
-            return require_irpf_special_regime(value)
+            return require_irpf_special_regime(
+                value, authority=require_governed_fact_authority(None, subject="require irpf special regime")
+            )
         except RegistryValidationError as exc:
             raise ProfileAnswerTypeError("irpf_special_regime must be declared by the facts registry") from exc
 
@@ -566,7 +576,10 @@ class SetupAnswers(BaseModel):
         tokens = [token.strip() for token in value.split(",") if token.strip()]
         for token in tokens:
             try:
-                require_third_party_declaration_role(token)
+                require_third_party_declaration_role(
+                    token,
+                    authority=require_governed_fact_authority(None, subject="require third party declaration role"),
+                )
             except RegistryValidationError as exc:
                 raise ProfileAnswerTypeError(
                     "declaration_roles must contain only values declared by the facts registry",

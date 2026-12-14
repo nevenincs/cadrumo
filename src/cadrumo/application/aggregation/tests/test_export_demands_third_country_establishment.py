@@ -148,7 +148,11 @@ def test_an_eu_iva_number_does_not_disqualify_a_third_country_export(category: I
     exists to prevent, run in the opposite direction.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        row = _row(category=category, counterparty_country="US", identification_state=require_eu_member_state("IE"))
+        row = _row(
+            category=category,
+            counterparty_country="US",
+            identification_state=require_eu_member_state("IE", authority=_authority_operation_for_test),
+        )
 
         assert validate_iva_ledger_counterparty_category(row, operation=_authority_operation_for_test) is None
 
@@ -206,7 +210,7 @@ def test_the_intra_community_branch_is_untouched_by_the_export_rule() -> None:
         identified = _row(
             category=IvaCategory("intra_community_supply"),
             counterparty_country=None,
-            identification_state=require_eu_member_state("DE"),
+            identification_state=require_eu_member_state("DE", authority=_authority_operation_for_test),
         )
         assert validate_iva_ledger_counterparty_category(identified, operation=_authority_operation_for_test) is None
 
@@ -221,7 +225,11 @@ def test_the_declared_emission_set_matches_what_the_gate_actually_emits() -> Non
         observed: set[IvaLedgerAggregationIssueReason] = set()
         probes = (
             (IvaCategory("intra_community_supply"), None, None),
-            (IvaCategory("intra_community_supply"), None, require_eu_member_state("ES")),
+            (
+                IvaCategory("intra_community_supply"),
+                None,
+                require_eu_member_state("ES", authority=_authority_operation_for_test),
+            ),
             (IvaCategory("export_third_country_zero_rated"), "DE", None),
             (IvaCategory("export_third_country_zero_rated"), None, None),
         )

@@ -19,6 +19,8 @@ from pydantic import (
     model_validator,
 )
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ....core.aggregation import BindingSourceKind
 from ....core.errors.hierarchy import pydantic_validation_boundary
 from ....core.iva_deduction_fact import IvaDeductionFactKind
@@ -287,7 +289,11 @@ class IvaLedgerObservation(BaseModel):
         """Project raw flow tokens, such as a JSON round trip, through fact 0083 on the row's date."""
         if isinstance(value, IvaFlowDirection):
             return value
-        return require_iva_flow_direction(value, effective_date=_observation_date(info.data, "IVA flow direction"))
+        return require_iva_flow_direction(
+            value,
+            effective_date=_observation_date(info.data, "IVA flow direction"),
+            authority=require_governed_fact_authority(None, subject="require iva flow direction"),
+        )
 
     @field_validator("deduction_fact_kind", mode="before")
     @classmethod
@@ -296,7 +302,9 @@ class IvaLedgerObservation(BaseModel):
         """Project raw deduction-kind tokens through fact 0085."""
         if value is None or isinstance(value, IvaDeductionFactKind):
             return value
-        return require_iva_deduction_fact_kind(value)
+        return require_iva_deduction_fact_kind(
+            value, authority=require_governed_fact_authority(None, subject="require iva deduction fact kind")
+        )
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -305,7 +313,10 @@ class IvaLedgerObservation(BaseModel):
         require_iva_cash_accounting_treatment(self.cash_accounting_treatment, effective_date=self.transaction_date)
         if self.exemption_article is not None:
             require_iva_exemption_article(self.exemption_article, effective_date=self.transaction_date)
-        category_catalogue = resolve_iva_category_catalogue(effective_date=self.transaction_date)
+        category_catalogue = resolve_iva_category_catalogue(
+            effective_date=self.transaction_date,
+            authority=require_governed_fact_authority(None, subject="resolve iva category catalogue"),
+        )
         if self.exemption_article is not None and self.category != category_catalogue.require("domestic_exempt"):
             raise RegistryValidationError(
                 "exemption_article is only valid when category is DOMESTIC_EXEMPT; "

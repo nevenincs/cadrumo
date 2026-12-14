@@ -16,6 +16,8 @@ from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.categories.spending_category_catalogue import amortizable_spending_categories
@@ -125,7 +127,7 @@ def register_claims(
     )
 
 
-def amortization_labelled_expense_categories(*, effective_date: date) -> frozenset[str]:
+def amortization_labelled_expense_categories(*, effective_date: date, authority: GovernedFactSource) -> frozenset[str]:
     """Return the ledger categories that declare an amortization rather than an ordinary expense.
 
     The governed spending-category catalogue selected at ``effective_date`` names
@@ -135,7 +137,10 @@ def amortization_labelled_expense_categories(*, effective_date: date) -> frozens
     Returns:
         The category tokens whose rows belong to the activity-asset register.
     """
-    return frozenset(category.value for category in amortizable_spending_categories(effective_date=effective_date))
+    return frozenset(
+        category.value
+        for category in amortizable_spending_categories(effective_date=effective_date, authority=authority)
+    )
 
 
 class UnregisteredAmortizationRow(BaseModel):

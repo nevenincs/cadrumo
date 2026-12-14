@@ -59,7 +59,7 @@ def modelo_720_redeclaration_findings(
     Core types:
     :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
     """
-    if str(work_unit.modelo) != form_for_role("foreign_assets.informative"):
+    if str(work_unit.modelo) != form_for_role("foreign_assets.informative", authority=operation):
         return ()
     filing_year = work_unit.filing_year
     period = work_unit.period.registry_token

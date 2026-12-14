@@ -643,12 +643,12 @@ def prepare_parsed_declaracion(
 ) -> PreparedModeloReconciliation:
     """Compare parsed declaration evidence without writing it."""
     active_bucket_id = work_unit.bucket_id
-    if str(work_unit.modelo) not in forms_for_role(DECLARATION_RECONCILE_ROLE):
+    if str(work_unit.modelo) not in forms_for_role(DECLARATION_RECONCILE_ROLE, authority=operation):
         raise ReconciliationDeclaracionSourceUnsupportedError(
             translated_message="application.modelo.errors.reconcile_declaration_unsupported",
             context={
                 "modelo": str(work_unit.modelo),
-                "enrolled_modelos": ",".join(sorted(forms_for_role(DECLARATION_RECONCILE_ROLE))),
+                "enrolled_modelos": ",".join(sorted(forms_for_role(DECLARATION_RECONCILE_ROLE, authority=operation))),
             },
             precondition_verdict=reconciliation_declaration_source_decision_verdict(str(work_unit.modelo)),
         )

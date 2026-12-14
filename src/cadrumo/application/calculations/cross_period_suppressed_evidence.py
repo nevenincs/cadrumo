@@ -170,7 +170,7 @@ def qualifies_for_first_year_fractional_suppression(
       year and the first instalment of the second, whose window opens before the
       first year's Modelo 200 deadline has passed.
     """
-    if requirement.source_modelo != form_for_role("sociedades.instalment"):
+    if requirement.source_modelo != form_for_role("sociedades.instalment", authority=operation):
         return False
     if modelo_202_modality is not Modelo202Modality.ART_40_2_OPTIONAL:
         return False

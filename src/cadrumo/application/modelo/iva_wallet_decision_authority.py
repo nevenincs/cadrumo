@@ -483,7 +483,7 @@ def reconcile_local_iva_compensation(
 
     ``snapshot`` is the :class:`RegistrySnapshot` it uses.
     """
-    if work_unit.modelo != form_for_role("iva.periodic"):
+    if work_unit.modelo != form_for_role("iva.periodic", authority=operation):
         return None
     taxpayer_nif = taxpayer_nif_from_path_values(profile_values)
     if taxpayer_nif is None:

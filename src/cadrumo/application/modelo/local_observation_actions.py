@@ -174,7 +174,7 @@ def record_operator_local_observation[CasillaKey](
     """
     captured_by, stated_reason = _required_audit_text(actor=actor, reason=reason)
     _require_period_year(filing_year=filing_year, period=period)
-    if modelo == form_for_role("iva.periodic"):
+    if modelo == form_for_role("iva.periodic", authority=operation):
         raise local_observation_refusal(
             FilingImportRefusalCause.OBSERVABLE_MODELO,
             message="Modelo 303 observations require canonical filed or official evidence with a result disposition",

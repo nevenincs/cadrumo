@@ -29,6 +29,8 @@ from pydantic import (
     model_validator,
 )
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.citation_grounding import CitationGrounding
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -288,7 +290,7 @@ def require_eu_member_state(
     return require_eu_member_state(
         value,
         effective_date=effective_date,
-        authority=authority,
+        authority=require_governed_fact_authority(authority, subject="EU member state catalogue"),
     )
 
 
@@ -726,7 +728,7 @@ class IvaCatalogue(_IvaStrictMutable):
         return self
 
     @override
-    def __iter__(self) -> Iterator[IvaRegulation]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields IvaRegulation records, not BaseModel field-value tuples
+    def __iter__(self) -> Iterator[IvaRegulation]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields IvaRegulation records, not BaseModel field-value tuples
         """Iterate over every loaded :class:`IvaRegulation`."""
         return iter(self.regulations.values())
 

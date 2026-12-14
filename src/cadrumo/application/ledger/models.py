@@ -17,6 +17,8 @@ from pydantic import (
     model_validator,
 )
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.concepto_capital_mobiliario import ConceptoCapitalMobiliario
 from ...core.decimal.grammar import is_non_negative_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
@@ -189,7 +191,9 @@ class ManualLedgerTransactionInput(_LedgerCountryCodeModel):
         """Accept only deduction-kind tokens declared by fact 0085."""
         if value is None or isinstance(value, IvaDeductionFactKind):
             return value
-        return require_iva_deduction_fact_kind(value)
+        return require_iva_deduction_fact_kind(
+            value, authority=require_governed_fact_authority(None, subject="require iva deduction fact kind")
+        )
 
     @field_validator("input_classification", mode="before", check_fields=False)
     @classmethod

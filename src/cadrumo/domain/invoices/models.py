@@ -28,6 +28,8 @@ from pydantic import (
     model_validator,
 )
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.aggregation import IntracomOperationType, TravelAgencyMediationType
 from ...core.country_code import CountryCodeAlpha2
 from ...core.decimal.coercion import coerce_decimal
@@ -815,6 +817,7 @@ class Invoice(BaseModel):
             require_eu_member_state(
                 self.dispatch_member_state,
                 effective_date=self.operation_date or self.issued_at,
+                authority=require_governed_fact_authority(None, subject="require eu member state"),
             )
         return self
 
@@ -1155,7 +1158,10 @@ class Invoice(BaseModel):
         if not _admits_written_record(info):
             return self
         rectificativa = self.invoice_class == answer_once_per_edition(
-            INVOICE_LEGAL_CLASSIFICATION_FACTS, invoice_class_rectificativa, effective_date=self.issued_at
+            INVOICE_LEGAL_CLASSIFICATION_FACTS,
+            invoice_class_rectificativa,
+            effective_date=self.issued_at,
+            authority=require_governed_fact_authority(None, subject="answer once per edition"),
         )
         raise_first_rule_finding(
             rectification_fact_rule_findings(
@@ -1326,7 +1332,11 @@ class Invoice(BaseModel):
         one identification the category can never legitimately name.
         """
         intra_community_supply = answer_once_per_edition(
-            IVA_CATEGORY_FACTS, require_iva_category, "intra_community_supply", effective_date=self.issued_at
+            IVA_CATEGORY_FACTS,
+            require_iva_category,
+            "intra_community_supply",
+            effective_date=self.issued_at,
+            authority=require_governed_fact_authority(None, subject="answer once per edition"),
         )
         if self.iva_category == intra_community_supply and (
             self.counterparty_identification_state == answer_once(spanish_eu_member_state)
@@ -1485,7 +1495,10 @@ class Invoice(BaseModel):
         operation_type = self.operation_type
         if operation_type is None or self.iva_category is None or not _admits_written_record(info):
             return self
-        catalogue = resolve_iva_category_catalogue(effective_date=self.operation_date or self.issued_at)
+        catalogue = resolve_iva_category_catalogue(
+            effective_date=self.operation_date or self.issued_at,
+            authority=require_governed_fact_authority(None, subject="resolve iva category catalogue"),
+        )
         declared = catalogue.category_for_operation_type(operation_type.value)
         if declared is None or declared == self.iva_category:
             return self
@@ -1535,10 +1548,16 @@ class Invoice(BaseModel):
                 ),
             )
         )
-        advance_payment_role = answer_once(advance_payment_received_role)
+        advance_payment_role = answer_once(
+            advance_payment_received_role, authority=require_governed_fact_authority(None, subject="answer once")
+        )
         if self.operation_date_role == advance_payment_role:
             if self.iva_category == answer_once_per_edition(
-                IVA_CATEGORY_FACTS, require_iva_category, "intra_community_supply", effective_date=self.issued_at
+                IVA_CATEGORY_FACTS,
+                require_iva_category,
+                "intra_community_supply",
+                effective_date=self.issued_at,
+                authority=require_governed_fact_authority(None, subject="answer once per edition"),
             ):
                 raise InvoiceValidationError(
                     "a pago anticipado devengo does not apply to an entrega intracomunitaria exenta "

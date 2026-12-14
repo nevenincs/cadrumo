@@ -20,8 +20,6 @@ from .facts.string_mapping import (
 from .governed_fact_scope import (
     GovernedFactSource,
     cache_governed_projection,
-    governed_facts_in_scope,
-    require_governed_fact_authority,
     validating_governed_facts,
 )
 from .schema_base import DateAxis
@@ -123,7 +121,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_entity_vocabulary(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EntityVocabulary:
     """Resolve and validate all entity types and legal forms from fact 0124.
 
@@ -131,10 +129,7 @@ def resolve_entity_vocabulary(
     date the run date is never substituted: the vocabulary admits every token
     an edition inside the supported filing years declares.
     """
-    selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
-    if selected is governed_facts_in_scope():
-        return _scoped_entity_vocabulary(effective_date)
-    with validating_governed_facts(selected):
+    with validating_governed_facts(authority):
         return _scoped_entity_vocabulary(effective_date)
 
 
@@ -191,7 +186,7 @@ def require_entity_type(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EntityType:
     """Return an entity-type token only when fact 0124 declares it."""
     return resolve_entity_vocabulary(effective_date=effective_date, authority=authority).require_entity_type(value)
@@ -201,7 +196,7 @@ def require_legal_entity_form(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> LegalEntityForm:
     """Return a legal-form token only when fact 0124 declares it."""
     return resolve_entity_vocabulary(
@@ -213,7 +208,7 @@ def require_legal_entity_form(
 def entity_type_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[EntityType, ...]:
     """Return entity-type choices in the authored order."""
     return tuple(
@@ -225,7 +220,7 @@ def entity_type_tokens(
 def legal_entity_form_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[LegalEntityForm, ...]:
     """Return legal-form choices in the authored order."""
     return tuple(
@@ -237,7 +232,7 @@ def legal_entity_form_tokens(
 def legal_entity_form_choice_description_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[LegalEntityForm, ...]:
     """Return legal-form tokens whose registry metadata enables choice copy."""
     return tuple(
@@ -251,7 +246,7 @@ def _entity_type_token(
     raw_token: str,
     *,
     effective_date: date | None,
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
 ) -> EntityType:
     return require_entity_type(raw_token, effective_date=effective_date, authority=authority)
 
@@ -259,7 +254,7 @@ def _entity_type_token(
 def entity_type_natural_person_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EntityType:
     """Return the registry-declared natural-person entity token."""
     return _entity_type_token("natural_person", effective_date=effective_date, authority=authority)
@@ -268,7 +263,7 @@ def entity_type_natural_person_token(
 def entity_type_legal_entity_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EntityType:
     """Return the registry-declared legal-entity token."""
     return _entity_type_token("legal_entity", effective_date=effective_date, authority=authority)
@@ -277,7 +272,7 @@ def entity_type_legal_entity_token(
 def entity_type_attribution_entity_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> EntityType:
     """Return the registry-declared attribution-entity token."""
     return _entity_type_token("attribution_entity", effective_date=effective_date, authority=authority)

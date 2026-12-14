@@ -47,7 +47,7 @@ def _whole_schedule_target(
     profile: TaxpayerProfile, *, today: date, operation: PinnedAuthorityOperation
 ) -> Period | None:
     """The target read off every modelo's schedule, filtered to Modelo 303 afterwards: an independent oracle."""
-    modelo = form_for_role("iva.periodic")
+    modelo = form_for_role("iva.periodic", authority=operation)
     engine = DeadlineEngine(authority=operation)
     found: list[ModeloDeadline] = []
     for year in sorted(operation.supported_filing_years().years):

@@ -67,12 +67,12 @@ def _refuse_unseeded_carry(filing_year: int, period_code: str = _PERIOD_CODE) ->
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
-            form_for_role("iva.periodic"),
+            form_for_role("iva.periodic", authority=operation),
             filing_year,
             period,
             bucket_id=_BUCKET_ID,
             revision=published_snapshot(
-                form_for_role("iva.periodic"),
+                form_for_role("iva.periodic", authority=operation),
                 filing_year=filing_year,
                 period=period_code,
             ).revision,
@@ -151,12 +151,12 @@ def test_a_refusal_the_opening_balance_would_not_settle_names_no_door() -> None:
         bundled_indexed_authority().operation() as operation,
     ):
         apply_iva_compensation_decision_binding(
-            form_for_role("iva.periodic"),
+            form_for_role("iva.periodic", authority=operation),
             filing_year,
             Period.from_year_and_code(filing_year, _PERIOD_CODE),
             bucket_id=_BUCKET_ID,
             revision=published_snapshot(
-                form_for_role("iva.periodic"),
+                form_for_role("iva.periodic", authority=operation),
                 filing_year=filing_year,
                 period=_PERIOD_CODE,
             ).revision,

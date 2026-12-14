@@ -590,7 +590,7 @@ def read_modelo_workbench_form(
         operation=operation,
         language=language,
     )
-    is_m303 = str(unit.modelo) == form_for_role("iva.periodic")
+    is_m303 = str(unit.modelo) == form_for_role("iva.periodic", authority=operation)
     asks_m303_evidence = is_m303 and _lacks_filing_instance_evidence(facts.head)
     asks_modelo_390 = is_m303 and modelo_390_question_asked(unit.period, operation=operation)
     profile = _loaded_profile(ports)

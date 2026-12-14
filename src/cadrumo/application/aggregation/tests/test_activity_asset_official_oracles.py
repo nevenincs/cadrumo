@@ -817,7 +817,7 @@ def test_a_charge_never_pushes_total_amortization_past_the_amortizable_base(
 
 
 def test_no_ledger_category_reaches_0208_or_0227_without_the_register(operation: PinnedAuthorityOperation) -> None:
-    categories = amortizable_spending_categories()
+    categories = amortizable_spending_categories(authority=operation)
     assert categories
 
     for index, category in enumerate(categories):

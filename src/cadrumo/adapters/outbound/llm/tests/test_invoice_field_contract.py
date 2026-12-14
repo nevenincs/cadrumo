@@ -103,7 +103,7 @@ class TestCompiledEnumerationsComeFromTheRegistry:
             expected_rates = {
                 record.pct
                 for record in load_iva_rate_table(operation=_authority_operation_for_test)[
-                    require_eu_member_state("ES")
+                    require_eu_member_state("ES", authority=operation)
                 ]
                 if record.effective_from <= period.end_date
                 and (record.effective_until is None or record.effective_until >= period.start_date)

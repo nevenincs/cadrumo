@@ -322,7 +322,7 @@ def test_selected_reader_rejects_a_model_outside_the_strict_frozen_base_before_r
     try:
         with pytest.raises(TypeError, match="must inherit MachineSecretPayload"):
             read_machine_secret_payload(
-                _PermissivePayload,  # type: ignore[type-var]  # ty: ignore[invalid-argument-type]  # reason: passing a permissive model is the refusal under test
+                _PermissivePayload,  # type: ignore[type-var]  # reason: passing a permissive model is the refusal under test
                 selection=selection,
             )
         assert os.read(descriptor, MAX_SECRETS_BYTES) == raw

@@ -102,7 +102,7 @@ def modelo_193_settled_prior_accrual_contributors(
     Core types:
     :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
     """
-    if work_unit.modelo != form_for_role(_CAPITAL_ANNUAL_ROLE):
+    if work_unit.modelo != form_for_role(_CAPITAL_ANNUAL_ROLE, authority=operation):
         return ()
     filing_year = work_unit.filing_year
     contributors = tuple(
@@ -152,7 +152,7 @@ def _prior_accrual_row_count(
     work_unit: WorkUnit, revision: CalculationRevision, *, operation: PinnedAuthorityOperation
 ) -> int:
     """Count the persisted perceptor rows whose EJERCICIO DEVENGO is before the filing year."""
-    if work_unit.modelo != form_for_role(_CAPITAL_ANNUAL_ROLE) or not revision.row_binding_values:
+    if work_unit.modelo != form_for_role(_CAPITAL_ANNUAL_ROLE, authority=operation) or not revision.row_binding_values:
         return 0
     registry_revision = operation.revision(work_unit.modelo, revision.registry_snapshot_ref.revision_id)
     return sum(

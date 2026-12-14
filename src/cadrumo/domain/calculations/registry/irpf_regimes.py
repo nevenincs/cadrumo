@@ -19,8 +19,6 @@ from .facts.string_mapping import (
 from .governed_fact_scope import (
     GovernedFactSource,
     cache_governed_projection,
-    governed_facts_in_scope,
-    require_governed_fact_authority,
     validating_governed_facts,
 )
 from .schema_base import DateAxis
@@ -150,7 +148,7 @@ _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.FILING_PE
 def resolve_irpf_regime_vocabulary(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfRegimeVocabulary:
     """Resolve and validate all five IRPF regime tokens from fact 0125.
 
@@ -158,10 +156,7 @@ def resolve_irpf_regime_vocabulary(
     date the run date is never substituted: the vocabulary admits every token
     an edition inside the supported filing years declares.
     """
-    selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
-    if selected is governed_facts_in_scope():
-        return _scoped_irpf_regime_vocabulary(effective_date)
-    with validating_governed_facts(selected):
+    with validating_governed_facts(authority):
         return _scoped_irpf_regime_vocabulary(effective_date)
 
 
@@ -222,7 +217,7 @@ def require_irpf_estimation_regime(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfEstimationRegime:
     """Return one registry-declared estimation regime."""
     return resolve_irpf_regime_vocabulary(effective_date=effective_date, authority=authority).require_estimation_regime(
@@ -234,7 +229,7 @@ def require_irpf_special_regime(
     value: object,
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfSpecialRegime:
     """Return one registry-declared special regime."""
     return resolve_irpf_regime_vocabulary(effective_date=effective_date, authority=authority).require_special_regime(
@@ -245,7 +240,7 @@ def require_irpf_special_regime(
 def irpf_estimation_regime_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[IrpfEstimationRegime, ...]:
     """Return all estimation-regime tokens in declared order."""
     return tuple(
@@ -259,7 +254,7 @@ def irpf_estimation_regime_tokens(
 def irpf_special_regime_tokens(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[IrpfSpecialRegime, ...]:
     """Return all special-regime tokens in declared order."""
     return tuple(
@@ -271,7 +266,7 @@ def irpf_special_regime_tokens(
 def irpf_estimation_regime_directa_normal_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfEstimationRegime:
     """Return the declared direct-normal estimation token."""
     return require_irpf_estimation_regime(
@@ -284,7 +279,7 @@ def irpf_estimation_regime_directa_normal_token(
 def irpf_estimation_regime_directa_simplificada_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfEstimationRegime:
     """Return the declared direct-simplified estimation token."""
     return require_irpf_estimation_regime(
@@ -297,7 +292,7 @@ def irpf_estimation_regime_directa_simplificada_token(
 def irpf_estimation_regime_objetiva_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfEstimationRegime:
     """Return the declared objective-estimation token."""
     return require_irpf_estimation_regime("objetiva", effective_date=effective_date, authority=authority)
@@ -306,7 +301,7 @@ def irpf_estimation_regime_objetiva_token(
 def irpf_special_regime_impatriado_token(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IrpfSpecialRegime:
     """Return the declared impatriate special-regime token."""
     return require_irpf_special_regime("impatriado", effective_date=effective_date, authority=authority)
@@ -315,7 +310,7 @@ def irpf_special_regime_impatriado_token(
 def irpf_special_regime_impatriado_window_years(
     *,
     effective_date: date | None = None,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> int:
     """Return the declared duration of the impatriate regime window."""
     definition = resolve_irpf_regime_vocabulary(effective_date=effective_date, authority=authority).special_definition(

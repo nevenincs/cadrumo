@@ -276,11 +276,11 @@ def validate_usage_ratio_reference(
     if category_id is None:
         raise UsageRatioValidationError("usage_ratio_id requires category_id on the ledger transaction")
     try:
-        category = require_spending_category(category_id)
+        category = require_spending_category(category_id, authority=operation)
     except RegistryValidationError as exc:
         raise UsageRatioValidationError(f"category_id {category_id!r} is not a spending category") from exc
     try:
-        ratio_category = require_spending_category(usage_ratio_id)
+        ratio_category = require_spending_category(usage_ratio_id, authority=operation)
     except RegistryValidationError as exc:
         raise UsageRatioValidationError(
             f"usage_ratio_id {usage_ratio_id!r} must be a concrete eligible spending category",

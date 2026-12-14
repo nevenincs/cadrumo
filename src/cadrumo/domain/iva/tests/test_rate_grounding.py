@@ -117,9 +117,21 @@ def test_every_shipped_rate_resolves_registry_legal_and_source_evidence() -> Non
         # every record it ships is grounded and resolvable -- asserted directly
         # below, and unaffected by a record being legitimately added or withdrawn.
         assert rates, "the shipped rate table must not be empty"
-        assert all(rate.legal_refs for rate in rates if rate.member_state == require_eu_member_state("ES"))
-        assert all(not rate.legal_refs for rate in rates if rate.member_state != require_eu_member_state("ES"))
-        assert all(rate.source_refs for rate in rates if rate.member_state != require_eu_member_state("ES"))
+        assert all(
+            rate.legal_refs
+            for rate in rates
+            if rate.member_state == require_eu_member_state("ES", authority=_authority_operation_for_test)
+        )
+        assert all(
+            not rate.legal_refs
+            for rate in rates
+            if rate.member_state != require_eu_member_state("ES", authority=_authority_operation_for_test)
+        )
+        assert all(
+            rate.source_refs
+            for rate in rates
+            if rate.member_state != require_eu_member_state("ES", authority=_authority_operation_for_test)
+        )
 
 
 def test_rate_source_registry_identities_use_the_canonical_iva_stem() -> None:
@@ -245,7 +257,7 @@ def test_every_foreign_numerical_rate_occurs_in_its_official_source() -> None:
         foreign_rates = tuple(
             rate
             for member_state, member_rates in table.items()
-            if member_state != require_eu_member_state("ES")
+            if member_state != require_eu_member_state("ES", authority=_authority_operation_for_test)
             for rate in member_rates
         )
         texts = _load_official_texts()
@@ -274,77 +286,77 @@ def test_rate_lookup_crosses_each_grounded_change_boundary() -> None:
     """Date lookup switches exactly where the bundled national sources say it does."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         assert lookup_rate(
-            require_eu_member_state("EE"),
+            require_eu_member_state("EE", authority=_authority_operation_for_test),
             IvaRateKind("general"),
             date(2025, 6, 30),
             operation=_authority_operation_for_test,
         ).pct == Decimal("22")
         assert lookup_rate(
-            require_eu_member_state("EE"),
+            require_eu_member_state("EE", authority=_authority_operation_for_test),
             IvaRateKind("general"),
             date(2025, 7, 1),
             operation=_authority_operation_for_test,
         ).pct == Decimal("24")
         assert lookup_rate(
-            require_eu_member_state("RO"),
+            require_eu_member_state("RO", authority=_authority_operation_for_test),
             IvaRateKind("general"),
             date(2025, 7, 31),
             operation=_authority_operation_for_test,
         ).pct == Decimal("19")
         assert lookup_rate(
-            require_eu_member_state("RO"),
+            require_eu_member_state("RO", authority=_authority_operation_for_test),
             IvaRateKind("general"),
             date(2025, 8, 1),
             operation=_authority_operation_for_test,
         ).pct == Decimal("21")
         assert lookup_rate(
-            require_eu_member_state("RO"),
+            require_eu_member_state("RO", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             date(2025, 7, 31),
             operation=_authority_operation_for_test,
         ).pct == Decimal("9")
         assert lookup_rate(
-            require_eu_member_state("RO"),
+            require_eu_member_state("RO", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             date(2025, 8, 1),
             operation=_authority_operation_for_test,
         ).pct == Decimal("11")
         assert lookup_rate(
-            require_eu_member_state("FI"),
+            require_eu_member_state("FI", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             date(2025, 12, 31),
             operation=_authority_operation_for_test,
         ).pct == Decimal("14")
         assert lookup_rate(
-            require_eu_member_state("FI"),
+            require_eu_member_state("FI", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             date(2026, 1, 1),
             operation=_authority_operation_for_test,
         ).pct == Decimal("13.5")
         assert lookup_rate(
-            require_eu_member_state("LT"),
+            require_eu_member_state("LT", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             date(2025, 12, 31),
             operation=_authority_operation_for_test,
         ).pct == Decimal("9")
         assert lookup_rate(
-            require_eu_member_state("LT"),
+            require_eu_member_state("LT", authority=_authority_operation_for_test),
             IvaRateKind("reduced"),
             date(2026, 1, 1),
             operation=_authority_operation_for_test,
         ).pct == Decimal("12")
         with pytest.raises(IvaRateNotFoundError):
             lookup_published_rate(
-                require_eu_member_state("DE"),
+                require_eu_member_state("DE", authority=_authority_operation_for_test),
                 IvaRateKind("general"),
                 date(2025, 6, 30),
                 operation=_authority_operation_for_test,
             )
         for member_state in (
-            require_eu_member_state("DE"),
-            require_eu_member_state("FR"),
-            require_eu_member_state("IT"),
-            require_eu_member_state("NL"),
+            require_eu_member_state("DE", authority=_authority_operation_for_test),
+            require_eu_member_state("FR", authority=_authority_operation_for_test),
+            require_eu_member_state("IT", authority=_authority_operation_for_test),
+            require_eu_member_state("NL", authority=_authority_operation_for_test),
         ):
             with pytest.raises(IvaRateNotFoundError):
                 lookup_published_rate(

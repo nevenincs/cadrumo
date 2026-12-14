@@ -146,7 +146,9 @@ def test_the_seguro_de_enfermedad_citation_points_at_the_letter_that_grants_it(
     The locale key hid it, because a citation that renders as "Quote" cannot be
     read against the article it names.
     """
-    profile = load_category_profiles(operation=operation)[require_spending_category("seguros_salud_autonomo")]
+    profile = load_category_profiles(operation=operation)[
+        require_spending_category("seguros_salud_autonomo", authority=operation)
+    ]
     assert profile.proportionality is not None
     citations = list(profile.proportionality.citations)
 

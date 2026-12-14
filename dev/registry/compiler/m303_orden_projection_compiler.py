@@ -9,7 +9,7 @@ from cadrumo.core.identity.digest import ContentDigest
 from cadrumo.core.text_fold import ascii_slug
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
-from cadrumo.domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from cadrumo.domain.calculations.registry.ids import LegalRefId, RevisionId, SourceRefId
 from cadrumo.domain.calculations.registry.m303_orden_constants import M303_2022_ORDEN_SOURCE_REF
 from cadrumo.domain.calculations.registry.m303_orden_projection_models import M303AnnualOrdenProjection
@@ -44,9 +44,9 @@ from .m303_orden_raw_models import M303AnnualOrdenRawActivity, M303AnnualOrdenSo
 from .m303_orden_source import annual_orden_raw_activity_identity
 
 
-def require_declared_orden_shape(census: M303AnnualOrdenSourceCensus) -> None:
+def require_declared_orden_shape(census: M303AnnualOrdenSourceCensus, *, authority: GovernedFactSource) -> None:
     """Refuse an annual Orden whose module rows or seasonal bands the registry does not declare."""
-    row_codes = resolve_form_codes("form-row-codes", effective_date=date(census.ejercicio, 1, 1))
+    row_codes = resolve_form_codes("form-row-codes", effective_date=date(census.ejercicio, 1, 1), authority=authority)
     modules = int(row_codes.code("m303.orden.modules_per_activity"))
     if any(
         len(activity.modules) > modules or any(module.order > modules for module in activity.modules)
@@ -62,10 +62,15 @@ def require_declared_orden_shape(census: M303AnnualOrdenSourceCensus) -> None:
 
 
 def require_single_page_edition(
-    *, ejercicio: int, source_ref: str, registry_revision_id: str, record_design_epoch: str | None
+    *,
+    ejercicio: int,
+    source_ref: str,
+    registry_revision_id: str,
+    record_design_epoch: str | None,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse a single-page edition year whose revision or record design is of another edition."""
-    editions = resolve_form_codes("form-row-codes", effective_date=date(ejercicio, 1, 1)).codes(
+    editions = resolve_form_codes("form-row-codes", effective_date=date(ejercicio, 1, 1), authority=authority).codes(
         "m303.dp30302.single_page_epochs"
     )
     if (source_ref == M303_2022_ORDEN_SOURCE_REF) != (str(ejercicio) in editions):
@@ -83,6 +88,7 @@ def compile_m303_annual_orden_projection(
     record_design_source_ref: SourceRefId,
     record_design_source_content_digest: ContentDigest,
     legal_refs: Mapping[str, LegalRefId],
+    authority: GovernedFactSource,
 ) -> M303AnnualOrdenProjection:
     """Compile one validated source census into its immutable registry projection."""
     require_declared_orden_shape(census)
@@ -95,7 +101,7 @@ def compile_m303_annual_orden_projection(
         legal_refs[difficult_justification_legal_key(cohort)] for cohort in ("agricola", "no_agricola")
     )
     required_axes = int(
-        resolve_form_codes("form-row-codes", effective_date=date(census.ejercicio, 1, 1)).code(
+        resolve_form_codes("form-row-codes", effective_date=date(census.ejercicio, 1, 1), authority=authority).code(
             "m303.orden.difficult_justification_legal_refs"
         )
     )

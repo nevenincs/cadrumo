@@ -222,7 +222,7 @@ def _load_filing_context(
             },
         )
     filing_baseline, filing_baseline_revision_id = fr_repo.load_revisioned()
-    require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=target)
+    require_filing_instance_evidence_for_work_unit(work_unit=work_unit, revision=target, operation=operation)
     require_revision_parent_active(
         work_unit=work_unit,
         calculation_revision_id=calculation_revision_id,

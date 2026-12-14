@@ -41,6 +41,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Final
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.casilla_id import CasillaId, validated_casilla_id
 from ..calculations.registry.authority import bundled_indexed_authority
 from ..calculations.registry.bindings import CasillaObservation
@@ -147,7 +149,9 @@ def rebeca_eligible(
     if not is_maritime_worker(facts):
         return False
     registries = resolve_form_codes(
-        _ELIGIBLE_VESSEL_REGISTRIES_FACT, authority=authority, effective_date=effective_date
+        _ELIGIBLE_VESSEL_REGISTRIES_FACT,
+        authority=require_governed_fact_authority(authority, subject="eligible vessel registries"),
+        effective_date=effective_date,
     ).codes("registries")
     return facts.vessel_registry in registries
 

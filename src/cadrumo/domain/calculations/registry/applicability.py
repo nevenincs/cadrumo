@@ -81,6 +81,7 @@ from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
     from .authority import PinnedAuthorityOperation, ValidatedRegistryAuthority
+    from .governed_fact_scope import GovernedFactSource
     from .schema import ModeloRevision
 
 from ....core.errors.hierarchy import InternalInvariantError
@@ -310,20 +311,15 @@ def resolve_applicability_rule_from_authority(
 
 
 def _declared_applicability_rule(
-    operation: PinnedAuthorityOperation,
     modelo: Modelo,
+    *,
+    operation: GovernedFactSource,
 ) -> ModeloApplicabilityRule | None:
-    """Return the rule a pinned revision of ``modelo`` declares, or ``None`` when none does.
+    """Return the rule the supplied authority declares, or ``None`` when none does."""
+    from .authority import PinnedAuthorityOperation
 
-    A published generation answers the rule's fragment from a row; an earlier
-    one decodes whole revisions, the largest components a generation holds, and
-    a calendar asks for the same few modelos hundreds of times. When
-    ``operation`` is the governed-fact scope the rule is hydrated
-    against, the hydrated rule is shared under that operation's generation
-    incarnation; any other pairing hydrates afresh.
-    """
-    if governed_facts_in_scope() is operation:
-        return _scoped_declared_applicability_rule(modelo)
+    if not isinstance(operation, PinnedAuthorityOperation):
+        raise InternalInvariantError("applicability rule resolution requires a pinned registry authority operation")
     return _hydrate_declared_applicability_rule(operation, modelo)
 
 
@@ -376,7 +372,7 @@ def _resolve_registry_applicability_rule(
         if not any(revision.applicability for _id, revision in _authority_revisions(authority, modelo)):
             return None
         return resolve_applicability_rule_from_authority(authority, modelo)
-    return _declared_applicability_rule(operation, modelo)
+    return _declared_applicability_rule(modelo, operation=operation)
 
 
 def _modelo_applicability_rule(

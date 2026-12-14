@@ -334,7 +334,7 @@ def calculated_m210_plazo_resolution(
     :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`,
     :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
     """
-    if work_unit.modelo != form_for_role("irnr.income"):
+    if work_unit.modelo != form_for_role("irnr.income", authority=operation):
         return None
     if revision.unresolved_outcomes:
         # The declaration result rests on a value the engine could not resolve,

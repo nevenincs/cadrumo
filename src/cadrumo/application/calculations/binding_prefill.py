@@ -367,7 +367,7 @@ def _gather_single_key_observation(
         ),
         operation=operation,
     )
-    if requirement_modelo == form_for_role("iva.periodic"):
+    if requirement_modelo == form_for_role("iva.periodic", authority=operation):
         state = iva_history_repository.load_period(
             Period.from_year_and_code(requirement_filing_year, requirement_period), operation=operation
         )
@@ -966,7 +966,7 @@ def extract_modelo_303_local_iva_compensation_recurrence(
     ``None`` when no compensation binding is present) and the underlying
     :class:`BindingPrefillReport`.
     """
-    if str(getattr(snapshot.modelo, "id", snapshot.modelo)) != form_for_role("iva.periodic"):
+    if str(getattr(snapshot.modelo, "id", snapshot.modelo)) != form_for_role("iva.periodic", authority=operation):
         from ..modelo.action_errors import ModeloApplicabilityFilterError
 
         raise ModeloApplicabilityFilterError(

@@ -14,6 +14,7 @@ from cadrumo.core.modelo import Modelo
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError, RegistryValidationError
 from cadrumo.domain.calculations.registry.form_codes import resolve_form_codes
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.ids import LegalRefId, SourceRefId
 from cadrumo.domain.calculations.registry.m303_orden_constants import EXTRACTOR_VERSION
 from cadrumo.domain.calculations.registry.m303_orden_projection_models import (
@@ -92,6 +93,7 @@ def _generated_source_from_census(
     *,
     ejercicio: int,
     source_ref: SourceRefId,
+    authority: GovernedFactSource,
 ) -> M303AnnualOrdenGeneratedSource:
     """Project one census into the manifest row it implies.
 
@@ -116,9 +118,9 @@ def _generated_source_from_census(
             for size in range(
                 1,
                 int(
-                    resolve_form_codes("form-row-codes", effective_date=date(census.ejercicio, 1, 1)).code(
-                        "m303.orden.modules_per_activity"
-                    )
+                    resolve_form_codes(
+                        "form-row-codes", effective_date=date(census.ejercicio, 1, 1), authority=authority
+                    ).code("m303.orden.modules_per_activity")
                 )
                 + 1,
             )
@@ -487,15 +489,17 @@ def _validate_generated_source_matches_census(
 def _validate_generated_source_activity_counts(
     generated: M303AnnualOrdenGeneratedSource,
     census: M303AnnualOrdenSourceCensus,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     actual_distribution = tuple(
         sum(len(activity.modules) == size for activity in census.activities)
         for size in range(
             1,
             int(
-                resolve_form_codes("form-row-codes", effective_date=date(census.ejercicio, 1, 1)).code(
-                    "m303.orden.modules_per_activity"
-                )
+                resolve_form_codes(
+                    "form-row-codes", effective_date=date(census.ejercicio, 1, 1), authority=authority
+                ).code("m303.orden.modules_per_activity")
             )
             + 1,
         )

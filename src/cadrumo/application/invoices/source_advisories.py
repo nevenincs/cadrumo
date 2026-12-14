@@ -64,11 +64,11 @@ def m347_role_fact_advisories(
     clave E carries no direction restriction in the article, so every
     invoice from a public-administration filer is in scope.
     """
-    if context.modelo != form_for_role("third_party.annual_operations"):
+    if context.modelo != form_for_role("third_party.annual_operations", authority=context.operation):
         return ()
     if not declaration_roles:
         return ()
-    role_catalogue = resolve_third_party_declaration_role_catalogue()
+    role_catalogue = resolve_third_party_declaration_role_catalogue(authority=context.operation)
     clave_d_eligible = bool(
         declaration_roles & role_catalogue.roles_for_clave(role_catalogue.clave_for("outside_economic_activity"))
     )
@@ -349,7 +349,7 @@ def m347_declaration_advisories(
 
     ``catalogue`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
-    if context.modelo != form_for_role("third_party.annual_operations"):
+    if context.modelo != form_for_role("third_party.annual_operations", authority=context.operation):
         return ()
     m347_items = _m347_observed_items(observed_items)
     if not m347_items:
@@ -659,7 +659,7 @@ def m347_exclusion_reading_advisories(
     ``unsettled`` for Modelo 347 (an operation assimilated to an export, goods
     or services by its facts).
     """
-    if context.modelo != form_for_role("third_party.annual_operations"):
+    if context.modelo != form_for_role("third_party.annual_operations", authority=context.operation):
         return ()
     declared = tuple(invoice for invoice, observation in observed_items if observation.operation_clave is not None)
     unsettled = _m347_unsettled_exclusion_invoice_numbers(declared, effective_date=filing_period_date(context))
@@ -721,7 +721,7 @@ def m347_received_invoice_dating_advisories(
     previous ejercicio's last month that this declaration would otherwise
     relate, which it leaves out.
     """
-    if context.modelo != form_for_role("third_party.annual_operations"):
+    if context.modelo != form_for_role("third_party.annual_operations", authority=context.operation):
         return ()
     declared, left_out = _m347_received_dating_numbers(
         observed_items, catalogue_invoices, context=context, m347_filer=m347_filer

@@ -17,14 +17,14 @@ from .governed_fact_scope import GovernedFactSource
 _FACT: Final = "ine-provincia-catalogue"
 
 
-def ine_provincia_names(*, authority: GovernedFactSource | None = None) -> Mapping[str, str]:
+def ine_provincia_names(*, authority: GovernedFactSource) -> Mapping[str, str]:
     """Return each INE provincia code with its official name, in code order."""
     codes = resolve_form_codes(_FACT, authority=authority)
     names = codes.under("name")
     return {code: names[code] for code in codes.ordered_codes("codes")}
 
 
-def is_ine_provincia_code(value: str, *, authority: GovernedFactSource | None = None) -> bool:
+def is_ine_provincia_code(value: str, *, authority: GovernedFactSource) -> bool:
     """Return whether ``value`` is a provincia code the catalogue declares."""
     return value in ine_provincia_names(authority=authority)
 

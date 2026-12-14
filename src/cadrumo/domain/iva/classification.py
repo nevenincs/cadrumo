@@ -50,6 +50,8 @@ from typing import TYPE_CHECKING, NamedTuple
 from pydantic import Field, model_validator
 from pydantic_core import core_schema
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.registry_token import StrictRegistryToken
 from ..calculations.registry.errors import RegistryValidationError
@@ -736,7 +738,9 @@ class IvaClassificationResult(IvaStrictFrozen):
         from ..calculations.registry.iva_category_catalogue import require_iva_category
 
         if self.exemption_article is not None and self.category != require_iva_category(
-            "domestic_exempt", effective_date=self.effective_date
+            "domestic_exempt",
+            effective_date=self.effective_date,
+            authority=require_governed_fact_authority(None, subject="require iva category"),
         ):
             raise IvaValidationError(
                 f"exemption_article {self.exemption_article.value!r} is only valid when "

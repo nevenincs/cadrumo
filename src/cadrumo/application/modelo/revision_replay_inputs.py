@@ -353,7 +353,7 @@ def _m232_detail_row_replay_inputs(
     Money values are rendered through the canonical decimal string so the
     replayed scalar matches what every other numeric replay input carries.
     """
-    if str(work_unit.modelo) != form_for_role("sociedades.related_party_informative"):
+    if str(work_unit.modelo) != form_for_role("sociedades.related_party_informative", authority=operation):
         return {}
     rows = tuple(row for row in revision.detail_rows if isinstance(row, Modelo232VinculadaRow))
     if not rows:

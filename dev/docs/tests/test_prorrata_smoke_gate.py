@@ -191,7 +191,7 @@ def test_prorrata_end_to_end_palette_smoke(tmp_path: Path) -> None:
     materialised = _prorrata_records()
 
     async def inject(index: object) -> None:
-        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]  # reason: pagefind index is dynamically typed
+        await inject_records(index, materialised, {})  # type: ignore[arg-type]  # reason: pagefind index is dynamically typed
 
     build_search_index(build, inject=inject)
 

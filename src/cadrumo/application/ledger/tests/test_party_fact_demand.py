@@ -98,7 +98,9 @@ def _assemble_goods(
         customer_identification_state=(
             None
             if identification_state is None
-            else DeclaredFact(value=require_eu_member_state(identification_state), source=_ASSERTED)
+            else DeclaredFact(
+                value=require_eu_member_state(identification_state, authority=operation), source=_ASSERTED
+            )
         ),
     )
     return assemble_classification_criteria(
@@ -197,7 +199,9 @@ class TestTheIdentificationIsDemandedOnlyByBranchesThatConsumeIt:
             )
             assert assembly.assembled, [gap.field for gap in assembly.missing]
             assert assembly.criteria is not None
-            assert assembly.criteria.customer_identification_state == require_eu_member_state("DE")
+            assert assembly.criteria.customer_identification_state == require_eu_member_state(
+                "DE", authority=_authority_operation_for_test
+            )
 
     def test_an_intra_community_branch_with_no_printed_number_asks(self) -> None:
         """The same operation without the evidence: a question, never a blank."""
@@ -218,7 +222,9 @@ class TestTheIdentificationIsDemandedOnlyByBranchesThatConsumeIt:
             )
             assert assembly.assembled, [gap.field for gap in assembly.missing]
             assert assembly.criteria is not None
-            assert assembly.criteria.customer_identification_state == require_eu_member_state("FR")
+            assert assembly.criteria.customer_identification_state == require_eu_member_state(
+                "FR", authority=_authority_operation_for_test
+            )
 
 
 class TestTheUnplacedOperationGuardCoversTheNewAxis:

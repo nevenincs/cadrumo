@@ -231,7 +231,7 @@ def _m349_operation_clave_diagnostics(
     source_invoices: Sequence[Invoice],
     resolver_id: str,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    if context.modelo != form_for_role("iva.intracommunity_summary"):
+    if context.modelo != form_for_role("iva.intracommunity_summary", authority=context.operation):
         return ()
     return _m349_inferred_clave_diagnostics(
         declared_invoices,
@@ -420,7 +420,7 @@ def _m349_incoherent_verdict(
     ``FX_UNRESOLVED`` is likewise excluded here because the unconverted-foreign
     gate upstream already withholds those records.
     """
-    if context.modelo != form_for_role("iva.intracommunity_summary"):
+    if context.modelo != form_for_role("iva.intracommunity_summary", authority=context.operation):
         return None
     verdict = decompose_invoice(invoice)
     contradictions = tuple(defect for defect in verdict.defects if defect in _M349_SELF_CONTRADICTION_DEFECTS)

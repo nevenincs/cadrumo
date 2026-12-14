@@ -342,7 +342,7 @@ def test_a_net_negative_declarado_renders_the_n_sign_in_the_2025_record() -> Non
             date(_LATER_FIRST, 5, 5),
             "1500.00",
             is_subvencion_ayuda=True,
-            invoice_class=invoice_class_rectificativa(),
+            invoice_class=invoice_class_rectificativa(authority=operation),
             series="R",
             rectifies_invoice_number="E-2025-001",
         )

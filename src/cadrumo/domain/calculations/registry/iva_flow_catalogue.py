@@ -308,14 +308,14 @@ def _catalogue(entries: Mapping[str, str]) -> IvaFlowDirectionCatalogue:
 def resolve_iva_flow_direction_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaFlowDirectionCatalogue:
     """Resolve the dated IVA flow and settlement vocabulary from fact 0083."""
     # Read once per edition span: thousands of ledger rows share a handful of editions.
     return answer_per_edition((_FACT_ID,), _resolved_catalogue, effective_date=effective_date, authority=authority)
 
 
-def _resolved_catalogue(*, effective_date: date, authority: GovernedFactSource | None) -> IvaFlowDirectionCatalogue:
+def _resolved_catalogue(*, effective_date: date, authority: GovernedFactSource) -> IvaFlowDirectionCatalogue:
     return _catalogue(_ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority))
 
 
@@ -323,7 +323,7 @@ def require_iva_flow_direction(
     value: object,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaFlowDirection:
     """Return a flow token only when the selected registry declares it."""
     return resolve_iva_flow_direction_catalogue(
