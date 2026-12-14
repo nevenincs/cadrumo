@@ -503,7 +503,7 @@ def persist_full_flow_answers(
     election_values = _detach_election_values(flow, stated, profile_values)
     values.update({path: value for path, value in profile_values.items() if value})
     values.update(election_values)
-    require_filing_baseline(flow, project_answers(flow, values))
+    require_filing_baseline(flow, project_answers(flow, values), authority=operation)
     from ...domain.deadlines.profiles import taxpayer_profile_from_mapping
 
     taxpayer_profile_from_mapping(values, tax_id_default=values.get("identity.tax_id", ""))

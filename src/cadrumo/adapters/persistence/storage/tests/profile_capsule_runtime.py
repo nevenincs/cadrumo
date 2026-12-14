@@ -357,7 +357,9 @@ def replace_test_profile_record(
                 # The door judges governed facts, such as the tax-ID format, in
                 # the generation the caller pinned, as a registered operation
                 # does; a seed outside any lease pins the published one.
-                with pinned_registry_scope():
+                from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
+                with bundled_indexed_authority().operation() as authority, pinned_registry_scope(authority):
                     repository.complete_setup(
                         identity,
                         expected_revision=applied.record_revision,

@@ -98,7 +98,7 @@ def build_wizard_status(
         missing_required = validation.missing_required
         profile_present_keys = validation.present_keys
         profile_total_keys = validation.total_keys
-        enrolment_required = schema_requirement_applies(_ENROLMENT_KEY, values)
+        enrolment_required = schema_requirement_applies(_ENROLMENT_KEY, values, authority=operation)
         enrolment_value = (values.get(_ENROLMENT_KEY) or "").strip()
         enrolment_ready = not enrolment_required or bool(enrolment_value)
         if enrolment_required and not enrolment_ready:

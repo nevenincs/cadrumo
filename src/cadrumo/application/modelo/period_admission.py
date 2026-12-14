@@ -73,7 +73,7 @@ def admit_modelo_period(
     try:
         period = Period.from_year_and_code(filing_year, code)
     except PeriodError:
-        refusal = modelo_work_create_refusal_locale_key(modelo.strip()) if is_declared else None
+        refusal = modelo_work_create_refusal_locale_key(modelo.strip(), authority=operation) if is_declared else None
         outcome = (
             ModeloPeriodAdmissionOutcome.NOT_A_PERIOD
             if refusal is None

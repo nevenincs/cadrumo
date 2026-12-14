@@ -9,8 +9,9 @@ import pytest
 from pydantic import ValidationError
 
 from ....calculations.registry.tests.authored_editions import filing_year_envelope
+from ....calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ....filing_evidence import FilingEvidenceReference
-from ..anexo_d_records import resolve_inventory_authoritative_closing
+from ..anexo_d_records import resolve_inventory_authoritative_closing as _resolve_inventory_authoritative_closing
 from ..closing_authority_records import (
     InventoryClosingAuthorityDecision,
     InventoryClosingAuthorityRecord,
@@ -35,6 +36,15 @@ from ..records import InventoryLedger, InventoryLedgerDocument, ValuationMethod
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 EXERCISE = filing_year_envelope().horizon
+
+
+def resolve_inventory_authoritative_closing(*args: object, **kwargs: object) -> InventoryClosingResolution:
+    """Use the test's pinned operation when resolving a closing authority."""
+    return _resolve_inventory_authoritative_closing(
+        *args,
+        authority=require_governed_fact_authority(None, subject="inventory closing-authority test"),
+        **kwargs,
+    )
 
 
 def _ref(value: str) -> FilingEvidenceReference:

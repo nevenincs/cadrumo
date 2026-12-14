@@ -307,7 +307,7 @@ def modelo_202_producer_profile(
             "taxpayer_profile": workflow_profile,
             "activities": (),
             "principal_cnae": principal_cnae,
-            **_turnover_marks(incn, cited, effective_date),
+            **_turnover_marks(incn, cited, effective_date, authority=operation),
             **marks,
             **derived,
             **liquidacion.fields,
@@ -434,22 +434,30 @@ def _combined_cooperativa_key(*, cooperativa: bool, several_rates: bool) -> str:
 
 
 def _turnover_marks(
-    incn: Decimal | None, cited: frozenset[FilingProducerKey], effective_date: date
+    incn: Decimal | None,
+    cited: frozenset[FilingProducerKey],
+    effective_date: date,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> dict[str, object]:
     """The turnover the layout cites as the 6.000.000 mark and as the band, both read from the stated turnover."""
     if incn is None:
         return {}
     marks: dict[str, object] = {}
     if _K.M202_CIFRA_NEGOCIOS_DOCE_MESES_UMBRAL in cited:
-        marks["cifra_negocios_doce_meses_umbral"] = _above_art_40_3_threshold(incn, effective_date)
+        marks["cifra_negocios_doce_meses_umbral"] = _above_art_40_3_threshold(
+            incn, effective_date, authority=authority
+        )
     if _K.M202_IMPORTE_NETO_CIFRA_NEGOCIOS_TRAMO in cited:
         marks["importe_neto_cifra_negocios_tramo"] = _turnover_band(incn)
     return marks
 
 
-def _above_art_40_3_threshold(incn: Decimal, effective_date: date) -> bool:
+def _above_art_40_3_threshold(
+    incn: Decimal, effective_date: date, *, authority: PinnedAuthorityOperation
+) -> bool:
     """Whether the turnover is "superior a 6.000.000 euros", against the governed LIS art. 40.3 threshold."""
-    with pinned_registry_scope():
+    with pinned_registry_scope(authority):
         threshold = resolve_modelo_202_art_40_3_incn_threshold(effective_date=effective_date)
     return incn > modelo_202_incn_threshold_decimal(threshold)
 

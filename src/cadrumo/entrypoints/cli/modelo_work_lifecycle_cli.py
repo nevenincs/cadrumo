@@ -54,12 +54,12 @@ def _validate_filing_year(year: int) -> None:
         )
 
 
-def guard_unsupported_work_modelo(modelo: str) -> None:
+def guard_unsupported_work_modelo(modelo: str, *, operation: PinnedAuthorityOperation) -> None:
     """Refuse creating work for a modelo that has a registered work-creation refusal."""
     from cadrumo_client.commands.errors import CliRefusedBoundaryError
 
     modelo_code = modelo.strip()
-    locale_key = modelo_work_create_refusal_locale_key(modelo_code)
+    locale_key = modelo_work_create_refusal_locale_key(modelo_code, authority=operation)
     if locale_key is None:
         return
     raise CliRefusedBoundaryError(translated_message=locale_key, context={"modelo": modelo_code})
@@ -168,10 +168,10 @@ def work_create(
     _validate_filing_year(year)
     requested_revision = revision.strip() if revision is not None else None
     causante_ccaa = parse_tax_region(causante_ccaa_raw) if causante_ccaa_raw is not None else None
-    guard_unsupported_work_modelo(modelo)
+    operation = authority_operation(ctx)
+    guard_unsupported_work_modelo(modelo, operation=operation)
     resolved_period = resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     resolved_year = resolved_period.filing_year
-    operation = authority_operation(ctx)
     _validate_registry_target_before_profile_if_needed(
         modelo=modelo,
         filing_year=resolved_year,

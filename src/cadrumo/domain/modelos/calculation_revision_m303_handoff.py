@@ -24,7 +24,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ...core.period import Period
 from ..calculations.registry.authority import PinnedAuthorityOperation
-from ..calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.ids import RevisionId
 from ..calculations.registry.m303_orden_projection_models import M303RegimenSimplificadoSnapshot
 from ..calculations.registry.schema_references import RegistrySnapshotRef
@@ -51,17 +51,16 @@ def _selected_m303_revision_declares_fact(
     *,
     filing_year: int,
     period: Period,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: GovernedFactSource,
 ) -> bool:
     """Read a simplified-regime fact declaration from the selected M303 revision."""
-    selected = operation or governed_facts_in_scope()
-    if not isinstance(selected, PinnedAuthorityOperation):
+    if not isinstance(operation, PinnedAuthorityOperation):
         raise ModeloValidationError(
             "M303 revision selection requires a generation-pinned authority operation",
             no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
             record=ModeloValidatedRecord.REGISTRY_DECLARATION,
         )
-    snapshot = selected.snapshot(
+    snapshot = operation.snapshot(
         "303",
         filing_year=filing_year,
         period=period.registry_token,
@@ -532,7 +531,11 @@ class M303FilingInstanceEvidence(BaseModel):
         requires_dana_eligibility = (
             is_last_filing_period_of_year(self.period)
             and not self.regimen_simplificado.scope_decision.is_not_claimed
-            and _selected_m303_revision_declares_fact(filing_year=self.period.filing_year, period=self.period)
+            and _selected_m303_revision_declares_fact(
+                filing_year=self.period.filing_year,
+                period=self.period,
+                operation=require_governed_fact_authority(None, subject="M303 revision selection"),
+            )
         )
         if requires_dana_eligibility != (eligibility is not None):
             raise ModeloValidationError(

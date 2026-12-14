@@ -282,7 +282,7 @@ class ModeloWorkCreateExecutor:
         def prepare() -> tuple[
             WorkLifecyclePorts, ModeloWorkProfile, ModeloWorkCreateRefusal | None, CCAA | None, tuple[str, ...]
         ]:
-            locale_key = modelo_work_create_refusal_locale_key(payload.modelo)
+            locale_key = modelo_work_create_refusal_locale_key(payload.modelo, authority=operation)
             if locale_key is not None:
                 raise WorkUnitMutationRefusedError(
                     translated_message=locale_key,

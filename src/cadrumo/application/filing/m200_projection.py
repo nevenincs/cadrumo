@@ -31,7 +31,7 @@ from ...core.filing_projection_ref import FilingProjectionRef
 from ...core.type_guards import is_object_tuple
 from ...domain.calculations.registry.facts.payloads import MappingFactEntry
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
-from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_base import CasillaDataType, DateAxis
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition, ExportRecordDefinition
@@ -59,17 +59,11 @@ class _M200ProjectionCatalogue:
 def _registry_m200_projection_catalogue(
     effective_date: date,
     *,
+    authority: GovernedFactSource,
     period: str | None = None,
-    authority: GovernedFactSource | None = None,
 ) -> _M200ProjectionCatalogue:
     """Resolve row-family routes from the selected registry authority."""
-    selected_authority = authority or governed_facts_in_scope()
-    if selected_authority is None:
-        raise InternalInvariantError(
-            "Modelo 200 projection requires a generation-pinned authority operation",
-            precondition_verdict=internal_invariant_verdict("m200_projection.authority_pinned"),
-        )
-    resolved = selected_authority.resolve_governed_fact(
+    resolved = authority.resolve_governed_fact(
         MappingFactQuery(
             fact_id="m200-projection-family-catalogue",
             date_axis=DateAxis.FILING_PERIOD,
@@ -289,6 +283,7 @@ def build_m200_filing_projection_plan(
     registry_snapshot: RegistrySnapshot,
     layout: ExportLayoutDefinition,
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> FilingProjectionPlan:
     """Project every modelo 200 repeated-row family from one selected snapshot and layout.
 
@@ -304,6 +299,7 @@ def build_m200_filing_projection_plan(
     )
     catalogue = _registry_m200_projection_catalogue(
         effective_date,
+        authority=authority,
         period=registry_snapshot.period,
     )
     contexts: list[FilingRecordRenderContext] = []

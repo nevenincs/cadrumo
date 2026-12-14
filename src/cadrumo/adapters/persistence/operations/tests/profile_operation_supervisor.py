@@ -145,7 +145,9 @@ def register_subject(label: str = "Profile operation subject") -> UUID:
     """Register one profile with :data:`PROFILE_INPUT` through the real registration door."""
     create_context, decode_context = profile_authority_contexts()
     # Registration judges the tax ID in a pinned generation, as the registration doors do.
-    with pinned_registry_scope():
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
+    with bundled_indexed_authority().operation() as authority, pinned_registry_scope(authority):
         enrolled = register_profile_with_credentials(
             label=label,
             passphrase=PROFILE_INPUT,

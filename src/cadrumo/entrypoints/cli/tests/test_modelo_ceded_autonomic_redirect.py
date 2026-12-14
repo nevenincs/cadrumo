@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import pytest
 
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 from ..modelo_discovery_commands import guard_ceded_autonomic_modelo
 from .cli_runner import invoke_cached_cli
@@ -73,20 +74,22 @@ def test_discovery_lookup_of_ceded_modelo_redirects_to_autonomic_authority() -> 
     assert not violations, "\n".join(violations)
 
 
-def test_guard_raises_typed_refusal_with_modelo_context_for_ceded_family() -> None:
+def test_guard_raises_typed_refusal_with_modelo_context_for_ceded_family(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The guard raises a typed refusal carrying the requested modelo in context."""
 
     for modelo in ("600", "620", "650", "660", " 600 "):
         with pytest.raises(CliRefusedBoundaryError) as exc_info:
-            guard_ceded_autonomic_modelo(modelo)
+            guard_ceded_autonomic_modelo(modelo, operation=operation)
         assert exc_info.value.translated_message is not None
         assert exc_info.value.context is not None
         assert exc_info.value.context.get("modelo") == modelo.strip()
 
 
-def test_guard_is_noop_for_registry_backed_and_unknown_modelos() -> None:
+def test_guard_is_noop_for_registry_backed_and_unknown_modelos(operation: PinnedAuthorityOperation) -> None:
     """The guard must not hijack a real registry modelo or a genuinely unknown code."""
 
     # 303 is registry-backed; 999 is genuinely unknown; neither is a ceded tax.
-    guard_ceded_autonomic_modelo("303")
-    guard_ceded_autonomic_modelo("999")
+    guard_ceded_autonomic_modelo("303", operation=operation)
+    guard_ceded_autonomic_modelo("999", operation=operation)

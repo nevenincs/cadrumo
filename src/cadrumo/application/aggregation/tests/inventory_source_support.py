@@ -15,6 +15,7 @@ from ....domain.contribuyente.inventory.closing_value_facts import (
     InventoryClosingValueFacts,
     build_closing_authority_record,
 )
+from ....domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ....domain.contribuyente.inventory.records import InventoryLedger, InventoryLedgerDocument, ValuationMethod
 from ....domain.filing_evidence import FilingEvidenceReference
 
@@ -55,5 +56,6 @@ def closed_no_stock_ledger(year: int) -> InventoryLedger:
         actor="operator",
         source_command="ledger.inventory.closing-value.record",
         now=datetime(year + 1, 1, 10, tzinfo=UTC),
+        authority=require_governed_fact_authority(None, subject="inventory test closing authority"),
     )
     return fresh.model_copy(update={"closing_authority_record": record})

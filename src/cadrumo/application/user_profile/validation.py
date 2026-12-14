@@ -578,7 +578,10 @@ class ProfileValidationService:
         # refuses completing setup and the gate that refuses modelo work name
         # the same facts.
         values = {fact.path: self._render_fact_value(fact.value) for fact in facts if fact.value is not None}
-        gaps = profile_completeness_gaps(self._schema, values)
+        from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+        authority = require_governed_fact_authority(None, subject="profile validation completeness")
+        gaps = profile_completeness_gaps(self._schema, values, authority=authority)
         return (
             *(
                 ProfileValidationIssue(
@@ -618,6 +621,9 @@ class ProfileValidationService:
         produced the double-defaulted country elsewhere in this tree: a green
         suite is then consistent with nothing being enforced at all.
         """
+        from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+        authority = require_governed_fact_authority(None, subject="profile validation attribution-socio country")
         values = {fact.path: self._render_fact_value(fact.value) for fact in facts if fact.value is not None}
         return (
             *(
@@ -630,7 +636,7 @@ class ProfileValidationService:
                         f"(no residente sin establecimiento permanente) states its country of residence"
                     ),
                 )
-                for path in atribucion_socio_missing_country_paths(values)
+                for path in atribucion_socio_missing_country_paths(values, authority=authority)
             ),
             *(
                 ProfileValidationIssue(
@@ -643,7 +649,7 @@ class ProfileValidationService:
                         f"requires BLANCOS there"
                     ),
                 )
-                for path in atribucion_socio_forbidden_country_paths(values)
+                for path in atribucion_socio_forbidden_country_paths(values, authority=authority)
             ),
         )
 

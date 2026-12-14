@@ -40,6 +40,7 @@ from ...domain.calculations.registry.binding_selector_utils import selector_as_d
 from ...domain.calculations.registry.binding_value_contract import BindingDataType
 from ...domain.calculations.registry.export_xml_dictionary import XmlDictionaryEntry
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.inventory_bindings import TAXPAYER_YEAR_ACTIVITY_GRAIN
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
@@ -106,9 +107,13 @@ def _modelo100_render_exclusions(
     draft: ModeloDraft,
     entries: tuple[XmlDictionaryEntry, ...],
     casilla_values: Mapping[CasillaId, object],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[Mapping[str, str] | None, frozenset[str]]:
     declarations: Mapping[str, str] | None = (
-        registry_modelo_100_xml_declarations() if draft.modelo == form_for_role("renta.annual") else None
+        registry_modelo_100_xml_declarations(authority=authority)
+        if draft.modelo == form_for_role("renta.annual")
+        else None
     )
     unfiled_paths = frozenset[str]()
     if draft.modelo == form_for_role("renta.annual"):
@@ -211,6 +216,7 @@ def render_xml_dictionary_layout(
     aux_version: str,
     dictionary_values: Mapping[str, object] | None = None,
     schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> bytes:
     """Render an XML-dictionary layout for an approved declaration draft.
 
@@ -229,6 +235,7 @@ def render_xml_dictionary_layout(
             every caller outside the work-unit export service reaches here.
         schema_provider: :class:`~application.filing.runtime.RegistrySchemaAccessor`
             that resolves dictionary and XSD source references.
+        authority: Governed-fact source for registry-selected Modelo 100 XML routes.
 
     Returns:
         UTF-8 XML declaration bytes for the local export artefact.
@@ -249,7 +256,9 @@ def render_xml_dictionary_layout(
     )
     append_declaration_aux(root, layout, aux_version=aux_version)
     casilla_values: dict[CasillaId, object] = {value.casilla_id: value.value for value in draft.values}
-    declarations, unfiled_paths = _modelo100_render_exclusions(draft, entries, casilla_values)
+    declarations, unfiled_paths = _modelo100_render_exclusions(
+        draft, entries, casilla_values, authority=authority
+    )
     repeated_rows = xml_dictionary_repeated_rows(layout, draft=draft, entries=entries, schema_provider=schema_provider)
     require_row_totals_stated(
         revision,

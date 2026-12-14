@@ -408,12 +408,15 @@ def test_missing_filing_baseline_has_an_exact_runtime_operator_decision_verdict(
     *, registry_setup_flow: WizardFlow
 ) -> None:
     answers = registry_setup_flow.answers_model.model_validate({"tax_id": "00000000T"})
-    identity_missing, conditional_missing = missing_filing_baseline_flag_groups_for_flow(registry_setup_flow, answers)
-    missing = (*identity_missing, *conditional_missing)
-    assert missing
+    with bundled_indexed_authority().operation() as operation:
+        identity_missing, conditional_missing = missing_filing_baseline_flag_groups_for_flow(
+            registry_setup_flow, answers, authority=operation
+        )
+        missing = (*identity_missing, *conditional_missing)
+        assert missing
 
-    with pytest.raises(WizardMissingFlagError) as raised:
-        require_filing_baseline(registry_setup_flow, answers)
+        with pytest.raises(WizardMissingFlagError) as raised:
+            require_filing_baseline(registry_setup_flow, answers, authority=operation)
 
     _assert_terminal_contract(
         raised.value,

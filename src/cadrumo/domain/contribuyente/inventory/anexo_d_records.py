@@ -32,23 +32,19 @@ from .closing_foundations import (
 from .records import InventoryLedger, ValuationMethod
 
 if TYPE_CHECKING:
-    from ...calculations.registry.authority import PinnedAuthorityOperation
+    from ...calculations.registry.governed_fact_scope import GovernedFactSource
     from .valuation import InventoryAnexoDDerivation
 
 
 def _resolve_anexo_d_registry_declarations(
-    *, filing_year: int, authority: PinnedAuthorityOperation | None = None
+    *, filing_year: int, authority: GovernedFactSource
 ) -> tuple[object, object]:
     """Resolve the selected M100 record and inventory-binding surfaces."""
     # Deferred: the ledger records load this module, and a command that only
     # parses inventory arguments must not import the registry authority.
     from ...calculations.registry.authority import PinnedAuthorityOperation
-    from ...calculations.registry.governed_fact_scope import governed_facts_in_scope
 
-    if authority is None:
-        scoped = governed_facts_in_scope()
-        authority = scoped if isinstance(scoped, PinnedAuthorityOperation) else None
-    if authority is None:
+    if not isinstance(authority, PinnedAuthorityOperation):
         raise InventoryValidationError(
             "inventory Anexo D registry resolution requires an explicit pinned authority operation",
         )
@@ -144,11 +140,13 @@ def _validate_anexo_d_issues(result: InventoryAnexoDResult) -> None:
         raise InventoryValidationError("inventory projection issues must exactly reflect retained conflicts")
 
 
-def _expected_anexo_d_source_values(result: InventoryAnexoDResult) -> InventoryAnexoDDerivation:
+def _expected_anexo_d_source_values(
+    result: InventoryAnexoDResult, *, authority: GovernedFactSource
+) -> InventoryAnexoDDerivation:
     from .valuation import derive_inventory_anexo_d_values
 
     try:
-        return derive_inventory_anexo_d_values(result.source_ledger)
+        return derive_inventory_anexo_d_values(result.source_ledger, authority=authority)
     except InventoryLedgerError as exc:
         raise InventoryValidationError("inventory projection retained source is invalid") from exc
 
@@ -220,7 +218,10 @@ class InventoryAnexoDResult(BaseModel):
         _validate_anexo_d_authority_selection(self, has_physical)
         _validate_anexo_d_conflict(self, has_physical)
         _validate_anexo_d_issues(self)
-        expected_source_values = _expected_anexo_d_source_values(self)
+        from ...calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+        authority = require_governed_fact_authority(None, subject="inventory Anexo D projection validation")
+        expected_source_values = _expected_anexo_d_source_values(self, authority=authority)
         _validate_anexo_d_source_values(self, expected_source_values)
         _validate_anexo_d_projection_fingerprint(self)
         return self
@@ -232,7 +233,7 @@ def resolve_inventory_authoritative_closing(
     decision: InventoryClosingAuthorityDecision,
     physical_observation: PhysicalClosingObservation | None,
     prior_closing_link: PriorAuthoritativeClosingLink | None,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: GovernedFactSource,
 ) -> InventoryClosingResolution:
     """Resolve closing authority while retaining any physical/movement conflict."""
     _resolve_anexo_d_registry_declarations(filing_year=ledger.year, authority=authority)

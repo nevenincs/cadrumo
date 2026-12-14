@@ -21,6 +21,7 @@ from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.export_field_kind import CasillaFieldKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.export_parse import parse_export_payload
 from ...domain.calculations.registry.export_xml_dictionary import XmlDictionaryEntry
@@ -259,7 +260,7 @@ def verify_export(
     _require_current_verify_schema(draft, subview)
     if not subview.export_layout_ids:
         return _missing_registry_layout_verification(draft, file_path)
-    return _verify_export_file(draft, file_path=file_path, provider=provider, subview=subview)
+    return _verify_export_file(draft, file_path=file_path, provider=provider, subview=subview, authority=operation)
 
 
 def _require_current_verify_schema(draft: ModeloDraft, subview: RegistryModeloSubview) -> None:
@@ -313,6 +314,7 @@ def _verify_export_file(
     file_path: Path,
     provider: RegistrySchemaAccessor,
     subview: RegistryModeloSubview,
+    authority: GovernedFactSource,
 ) -> DeclaracionVerifyResult:
     if not file_path.exists():
         return _missing_verification_result(draft, file_path=file_path, narrative="filing.export.missing_file")
@@ -322,7 +324,7 @@ def _verify_export_file(
     digest = sha256_hex(payload)
     try:
         mismatched, checked = mismatched_casilla_ids(
-            subview.export_layouts[0], draft=draft, payload=payload, schema_provider=provider
+            subview.export_layouts[0], draft=draft, payload=payload, schema_provider=provider, authority=authority
         )
     except RegistryValidationError:
         _logger.warning("declaration export verification could not parse %s", file_path, exc_info=True)
@@ -445,7 +447,12 @@ def _export_fields_by_identity(
 
 
 def mismatched_casilla_ids(
-    layout: ExportLayoutDefinition, *, draft: ModeloDraft, payload: bytes, schema_provider: RegistrySchemaAccessor
+    layout: ExportLayoutDefinition,
+    *,
+    draft: ModeloDraft,
+    payload: bytes,
+    schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[CasillaId, ...], tuple[CasillaId, ...]]:
     """Return the casilla ids whose export payload values differ from the draft.
 
@@ -457,6 +464,7 @@ def mismatched_casilla_ids(
             draft=draft,
             payload=payload,
             schema_provider=schema_provider,
+            authority=authority,
         )
     values = casilla_values_as_designed(
         {value.casilla_id: value.value for value in draft.values},
@@ -496,6 +504,7 @@ def _mismatched_xml_dictionary_casilla_ids(
     draft: ModeloDraft,
     payload: bytes,
     schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> tuple[tuple[CasillaId, ...], tuple[CasillaId, ...]]:
     """Compare XML values through the signed dictionary's wire vocabulary.
 
@@ -518,7 +527,9 @@ def _mismatched_xml_dictionary_casilla_ids(
     )
     values = {value.casilla_id: value.value for value in draft.values}
     modelo_100_declarations = (
-        registry_modelo_100_xml_declarations() if draft.modelo == form_for_role("renta.annual") else None
+        registry_modelo_100_xml_declarations(authority=authority)
+        if draft.modelo == form_for_role("renta.annual")
+        else None
     )
     value_schema = xml_dictionary_value_schema(layout, schema_provider=schema_provider)
     mismatched: list[CasillaId] = list(mismatched_xml_dictionary_repeated_casillas(payload, repeated_rows))

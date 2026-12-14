@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from ...domain.contribuyente.entity_type import (
     entity_type_attribution_entity_token,
     entity_type_legal_entity_token,
@@ -38,6 +40,7 @@ def missing_filing_baseline_flag_groups(
     values: Mapping[str, object],
     *,
     profile_path_flags: Mapping[str, str],
+    authority: GovernedFactSource,
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Return the missing flags split into identity and conditional groups.
 
@@ -57,7 +60,7 @@ def missing_filing_baseline_flag_groups(
         flag
         for flag in dict.fromkeys(
             profile_path_flag(path, profile_path_flags=profile_path_flags)
-            for path in conditional_profile_missing_required(values)
+            for path in conditional_profile_missing_required(values, authority=authority)
         )
         if flag not in identity_set
     )

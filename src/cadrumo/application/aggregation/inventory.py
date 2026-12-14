@@ -18,6 +18,7 @@ from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import content_hash_hex
 from ...domain.calculations.registry.binding_temporal import SameTargetContext
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.inventory_bindings import InventoryProvider
 from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision
@@ -570,6 +571,7 @@ def _resolve_inventory_rows(
     bindings_by_operation: Mapping[str, BindingDefinition],
     resolver_id: str,
     owned_sources: tuple[BindingSourceKind, ...],
+    authority: GovernedFactSource,
 ) -> CalculationSourceResolution:
     """Project each activity into row values, identities, its activity casillas, and physical evidence diagnostics."""
     row_values: dict[tuple[str, int], Decimal | str] = {}
@@ -578,7 +580,7 @@ def _resolve_inventory_rows(
     diagnostics: list[CalculationSourceDiagnostic] = []
     try:
         for row_index, ledger in enumerate(ledgers, start=1):
-            projection = compute_inventory_anexo_d_projection(ledger)
+            projection = compute_inventory_anexo_d_projection(ledger, authority=authority)
             content_fingerprint = content_hash_hex(projection.model_dump(mode="json"))
             for operation, binding in bindings_by_operation.items():
                 key = (binding.id, row_index)
@@ -754,6 +756,7 @@ class InventorySourceResolver:
             bindings_by_operation=template.by_operation,
             resolver_id=self.resolver_id,
             owned_sources=self.owned_sources,
+            authority=require_governed_fact_authority(None, subject="inventory calculation source projection"),
         )
 
     def _without_books(

@@ -319,7 +319,9 @@ def _modelo_profile_refusal(
         profile_setup_incomplete_verdict(
             modelo=request.modelo,
             missing_required_field_count=len(
-                missing_required_field_paths(operation.profile_schema(), record_to_path_values(record)),
+                missing_required_field_paths(
+                    operation.profile_schema(), record_to_path_values(record), authority=operation
+                ),
             ),
         )
         if record.setup_state is ProfileSetupState.INCOMPLETE

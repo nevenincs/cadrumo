@@ -42,12 +42,11 @@ from decimal import Decimal
 from typing import Final
 
 from ...core.casilla_id import CasillaId, validated_casilla_id
-from ..calculations.registry.authority import bundled_indexed_authority
 from ..calculations.registry.bindings import CasillaObservation
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.facts.resolution import ResolvedScalarFact, ScalarFactQuery
 from ..calculations.registry.form_codes import resolve_form_codes
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.ids import LegalRefId
 from ..calculations.registry.schema_base import DateAxis
 from .errors import RentaError, RentaValidationError
@@ -132,7 +131,7 @@ def rebeca_eligible(
     facts: MaritimeWorkerFacts,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether the REBECA exemption applies to the worker profile.
 
@@ -168,17 +167,13 @@ def da41_eligible(facts: MaritimeWorkerFacts) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _with_authority[T](authority: GovernedFactSource | None, resolve: Callable[[GovernedFactSource], T]) -> T:
-    """Resolve under the given authority, else the scoped one, else a published lease."""
-    selected = authority or governed_facts_in_scope()
-    if selected is not None:
-        return resolve(selected)
-    with bundled_indexed_authority().operation() as operation:
-        return resolve(operation)
+def _with_authority[T](authority: GovernedFactSource, resolve: Callable[[GovernedFactSource], T]) -> T:
+    """Resolve under the governed-fact source supplied by the caller."""
+    return resolve(authority)
 
 
 def _resolve_decimal_fact(
-    authority: GovernedFactSource | None,
+    authority: GovernedFactSource,
     *,
     fact_id: str,
     date_axis: DateAxis,
@@ -211,7 +206,7 @@ def calculate_art_7p_exemption(
     annual_salary: Decimal,
     qualifying_days: int,
     facts: MaritimeWorkerFacts,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
     filing_period: date,
 ) -> CasillaObservation:
     """Calculate the Art. 7.p) exempt amount.
@@ -226,8 +221,7 @@ def calculate_art_7p_exemption(
         qualifying_days: Calendar days of work abroad in the tax year, within
             the ordinary calendar-day input range.
         facts: Resolved profile facts; :func:`art_7p_eligible` must hold.
-        authority: Governed-fact authority. Defaults to the scoped authority,
-            else the published one.
+        authority: Governed-fact source selected by the caller.
         filing_period: Coordinate inside the tax year, for the cap and the days of
             that year.
 
@@ -260,7 +254,7 @@ def calculate_rebeca_exemption(
     *,
     gross_navigation_income: Decimal,
     facts: MaritimeWorkerFacts,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
     devengo_date: date,
 ) -> CasillaObservation:
     """Calculate the REBECA exempt amount.
@@ -273,8 +267,7 @@ def calculate_rebeca_exemption(
         gross_navigation_income: Total gross employment income from navigation
             in EUR (Decimal). Must be positive.
         facts: Resolved profile facts; :func:`rebeca_eligible` must hold.
-        authority: Governed-fact authority. Defaults to the scoped authority,
-            else the published one.
+        authority: Governed-fact source selected by the caller.
         devengo_date: Devengo date of the income, for the register list and the
             fraction.
 

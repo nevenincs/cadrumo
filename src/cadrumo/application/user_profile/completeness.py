@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Generator, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Generator
 
 from ...domain.calculations.registry.applicability import taxpayer_model_required_facts
 from ...domain.calculations.registry.applicability_models import TaxpayerModelFact
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.form_codes import resolve_form_codes
-from ...domain.calculations.registry.governed_fact_scope import (
-    governed_facts_in_scope,
-    validating_governed_facts,
-)
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.irpf_income_categories import irpf_income_category_actividad_economica_token
 from ...domain.calculations.registry.renta_codes_catalogue import (
     fiscal_residency_requires_country,
@@ -72,7 +68,7 @@ PARTICIPE_CLAVE_FIELD = "participe_clave"
 SOCIO_COUNTRY_FIELD = "country_of_residence"
 
 
-def participe_clave_bearing_country() -> str:
+def participe_clave_bearing_country(*, authority: GovernedFactSource) -> str:
     """Return the one clave whose Modelo 184 record carries a country.
 
     The other two claves -- residente, and no residente CON establecimiento
@@ -81,11 +77,11 @@ def participe_clave_bearing_country() -> str:
     rule that only asks for the value when it is due leaves the prohibited case
     to whatever the operator typed.
     """
-    return resolve_form_codes("modelo-184-member-form-codes").code("participe.country_bearing")
+    return resolve_form_codes("modelo-184-member-form-codes", authority=authority).code("participe.country_bearing")
 
 
 @contextmanager
-def pinned_registry_scope() -> Generator[None]:
+def pinned_registry_scope(authority: GovernedFactSource) -> Generator[None]:
     """Pin the published generation these rules read their vocabularies from.
 
     Entity type, legal form, IRPF income category and fiscal residency are
@@ -98,14 +94,13 @@ def pinned_registry_scope() -> Generator[None]:
     reads the entity type and the income categories through the same resolvers,
     and must be judged against the same generation in the same walk.
     """
-    if governed_facts_in_scope() is not None:
-        yield
-        return
-    with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
+    with validating_governed_facts(authority):
         yield
 
 
-def conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def conditional_profile_required_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return profile paths conditionally required by declared taxpayer facts.
 
     Static schema-required fields are handled by the schema validator and the
@@ -125,11 +120,13 @@ def conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[st
     the calendar and modelo applicability read them: a profile could be
     declared ready while the calendar still could not place one obligation.
     """
-    with pinned_registry_scope():
-        return _conditional_profile_required_paths(values)
+    with pinned_registry_scope(authority):
+        return _conditional_profile_required_paths(values, authority=authority)
 
 
-def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def _conditional_profile_required_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Derive the conditional requirements inside a pinned registry scope."""
     entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower() or None
     required: list[str] = [fact.value for fact in taxpayer_model_required_facts(entity_type)]
@@ -176,11 +173,13 @@ def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[s
         return (*required, COUNTRY_OF_FISCAL_RESIDENCE_PATH)
 
     required.append(COUNTRY_OF_FISCAL_RESIDENCE_PATH)
-    required.extend(_representante_fiscal_required_paths(values))
+    required.extend(_representante_fiscal_required_paths(values, authority=authority))
     return tuple(required)
 
 
-def _representante_fiscal_required_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def _representante_fiscal_required_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """The fiscal representative facts a non-resident owes, TRLIRNR art. 10 and LGT art. 47.
 
     Readiness holds no filing date. A country outside the EU/EEA on every date
@@ -198,18 +197,24 @@ def _representante_fiscal_required_paths(values: Mapping[str, object]) -> tuple[
     return ()
 
 
-def representante_fiscal_missing_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def representante_fiscal_missing_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return the fiscal representative facts a non-EU/EEA non-resident owes and ``values`` leaves unanswered.
 
     The taxpayer projection refuses to build without them, as it does a claimed
     Modelo IVA block's unanswered answers, so a surface that projects the
     taxpayer asks for them first as a readiness gap the operator can answer.
     """
-    with pinned_registry_scope():
-        return tuple(path for path in _representante_fiscal_required_paths(values) if not _has_value(values, path))
+    with pinned_registry_scope(authority):
+        return tuple(
+            path for path in _representante_fiscal_required_paths(values, authority=authority) if not _has_value(values, path)
+        )
 
 
-def conditional_profile_followup_paths(values: Mapping[str, object], asked: Collection[str]) -> tuple[str, ...]:
+def conditional_profile_followup_paths(
+    values: Mapping[str, object], asked: Collection[str], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return the facts the conditional rules may owe once the ``asked`` facts are answered.
 
     ``asked`` are the facts a refusal asks for now. A conditional rule reading
@@ -222,7 +227,7 @@ def conditional_profile_followup_paths(values: Mapping[str, object], asked: Coll
     the filer what may come next instead of revealing it one refusal later.
     Facts already stated or already asked are not repeated.
     """
-    with pinned_registry_scope():
+    with pinned_registry_scope(authority):
         return _conditional_profile_followup_paths(values, frozenset(asked))
 
 
@@ -313,12 +318,18 @@ def _joint_return_of_married_unit(values: Mapping[str, object]) -> bool:
     return not catalogue.definition(situacion).monoparental_required
 
 
-def conditional_profile_missing_required(values: Mapping[str, object]) -> tuple[str, ...]:
+def conditional_profile_missing_required(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return conditionally required profile paths absent from ``values``."""
-    return tuple(path for path in conditional_profile_required_paths(values) if not _has_value(values, path))
+    return tuple(
+        path for path in conditional_profile_required_paths(values, authority=authority) if not _has_value(values, path)
+    )
 
 
-def modelo_iva_block_missing_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def modelo_iva_block_missing_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return the Modelo IVA block paths a claimed block owes and ``values`` leaves unanswered.
 
     These are the facts the taxpayer projection refuses to build without: an
@@ -327,7 +338,7 @@ def modelo_iva_block_missing_paths(values: Mapping[str, object]) -> tuple[str, .
     as a readiness gap the operator can answer, instead of failing inside the
     projection.
     """
-    with pinned_registry_scope():
+    with pinned_registry_scope(authority):
         return modelo_iva_unanswered_paths(values)
 
 
@@ -344,7 +355,9 @@ def _socio_row_indices(values: Mapping[str, object]) -> tuple[str, ...]:
     return tuple(seen)
 
 
-def atribucion_socio_missing_country_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def atribucion_socio_missing_country_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return socio country paths the clave requires but the profile omits.
 
     Modelo 184 fills positions 79-80 of the declarado record only for clave 2,
@@ -354,7 +367,7 @@ def atribucion_socio_missing_country_paths(values: Mapping[str, object]) -> tupl
     missing: list[str] = []
     for index in _socio_row_indices(values):
         clave = _token(values.get(f"{ATRIBUCION_SOCIOS_SECTION}.{index}.{PARTICIPE_CLAVE_FIELD}"))
-        if clave != participe_clave_bearing_country():
+        if clave != participe_clave_bearing_country(authority=authority):
             continue
         path = f"{ATRIBUCION_SOCIOS_SECTION}.{index}.{SOCIO_COUNTRY_FIELD}"
         if not _has_value(values, path):
@@ -362,7 +375,9 @@ def atribucion_socio_missing_country_paths(values: Mapping[str, object]) -> tupl
     return tuple(missing)
 
 
-def atribucion_socio_forbidden_country_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+def atribucion_socio_forbidden_country_paths(
+    values: Mapping[str, object], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     """Return socio country paths carrying a value the record layout prohibits.
 
     The direction a conditional rule usually omits. Claves 1 and 3 require
@@ -377,7 +392,7 @@ def atribucion_socio_forbidden_country_paths(values: Mapping[str, object]) -> tu
     forbidden: list[str] = []
     for index in _socio_row_indices(values):
         clave = _token(values.get(f"{ATRIBUCION_SOCIOS_SECTION}.{index}.{PARTICIPE_CLAVE_FIELD}"))
-        if not clave or clave == participe_clave_bearing_country():
+        if not clave or clave == participe_clave_bearing_country(authority=authority):
             continue
         path = f"{ATRIBUCION_SOCIOS_SECTION}.{index}.{SOCIO_COUNTRY_FIELD}"
         if _has_value(values, path):
@@ -385,7 +400,7 @@ def atribucion_socio_forbidden_country_paths(values: Mapping[str, object]) -> tu
     return tuple(forbidden)
 
 
-def iva_regime_required(values: Mapping[str, object]) -> bool:
+def iva_regime_required(values: Mapping[str, object], *, authority: GovernedFactSource) -> bool:
     """Return whether the profile needs an explicit IVA regime fact.
 
     Legal entities and attribution entities keep the existing IVA-regime
@@ -394,7 +409,7 @@ def iva_regime_required(values: Mapping[str, object]) -> bool:
     pure-landlord profile must not be forced into ``GENERAL`` just to pass
     profile persistence.
     """
-    with pinned_registry_scope():
+    with pinned_registry_scope(authority):
         entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value))
         if entity_type != entity_type_natural_person_token().value:
             return True
@@ -406,7 +421,9 @@ def iva_regime_required(values: Mapping[str, object]) -> bool:
         return irpf_income_category_actividad_economica_token().value in categories
 
 
-def schema_requirement_applies(path: str, values: Mapping[str, object]) -> bool:
+def schema_requirement_applies(
+    path: str, values: Mapping[str, object], *, authority: GovernedFactSource
+) -> bool:
     """Return whether a field the schema marks required is owed by this profile.
 
     The schema grammar has one unconditional ``required`` axis, and the IVA
@@ -416,7 +433,7 @@ def schema_requirement_applies(path: str, values: Mapping[str, object]) -> bool:
     overview a frontend renders, the setup promotion and the modelo readiness
     gate cannot disagree about whether that blank is missing.
     """
-    return path != IVA_REGIME_PATH or iva_regime_required(values)
+    return path != IVA_REGIME_PATH or iva_regime_required(values, authority=authority)
 
 
 def profile_value_is_present(value: object) -> bool:
@@ -442,6 +459,8 @@ def profile_value_is_present(value: object) -> bool:
 def missing_required_field_paths(
     schema: ProfileSchemaDefinition,
     values: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[str, ...]:
     """Report which schema-required field paths a value mapping leaves unsatisfied.
 
@@ -459,7 +478,7 @@ def missing_required_field_paths(
         missing.extend(
             path
             for path in _missing_in_section(section, required=required, present=present)
-            if schema_requirement_applies(path, values)
+            if schema_requirement_applies(path, values, authority=authority)
         )
     return tuple(missing)
 
@@ -482,6 +501,8 @@ class ProfileCompletenessGaps:
 def profile_completeness_gaps(
     schema: ProfileSchemaDefinition,
     values: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
 ) -> ProfileCompletenessGaps:
     """Report every path a value mapping leaves unanswered before setup can be complete.
 
@@ -489,8 +510,10 @@ def profile_completeness_gaps(
     surface that read only the schema half reported a profile owing only a
     conditional fact as missing nothing.
     """
-    schema_required = missing_required_field_paths(schema, values)
-    conditional = tuple(path for path in conditional_profile_missing_required(values) if path not in schema_required)
+    schema_required = missing_required_field_paths(schema, values, authority=authority)
+    conditional = tuple(
+        path for path in conditional_profile_missing_required(values, authority=authority) if path not in schema_required
+    )
     return ProfileCompletenessGaps(schema_required=schema_required, conditional=conditional)
 
 

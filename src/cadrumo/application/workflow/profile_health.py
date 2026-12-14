@@ -653,7 +653,7 @@ def assess_profile_record_health(
     # the key catalogue's gated-question notion instead is what made `status`
     # and `view` report different missing-field counts for one record.
     validation = validate_profile_values(values, operation=operation)
-    missing_required = profile_completeness_gaps(operation.profile_schema(), values).paths
+    missing_required = profile_completeness_gaps(operation.profile_schema(), values, authority=operation).paths
     status: ProfileHealthStatusValue = (
         ProfileHealthStatus.READY if not missing_required else ProfileHealthStatus.INCOMPLETE
     )

@@ -68,7 +68,7 @@ def test_the_refusal_names_only_flags_the_cli_accepts(operation: PinnedAuthority
     """Every flag this refusal emits parses as a real wizard option."""
     with validating_governed_facts(operation):
         identity, conditional = missing_filing_baseline_flag_groups(
-            _IVA_BLOCK_OWED, profile_path_flags=_PROFILE_PATH_FLAGS
+            _IVA_BLOCK_OWED, profile_path_flags=_PROFILE_PATH_FLAGS, authority=operation
         )
     emitted = (*identity, *conditional)
     assert emitted, "fixture no longer reproduces an incomplete IVA block"
@@ -80,7 +80,7 @@ def test_no_emitted_flag_carries_path_punctuation(operation: PinnedAuthorityOper
     """A dot or underscore means a raw profile path leaked into operator text."""
     with validating_governed_facts(operation):
         identity, conditional = missing_filing_baseline_flag_groups(
-            _IVA_BLOCK_OWED, profile_path_flags=_PROFILE_PATH_FLAGS
+            _IVA_BLOCK_OWED, profile_path_flags=_PROFILE_PATH_FLAGS, authority=operation
         )
     emitted = (*identity, *conditional)
     malformed = sorted(flag for flag in emitted if "." in flag or "_" in flag)

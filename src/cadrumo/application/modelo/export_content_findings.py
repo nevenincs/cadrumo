@@ -108,6 +108,7 @@ def _refused_boxes(
                 profile_export_bindings=provider.get_subview(str(work_unit.modelo)).profile_export_bindings,
             ),
             schema_provider=provider,
+            authority=operation,
         )
     except (ModeloDraftError, ModeloError) as refused:
         if is_xml_required_content_refusal(refused):

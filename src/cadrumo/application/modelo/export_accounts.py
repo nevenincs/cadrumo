@@ -980,7 +980,7 @@ def _modelo_111_profile_facts(
     field = field_declaring_selector(operation.profile_schema(), _COLEGIO_CONCERTADO_SELECTOR)
     if field is None:
         return Modelo111ProfileFacts(colegio_concertado=None)
-    with pinned_registry_scope():
+    with pinned_registry_scope(operation):
         requirement = modelo_scoped_requirement(
             field,
             profile=workflow_profile,

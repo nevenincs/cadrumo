@@ -44,7 +44,10 @@ from ..calculations.registry.field_absence import (
     later_absent_when_false,
     later_absent_when_none,
 )
-from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ..calculations.registry.governed_fact_scope import (
+    GovernedFactSource,
+    require_governed_fact_authority,
+)
 from ..calculations.registry.ids import RevisionId
 from ..calculations.registry.revision_contracts import DeclaredPredecessor, NoPredecessor
 from ..calculations.registry.schema import (
@@ -343,25 +346,28 @@ class VerifiedRegistryMemo:
         self._lock = RLock()
 
     def validated(
-        self, payload: bytes, *, context: Mapping[object, object], validate: Callable[[], RegistrySnapshot]
+        self,
+        payload: bytes,
+        *,
+        context: Mapping[object, object],
+        validate: Callable[[], RegistrySnapshot],
+        authority: GovernedFactSource,
     ) -> RegistrySnapshot:
         """Return the :class:`RegistrySnapshot` validated from ``payload`` on a cache miss."""
-        owner = governed_facts_in_scope()
         revision_ids = context.get(MODELO_REVISION_IDS_CONTEXT)
         if (
-            owner is None
-            or any(key in context for key in _REGISTRY_VALIDATION_CONTEXT_KEYS)
+            any(key in context for key in _REGISTRY_VALIDATION_CONTEXT_KEYS)
             or not (revision_ids is None or _is_revision_id_set(revision_ids))
         ):
             return validate()
-        key: _RegistryKey = (id(owner), sha256_hex(payload), revision_ids)
+        key: _RegistryKey = (id(authority), sha256_hex(payload), revision_ids)
         with self._lock:
             entry = self._entries.get(key)
-            if entry is not None and entry.owner() is owner:
+            if entry is not None and entry.owner() is authority:
                 return entry.snapshot
         snapshot = validate()
         try:
-            owner_ref = ref(owner)
+            owner_ref = ref(authority)
         except TypeError:
             return snapshot
         self._retain_validated(key, owner_ref, snapshot, len(payload))
@@ -556,6 +562,10 @@ def _saved_registry_snapshot(value: object, info: ValidationInfo) -> object:
         return VERIFIED_REGISTRY.validated(
             payload,
             context=context,
+            authority=require_governed_fact_authority(
+                None,
+                subject="saved calculation rendering registry snapshot",
+            ),
             validate=lambda: RegistrySnapshot.model_validate_json(payload, context=context),
         )
     return RegistrySnapshot.model_validate(value, context=context)

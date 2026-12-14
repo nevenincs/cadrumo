@@ -30,8 +30,9 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.unit_proportion import is_unit_proportion
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.governed_fact_scope import (
+    GovernedFactSource,
     cache_governed_projection,
-    governed_facts_in_scope,
+    require_governed_fact_authority,
 )
 from ..categories.proportionality import effective_usage_ratio
 from ..categories.registry import load_category_profiles, resolve_category_profile
@@ -77,7 +78,7 @@ def validate_usage_ratio_bound(ratio: Decimal, *, label: str) -> Decimal:
 
 
 @cache_governed_projection(maxsize=16)
-def eligible_usage_ratio_categories() -> frozenset[SpendingCategory]:
+def eligible_usage_ratio_categories(*, authority: GovernedFactSource) -> frozenset[SpendingCategory]:
     """Return every category the shipped corpus makes eligible for a user ratio.
 
     Read from the undated corpus rather than from any resolved filing year. A
@@ -88,7 +89,6 @@ def eligible_usage_ratio_categories() -> frozenset[SpendingCategory]:
     """
     from ..calculations.registry.authority import PinnedAuthorityOperation
 
-    authority = governed_facts_in_scope()
     if not isinstance(authority, PinnedAuthorityOperation):
         raise UsageRatioValidationError(
             "usage-ratio eligibility requires a generation-pinned authority operation",
@@ -102,15 +102,25 @@ class _EligibleUsageRatioCategories(Set[SpendingCategory]):
 
     @override
     def __contains__(self, value: object) -> bool:
-        return value in eligible_usage_ratio_categories()
+        return value in eligible_usage_ratio_categories(
+            authority=require_governed_fact_authority(None, subject="usage-ratio eligibility")
+        )
 
     @override
     def __iter__(self) -> Iterator[SpendingCategory]:
-        return iter(eligible_usage_ratio_categories())
+        return iter(
+            eligible_usage_ratio_categories(
+                authority=require_governed_fact_authority(None, subject="usage-ratio eligibility")
+            )
+        )
 
     @override
     def __len__(self) -> int:
-        return len(eligible_usage_ratio_categories())
+        return len(
+            eligible_usage_ratio_categories(
+                authority=require_governed_fact_authority(None, subject="usage-ratio eligibility")
+            )
+        )
 
 
 ELIGIBLE_USAGE_RATIO_CATEGORIES: Set[SpendingCategory] = _EligibleUsageRatioCategories()
@@ -170,13 +180,8 @@ class UsageRatioProfile(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_eligibility(self) -> UsageRatioProfile:
-        authority = governed_facts_in_scope()
-        if authority is not None:
-            object.__setattr__(self, "_eligibility", eligible_usage_ratio_categories())
-        elif self.ratios:
-            raise UsageRatioValidationError(
-                "non-empty usage-ratio profiles require a generation-pinned eligibility context",
-            )
+        authority = require_governed_fact_authority(None, subject="usage-ratio eligibility")
+        object.__setattr__(self, "_eligibility", eligible_usage_ratio_categories(authority=authority))
         invalid = tuple(category for category in self.ratios if category not in self._eligibility)
         if invalid:
             names = ", ".join(sorted(c.value for c in invalid))

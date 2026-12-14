@@ -26,15 +26,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 
-from ...core.errors.hierarchy import InternalInvariantError
 from ...core.filing_projection_ref import FilingProjectionRef
 from ...domain.calculations.registry.facts.payloads import MappingFactEntry
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
-from ...domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition, ExportRecordDefinition
-from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from .producer_snapshot import (
     FilingProducerSnapshot,
 )
@@ -49,15 +47,10 @@ __all__ = ["build_m296_filing_projection_plan"]
 def _registry_m296_projection_catalogue(
     effective_date: date,
     *,
+    authority: GovernedFactSource,
     period: str | None = None,
 ) -> Mapping[str, str]:
     """Resolve detail-row collections from the selected registry authority."""
-    authority = governed_facts_in_scope()
-    if authority is None:
-        raise InternalInvariantError(
-            "Modelo 296 projection requires a generation-pinned authority operation",
-            precondition_verdict=internal_invariant_verdict("m296_projection.authority_pinned"),
-        )
     resolved = authority.resolve_governed_fact(
         MappingFactQuery(
             fact_id="modelo-296-detail-collection-mapping",
@@ -124,6 +117,7 @@ def build_m296_filing_projection_plan(
     registry_snapshot: RegistrySnapshot,
     layout: ExportLayoutDefinition,
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> FilingProjectionPlan:
     """Project one record occurrence per row, for every modelo 296 detail family.
 
@@ -139,6 +133,7 @@ def build_m296_filing_projection_plan(
     )
     collection_by_kind = _registry_m296_projection_catalogue(
         effective_date,
+        authority=authority,
         period=registry_snapshot.period,
     )
     contexts: list[FilingRecordRenderContext] = []
