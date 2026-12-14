@@ -8,6 +8,7 @@ invoice, not of the document itself.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -38,21 +39,21 @@ def _profile(**overrides: Any) -> TaxpayerProfile:
     return TaxpayerProfile(**payload)  # type: ignore[arg-type]
 
 
-def _line() -> InvoiceLine:
+def _line(authority: GovernedFactSource) -> InvoiceLine:
     return InvoiceLine(
         description="Reparación urgente",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", date.today()),
+        iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
         iva_amount=_CUOTA,
     )
 
 
-def _invoice(**overrides: Any) -> Invoice:
+def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
-        "invoice_class": require_invoice_class("SIMPLIFICADA"),
+        "invoice_class": require_invoice_class("SIMPLIFICADA", authority=authority),
         "invoice_number": "T-2026-001",
         "issued_at": date(2026, 5, 3),
         "counterparty_name": "Cliente de mostrador",
@@ -62,7 +63,7 @@ def _invoice(**overrides: Any) -> Invoice:
         "iva_total": _CUOTA,
         "grand_total": _BASE + _CUOTA,
         "currency": "EUR",
-        "lines": (_line(),),
+        "lines": (_line(authority=authority),),
         "payment_status": PaymentStatus.PAID,
     }
     payload.update(overrides)
@@ -89,17 +90,17 @@ def test_a_non_resident_taxpayer_is_not_established_in_the_tai() -> None:
     assert issuer_established_in_tai(profile) is False
 
 
-def test_a_domestic_ticket_from_a_resident_issuer_needs_a_tax_id() -> None:
+def test_a_domestic_ticket_from_a_resident_issuer_needs_a_tax_id(operation: GovernedFactSource) -> None:
     """The truthful case 3.º scenario: domestic simplificada, established issuer."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))
 
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile) is True
 
 
-def test_a_domestic_ticket_from_a_non_resident_issuer_does_not_trigger_case_3() -> None:
+def test_a_domestic_ticket_from_a_non_resident_issuer_does_not_trigger_case_3(operation: GovernedFactSource) -> None:
     """A non-established issuer's domestic-looking ticket does not fall under case 3.º."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     profile = _profile(
         fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"), country_of_fiscal_residence="FR"
     )
@@ -107,39 +108,39 @@ def test_a_domestic_ticket_from_a_non_resident_issuer_does_not_trigger_case_3() 
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile) is False
 
 
-def test_an_ordinaria_is_not_evaluated_under_case_3() -> None:
+def test_an_ordinaria_is_not_evaluated_under_case_3(operation: GovernedFactSource) -> None:
     """Ordinaria/rectificativa already require the tax id unconditionally; this predicate is simplificada-only."""
-    invoice = _invoice(invoice_class=require_invoice_class("ORDINARIA"), counterparty_tax_id="B00015016")
+    invoice = _invoice(invoice_class=require_invoice_class("ORDINARIA", authority=operation), counterparty_tax_id="B00015016", authority=operation)
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))
 
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile) is False
 
 
-def test_a_simplificada_that_already_carries_a_tax_id_has_nothing_further_to_ask() -> None:
+def test_a_simplificada_that_already_carries_a_tax_id_has_nothing_further_to_ask(operation: GovernedFactSource) -> None:
     """A present tax id already satisfies the law; the predicate has nothing to add."""
-    invoice = _invoice(counterparty_tax_id="B00015016")
+    invoice = _invoice(counterparty_tax_id="B00015016", authority=operation)
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))
 
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile) is False
 
 
-def test_a_foreign_simplificada_does_not_trigger_case_3() -> None:
+def test_a_foreign_simplificada_does_not_trigger_case_3(operation: GovernedFactSource) -> None:
     """Case 3.º is scoped to a domestic operation; a foreign counterparty is a different case."""
-    invoice = _invoice(counterparty_country="DE")
+    invoice = _invoice(counterparty_country="DE", authority=operation)
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))
 
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile) is False
 
 
-def test_a_received_invoice_with_a_tax_id_does_not_trigger_case_3() -> None:
+def test_a_received_invoice_with_a_tax_id_does_not_trigger_case_3(operation: GovernedFactSource) -> None:
     """The reachable RECEIVED case: a present tax id already answers everything case 3.º could ask."""
-    invoice = _invoice(kind=InvoiceKind.RECEIVED, counterparty_tax_id="B00015016")
+    invoice = _invoice(kind=InvoiceKind.RECEIVED, counterparty_tax_id="B00015016", authority=operation)
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))
 
     assert simplificada_requires_tax_id_for_domestic_issuer(invoice, profile) is False
 
 
-def test_the_kind_guard_holds_even_for_a_shape_invoice_itself_already_refuses() -> None:
+def test_the_kind_guard_holds_even_for_a_shape_invoice_itself_already_refuses(operation: GovernedFactSource) -> None:
     """Proves the ``kind`` check on its own terms, not merely as an artefact of another guard.
 
     A tax-id-less RECEIVED SIMPLIFICADA cannot be built through ``Invoice``'s
@@ -158,7 +159,7 @@ def test_the_kind_guard_holds_even_for_a_shape_invoice_itself_already_refuses() 
     isolation, independent of whether ``Invoice`` will always guarantee the
     combination cannot occur.
     """
-    invoice = _invoice(kind=InvoiceKind.RECEIVED, counterparty_tax_id="B00015016").model_copy(
+    invoice = _invoice(kind=InvoiceKind.RECEIVED, counterparty_tax_id="B00015016", authority=operation).model_copy(
         update={"counterparty_tax_id": None},
     )
     profile = _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf"))

@@ -24,6 +24,7 @@ No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json as _json
 from collections.abc import Iterator
@@ -127,7 +128,7 @@ def _catalogue() -> InvoiceCatalogue:
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
 
-def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(tmp_path: Path) -> None:
+def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(tmp_path: Path, operation: GovernedFactSource) -> None:
     """Strict equality across the real encrypted cycle, with all four facts non-default."""
     method, cause, direction = _served_tokens()
 
@@ -144,10 +145,10 @@ def test_every_rectification_fact_survives_the_encrypted_roundtrip_intact(tmp_pa
     assert str(restored.rectification_direction) == direction
     assert restored.document_received_on == _RECEIVED_ON
     # The whole point of persisting them: the declaration has nothing left to ask for.
-    assert missing_rectification_facts(restored) == ()
+    assert missing_rectification_facts(restored, authority=operation) == ()
 
 
-def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Path) -> None:
+def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Path, operation: GovernedFactSource) -> None:
     """A record written before these fields existed stays readable and states nothing.
 
     Deletes all four persisted keys and reloads. The record must still open --
@@ -191,7 +192,7 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Pat
     assert survivor.rectification_cause is None
     assert survivor.rectification_direction is None
     assert survivor.document_received_on is None
-    assert missing_rectification_facts(survivor) == required_rectification_facts(InvoiceKind.RECEIVED)
+    assert missing_rectification_facts(survivor, authority=operation) == required_rectification_facts(InvoiceKind.RECEIVED)
     # Anti-tautology: the stripped record must NOT compare equal to the one
     # that stated the facts, or this proof would pass on a boundary that
     # silently restored them.

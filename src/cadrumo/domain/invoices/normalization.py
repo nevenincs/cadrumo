@@ -27,19 +27,18 @@ from .validators import validate_counterparty_tax_id, validate_country_code
 
 if TYPE_CHECKING:
     from ..calculations.registry.authority import PinnedAuthorityOperation
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
-def _pinned_invoice_operation() -> PinnedAuthorityOperation:
+def _pinned_invoice_operation(authority: GovernedFactSource) -> PinnedAuthorityOperation:
     """Require the enclosing invoice projection to use one pinned generation."""
     from ..calculations.registry.authority import PinnedAuthorityOperation
-    from ..calculations.registry.governed_fact_scope import governed_facts_in_scope
 
-    operation = governed_facts_in_scope()
-    if not isinstance(operation, PinnedAuthorityOperation):
+    if not isinstance(authority, PinnedAuthorityOperation):
         raise InvoiceValidationError(
             "invoice counterparty identification requires a generation-pinned authority operation",
         )
-    return operation
+    return authority
 
 
 def _coerce_date(value: object) -> date:
@@ -149,13 +148,17 @@ def _judging[T](field: str, judge: Callable[[], T]) -> T:
         raise
 
 
-def normalise_invoice_counterparty(payload: dict[str, object]) -> dict[str, object]:
+def normalise_invoice_counterparty(
+    payload: dict[str, object],
+    *,
+    authority: GovernedFactSource,
+) -> dict[str, object]:
     """Validate and normalise the counterparty country, tax id, and identification state in place."""
     country_raw = payload.get("counterparty_country")
     if isinstance(country_raw, str):
         payload["counterparty_country"] = _judging(
             "counterparty_country",
-            lambda: answer_once(validate_country_code, country_raw),
+            lambda: answer_once(validate_country_code, country_raw, authority=authority),
         )
     tax_id = payload.get("counterparty_tax_id")
     if isinstance(tax_id, str):
@@ -164,7 +167,7 @@ def normalise_invoice_counterparty(payload: dict[str, object]) -> dict[str, obje
         country_key = country if isinstance(country, str) else None
         payload["counterparty_tax_id"] = _judging(
             "counterparty_tax_id",
-            lambda: answer_once(validate_counterparty_tax_id, tax_id_raw, country=country_key),
+            lambda: answer_once(validate_counterparty_tax_id, tax_id_raw, country=country_key, authority=authority),
         )
     # Every structured creation path -- bulk import, the wizard, the CLI, the
     # ingestion mapper -- reaches this one normaliser, so reading the
@@ -180,14 +183,14 @@ def normalise_invoice_counterparty(payload: dict[str, object]) -> dict[str, obje
     if payload.get("counterparty_identification_state") is None:
         printed = payload.get("counterparty_tax_id")
         payload["counterparty_identification_state"] = (
-            answer_once(_printed_identification_state, printed) if isinstance(printed, str) else None
+            answer_once(_printed_identification_state, printed, authority=authority) if isinstance(printed, str) else None
         )
     return payload
 
 
-def _printed_identification_state(printed: str) -> EUMemberState | None:
+def _printed_identification_state(printed: str, *, operation: GovernedFactSource) -> EUMemberState | None:
     """Read the identification a printed tax identifier states, under the pinned operation."""
-    return identification_state_for_printed_tax_identifier(printed, operation=_pinned_invoice_operation())
+    return identification_state_for_printed_tax_identifier(printed, operation=_pinned_invoice_operation(operation))
 
 
 def normalise_invoice_currency(payload: dict[str, object]) -> dict[str, object]:

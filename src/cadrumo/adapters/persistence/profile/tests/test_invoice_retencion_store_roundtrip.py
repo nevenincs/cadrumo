@@ -30,6 +30,7 @@ formula is under test.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date
@@ -68,9 +69,9 @@ _PERCEPTOR_NAME = "Asesoria Profesional Martinez SL"
 _PERCEPTOR_NIF = "B00015016"
 
 
-def _received_invoice() -> Invoice:
+def _received_invoice(authority: GovernedFactSource) -> Invoice:
     """A received professional invoice carrying a declared retencion."""
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2026, 1, 1))
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2026, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -101,9 +102,9 @@ def _received_invoice() -> Invoice:
     )
 
 
-def _routed_observation() -> RetencionObservation:
+def _routed_observation(authority: GovernedFactSource) -> RetencionObservation:
     """The one observation a received invoice contributes, before any persistence."""
-    invoice = _received_invoice()
+    invoice = _received_invoice(authority=authority)
     assert invoice.base_total_eur is not None
     assert invoice.retention_amount_eur is not None
     return RetencionObservation(
@@ -118,7 +119,7 @@ def _routed_observation() -> RetencionObservation:
     )
 
 
-def test_the_projected_observation_carries_its_defaultable_field_non_default() -> None:
+def test_the_projected_observation_carries_its_defaultable_field_non_default(operation: GovernedFactSource) -> None:
     """The fixture is only a roundtrip witness if it populates what may default.
 
     ``perceptor_name`` is the only field on the observation with a default, so
@@ -126,15 +127,15 @@ def test_the_projected_observation_carries_its_defaultable_field_non_default() -
     it here means the equality assertion below is actually testing something a
     default could not satisfy.
     """
-    observation = _routed_observation()
+    observation = _routed_observation(authority=operation)
 
     assert observation.perceptor_name == _PERCEPTOR_NAME
     assert observation.perceptor_name != "", "the defaultable field must be populated for the roundtrip to witness it"
     assert observation.source_kind is BindingSourceKind.PAYABLE_INVOICE
-    assert observation.source_object_id == _received_invoice().invoice_id
+    assert observation.source_object_id == _received_invoice(authority=operation).invoice_id
 
 
-def test_an_invoice_sourced_observation_survives_the_encrypted_boundary_intact(tmp_path: Path) -> None:
+def test_an_invoice_sourced_observation_survives_the_encrypted_boundary_intact(tmp_path: Path, operation: GovernedFactSource) -> None:
     """Strict equality across save and load, not a spot check of four fields.
 
     The routing gate asserts the amount, base, source kind and scheme come
@@ -143,7 +144,7 @@ def test_an_invoice_sourced_observation_survives_the_encrypted_boundary_intact(t
     re-defaulted on the way through with nothing to notice. Comparing the whole
     record is what closes that.
     """
-    original = _routed_observation()
+    original = _routed_observation(authority=operation)
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repository = RetencionObservationRepositoryAdapter(objects=profile.repository)
@@ -160,7 +161,7 @@ def test_an_invoice_sourced_observation_survives_the_encrypted_boundary_intact(t
     assert loaded == (original,)
 
 
-def test_a_dropped_field_on_disk_refuses_on_load(tmp_path: Path) -> None:
+def test_a_dropped_field_on_disk_refuses_on_load(tmp_path: Path, operation: GovernedFactSource) -> None:
     """Delete a persisted field, re-encrypt, and the production read must refuse.
 
     The proof that the equality above is not tautological. The existing
@@ -179,7 +180,7 @@ def test_a_dropped_field_on_disk_refuses_on_load(tmp_path: Path) -> None:
     prove had gone. ``loc`` and ``type`` are the structural answer to which
     check ran, so nothing here depends on message wording.
     """
-    original = _routed_observation()
+    original = _routed_observation(authority=operation)
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repository = RetencionObservationRepositoryAdapter(objects=profile.repository)
@@ -226,7 +227,7 @@ def test_a_dropped_field_on_disk_refuses_on_load(tmp_path: Path) -> None:
 
 def test_a_dropped_perceptor_name_reloads_unequal_rather_than_silently_defaulting(
     tmp_path: Path,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """The defaultable field's own proof: dropping it must be detectable.
 
     ``perceptor_name`` has a default, so a strict model cannot refuse its
@@ -235,7 +236,7 @@ def test_a_dropped_perceptor_name_reloads_unequal_rather_than_silently_defaultin
     reloaded record differing from the original, and if that comparison were
     ever relaxed to a field-by-field spot check the drop would become invisible.
     """
-    original = _routed_observation()
+    original = _routed_observation(authority=operation)
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repository = RetencionObservationRepositoryAdapter(objects=profile.repository)

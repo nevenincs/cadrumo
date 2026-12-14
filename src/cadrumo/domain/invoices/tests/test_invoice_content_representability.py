@@ -16,6 +16,7 @@ coupling between the two; a separate gating decision is a different scope.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -53,18 +54,18 @@ _CUOTA = Decimal("210.00")
 _ART_6_CORPUS_PATH = "corpus/normatives/html/rd-1619-2012-art-6.html"
 
 
-def _line() -> InvoiceLine:
+def _line(authority: GovernedFactSource) -> InvoiceLine:
     return InvoiceLine(
         description="Servicios profesionales",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", date.today()),
+        iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
         iva_amount=_CUOTA,
     )
 
 
-def _invoice(**overrides: Any) -> Invoice:
+def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_number": "2026/CT-1",
@@ -76,54 +77,54 @@ def _invoice(**overrides: Any) -> Invoice:
         "iva_total": _CUOTA,
         "grand_total": _BASE + _CUOTA,
         "currency": "EUR",
-        "lines": (_line(),),
+        "lines": (_line(authority=authority),),
         "payment_status": PaymentStatus.PAID,
     }
     payload.update(overrides)
     return Invoice(**payload)  # type: ignore[arg-type]
 
 
-def test_an_invoice_can_state_both_parties_domicilio() -> None:
+def test_an_invoice_can_state_both_parties_domicilio(operation: GovernedFactSource) -> None:
     """art. 6.1.e: the document names the domicilio of issuer and destinatario."""
     invoice = _invoice(
         issuer_address="Calle Mayor 1, 28001 Madrid",
         recipient_address="Avenida Diagonal 200, 08018 Barcelona",
-    )
+    , authority=operation)
 
     assert invoice.issuer_address == "Calle Mayor 1, 28001 Madrid"
     assert invoice.recipient_address == "Avenida Diagonal 200, 08018 Barcelona"
 
 
-def test_an_ordinary_invoice_declares_no_domicilio() -> None:
+def test_an_ordinary_invoice_declares_no_domicilio(operation: GovernedFactSource) -> None:
     """Most existing invoices carry no domicilio; the field is additive, not mandatory here."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
 
     assert invoice.issuer_address is None
     assert invoice.recipient_address is None
 
 
-def test_a_blank_domicilio_normalises_to_absent() -> None:
+def test_a_blank_domicilio_normalises_to_absent(operation: GovernedFactSource) -> None:
     """Mirrors the ``series`` convention: whitespace-only means "not stated"."""
-    invoice = _invoice(issuer_address="   ")
+    invoice = _invoice(issuer_address="   ", authority=operation)
 
     assert invoice.issuer_address is None
 
 
-def test_an_invoice_can_state_the_exemption_reference() -> None:
+def test_an_invoice_can_state_the_exemption_reference(operation: GovernedFactSource) -> None:
     """art. 6.1.j: a reference the issuer composed, not a fixed phrase, so it is free text."""
     invoice = _invoice(exemption_reference="Exenta por el artículo 20.Uno.9º LIVA")
-
+, authority=operation
     assert invoice.exemption_reference == "Exenta por el artículo 20.Uno.9º LIVA"
 
 
-def test_an_invoice_can_state_its_fixed_legal_mentions() -> None:
+def test_an_invoice_can_state_its_fixed_legal_mentions(operation: GovernedFactSource) -> None:
     """art. 6.1.m/.p: an invoice under inversión del sujeto pasivo and criterio de caja."""
     invoice = _invoice(
         legal_mentions=[
             InvoiceLegalMention.from_registry("REVERSE_CHARGE"),
             InvoiceLegalMention.from_registry("CASH_ACCOUNTING_REGIME"),
         ],
-    )
+    , authority=operation)
 
     assert invoice.legal_mentions == (
         InvoiceLegalMention.from_registry("REVERSE_CHARGE"),
@@ -131,20 +132,20 @@ def test_an_invoice_can_state_its_fixed_legal_mentions() -> None:
     )
 
 
-def test_legal_mentions_coerces_plain_string_values() -> None:
+def test_legal_mentions_coerces_plain_string_values(operation: GovernedFactSource) -> None:
     """A JSON-decoded payload carries plain strings, not enum instances."""
-    invoice = _invoice(legal_mentions=["REVERSE_CHARGE"])
+    invoice = _invoice(legal_mentions=["REVERSE_CHARGE"], authority=operation)
 
     assert invoice.legal_mentions == (InvoiceLegalMention.from_registry("REVERSE_CHARGE"),)
 
 
-def test_an_unknown_legal_mention_is_refused() -> None:
+def test_an_unknown_legal_mention_is_refused(operation: GovernedFactSource) -> None:
     with pytest.raises(ValidationError):
-        _invoice(legal_mentions=["NOT_A_REAL_MENTION"])
+        _invoice(legal_mentions=["NOT_A_REAL_MENTION"], authority=operation)
 
 
-def test_an_ordinary_invoice_declares_no_legal_mentions_or_exemption_reference() -> None:
-    invoice = _invoice()
+def test_an_ordinary_invoice_declares_no_legal_mentions_or_exemption_reference(operation: GovernedFactSource) -> None:
+    invoice = _invoice(authority=operation)
 
     assert invoice.legal_mentions == ()
     assert invoice.exemption_reference is None
@@ -165,7 +166,7 @@ def test_exemption_reference_clause_occurs_verbatim_in_the_bundled_corpus() -> N
     assert "una referencia a las disposiciones correspondientes de la Directiva 2006/112/CE" in text
 
 
-def test_legal_mentions_are_never_derived_from_iva_category() -> None:
+def test_legal_mentions_are_never_derived_from_iva_category(operation: GovernedFactSource) -> None:
     """An EXEMPT-rated invoice with no stated mención stays unresolved, not inferred.
 
     This is the negative case the module docstring promises: nothing on the
@@ -183,13 +184,13 @@ def test_legal_mentions_are_never_derived_from_iva_category() -> None:
                 quantity=Decimal("1"),
                 unit_price=_BASE,
                 subtotal=_BASE,
-                iva_rate=resolve_iva_rate_token("EXEMPT", date.today()),
+                iva_rate=resolve_iva_rate_token("EXEMPT", date.today(), authority=operation),
                 iva_amount=Decimal("0"),
             ),
         ),
         iva_total=Decimal("0"),
         grand_total=_BASE,
-    )
+    , authority=operation)
 
     assert invoice.legal_mentions == ()
     assert invoice.exemption_reference is None

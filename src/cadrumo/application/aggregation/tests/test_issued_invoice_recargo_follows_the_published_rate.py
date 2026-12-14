@@ -14,6 +14,7 @@ published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -45,14 +46,14 @@ def _issued_on(year: int) -> date:
     return date(year, 5, 12)
 
 
-def _invoice(year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED) -> Invoice:
+def _invoice(year: int, *, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED, authority: GovernedFactSource) -> Invoice:
     on = _issued_on(year)
     line = InvoiceLine(
         description="General",
         quantity=Decimal("1"),
         unit_price=Decimal("1000.00"),
         subtotal=Decimal("1000.00"),
-        iva_rate=resolve_iva_rate_token("RATE_21", on),
+        iva_rate=resolve_iva_rate_token("RATE_21", on, authority=authority),
         iva_amount=Decimal("210.00"),
     )
     return Invoice.model_validate(
@@ -93,8 +94,8 @@ def _screen(invoice: Invoice, year: int) -> ScreenedInvoiceIva:
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("recargo", ["52.00", "52.01", "51.99"])
-def test_a_recargo_within_a_cent_of_the_published_rate_is_declared_as_recorded(year: int, recargo: str) -> None:
-    invoice = _invoice(year, recargo=recargo)
+def test_a_recargo_within_a_cent_of_the_published_rate_is_declared_as_recorded(year: int, recargo: str, operation: GovernedFactSource) -> None:
+    invoice = _invoice(year, recargo=recargo, authority=operation)
 
     screened = _screen(invoice, year)
 
@@ -115,30 +116,30 @@ def test_a_recargo_within_a_cent_of_the_published_rate_is_declared_as_recorded(y
         "17.50",
     ],
 )
-def test_a_recargo_off_the_published_rate_is_named(year: int, recargo: str) -> None:
-    invoice = _invoice(year, recargo=recargo)
+def test_a_recargo_off_the_published_rate_is_named(year: int, recargo: str, operation: GovernedFactSource) -> None:
+    invoice = _invoice(year, recargo=recargo, authority=operation)
 
     assert _screen(invoice, year).recargo_not_declarable == (invoice,)
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_received_invoice_keeps_the_recargo_its_supplier_charged(year: int) -> None:
-    assert _screen(_invoice(year, recargo="14.00", kind=InvoiceKind.RECEIVED), year).recargo_not_declarable == ()
+def test_a_received_invoice_keeps_the_recargo_its_supplier_charged(year: int, operation: GovernedFactSource) -> None:
+    assert _screen(_invoice(year, recargo="14.00", kind=InvoiceKind.RECEIVED, authority=operation), year).recargo_not_declarable == ()
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_issued_invoice_raises_the_refusal_and_not_the_advisory(year: int) -> None:
+def test_an_issued_invoice_raises_the_refusal_and_not_the_advisory(year: int, operation: GovernedFactSource) -> None:
     """The advisory that leaves the figure standing speaks for received invoices only."""
     with bundled_indexed_authority().operation() as operation:
         divergence = modelo_bindings_invoice_iva_recargo_rate_divergence(
-            _invoice(year, recargo="14.00"), devengo_date=_issued_on(year), operation=operation
+            _invoice(year, recargo="14.00", authority=operation), devengo_date=_issued_on(year), operation=operation
         )
     assert divergence is None
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_the_refusal_blocks_the_period_with_a_door_to_the_invoice(year: int) -> None:
-    invoice = _invoice(year, recargo="14.00")
+def test_the_refusal_blocks_the_period_with_a_door_to_the_invoice(year: int, operation: GovernedFactSource) -> None:
+    invoice = _invoice(year, recargo="14.00", authority=operation)
     window = TransactionCatalogue.from_transactions(())
 
     with bundled_indexed_authority().operation() as operation:

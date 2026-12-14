@@ -29,6 +29,7 @@ taxonomy does not know.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -69,11 +70,11 @@ __all__ = ["isolated_settings", "runtime_profile", "secure_objects", "seeded_fil
 _SUPPLIER_CIF = "B00015016"
 
 
-def _authority_percentages(on_date: date) -> set[Decimal]:
+def _authority_percentages(on_date: date, authority: GovernedFactSource) -> set[Decimal]:
     percentages: set[Decimal] = set()
-    for rate in iva_rate_slots_on(on_date):
+    for rate in iva_rate_slots_on(on_date, authority=authority):
         try:
-            resolved = iva_rate_percentage(rate, on_date)
+            resolved = iva_rate_percentage(rate, on_date, authority=authority)
         except IvaRateNotFoundError:
             continue
         if resolved is not None:
@@ -221,7 +222,7 @@ def _confirm(
     )
 
 
-def test_the_chosen_rate_is_genuinely_outside_the_taxonomy() -> None:
+def test_the_chosen_rate_is_genuinely_outside_the_taxonomy(operation: GovernedFactSource) -> None:
     """Non-vacuity: the refusal below only means something while this rate is unknown.
 
     This assertion has already earned its place. The module first used the
@@ -234,7 +235,7 @@ def test_the_chosen_rate_is_genuinely_outside_the_taxonomy() -> None:
     percentage the taxonomy still does not carry -- and never in the resolver,
     which is behaving correctly by representing a rate it now has a slot for.
     """
-    slots = _authority_percentages(_DOCUMENT_DATE)
+    slots = _authority_percentages(_DOCUMENT_DATE, authority=operation)
 
     assert _UNREPRESENTABLE_RATE not in slots, (
         f"a slot for {_UNREPRESENTABLE_RATE}% now exists, so such a document is representable and "

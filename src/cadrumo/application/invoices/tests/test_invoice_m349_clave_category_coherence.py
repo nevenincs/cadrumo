@@ -61,6 +61,7 @@ through the same registry fact.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator, Mapping
 from datetime import date
@@ -102,9 +103,9 @@ def _payload(
     iva_category: IvaCategory | None,
     operation_type: IntracomOperationType | None,
     exempt: bool = True,
-) -> dict[str, object]:
+ authority: GovernedFactSource) -> dict[str, object]:
     """Build one synthetic invoice payload differing only in the two axes under test."""
-    rate = IvaRate.from_registry("EXEMPT") if exempt else resolve_iva_rate_slot(Decimal("21"), _ISSUED_AT)
+    rate = IvaRate.from_registry("EXEMPT") if exempt else resolve_iva_rate_slot(Decimal("21"), _ISSUED_AT, authority=authority)
     iva_total = Decimal("0") if exempt else Decimal("210.00")
     return {
         "invoice_id": derive_invoice_id(
@@ -147,10 +148,10 @@ def _written(
     iva_category: IvaCategory | None,
     operation_type: IntracomOperationType | None,
     exempt: bool = True,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     """Validate the payload the way the creation and edit paths do."""
     return Invoice.model_validate(
-        _payload(kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt),
+        _payload(kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt, authority=authority),
         context=INVOICE_WRITE_ADMISSION,
     )
 
@@ -161,14 +162,14 @@ def _stored(
     iva_category: IvaCategory | None,
     operation_type: IntracomOperationType | None,
     exempt: bool = True,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     """Validate the payload the way a hydrating read does, with no write admission."""
     return Invoice.model_validate(
-        _payload(kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt),
+        _payload(kind=kind, iva_category=iva_category, operation_type=operation_type, exempt=exempt, authority=authority),
     )
 
 
-def test_clave_s_on_an_intracommunity_service_supply_is_accepted_and_reaches_m349() -> None:
+def test_clave_s_on_an_intracommunity_service_supply_is_accepted_and_reaches_m349(operation: GovernedFactSource) -> None:
     """Positive control: the coherent pair must stay recordable and declarable.
 
     Without this, a refusal that rejected every clave would look like a pass.
@@ -177,11 +178,11 @@ def test_clave_s_on_an_intracommunity_service_supply_is_accepted_and_reaches_m34
         kind=InvoiceKind.ISSUED,
         iva_category=IvaCategory("intra_community_service_supply"),
         operation_type=IntracomOperationType.S,
-    )
+    , authority=operation)
     assert intracommunity_clave(invoice) == "S"
 
 
-def test_clave_s_on_a_domestic_general_invoice_is_refused() -> None:
+def test_clave_s_on_a_domestic_general_invoice_is_refused(operation: GovernedFactSource) -> None:
     """The defect: one operation declared domestic in M303 and intracom in M349.
 
     ``domestic_general`` settles cuota repercutida in Modelo 303, while clave
@@ -199,7 +200,7 @@ def test_clave_s_on_a_domestic_general_invoice_is_refused() -> None:
             iva_category=IvaCategory("domestic_general"),
             operation_type=IntracomOperationType.S,
             exempt=False,
-        )
+        , authority=operation)
     # ``pydantic_validation_boundary`` re-raises the registered refusal as the
     # ``ValueError`` pydantic's protocol requires, keeping the original as its
     # ``__cause__``, so the typed finding is recovered from the chain.
@@ -215,7 +216,7 @@ def test_clave_s_on_a_domestic_general_invoice_is_refused() -> None:
     assert set(context["fields"]) == {"operation_type", "iva_category"}
 
 
-def test_clave_e_on_an_export_invoice_is_refused() -> None:
+def test_clave_e_on_an_export_invoice_is_refused(operation: GovernedFactSource) -> None:
     """Clave ``E`` is the art. 25 entrega intracomunitaria, not an art. 21 export.
 
     An export to a third country is declared in Modelo 303 box 60 and belongs in
@@ -227,10 +228,10 @@ def test_clave_e_on_an_export_invoice_is_refused() -> None:
             kind=InvoiceKind.ISSUED,
             iva_category=IvaCategory("export_third_country_zero_rated"),
             operation_type=IntracomOperationType.E,
-        )
+        , authority=operation)
 
 
-def test_clave_s_on_a_goods_supply_is_refused_because_the_claves_separate_the_legs() -> None:
+def test_clave_s_on_a_goods_supply_is_refused_because_the_claves_separate_the_legs(operation: GovernedFactSource) -> None:
     """The goods/services split is the whole point of ``E``/``S`` and ``A``/``I``.
 
     Modelo 303 titles boxes 10/11 "adquisiciones intracomunitarias de bienes y
@@ -242,10 +243,10 @@ def test_clave_s_on_a_goods_supply_is_refused_because_the_claves_separate_the_le
             kind=InvoiceKind.ISSUED,
             iva_category=IvaCategory("intra_community_supply"),
             operation_type=IntracomOperationType.S,
-        )
+        , authority=operation)
 
 
-def test_clave_m_keeps_the_intra_community_supply_category_of_an_ordinary_entrega() -> None:
+def test_clave_m_keeps_the_intra_community_supply_category_of_an_ordinary_entrega(operation: GovernedFactSource) -> None:
     """``M`` is an entrega intracomunitaria whose distinguishing fact is a prior import.
 
     The diseño defines ``M`` as "Entregas intracomunitarias de bienes
@@ -259,11 +260,11 @@ def test_clave_m_keeps_the_intra_community_supply_category_of_an_ordinary_entreg
             kind=InvoiceKind.ISSUED,
             iva_category=IvaCategory("intra_community_supply"),
             operation_type=letter,
-        )
+        , authority=operation)
         assert intracommunity_clave(invoice) == letter.value
 
 
-def test_claves_m_and_h_are_outside_this_rules_reach_and_that_is_recorded() -> None:
+def test_claves_m_and_h_are_outside_this_rules_reach_and_that_is_recorded(operation: GovernedFactSource) -> None:
     """The scope boundary, asserted so it is visible rather than assumed.
 
     This rule refuses only a clave the registry declares a category for, and
@@ -287,11 +288,11 @@ def test_claves_m_and_h_are_outside_this_rules_reach_and_that_is_recorded() -> N
         iva_category=IvaCategory("domestic_general"),
         operation_type=IntracomOperationType.M,
         exempt=False,
-    )
+    , authority=operation)
     assert accepted.operation_type is IntracomOperationType.M
 
 
-def test_an_intracommunity_category_without_a_clave_is_not_dropped_from_m349() -> None:
+def test_an_intracommunity_category_without_a_clave_is_not_dropped_from_m349(operation: GovernedFactSource) -> None:
     """Control for the reverse direction, which the registry already derives.
 
     ``operation_type`` is optional on every creation path, so the common case
@@ -302,12 +303,12 @@ def test_an_intracommunity_category_without_a_clave_is_not_dropped_from_m349() -
         kind=InvoiceKind.ISSUED,
         iva_category=IvaCategory("intra_community_supply"),
         operation_type=None,
-    )
+    , authority=operation)
     services = _written(
         kind=InvoiceKind.RECEIVED,
         iva_category=IvaCategory("intra_community_service_acquisition_reverse_charge"),
         operation_type=None,
-    )
+    , authority=operation)
     assert intracommunity_clave(goods) == "E"
     assert intracommunity_clave(services) == "I"
 
@@ -324,7 +325,7 @@ def test_the_call_off_stock_claves_declare_no_iva_category_to_agree_with() -> No
         assert catalogue.category_for_operation_type(letter.value) is None
 
 
-def test_a_record_stored_before_this_rule_hydrates_but_is_refused_at_declaration() -> None:
+def test_a_record_stored_before_this_rule_hydrates_but_is_refused_at_declaration(operation: GovernedFactSource) -> None:
     """The reason the refusal is scoped to write admission, asserted both ways.
 
     A contradicting pair could already be persisted, and the stored catalogue
@@ -337,7 +338,7 @@ def test_a_record_stored_before_this_rule_hydrates_but_is_refused_at_declaration
         iva_category=IvaCategory("domestic_general"),
         operation_type=IntracomOperationType.S,
         exempt=False,
-    )
+    , authority=operation)
     assert stored.operation_type is IntracomOperationType.S
     assert stored.iva_category == IvaCategory("domestic_general")
     with pytest.raises(RegistryValidationError, match="must be corrected on the record"):

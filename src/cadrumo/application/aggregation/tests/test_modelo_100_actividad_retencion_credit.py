@@ -21,6 +21,7 @@ and no single rate over the 1.500,00 combined base reproduces 185,00.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -167,8 +168,8 @@ def _issued_invoice(
     linked_transaction_id: str,
     retention_amount: Decimal,
     retention_rate: Decimal,
-) -> Invoice:
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), _ACTIVITY_DATE)
+ authority: GovernedFactSource) -> Invoice:
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), _ACTIVITY_DATE, authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -201,7 +202,7 @@ def _issued_invoice(
     )
 
 
-def _declared_ledger(*extra: Transaction) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+def _declared_ledger(*extra: Transaction, authority: GovernedFactSource) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     """Two issued invoices whose retención each invoice states, at 15 % and 7 %, plus ``extra`` rows."""
     profesional = _transaction(provider_id="cobro-15", cash=_PROFESIONAL_CASH)
     reduced = _transaction(provider_id="cobro-07", cash=_REDUCED_CASH)
@@ -212,14 +213,14 @@ def _declared_ledger(*extra: Transaction) -> tuple[TransactionCatalogue, Invoice
             linked_transaction_id=profesional.transaction_id,
             retention_amount=_PROFESIONAL_RETENCION,
             retention_rate=Decimal("0.15"),
-        ),
+        , authority=authority),
         _issued_invoice(
             number="F-002",
             base=_REDUCED_BASE,
             linked_transaction_id=reduced.transaction_id,
             retention_amount=_REDUCED_RETENCION,
             retention_rate=Decimal("0.07"),
-        ),
+        , authority=authority),
     )
     catalogue = TransactionCatalogue.from_transactions((profesional, reduced, *extra))
     for invoice, transaction in zip(invoices, (profesional, reduced), strict=True):
@@ -276,9 +277,9 @@ def _findings(resolution: CalculationSourceResolution, reason: str) -> list[Calc
     return [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == reason]
 
 
-def test_declared_retenciones_at_two_rates_reach_casilla_0599() -> None:
+def test_declared_retenciones_at_two_rates_reach_casilla_0599(operation: GovernedFactSource) -> None:
     """Both invoices' stated retención enters 0599, each at its own rate: 150,00 + 35,00."""
-    transactions, invoices = _declared_ledger()
+    transactions, invoices = _declared_ledger(authority=operation)
     revision = _m100_revision()
 
     resolution = _resolve(transactions, invoices, revision=revision)
@@ -379,7 +380,7 @@ def test_a_declared_credit_is_calculated_and_admitted_at_check_export_and_record
     operation: PinnedAuthorityOperation,
 ) -> None:
     """185,00 resolves with no advisory note, and check, export and recording admit it."""
-    transactions, invoices = _declared_ledger()
+    transactions, invoices = _declared_ledger(authority=operation)
     revision = _m100_revision()
 
     resolution = _resolve(transactions, invoices, revision=revision)
@@ -411,7 +412,7 @@ def test_a_proven_zero_over_rows_without_withholding_passes(operation: PinnedAut
     assert _refused_reasons(operation, persisted) is None
 
 
-def test_an_inferred_row_raises_the_advisory_and_leaves_0599_unchanged() -> None:
+def test_an_inferred_row_raises_the_advisory_and_leaves_0599_unchanged(operation: GovernedFactSource) -> None:
     """A net-paid receipt with no invoice stating its retención is reported, not added.
 
     Its 300,00 is reconstructed from 2.420,00 invoiced minus 2.120,00 banked, so
@@ -424,7 +425,7 @@ def test_an_inferred_row_raises_the_advisory_and_leaves_0599_unchanged() -> None
         iva_rate=Decimal("0.21"),
         iva_amount=_INFERRED_IVA,
     )
-    transactions, invoices = _declared_ledger(inferred)
+    transactions, invoices = _declared_ledger(inferred, authority=operation)
     revision = _m100_revision()
 
     resolution = _resolve(transactions, invoices, revision=revision)
@@ -453,7 +454,7 @@ def test_an_undeterminable_retencion_is_unresolved_never_zero(
     cash: Decimal,
     taxable_base: Decimal | None,
     iva_category: IvaCategory | None,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """A row whose retención is unknown is reported as unresolved and adds nothing to 0599."""
     unknown = _transaction(
         provider_id=f"cobro-{label}",
@@ -461,7 +462,7 @@ def test_an_undeterminable_retencion_is_unresolved_never_zero(
         taxable_base=taxable_base,
         iva_category=iva_category,
     )
-    transactions, invoices = _declared_ledger(unknown)
+    transactions, invoices = _declared_ledger(unknown, authority=operation)
     revision = _m100_revision()
 
     resolution = _resolve(transactions, invoices, revision=revision)
@@ -474,11 +475,11 @@ def test_an_undeterminable_retencion_is_unresolved_never_zero(
     assert not _findings(resolution, "inferred_retencion_excluded_from_credit")
 
 
-def test_employment_and_non_activity_rows_never_reach_0599() -> None:
+def test_employment_and_non_activity_rows_never_reach_0599(operation: GovernedFactSource) -> None:
     """A salary receipt and an uncategorised receipt add nothing and raise no retención finding."""
     employment = _transaction(provider_id="nomina", cash=Decimal("1800.00"), irpf_category="rendimientos_trabajo")
     uncategorised = _transaction(provider_id="sin-categoria", cash=Decimal("500.00"), irpf_category=None)
-    transactions, invoices = _declared_ledger(employment, uncategorised)
+    transactions, invoices = _declared_ledger(employment, uncategorised, authority=operation)
     revision = _m100_revision()
 
     resolution = _resolve(transactions, invoices, revision=revision)
@@ -488,14 +489,14 @@ def test_employment_and_non_activity_rows_never_reach_0599() -> None:
     assert not _findings(resolution, "unresolved_retencion_substrate")
 
 
-def test_the_unrouted_quantity_screen_is_silent_for_modelo_100() -> None:
+def test_the_unrouted_quantity_screen_is_silent_for_modelo_100(operation: GovernedFactSource) -> None:
     """The retención reaches 0599, so the screen that refuses an unrouted quantity stays silent.
 
     Teeth: the same rows against the published revision with the 0599 binding
     removed raise ``unrouted_declarable_quantity`` for the whole 185,00, and the
     calculation-note gate refuses on it.
     """
-    transactions, invoices = _declared_ledger()
+    transactions, invoices = _declared_ledger(authority=operation)
     revision = _m100_revision()
 
     assert not _findings(_resolve(transactions, invoices, revision=revision), "unrouted_declarable_quantity")
@@ -518,7 +519,7 @@ def test_the_unrouted_quantity_screen_is_silent_for_modelo_100() -> None:
     assert gate_refuses(unrouted[0].reason, _RENTA_INCOME)
 
 
-def test_0599_agrees_with_the_fourth_quarter_modelo_130_casilla_06() -> None:
+def test_0599_agrees_with_the_fourth_quarter_modelo_130_casilla_06(operation: GovernedFactSource) -> None:
     """The annual credit equals the cumulative fourth-quarter Modelo 130 casilla 06 over the same ledger.
 
     Both are compared with the hand-derived 185,00 rather than with each other's
@@ -532,7 +533,7 @@ def test_0599_agrees_with_the_fourth_quarter_modelo_130_casilla_06() -> None:
         iva_rate=Decimal("0.21"),
         iva_amount=_INFERRED_IVA,
     )
-    transactions, invoices = _declared_ledger(inferred)
+    transactions, invoices = _declared_ledger(inferred, authority=operation)
     m100 = _m100_revision()
 
     annual = _resolve(transactions, invoices, revision=m100)

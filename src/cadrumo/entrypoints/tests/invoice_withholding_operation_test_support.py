@@ -1,6 +1,7 @@
 """Canonical encrypted-profile seed and readback for invoice withholding conformance."""
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from dataclasses import dataclass
 from datetime import date
@@ -78,7 +79,7 @@ def seed_invoice_withholding_conformance_case(
         issued_on = date(_YEAR, 3, 31)
         paid_on = date(_YEAR, 4, 2)
         subtotal = Decimal("500.00")
-        rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), issued_on)
+        rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), issued_on, authority=operation)
         if rate is None:
             raise AssertionError("published IVA rate is unavailable for the fixture date")
         line = InvoiceLine(

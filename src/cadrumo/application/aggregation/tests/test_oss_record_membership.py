@@ -1,4 +1,5 @@
 """Complete Exterior service membership comes from a bound catalogue and wire layout."""
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -66,7 +67,7 @@ def _invoice(
     supply_date: date = _DATE,
     regime: str = "external_scheme",
     transaction_kind: str = "external_scheme_services",
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     amount = Decimal(base)
     quota = amount * (Decimal("0.19") if country == "DE" else Decimal("0.20"))
     return Invoice.model_validate(
@@ -75,7 +76,7 @@ def _invoice(
             "invoice_number": number,
             "issued_at": _DATE,
             "operation_date": supply_date,
-            "operation_date_role": operation_performed_role(effective_date=supply_date),
+            "operation_date_role": operation_performed_role(effective_date=supply_date, authority=authority),
             "counterparty_name": "Cliente ficticio",
             "counterparty_tax_id": "DE345678901" if country == "DE" else "FR12345678901",
             "counterparty_country": country,
@@ -120,7 +121,7 @@ def _resolver(reader: _InvoiceReader) -> oss_ioss_resolver.OssIossLedgerSourceRe
 
 
 def test_bound_catalogue_closes_all_declared_service_slots(operation: PinnedAuthorityOperation) -> None:
-    reader = _InvoiceReader((_invoice(), _invoice("SYNTHETIC-2", base="200")))
+    reader = _InvoiceReader((_invoice(authority=operation), _invoice("SYNTHETIC-2", base="200", authority=operation)))
     resolution = _resolver(reader).resolve(_context(operation))
     closed = _service_rows(resolution)
     assert reader.reads == 1
@@ -139,7 +140,7 @@ def test_bound_catalogue_closes_all_declared_service_slots(operation: PinnedAuth
 
 
 def test_fingerprint_covers_membership_and_amounts_but_not_catalogue_order(operation: PinnedAuthorityOperation) -> None:
-    first, second = _invoice(), _invoice("SYNTHETIC-2", base="200")
+    first, second = _invoice(authority=operation), _invoice("SYNTHETIC-2", base="200", authority=operation)
 
     def fingerprint(invoices: tuple[Invoice, ...]) -> str:
         return (
@@ -152,8 +153,8 @@ def test_fingerprint_covers_membership_and_amounts_but_not_catalogue_order(opera
     original = fingerprint((first, second))
     assert original == fingerprint((second, first))
     assert original != fingerprint((first,))
-    assert original != fingerprint((first, _invoice("SYNTHETIC-2", base="300")))
-    changed_supply_date = _invoice("SYNTHETIC-2", base="200", supply_date=date(2025, 7, 16))
+    assert original != fingerprint((first, _invoice("SYNTHETIC-2", base="300", authority=operation)))
+    changed_supply_date = _invoice("SYNTHETIC-2", base="200", supply_date=date(2025, 7, 16), authority=operation)
     assert changed_supply_date.invoice_id == second.invoice_id
     assert original != fingerprint((first, changed_supply_date))
 
@@ -170,9 +171,9 @@ def test_a_complete_read_of_an_empty_period_closes_its_tables(operation: PinnedA
 def test_incomplete_or_unadmitted_sources_cannot_close_rows(operation: PinnedAuthorityOperation, scenario: str) -> None:
     # A Union goods line has no table on this revision, and on its own none either.
     invoice = (
-        _invoice(regime="union_scheme", transaction_kind="oss_union_goods_distance_sale")
+        _invoice(regime="union_scheme", transaction_kind="oss_union_goods_distance_sale", authority=operation)
         if scenario == "unrouted"
-        else _invoice()
+        else _invoice(authority=operation)
     )
     reader = _InvoiceReader(
         (invoice,),
@@ -204,7 +205,7 @@ def test_an_empty_period_read_from_an_incomplete_source_closes_nothing(
 
 
 def test_wrong_profile_is_refused_before_read(operation: PinnedAuthorityOperation) -> None:
-    reader = _InvoiceReader((_invoice(),), bucket_id="different-profile")
+    reader = _InvoiceReader((_invoice(authority=operation),), bucket_id="different-profile")
     with pytest.raises(AggregationValidationError):
         _resolver(reader).resolve(_context(operation))
     assert reader.reads == 0
@@ -213,7 +214,7 @@ def test_wrong_profile_is_refused_before_read(operation: PinnedAuthorityOperatio
 def test_lightweight_revision_hydrates_geometry_on_the_same_authority(operation: PinnedAuthorityOperation) -> None:
     lightweight = operation.revision("369", "esquema-exterior")
     assert not lightweight.export_layouts
-    resolved = _resolver(_InvoiceReader((_invoice(),))).resolve(_context(operation, lightweight))
+    resolved = _resolver(_InvoiceReader((_invoice(authority=operation),))).resolve(_context(operation, lightweight))
     assert len(resolved.closed_record_row_sets[0].rows) == 28
     assert resolved.closed_record_row_sets[0].authority_generation == operation.pin().logical_generation
 
@@ -224,7 +225,7 @@ def test_geometry_hydration_cannot_replace_conflicting_binding_declarations(
     lightweight = operation.revision("369", "esquema-exterior")
     changed = lightweight.model_copy(update={"bindings": lightweight.bindings[:-1]})
     with pytest.raises(AggregationValidationError):
-        _resolver(_InvoiceReader((_invoice(),))).resolve(_context(operation, changed))
+        _resolver(_InvoiceReader((_invoice(authority=operation),))).resolve(_context(operation, changed))
 
 
 @pytest.mark.parametrize("mutation", ["missing-last-row", "missing-unused-quota", "duplicate-owner", "shifted-offset"])
@@ -255,4 +256,4 @@ def test_registry_holes_cannot_be_promoted_to_complete_unused_rows(
         )
     revision = revision.model_copy(update={"bindings": tuple(bindings)})
     with pytest.raises(AggregationValidationError):
-        _resolver(_InvoiceReader((_invoice(),))).resolve(_context(operation, revision))
+        _resolver(_InvoiceReader((_invoice(authority=operation),))).resolve(_context(operation, revision))

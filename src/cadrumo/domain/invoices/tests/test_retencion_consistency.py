@@ -19,6 +19,7 @@ were changed.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -45,10 +46,10 @@ def _authority_operation() -> Iterator[None]:
         yield
 
 
-def _line(unit_price: str) -> InvoiceLine:
+def _line(unit_price: str, authority: GovernedFactSource) -> InvoiceLine:
     """Return one general-rate line worth ``unit_price``."""
     subtotal = Decimal(unit_price)
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1))
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
     return InvoiceLine(
         description="Servicios profesionales",
@@ -66,9 +67,9 @@ def _invoice(
     retention_rate: Decimal | None = None,
     retention_amount: Decimal | None = None,
     grand_total: Decimal | None = None,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     """Build a domestic professional invoice with the given retención fields."""
-    line = _line(unit_price)
+    line = _line(unit_price, authority=authority)
     base_total = line.subtotal
     iva_total = line.iva_amount
     return Invoice.model_validate(
@@ -91,53 +92,53 @@ def _invoice(
     )
 
 
-def test_declared_retencion_consistent_with_the_base_is_accepted() -> None:
+def test_declared_retencion_consistent_with_the_base_is_accepted(operation: GovernedFactSource) -> None:
     """A rate/amount pair agreeing on the base imponible validates."""
-    invoice = _invoice(retention_rate=Decimal("0.15"), retention_amount=Decimal("150.00"))
+    invoice = _invoice(retention_rate=Decimal("0.15"), retention_amount=Decimal("150.00"), authority=operation)
 
     assert invoice.retention_amount == Decimal("150.00")
     assert invoice.grand_total == Decimal("1210.00")
 
 
-def test_retencion_amount_may_stand_alone_without_a_rate() -> None:
+def test_retencion_amount_may_stand_alone_without_a_rate(operation: GovernedFactSource) -> None:
     """An invoice may record what was withheld without recording the rate."""
-    invoice = _invoice(retention_amount=Decimal("150.00"))
+    invoice = _invoice(retention_amount=Decimal("150.00"), authority=operation)
 
     assert invoice.retention_amount == Decimal("150.00")
     assert invoice.retention_rate is None
 
 
-def test_retencion_rate_alone_is_refused() -> None:
+def test_retencion_rate_alone_is_refused(operation: GovernedFactSource) -> None:
     """A rate with no amount declares a proportion of nothing."""
     with pytest.raises(ValidationError, match="rate alone declares no withheld figure"):
-        _invoice(retention_rate=Decimal("0.15"))
+        _invoice(retention_rate=Decimal("0.15"), authority=operation)
 
 
-def test_retencion_rate_written_as_a_percentage_is_refused() -> None:
+def test_retencion_rate_written_as_a_percentage_is_refused(operation: GovernedFactSource) -> None:
     """``15`` for "15 %" must not be read as a 1500 % rate."""
     with pytest.raises(ValidationError, match="must be a fraction between 0 and 1"):
-        _invoice(retention_rate=Decimal("15"), retention_amount=Decimal("150.00"))
+        _invoice(retention_rate=Decimal("15"), retention_amount=Decimal("150.00"), authority=operation)
 
 
-def test_negative_retencion_amount_is_refused() -> None:
+def test_negative_retencion_amount_is_refused(operation: GovernedFactSource) -> None:
     """A withheld figure is a magnitude."""
     with pytest.raises(ValidationError, match="retention_amount must be non-negative"):
-        _invoice(retention_amount=Decimal("-150.00"))
+        _invoice(retention_amount=Decimal("-150.00"), authority=operation)
 
 
-def test_retencion_amount_above_the_base_is_refused() -> None:
+def test_retencion_amount_above_the_base_is_refused(operation: GovernedFactSource) -> None:
     """Nothing can withhold more than the ingresos íntegros it withholds from."""
     with pytest.raises(ValidationError, match="must not exceed base_total"):
-        _invoice(retention_amount=Decimal("1000.01"))
+        _invoice(retention_amount=Decimal("1000.01"), authority=operation)
 
 
-def test_retencion_amount_disagreeing_with_its_declared_rate_is_refused() -> None:
+def test_retencion_amount_disagreeing_with_its_declared_rate_is_refused(operation: GovernedFactSource) -> None:
     """A pair that cannot both be true is a recording defect, not a rounding one."""
     with pytest.raises(ValidationError, match="within 1 cent"):
-        _invoice(retention_rate=Decimal("0.15"), retention_amount=Decimal("70.00"))
+        _invoice(retention_rate=Decimal("0.15"), retention_amount=Decimal("70.00"), authority=operation)
 
 
-def test_retencion_rate_product_is_allowed_one_cent_of_rounding() -> None:
+def test_retencion_rate_product_is_allowed_one_cent_of_rounding(operation: GovernedFactSource) -> None:
     """A rate applied to a base rounds; the issuer's cent is accepted.
 
     ``0.15 * 333.33`` is ``49.9995``; an issuer who printed ``50.00`` rounded
@@ -147,12 +148,12 @@ def test_retencion_rate_product_is_allowed_one_cent_of_rounding() -> None:
         unit_price="333.33",
         retention_rate=Decimal("0.15"),
         retention_amount=Decimal("50.00"),
-    )
+    , authority=operation)
 
     assert invoice.retention_amount == Decimal("50.00")
 
 
-def test_retencion_base_is_the_base_imponible_not_the_grand_total() -> None:
+def test_retencion_base_is_the_base_imponible_not_the_grand_total(operation: GovernedFactSource) -> None:
     """15 % of the IVA-inclusive total is refused against a 15 % declared rate.
 
     ``0.15 * 1210.00 == 181.50`` is exactly the figure an implementation that
@@ -161,10 +162,10 @@ def test_retencion_base_is_the_base_imponible_not_the_grand_total() -> None:
     case fails the moment the validator's base is changed.
     """
     with pytest.raises(ValidationError, match="within 1 cent"):
-        _invoice(retention_rate=Decimal("0.15"), retention_amount=Decimal("181.50"))
+        _invoice(retention_rate=Decimal("0.15"), retention_amount=Decimal("181.50"), authority=operation)
 
 
-def test_grand_total_netted_of_retencion_is_refused() -> None:
+def test_grand_total_netted_of_retencion_is_refused(operation: GovernedFactSource) -> None:
     """Retención is not a price component, so it never reduces the total.
 
     ``1210.00 - 150.00`` is the cash the payer transfers, not the
@@ -178,4 +179,4 @@ def test_grand_total_netted_of_retencion_is_refused() -> None:
             retention_rate=Decimal("0.15"),
             retention_amount=Decimal("150.00"),
             grand_total=Decimal("1060.00"),
-        )
+        , authority=operation)

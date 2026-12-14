@@ -27,6 +27,7 @@ and the positive-tier scoping -- are kept below.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -111,7 +112,7 @@ def test_no_spanish_date_publishes_one_positive_tier_without_the_others() -> Non
 
 
 @pytest.mark.parametrize("rate", (IvaRate.from_registry("RATE_21"), IvaRate.from_registry("RATE_10")))
-def test_the_general_and_reducido_gap_is_closed_and_stays_closed(rate: IvaRate) -> None:
+def test_the_general_and_reducido_gap_is_closed_and_stays_closed(rate: IvaRate, operation: GovernedFactSource) -> None:
     """These two once refused on 2023 and must not again.
 
     Their records were corrected to the September 2012 start RDL 20/2012 fixed,
@@ -122,7 +123,7 @@ def test_the_general_and_reducido_gap_is_closed_and_stays_closed(rate: IvaRate) 
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         on_date = date(2023, 6, 1)
-        assert iva_rate_percentage(rate, on_date) is not None
+        assert iva_rate_percentage(rate, on_date, authority=operation) is not None
         assert rate_table_covers(
             EUMemberState.from_registry("es"), on_date, IvaRateKind("general"), operation=_authority_operation_for_test
         )
@@ -131,7 +132,7 @@ def test_the_general_and_reducido_gap_is_closed_and_stays_closed(rate: IvaRate) 
         )
 
 
-def test_a_covered_date_still_refuses_a_rate_that_truly_was_not_in_force() -> None:
+def test_a_covered_date_still_refuses_a_rate_that_truly_was_not_in_force(operation: GovernedFactSource) -> None:
     """The legality refusal must survive: RATE_2 existed only Oct-Dec 2024.
 
     The distinction is now carried by the refusal's KEY and by the
@@ -142,7 +143,7 @@ def test_a_covered_date_still_refuses_a_rate_that_truly_was_not_in_force() -> No
     this module exists to prevent.
     """
     with pytest.raises(IvaRateNotFoundError) as caught:
-        iva_rate_percentage(IvaRate.from_registry("RATE_2"), _COVERED)
+        iva_rate_percentage(IvaRate.from_registry("RATE_2"), _COVERED, authority=operation)
 
     assert caught.value.translated_message == "errors.iva.rate_slot_not_in_force"
     assert caught.value.translated_message != _COVERAGE_GAP_KEY, (
@@ -157,11 +158,11 @@ def test_a_covered_date_still_refuses_a_rate_that_truly_was_not_in_force() -> No
     assert context["on_date"] == _COVERED.isoformat()
 
 
-def test_a_refusal_on_a_covered_date_is_a_legality_finding_quoting_its_cause() -> None:
+def test_a_refusal_on_a_covered_date_is_a_legality_finding_quoting_its_cause(operation: GovernedFactSource) -> None:
     """The stored-read path passes the cause; its finding keeps the legal claim and code."""
     rate = IvaRate.from_registry("RATE_2")
     with pytest.raises(IvaRateNotFoundError) as caught:
-        iva_rate_percentage(rate, _COVERED)
+        iva_rate_percentage(rate, _COVERED, authority=operation)
     assert rate_refusal_is_coverage_gap(caught.value) is False
 
     finding = rate_refusal_finding(rate, _COVERED, coverage_gap=False, cause=caught.value)
@@ -186,10 +187,10 @@ def test_a_coverage_gap_finding_makes_no_claim_about_the_law() -> None:
     assert finding.message == "line rate RATE_21 is not covered by the rate registry on 2024-06-01"
 
 
-def test_a_covered_date_resolves_normally() -> None:
+def test_a_covered_date_resolves_normally(operation: GovernedFactSource) -> None:
     """Guards against a refusal that fires for every date and looks like a fix."""
-    assert iva_rate_percentage(IvaRate.from_registry("RATE_21"), _COVERED) == Decimal("0.21")
-    assert iva_rate_percentage(IvaRate.from_registry("RATE_2"), date(2024, 11, 1)) == Decimal("0.02")
+    assert iva_rate_percentage(IvaRate.from_registry("RATE_21"), _COVERED, authority=operation) == Decimal("0.21")
+    assert iva_rate_percentage(IvaRate.from_registry("RATE_2"), date(2024, 11, 1), authority=operation) == Decimal("0.02")
 
 
 def test_the_positive_tier_reading_is_exactly_the_three_positive_tiers() -> None:

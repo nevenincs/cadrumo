@@ -6,6 +6,7 @@ rate. These tests read the change from the published rate fact rather than from
 a fixed calendar date, so they follow the registry, and they compute expected
 cuotas from that fact's raw percentages instead of through ``lookup_rate``.
 """
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -69,7 +70,7 @@ def _invoice(
     issued_at: date,
     base: str,
     pct: Decimal,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     amount = Decimal(base)
     quota = _cuota(base, pct)
     dated: dict[str, object] = (
@@ -77,7 +78,7 @@ def _invoice(
         if supply_date is None
         else {
             "operation_date": supply_date,
-            "operation_date_role": operation_performed_role(effective_date=supply_date),
+            "operation_date_role": operation_performed_role(effective_date=supply_date, authority=authority),
         }
     )
     return Invoice.model_validate(
@@ -179,7 +180,7 @@ def test_rows_either_side_of_the_change_carry_their_own_rate(
         issued_at=change.last_day_before,
         base="100.00",
         pct=change.pct_before,
-    )
+    , authority=operation)
     after = _invoice(
         "SYNTHETIC-AFTER",
         member_state=change.member_state,
@@ -187,7 +188,7 @@ def test_rows_either_side_of_the_change_carry_their_own_rate(
         issued_at=change.first_day_after,
         base="200.00",
         pct=change.pct_after,
-    )
+    , authority=operation)
 
     resolution = _resolve(operation, change.period, (before, after) if before_is_read_first else (after, before))
 
@@ -211,7 +212,7 @@ def test_lines_on_one_side_of_the_change_still_sum_into_one_row(operation: Pinne
             issued_at=supply_date,
             base=base,
             pct=pct,
-        )
+        , authority=operation)
         for number, supply_date, base, pct in (
             ("SYNTHETIC-1", earlier, "100.00", change.pct_before),
             ("SYNTHETIC-2", change.last_day_before, "50.00", change.pct_before),
@@ -243,7 +244,7 @@ def test_boundary_day_alone_selects_its_own_rate_in_one_row(operation: PinnedAut
         issued_at=supply_date,
         base="100.00",
         pct=pct,
-    )
+    , authority=operation)
 
     resolution = _resolve(operation, change.period, (invoice,))
 
@@ -266,7 +267,7 @@ def test_cuota_at_the_other_sides_rate_is_refused_on_the_boundary_day(
         issued_at=supply_date,
         base="100.00",
         pct=wrong_pct,
-    )
+    , authority=operation)
 
     with pytest.raises(AggregationValidationError) as refused:
         _resolve(operation, change.period, (invoice,))
@@ -284,7 +285,7 @@ def test_undeclared_devengo_in_the_changing_quarter_is_refused(operation: Pinned
         issued_at=change.first_day_after,
         base="100.00",
         pct=change.pct_after,
-    )
+    , authority=operation)
 
     with pytest.raises(AggregationValidationError) as refused:
         _resolve(operation, change.period, (undated,))
@@ -309,7 +310,7 @@ def test_undeclared_devengo_stays_advisory_where_the_quarter_has_one_rate(
         issued_at=change.first_day_after,
         base="100.00",
         pct=pct,
-    )
+    , authority=operation)
 
     resolution = _resolve(operation, change.period, (undated,))
 
@@ -327,7 +328,7 @@ def test_declared_devengo_beside_an_undated_other_state_is_not_refused(operation
         issued_at=change.first_day_after,
         base="100.00",
         pct=change.pct_after,
-    )
+    , authority=operation)
     undated = _invoice(
         "SYNTHETIC-UNDATED",
         member_state=member_state,
@@ -335,7 +336,7 @@ def test_declared_devengo_beside_an_undated_other_state_is_not_refused(operation
         issued_at=change.first_day_after,
         base="100.00",
         pct=pct,
-    )
+    , authority=operation)
 
     resolution = _resolve(operation, change.period, (dated, undated))
 
@@ -356,7 +357,7 @@ def test_date_outside_the_published_table_reads_the_nearest_edition_and_says_so(
         issued_at=uncovered,
         base="100.00",
         pct=change.pct_before,
-    )
+    , authority=operation)
 
     resolution = _resolve(operation, exterior_period(uncovered), (invoice,))
 
@@ -376,7 +377,7 @@ def test_rows_of_one_country_and_code_are_told_apart_only_by_their_percentage(
             issued_at=supply_date,
             base="100.00",
             pct=pct,
-        )
+        , authority=operation)
         for number, supply_date, pct in (
             ("SYNTHETIC-BEFORE", change.last_day_before, change.pct_before),
             ("SYNTHETIC-AFTER", change.first_day_after, change.pct_after),

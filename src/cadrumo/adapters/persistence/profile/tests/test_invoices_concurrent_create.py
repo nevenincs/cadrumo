@@ -23,6 +23,7 @@ SQL backend, independent repository instances. Nothing is mocked.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 
@@ -47,14 +48,14 @@ _BUCKET_ID = "5c5c5c5c-5c5c-45c5-8c5c-5c5c5c5c5c5c"
 _runtime_profile = bucket_scoped_runtime_profile_fixture(_BUCKET_ID)
 
 
-def _invoice(invoice_number: str) -> Invoice:
+def _invoice(invoice_number: str, authority: GovernedFactSource) -> Invoice:
     """Build one minimal catalogue invoice attributed to this test's bucket.
 
     The repository refuses a catalogue carrying an invoice owned by another bucket on both
     read and write, so the bucket attribution is required.
     """
     return issued_consulting_invoice(
-        invoice_number, iva_rate=resolve_iva_rate_token("RATE_21", date.today()), bucket_id=_BUCKET_ID
+        invoice_number, iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority), bucket_id=_BUCKET_ID
     )
 
 
@@ -62,11 +63,11 @@ def _numbers() -> list[str]:
     return sorted(item.invoice_number for item in InvoiceCatalogueRepository().load().invoices.values())
 
 
-def test_sequential_creates_through_independent_instances_accumulate() -> None:
+def test_sequential_creates_through_independent_instances_accumulate(operation: GovernedFactSource) -> None:
     """Baseline: two repository instances do not lose an invoice on their own."""
     for number in ("INV-001", "INV-002"):
         repo = InvoiceCatalogueRepository()
-        invoice = _invoice(number)
+        invoice = _invoice(number, authority=operation)
         repo.mutate(
             lambda current, invoice=invoice: InvoiceCatalogue.model_validate(
                 {"invoices": {**current.invoices, invoice.invoice_id: invoice}},
@@ -76,7 +77,7 @@ def test_sequential_creates_through_independent_instances_accumulate() -> None:
     assert _numbers() == ["INV-001", "INV-002"]
 
 
-def test_a_concurrent_create_does_not_discard_the_other_invoice() -> None:
+def test_a_concurrent_create_does_not_discard_the_other_invoice(operation: GovernedFactSource) -> None:
     """DISCRIMINATING: the interleaving that used to lose an invoice.
 
     The interloper lands a SECOND invoice inside the first mutation's
@@ -85,13 +86,13 @@ def test_a_concurrent_create_does_not_discard_the_other_invoice() -> None:
     """
     repo = InvoiceCatalogueRepository()
     interloper_written = False
-    first = _invoice("INV-FIRST")
+    first = _invoice("INV-FIRST", authority=operation)
 
-    def _create_one_while_another_lands(current: InvoiceCatalogue) -> InvoiceCatalogue:
+    def _create_one_while_another_lands(current: InvoiceCatalogue, authority: GovernedFactSource) -> InvoiceCatalogue:
         nonlocal interloper_written
         if not interloper_written:
             interloper_written = True
-            interloper = _invoice("INV-INTERLOPER")
+            interloper = _invoice("INV-INTERLOPER", authority=authority)
             InvoiceCatalogueRepository().mutate(
                 lambda inner: InvoiceCatalogue.model_validate(
                     {"invoices": {**inner.invoices, interloper.invoice_id: interloper}},
@@ -104,7 +105,7 @@ def test_a_concurrent_create_does_not_discard_the_other_invoice() -> None:
     assert _numbers() == ["INV-FIRST", "INV-INTERLOPER"]
 
 
-def test_the_mutation_is_re_applied_to_the_catalogue_that_actually_won() -> None:
+def test_the_mutation_is_re_applied_to_the_catalogue_that_actually_won(operation: GovernedFactSource) -> None:
     """The retry re-reads rather than replaying a decision made against a stale catalogue.
 
     A mutation that inspects what it was handed must see the CURRENT catalogue on
@@ -115,14 +116,14 @@ def test_the_mutation_is_re_applied_to_the_catalogue_that_actually_won() -> None
     repo = InvoiceCatalogueRepository()
     seen_counts: list[int] = []
     interloper_written = False
-    first = _invoice("INV-FIRST")
+    first = _invoice("INV-FIRST", authority=operation)
 
-    def _record_what_each_attempt_sees(current: InvoiceCatalogue) -> InvoiceCatalogue:
+    def _record_what_each_attempt_sees(current: InvoiceCatalogue, authority: GovernedFactSource) -> InvoiceCatalogue:
         nonlocal interloper_written
         seen_counts.append(len(current.invoices))
         if not interloper_written:
             interloper_written = True
-            interloper = _invoice("INV-INTERLOPER")
+            interloper = _invoice("INV-INTERLOPER", authority=authority)
             InvoiceCatalogueRepository().mutate(
                 lambda inner: InvoiceCatalogue.model_validate(
                     {"invoices": {**inner.invoices, interloper.invoice_id: interloper}},

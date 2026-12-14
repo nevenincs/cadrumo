@@ -7,6 +7,7 @@ and cuota (17: fifteen integers and two decimals), with no decimal separator.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -205,7 +206,7 @@ def _invoice(
     currency: str = "EUR",
     fx_stamp: dict[str, object] | None = None,
     supply: date = _SUPPLY,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     amount, tax = Decimal(base), Decimal(cuota)
     return Invoice.model_validate(
         {
@@ -223,7 +224,7 @@ def _invoice(
             "operation_date": supply,
             "operation_date_role": InvoiceOperationDateRole.from_registry("OPERATION_PERFORMED"),
             "counterparty_name": "Consumidor ficticio",
-            "invoice_class": invoice_class_simplificada(),
+            "invoice_class": invoice_class_simplificada(authority=authority),
             "counterparty_country": country,
             "base_total": amount,
             "iva_total": tax,
@@ -369,10 +370,10 @@ def test_two_states_at_both_rates_agree_from_calculation_to_bytes(
         objects,
         scenario,
         (
-            _invoice(scenario, "OSS-1", "FR", "general", "100.00", "20.00"),
-            _invoice(scenario, "OSS-2", "FR", "reduced", "20.00", "2.00"),
-            _invoice(scenario, "OSS-3", "PL", "general", "100.00", "23.00"),
-            _invoice(scenario, "OSS-4", "PL", "reduced", "50.00", "4.00"),
+            _invoice(scenario, "OSS-1", "FR", "general", "100.00", "20.00", authority=operation),
+            _invoice(scenario, "OSS-2", "FR", "reduced", "20.00", "2.00", authority=operation),
+            _invoice(scenario, "OSS-3", "PL", "general", "100.00", "23.00", authority=operation),
+            _invoice(scenario, "OSS-4", "PL", "reduced", "50.00", "4.00", authority=operation),
         ),
         operation,
     )
@@ -423,7 +424,7 @@ def test_a_twenty_ninth_row_stops_the_calculation_before_any_byte(
     *,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    invoices = _published_rows(scenario, operation)[:29]
+    invoices = _published_rows(scenario, operation, authority=operation)[:29]
     assert len(invoices) == 29, "the published schedule cannot overflow the page"
     with pytest.raises(AggregationValidationError) as refused:
         _calculate(objects, scenario, invoices, operation)
@@ -444,7 +445,7 @@ def _march(scenario: _Scenario) -> _Scenario:
     return replace(scenario, period_code="03", period_number="3") if scenario is _IMPORT else scenario
 
 
-def _zloty_invoice(scenario: _Scenario) -> Invoice:
+def _zloty_invoice(scenario: _Scenario, authority: GovernedFactSource) -> Invoice:
     return _invoice(
         scenario,
         "OSS-PLN",
@@ -455,7 +456,7 @@ def _zloty_invoice(scenario: _Scenario) -> Invoice:
         currency="PLN",
         fx_stamp=_STAMPED_AT_OPERATION_DATE,
         supply=_MARCH_SUPPLY,
-    )
+    , authority=authority)
 
 
 def _verify(result: BucketAggregationCalculationResult) -> VerificationReport:
@@ -510,7 +511,7 @@ def test_a_foreign_invoice_files_at_the_period_close_rate_not_its_stamp(
     """
     provider = EcbReferenceRateProvider(fetch=ecb_csv_fetch({"PLN": {_CLOSE: Decimal("4")}}))
     with bind_exchange_rate_provider_factory(lambda: provider):
-        result, _ = _calculate(objects, scenario, (_zloty_invoice(scenario),), operation)
+        result, _ = _calculate(objects, scenario, (_zloty_invoice(scenario, authority=operation),), operation)
         assert Decimal(result.revision.casilla_values[scenario.total_casilla]) == Decimal("23.00")
         assert _verify(result).granted_verificado_completo is True
         wire = _export(objects, tmp_path, scenario, result)
@@ -527,7 +528,7 @@ def test_a_missing_period_close_rate_refuses_and_the_stamp_does_not_stand_in(
 ) -> None:
     provider = EcbReferenceRateProvider(fetch=ecb_csv_fetch({"PLN": {date(_YEAR, 3, 30): Decimal("4")}}))
     with bind_exchange_rate_provider_factory(lambda: provider), pytest.raises(AggregationValidationError) as refused:
-        _calculate(objects, scenario, (_zloty_invoice(scenario),), operation)
+        _calculate(objects, scenario, (_zloty_invoice(scenario, authority=operation),), operation)
     assert refused.value.translated_message == "aggregation.oss_ioss.errors.invoice_line_currency_unconverted"
     assert refused.value.context is not None
     assert refused.value.context["rate_date"] == _CLOSE.isoformat()
@@ -540,7 +541,7 @@ def test_a_consignment_exactly_at_the_ceiling_files(
 ) -> None:
     """LIVA art. 163 quinvicies.Uno admits a value that does not exceed 150 euros: 20% of 150.00 is 30.00."""
     result, _ = _calculate(
-        objects, _IMPORT, (_invoice(_IMPORT, "IOSS-150", "FR", "general", "150.00", "30.00"),), operation
+        objects, _IMPORT, (_invoice(_IMPORT, "IOSS-150", "FR", "general", "150.00", "30.00", authority=operation),), operation
     )
     assert Decimal(result.revision.casilla_values[_IMPORT.total_casilla]) == Decimal("30.00")
 
@@ -551,7 +552,7 @@ def test_a_consignment_a_cent_over_the_ceiling_refuses_before_any_figure(
     operation: PinnedAuthorityOperation,
 ) -> None:
     with pytest.raises(AggregationValidationError) as refused:
-        _calculate(objects, _IMPORT, (_invoice(_IMPORT, "IOSS-OVER", "FR", "general", "150.01", "30.00"),), operation)
+        _calculate(objects, _IMPORT, (_invoice(_IMPORT, "IOSS-OVER", "FR", "general", "150.01", "30.00", authority=operation),), operation)
     assert refused.value.translated_message == "aggregation.oss_ioss.errors.consignment_exceeds_ceiling"
     assert refused.value.context is not None
     assert refused.value.context["consignment_value_eur"] == "150.01"
@@ -563,7 +564,7 @@ def test_the_ceiling_belongs_to_the_import_regime_alone(
     operation: PinnedAuthorityOperation,
 ) -> None:
     result, _ = _calculate(
-        objects, _UNION, (_invoice(_UNION, "OSS-BIG", "FR", "general", "1000.00", "200.00"),), operation
+        objects, _UNION, (_invoice(_UNION, "OSS-BIG", "FR", "general", "1000.00", "200.00", authority=operation),), operation
     )
     assert Decimal(result.revision.casilla_values[_UNION.total_casilla]) == Decimal("200.00")
 
@@ -577,7 +578,7 @@ def test_an_amended_return_refuses_export_because_the_design_cannot_declare_it(
 ) -> None:
     """Orden HAC/610/2021 art. 7.5: a filed return is never modified, whichever amendment kind is asked for."""
     result, work_unit = _calculate(
-        objects, scenario, (_invoice(scenario, "OSS-A", "FR", "general", "100.00", "20.00"),), operation
+        objects, scenario, (_invoice(scenario, "OSS-A", "FR", "general", "100.00", "20.00", authority=operation),), operation
     )
     ports = modelo_export_ports_for_test(
         bucket_id=_BUCKET,
@@ -620,7 +621,7 @@ def test_an_ordinary_single_page_return_leaves_every_page_indicator_blank(
     operation: PinnedAuthorityOperation,
 ) -> None:
     result, _ = _calculate(
-        objects, scenario, (_invoice(scenario, "OSS-A", "FR", "general", "100.00", "20.00"),), operation
+        objects, scenario, (_invoice(scenario, "OSS-A", "FR", "general", "100.00", "20.00", authority=operation),), operation
     )
     assert _verify(result).granted_verificado_completo is True
     wire = _export(objects, tmp_path, scenario, result)
@@ -653,7 +654,7 @@ def test_the_period_rows_print_the_work_units_period_when_nobody_entered_them(
 ) -> None:
     """DR369: Ejercicio (4), Tipo de periodo (1), Periodo (2), consecutive on each regime's first page."""
     result, _ = _calculate(
-        objects, scenario, (_invoice(scenario, "OSS-P", "FR", "general", "100.00", "20.00"),), operation
+        objects, scenario, (_invoice(scenario, "OSS-P", "FR", "general", "100.00", "20.00", authority=operation),), operation
     )
     assert _verify(result).granted_verificado_completo is True
     wire = _export(objects, tmp_path, scenario, result)
@@ -670,7 +671,7 @@ def test_an_entered_period_contradicting_the_work_blocks_verification_by_name(
     result, _ = _calculate(
         objects,
         scenario,
-        (_invoice(scenario, "OSS-W", "FR", "general", "100.00", "20.00"),),
+        (_invoice(scenario, "OSS-W", "FR", "general", "100.00", "20.00", authority=operation),),
         operation,
         extra_rows={f"{scenario.fichero}.2-ejercicio-y-periodo-ejercicio": Decimal(_YEAR + 1)},
     )
@@ -733,7 +734,7 @@ def test_declaring_no_activity_beside_an_invoice_is_a_named_contradiction(
     result, _ = _calculate(
         objects,
         scenario,
-        (_invoice(scenario, "OSS-N", "FR", "general", "100.00", "20.00"),),
+        (_invoice(scenario, "OSS-N", "FR", "general", "100.00", "20.00", authority=operation),),
         operation,
         extra_rows=_declaring_no_activity(scenario),
     )
@@ -758,7 +759,7 @@ def test_a_direct_ioss_filer_without_intermediary_number_still_refuses_at_export
     }
     scenario = replace(_IMPORT, declarant={**declarant, "1-actua-a-traves-de-intermediario": "0"})
     result, _ = _calculate(
-        objects, scenario, (_invoice(scenario, "IOSS-D", "FR", "general", "100.00", "20.00"),), operation
+        objects, scenario, (_invoice(scenario, "IOSS-D", "FR", "general", "100.00", "20.00", authority=operation),), operation
     )
     assert _verify(result).granted_verificado_completo is True
     with pytest.raises(ModeloExportFieldUnrenderableError) as refused:
@@ -786,7 +787,7 @@ def _published_rows(scenario: _Scenario, operation: PinnedAuthorityOperation) ->
         ):
             rows.append((str(selectors["member_state"]), str(selectors["kind"]), variant_pct(variant)))
     return tuple(
-        _invoice(scenario, f"OSS-BREADTH-{index}", state.upper(), tier, "100.00", f"{pct:.2f}")
+        _invoice(scenario, f"OSS-BREADTH-{index}", state.upper(), tier, "100.00", f"{pct:.2f}", authority=operation)
         for index, (state, tier, pct) in enumerate(sorted(rows))
     )
 
@@ -809,13 +810,13 @@ _PREVIOUS_YEAR_SUPPLY = date(_YEAR - 1, 11, 17)
 _CORRECTION_ROW = 26
 
 
-def _reducing(scenario: _Scenario) -> tuple[Invoice, Invoice]:
+def _reducing(scenario: _Scenario, authority: GovernedFactSource) -> tuple[Invoice, Invoice]:
     """F-OLD, filed the year before at 1.000,00 + 200,00, and the rectificativa issued in this return's period."""
-    first = _invoice(scenario, "F-OLD", "FR", "general", "1000.00", "200.00", supply=_PREVIOUS_YEAR_SUPPLY)
+    first = _invoice(scenario, "F-OLD", "FR", "general", "1000.00", "200.00", supply=_PREVIOUS_YEAR_SUPPLY, authority=authority)
     correction = Invoice.model_validate(
         {
-            **_invoice(scenario, "R-1", "FR", "general", "100.00", "20.00").model_dump(exclude={"invoice_id"}),
-            "invoice_class": invoice_class_rectificativa(),
+            **_invoice(scenario, "R-1", "FR", "general", "100.00", "20.00", authority=authority).model_dump(exclude={"invoice_id"}),
+            "invoice_class": invoice_class_rectificativa(authority=authority),
             "series": "R",
             "counterparty_tax_id": "FR40303265045",
             "rectifies_invoice_number": "F-OLD",
@@ -860,9 +861,9 @@ def test_a_reduction_of_an_earlier_period_settles_against_this_periods_services(
         objects,
         scenario,
         (
-            *_reducing(scenario),
-            _invoice(scenario, "OSS-1", "FR", "general", "125.00", "25.00"),
-            _invoice(scenario, "OSS-2", "FR", "general", "125.00", "25.00"),
+            *_reducing(scenario, authority=operation),
+            _invoice(scenario, "OSS-1", "FR", "general", "125.00", "25.00", authority=operation),
+            _invoice(scenario, "OSS-2", "FR", "general", "125.00", "25.00", authority=operation),
         ),
         operation,
     )
@@ -899,7 +900,7 @@ def test_a_reduction_above_the_periods_services_is_to_be_returned_by_that_state(
     result, _ = _calculate(
         objects,
         scenario,
-        (*_reducing(scenario), _invoice(scenario, "OSS-3", "PL", "general", "100.00", "23.00")),
+        (*_reducing(scenario, authority=operation), _invoice(scenario, "OSS-3", "PL", "general", "100.00", "23.00", authority=operation)),
         operation,
     )
     values = result.revision.casilla_values
@@ -928,7 +929,7 @@ def test_an_entered_increase_of_an_earlier_period_files_with_no_sign(
     result, _ = _calculate(
         objects,
         scenario,
-        (_invoice(scenario, "OSS-3", "PL", "general", "100.00", "23.00"),),
+        (_invoice(scenario, "OSS-3", "PL", "general", "100.00", "23.00", authority=operation),),
         operation,
         extra_rows={year: Decimal(_YEAR - 1), cuota: Decimal("15.00")},
         extra_enums={country: "PL", period_type: page.period_type, period: page.period},

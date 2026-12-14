@@ -14,6 +14,7 @@ registry envelope. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -49,14 +50,14 @@ def _invoice(
     kind: InvoiceKind,
     iva_category: IvaCategory | None,
     counterparty: tuple[str, str] = ("Cliente Nacional SL", "B00015016"),
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     on = date(year, 5, 12)
     line = InvoiceLine(
         description="Servicio",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", on),
+        iva_rate=resolve_iva_rate_token("RATE_21", on, authority=authority),
         iva_amount=_CUOTA,
     )
     name, tax_id = counterparty
@@ -121,9 +122,9 @@ _UNRESOLVED = pytest.mark.parametrize("category", [None, IvaCategory("unknown")]
 @_UNRESOLVED
 def test_an_invoice_with_no_category_declares_no_amount_and_is_named(
     year: int, kind: InvoiceKind, category: IvaCategory | None
-) -> None:
+, operation: GovernedFactSource) -> None:
     """The registry's ``unknown`` states no more than an absent category, so both are refused alike."""
-    invoice = _invoice(year, kind=kind, iva_category=category)
+    invoice = _invoice(year, kind=kind, iva_category=category, authority=operation)
 
     screened = _screen((invoice,), year)
 
@@ -137,9 +138,9 @@ def test_an_invoice_with_no_category_declares_no_amount_and_is_named(
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_categorised_invoice_still_declares_its_base_and_cuota(year: int) -> None:
+def test_a_categorised_invoice_still_declares_its_base_and_cuota(year: int, operation: GovernedFactSource) -> None:
     """The control: the same sale with its category recorded reaches the rate rows unchanged."""
-    invoice = _invoice(year, kind=InvoiceKind.ISSUED, iva_category=IvaCategory("domestic_general"))
+    invoice = _invoice(year, kind=InvoiceKind.ISSUED, iva_category=IvaCategory("domestic_general"), authority=operation)
 
     screened = _screen((invoice,), year)
 
@@ -156,7 +157,7 @@ def test_a_categorised_invoice_still_declares_its_base_and_cuota(year: int) -> N
 @_UNRESOLVED
 def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(
     year: int, category: IvaCategory | None
-) -> None:
+, operation: GovernedFactSource) -> None:
     """A filer selling to a customer in Canarias: a bare Spanish NIF and a 21 % slot prove no territory.
 
     Before the fix this sale reached the Modelo 303 general boxes as a peninsula
@@ -166,8 +167,8 @@ def test_a_canarian_sale_with_no_category_is_not_read_as_a_peninsula_one(
     """
     canarian = _invoice(
         year, kind=InvoiceKind.ISSUED, iva_category=category, counterparty=("Cliente Canario SL", "B35000009")
-    )
-    domestic = _invoice(year, kind=InvoiceKind.ISSUED, iva_category=IvaCategory("domestic_general"))
+    , authority=operation)
+    domestic = _invoice(year, kind=InvoiceKind.ISSUED, iva_category=IvaCategory("domestic_general"), authority=operation)
 
     screened = _screen((canarian, domestic), year)
 

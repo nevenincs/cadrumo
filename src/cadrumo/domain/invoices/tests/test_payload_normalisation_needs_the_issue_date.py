@@ -7,6 +7,7 @@ rather than resolved against a different legal moment, while an undated token
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 
@@ -22,12 +23,12 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures(
 _ISSUED_AT = date(filing_year_envelope().horizon, 6, 15)
 
 
-def test_a_dated_vocabulary_field_without_an_issue_date_is_refused() -> None:
+def test_a_dated_vocabulary_field_without_an_issue_date_is_refused(operation: GovernedFactSource) -> None:
     with pytest.raises(InvoiceValidationError):
-        normalise_invoice_enum_fields({"iva_category": "domestic_general"})
+        normalise_invoice_enum_fields({"iva_category": "domestic_general"}, authority=operation)
 
 
-def test_the_same_field_is_read_on_the_issue_date_when_one_is_stated() -> None:
-    payload = normalise_invoice_enum_fields({"iva_category": "domestic_general", "issued_at": _ISSUED_AT})
+def test_the_same_field_is_read_on_the_issue_date_when_one_is_stated(operation: GovernedFactSource) -> None:
+    payload = normalise_invoice_enum_fields({"iva_category": "domestic_general", "issued_at": _ISSUED_AT}, authority=operation)
 
     assert str(payload["iva_category"]) == "domestic_general"

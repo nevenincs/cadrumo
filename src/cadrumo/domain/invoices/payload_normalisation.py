@@ -27,6 +27,7 @@ from typing import Final, NamedTuple
 from ...core.aggregation import IntracomOperationType, TravelAgencyMediationType
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.eu_member_state_catalogue import require_eu_member_state
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.iva_category_catalogue import require_iva_category
 from ..calculations.registry.travel_agency_mediation import require_travel_agency_mediation
 from ..iva.classification import TransactionKind
@@ -201,7 +202,7 @@ _STRING_FIELD_RULES: Final[tuple[_StringFieldRule, ...]] = (
 )
 
 
-def _coerce_enum_field(payload: dict[str, object], rule: _EnumFieldRule) -> None:
+def _coerce_enum_field(payload: dict[str, object], rule: _EnumFieldRule, *, authority: GovernedFactSource) -> None:
     """Coerce one enum-typed payload field in place, per its rule."""
     raw = payload.get(rule.field)
     if not isinstance(raw, str):
@@ -215,40 +216,53 @@ def _coerce_enum_field(payload: dict[str, object], rule: _EnumFieldRule) -> None
     try:
         facts = _DATED_ENUM_FACTS.get(rule.enum)
         payload[rule.field] = (
-            answer_once(_coerce_enum_value, rule, text, effective_date=effective_date)
+            answer_once(_coerce_enum_value, rule, text, effective_date=effective_date, authority=authority)
             if facts is None or effective_date is None
-            else answer_once_per_edition(facts, _coerce_enum_value, rule, text, effective_date=effective_date)
+            else answer_once_per_edition(
+                facts,
+                _coerce_enum_value,
+                rule,
+                text,
+                effective_date=effective_date,
+                authority=authority,
+            )
         )
     except (RegistryValidationError, TypeError, ValueError) as exc:
         raise InvoiceValidationError(rule.message) from exc
 
 
-def _coerce_enum_value(rule: _EnumFieldRule, text: str, *, effective_date: date | None) -> object:
+def _coerce_enum_value(
+    rule: _EnumFieldRule,
+    text: str,
+    *,
+    effective_date: date | None,
+    authority: GovernedFactSource,
+) -> object:
     if rule.enum is TransactionKind:
         return TransactionKind(text)
     if rule.enum is EUMemberState:
-        return require_eu_member_state(text)
+        return require_eu_member_state(text, authority=authority)
     if rule.enum not in _DATED_ENUMS:
         return rule.enum(text)
     if effective_date is None:
         raise InvoiceValidationError(f"{rule.field} requires a normalized issued_at date")
     if rule.enum is OssIossRegime:
-        return require_oss_ioss_regime(text, effective_date=effective_date)
+        return require_oss_ioss_regime(text, effective_date=effective_date, authority=authority)
     if rule.enum is IvaCategory:
-        return require_iva_category(text, effective_date=effective_date)
+        return require_iva_category(text, effective_date=effective_date, authority=authority)
     if rule.enum is InvoiceClass:
-        return require_invoice_class(text, effective_date=effective_date)
+        return require_invoice_class(text, effective_date=effective_date, authority=authority)
     if rule.enum is RectificationMethod:
-        return require_rectification_method(text, effective_date=effective_date)
+        return require_rectification_method(text, effective_date=effective_date, authority=authority)
     if rule.enum is RectificationCause:
-        return require_rectification_cause(text, effective_date=effective_date)
+        return require_rectification_cause(text, effective_date=effective_date, authority=authority)
     if rule.enum is RectificationDirection:
-        return require_rectification_direction(text, effective_date=effective_date)
+        return require_rectification_direction(text, effective_date=effective_date, authority=authority)
     if rule.enum is IssuerIncreaseElection:
-        return require_issuer_increase_election(text, effective_date=effective_date)
+        return require_issuer_increase_election(text, effective_date=effective_date, authority=authority)
     if rule.enum is IssuerMinoracionElection:
-        return require_issuer_minoracion_election(text, effective_date=effective_date)
-    return require_invoice_operation_date_role(text, effective_date=effective_date)
+        return require_issuer_minoracion_election(text, effective_date=effective_date, authority=authority)
+    return require_invoice_operation_date_role(text, effective_date=effective_date, authority=authority)
 
 
 _DATED_ENUMS: Final = (
@@ -289,7 +303,7 @@ DATED_FIELD_FACTS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
 )
 
 
-def _coerce_legal_mentions(payload: dict[str, object]) -> None:
+def _coerce_legal_mentions(payload: dict[str, object], *, authority: GovernedFactSource) -> None:
     """Coerce the legal-mention sequence in place.
 
     Kept as its own branch rather than folded into the rule table: this field is
@@ -315,14 +329,20 @@ def _coerce_legal_mentions(payload: dict[str, object]) -> None:
             raise InvoiceValidationError("legal_mentions entries must be an InvoiceLegalMention or its value")
         try:
             coerced.append(
-                answer_once_per_edition(LEGAL_MENTION_FACTS, resolve_invoice_legal_mention, value, effective_date)
+                answer_once_per_edition(
+                    LEGAL_MENTION_FACTS,
+                    resolve_invoice_legal_mention,
+                    value,
+                    effective_date,
+                    authority=authority,
+                )
             )
         except (RegistryValidationError, TypeError, ValueError) as exc:
             raise InvoiceValidationError("legal_mentions entries must be an InvoiceLegalMention") from exc
     payload["legal_mentions"] = tuple(coerced)
 
 
-def _coerce_travel_agency_mediation(payload: dict[str, object]) -> None:
+def _coerce_travel_agency_mediation(payload: dict[str, object], *, authority: GovernedFactSource) -> None:
     """Project the optional travel-agency mediation token through fact 0133."""
     if "travel_agency_mediation" not in payload:
         return
@@ -340,17 +360,18 @@ def _coerce_travel_agency_mediation(payload: dict[str, object]) -> None:
             require_travel_agency_mediation,
             raw,
             effective_date=effective_date,
+            authority=authority,
         )
     except (RegistryValidationError, TypeError, ValueError) as exc:
         raise InvoiceValidationError("travel_agency_mediation must be declared by the facts registry") from exc
 
 
-def normalise_invoice_enum_fields(payload: dict[str, object]) -> dict[str, object]:
+def normalise_invoice_enum_fields(payload: dict[str, object], *, authority: GovernedFactSource) -> dict[str, object]:
     """Coerce every enum-typed invoice payload field, refusing off-catalogue values."""
     for rule in _ENUM_FIELD_RULES:
-        _coerce_enum_field(payload, rule)
-    _coerce_legal_mentions(payload)
-    _coerce_travel_agency_mediation(payload)
+        _coerce_enum_field(payload, rule, authority=authority)
+    _coerce_legal_mentions(payload, authority=authority)
+    _coerce_travel_agency_mediation(payload, authority=authority)
     return payload
 
 

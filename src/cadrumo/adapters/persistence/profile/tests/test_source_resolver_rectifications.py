@@ -8,6 +8,7 @@ Modelo 347: RD 1065/2007 arts. 33.1, 34.2, 34.4 and 35.2, and LIVA art. 78.Tres.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import hashlib
 from collections.abc import Sequence
@@ -66,9 +67,9 @@ _M349_RECTIFICATIONS = "iva-349-declarante-numero-rectificaciones"
 _M349_RECTIFIED_TOTAL = "iva-349-declarante-importe-rectificaciones"
 
 
-def _rectificativa(invoice: Invoice, *, of: str) -> Invoice:
+def _rectificativa(invoice: Invoice, *, of: str, authority: GovernedFactSource) -> Invoice:
     return invoice.model_copy(
-        update={"invoice_class": invoice_class_rectificativa(), "series": "R", "rectifies_invoice_number": of},
+        update={"invoice_class": invoice_class_rectificativa(authority=authority), "series": "R", "rectifies_invoice_number": of},
     )
 
 
@@ -157,13 +158,13 @@ def _refusals(resolution: CalculationSourceResolution) -> list[str | None]:
     )
 
 
-def test_m349_correction_of_the_same_quarter_nets_into_its_one_operator_record() -> None:
+def test_m349_correction_of_the_same_quarter_nets_into_its_one_operator_record(operation: GovernedFactSource) -> None:
     """Manual IVA 2025 p. 302: "se enviará un único registro en la hoja de declarados neteando el importe".
 
     10,000 supplied and 2,000 corrected in the first quarter declare 8,000, not 12,000.
     """
     supply = _supply("F-1", issued_at=date(2026, 1, 20), base="10000.00")
-    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 2, 20), base="2000.00"), of="F-1")
+    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 2, 20), base="2000.00"), of="F-1", authority=operation)
 
     resolution = _m349_resolution((supply, correction), period="1T")
 
@@ -174,10 +175,10 @@ def test_m349_correction_of_the_same_quarter_nets_into_its_one_operator_record()
     assert _refusals(resolution) == []
 
 
-def test_m349_full_correction_of_the_same_quarter_leaves_no_operator_record() -> None:
+def test_m349_full_correction_of_the_same_quarter_leaves_no_operator_record(operation: GovernedFactSource) -> None:
     """A supply wholly corrected in its own quarter is an operation with nothing left to declare."""
     supply = _supply("F-1", issued_at=date(2026, 1, 20), base="10000.00")
-    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 2, 20), base="10000.00"), of="F-1")
+    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 2, 20), base="10000.00"), of="F-1", authority=operation)
 
     resolution = _m349_resolution((supply, correction), period="1T")
 
@@ -185,7 +186,7 @@ def test_m349_full_correction_of_the_same_quarter_leaves_no_operator_record() ->
     assert resolution.binding_values[_M349_OPERATORS] == Decimal("0")
 
 
-def test_m349_correction_of_a_filed_earlier_quarter_fills_one_rectification_record() -> None:
+def test_m349_correction_of_a_filed_earlier_quarter_fills_one_rectification_record(operation: GovernedFactSource) -> None:
     """Instructions: "La rectificación se incluirá en la declaración recapitulativa del periodo en el que haya
     sido notificada"; manual p. 300: the new total goes in "Base imponible rectificada", the amount declared in
     "Base imponible declarada anteriormente", the corrected period in "Ejercicio" and "Período".
@@ -193,7 +194,7 @@ def test_m349_correction_of_a_filed_earlier_quarter_fills_one_rectification_reco
     10,000 filed for 1T and 2,000 corrected in 2T: no 2T operator record, and one record 2026/1T, 8,000 against 10,000.
     """
     supply = _supply("F-1", issued_at=date(2026, 1, 20), base="10000.00")
-    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1")
+    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1", authority=operation)
     filed = _FiledDeclarations(
         M349FiledDeclaration(period=Period.from_year_and_code(2026, "1T"), rows=(_filed_operator(importe="10000.00"),)),
     )
@@ -215,11 +216,11 @@ def test_m349_correction_of_a_filed_earlier_quarter_fills_one_rectification_reco
     assert _refusals(resolution) == []
 
 
-def test_m349_two_corrections_of_one_filed_quarter_share_one_record() -> None:
+def test_m349_two_corrections_of_one_filed_quarter_share_one_record(operation: GovernedFactSource) -> None:
     """Corrections of one operator, clave and period fold into the one record the design holds for them."""
     supply = _supply("F-1", issued_at=date(2026, 1, 20), base="10000.00")
-    first = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1")
-    second = _rectificativa(_supply("R-2", issued_at=date(2026, 5, 20), base="500.00"), of="F-1")
+    first = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1", authority=operation)
+    second = _rectificativa(_supply("R-2", issued_at=date(2026, 5, 20), base="500.00"), of="F-1", authority=operation)
     filed = _FiledDeclarations(
         M349FiledDeclaration(period=Period.from_year_and_code(2026, "1T"), rows=(_filed_operator(importe="10000.00"),)),
     )
@@ -229,11 +230,11 @@ def test_m349_two_corrections_of_one_filed_quarter_share_one_record() -> None:
     assert [(row.base_rectificada, row.base_anterior) for row in rows] == [(Decimal("7500.00"), Decimal("10000.00"))]
 
 
-def test_m349_a_later_correction_starts_from_the_base_an_earlier_rectification_left() -> None:
+def test_m349_a_later_correction_starts_from_the_base_an_earlier_rectification_left(operation: GovernedFactSource) -> None:
     """A base already rectified in 2T is what a 3T correction of the same quarter moves from."""
     supply = _supply("F-1", issued_at=date(2026, 1, 20), base="10000.00")
-    first = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1")
-    second = _rectificativa(_supply("R-2", issued_at=date(2026, 7, 20), base="500.00"), of="F-1")
+    first = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1", authority=operation)
+    second = _rectificativa(_supply("R-2", issued_at=date(2026, 7, 20), base="500.00"), of="F-1", authority=operation)
     filed = _FiledDeclarations(
         M349FiledDeclaration(period=Period.from_year_and_code(2026, "1T"), rows=(_filed_operator(importe="10000.00"),)),
         M349FiledDeclaration(
@@ -263,10 +264,10 @@ def test_m349_a_later_correction_starts_from_the_base_an_earlier_rectification_l
         ),
     ],
 )
-def test_m349_correction_refuses_when_the_declared_base_is_not_known(filed: _FiledDeclarations | None) -> None:
+def test_m349_correction_refuses_when_the_declared_base_is_not_known(filed: _FiledDeclarations | None, operation: GovernedFactSource) -> None:
     """No previously declared base means no record can be filled: not an operator row, not a guessed base."""
     supply = _supply("F-1", issued_at=date(2026, 1, 20), base="10000.00")
-    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1")
+    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-1", authority=operation)
 
     resolution = _m349_resolution((supply, correction), period="2T", filed=filed)
 
@@ -275,9 +276,9 @@ def test_m349_correction_refuses_when_the_declared_base_is_not_known(filed: _Fil
     assert _refusals(resolution) == [f"invoice:{correction.invoice_id}"]
 
 
-def test_m349_correction_of_an_invoice_the_catalogue_does_not_hold_refuses() -> None:
+def test_m349_correction_of_an_invoice_the_catalogue_does_not_hold_refuses(operation: GovernedFactSource) -> None:
     """The corrected period is read off the corrected invoice, so without it the correction has no place."""
-    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-MISSING")
+    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="2000.00"), of="F-MISSING", authority=operation)
 
     resolution = _m349_resolution((correction,), period="2T")
 
@@ -285,10 +286,10 @@ def test_m349_correction_of_an_invoice_the_catalogue_does_not_hold_refuses() -> 
     assert _refusals(resolution) == [f"invoice:{correction.invoice_id}"]
 
 
-def test_m349_correction_above_the_declared_base_refuses() -> None:
+def test_m349_correction_above_the_declared_base_refuses(operation: GovernedFactSource) -> None:
     """A rectified base below zero has no place in the record, whose base carries no sign."""
     supply = _supply("F-1", issued_at=date(2026, 1, 20), base="10000.00")
-    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="12000.00"), of="F-1")
+    correction = _rectificativa(_supply("R-1", issued_at=date(2026, 4, 20), base="12000.00"), of="F-1", authority=operation)
     filed = _FiledDeclarations(
         M349FiledDeclaration(period=Period.from_year_and_code(2026, "1T"), rows=(_filed_operator(importe="10000.00"),)),
     )
@@ -379,7 +380,7 @@ def test_m347_declares_the_cuota_and_recargo_without_the_suplido(secure_profile:
 
 def test_m347_earlier_year_correction_is_declared_in_the_total_but_not_held_against_the_floor(
     secure_profile: TestRuntimeProfile,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Art. 35.2: a modification in another year is consigned in the year it happens and "el importe total de las
     operaciones realizadas con la misma persona o entidad se declarará teniendo en cuenta dichas modificaciones".
 
@@ -392,7 +393,7 @@ def test_m347_earlier_year_correction_is_declared_in_the_total_but_not_held_agai
     credit = _rectificativa(
         _sale("R-2026", issued_at=date(2026, 5, 1), gross="4000.00").model_copy(update={"bucket_id": bucket_id}),
         of="F-2025",
-    )
+    , authority=operation)
 
     resolution = public_resolution((earlier, sale, credit), context=m347_2026_context(bucket_id))
 
@@ -401,7 +402,7 @@ def test_m347_earlier_year_correction_is_declared_in_the_total_but_not_held_agai
     assert unsettled_reading_refs(resolution) == []
 
 
-def test_m347_earlier_year_correction_can_take_the_record_negative(secure_profile: TestRuntimeProfile) -> None:
+def test_m347_earlier_year_correction_can_take_the_record_negative(secure_profile: TestRuntimeProfile, operation: GovernedFactSource) -> None:
     """The record's sign field: "Se consignará una 'N' cuando el importe anual de las operaciones sea menor que 0"."""
     bucket_id = secure_profile.bucket_id
     earlier = _sale("F-2025", issued_at=date(2025, 11, 20), gross="9000.00").model_copy(update={"bucket_id": bucket_id})
@@ -409,7 +410,7 @@ def test_m347_earlier_year_correction_can_take_the_record_negative(secure_profil
     credit = _rectificativa(
         _sale("R-2026", issued_at=date(2026, 5, 1), gross="4000.00").model_copy(update={"bucket_id": bucket_id}),
         of="F-2025",
-    )
+    , authority=operation)
 
     resolution = public_resolution((earlier, sale, credit), context=m347_2026_context(bucket_id))
 
@@ -417,14 +418,14 @@ def test_m347_earlier_year_correction_can_take_the_record_negative(secure_profil
     assert resolution.binding_values[_M347_TOTAL] == Decimal("-900.00")
 
 
-def test_m347_same_year_full_correction_is_left_out_as_settled(secure_profile: TestRuntimeProfile) -> None:
+def test_m347_same_year_full_correction_is_left_out_as_settled(secure_profile: TestRuntimeProfile, operation: GovernedFactSource) -> None:
     """Arts. 33.1 and 34.4 settle it: a sale undone in its own year leaves no operation above the floor."""
     bucket_id = secure_profile.bucket_id
     sale = _sale("F-2026", issued_at=date(2026, 3, 1), gross="5000.00").model_copy(update={"bucket_id": bucket_id})
     credit = _rectificativa(
         _sale("R-2026", issued_at=date(2026, 9, 1), gross="5000.00").model_copy(update={"bucket_id": bucket_id}),
         of="F-2026",
-    )
+    , authority=operation)
 
     resolution = public_resolution((sale, credit), context=m347_2026_context(bucket_id))
 
@@ -434,7 +435,7 @@ def test_m347_same_year_full_correction_is_left_out_as_settled(secure_profile: T
 
 def test_m347_upward_correction_stays_a_disclosed_reduction_because_no_field_records_its_direction(
     secure_profile: TestRuntimeProfile,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Art. 34.4 counts "las alteraciones del precio", and +1,000 on a 3,000 sale should declare 4,000.
 
     The invoice stores a magnitude and no direction, so the correction nets as a reduction (2,000, below the floor)
@@ -445,7 +446,7 @@ def test_m347_upward_correction_stays_a_disclosed_reduction_because_no_field_rec
     raise_ = _rectificativa(
         _sale("R-2026", issued_at=date(2026, 9, 1), gross="1000.00").model_copy(update={"bucket_id": bucket_id}),
         of="F-2026",
-    )
+    , authority=operation)
 
     resolution = public_resolution((sale, raise_), context=m347_2026_context(bucket_id))
 
@@ -457,7 +458,7 @@ def test_m347_upward_correction_stays_a_disclosed_reduction_because_no_field_rec
     assert "R-2026" in advisory.message
 
 
-def test_m347_earlier_year_correction_below_the_floor_is_disclosed(secure_profile: TestRuntimeProfile) -> None:
+def test_m347_earlier_year_correction_below_the_floor_is_disclosed(secure_profile: TestRuntimeProfile, operation: GovernedFactSource) -> None:
     """Art. 35.2 consigns the modification of an operation that "debió incluirse", but a party whose year stays
     below the floor has no record to carry it; that is left out and named.
     """
@@ -466,7 +467,7 @@ def test_m347_earlier_year_correction_below_the_floor_is_disclosed(secure_profil
     credit = _rectificativa(
         _sale("R-2026", issued_at=date(2026, 5, 1), gross="4000.00").model_copy(update={"bucket_id": bucket_id}),
         of="F-2025",
-    )
+    , authority=operation)
 
     resolution = public_resolution((earlier, credit), context=m347_2026_context(bucket_id))
 

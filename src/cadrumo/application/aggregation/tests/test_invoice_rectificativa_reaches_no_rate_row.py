@@ -17,6 +17,7 @@ published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -49,19 +50,19 @@ def _issued_on(year: int) -> date:
     return date(year, 5, 12)
 
 
-def _invoice(year: int, *, kind: InvoiceKind, rectificativa: bool) -> Invoice:
+def _invoice(year: int, *, kind: InvoiceKind, rectificativa: bool, authority: GovernedFactSource) -> Invoice:
     on = _issued_on(year)
     line = InvoiceLine(
         description="Abono por devolución" if rectificativa else "Servicio",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", on),
+        iva_rate=resolve_iva_rate_token("RATE_21", on, authority=authority),
         iva_amount=_CUOTA,
     )
     correction: dict[str, object] = (
         {
-            "invoice_class": invoice_class_rectificativa(effective_date=on),
+            "invoice_class": invoice_class_rectificativa(effective_date=on, authority=authority),
             "series": "R",
             "rectifies_invoice_number": "F-0001",
         }
@@ -114,8 +115,8 @@ def _declared_values(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_a_rectificativa_contributes_to_no_rate_row(year: int, kind: InvoiceKind) -> None:
-    invoice = _invoice(year, kind=kind, rectificativa=True)
+def test_a_rectificativa_contributes_to_no_rate_row(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
+    invoice = _invoice(year, kind=kind, rectificativa=True, authority=operation)
 
     screened = _screen(invoice, year)
 
@@ -126,9 +127,9 @@ def test_a_rectificativa_contributes_to_no_rate_row(year: int, kind: InvoiceKind
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_an_ordinaria_still_declares_its_base_and_cuota(year: int, kind: InvoiceKind) -> None:
+def test_an_ordinaria_still_declares_its_base_and_cuota(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
     """The control: the same figures as an ordinaria keep reaching the rate rows unchanged."""
-    invoice = _invoice(year, kind=kind, rectificativa=False)
+    invoice = _invoice(year, kind=kind, rectificativa=False, authority=operation)
 
     screened = _screen(invoice, year)
 
@@ -143,8 +144,8 @@ def test_an_ordinaria_still_declares_its_base_and_cuota(year: int, kind: Invoice
 
 @pytest.mark.parametrize("year", _YEARS)
 @pytest.mark.parametrize("kind", [InvoiceKind.ISSUED, InvoiceKind.RECEIVED])
-def test_a_rectificativa_blocks_the_period_with_a_door_to_the_invoice(year: int, kind: InvoiceKind) -> None:
-    invoice = _invoice(year, kind=kind, rectificativa=True)
+def test_a_rectificativa_blocks_the_period_with_a_door_to_the_invoice(year: int, kind: InvoiceKind, operation: GovernedFactSource) -> None:
+    invoice = _invoice(year, kind=kind, rectificativa=True, authority=operation)
     window = TransactionCatalogue.from_transactions(())
 
     with bundled_indexed_authority().operation() as operation:

@@ -29,6 +29,7 @@ from the invoice's own category the way the bank-transaction path already does.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -73,7 +74,7 @@ def test_a_zero_cuota_category_still_requires_its_base(category: IvaCategory) ->
     assert components.cuota.value == "zero_by_law", f"{category.value} should carry no cuota by law"
 
 
-def test_an_exempt_line_builds_a_declarable_observation() -> None:
+def test_an_exempt_line_builds_a_declarable_observation(operation: GovernedFactSource) -> None:
     """The observation the screen declined to build is perfectly valid.
 
     This is what makes the omission a loss rather than a refusal. Nothing about
@@ -82,7 +83,7 @@ def test_an_exempt_line_builds_a_declarable_observation() -> None:
     operation. The screen simply never asked for it.
     """
     with bundled_indexed_authority().operation():
-        iva_rate = resolve_iva_rate_token("EXEMPT", date.today())
+        iva_rate = resolve_iva_rate_token("EXEMPT", date.today(), authority=operation)
         observation = invoice_line_to_iva_observation(
             invoice_id="invoice:exempt-line-proof:0",
             issued_at=date(_YEAR, 2, 10),

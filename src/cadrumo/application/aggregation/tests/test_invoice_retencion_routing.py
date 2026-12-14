@@ -16,6 +16,7 @@ formula is under test here.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -61,9 +62,9 @@ def _invoice(
     currency: str = "EUR",
     fx_rate: str | None = None,
     category: IvaCategory = _DEFAULT_IVA_CATEGORY,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     subtotal = Decimal(base)
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1))
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -124,69 +125,69 @@ def _routed_observations(*invoices: Invoice) -> tuple[RetencionObservation, ...]
     return tuple(observations)
 
 
-def test_a_received_invoice_with_a_declared_retencion_is_a_retenedor_liability() -> None:
-    assert invoice_retencion_liability_defects(_invoice()) == ()
+def test_a_received_invoice_with_a_declared_retencion_is_a_retenedor_liability(operation: GovernedFactSource) -> None:
+    assert invoice_retencion_liability_defects(_invoice(authority=operation)) == ()
 
 
-def test_an_issued_invoice_never_enters_the_retenedor_store() -> None:
+def test_an_issued_invoice_never_enters_the_retenedor_store(operation: GovernedFactSource) -> None:
     """Its retención is a credit owed TO the taxpayer, not a liability owed BY them.
 
     This is the role inversion the whole surface exists to prevent: the same
     150 euros means opposite things on the two kinds, and only the received
     side is a Modelo 111 liability.
     """
-    defects = invoice_retencion_liability_defects(_invoice(kind=InvoiceKind.ISSUED))
+    defects = invoice_retencion_liability_defects(_invoice(kind=InvoiceKind.ISSUED, authority=operation))
 
     assert defects == (InvoiceRetencionProjectionDefect.NOT_A_RETENEDOR_LIABILITY,)
 
 
-def test_an_invoice_declaring_no_retencion_routes_nothing() -> None:
+def test_an_invoice_declaring_no_retencion_routes_nothing(operation: GovernedFactSource) -> None:
     """Most received invoices withhold nothing; that is not a defect in the data."""
-    defects = invoice_retencion_liability_defects(_invoice(retention_amount=None, retention_rate=None))
+    defects = invoice_retencion_liability_defects(_invoice(retention_amount=None, retention_rate=None, authority=operation))
 
     assert defects == (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,)
 
 
-def test_a_zero_retencion_routes_nothing_rather_than_an_empty_row() -> None:
+def test_a_zero_retencion_routes_nothing_rather_than_an_empty_row(operation: GovernedFactSource) -> None:
     """A declared zero is still nothing to remit; the store stays free of noise."""
-    defects = invoice_retencion_liability_defects(_invoice(retention_amount="0.00", retention_rate="0.00"))
+    defects = invoice_retencion_liability_defects(_invoice(retention_amount="0.00", retention_rate="0.00", authority=operation))
 
     assert defects == (InvoiceRetencionProjectionDefect.NO_RETENCION_DECLARED,)
 
 
-def test_a_non_resident_supplier_is_excluded_rather_than_filed_under_modelo_111() -> None:
+def test_a_non_resident_supplier_is_excluded_rather_than_filed_under_modelo_111(operation: GovernedFactSource) -> None:
     """The IRPF per-perceptor family does not govern payments to non-residents.
 
     Excluding surfaces the invoice for the operator; routing it would file a
     figure under a modelo that does not cover it.
     """
-    defects = invoice_retencion_liability_defects(_invoice(country="PT", tax_id="PT123456789"))
+    defects = invoice_retencion_liability_defects(_invoice(country="PT", tax_id="PT123456789", authority=operation))
 
     assert defects == (InvoiceRetencionProjectionDefect.NON_RESIDENT_SUPPLIER,)
 
 
-def test_an_unconverted_foreign_invoice_is_excluded_rather_than_approximated() -> None:
+def test_an_unconverted_foreign_invoice_is_excluded_rather_than_approximated(operation: GovernedFactSource) -> None:
     """The store holds euro figures, and this invoice has none."""
-    defects = invoice_retencion_liability_defects(_invoice(country="US", tax_id="US-TAX-1", currency="USD"))
+    defects = invoice_retencion_liability_defects(_invoice(country="US", tax_id="US-TAX-1", currency="USD", authority=operation))
 
     assert InvoiceRetencionProjectionDefect.FX_UNRESOLVED in defects
 
 
-def test_a_converted_foreign_resident_invoice_routes_in_euro() -> None:
+def test_a_converted_foreign_resident_invoice_routes_in_euro(operation: GovernedFactSource) -> None:
     """With a resolved rate the invoice routes and its euro figures are the converted ones."""
-    invoice = _invoice(currency="USD", fx_rate="0.90")
+    invoice = _invoice(currency="USD", fx_rate="0.90", authority=operation)
 
     assert invoice_retencion_liability_defects(invoice) == ()
     assert invoice.base_total_eur == Decimal("900.00")
     assert invoice.retention_amount_eur == Decimal("135.00")
 
 
-def test_defects_accumulate_so_one_pass_shows_everything_wrong() -> None:
+def test_defects_accumulate_so_one_pass_shows_everything_wrong(operation: GovernedFactSource) -> None:
     """An issued, retención-less, non-resident invoice reports all three."""
     defects = invoice_retencion_liability_defects(
         _invoice(
             kind=InvoiceKind.ISSUED, retention_amount=None, retention_rate=None, country="FR", tax_id="FR12345678901"
-        )
+        , authority=operation)
     )
 
     assert defects == (
@@ -205,8 +206,8 @@ def test_routed_observations_aggregate_through_the_existing_modelo_111_path(
     practice: the observations reach the committed Modelo 111 rollups without
     any new aggregator standing between them.
     """
-    first = _invoice(number="F-PROV-301")
-    second = _invoice(number="F-PROV-302", base="2000.00", retention_amount="300.00")
+    first = _invoice(number="F-PROV-301", authority=operation)
+    second = _invoice(number="F-PROV-302", base="2000.00", retention_amount="300.00", authority=operation)
 
     aggregation = aggregate_retenciones_111(
         _routed_observations(first, second),
@@ -219,7 +220,7 @@ def test_routed_observations_aggregate_through_the_existing_modelo_111_path(
     assert aggregation.total_perceptors == 1
 
 
-def test_the_role_is_read_from_the_axis_a_table_not_from_the_invoice_kind() -> None:
+def test_the_role_is_read_from_the_axis_a_table_not_from_the_invoice_kind(operation: GovernedFactSource) -> None:
     """A received invoice whose declared pair yields no liability still does not route.
 
     An invoice the taxpayer RECEIVED under a category whose Axis-A row gives no
@@ -228,7 +229,7 @@ def test_the_role_is_read_from_the_axis_a_table_not_from_the_invoice_kind() -> N
     re-derivation the module refuses; this case is what separates the two
     implementations.
     """
-    received_no_liability = _invoice(category=IvaCategory("intra_community_acquisition_reverse_charge"))
+    received_no_liability = _invoice(category=IvaCategory("intra_community_acquisition_reverse_charge"), authority=operation)
     role = category_components(
         IvaCategory("intra_community_acquisition_reverse_charge"),
         InvoiceKind.RECEIVED,
@@ -290,7 +291,7 @@ def test_the_committed_m111_bindings_receive_the_invoice_figures(operation: Pinn
     other, and they are computed from the same source -- they would agree while
     both diverged from the invoice.
     """
-    invoice = _invoice(base="1000.00", retention_amount="150.00")
+    invoice = _invoice(base="1000.00", retention_amount="150.00", authority=operation)
 
     aggregation = aggregate_retenciones_111(
         _routed_observations(invoice),
@@ -314,7 +315,7 @@ def test_the_filed_base_is_never_the_grand_total(operation: PinnedAuthorityOpera
     liability computed against it. Pinning the base positively leaves that
     substitution passing; pinning it negatively as well does not.
     """
-    invoice = _invoice(base="1000.00", retention_amount="150.00")
+    invoice = _invoice(base="1000.00", retention_amount="150.00", authority=operation)
 
     aggregation = aggregate_retenciones_111(
         _routed_observations(invoice),

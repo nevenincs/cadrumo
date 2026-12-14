@@ -22,6 +22,7 @@ from .enums import RectificationFact, invoice_class_rectificativa
 from .validation_pass import answer_once
 
 if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
     from .models import Invoice
 
 __all__ = [
@@ -55,13 +56,21 @@ def required_rectification_facts(kind: InvoiceKind) -> tuple[RectificationFact, 
     return _BOTH_SIDES
 
 
-def missing_rectification_facts(invoice: Invoice) -> tuple[RectificationFact, ...]:
+def missing_rectification_facts(
+    invoice: Invoice,
+    *,
+    authority: GovernedFactSource,
+) -> tuple[RectificationFact, ...]:
     """The facts ``invoice``'s side needs and the record does not hold, in declaration order.
 
     Answers empty for any other invoice class, because no other class states
     these facts at all; the class is read through the dated registry on the
     invoice's own issue date, as every other rule on this record reads it.
     """
-    if invoice.invoice_class != answer_once(invoice_class_rectificativa, effective_date=invoice.issued_at):
+    if invoice.invoice_class != answer_once(
+        invoice_class_rectificativa,
+        effective_date=invoice.issued_at,
+        authority=authority,
+    ):
         return ()
     return tuple(fact for fact in required_rectification_facts(invoice.kind) if getattr(invoice, fact.value) is None)

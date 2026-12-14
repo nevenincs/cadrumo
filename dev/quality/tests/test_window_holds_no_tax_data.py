@@ -103,6 +103,7 @@ longer hits fails the test, so the list can only shrink.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import ast
 import inspect
@@ -268,7 +269,7 @@ def invoice_figure_keys() -> frozenset[str]:
     )
 
 
-def read_facts() -> Facts:
+def read_facts(authority: GovernedFactSource) -> Facts:
     """Read every vocabulary, rate, modelo and year from the pinned authority, on each supported year."""
     vocabularies: dict[str, set[str]] = {"readiness_reason": {str(reason.value) for reason in READINESS_REASON_FIELDS}}
     rates: set[Decimal] = set()
@@ -280,10 +281,10 @@ def read_facts() -> Facts:
                 if family.family in {"country", "currency"}:
                     continue
                 vocabularies.setdefault(family.family, set()).update(option.value for option in family.options)
-            for slot in iva_rate_slots_on(day):
+            for slot in iva_rate_slots_on(day, authority=authority):
                 vocabularies.setdefault("iva_rate_slot", set()).add(str(slot))
                 try:
-                    fraction = iva_rate_percentage(slot, day)
+                    fraction = iva_rate_percentage(slot, day, authority=authority)
                 except IvaRateNotFoundError:  # a slot not in force on this day has no rate to read
                     fraction = None
                 if fraction is not None and fraction != 0:
@@ -1536,8 +1537,8 @@ def scan_tree(root: Path, facts: Facts, outputs: Mapping[str, tuple[str, ...]]) 
 
 
 @pytest.fixture(scope="module")
-def facts() -> Facts:
-    return read_facts()
+def facts(operation: GovernedFactSource) -> Facts:
+    return read_facts(authority=operation)
 
 
 @pytest.fixture(scope="module")

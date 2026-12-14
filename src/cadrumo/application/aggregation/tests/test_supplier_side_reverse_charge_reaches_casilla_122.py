@@ -23,6 +23,7 @@ correctly and still matches no selector is exactly the failure worth catching.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -84,7 +85,7 @@ def test_every_declared_category_base_only_flow_stays_outside_deduction_authorit
     assert not wrongly_deducible
 
 
-def _invoice(*, category: IvaCategory, kind: InvoiceKind) -> Invoice:
+def _invoice(*, category: IvaCategory, kind: InvoiceKind, authority: GovernedFactSource) -> Invoice:
     """One single-line invoice between two Spanish parties, carrying no cuota.
 
     Both counterparties are Spanish because a domestic reverse charge is a
@@ -115,7 +116,7 @@ def _invoice(*, category: IvaCategory, kind: InvoiceKind) -> Invoice:
                     "quantity": "1",
                     "unit_price": format(_BASE, "f"),
                     "subtotal": format(_BASE, "f"),
-                    "iva_rate": resolve_iva_rate_token("EXEMPT", date.today()).value,
+                    "iva_rate": resolve_iva_rate_token("EXEMPT", date.today(), authority=authority).value,
                     "iva_amount": "0.00",
                 },
             ],
@@ -123,10 +124,10 @@ def _invoice(*, category: IvaCategory, kind: InvoiceKind) -> Invoice:
     )
 
 
-def test_the_supplier_side_base_reaches_casilla_122(authority_operation: PinnedAuthorityOperation) -> None:
+def test_the_supplier_side_base_reaches_casilla_122(authority_operation: PinnedAuthorityOperation, operation: GovernedFactSource) -> None:
     """The turnover arrives in the box AEAT names for it."""
     resolved = resolved_for(
-        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
 
@@ -137,7 +138,7 @@ def test_the_supplier_side_base_reaches_casilla_122(authority_operation: PinnedA
 
 def test_the_supplier_side_declares_a_base_and_no_cuota_anywhere(
     authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """No cuota box may receive anything, because no cuota arises on this side.
 
     Run as a paired assertion rather than trusting the positive test alone: a
@@ -147,7 +148,7 @@ def test_the_supplier_side_declares_a_base_and_no_cuota_anywhere(
     absent or zero.
     """
     resolved = resolved_for(
-        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
 
@@ -157,7 +158,7 @@ def test_the_supplier_side_declares_a_base_and_no_cuota_anywhere(
 
 def test_the_recipient_side_does_not_reach_casilla_122(
     authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """The SAME category on a received invoice is the other party's operation.
 
     Casilla 122 declares operations the taxpayer SUPPLIES under the reverse
@@ -168,7 +169,7 @@ def test_the_recipient_side_does_not_reach_casilla_122(
     trading taxpayers.
     """
     resolved = resolved_for(
-        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.RECEIVED),
+        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.RECEIVED, authority=operation),
         operation=authority_operation,
     )
 
@@ -180,7 +181,7 @@ def test_the_recipient_side_does_not_reach_casilla_122(
 
 def test_a_domestic_exemption_does_not_reach_casilla_122(
     authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Discrimination control: a cuota-less line is not automatically a reverse charge.
 
     A domestic exemption under LIVA art. 20 prints the same exempt slot and
@@ -189,7 +190,7 @@ def test_a_domestic_exemption_does_not_reach_casilla_122(
     turnover the taxpayer never supplied under that regime.
     """
     resolved = resolved_for(
-        _invoice(category=IvaCategory("domestic_exempt"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("domestic_exempt"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
 
@@ -198,7 +199,7 @@ def test_a_domestic_exemption_does_not_reach_casilla_122(
 
 def test_the_new_arm_does_not_divert_the_intracom_and_export_bases(
     authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Control on the neighbours: casillas 59 and 60 keep their own traffic.
 
     The new arm sits immediately before the base-only branch that serves 59 and
@@ -208,7 +209,7 @@ def test_the_new_arm_does_not_divert_the_intracom_and_export_bases(
     nowhere.
     """
     reverse_charge = resolved_for(
-        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
 
@@ -218,7 +219,7 @@ def test_the_new_arm_does_not_divert_the_intracom_and_export_bases(
 
 def test_an_eu_b2b_service_base_reaches_casilla_59(
     authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """A service located where the EU recipient is established is an intra-Community supply of services.
 
     LIVA art. 69.Uno.1 puts the operation outside the Spanish hecho imponible and
@@ -228,7 +229,7 @@ def test_an_eu_b2b_service_base_reaches_casilla_59(
     it -- the same upstream loss that kept casilla 122 blank.
     """
     resolved = resolved_for(
-        _invoice(category=IvaCategory("intra_community_service_supply"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("intra_community_service_supply"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
 
@@ -239,7 +240,7 @@ def test_an_eu_b2b_service_base_reaches_casilla_59(
 
 def test_casillas_59_and_122_do_not_collect_each_other(
     authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Casillas 59 and 122 declare different operations and must not cross.
 
     Run as a pair rather than as two separate positives: a selector keyed on
@@ -248,11 +249,11 @@ def test_casillas_59_and_122_do_not_collect_each_other(
     crossing them doubles the declared volumen across the two lines.
     """
     service = resolved_for(
-        _invoice(category=IvaCategory("intra_community_service_supply"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("intra_community_service_supply"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
     reverse_charge = resolved_for(
-        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("domestic_reverse_charge"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
 
@@ -264,7 +265,7 @@ def test_casillas_59_and_122_do_not_collect_each_other(
 
 def test_an_article_7_not_subject_operation_does_not_reach_casilla_59(
     authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Discrimination control: not-subject BY NATURE is not an intra-Community supply.
 
     LIVA art. 7 excludes operations such as the transmision of a going concern.
@@ -273,7 +274,7 @@ def test_an_article_7_not_subject_operation_does_not_reach_casilla_59(
     "Entregas intracomunitarias de bienes y servicios" must not take them.
     """
     resolved = resolved_for(
-        _invoice(category=IvaCategory("operacion_no_sujeta"), kind=InvoiceKind.ISSUED),
+        _invoice(category=IvaCategory("operacion_no_sujeta"), kind=InvoiceKind.ISSUED, authority=operation),
         operation=authority_operation,
     )
 

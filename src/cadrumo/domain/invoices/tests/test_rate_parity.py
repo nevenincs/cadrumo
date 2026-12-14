@@ -1,6 +1,7 @@
 """Authority-backed persisted IVA rate-slot tests."""
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import ast
 from datetime import date
@@ -73,23 +74,23 @@ def test_persisted_numeric_slots_resolve_at_explicit_devengo_dates(
     slot_token: str,
     on_date: date,
     expected: Decimal,
-) -> None:
+ operation: GovernedFactSource) -> None:
     with bundled_indexed_authority().operation():
-        slot = resolve_iva_rate_token(slot_token, date.today())
-        assert iva_rate_percentage(slot, on_date) == expected
-        assert resolve_iva_rate_slot(expected * Decimal("100"), on_date) == slot
+        slot = resolve_iva_rate_token(slot_token, date.today(), authority=operation)
+        assert iva_rate_percentage(slot, on_date, authority=operation) == expected
+        assert resolve_iva_rate_slot(expected * Decimal("100"), on_date, authority=operation) == slot
 
 
-def test_transitional_slot_fails_closed_outside_its_window() -> None:
+def test_transitional_slot_fails_closed_outside_its_window(operation: GovernedFactSource) -> None:
     with (
         bundled_indexed_authority().operation(),
         pytest.raises(IvaRateNotFoundError, match=r"errors\.iva\.rate_slot_not_in_force"),
     ):
-        iva_rate_percentage(resolve_iva_rate_token("RATE_2", date.today()), date(2025, 6, 1))
+        iva_rate_percentage(resolve_iva_rate_token("RATE_2", date.today(), authority=operation), date(2025, 6, 1), authority=operation)
 
 
-def test_nonnumeric_tokens_remain_nonnumeric() -> None:
+def test_nonnumeric_tokens_remain_nonnumeric(operation: GovernedFactSource) -> None:
     on_date = date(2026, 6, 1)
     with bundled_indexed_authority().operation():
-        assert iva_rate_percentage(resolve_iva_rate_token("EXEMPT", date.today()), on_date) is None
-        assert iva_rate_percentage(resolve_iva_rate_token("NOT_SUBJECT", date.today()), on_date) is None
+        assert iva_rate_percentage(resolve_iva_rate_token("EXEMPT", date.today(), authority=operation), on_date, authority=operation) is None
+        assert iva_rate_percentage(resolve_iva_rate_token("NOT_SUBJECT", date.today(), authority=operation), on_date, authority=operation) is None

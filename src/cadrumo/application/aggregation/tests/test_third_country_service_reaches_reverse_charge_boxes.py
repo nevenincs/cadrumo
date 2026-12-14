@@ -19,6 +19,7 @@ over the published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -87,14 +88,14 @@ def _classified_category(year: int) -> IvaCategory:
     return result.category
 
 
-def _invoice(year: int, *, category: IvaCategory, linked: tuple[str, ...] = ()) -> Invoice:
+def _invoice(year: int, *, category: IvaCategory, linked: tuple[str, ...] = (), authority: GovernedFactSource) -> Invoice:
     on = _on(year)
     line = InvoiceLine(
         description="Suscripción anual de software",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", on),
+        iva_rate=resolve_iva_rate_token("RATE_21", on, authority=authority),
         iva_amount=_CUOTA,
     )
     return Invoice.model_validate(
@@ -159,9 +160,9 @@ def test_the_decision_table_makes_the_recipient_the_sujeto_pasivo(year: int) -> 
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_a_paid_us_subscription_is_self_assessed_and_deducted(year: int) -> None:
+def test_a_paid_us_subscription_is_self_assessed_and_deducted(year: int, operation: GovernedFactSource) -> None:
     movement = _paying_movement(year)
-    invoice = _invoice(year, category=_classified_category(year), linked=(movement.transaction_id,))
+    invoice = _invoice(year, category=_classified_category(year), linked=(movement.transaction_id,), authority=operation)
 
     declared = _declared(_screen(invoice, year, (movement,)), year)
 
@@ -172,10 +173,10 @@ def test_a_paid_us_subscription_is_self_assessed_and_deducted(year: int) -> None
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_the_self_assessment_and_deduction_net_to_zero(year: int) -> None:
+def test_the_self_assessment_and_deduction_net_to_zero(year: int, operation: GovernedFactSource) -> None:
     """Art. 84 self-assessment plus full art. 92 deduction leaves nothing to pay for the service."""
     movement = _paying_movement(year)
-    invoice = _invoice(year, category=_classified_category(year), linked=(movement.transaction_id,))
+    invoice = _invoice(year, category=_classified_category(year), linked=(movement.transaction_id,), authority=operation)
 
     declared = _declared(_screen(invoice, year, (movement,)), year)
 
@@ -183,9 +184,9 @@ def test_the_self_assessment_and_deduction_net_to_zero(year: int) -> None:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_an_unpaid_subscription_below_escaso_valor_is_grounded_by_the_invoice_itself(year: int) -> None:
+def test_an_unpaid_subscription_below_escaso_valor_is_grounded_by_the_invoice_itself(year: int, operation: GovernedFactSource) -> None:
     """With no bank link yet, a line below the art. 108 threshold is a current deduction the factura grounds."""
-    invoice = _invoice(year, category=_classified_category(year))
+    invoice = _invoice(year, category=_classified_category(year), authority=operation)
 
     declared = _declared(_screen(invoice, year, ()), year)
 

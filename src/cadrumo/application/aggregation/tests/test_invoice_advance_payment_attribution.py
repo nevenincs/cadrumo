@@ -14,6 +14,7 @@ catalogue decode does.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -63,7 +64,7 @@ def _quarter_of(day: date) -> Period:
     return Period.from_year_and_code(day.year, f"{(day.month - 1) // 3 + 1}T")
 
 
-def _stored_record(advance_collected: date, payment_status: PaymentStatus) -> dict[str, Any]:
+def _stored_record(advance_collected: date, payment_status: PaymentStatus, authority: GovernedFactSource) -> dict[str, Any]:
     """Return a stored invoice record: base 1,000 at the temporary rate, advance-dated."""
     cuota = (_BASE * _RATE).quantize(Decimal("0.01"))
     admitted = Invoice.model_validate(
@@ -86,7 +87,7 @@ def _stored_record(advance_collected: date, payment_status: PaymentStatus) -> di
                     quantity=Decimal("1"),
                     unit_price=_BASE,
                     subtotal=_BASE,
-                    iva_rate=resolve_iva_rate_token("RATE_2", advance_collected),
+                    iva_rate=resolve_iva_rate_token("RATE_2", advance_collected, authority=authority),
                     iva_amount=cuota,
                 ),
             ),
@@ -127,10 +128,10 @@ def _screen(period: Period, *records: dict[str, Any]) -> ScreenedInvoiceIva:
         )
 
 
-def test_the_screen_refuses_a_stored_advance_on_a_partly_collected_price() -> None:
+def test_the_screen_refuses_a_stored_advance_on_a_partly_collected_price(operation: GovernedFactSource) -> None:
     """300 collected before the rate ends, delivery after it: no figure is produced for the period."""
     advance_collected = _rate_until() - timedelta(days=20)
-    record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID)
+    record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID, authority=operation)
 
     with pytest.raises(AggregationValidationError) as refusal:
         _screen(_quarter_of(advance_collected), record)
@@ -140,10 +141,10 @@ def test_the_screen_refuses_a_stored_advance_on_a_partly_collected_price() -> No
     assert refusal.value.context["invoice_id"] == record["invoice_id"]
 
 
-def test_a_period_after_the_advance_is_refused_too() -> None:
+def test_a_period_after_the_advance_is_refused_too(operation: GovernedFactSource) -> None:
     """The remainder devengues at a delivery the record does not date, so a later period cannot be answered."""
     advance_collected = _rate_until() - timedelta(days=20)
-    record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID)
+    record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID, authority=operation)
     invoice = InvoiceCatalogue.model_validate({"invoices": {record["invoice_id"]: record}}).invoices[
         record["invoice_id"]
     ]
@@ -153,10 +154,10 @@ def test_a_period_after_the_advance_is_refused_too() -> None:
         invoice_devengo_in_period(invoice, period=after)
 
 
-def test_a_period_ending_before_the_advance_is_unaffected() -> None:
+def test_a_period_ending_before_the_advance_is_unaffected(operation: GovernedFactSource) -> None:
     """Neither the advance nor the remainder can devengar before the advance was collected."""
     advance_collected = _rate_until() - timedelta(days=20)
-    record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID)
+    record = _stored_record(advance_collected, PaymentStatus.PARTIALLY_PAID, authority=operation)
     invoice = InvoiceCatalogue.model_validate({"invoices": {record["invoice_id"]: record}}).invoices[
         record["invoice_id"]
     ]
@@ -165,10 +166,10 @@ def test_a_period_ending_before_the_advance_is_unaffected() -> None:
     assert invoice_devengo_in_period(invoice, period=before) is False
 
 
-def test_a_fully_collected_advance_is_compared_at_its_collection_date() -> None:
+def test_a_fully_collected_advance_is_compared_at_its_collection_date(operation: GovernedFactSource) -> None:
     """The control: the PAID advance is the truthful record and reaches the screen's comparison."""
     advance_collected = _rate_until() - timedelta(days=20)
-    record = _stored_record(advance_collected, PaymentStatus.PAID)
+    record = _stored_record(advance_collected, PaymentStatus.PAID, authority=operation)
 
     screened = _screen(_quarter_of(advance_collected), record)
 
