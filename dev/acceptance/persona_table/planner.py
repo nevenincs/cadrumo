@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, replace
-from functools import cache
 
 from cadrumo.application.modelo.m303_attestation_operation import (
     MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID,
@@ -28,8 +27,9 @@ from cadrumo.application.modelo.work_create_operation import (
     ModeloWorkCreateSuccess,
 )
 from cadrumo.application.operations.public_period import PublicPeriod
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.bindings import binding_source_modelo
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.entrypoints.tests.persona_history_replay import filing_key
 from cadrumo.entrypoints.tests.persona_operations import (
     attest_before_first_calculation,
@@ -81,57 +81,76 @@ def stage_order_in_use() -> str:
     return order
 
 
-@cache
-def registry_envelope() -> YearEnvelope:
-    """The supported-year envelope of the bundled authority."""
-    with bundled_indexed_authority().operation() as operation:
-        return year_envelope(operation)
+_REGISTRY_ENVELOPE_CACHE: GovernedProjectionCache[str, YearEnvelope] = GovernedProjectionCache()
+_PERSONA_UNDER_HORIZON_CACHE: GovernedProjectionCache[tuple[str, int], Persona] = GovernedProjectionCache(maxsize=128)
+_SOURCE_RETURNS_CACHE: GovernedProjectionCache[str, frozenset[str]] = GovernedProjectionCache(maxsize=128)
 
 
-@cache
-def persona_under_horizon(persona_id: str, horizon: int) -> Persona:
+def registry_envelope(authority: PinnedAuthorityOperation) -> YearEnvelope:
+    """The supported-year envelope of ``authority``."""
+    return _REGISTRY_ENVELOPE_CACHE.get_or_compute(authority, "envelope", lambda: year_envelope(authority))
+
+
+def persona_under_horizon(authority: PinnedAuthorityOperation, persona_id: str, horizon: int) -> Persona:
     """The persona as the replay under ``horizon`` reads it; see :func:`.unchecked.persona_at`."""
-    return persona_at(persona_id, horizon, registry_envelope())
+    return _PERSONA_UNDER_HORIZON_CACHE.get_or_compute(
+        authority,
+        (persona_id, horizon),
+        lambda: persona_at(persona_id, horizon, registry_envelope(authority)),
+    )
 
 
-@cache
-def source_returns(modelo: str) -> frozenset[str]:
+def source_returns(authority: PinnedAuthorityOperation, modelo: str) -> frozenset[str]:
     """Every modelo whose return a revision of ``modelo`` reads, as its bindings and dependency classifications declare.
 
     This is the registry's binding and dependency graph, one edge deep: a Modelo 303 that carries a credit from an
     earlier period or reads the Modelo 390 summary names those modelos, and a Modelo 100 that reads withholdings
     names the withholding returns. It can name ``modelo`` itself when a revision reads its own earlier period.
     """
-    with bundled_indexed_authority().operation() as operation:
+
+    def _compute() -> frozenset[str]:
         revisions = [
-            operation.revision(owner, revision_id) for owner, revision_id in operation.revision_ids() if owner == modelo
+            authority.revision(owner, revision_id) for owner, revision_id in authority.revision_ids() if owner == modelo
         ]
-    return frozenset(
-        {
-            source
-            for revision in revisions
-            for binding in revision.bindings
-            if (source := binding_source_modelo(binding)) is not None
-        }
-        | {
-            classification.source_modelo
-            for revision in revisions
-            for classification in revision.dependency_classifications
-        }
-    )
+        return frozenset(
+            {
+                source
+                for revision in revisions
+                for binding in revision.bindings
+                if (source := binding_source_modelo(binding)) is not None
+            }
+            | {
+                classification.source_modelo
+                for revision in revisions
+                for classification in revision.dependency_classifications
+            }
+        )
+
+    return _SOURCE_RETURNS_CACHE.get_or_compute(authority, modelo, _compute)
 
 
-def plan_rows(persona_id: str, horizon: int) -> tuple[list[PlannedRow], frozenset[tuple[str, str, int, str]]]:
+def plan_rows(
+    persona_id: str,
+    horizon: int,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> tuple[list[PlannedRow], frozenset[tuple[str, str, int, str]]]:
     """The rows the replay runs, in chain order, and the keys of the selected rows it writes.
 
     Each planned row names, in ``sources_returns``, the modelos whose returns it reads.
     """
-    rows = owed_rows(persona_under_horizon(persona_id, horizon), horizon, registry_envelope())
-    selected = select(rows, modelos=listed(MODELOS_ENV), years=tuple(int(year) for year in listed(YEARS_ENV)))
-    replay = replayed(rows, selected, source_returns)
-    return [replace(row, sources_returns=tuple(sorted(source_returns(row.modelo)))) for row in replay], frozenset(
-        row.key for row in selected
+    envelope = registry_envelope(authority)
+    rows = owed_rows(
+        persona_under_horizon(authority, persona_id, horizon),
+        horizon,
+        envelope,
+        authority=authority,
     )
+    selected = select(rows, modelos=listed(MODELOS_ENV), years=tuple(int(year) for year in listed(YEARS_ENV)))
+    replay = replayed(rows, selected, lambda modelo: source_returns(authority, modelo))
+    return [
+        replace(row, sources_returns=tuple(sorted(source_returns(authority, row.modelo)))) for row in replay
+    ], frozenset(row.key for row in selected)
 
 
 def stated_values(persona: Persona, envelope: YearEnvelope, plan: PlannedRow) -> list[ExpectedValue]:

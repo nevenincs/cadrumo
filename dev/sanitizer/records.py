@@ -15,7 +15,7 @@ records should contain only synthetic values, hashes, surface names, and counts.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -27,9 +27,12 @@ from pydantic import (
     model_validator,
 )
 
-from cadrumo.core.errors.hierarchy import pydantic_validation_boundary
 from cadrumo.core.hashing import sha256_hex
-from cadrumo.domain.calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
+from cadrumo.core.identity.tax_id import validate_spanish_tax_id
+from cadrumo.core.time.clock import today_madrid
+from cadrumo.domain.calculations.registry.governed_fact_boundary import create_governed_model
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+from cadrumo.domain.calculations.registry.tax_id_format import tax_id_format
 
 from .errors import SanitizerValidationError
 
@@ -117,11 +120,32 @@ class ReplacementBase(BaseModel):
 class NifReplacement(ReplacementBase):
     """Replacement entry whose synthetic value must be a valid NIF/NIE."""
 
-    @field_validator("synthetic")
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_synthetic_nif(cls, value: str) -> str:
-        return validate_runtime_spanish_tax_id(value)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``self.synthetic`` against the Spanish tax-ID format from ``authority``."""
+        validated = validate_spanish_tax_id(
+            self.synthetic,
+            tax_id_format(authority, effective_date=today_madrid()),
+        )
+        if validated == self.synthetic:
+            return self
+        return self.model_copy(update={"synthetic": validated})
+
+
+def create_nif_replacement(
+    *,
+    real: SecretStr,
+    synthetic: str,
+    surface_label: str,
+    authority: GovernedFactSource,
+) -> NifReplacement:
+    """Construct and validate a :class:`NifReplacement` against an explicit ``authority``."""
+    return create_governed_model(
+        NifReplacement,
+        authority=authority,
+        real=real,
+        synthetic=synthetic,
+        surface_label=surface_label,
+    )
 
 
 class NameReplacement(ReplacementBase):

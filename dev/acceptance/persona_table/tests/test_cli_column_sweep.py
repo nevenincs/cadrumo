@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from dev.packaging.acquire_common import venv_executable
 from dev.runtime_lifecycle.caller_owned_root import AcceptanceError
 
@@ -45,7 +46,8 @@ def _redactor() -> Redactor:
 
 
 def _envelope_horizons() -> list[int]:
-    envelope = registry_envelope()
+    with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
     return list(range(envelope.horizon, envelope.floor - 1, -1))
 
 

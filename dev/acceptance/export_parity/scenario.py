@@ -23,22 +23,34 @@ from enum import StrEnum
 from typing import Final
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 SCENARIO_VERSION = "export-parity-multiyear-v1"
 #: The scenario's narrative has this many consecutive years: the start year, a loss year, and two ordinary ones.
 _SCENARIO_YEAR_COUNT: Final = 4
+_SCENARIO_YEARS_CACHE: GovernedProjectionCache[str, tuple[int, ...]] = GovernedProjectionCache()
 
 
-def _scenario_years() -> tuple[int, ...]:
-    """The consecutive years the scenario spans, starting at the pinned authority's first supported filing year."""
-    with bundled_indexed_authority().operation() as operation:
-        first = operation.supported_filing_years().floor
-    return tuple(first + offset for offset in range(_SCENARIO_YEAR_COUNT))
+def scenario_years(authority: GovernedFactSource | None = None) -> tuple[int, ...]:
+    """The consecutive years the scenario spans, starting at ``authority``'s first supported filing year."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return scenario_years(operation)
+    selected: GovernedFactSource = authority
+    return _SCENARIO_YEARS_CACHE.get_or_compute(
+        selected,
+        "years",
+        lambda: tuple(selected.supported_filing_years().floor + offset for offset in range(_SCENARIO_YEAR_COUNT)),
+    )
 
 
-YEARS: Final = _scenario_years()
+def activity_start(authority: GovernedFactSource | None = None) -> date:
+    """The first day of the scenario's start year."""
+    return date(scenario_years(authority)[0], 1, 1)
+
+
 QUARTERS = ("1T", "2T", "3T", "4T")
-ACTIVITY_START = date(YEARS[0], 1, 1)
 TAXPAYER_TAX_ID = "12345678Z"
 CENT = Decimal("0.01")
 IVA_GENERAL = Decimal("0.21")
@@ -52,7 +64,7 @@ _QUARTER_MONTHS = {"1T": 2, "2T": 5, "3T": 8, "4T": 11}
 
 def _append_asset_purchase_invoices(received: list[ReceivedInvoice], year: int) -> None:
     """Append asset purchase invoices."""
-    for asset in ASSETS:
+    for asset in scenario_assets():
         if asset.in_service.year == year:
             received.append(
                 ReceivedInvoice(
@@ -198,46 +210,47 @@ class ActivityAsset:
         return money(self.basis * self.coefficient * Decimal(service_days) / Decimal(year_days))
 
 
-_START_YEAR, _LOSS_YEAR, _SOFTWARE_YEAR, _MACHINE_YEAR = YEARS
-
-ASSETS = (
-    ActivityAsset(
-        f"laptop-{_START_YEAR}",
-        "material",
-        "linear",
-        "equipo-proceso-informacion",
-        Decimal("0.25"),
-        date(_START_YEAR, 3, 1),
-        Decimal("1500.00"),
-    ),
-    ActivityAsset(
-        f"furniture-{_LOSS_YEAR}",
-        "material",
-        "linear",
-        "mobiliario",
-        Decimal("0.10"),
-        date(_LOSS_YEAR, 6, 1),
-        Decimal("3600.00"),
-    ),
-    ActivityAsset(
-        f"software-{_SOFTWARE_YEAR}",
-        "intangible",
-        "linear",
-        "intangible-software",
-        Decimal("0.33"),
-        date(_SOFTWARE_YEAR, 2, 1),
-        Decimal("900.00"),
-    ),
-    ActivityAsset(
-        f"machine-{_MACHINE_YEAR}",
-        "material",
-        "constant_percentage",
-        "maquinaria",
-        Decimal("0.30"),
-        date(_MACHINE_YEAR, 1, 1),
-        Decimal("1000.00"),
-    ),
-)
+def scenario_assets(authority: GovernedFactSource | None = None) -> tuple[ActivityAsset, ...]:
+    """Return the scenario's synthetic business assets keyed to ``scenario_years(authority)``."""
+    start_year, loss_year, software_year, machine_year = scenario_years(authority)
+    return (
+        ActivityAsset(
+            f"laptop-{start_year}",
+            "material",
+            "linear",
+            "equipo-proceso-informacion",
+            Decimal("0.25"),
+            date(start_year, 3, 1),
+            Decimal("1500.00"),
+        ),
+        ActivityAsset(
+            f"furniture-{loss_year}",
+            "material",
+            "linear",
+            "mobiliario",
+            Decimal("0.10"),
+            date(loss_year, 6, 1),
+            Decimal("3600.00"),
+        ),
+        ActivityAsset(
+            f"software-{software_year}",
+            "intangible",
+            "linear",
+            "intangible-software",
+            Decimal("0.33"),
+            date(software_year, 2, 1),
+            Decimal("900.00"),
+        ),
+        ActivityAsset(
+            f"machine-{machine_year}",
+            "material",
+            "constant_percentage",
+            "maquinaria",
+            Decimal("0.30"),
+            date(machine_year, 1, 1),
+            Decimal("1000.00"),
+        ),
+    )
 
 
 def _issued_bases(year: int) -> tuple[Decimal, ...]:
@@ -246,7 +259,7 @@ def _issued_bases(year: int) -> tuple[Decimal, ...]:
     The start year runs 3000 rising 500 a quarter; the loss year is fixed; each later year
     opens 1000 above the one before, from 5000, rising 200 a quarter.
     """
-    position = YEARS.index(year)
+    position = scenario_years().index(year)
     if position == 0:
         return tuple(Decimal(3000 + 500 * quarter) for quarter in range(4))
     if position == 1:
@@ -256,7 +269,7 @@ def _issued_bases(year: int) -> tuple[Decimal, ...]:
 
 def _withholding_rate(year: int) -> Decimal:
     """7% in the activity start year and the two following (RIRPF art. 101.5.a)."""
-    return NEW_ACTIVITY_WITHHOLDING if year <= ACTIVITY_START.year + 2 else PROFESSIONAL_WITHHOLDING
+    return NEW_ACTIVITY_WITHHOLDING if year <= activity_start().year + 2 else PROFESSIONAL_WITHHOLDING
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,8 +296,9 @@ def _period_of(day: date) -> str:
 
 def build_year(year: int) -> YearScenario:
     """Build the stable synthetic ledger facts for ``year``."""
-    if year not in YEARS:
-        raise ValueError(f"year {year} is outside the scenario years {YEARS}")
+    years = scenario_years()
+    if year not in years:
+        raise ValueError(f"year {year} is outside the scenario years {years}")
     issued = tuple(
         IssuedInvoice(
             key=f"issued-{year}-{period}",
@@ -331,7 +345,7 @@ def build_year(year: int) -> YearScenario:
             iva_rate=Decimal("0"),
         )
     )
-    if year == _LOSS_YEAR:
+    if year == years[1]:
         received.append(
             ReceivedInvoice(
                 key=f"training-{year}",
@@ -374,7 +388,7 @@ class M303QuarterOracle:
 def m303_quarter(year: int, period: str) -> M303QuarterOracle:
     """Output IVA on issued invoices less input IVA on received invoices of the quarter."""
     scenario = build_year(year)
-    investment_ids = {asset.asset_id for asset in ASSETS if asset.is_iva_investment_good}
+    investment_ids = {asset.asset_id for asset in scenario_assets() if asset.is_iva_investment_good}
     received = scenario.received_in(period)
     return M303QuarterOracle(
         period=period,
@@ -391,7 +405,7 @@ def _m303_compensation_chain(year: int) -> tuple[tuple[Decimal, Decimal], ...]:
     activity start year opens with nothing to compensate; any later year opens
     with what the previous year's last quarter left pending.
     """
-    pending = Decimal("0") if year == ACTIVITY_START.year else m303_compensation_pending_after(year - 1, QUARTERS[-1])
+    pending = Decimal("0") if year == activity_start().year else m303_compensation_pending_after(year - 1, QUARTERS[-1])
     chain: list[tuple[Decimal, Decimal]] = []
     for period in QUARTERS:
         net = m303_quarter(year, period).quarter_result - pending
@@ -456,15 +470,13 @@ def activity_year(year: int) -> ActivityYearOracle:
         income=sum((item.base for item in scenario.issued), Decimal("0")),
         invoiced_expenses=sum((item.base for item in scenario.received if item.asset_id is None), Decimal("0")),
         reta=RETA_MONTHLY * len(scenario.reta_months),
-        amortization=sum((asset.charge_for(year) for asset in ASSETS), Decimal("0")),
+        amortization=sum((asset.charge_for(year) for asset in scenario_assets()), Decimal("0")),
         withholding_suffered=sum((item.withholding for item in scenario.issued), Decimal("0")),
     )
 
 
 __all__ = [
-    "ACTIVITY_START",
     "ADVISER",
-    "ASSETS",
     "CLIENT",
     "INSURER",
     "IVA_INVESTMENT_GOOD_FLOOR",
@@ -474,7 +486,6 @@ __all__ = [
     "SOFTWARE_VENDOR",
     "SUPPLIER",
     "TAXPAYER_TAX_ID",
-    "YEARS",
     "ActivityAsset",
     "ActivityYearOracle",
     "Counterparty",
@@ -483,11 +494,14 @@ __all__ = [
     "ReceivedInvoice",
     "WithholdingDuty",
     "YearScenario",
+    "activity_start",
     "activity_year",
     "build_year",
     "m303_compensation_pending_after",
     "m303_quarter",
     "m303_results_with_compensation",
     "money",
+    "scenario_assets",
+    "scenario_years",
     "withholding_practised",
 ]

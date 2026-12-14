@@ -16,7 +16,6 @@ import json
 import os
 from collections.abc import Iterable
 from datetime import date
-from functools import cache
 from pathlib import Path
 
 import pytest
@@ -45,12 +44,6 @@ from cadrumo.tests.personas import persona_ids, read_persona
 from .coverage import APPLICABLE, OUT_ENV, PERSONAS_ENV, CalendarObservation, CalendarRefusal
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
-
-
-@cache
-def _envelope() -> YearEnvelope:
-    with bundled_indexed_authority().operation() as operation:
-        return year_envelope(operation)
 
 
 def _wanted() -> tuple[str, ...]:
@@ -166,7 +159,8 @@ def record_calendar_support(
 def test_persona_calendar(tmp_path: Path, persona_id: str) -> None:
     """Materialise one persona at the registry's horizon and append its calendar projection."""
     out = Path(os.environ[OUT_ENV])
-    envelope = _envelope()
+    with bundled_indexed_authority().operation() as operation:
+        envelope = year_envelope(operation)
     persona = read_persona(persona_id, envelope=envelope)
     try:
         with materialised_persona(persona_id, tmp_path, _scope(persona), reuse=True) as materialised:

@@ -24,10 +24,10 @@ text is authoritative. Every contributing revision id is recorded on
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
-from functools import lru_cache
 
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import lookup_translation_entry
@@ -102,13 +102,18 @@ def project_casilla_search_records(
     # Compile first, then read the generation: compiling is what advances it, so
     # reading it first would file this projection under the previous generation
     # and rewalk the whole registry once for nothing.
-    compiled_bundled_authority()
-    return _bundled_projection(compiler_generation())
+    compiled = compiled_bundled_authority()
+    return _bundled_projection(compiler_generation(), compiled)
 
 
-@lru_cache(maxsize=2)
+_BUNDLED_PROJECTION_CACHE: OrderedDict[int, tuple[tuple[CasillaSearchRecord, ...], CasillaProjectionStats]] = (
+    OrderedDict()
+)
+
+
 def _bundled_projection(
     registry_generation: int,
+    authority: ValidatedRegistryAuthority,
 ) -> tuple[tuple[CasillaSearchRecord, ...], CasillaProjectionStats]:
     """Walk the bundled registry once per compiler generation in this process.
 
@@ -122,9 +127,17 @@ def _bundled_projection(
     Args:
         registry_generation: :func:`~dev.registry.compiler.authority_state.compiler_generation`
             observed after the bundled authority was compiled.
+        authority: The compiled bundled authority to project from.
     """
-    del registry_generation
-    return _project(compiled_bundled_authority())
+    cached = _BUNDLED_PROJECTION_CACHE.get(registry_generation)
+    if cached is not None:
+        _BUNDLED_PROJECTION_CACHE.move_to_end(registry_generation)
+        return cached
+    projected = _project(authority)
+    _BUNDLED_PROJECTION_CACHE[registry_generation] = projected
+    while len(_BUNDLED_PROJECTION_CACHE) > 2:
+        _BUNDLED_PROJECTION_CACHE.popitem(last=False)
+    return projected
 
 
 def _project(

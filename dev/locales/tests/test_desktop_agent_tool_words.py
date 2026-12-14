@@ -15,7 +15,7 @@ from ..desktop_agent_tool_keys import (
     CADRUMO_MCP_SERVER,
     CADRUMO_MCP_TOOLS,
 )
-from ..desktop_chrome import DESKTOP_CHROME_FAMILIES, DESKTOP_CHROME_KEYS, DESKTOP_LOCALES, desktop_chrome_strings
+from ..desktop_chrome import DESKTOP_LOCALES, desktop_chrome_families, desktop_chrome_keys, desktop_chrome_strings
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
@@ -32,8 +32,8 @@ def test_every_declared_tool_has_a_label_and_a_description_key() -> None:
         for part in AGENT_TOOL_WORD_PARTS
     }
     assert expected == AGENT_TOOL_KEYS
-    assert expected <= DESKTOP_CHROME_KEYS
-    assert dict(AGENT_TOOL_FAMILIES).items() <= DESKTOP_CHROME_FAMILIES.items()
+    assert expected <= desktop_chrome_keys()
+    assert dict(AGENT_TOOL_FAMILIES).items() <= desktop_chrome_families().items()
 
 
 def test_every_tool_key_is_authored_in_every_locale_the_window_shows() -> None:

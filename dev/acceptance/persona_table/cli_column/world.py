@@ -25,6 +25,7 @@ from pathlib import Path
 
 from cadrumo.adapters.outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from cadrumo.application.exchange_rate_provider import bind_exchange_rate_provider_factory
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
 from cadrumo.entrypoints.tests.persona_history_replay import filing_key
 from cadrumo.entrypoints.tests.persona_materialisation import materialised_persona
@@ -87,8 +88,9 @@ def prepare_world(
         scope.enter_context(scoped_env_var(STORAGE_ROOT_ENV, str(Path(ambient) / "storage")))
         scope.enter_context(scoped_env_var(MODELOS_ENV, ",".join(modelos) or None))
         scope.enter_context(scoped_env_var(YEARS_ENV, ",".join(str(year) for year in years) or None))
-        plans, emitted = plan_rows(persona_id, horizon)
-        persona = read_persona(persona_id, envelope=registry_envelope())
+        with bundled_indexed_authority().operation() as operation:
+            plans, emitted = plan_rows(persona_id, horizon, authority=operation)
+            persona = read_persona(persona_id, envelope=registry_envelope(operation))
         with materialised_persona(
             persona_id, root, replay_scope(persona), reuse=False, horizon=horizon
         ) as materialised:

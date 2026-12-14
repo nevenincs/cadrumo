@@ -132,7 +132,8 @@ def test_a_byte_the_design_refuses_is_the_reason_before_the_readback(tmp_path: P
 
 
 def _persona(*obligations: tuple[str, tuple[str, ...]]) -> Persona:
-    base = persona_under_horizon(persona_ids()[0], _year() + 1)
+    with bundled_indexed_authority().operation() as operation:
+        base = persona_under_horizon(operation, persona_ids()[0], _year() + 1)
     items = tuple(
         ExpectedObligation(
             modelo=modelo,
@@ -203,15 +204,16 @@ def _figures(values: Sequence[ExpectedValue]) -> list[tuple[str, str]]:
 
 
 def test_the_readback_expects_the_figures_of_the_case_horizon_not_of_the_registry_horizon() -> None:
-    real = registry_envelope()
-    differing: list[tuple[str, int, PlannedRow]] = []
-    for persona_id in persona_ids():
-        for horizon in range(real.floor, real.horizon):
-            rows, _emitted = plan_rows(persona_id, horizon)
-            persona = persona_under_horizon(persona_id, horizon)
-            for row in rows:
-                moved = _figures(stated_values(persona, dataclasses.replace(real, horizon=horizon), row))
-                if moved != _figures(stated_values(persona, real, row)):
-                    differing.append((persona_id, horizon, row))
-                    assert _figures(expected_values(persona_id, horizon, row)) == moved
+    with bundled_indexed_authority().operation() as operation:
+        real = registry_envelope(operation)
+        differing: list[tuple[str, int, PlannedRow]] = []
+        for persona_id in persona_ids():
+            for horizon in range(real.floor, real.horizon):
+                rows, _emitted = plan_rows(persona_id, horizon, authority=operation)
+                persona = persona_under_horizon(operation, persona_id, horizon)
+                for row in rows:
+                    moved = _figures(stated_values(persona, dataclasses.replace(real, horizon=horizon), row))
+                    if moved != _figures(stated_values(persona, real, row)):
+                        differing.append((persona_id, horizon, row))
+                        assert _figures(expected_values(persona_id, horizon, row, authority=operation)) == moved
     assert differing, "no persona states a figure that moves with the horizon; the test no longer detects the defect"

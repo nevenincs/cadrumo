@@ -23,8 +23,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cadrumo.core.link_safety import is_link_like
 from cadrumo.core.toml import read_toml
-from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
+    ValidatedRegistryAuthority,
+    bundled_indexed_authority,
+)
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.domain.calculations.registry.ids import (
     ModeloId,
     SourceRefId,
@@ -39,8 +44,6 @@ from ..pipeline.record_design_intermediate import (
 )
 
 __all__ = [
-    "DP30302_EPOCHS",
-    "DP30302_EPOCH_COORDINATES",
     "DP30302EpochCoordinate",
     "DP30302EpochFieldMatrix",
     "DP30302FieldMatrix",
@@ -49,6 +52,8 @@ __all__ = [
     "DP30302RepeatingModuleFamilyEpoch",
     "classify_dp30302_field_description",
     "dp30302_activity_slot",
+    "dp30302_epoch_coordinates",
+    "dp30302_epochs",
     "generalize_dp30302_field_description",
     "load_dp30302_epoch_intermediates",
     "load_dp30302_field_matrix",
@@ -81,21 +86,31 @@ _REVIEWED_DESIGNS: Final[tuple[SourceRefId, ...]] = (
 _QUARTER_SUFFIX: Final[str] = "T"
 
 
-def _epoch_coordinates() -> tuple[DP30302EpochCoordinate, ...]:
-    """Place each reviewed design at a filing coordinate the published authority selects it for.
+_EPOCH_COORDINATES_CACHE: GovernedProjectionCache[str, tuple[DP30302EpochCoordinate, ...]] = GovernedProjectionCache()
+
+
+def dp30302_epoch_coordinates(
+    authority: PinnedAuthorityOperation | None = None,
+) -> tuple[DP30302EpochCoordinate, ...]:
+    """Place each reviewed design at a filing coordinate ``authority`` selects it for.
 
     The coordinate is the newest authored M303 revision adopting the design, at
     the first year its period selector spans and the last quarter it selects
     there; the epoch is the design's own catalogued record-design epoch. A new
     or re-cut edition adopting a reviewed design therefore needs no code edit.
     """
-    coordinates: list[DP30302EpochCoordinate] = []
-    with bundled_indexed_authority().operation() as operation:
-        revisions = sorted(operation.modelo_directory(_MODELO).revisions, key=lambda revision: revision.valid_from)
-        adopted = {revision.id: operation.revision(_MODELO, revision.id).source_refs for revision in revisions}
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return dp30302_epoch_coordinates(operation)
+    selected: PinnedAuthorityOperation = authority
+
+    def _compute() -> tuple[DP30302EpochCoordinate, ...]:
+        coordinates: list[DP30302EpochCoordinate] = []
+        revisions = sorted(selected.modelo_directory(_MODELO).revisions, key=lambda revision: revision.valid_from)
+        adopted = {revision.id: selected.revision(_MODELO, revision.id).source_refs for revision in revisions}
         for source_ref in _REVIEWED_DESIGNS:
             adopting = [revision for revision in revisions if source_ref in adopted[revision.id]]
-            epoch = operation.source_reference(source_ref).record_design_epoch
+            epoch = selected.source_reference(source_ref).record_design_epoch
             if not adopting or epoch is None:
                 raise RegistryValidationError(
                     f"DP30302 reviewed design {source_ref!r} is not an epoch-bearing design of an authored revision"
@@ -110,11 +125,15 @@ def _epoch_coordinates() -> tuple[DP30302EpochCoordinate, ...]:
             if not quarters:
                 raise RegistryValidationError(f"DP30302 reviewed design {source_ref!r} has no selected quarter")
             coordinates.append(DP30302EpochCoordinate(source_ref, filing_year, quarters[-1], epoch))
-    return tuple(coordinates)
+        return tuple(coordinates)
+
+    return _EPOCH_COORDINATES_CACHE.get_or_compute(selected, "epoch_coordinates", _compute)
 
 
-DP30302_EPOCH_COORDINATES: Final[tuple[DP30302EpochCoordinate, ...]] = _epoch_coordinates()
-DP30302_EPOCHS: Final[tuple[str, ...]] = tuple(coordinate.epoch for coordinate in DP30302_EPOCH_COORDINATES)
+def dp30302_epochs(authority: PinnedAuthorityOperation | None = None) -> tuple[str, ...]:
+    """Return the reviewed DP30302 record-design epochs in canonical order."""
+    return tuple(coordinate.epoch for coordinate in dp30302_epoch_coordinates(authority))
+
 
 _RESERVE_DESCRIPTION: Final[str] = "Reservado para la AEAT"
 _CONSTANT_DESCRIPTIONS: Final[frozenset[str]] = frozenset(
@@ -291,7 +310,8 @@ class DP30302RepeatingModuleFamily(_StrictModel):
         epoch_names = tuple(entry.epoch for entry in self.epochs)
         if len(set(epoch_names)) != len(epoch_names):
             raise ValueError(f"DP30302 module family {self.generalized_description!r} repeats an epoch entry")
-        if any(epoch not in DP30302_EPOCHS for epoch in epoch_names):
+        epochs = dp30302_epochs()
+        if any(epoch not in epochs for epoch in epoch_names):
             raise ValueError(f"DP30302 module family {self.generalized_description!r} names an unknown epoch")
         if max(entry.sub_index_cardinality for entry in self.epochs) <= 1:
             raise ValueError(
@@ -312,8 +332,9 @@ class DP30302FieldMatrix(_StrictModel):
     @model_validator(mode="after")
     def _require_exact_epoch_set(self) -> DP30302FieldMatrix:
         epoch_names = tuple(entry.epoch for entry in self.epochs)
-        if epoch_names != DP30302_EPOCHS:
-            raise ValueError(f"DP30302 field matrix must cover exactly the five epochs in order: {DP30302_EPOCHS!r}")
+        epochs = dp30302_epochs()
+        if epoch_names != epochs:
+            raise ValueError(f"DP30302 field matrix must cover exactly the five epochs in order: {epochs!r}")
         return self
 
 
@@ -322,7 +343,7 @@ def load_dp30302_epoch_intermediates(
 ) -> tuple[RecordDesignIntermediate, ...]:
     """Load the five DP30302 designs through selected static inspections."""
     intermediates: list[RecordDesignIntermediate] = []
-    for coordinate in DP30302_EPOCH_COORDINATES:
+    for coordinate in dp30302_epoch_coordinates():
         inspection = authority.inspect_revision(
             _MODELO,
             filing_year=coordinate.filing_year,
@@ -398,7 +419,7 @@ def measure_dp30302_field_matrix(authority: ValidatedRegistryAuthority) -> DP303
     family_cardinality: dict[str, dict[str, set[int]]] = defaultdict(lambda: defaultdict(set))
 
     for coordinate, intermediate in zip(
-        DP30302_EPOCH_COORDINATES,
+        dp30302_epoch_coordinates(),
         load_dp30302_epoch_intermediates(authority),
         strict=True,
     ):
@@ -417,7 +438,7 @@ def measure_dp30302_field_matrix(authority: ValidatedRegistryAuthority) -> DP303
         if max(max(cards) for cards in per_epoch.values()) <= 1:
             continue
         epoch_entries: list[DP30302RepeatingModuleFamilyEpoch] = []
-        for epoch in DP30302_EPOCHS:
+        for epoch in dp30302_epochs():
             cards = per_epoch.get(epoch)
             if not (cards is not None and cards):
                 continue

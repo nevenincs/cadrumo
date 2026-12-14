@@ -13,9 +13,9 @@ import os
 from collections.abc import Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
-from functools import cache
 from pathlib import Path
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.entrypoints.cli.tests.cli_runner import cadrumo_click_command
 from cadrumo.entrypoints.tests.persona_world import PERSONA_PROFILE_CREDENTIAL
 from cadrumo.tests.env_scope import scoped_env_var
@@ -120,7 +120,12 @@ class _Trace:
             handle.write(text + "\n")
 
 
-def unfiltered_plan(persona_id: str, horizon: int) -> tuple[list[PlannedRow], frozenset[tuple[str, str, int, str]]]:
+def unfiltered_plan(
+    persona_id: str,
+    horizon: int,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> tuple[list[PlannedRow], frozenset[tuple[str, str, int, str]]]:
     """The table's plan of ``persona_id`` under ``horizon`` with the environment's table filters lifted.
 
     The filters narrow the rows a table run writes; the CLI column's own filters are applied by its caller.
@@ -128,17 +133,23 @@ def unfiltered_plan(persona_id: str, horizon: int) -> tuple[list[PlannedRow], fr
     with ExitStack() as scope:
         scope.enter_context(scoped_env_var(MODELOS_ENV, None))
         scope.enter_context(scoped_env_var(YEARS_ENV, None))
-        return plan_rows(persona_id, horizon)
+        return plan_rows(persona_id, horizon, authority=authority)
 
 
-def expected_values(persona_id: str, horizon: int, row: PlannedRow) -> list[ExpectedValue]:
+def expected_values(
+    persona_id: str,
+    horizon: int,
+    row: PlannedRow,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> list[ExpectedValue]:
     """The persona's stated values in force for ``row`` when the replay runs under ``horizon``.
 
     The envelope is moved to the case's horizon, as the table run reads it: a value stated relative to the horizon
     names another year under another horizon, so the registry's own horizon would expect the wrong figures.
     """
-    envelope = replace(registry_envelope(), horizon=horizon)
-    return stated_values(persona_under_horizon(persona_id, horizon), envelope, row)
+    envelope = replace(registry_envelope(authority), horizon=horizon)
+    return stated_values(persona_under_horizon(authority, persona_id, horizon), envelope, row)
 
 
 def export_check_for(persona_id: str, horizon: int) -> ExportCheck:
@@ -149,17 +160,18 @@ def export_check_for(persona_id: str, horizon: int) -> ExportCheck:
     ``None`` when the replay plans no such return, which leaves the export stage an ``error`` rather than a ``pass``.
     Nothing is planned until the first file is checked.
     """
-
-    @cache
-    def planned() -> dict[tuple[str, int, str], PlannedRow]:
-        rows, _emitted = unfiltered_plan(persona_id, horizon)
-        return {(row.modelo, row.year, row.period): row for row in rows}
+    cached_planned: dict[tuple[str, int, str], PlannedRow] | None = None
 
     def check(plan: RowPlan, output: Path) -> str | None:
-        row = planned().get(plan.key)
-        if row is None:
-            return None
-        return export_reason(row, expected_values(persona_id, horizon, row), output)
+        nonlocal cached_planned
+        with bundled_indexed_authority().operation() as operation:
+            if cached_planned is None:
+                rows, _emitted = unfiltered_plan(persona_id, horizon, authority=operation)
+                cached_planned = {(row.modelo, row.year, row.period): row for row in rows}
+            row = cached_planned.get(plan.key)
+            if row is None:
+                return None
+            return export_reason(row, expected_values(persona_id, horizon, row, authority=operation), output)
 
     return check
 

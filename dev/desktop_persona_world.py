@@ -459,8 +459,8 @@ def prepare_world(persona_id: str, horizon: int, root: Path, extra_movements: in
         scope.enter_context(scoped_env_var(sweep.YEARS_ENV, None))
         if sweep.PERSONAS_ENV != TABLE_PERSONAS_ENV:
             raise PersonaMaterialisationError(f"the table now reads its personas from {sweep.PERSONAS_ENV}")
-        plans, _emitted = sweep.plan_rows(persona_id, horizon)
         with bundled_indexed_authority().operation() as operation:
+            plans, _emitted = sweep.plan_rows(persona_id, horizon, authority=operation)
             persona = read_persona(persona_id, envelope=year_envelope(operation))
         with materialised_persona(
             persona_id, root, sweep.replay_scope(persona), reuse=False, horizon=horizon

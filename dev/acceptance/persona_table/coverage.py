@@ -24,11 +24,11 @@ import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
-from functools import cache
 from pathlib import Path
 
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import cache_for_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.period import calculation_filing_date
 
 OUT_ENV = "PERSONA_COVERAGE_OUT"
@@ -117,23 +117,21 @@ def projection(observations: Iterable[CalendarObservation]) -> dict[ReturnKey, C
     return found
 
 
-@cache
-def period_end(year: int, period: str) -> date:
+@cache_for_authority()
+def period_end(authority: GovernedFactSource, year: int, period: str) -> date:
     """The last day of the period of return ``(year, period)``.
 
     A Modelo 202 instalment has no date span: its end is that of its payment
-    month, which the published authority declares, so it is read under the
-    pinned generation rather than a governed-fact scope that a bare helper lacks.
+    month, which ``authority`` declares.
     """
-    with bundled_indexed_authority().operation() as operation:
-        return calculation_filing_date(Period.from_year_and_code(year, period), authority=operation)
+    return calculation_filing_date(Period.from_year_and_code(year, period), authority=authority)
 
 
-def _ended(key: ReturnKey, today: date) -> bool:
+def _ended(key: ReturnKey, today: date, *, authority: GovernedFactSource) -> bool:
     """Whether the return's period ended before ``today``, as ``rows.ended`` takes it; an unknown token counts."""
     _, year, period = key
     try:
-        return period_end(year, period) < today
+        return period_end(authority, year, period) < today
     except ValueError:
         return True
 
@@ -172,6 +170,8 @@ def compare(
     observations: Iterable[CalendarObservation],
     scenario_days: Mapping[str, date],
     refusals: Iterable[CalendarRefusal] = (),
+    *,
+    authority: GovernedFactSource,
 ) -> CoverageReport:
     """Compare, per persona of ``table``, the returns the table runs with the calendar's projection.
 
@@ -188,7 +188,12 @@ def compare(
             report.refused.append({"persona": persona, "reason": refused[persona]})
             continue
         _compare_persona(
-            report, persona, set(table[persona]), projection(by_persona.get(persona, ())), scenario_days[persona]
+            report,
+            persona,
+            set(table[persona]),
+            projection(by_persona.get(persona, ())),
+            scenario_days[persona],
+            authority=authority,
         )
     return report
 
@@ -207,6 +212,8 @@ def _compare_persona(
     runs: set[ReturnKey],
     shown: Mapping[ReturnKey, CalendarObservation],
     today: date,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """File each return of one persona, shown or run, under the report's buckets."""
     for key in sorted(set(shown) | runs):
@@ -214,19 +221,26 @@ def _compare_persona(
         where: dict[str, object] = {"persona": persona, "modelo": modelo, "year": year, "period": period}
         observed = shown.get(key)
         verdict = observed.verdict if observed is not None else ABSENT
-        _file_verdict(report, where, key, verdict, key in runs, today)
+        _file_verdict(report, where, key, verdict, key in runs, today, authority=authority)
         if observed is not None and verdict not in _DECIDED:
             report.undecided.append(where | {"reason": f"{verdict}: {observed.reason}", "in_table": key in runs})
 
 
 def _file_verdict(
-    report: CoverageReport, where: dict[str, object], key: ReturnKey, verdict: str, in_table: bool, today: date
+    report: CoverageReport,
+    where: dict[str, object],
+    key: ReturnKey,
+    verdict: str,
+    in_table: bool,
+    today: date,
+    *,
+    authority: GovernedFactSource,
 ) -> None:
     """Place one return as covered, gap, not ended or table only, by the calendar's verdict and the table."""
     if verdict == APPLICABLE:
         if in_table:
             report.covered.append((str(where["persona"]), key[0], key[1], key[2]))
-        elif _ended(key, today):
+        elif _ended(key, today, authority=authority):
             report.gaps.append(where | {"source": "calendar_applicable"})
         else:
             report.not_ended.append(where | {"source": "calendar_applicable"})

@@ -7,10 +7,10 @@ import json
 from dev.acceptance.installed_cli import profile_create_args
 
 from .scenario import (
-    YEARS,
+    scenario_years,
 )
 from .seed_contracts import (
-    PROFILE,
+    profile_name,
 )
 from .seed_state import SeedState
 
@@ -24,14 +24,17 @@ class ProfileSeedStage(SeedState):
             return
         payload = json.dumps({"passphrase": self.cli.passphrase, "passphrase_confirmation": self.cli.passphrase})
         self.cli.run(
-            profile_create_args(YEARS[0]), authenticated=False, stdin_payload=payload, command="config profile create"
+            profile_create_args(scenario_years()[0]),
+            authenticated=False,
+            stdin_payload=payload,
+            command="config profile create",
         )
         self._result(
             (
                 "config",
                 "profile",
                 "edit",
-                PROFILE,
+                profile_name(),
                 "--quiet",
                 "--accept-defaults",
                 "--pays-professionals-with-retencion",

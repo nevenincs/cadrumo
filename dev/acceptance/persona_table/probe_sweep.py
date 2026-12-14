@@ -15,7 +15,6 @@ import logging
 import os
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from functools import cache
 from pathlib import Path
 from typing import override
 
@@ -33,7 +32,6 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.entrypoints.tests.persona_materialisation import materialised_persona
 from cadrumo.entrypoints.tests.persona_operations import settle_operation
 from cadrumo.entrypoints.tests.persona_world import PERSONA_ACTOR, PersonaWorld, year_envelope
-from cadrumo.tests.persona_types import YearEnvelope
 from cadrumo.tests.personas import read_persona
 
 from .planner import PreparedReturn, plan_rows, replay_scope, stated_values
@@ -42,12 +40,6 @@ from .rows import PlannedRow
 from .sweep import cases, run_return
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
-
-
-@cache
-def _envelope() -> YearEnvelope:
-    with bundled_indexed_authority().operation() as operation:
-        return year_envelope(operation)
 
 
 class _FailureRecords(logging.Handler):
@@ -137,12 +129,19 @@ def _probing(out: Path, world: PersonaWorld, plan: PlannedRow) -> Callable[[Prep
     return probe
 
 
-@pytest.mark.parametrize(("persona_id", "horizon"), cases())
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Parametrize ``test_persona_probe`` lazily at collection time rather than import time."""
+    if metafunc.definition.name == "test_persona_probe":
+        with bundled_indexed_authority().operation() as operation:
+            metafunc.parametrize(("persona_id", "horizon"), cases(operation))
+
+
 def test_persona_probe(tmp_path: Path, persona_id: str, horizon: int) -> None:
     """Replay one persona under one horizon and append a probe line for each selected owed return."""
     out = Path(os.environ[PROBE_OUT_ENV])
-    plans, emitted = plan_rows(persona_id, horizon)
-    persona = read_persona(persona_id, envelope=_envelope())
+    with bundled_indexed_authority().operation() as operation:
+        plans, emitted = plan_rows(persona_id, horizon, authority=operation)
+        persona = read_persona(persona_id, envelope=year_envelope(operation))
     with materialised_persona(persona_id, tmp_path, replay_scope(persona), reuse=True, horizon=horizon) as materialised:
         for plan in plans:
             values = stated_values(materialised.persona, materialised.world.envelope, plan)

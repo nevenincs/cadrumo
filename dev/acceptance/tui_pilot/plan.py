@@ -15,7 +15,8 @@ from functools import cache
 from pathlib import Path
 from typing import Final
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.entrypoints.tests.persona_world import year_envelope
 from cadrumo.tests.persona_types import YearEnvelope
 
@@ -53,11 +54,12 @@ class PilotPlan:
     """Table rows the planner does not owe at the table row's horizon; the pilot cannot drive them."""
 
 
-@cache
-def pilot_envelope() -> YearEnvelope:
+_PILOT_ENVELOPE_CACHE: GovernedProjectionCache[str, YearEnvelope] = GovernedProjectionCache()
+
+
+def pilot_envelope(authority: PinnedAuthorityOperation) -> YearEnvelope:
     """The registry's supported filing-year envelope, as the persona table reads it."""
-    with bundled_indexed_authority().operation() as operation:
-        return year_envelope(operation)
+    return _PILOT_ENVELOPE_CACHE.get_or_compute(authority, "envelope", lambda: year_envelope(authority))
 
 
 def table_rows_path() -> Path:
@@ -82,11 +84,22 @@ def expected_rows(persona_id: str, path: Path) -> dict[ExpectedKey, TableRow]:
     return {key: row for key, row in _table(path).items() if row.persona == persona_id}
 
 
-def pilot_plan(persona_id: str, path: Path, envelope: YearEnvelope) -> PilotPlan:
+def pilot_plan(
+    persona_id: str,
+    path: Path,
+    envelope: YearEnvelope,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> PilotPlan:
     """The replays that drive every return the table reports for the persona, newest horizon first."""
     return plan_replays(
         expected_rows(persona_id, path),
-        lambda horizon: owed_rows(persona_at(persona_id, horizon, envelope), horizon, envelope),
+        lambda horizon: owed_rows(
+            persona_at(persona_id, horizon, envelope),
+            horizon,
+            envelope,
+            authority=authority,
+        ),
     )
 
 

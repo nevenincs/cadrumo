@@ -68,21 +68,24 @@ def _persona(*values: ExpectedValue) -> Persona:
 
 
 def _passed_row(*values: ExpectedValue) -> TableRow:
-    (plan,) = planned_rows(_persona(*values), _envelope().horizon, _envelope())
+    with bundled_indexed_authority().operation() as operation:
+        (plan,) = planned_rows(_persona(*values), _envelope().horizon, _envelope(), authority=operation)
     return TableRow.from_plan(plan, Stage.PASSED, verify=Stage.PASSED, export=Stage.PASSED)
 
 
 @pytest.mark.parametrize("key", [_RESULT, _RESULT_ROLE])
 def test_a_role_resolves_to_the_box_the_official_design_prints_in_every_supported_year(key: str) -> None:
-    for year in _years():
-        casilla = resolve(edition_identities("303", year, _QUARTER), key)
-        assert casilla is not None
-        assert _form_number("303", year, casilla) == _RESULT_BOX
+    with bundled_indexed_authority().operation() as operation:
+        for year in _years():
+            casilla = resolve(edition_identities("303", year, _QUARTER, authority=operation), key)
+            assert casilla is not None
+            assert _form_number("303", year, casilla) == _RESULT_BOX
 
 
 def test_a_resolved_role_is_compared_at_its_casilla_and_passes_or_names_the_mismatch() -> None:
     year = _envelope().horizon - 1
-    casillas = edition_identities("303", year, _QUARTER)
+    with bundled_indexed_authority().operation() as operation:
+        casillas = edition_identities("303", year, _QUARTER, authority=operation)
     casilla = resolve(casillas, _RESULT)
     assert casilla is not None
     stated = compared([_value("303", (_RESULT, "1377.60"))], casillas, ())
@@ -93,7 +96,8 @@ def test_a_resolved_role_is_compared_at_its_casilla_and_passes_or_names_the_mism
 
 def test_a_resolved_role_is_not_unchecked_and_its_row_can_pass() -> None:
     value = _value("303", (_RESULT, "1377.60"))
-    assert unresolved_roles(value, _envelope().horizon - 1) == set()
+    with bundled_indexed_authority().operation() as operation:
+        assert unresolved_roles(value, _envelope().horizon - 1, authority=operation) == set()
     row = _passed_row(value)
     assert row.has_values
     assert row.unchecked == ()
@@ -102,7 +106,10 @@ def test_a_resolved_role_is_not_unchecked_and_its_row_can_pass() -> None:
 
 def test_a_role_absent_from_the_registry_is_unchecked_and_never_a_pass() -> None:
     value = _value("303", (_RESULT, "1377.60"), (_ABSENT, "1377.60"))
-    assert resolve(edition_identities("303", _envelope().horizon - 1, _QUARTER), _ABSENT) is None
+    with bundled_indexed_authority().operation() as operation:
+        assert (
+            resolve(edition_identities("303", _envelope().horizon - 1, _QUARTER, authority=operation), _ABSENT) is None
+        )
     row = _passed_row(value)
     assert row.unchecked == (f"role:{_ABSENT}",)
     assert row.verdict is Verdict.UNCHECKED
@@ -111,7 +118,8 @@ def test_a_role_absent_from_the_registry_is_unchecked_and_never_a_pass() -> None
 
 def test_a_role_several_casillas_share_is_unchecked() -> None:
     year = _envelope().horizon - 1
-    casillas = edition_identities("130", year, _QUARTER)
+    with bundled_indexed_authority().operation() as operation:
+        casillas = edition_identities("130", year, _QUARTER, authority=operation)
     assert sum(item.semantic_role == _SHARED_ROLE for item in casillas) > 1
     assert resolve(casillas, _SHARED_ROLE) is None
     row = _passed_row(_value("130", (_SHARED_ROLE, "10.00")))
@@ -121,7 +129,8 @@ def test_a_role_several_casillas_share_is_unchecked() -> None:
 
 def test_an_unresolved_role_the_row_does_not_list_stays_compared_against_no_value() -> None:
     year = _envelope().horizon - 1
-    casillas = edition_identities("303", year, _QUARTER)
+    with bundled_indexed_authority().operation() as operation:
+        casillas = edition_identities("303", year, _QUARTER, authority=operation)
     value = _value("303", (_ABSENT, "5.00"))
     assert compared([value], casillas, (f"role:{_ABSENT}",)) == []
     ((item, found),) = differing(compared([value], casillas, ()), {})

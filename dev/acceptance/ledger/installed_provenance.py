@@ -49,7 +49,7 @@ from dev.acceptance.installed_cli import (
 from dev.packaging.installed_wheel_binding import environment_interpreter
 
 from .installed_tui_cli_transport import installed_tui_cli_transport_result, text
-from .installed_tui_contracts import YEAR, LedgerInstalledTuiError
+from .installed_tui_contracts import LedgerInstalledTuiError, supported_year
 from .installed_tui_controls import (
     activate_button,
     open_invoice_detail,
@@ -78,7 +78,7 @@ def _import_cli_provenance_cases(
 ) -> tuple[dict[str, list[str]], list[ProvenanceCase]]:
     """Import cli provenance cases."""
     try:
-        cli.create_profile(year=YEAR)
+        cli.create_profile(year=supported_year())
     except InstalledCliError as error:
         raise LedgerInstalledTuiError("installed CLI profile creation failed") from error
     cli_cases = [case for case in cases if case.import_frontend == "cli"]
@@ -590,7 +590,7 @@ def _run_outer(args: argparse.Namespace) -> dict[str, object]:
         "wheel_sha256": wheel_sha256,
         "installed_extras": {"ofxtools": inspected.get("ofxtools_version")},
         "authority_generation": authority_generation(authority_root),
-        "year": YEAR,
+        "year": supported_year(),
         "product_origin": inspected["product_origin"],
         "product_init_path": inspected["product_init_path"],
         "product_init_sha256": inspected["product_init_sha256"],

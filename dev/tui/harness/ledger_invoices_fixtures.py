@@ -12,14 +12,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from enum import StrEnum
-from functools import cache
 from typing import Final, cast, override
 
 from textual.events import Mount
 from textual.screen import Screen
 from textual.widgets import Input, Select
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.domain.iva.schema import InvoiceKind
 from cadrumo.entrypoints.tests.persona_world import year_envelope
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
@@ -81,25 +81,30 @@ WIZARD_LEDGER_REF: Final = "FON-MAT-2"
 """The persona ledger row whose received invoice the wizard captures."""
 
 
-@cache
-def _wizard_values() -> tuple[tuple[str, str], ...]:
+_WIZARD_VALUES_CACHE: GovernedProjectionCache[str, tuple[tuple[str, str], ...]] = GovernedProjectionCache()
+
+
+def _wizard_values(authority: PinnedAuthorityOperation) -> tuple[tuple[str, str], ...]:
     """The wizard's inputs for the persona's received invoice, in the order the screen asks for them."""
-    with bundled_indexed_authority().operation() as operation:
-        envelope = year_envelope(operation)
-    persona = read_persona(WIZARD_PERSONA_ID, envelope=envelope)
-    (row,) = (row for row in persona.ledger if row.ref == WIZARD_LEDGER_REF)
-    if row.counterparty is None or row.taxable_base is None or row.iva_rate is None or row.invoice_number is None:
-        raise ValueError(f"persona ledger row {WIZARD_LEDGER_REF} does not carry a received invoice")
-    return (
-        ("counterparty_name", persona.identities.role(row.counterparty).field("legal_name")),
-        ("counterparty_nif", persona.identity(row.counterparty)),
-        ("country_code", "ES"),
-        ("invoice_number", row.invoice_number),
-        ("invoice_date", row.operation_date(envelope).isoformat()),
-        ("taxable_base", f"{row.taxable_base:f}"),
-        ("iva_rate", format((row.iva_rate * 100).normalize(), "f")),
-        ("notes", row.description),
-    )
+
+    def _compute() -> tuple[tuple[str, str], ...]:
+        envelope = year_envelope(authority)
+        persona = read_persona(WIZARD_PERSONA_ID, envelope=envelope)
+        (row,) = (row for row in persona.ledger if row.ref == WIZARD_LEDGER_REF)
+        if row.counterparty is None or row.taxable_base is None or row.iva_rate is None or row.invoice_number is None:
+            raise ValueError(f"persona ledger row {WIZARD_LEDGER_REF} does not carry a received invoice")
+        return (
+            ("counterparty_name", persona.identities.role(row.counterparty).field("legal_name")),
+            ("counterparty_nif", persona.identity(row.counterparty)),
+            ("country_code", "ES"),
+            ("invoice_number", row.invoice_number),
+            ("invoice_date", row.operation_date(envelope).isoformat()),
+            ("taxable_base", f"{row.taxable_base:f}"),
+            ("iva_rate", format((row.iva_rate * 100).normalize(), "f")),
+            ("notes", row.description),
+        )
+
+    return _WIZARD_VALUES_CACHE.get_or_compute(authority, "wizard_values", _compute)
 
 
 def _controller(doors: MemoryRecordDoors) -> LedgerWorkspaceController:
@@ -176,7 +181,9 @@ async def _import_outcome(host: InvoicesCaptureHost) -> None:
 
 
 async def _review_wizard(host: InvoicesCaptureHost) -> None:
-    for name, value in _wizard_values():
+    with bundled_indexed_authority().operation() as operation:
+        values = _wizard_values(operation)
+    for name, value in values:
         host.type_into(f"#ledger-invoices-wizard-{name.replace('_', '-')}", value)
     for _ in range(3):
         await host.press("ledger-invoices-wizard-next")

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Final
 
 from .scenario import (
-    YEARS,
+    scenario_years,
 )
 
 RECEIPT_SCHEMA: Final = "export-parity.seed-receipt/v1"
@@ -21,7 +21,9 @@ ACTOR: Final = "export-parity-seed"
 UNCHANGED_UPDATE: Final = "must change at least one ledger field"
 
 
-PROFILE: Final = f"income-{YEARS[0]}"
+def profile_name() -> str:
+    """Return the scenario profile identifier for the start year."""
+    return f"income-{scenario_years()[0]}"
 
 
 PERIODIC: Final = ("303", "130", "111", "115")

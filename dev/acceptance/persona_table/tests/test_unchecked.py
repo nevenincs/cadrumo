@@ -68,11 +68,13 @@ def _persona(*values: ExpectedValue) -> Persona:
 def _items(modelo: str, *values: ExpectedValue) -> tuple[str, ...]:
     envelope = _envelope()
     key = (modelo, envelope.horizon - 1, _PERIOD)
-    return unchecked_items(_persona(*values), envelope, key)
+    with bundled_indexed_authority().operation() as operation:
+        return unchecked_items(_persona(*values), envelope, key, authority=operation)
 
 
 def _planned(*values: ExpectedValue) -> PlannedRow:
-    (plan,) = planned_rows(_persona(*values), _envelope().horizon, _envelope())
+    with bundled_indexed_authority().operation() as operation:
+        (plan,) = planned_rows(_persona(*values), _envelope().horizon, _envelope(), authority=operation)
     return plan
 
 
@@ -139,7 +141,8 @@ def test_a_value_a_provision_replaces_is_not_listed() -> None:
     plain = _value(casillas=(("01", "1.00"),), concepts=(("clave", "A"),))
     governed = dataclasses.replace(_value(casillas=(("01", "2.00"),)), governed_by="ley:art-2")
     persona = _persona(plain, governed)
-    assert unchecked_items(persona, governed_envelope, ("130", year, _PERIOD)) == ()
+    with bundled_indexed_authority().operation() as operation:
+        assert unchecked_items(persona, governed_envelope, ("130", year, _PERIOD), authority=operation) == ()
 
 
 def test_unchecked_items_are_read_back_from_the_persona_at_the_rows_horizon() -> None:
@@ -149,5 +152,13 @@ def test_unchecked_items_are_read_back_from_the_persona_at_the_rows_horizon() ->
     plan = _planned(value)
     bare = dataclasses.replace(_passed(plan), unchecked=())
     assert bare.verdict is Verdict.PASSED
-    assert unchecked_items(persona, envelope, (plan.modelo, plan.year, plan.period)) == ("concept:clave",)
-    assert with_unchecked([dataclasses.replace(bare, persona="no-such-persona")], envelope)[0].unchecked == ()
+    with bundled_indexed_authority().operation() as operation:
+        assert unchecked_items(persona, envelope, (plan.modelo, plan.year, plan.period), authority=operation) == (
+            "concept:clave",
+        )
+        assert (
+            with_unchecked([dataclasses.replace(bare, persona="no-such-persona")], envelope, authority=operation)[
+                0
+            ].unchecked
+            == ()
+        )

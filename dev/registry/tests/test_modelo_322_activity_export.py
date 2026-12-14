@@ -20,7 +20,7 @@ from cadrumo.domain.submission.models import ModeloDraftStatus
 from ..compiler.authority import compiled_bundled_authority
 from ..compiler.loader import load_modelo_directory
 from ..workbook_demo import demonstration_producer
-from ..workbook_demo_cases import DEMO_CASES
+from ..workbook_demo_cases import demo_cases
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
@@ -56,7 +56,7 @@ def test_activity_byte_reads_only_the_explicit_fact(
     field = next(f for f in record.fields if f.id == field_id)
     assert field.kind == "casilla" and field.casilla_id == "decl.sin-actividad"
     assert field.computed_key is None
-    producer = demonstration_producer(next(c for c in DEMO_CASES if c.modelo == "322"))
+    producer = demonstration_producer(next(c for c in demo_cases() if c.modelo == "322"))
     assert producer is not None
     producer = producer.model_copy(
         update={"elections": producer.elections.model_copy(update={"result_disposition": disposition})}

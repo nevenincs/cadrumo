@@ -6,17 +6,20 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.storage.calc_sheets.records import TabName
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
 
 from ..workbook_demo import build_demonstration_plan
-from ..workbook_demo_cases import DemoCase
+from ..workbook_demo_cases import create_demo_case
 from ..workbook_demo_intracommunity import intracommunity_records, intracommunity_summary
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application, pytest.mark.usefixtures("governed_fact_scope")]
 
 
 def test_compiled_intracommunity_summary_and_correction_share_invoice_projection() -> None:
-    snapshot, plan = build_demonstration_plan(DemoCase("349", str(open_ended_revision("349").id), None, None))
+    with bundled_indexed_authority().operation() as operation:
+        case = create_demo_case("349", str(open_ended_revision("349").id), None, None, authority=operation)
+    snapshot, plan = build_demonstration_plan(case)
     summary = intracommunity_summary(snapshot)
     expected = {
         "numero-operadores": Decimal("2"),

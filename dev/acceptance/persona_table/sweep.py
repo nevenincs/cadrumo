@@ -16,7 +16,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from functools import cache
 from pathlib import Path
 
 import pytest
@@ -48,7 +47,8 @@ from cadrumo.application.modelo.workbench_projection import ModeloWorkbenchFormP
 from cadrumo.application.operations.public_scalar import restore_scalar
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.modelo_export_artefact import ModeloExportArtefact
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.entrypoints.tests.persona_materialisation import materialised_persona
 from cadrumo.entrypoints.tests.persona_operations import (
     enter_return_work_inputs,
@@ -132,20 +132,27 @@ __all__ = [
 ]
 
 
-@cache
-def _persona(persona_id: str) -> Persona:
-    return read_persona(persona_id, envelope=registry_envelope())
+_PERSONA_CACHE: GovernedProjectionCache[str, Persona] = GovernedProjectionCache(maxsize=128)
 
 
-def cases() -> list[pytest.ParameterSet]:
+def _persona(authority: PinnedAuthorityOperation, persona_id: str) -> Persona:
+    return _PERSONA_CACHE.get_or_compute(
+        authority,
+        persona_id,
+        lambda: read_persona(persona_id, envelope=registry_envelope(authority)),
+    )
+
+
+def cases(authority: PinnedAuthorityOperation) -> list[pytest.ParameterSet]:
     """One case per persona and horizon that has a selected return to run, under the environment's filters."""
     wanted = listed(PERSONAS_ENV)
+    envelope = registry_envelope(authority)
     return [
         pytest.param(persona_id, horizon, id=f"{persona_id}@{horizon}")
         for persona_id in persona_ids()
         if not wanted or persona_id in wanted
-        for horizon in replay_horizons(registry_envelope())
-        if plan_rows(persona_id, horizon)[1]
+        for horizon in replay_horizons(envelope)
+        if plan_rows(persona_id, horizon, authority=authority)[1]
     ]
 
 
@@ -481,7 +488,11 @@ def _differing(
     got = {item.key: restore_scalar(item.value) for item in calculated.calculation.casilla_values}
     got, _conflicts = merge_row_figures(got, rows)
     unit = calculated.unit
-    casillas = revision_identities(unit.modelo, unit.revision_id) if any(value.roles for value in values) else ()
+    if any(value.roles for value in values):
+        with bundled_indexed_authority().operation() as operation:
+            casillas = revision_identities(unit.modelo, unit.revision_id, authority=operation)
+    else:
+        casillas = ()
     return differing(compared(values, casillas, unchecked), got)
 
 
@@ -659,12 +670,19 @@ def _file_locally(
     return FILED_LOCALLY
 
 
-@pytest.mark.parametrize(("persona_id", "horizon"), cases())
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Parametrize ``test_persona_returns`` lazily at collection time rather than import time."""
+    if metafunc.definition.name == "test_persona_returns":
+        with bundled_indexed_authority().operation() as operation:
+            metafunc.parametrize(("persona_id", "horizon"), cases(operation))
+
+
 def test_persona_returns(tmp_path: Path, persona_id: str, horizon: int) -> None:
     """Replay one persona under one horizon and append a row for every return it owes there."""
     out = Path(os.environ[OUT_ENV])
-    plans, emitted = plan_rows(persona_id, horizon)
-    persona = _persona(persona_id)
+    with bundled_indexed_authority().operation() as operation:
+        plans, emitted = plan_rows(persona_id, horizon, authority=operation)
+        persona = _persona(operation, persona_id)
     try:
         with materialised_persona(
             persona_id, tmp_path, replay_scope(persona), reuse=True, horizon=horizon

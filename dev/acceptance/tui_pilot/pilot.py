@@ -38,6 +38,7 @@ from cadrumo.core.config import override_settings
 from cadrumo.core.logging import get_logger
 from cadrumo.core.modelo_export_artefact import ModeloExportArtefact
 from cadrumo.core.operations import OperationTerminalCondition
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.modelos.verification_report import VerificationCompletenessStatus
 from cadrumo.entrypoints.tests.persona_history_replay import filing_key
 from cadrumo.entrypoints.tests.persona_materialisation import materialised_persona
@@ -548,9 +549,10 @@ def run_persona(persona_id: str, tmp_path: Path) -> PersonaRun:
     finishes, so nothing a crash comes after is lost. A replay that did not load, or loaded without some block,
     appends a persona line of its own horizon, which speaks only for the table rows of that horizon.
     """
-    envelope = pilot_envelope()
-    persona = read_persona(persona_id, envelope=envelope)
-    plan = pilot_plan(persona_id, table_rows_path(), envelope)
+    with bundled_indexed_authority().operation() as operation:
+        envelope = pilot_envelope(operation)
+        persona = read_persona(persona_id, envelope=envelope)
+        plan = pilot_plan(persona_id, table_rows_path(), envelope, authority=operation)
     loaded = PilotRow(persona=persona_id)
     write_rows([replace(loaded, reasons=[])])
     reported = [_not_planned(table) for table in plan.unplanned]

@@ -147,57 +147,67 @@ def test_horizons_span_the_registry_envelope_newest_first() -> None:
 
 def test_every_applicable_obligation_period_is_a_row_at_the_real_horizon() -> None:
     envelope = _envelope()
-    for persona_id in persona_ids():
-        persona = _persona(persona_id)
-        planned = {(row.modelo, row.year, row.period) for row in planned_rows(persona, envelope.horizon, envelope)}
-        owed = {
-            (item.modelo, item.year.resolve(envelope), period)
-            for item in persona.expectations.obligations
-            if item.applicable is True
-            for period in item.periods
-        }
-        assert owed <= planned, persona_id
+    with bundled_indexed_authority().operation() as operation:
+        for persona_id in persona_ids():
+            persona = _persona(persona_id)
+            planned = {
+                (row.modelo, row.year, row.period)
+                for row in planned_rows(persona, envelope.horizon, envelope, authority=operation)
+            }
+            owed = {
+                (item.modelo, item.year.resolve(envelope), period)
+                for item in persona.expectations.obligations
+                if item.applicable is True
+                for period in item.periods
+            }
+            assert owed <= planned, persona_id
 
 
 def test_every_return_of_a_persona_history_is_a_row_the_table_runs_live() -> None:
     envelope = _envelope()
-    for persona_id in persona_ids():
-        persona = _persona(persona_id)
-        planned = {(row.modelo, row.year, row.period) for row in planned_rows(persona, envelope.horizon, envelope)}
-        history = {
-            (block.modelo, block.year.resolve(envelope), period)
-            for block in (*persona.filed_returns, *persona.calculated_returns)
-            for period in block.periods
-        }
-        assert history <= planned, persona_id
+    with bundled_indexed_authority().operation() as operation:
+        for persona_id in persona_ids():
+            persona = _persona(persona_id)
+            planned = {
+                (row.modelo, row.year, row.period)
+                for row in planned_rows(persona, envelope.horizon, envelope, authority=operation)
+            }
+            history = {
+                (block.modelo, block.year.resolve(envelope), period)
+                for block in (*persona.filed_returns, *persona.calculated_returns)
+                for period in block.periods
+            }
+            assert history <= planned, persona_id
 
 
 def test_a_return_an_obligation_states_not_applicable_is_only_a_not_owed_row_carrying_stated_values() -> None:
     envelope = _envelope()
-    for persona_id in persona_ids():
-        persona = _persona(persona_id)
-        rows = planned_rows(persona, envelope.horizon, envelope)
-        planned = {(row.modelo, row.year, row.period) for row in rows if row.owed}
-        assert all(row.has_values for row in rows if not row.owed), persona_id
-        filed = {
-            (block.modelo, block.year.resolve(envelope), period)
-            for block in (*persona.filed_returns, *persona.calculated_returns)
-            for period in block.periods
-        }
-        absent = {
-            (item.modelo, item.year.resolve(envelope), period)
-            for item in persona.expectations.obligations
-            if item.applicable is False
-            for period in item.periods
-        }
-        assert not (absent - filed) & planned, persona_id
+    with bundled_indexed_authority().operation() as operation:
+        for persona_id in persona_ids():
+            persona = _persona(persona_id)
+            rows = planned_rows(persona, envelope.horizon, envelope, authority=operation)
+            planned = {(row.modelo, row.year, row.period) for row in rows if row.owed}
+            assert all(row.has_values for row in rows if not row.owed), persona_id
+            filed = {
+                (block.modelo, block.year.resolve(envelope), period)
+                for block in (*persona.filed_returns, *persona.calculated_returns)
+                for period in block.periods
+            }
+            absent = {
+                (item.modelo, item.year.resolve(envelope), period)
+                for item in persona.expectations.obligations
+                if item.applicable is False
+                for period in item.periods
+            }
+            assert not (absent - filed) & planned, persona_id
 
 
 def test_a_shifted_horizon_moves_every_row_down_by_the_shift() -> None:
     envelope = _envelope()
     persona = _persona("autonomo-fontanero")
-    real = planned_rows(persona, envelope.horizon, envelope)
-    shifted = planned_rows(persona, envelope.horizon - 1, envelope)
+    with bundled_indexed_authority().operation() as operation:
+        real = planned_rows(persona, envelope.horizon, envelope, authority=operation)
+        shifted = planned_rows(persona, envelope.horizon - 1, envelope, authority=operation)
     moved = {(row.modelo, row.year - 1, row.period) for row in real if row.year - 1 >= envelope.floor}
     assert moved <= {(row.modelo, row.year, row.period) for row in shifted}
     assert all(row.horizon == envelope.horizon - 1 for row in shifted)
@@ -205,7 +215,8 @@ def test_a_shifted_horizon_moves_every_row_down_by_the_shift() -> None:
 
 def test_a_filter_keeps_only_the_named_modelos_and_years() -> None:
     envelope = _envelope()
-    rows = planned_rows(_persona("autonomo-fontanero"), envelope.horizon, envelope)
+    with bundled_indexed_authority().operation() as operation:
+        rows = planned_rows(_persona("autonomo-fontanero"), envelope.horizon, envelope, authority=operation)
     kept = select(rows, modelos=("130",), years=(envelope.horizon - 1,))
     assert kept
     assert {(row.modelo, row.year) for row in kept} == {("130", envelope.horizon - 1)}
@@ -282,19 +293,21 @@ def test_a_row_built_with_figures_is_recorded_even_when_they_are_none_and_one_wi
 
 def test_every_return_with_stated_casillas_has_an_oracle_even_beside_concept_only_values() -> None:
     envelope = _envelope()
-    for persona_id in persona_ids():
-        persona = _persona(persona_id)
-        planned = {row.key: row for row in planned_rows(persona, envelope.horizon, envelope)}
-        for year, value in in_force(persona.expectations.values, envelope):
-            if value.casillas and value.counterparty is None:
-                key = (persona_id, value.modelo, year, value.period)
-                assert planned[key].has_values, key
-                assert set(value.legal_ref) <= set(planned[key].sources), key
+    with bundled_indexed_authority().operation() as operation:
+        for persona_id in persona_ids():
+            persona = _persona(persona_id)
+            planned = {row.key: row for row in planned_rows(persona, envelope.horizon, envelope, authority=operation)}
+            for year, value in in_force(persona.expectations.values, envelope):
+                if value.casillas and value.counterparty is None:
+                    key = (persona_id, value.modelo, year, value.period)
+                    assert planned[key].has_values, key
+                    assert set(value.legal_ref) <= set(planned[key].sources), key
 
 
 def test_a_replay_runs_each_quarter_before_the_annual_returns_of_its_year() -> None:
     envelope = _envelope()
-    rows = planned_rows(_persona("traductora-profesional"), envelope.horizon, envelope)
+    with bundled_indexed_authority().operation() as operation:
+        rows = planned_rows(_persona("traductora-profesional"), envelope.horizon, envelope, authority=operation)
     order = [(row.year, row.modelo, row.period) for row in rows]
     for year, modelo, period in order:
         if period != "0A":
@@ -314,7 +327,8 @@ def test_a_return_whose_period_has_not_ended_by_the_scenario_day_is_not_owed_yet
         dataclasses.replace(_plan(), year=year - 1, period="0A"),
         dataclasses.replace(_plan(), period="0A"),
     )
-    kept = ended([ended_quarter, open_quarter, last_year, this_year], today)
+    with bundled_indexed_authority().operation() as operation:
+        kept = ended([ended_quarter, open_quarter, last_year, this_year], today, authority=operation)
     assert kept == [ended_quarter, last_year]
 
 
@@ -384,15 +398,19 @@ def test_the_planner_marks_floor_year_rows_whose_prior_year_history_the_floor_dr
             before = {
                 record.year.resolve(lowered, biographical=True) for record in persona.below_floor if record.history
             }
-            for row in planned_rows(persona, horizon, envelope):
-                expected = row.year == envelope.floor and envelope.floor - 1 in before
-                assert row.floor_source_dropped is expected, (persona_id, horizon, row.key)
-                marked += expected
-                unmarked += not expected and row.year == envelope.floor
+            with bundled_indexed_authority().operation() as operation:
+                for row in planned_rows(persona, horizon, envelope, authority=operation):
+                    expected = row.year == envelope.floor and envelope.floor - 1 in before
+                    assert row.floor_source_dropped is expected, (persona_id, horizon, row.key)
+                    marked += expected
+                    unmarked += not expected and row.year == envelope.floor
     assert marked
     assert unmarked
     persona = read_persona("autonomo-fontanero", envelope=envelope)
-    assert not any(row.floor_source_dropped for row in planned_rows(persona, envelope.horizon, envelope))
+    with bundled_indexed_authority().operation() as operation:
+        assert not any(
+            row.floor_source_dropped for row in planned_rows(persona, envelope.horizon, envelope, authority=operation)
+        )
 
 
 _FONTANERO = "autonomo-fontanero"
@@ -432,15 +450,19 @@ def _stated_not_owed(persona: Persona, envelope: YearEnvelope) -> tuple[Persona,
 def test_a_stated_return_an_obligation_states_not_applicable_is_a_not_owed_row() -> None:
     envelope = _envelope()
     persona, key = _stated_not_owed(_persona(_FONTANERO), envelope)
-    rows = {(row.modelo, row.year, row.period): row for row in planned_rows(persona, envelope.horizon, envelope)}
-    assert key in rows
-    assert rows[key].owed is False
-    assert rows[key].has_values
-    assert all(row.owed for found, row in rows.items() if found != key)
-    untouched = {
-        (row.modelo, row.year, row.period): row.owed
-        for row in planned_rows(_persona(_FONTANERO), envelope.horizon, envelope)
-    }
+    with bundled_indexed_authority().operation() as operation:
+        rows = {
+            (row.modelo, row.year, row.period): row
+            for row in planned_rows(persona, envelope.horizon, envelope, authority=operation)
+        }
+        assert key in rows
+        assert rows[key].owed is False
+        assert rows[key].has_values
+        assert all(row.owed for found, row in rows.items() if found != key)
+        untouched = {
+            (row.modelo, row.year, row.period): row.owed
+            for row in planned_rows(_persona(_FONTANERO), envelope.horizon, envelope, authority=operation)
+        }
     assert untouched[key] is True
 
 
@@ -454,7 +476,11 @@ def test_a_not_applicable_return_without_stated_values_stays_no_row() -> None:
         if not (value.modelo == modelo and value.period == period and value.year.resolve(envelope) == key[1])
     )
     bare = dataclasses.replace(persona, expectations=dataclasses.replace(persona.expectations, values=without))
-    assert key not in {(row.modelo, row.year, row.period) for row in planned_rows(bare, envelope.horizon, envelope)}
+    with bundled_indexed_authority().operation() as operation:
+        assert key not in {
+            (row.modelo, row.year, row.period)
+            for row in planned_rows(bare, envelope.horizon, envelope, authority=operation)
+        }
 
 
 def _suppressed(key: tuple[str, int, str], verdict: str) -> CalendarObservation:
@@ -516,8 +542,11 @@ def test_the_replay_runs_a_years_instalments_in_payment_order_before_its_annual_
     """A Modelo 202 instalment reads the earlier ones and the Modelo 200 folds them all, so order follows their ends."""
     year = _envelope().horizon - 1
     keys = [("200", year, "0A"), ("202", year, "3P"), ("303", year, "4T"), ("202", year, "2P"), ("202", year, "1P")]
-    ordered = sorted(keys, key=chain_order)
-    instalments = [key[2] for key in ordered if key[0] == "202"]
-    assert instalments == ["1P", "2P", "3P"]
-    assert ordered[-1] == ("200", year, "0A")
-    assert sorted(keys, key=chain_order) == sorted(reversed(keys), key=chain_order)
+    with bundled_indexed_authority().operation() as operation:
+        ordered = sorted(keys, key=lambda item: chain_order(item, authority=operation))
+        instalments = [key[2] for key in ordered if key[0] == "202"]
+        assert instalments == ["1P", "2P", "3P"]
+        assert ordered[-1] == ("200", year, "0A")
+        assert sorted(keys, key=lambda item: chain_order(item, authority=operation)) == sorted(
+            reversed(keys), key=lambda item: chain_order(item, authority=operation)
+        )

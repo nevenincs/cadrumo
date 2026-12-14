@@ -9,6 +9,7 @@ from typing import Literal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.tests.persona_expectations import per_period_modelos
 from cadrumo.tests.persona_types import ExpectedObligation, ExpectedValue, YearToken
 
@@ -328,7 +329,8 @@ def test_a_value_stating_only_roles_is_asserted() -> None:
 
 def test_a_role_is_compared_at_the_casilla_of_the_return_edition() -> None:
     year = envelope().horizon - 1
-    casilla = resolve(edition_identities(_ROLE_MODELO, year, _ROLE_PERIOD), _ROLE)
+    with bundled_indexed_authority().operation() as operation:
+        casilla = resolve(edition_identities(_ROLE_MODELO, year, _ROLE_PERIOD, authority=operation), _ROLE)
     assert casilla is not None
     value = _role_value((_ROLE, "10.00"))
     passed = assess_value(year, value, CalculationObservation(casillas={casilla: "10"}))

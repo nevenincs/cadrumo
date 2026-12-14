@@ -76,12 +76,12 @@ import os
 import sys
 import tomllib
 from collections.abc import Sequence
-from functools import cache
 from pathlib import Path
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.entrypoints.tests.persona_world import year_envelope
 from cadrumo.tests.persona_types import YearEnvelope
 from cadrumo.tests.personas import persona_ids
@@ -107,15 +107,16 @@ _STAGE_ORDER_HELP = (
 )
 
 
-@cache
-def _envelope() -> YearEnvelope:
-    with bundled_indexed_authority().operation() as operation:
-        return year_envelope(operation)
+_ENVELOPE_CACHE: GovernedProjectionCache[str, YearEnvelope] = GovernedProjectionCache()
 
 
-def _horizon() -> int:
+def _envelope(authority: PinnedAuthorityOperation) -> YearEnvelope:
+    return _ENVELOPE_CACHE.get_or_compute(authority, "envelope", lambda: year_envelope(authority))
+
+
+def _horizon(authority: PinnedAuthorityOperation) -> int:
     """The registry's horizon, on which the baseline's year tokens resolve."""
-    return _envelope().horizon
+    return _envelope(authority).horizon
 
 
 def _rows_from(paths: Sequence[Path], *, current: bool = True) -> dict[tuple[str, str, int, str], TableRow]:
@@ -127,8 +128,10 @@ def _rows_from(paths: Sequence[Path], *, current: bool = True) -> dict[tuple[str
     files: list[Path] = []
     for path in paths:
         files += sorted(path.glob("*.jsonl")) if path.is_dir() else [path]
-    latest = latest_rows(read_rows(files, horizon=_horizon()))
-    rows = with_unchecked(latest.values(), _envelope()) if current else list(latest.values())
+    with bundled_indexed_authority().operation() as operation:
+        envelope = _envelope(operation)
+        latest = latest_rows(read_rows(files, horizon=envelope.horizon))
+        rows = with_unchecked(latest.values(), envelope, authority=operation) if current else list(latest.values())
     return {row.key: row for row in rows}
 
 
@@ -189,17 +192,20 @@ def _coverage(args: argparse.Namespace) -> int:
     if not observed.exists():
         sys.stderr.write(f"coverage not compared: the calendar collector wrote nothing (pytest {status})\n")
         return 2
-    envelope = _envelope()
-    horizon = envelope.horizon
-    wanted = [persona_id for persona_id in persona_ids() if not args.persona or persona_id in args.persona]
-    personas = {persona_id: persona_at(persona_id, horizon, envelope) for persona_id in wanted}
-    table = {
-        persona_id: [(row.modelo, row.year, row.period) for row in owed_rows(persona, horizon, envelope)]
-        for persona_id, persona in personas.items()
-    }
-    days = {persona_id: persona.as_of.resolve(envelope) for persona_id, persona in personas.items()}
-    observations, refusals = read_observations(observed)
-    report = compare(horizon, table, observations, days, refusals)
+    with bundled_indexed_authority().operation() as operation:
+        envelope = _envelope(operation)
+        horizon = envelope.horizon
+        wanted = [persona_id for persona_id in persona_ids() if not args.persona or persona_id in args.persona]
+        personas = {persona_id: persona_at(persona_id, horizon, envelope) for persona_id in wanted}
+        table = {
+            persona_id: [
+                (row.modelo, row.year, row.period) for row in owed_rows(persona, horizon, envelope, authority=operation)
+            ]
+            for persona_id, persona in personas.items()
+        }
+        days = {persona_id: persona.as_of.resolve(envelope) for persona_id, persona in personas.items()}
+        observations, refusals = read_observations(observed)
+        report = compare(horizon, table, observations, days, refusals, authority=operation)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report.to_json(), encoding="utf-8", newline="\n")
     observed.unlink()
@@ -253,8 +259,10 @@ def _baseline(args: argparse.Namespace) -> int:
     by_persona: dict[str, list[TableRow]] = {}
     for key in sorted(rows):
         by_persona.setdefault(key[0], []).append(rows[key])
+    with bundled_indexed_authority().operation() as operation:
+        horizon = _horizon(operation)
     for persona, persona_rows in by_persona.items():
-        text = "".join(row.to_baseline_json(_horizon()) + "\n" for row in persona_rows)
+        text = "".join(row.to_baseline_json(horizon) + "\n" for row in persona_rows)
         (args.dir / f"{persona}.jsonl").write_text(text, encoding="utf-8", newline="\n")
     return 0
 

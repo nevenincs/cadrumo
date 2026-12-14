@@ -51,6 +51,7 @@ from cadrumo.application.modelo.workbench_projection import (
 )
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.modelo_export_artefact import ModeloExportArtefact
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.modelos.filing_record import ExternalEvidenceKind
 from cadrumo.entrypoints.tests.modelo_filing_state_support import filing_state_of_form
 from cadrumo.entrypoints.tests.persona_materialisation import materialised_persona
@@ -181,9 +182,10 @@ def _first_return(materialised: MaterialisedPersona, plans: list[PlannedRow], ex
 
 
 def test_the_filing_state_read_equals_the_form_read_at_every_filing_step(tmp_path: Path) -> None:
-    envelope = registry_envelope()
-    persona = read_persona(_PERSONA, envelope=envelope)
-    plans, _ = plan_rows(_PERSONA, envelope.horizon)
+    with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
+        persona = read_persona(_PERSONA, envelope=envelope)
+        plans, _ = plan_rows(_PERSONA, envelope.horizon, authority=operation)
     exports = tmp_path / "exports"
     exports.mkdir()
     with materialised_persona(_PERSONA, tmp_path, replay_scope(persona), reuse=True) as materialised:

@@ -41,7 +41,7 @@ from .cli_preflight import fresh_directory
 from .installed_tui_controls import assert_capture_unavailable, assert_recorded_reopen, run_work_lifecycle
 from .installed_tui_runtime import installed_foreground_runtime
 from .installed_tui_seed import WithholdingWork, seed_withholding_work
-from .scenario import SUPPORTED_YEAR, InstalledAnnualCliSlice, build_installed_annual_cli_slices
+from .scenario import InstalledAnnualCliSlice, build_installed_annual_cli_slices, supported_year
 
 _SCHEMA = "retenciones-installed-runtime-tui-continuation-v1"
 _MODULE = "dev.acceptance.retenciones.installed_tui_withholding"
@@ -292,11 +292,12 @@ def run_child(args: argparse.Namespace) -> dict[str, Any]:
         raise InstalledTuiChildError("installed withholding child has no stdin credential")
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     targets = tuple(WithholdingWork(**target) for target in manifest["works"])
-    if not targets or any(target.year != SUPPORTED_YEAR for target in targets):
-        raise InstalledTuiChildError("installed withholding child has no supported work coordinates")
     works: list[dict[str, Any]] = []
     capture_checked = False
     with bundled_indexed_authority().operation() as operation:
+        expected_year = supported_year(operation)
+        if not targets or any(target.year != expected_year for target in targets):
+            raise InstalledTuiChildError("installed withholding child has no supported work coordinates")
         generation = operation.generation.logical_generation
         if generation != manifest["authority_generation"]:
             raise InstalledTuiChildError("installed withholding authority changed after public seeding")
@@ -496,11 +497,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--workspace-root", type=Path, default=Path(__file__).resolve().parents[3])
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--receipt", type=Path, required=True)
-    parser.add_argument("--year", type=int, choices=(SUPPORTED_YEAR,), default=SUPPORTED_YEAR)
+    parser.add_argument("--year", type=int, default=None)
     parser.add_argument("--child-phase", choices=("lifecycle", "reopen"))
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--timeout-seconds", type=int, default=1800)
     args = parser.parse_args(argv)
+    expected_year = supported_year()
+    if args.year is None:
+        args.year = expected_year
+    elif args.year != expected_year:
+        parser.error(f"argument --year: invalid choice: {args.year} (choose from {expected_year})")
     if args.receipt.exists():
         parser.error("withholding continuation receipt must be fresh")
     try:

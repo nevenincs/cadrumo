@@ -44,8 +44,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 def _row(persona_id: str, modelo: str, year_offset: int, period: str) -> PlannedRow:
     """The planner's row of ``modelo`` ``period`` in the year ``year_offset`` from the registry horizon."""
-    horizon = registry_envelope().horizon
-    rows, _emitted = plan_rows(persona_id, horizon)
+    with bundled_indexed_authority().operation() as operation:
+        horizon = registry_envelope(operation).horizon
+        rows, _emitted = plan_rows(persona_id, horizon, authority=operation)
     year = horizon + year_offset
     return next(row for row in rows if (row.modelo, row.year, row.period) == (modelo, year, period))
 
@@ -55,10 +56,15 @@ def _opaque(value: object) -> object:
     return value
 
 
-def _world(persona_id: str, operation: object, attested: tuple[AttestedPriorValue, ...] | None = None) -> PersonaWorld:
-    persona = persona_under_horizon(persona_id, registry_envelope().horizon)
+def _world(
+    persona_id: str,
+    operation: PinnedAuthorityOperation,
+    attested: tuple[AttestedPriorValue, ...] | None = None,
+) -> PersonaWorld:
+    envelope = registry_envelope(operation)
+    persona = persona_under_horizon(operation, persona_id, envelope.horizon)
     held = SimpleNamespace(
-        envelope=registry_envelope(),
+        envelope=envelope,
         operation=operation,
         attested_prior_values=persona.attested_prior_values if attested is None else attested,
         work_inputs=persona.work_inputs,
@@ -67,8 +73,8 @@ def _world(persona_id: str, operation: object, attested: tuple[AttestedPriorValu
     return cast(PersonaWorld, _opaque(held))
 
 
-def _materialised(persona_id: str, operation: object) -> MaterialisedPersona:
-    persona = persona_under_horizon(persona_id, registry_envelope().horizon)
+def _materialised(persona_id: str, operation: PinnedAuthorityOperation) -> MaterialisedPersona:
+    persona = persona_under_horizon(operation, persona_id, registry_envelope(operation).horizon)
     held = SimpleNamespace(persona=persona, world=_world(persona_id, operation))
     return cast(MaterialisedPersona, _opaque(held))
 
@@ -99,8 +105,9 @@ def test_a_pending_amount_is_said_by_its_box_when_positive_and_with_at_most_two_
 
 
 def test_the_pending_carries_of_a_year_travel_as_one_statement_of_every_family_the_persona_names() -> None:
-    envelope = registry_envelope()
-    persona = persona_under_horizon("asalariada-familia", envelope.horizon)
+    with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
+        persona = persona_under_horizon(operation, "asalariada-familia", envelope.horizon)
     families = (
         "renta_negative_general_bases_pending",
         "renta_negative_savings_capital_income_pending",
@@ -114,8 +121,9 @@ def test_the_pending_carries_of_a_year_travel_as_one_statement_of_every_family_t
 
 
 def test_no_carry_is_stated_for_a_return_that_is_not_a_modelo_100_or_for_a_year_the_persona_is_silent_on() -> None:
-    envelope = registry_envelope()
-    persona = persona_under_horizon("autonomo-electricista", envelope.horizon)
+    with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
+        persona = persona_under_horizon(operation, "autonomo-electricista", envelope.horizon)
 
     assert carry_statements(persona.prior_carries, envelope, _row("autonomo-electricista", "130", -1, "1T")) == ()
     assert carry_statements((), envelope, _row("autonomo-electricista", "100", -1, "0A")) == ()
@@ -159,9 +167,9 @@ def test_the_values_the_operator_types_resolve_to_their_casillas_and_the_figures
     }
     assert len(typed) == 9
     assert {item.phase for item in figures} == {Phase.AFTER_CALCULATION}
-    envelope = registry_envelope()
-    persona = persona_under_horizon("sociedad-limitada", envelope.horizon)
     with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
+        persona = persona_under_horizon(operation, "sociedad-limitada", envelope.horizon)
         declared = revision_bindings_by_id(operation.revision_for_context("200", filing_year=plan.year, period="0A"))
     stated = [
         entry
@@ -177,14 +185,15 @@ def test_the_values_the_operator_types_resolve_to_their_casillas_and_the_figures
 
 def _incn_entry() -> AttestedPriorValue:
     """The sociedad-limitada attestation that states ``where_declared``, which only some editions declare."""
-    persona = persona_under_horizon("sociedad-limitada", registry_envelope().horizon)
+    with bundled_indexed_authority().operation() as operation:
+        persona = persona_under_horizon(operation, "sociedad-limitada", registry_envelope(operation).horizon)
     (entry,) = (item for item in persona.attested_prior_values if item.where_declared)
     return entry
 
 
 def _declaring_and_lacking(operation: PinnedAuthorityOperation, entry: AttestedPriorValue) -> tuple[int, int]:
     """A supported filing year whose edition declares the entry's binding, and one whose edition lacks it."""
-    envelope = registry_envelope()
+    envelope = registry_envelope(operation)
     declares = {
         year: entry.binding
         in revision_bindings_by_id(operation.revision_for_context(entry.modelo, filing_year=year, period=entry.period))
@@ -198,7 +207,7 @@ def _declaring_and_lacking(operation: PinnedAuthorityOperation, entry: AttestedP
 
 def _stated_in(operation: PinnedAuthorityOperation, entry: AttestedPriorValue, year: int) -> tuple[Statement, ...]:
     """The prior-value statements of the Modelo 200 return of ``year`` for a persona that states only ``entry``."""
-    envelope = registry_envelope()
+    envelope = registry_envelope(operation)
     stated = dataclasses.replace(entry, year=YearToken(anchor="horizon", offset=year - envelope.horizon))
     plan = dataclasses.replace(_row("sociedad-limitada", "200", -1, "0A"), year=year)
     return prior_value_statements(_world("sociedad-limitada", operation, (stated,)), plan)
@@ -251,7 +260,8 @@ def test_the_work_income_statement_follows_the_calculation_of_the_ejercicio_it_i
 
 def test_a_pending_total_the_table_refuses_is_a_refusal_not_a_door_and_a_persona_without_one_states_nothing() -> None:
     plan = _row("arrendador-jubilado", "100", -1, "0A")
-    persona = persona_under_horizon("arrendador-jubilado", registry_envelope().horizon)
+    with bundled_indexed_authority().operation() as operation:
+        persona = persona_under_horizon(operation, "arrendador-jubilado", registry_envelope(operation).horizon)
     stated = [
         dataclasses.replace(rental, pendiente_intereses_reparacion=Decimal("5")) for rental in persona.rental_properties
     ]

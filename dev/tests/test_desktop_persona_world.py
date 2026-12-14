@@ -107,9 +107,12 @@ def test_world_holds_the_rows_the_table_plans_and_a_profile_that_signs_in(
     assert os.environ.get(STORAGE_ROOT_ENV) == ambient
     report = json.loads(capsys.readouterr().out)
 
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
     from ..acceptance.persona_table import sweep
 
-    plans, _emitted = sweep.plan_rows(persona, horizon)
+    with bundled_indexed_authority().operation() as operation:
+        plans, _emitted = sweep.plan_rows(persona, horizon, authority=operation)
     assert [(row["modelo"], row["year"], row["period"]) for row in report["rows"]] == [
         (plan.modelo, plan.year, plan.period) for plan in plans
     ]

@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import cast
 
 from cadrumo.domain.calculations.registry.applicability_models import ApplicabilityVerdict
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.tests.persona_expectations import values_in_force
 from cadrumo.tests.persona_sections import filed_period_order
 from cadrumo.tests.persona_types import ExpectedValue, Persona, PersonaCatalogueError, YearEnvelope, YearToken
@@ -466,7 +468,13 @@ def replay_horizons(envelope: YearEnvelope) -> tuple[int, ...]:
     return tuple(range(envelope.horizon, envelope.floor - 1, -1))
 
 
-def planned_rows(persona: Persona, horizon: int, envelope: YearEnvelope) -> list[PlannedRow]:
+def planned_rows(
+    persona: Persona,
+    horizon: int,
+    envelope: YearEnvelope,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> list[PlannedRow]:
     """The returns ``persona`` owes when replayed under ``horizon``, one per modelo, year and period.
 
     A return is owed when an obligation states it applicable, the persona's
@@ -481,7 +489,7 @@ def planned_rows(persona: Persona, horizon: int, envelope: YearEnvelope) -> list
     """
     shifted = dataclasses.replace(envelope, horizon=horizon)
     stated = _stated_values(persona, shifted)
-    unchecked = unchecked_by_key(in_force(persona.expectations.values, shifted))
+    unchecked = unchecked_by_key(in_force(persona.expectations.values, shifted), authority=authority)
     not_applicable = _obligation_keys(persona, shifted, applicable=False)
     owed = _obligation_keys(persona, shifted, applicable=True) | _history_keys(persona, shifted)
     stated_only = set(stated) - not_applicable
@@ -499,27 +507,44 @@ def planned_rows(persona: Persona, horizon: int, envelope: YearEnvelope) -> list
             floor_source_dropped=year == shifted.floor and _history_dropped_before(persona, shifted, year - 1),
             owed=(modelo, year, period) not in not_owed,
         )
-        for modelo, year, period in sorted(keys, key=chain_order)
+        for modelo, year, period in sorted(keys, key=lambda item: chain_order(item, authority=authority))
         if year is not None
     ]
 
 
-def owed_rows(persona: Persona, horizon: int, envelope: YearEnvelope) -> list[PlannedRow]:
+def owed_rows(
+    persona: Persona,
+    horizon: int,
+    envelope: YearEnvelope,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> list[PlannedRow]:
     """The rows the replay of ``persona`` under ``horizon`` runs: the planned ones whose period ended by its day."""
     today = persona.as_of.resolve(dataclasses.replace(envelope, horizon=horizon))
-    return ended(planned_rows(persona, horizon, envelope), today)
+    return ended(planned_rows(persona, horizon, envelope, authority=authority), today, authority=authority)
 
 
-def unchecked_items(persona: Persona, envelope: YearEnvelope, key: tuple[str, int | None, str]) -> tuple[str, ...]:
+def unchecked_items(
+    persona: Persona,
+    envelope: YearEnvelope,
+    key: tuple[str, int | None, str],
+    *,
+    authority: PinnedAuthorityOperation,
+) -> tuple[str, ...]:
     """The sorted items the persona states for return ``key`` (modelo, year, period) that are not compared.
 
     ``envelope`` carries the replay horizon. Values are the in-force ones the planner takes, so a value a provision
     replaces is not listed; a ``not_sourced`` casilla is listed, since the return is known to lack the law's figure.
     """
-    return unchecked_by_key(in_force(persona.expectations.values, envelope)).get(key, ())
+    return unchecked_by_key(in_force(persona.expectations.values, envelope), authority=authority).get(key, ())
 
 
-def with_unchecked(rows: Iterable[TableRow], envelope: YearEnvelope) -> list[TableRow]:
+def with_unchecked(
+    rows: Iterable[TableRow],
+    envelope: YearEnvelope,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> list[TableRow]:
     """``rows`` with their unchecked items read from the persona at each row's replay horizon.
 
     A persona the catalogue no longer holds keeps the items its row was written with.
@@ -535,7 +560,7 @@ def with_unchecked(rows: Iterable[TableRow], envelope: YearEnvelope) -> list[Tab
             kept.append(row)
             continue
         shifted = dataclasses.replace(envelope, horizon=row.horizon)
-        items = unchecked_items(persona, shifted, (row.modelo, row.year, row.period))
+        items = unchecked_items(persona, shifted, (row.modelo, row.year, row.period), authority=authority)
         kept.append(dataclasses.replace(row, unchecked=items))
     return kept
 
@@ -619,7 +644,7 @@ def _planned(
     )
 
 
-def ended(rows: Sequence[PlannedRow], today: date) -> list[PlannedRow]:
+def ended(rows: Sequence[PlannedRow], today: date, *, authority: GovernedFactSource) -> list[PlannedRow]:
     """The rows whose period has ended by ``today``, the persona's scenario day.
 
     A return whose period has not ended at the scenario clock is not owed yet:
@@ -627,10 +652,10 @@ def ended(rows: Sequence[PlannedRow], today: date) -> list[PlannedRow]:
     of that replay. A return whose period has ended is owed even before its
     filing window opens; only its local filing waits for the window.
     """
-    return [row for row in rows if period_end(row.year, row.period) < today]
+    return [row for row in rows if period_end(authority, row.year, row.period) < today]
 
 
-def chain_order(key: tuple[str, int | None, str]) -> tuple[int, int, int, str]:
+def chain_order(key: tuple[str, int | None, str], *, authority: GovernedFactSource) -> tuple[int, int, int, str]:
     """The order a replay runs returns in: by year, quarters and instalments before annual returns, then by modelo.
 
     A quarter is filed locally before the next one calculates, and an annual
@@ -646,7 +671,7 @@ def chain_order(key: tuple[str, int | None, str]) -> tuple[int, int, int, str]:
     except ValueError:
         position = filed_period_order(_LAST_QUARTER)
     try:
-        ends = period_end(year, period).toordinal() if year is not None else 0
+        ends = period_end(authority, year, period).toordinal() if year is not None else 0
     except ValueError:
         ends = 0
     return (year or 0, position, ends, modelo)

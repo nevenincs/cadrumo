@@ -18,12 +18,13 @@ def test_demo_authorities_use_only_cadrumo_product_paths_and_commands() -> None:
     """The renderer and preparer contain no retired product bootstrap or command."""
     assert prepare_cli_demo.CLI_BOOTSTRAP == "from cadrumo_runtime.host.frontend.cli.bootstrap import main; main()"
     assert render_cli_demo.CLI_BOOTSTRAP == prepare_cli_demo.CLI_BOOTSTRAP
-    assert render_cli_demo.DISPLAY_COMMAND.startswith("aeat app quickfile ")
-    assert "aeat " + " ".join(render_cli_demo.CLI_ARGUMENTS) == render_cli_demo.DISPLAY_COMMAND, (
-        "the README shows DISPLAY_COMMAND but the demo runs _CLI_ARGUMENTS; a prefix check "
+    shown = render_cli_demo.display_command()
+    ran = "aeat " + " ".join(render_cli_demo.cli_arguments())
+    assert shown.startswith("aeat app quickfile ")
+    assert ran == shown, (
+        "the README shows display_command() but the demo runs cli_arguments(); a prefix check "
         "cannot tell the two apart, so a reader would be given an invocation that was never "
-        f"the one demonstrated: shown {render_cli_demo.DISPLAY_COMMAND!r}, ran "
-        f"{'aeat ' + ' '.join(render_cli_demo.CLI_ARGUMENTS)!r}"
+        f"the one demonstrated: shown {shown!r}, ran {ran!r}"
     )
     assert prepare_cli_demo.DEMO_ROOT == REPO_ROOT / "var" / "readme-demo"
 

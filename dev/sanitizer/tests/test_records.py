@@ -22,6 +22,8 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from cadrumo.core.identity.documents import IdentityError
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import create_governed_model
 
 from ..records import (
     AddressReplacement,
@@ -189,34 +191,37 @@ _INVALID_REPLACEMENT_CASES: tuple[tuple[str, _ReplacementRecordType, str, str, s
 
 
 def test_replacement_subclasses_accept_valid_synthetic_values() -> None:
-    for case_id, replacement_cls, real, synthetic, surface_label in _VALID_REPLACEMENT_CASES:
-        replacement = replacement_cls(
-            real=SecretStr(real),
-            synthetic=synthetic,
-            surface_label=surface_label,
-        )
-        assert replacement.synthetic == synthetic, case_id
-        assert replacement.real.get_secret_value() == real, case_id
-
-
-def test_replacement_subclasses_reject_invalid_synthetic_values() -> None:
-    for case_id, replacement_cls, real, synthetic, surface_label, expected_message in _INVALID_REPLACEMENT_CASES:
-        with pytest.raises(ValidationError) as exc_info:
-            replacement_cls(
+    with bundled_indexed_authority().operation() as operation:
+        for case_id, replacement_cls, real, synthetic, surface_label in _VALID_REPLACEMENT_CASES:
+            replacement = create_governed_model(
+                replacement_cls,
+                authority=operation,
                 real=SecretStr(real),
                 synthetic=synthetic,
                 surface_label=surface_label,
             )
-        errors = exc_info.value.errors()
-        assert errors, case_id
-        if expected_message.startswith("errors.identity."):
-            # The validator boundary reports the registered refusal as the cause
-            # of the ValueError pydantic requires.
-            wrapped = errors[0]["ctx"]["error"].__cause__
-            assert isinstance(wrapped, IdentityError), case_id
-            assert wrapped.translated_message == expected_message, case_id
-        else:
-            assert re.search(expected_message, str(exc_info.value)), case_id
+            assert replacement.synthetic == synthetic, case_id
+            assert replacement.real.get_secret_value() == real, case_id
+
+
+def test_replacement_subclasses_reject_invalid_synthetic_values() -> None:
+    with bundled_indexed_authority().operation() as operation:
+        for case_id, replacement_cls, real, synthetic, surface_label, expected_message in _INVALID_REPLACEMENT_CASES:
+            with pytest.raises((ValidationError, IdentityError)) as exc_info:
+                create_governed_model(
+                    replacement_cls,
+                    authority=operation,
+                    real=SecretStr(real),
+                    synthetic=synthetic,
+                    surface_label=surface_label,
+                )
+            if expected_message.startswith("errors.identity."):
+                assert isinstance(exc_info.value, IdentityError), case_id
+                assert exc_info.value.translated_message == expected_message, case_id
+            else:
+                assert isinstance(exc_info.value, ValidationError), case_id
+                assert exc_info.value.errors(), case_id
+                assert re.search(expected_message, str(exc_info.value)), case_id
 
 
 def test_every_replacement_subclass_is_reached_by_the_case_tables() -> None:

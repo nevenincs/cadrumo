@@ -48,7 +48,7 @@ from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.period import calculation_filing_date
 
 from .compiler.authority import compiled_bundled_authority
-from .workbook_demo_cases import DEMO_CASES, DemoCase
+from .workbook_demo_cases import DemoCase, demo_cases
 from .workbook_demo_inputs import demonstration_inputs, demonstration_text_bindings
 from .workbook_demo_intracommunity import intracommunity_records
 from .workbook_demo_m303 import m303_demonstration_facts
@@ -282,7 +282,7 @@ def main() -> None:
     args = parser.parse_args()
     destination = args.output_directory.resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    for case in DEMO_CASES:
+    for case in demo_cases():
         _, plan = build_demonstration_plan(case)
         stem = f"modelo-{case.modelo}-{case.filing_year}-{case.period}-ejemplo"
         json_path = destination / f"{stem}.json"

@@ -60,7 +60,6 @@ from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import date
-from functools import cache
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -97,7 +96,6 @@ _PROTOCOL: Final = 1
 _DRIVER_PROFILE_FILE: Final = "driver-profile-owner.json"
 
 
-@cache
 def _scenario() -> dict[str, Any]:
     """The synthetic taxpayer and ledger row, booked in the year the published authority treats as current."""
     booked = date(supported_filing_year(), 1, 15).isoformat()

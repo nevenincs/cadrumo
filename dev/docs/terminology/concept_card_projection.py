@@ -38,13 +38,14 @@ shape rather than an internal of this package.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
-from functools import lru_cache
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from cadrumo.core.concept_lifecycle import ConceptLifecycle
 from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from dev.registry.compiler.authority import compiled_bundled_authority
 from dev.registry.compiler.authority_state import compiler_generation
 
@@ -204,14 +205,19 @@ def project_concept_cards(
         )
     # Compile first, then read the generation: compiling is what advances it, so
     # reading it first would file this projection under the previous generation.
-    compiled_bundled_authority()
-    return _bundled_projection(concepts_tree_fingerprint(terminology_concepts_dir()), compiler_generation())
+    compiled = compiled_bundled_authority()
+    return _bundled_projection(concepts_tree_fingerprint(terminology_concepts_dir()), compiler_generation(), compiled)
 
 
-@lru_cache(maxsize=2)
+_BUNDLED_CONCEPT_CACHE: OrderedDict[
+    tuple[str, int], tuple[tuple[ConceptCardRecord, ...], ConceptCardProjectionStats]
+] = OrderedDict()
+
+
 def _bundled_projection(
     concepts_fingerprint: str,
     registry_generation: int,
+    authority: ValidatedRegistryAuthority,
 ) -> tuple[tuple[ConceptCardRecord, ...], ConceptCardProjectionStats]:
     """Project the bundled Handbook once per authoring state in this process.
 
@@ -227,9 +233,18 @@ def _bundled_projection(
             concepts directory.
         registry_generation: :func:`~dev.registry.compiler.authority_state.compiler_generation`
             observed after the bundled authority was compiled.
+        authority: The compiled bundled authority providing the legal catalogue.
     """
-    del concepts_fingerprint, registry_generation
-    return _project(_load_validated_handbook(), _bundled_legal_catalogue())
+    cache_key = (concepts_fingerprint, registry_generation)
+    cached = _BUNDLED_CONCEPT_CACHE.get(cache_key)
+    if cached is not None:
+        _BUNDLED_CONCEPT_CACHE.move_to_end(cache_key)
+        return cached
+    projected = _project(_load_validated_handbook(), authority.catalogues.legal)
+    _BUNDLED_CONCEPT_CACHE[cache_key] = projected
+    while len(_BUNDLED_CONCEPT_CACHE) > 2:
+        _BUNDLED_CONCEPT_CACHE.popitem(last=False)
+    return projected
 
 
 def _project(

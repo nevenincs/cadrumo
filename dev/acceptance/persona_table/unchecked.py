@@ -16,6 +16,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Iterable
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.persona_types import ExpectedValue, Persona, PersonaCatalogueError, YearEnvelope
 from cadrumo.tests.personas import read_persona
 
@@ -28,12 +29,12 @@ _DECLARED = "declared"
 type ReturnKey = tuple[str, int | None, str]
 
 
-def value_unchecked(value: ExpectedValue, year: int) -> set[str]:
+def value_unchecked(value: ExpectedValue, year: int, *, authority: PinnedAuthorityOperation) -> set[str]:
     """The items one in-force value of ``year`` states that the table does not compare."""
     if value.refusal is not None or not (value.casillas or value.concepts or value.roles or value.not_sourced):
         return set()
     not_sourced = {f"not-sourced:{casilla}" for casilla, _ in value.not_sourced}
-    return _concepts_unchecked(value) | unresolved_roles(value, year) | not_sourced
+    return _concepts_unchecked(value) | unresolved_roles(value, year, authority=authority) | not_sourced
 
 
 def _concepts_unchecked(value: ExpectedValue) -> set[str]:
@@ -46,11 +47,15 @@ def _concepts_unchecked(value: ExpectedValue) -> set[str]:
     return {f"counterparty:{role}:{name}" for name, _ in value.concepts if name != _DECLARED and name not in mapped}
 
 
-def unchecked_by_key(in_force_values: Iterable[tuple[int, ExpectedValue]]) -> dict[ReturnKey, tuple[str, ...]]:
+def unchecked_by_key(
+    in_force_values: Iterable[tuple[int, ExpectedValue]],
+    *,
+    authority: PinnedAuthorityOperation,
+) -> dict[ReturnKey, tuple[str, ...]]:
     """The sorted unchecked items per return ``(modelo, year, period)``; a return with none is left out."""
     found: dict[ReturnKey, set[str]] = {}
     for year, value in in_force_values:
-        items = value_unchecked(value, year)
+        items = value_unchecked(value, year, authority=authority)
         if items:
             found.setdefault((value.modelo, year, value.period), set()).update(items)
     return {key: tuple(sorted(items)) for key, items in found.items()}

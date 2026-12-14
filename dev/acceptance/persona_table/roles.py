@@ -15,10 +15,10 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from functools import cache
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryError
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.tests.persona_types import ExpectedValue
 
@@ -58,28 +58,51 @@ def resolve(casillas: Iterable[CasillaIdentity], key: str) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
-@cache
-def edition_identities(modelo: str, year: int, period: str) -> tuple[CasillaIdentity, ...]:
+_EDITION_IDENTITIES_CACHE: GovernedProjectionCache[tuple[str, int, str], tuple[CasillaIdentity, ...]] = (
+    GovernedProjectionCache()
+)
+_REVISION_IDENTITIES_CACHE: GovernedProjectionCache[tuple[str, str], tuple[CasillaIdentity, ...]] = (
+    GovernedProjectionCache()
+)
+
+
+def edition_identities(
+    modelo: str,
+    year: int,
+    period: str,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> tuple[CasillaIdentity, ...]:
     """The casillas of the edition the law selects for the return; none when the registry selects no edition."""
-    with bundled_indexed_authority().operation() as operation:
+
+    def _compute() -> tuple[CasillaIdentity, ...]:
         try:
-            return identities(operation.revision_for_context(modelo, filing_year=year, period=period))
+            return identities(authority.revision_for_context(modelo, filing_year=year, period=period))
         except RegistryError:
             return ()
 
+    return _EDITION_IDENTITIES_CACHE.get_or_compute(authority, (modelo, year, period), _compute)
 
-@cache
-def revision_identities(modelo: str, revision_id: str) -> tuple[CasillaIdentity, ...]:
+
+def revision_identities(
+    modelo: str,
+    revision_id: str,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> tuple[CasillaIdentity, ...]:
     """The casillas of the named edition, as a calculation reports the edition it used."""
-    with bundled_indexed_authority().operation() as operation:
-        return identities(operation.revision(modelo, revision_id))
+    return _REVISION_IDENTITIES_CACHE.get_or_compute(
+        authority,
+        (modelo, revision_id),
+        lambda: identities(authority.revision(modelo, revision_id)),
+    )
 
 
-def unresolved_roles(value: ExpectedValue, year: int) -> set[str]:
+def unresolved_roles(value: ExpectedValue, year: int, *, authority: PinnedAuthorityOperation) -> set[str]:
     """The ``role:<key>`` items of ``value`` that name no single casilla of the return's edition."""
     if not value.roles:
         return set()
-    casillas = edition_identities(value.modelo, year, value.period)
+    casillas = edition_identities(value.modelo, year, value.period, authority=authority)
     return {f"role:{key}" for key, _ in value.roles if resolve(casillas, key) is None}
 
 

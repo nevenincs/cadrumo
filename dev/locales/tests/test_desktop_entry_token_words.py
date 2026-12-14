@@ -15,7 +15,7 @@ import pytest
 from cadrumo.application.ledger.entry_options_operation import ledger_entry_options
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
-from ..desktop_chrome import DESKTOP_CHROME_FAMILIES, DESKTOP_CHROME_KEYS
+from ..desktop_chrome import desktop_chrome_families, desktop_chrome_keys
 from ..desktop_entry_option_keys import ENTRY_TOKEN_WORD_FAMILIES
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -37,9 +37,11 @@ _WORDED = {
 
 
 def test_the_chrome_declares_exactly_the_members_the_facts_declare() -> None:
+    families = desktop_chrome_families()
+    keys = desktop_chrome_keys()
     for prefix, members in ENTRY_TOKEN_WORD_FAMILIES.items():
-        assert DESKTOP_CHROME_FAMILIES[prefix] == members, prefix
-        assert {f"{prefix}{member}" for member in members} <= DESKTOP_CHROME_KEYS
+        assert families[prefix] == members, prefix
+        assert {f"{prefix}{member}" for member in members} <= keys
 
 
 def test_every_token_served_on_any_supported_day_has_a_chrome_word() -> None:
@@ -54,7 +56,7 @@ def test_every_token_served_on_any_supported_day_has_a_chrome_word() -> None:
                 unworded |= {
                     f"{prefix}{member(option.value)}"
                     for option in family.options
-                    if f"{prefix}{member(option.value)}" not in DESKTOP_CHROME_KEYS
+                    if f"{prefix}{member(option.value)}" not in desktop_chrome_keys()
                 }
         served_groups = {
             option.group
@@ -64,4 +66,4 @@ def test_every_token_served_on_any_supported_day_has_a_chrome_word() -> None:
         }
 
     assert sorted(unworded) == []
-    assert {f"desktop.ledger.category_family.{group}" for group in served_groups} <= DESKTOP_CHROME_KEYS
+    assert {f"desktop.ledger.category_family.{group}" for group in served_groups} <= desktop_chrome_keys()

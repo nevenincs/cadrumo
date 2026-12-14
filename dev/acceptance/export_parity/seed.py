@@ -14,7 +14,7 @@ from dev.acceptance.installed_cli import InstalledCli, InstalledCliError, author
 
 from .scenario import (
     SCENARIO_VERSION,
-    YEARS,
+    scenario_years,
 )
 from .seed_campaign import Seeder
 from .seed_contracts import (
@@ -56,11 +56,12 @@ def run_seed(
     executable: Path,
     authority_root: Path,
     run_dir: Path,
-    years: Sequence[int] = YEARS,
+    years: Sequence[int] | None = None,
     stages: Sequence[str] = ("ledger", "amortization", "withholding", "modelos"),
     carry_evidence: str = "none",
 ) -> SeedReceipt:
     """Seed ``years`` into ``run_dir/store`` and return the receipt, raising :class:`SeedError` on a refusal."""
+    selected_years = scenario_years() if years is None else years
     cli = _open_cli(executable, authority_root=authority_root, run_dir=run_dir)
     receipt_path = run_dir / "seed-receipt.json"
     generation = authority_generation(authority_root)
@@ -75,11 +76,15 @@ def run_seed(
     if receipt.carry_evidence != carry_evidence:
         raise SeedError(f"this store was seeded with carry evidence {receipt.carry_evidence!r}; seed a fresh store")
     seeder = Seeder(
-        cli, receipt=receipt, receipt_path=receipt_path, artifact_dir=run_dir / "evidence", first_year=min(years)
+        cli,
+        receipt=receipt,
+        receipt_path=receipt_path,
+        artifact_dir=run_dir / "evidence",
+        first_year=min(selected_years),
     )
     seeder.profile()
-    carried = carried_years(years, stages=stages, carry_evidence=carry_evidence)
-    for year in years:
+    carried = carried_years(selected_years, stages=stages, carry_evidence=carry_evidence)
+    for year in selected_years:
         if year in carried:
             seeder.carry_in(year)
             seeder.carry_m303_compensation(year)
@@ -95,10 +100,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--cli", required=True, type=Path)
     parser.add_argument("--authority-root", required=True, type=Path)
     parser.add_argument("--run-dir", required=True, type=Path)
-    parser.add_argument("--years", type=int, nargs="+", default=list(YEARS))
+    parser.add_argument("--years", type=int, nargs="+", default=None)
     parser.add_argument("--stages", nargs="+", default=["ledger", "amortization", "withholding", "modelos"])
     parser.add_argument("--carry-evidence", choices=("none", "synthetic_csv_register"), default="none")
     args = parser.parse_args(argv)
+    if args.years is None:
+        args.years = list(scenario_years())
     try:
         receipt = run_seed(
             executable=args.cli.resolve(),

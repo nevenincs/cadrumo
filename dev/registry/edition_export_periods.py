@@ -13,7 +13,6 @@ snapshot.
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from functools import cache
 from typing import Final, override
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
@@ -54,7 +53,6 @@ def _first_supported_period(
     return None
 
 
-@cache
 def _edition_periods(modelo_id: str) -> Mapping[str, Period]:
     """Every filing-grade export-bearing edition of ``modelo_id`` serving a supported year, with its period."""
     registry_root = bundled_path("registry", "aeat")

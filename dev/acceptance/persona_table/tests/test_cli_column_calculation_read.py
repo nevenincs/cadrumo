@@ -25,7 +25,7 @@ from cadrumo.application.modelo.work_calculation_contracts import (
     ModeloWorkCalculateCallerContext,
     ModeloWorkCalculateRequest,
 )
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.entrypoints.cli.command_operation_table import COMMAND_OPERATION_ROWS
 from cadrumo.entrypoints.cli.tests.cli_runner import cadrumo_click_command
 from cadrumo.entrypoints.tests.persona_prior_values import entries_on
@@ -67,8 +67,9 @@ def _parsed(argv: Sequence[str]) -> tuple[str, dict[str, object]]:
 
 def _row(persona_id: str, modelo: str, period: str) -> PlannedRow:
     """The planner's row of ``modelo`` ``period`` in the year before the registry horizon."""
-    horizon = registry_envelope().horizon
-    rows, _emitted = plan_rows(persona_id, horizon)
+    with bundled_indexed_authority().operation() as operation:
+        horizon = registry_envelope(operation).horizon
+        rows, _emitted = plan_rows(persona_id, horizon, authority=operation)
     return next(row for row in rows if (row.modelo, row.year, row.period) == (modelo, horizon - 1, period))
 
 
@@ -77,11 +78,12 @@ def _opaque(value: object) -> object:
     return value
 
 
-def _materialised(persona_id: str, operation: object) -> MaterialisedPersona:
+def _materialised(persona_id: str, operation: PinnedAuthorityOperation) -> MaterialisedPersona:
     """The persona and a plain holder of the world facts the statement builder reads; no profile is materialised."""
-    persona = persona_under_horizon(persona_id, registry_envelope().horizon)
+    envelope = registry_envelope(operation)
+    persona = persona_under_horizon(operation, persona_id, envelope.horizon)
     world = SimpleNamespace(
-        envelope=registry_envelope(),
+        envelope=envelope,
         operation=operation,
         attested_prior_values=persona.attested_prior_values,
         work_inputs=persona.work_inputs,
@@ -189,10 +191,10 @@ def test_the_read_door_is_a_live_leaf_that_reads_one_revision_by_its_id() -> Non
 
 def test_a_figure_stated_before_and_after_the_calculation_is_read_back_both_times(tmp_path: Path) -> None:
     plan = _plan("autonomo-electricista", "130", "1T")
-    persona = persona_under_horizon("autonomo-electricista", registry_envelope().horizon)
-    (entry,) = entries_on(
-        persona.attested_prior_values, registry_envelope(), modelo="130", filing_year=plan.year, period="1T"
-    )
+    with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
+        persona = persona_under_horizon(operation, "autonomo-electricista", envelope.horizon)
+        (entry,) = entries_on(persona.attested_prior_values, envelope, modelo="130", filing_year=plan.year, period="1T")
 
     sent = _drive(tmp_path, plan)
 
@@ -222,10 +224,11 @@ def test_a_figure_stated_before_and_after_the_calculation_is_read_back_both_time
 
 def test_the_typed_values_and_the_figures_after_them_are_read_back_never_recalculated(tmp_path: Path) -> None:
     plan = _plan("sociedad-limitada", "200", "0A")
-    persona = persona_under_horizon("sociedad-limitada", registry_envelope().horizon)
-    entry = work_inputs_for(persona.work_inputs, registry_envelope(), modelo="200", year=plan.year, period="0A")
-    assert entry is not None
     with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
+        persona = persona_under_horizon(operation, "sociedad-limitada", envelope.horizon)
+        entry = work_inputs_for(persona.work_inputs, envelope, modelo="200", year=plan.year, period="0A")
+        assert entry is not None
         revision = operation.revision_for_context("200", filing_year=plan.year, period="0A")
         typed = resolved_casillas(revision, entry, where="200")
 
@@ -241,8 +244,10 @@ def test_the_typed_values_and_the_figures_after_them_are_read_back_never_recalcu
 
 def test_the_carries_and_the_work_income_statement_are_read_back_never_recalculated(tmp_path: Path) -> None:
     plan = _plan("asalariada-familia", "100", "0A")
-    persona = persona_under_horizon("asalariada-familia", registry_envelope().horizon)
-    families = [item.family for item in persona.prior_carries if item.year.resolve(registry_envelope()) == plan.year]
+    with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
+        persona = persona_under_horizon(operation, "asalariada-familia", envelope.horizon)
+        families = [item.family for item in persona.prior_carries if item.year.resolve(envelope) == plan.year]
 
     sent = _drive(tmp_path, plan)
 

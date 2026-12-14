@@ -192,5 +192,6 @@ def test_a_return_with_counterparty_values_is_a_row_with_an_oracle() -> None:
     from .test_rows import _envelope, _persona
 
     envelope = _envelope()
-    rows = planned_rows(_persona("intracomunitario-desarrollador"), envelope.horizon, envelope)
+    with bundled_indexed_authority().operation() as operation:
+        rows = planned_rows(_persona("intracomunitario-desarrollador"), envelope.horizon, envelope, authority=operation)
     assert [row.has_values for row in rows if row.modelo == "349"] == [True] * sum(row.modelo == "349" for row in rows)
