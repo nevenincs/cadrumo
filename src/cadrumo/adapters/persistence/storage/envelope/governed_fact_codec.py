@@ -10,6 +10,7 @@ serialization context so coded enums and tokens never read ambient state.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 
 from pydantic import BaseModel
@@ -41,6 +42,7 @@ def decode_governed_json[ModelT: BaseModel](
     validator: GovernedModelValidator[ModelT] | None = None,
     recursive: bool = True,
     strict: bool | None = None,
+    extra_context: Mapping[str, object] | None = None,
 ) -> ModelT:
     """Decode one bare JSON document structurally, then validate against ``authority``."""
     return load_governed_model_json(
@@ -51,6 +53,7 @@ def decode_governed_json[ModelT: BaseModel](
         validator=validator,
         recursive=recursive,
         strict=strict,
+        extra_context=extra_context,
     )
 
 
@@ -63,6 +66,7 @@ def encode_governed_json[ModelT: BaseModel](
     recursive: bool = True,
     by_alias: bool = False,
     exclude_none: bool = False,
+    extra_context: Mapping[str, object] | None = None,
 ) -> bytes:
     """Serialize one bare document to UTF-8 JSON with ``authority`` in serialization context."""
     selected = require_explicit_authority(authority, subject=f"encode_governed_json({type(document).__name__})")
@@ -76,6 +80,7 @@ def encode_governed_json[ModelT: BaseModel](
         authority=selected,
         by_alias=by_alias,
         exclude_none=exclude_none,
+        extra_context=extra_context,
     ).encode(UTF_8_ENCODING)
 
 
@@ -90,6 +95,7 @@ def decode_governed_envelope_payload[ModelT: BaseModel](
     authority: GovernedFactSource,
     validator: GovernedModelValidator[ModelT] | None = None,
     recursive: bool = True,
+    extra_context: Mapping[str, object] | None = None,
 ) -> ModelT:
     """Decode an ``Envelope[ModelT]``, enforce metadata gates, and validate against ``authority``."""
     selected = require_explicit_authority(
@@ -97,7 +103,7 @@ def decode_governed_envelope_payload[ModelT: BaseModel](
         subject=f"decode_governed_envelope_payload({namespace}/{object_key})",
     )
     envelope_cls = parameterized_envelope_type(model_type)
-    envelope = envelope_cls.model_validate_json(payload, context=authority_context(selected))
+    envelope = envelope_cls.model_validate_json(payload, context=authority_context(selected, extra=extra_context))
     if not inner_envelope_classification_is_expected(envelope.classification, expected_classification):
         raise ClassificationError(
             f"{namespace}/{object_key} has classification {envelope.classification}; "
@@ -134,6 +140,7 @@ def encode_governed_envelope_payload[ModelT: BaseModel](
     validate_before_encode: bool = False,
     validator: GovernedModelValidator[ModelT] | None = None,
     recursive: bool = True,
+    extra_context: Mapping[str, object] | None = None,
 ) -> bytes:
     """Wrap ``document`` in an :class:`Envelope` and serialize with ``authority`` in context."""
     selected = require_explicit_authority(
@@ -152,7 +159,7 @@ def encode_governed_envelope_payload[ModelT: BaseModel](
         classification=classification,
         payload=ready,
     )
-    return dump_governed_model_json(envelope, authority=selected).encode(UTF_8_ENCODING)
+    return dump_governed_model_json(envelope, authority=selected, extra_context=extra_context).encode(UTF_8_ENCODING)
 
 
 __all__ = [

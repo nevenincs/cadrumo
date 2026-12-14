@@ -480,12 +480,13 @@ def create_governed_model[ModelT: BaseModel](
     defaults: GovernedDefaultsProvider | None = None,
     validator: GovernedModelValidator[ModelT] | None = None,
     recursive: bool = True,
+    extra_context: Mapping[str, object] | None = None,
     **fields: object,
 ) -> ModelT:
     """Construct ``model_type`` structurally, then validate it against ``authority``."""
     selected = require_explicit_authority(authority, subject=f"create_governed_model({model_type.__name__})")
     merged = fill_governed_defaults(fields, authority=selected, defaults=defaults)
-    instance = model_type.model_validate(merged)
+    instance = model_type.model_validate(merged, context=authority_context(selected, extra=extra_context))
     return validate_governed_model(instance, authority=selected, validator=validator, recursive=recursive)
 
 
@@ -517,6 +518,7 @@ def load_governed_model[ModelT: BaseModel](
     validator: GovernedModelValidator[ModelT] | None = None,
     recursive: bool = True,
     strict: bool | None = None,
+    extra_context: Mapping[str, object] | None = None,
 ) -> ModelT:
     """Load ``model_type`` from a Python object/mapping and validate against ``authority``."""
     selected = require_explicit_authority(authority, subject=f"load_governed_model({model_type.__name__})")
@@ -525,7 +527,9 @@ def load_governed_model[ModelT: BaseModel](
         if defaults is not None and _is_string_mapping(data)
         else data
     )
-    instance = model_type.model_validate(payload, strict=strict)
+    instance = model_type.model_validate(
+        payload, strict=strict, context=authority_context(selected, extra=extra_context)
+    )
     return validate_governed_model(instance, authority=selected, validator=validator, recursive=recursive)
 
 
@@ -538,6 +542,7 @@ def load_governed_model_json[ModelT: BaseModel](
     validator: GovernedModelValidator[ModelT] | None = None,
     recursive: bool = True,
     strict: bool | None = None,
+    extra_context: Mapping[str, object] | None = None,
 ) -> ModelT:
     """Load ``model_type`` from JSON text/bytes and validate against ``authority``."""
     selected = require_explicit_authority(authority, subject=f"load_governed_model_json({model_type.__name__})")
@@ -551,8 +556,13 @@ def load_governed_model_json[ModelT: BaseModel](
             validator=validator,
             recursive=recursive,
             strict=strict,
+            extra_context=extra_context,
         )
-    instance = model_type.model_validate_json(payload, strict=strict)
+    instance = model_type.model_validate_json(
+        payload,
+        strict=strict,
+        context=authority_context(selected, extra=extra_context),
+    )
     return validate_governed_model(instance, authority=selected, validator=validator, recursive=recursive)
 
 
@@ -563,6 +573,7 @@ def dump_governed_model(
     mode: Literal["python", "json"] = "python",
     by_alias: bool = False,
     exclude_none: bool = False,
+    extra_context: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """Dump ``model`` with ``authority`` supplied explicitly in Pydantic serialization context."""
     selected = require_explicit_authority(authority, subject=f"dump_governed_model({type(model).__name__})")
@@ -570,7 +581,7 @@ def dump_governed_model(
         mode=mode,
         by_alias=by_alias,
         exclude_none=exclude_none,
-        context={AUTHORITY_CONTEXT_KEY: selected},
+        context=authority_context(selected, extra=extra_context),
     )
     return dict(dumped)
 
@@ -582,6 +593,7 @@ def dump_governed_model_json(
     by_alias: bool = False,
     exclude_none: bool = False,
     indent: int | None = None,
+    extra_context: Mapping[str, object] | None = None,
 ) -> str:
     """Serialize ``model`` to JSON with ``authority`` supplied explicitly in serialization context."""
     selected = require_explicit_authority(authority, subject=f"dump_governed_model_json({type(model).__name__})")
@@ -589,7 +601,7 @@ def dump_governed_model_json(
         by_alias=by_alias,
         exclude_none=exclude_none,
         indent=indent,
-        context={AUTHORITY_CONTEXT_KEY: selected},
+        context=authority_context(selected, extra=extra_context),
     )
 
 
