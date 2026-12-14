@@ -29,7 +29,6 @@ This module provides the shared base primitives for those boundaries:
 from __future__ import annotations
 
 import json
-import time
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import Field, dataclass, is_dataclass, replace
@@ -97,7 +96,6 @@ _SCALAR_ANNOTATION_TYPES: Final[frozenset[object]] = frozenset(
     }
 )
 _CLASS_PLAN_LIMIT: Final[int] = 1024
-_MEMO_DAY_REFRESH_SECONDS: Final[float] = 1.0
 
 
 type GovernedDefaultsProvider = Callable[[GovernedFactSource], Mapping[str, object]]
@@ -731,8 +729,6 @@ class GovernedValidationMemo:
         self._authority = require_explicit_authority(authority, subject="GovernedValidationMemo")
         self._answers: dict[tuple[object, ...], object] = {}
         self._span_cache: dict[tuple[tuple[str, ...], date], date | None] = {}
-        self._cached_today: date = today_madrid()
-        self._day_check_at: float = time.monotonic() + _MEMO_DAY_REFRESH_SECONDS
 
     @property
     def authority(self) -> GovernedFactSource:
@@ -740,11 +736,7 @@ class GovernedValidationMemo:
         return self._authority
 
     def _today(self) -> date:
-        now_mono = time.monotonic()
-        if now_mono >= self._day_check_at:
-            self._cached_today = today_madrid()
-            self._day_check_at = now_mono + _MEMO_DAY_REFRESH_SECONDS
-        return self._cached_today
+        return today_madrid()
 
     def _span_first(self, facts: tuple[str, ...], coordinate: date) -> date | None:
         span_key = (facts, coordinate)
@@ -810,8 +802,6 @@ class GovernedValidationMemo:
         """Drop every memoized answer held by this pass."""
         self._answers.clear()
         self._span_cache.clear()
-        self._cached_today = today_madrid()
-        self._day_check_at = time.monotonic() + _MEMO_DAY_REFRESH_SECONDS
 
 
 def answer_for_authority_edition[T](
