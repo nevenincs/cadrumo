@@ -25,6 +25,7 @@ exactly the tail the lazy leaf exists to defer.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, cast
 
 import typer
@@ -91,11 +92,6 @@ def profile_wizard_behavior(mode: WizardPersistMode) -> Callable[..., None]:
     from ...payer_fact_migration_notices import drain_payer_fact_migration_notices
     from ..state_projection_support import authority_operation
 
-    def _drain_invocation_notices() -> tuple[Notice, ...]:
-        from ..common import resolve_notice_actions
-
-        return resolve_notice_actions((*drain_profile_authentication_notices(), *drain_payer_fact_migration_notices()))
-
     def _run(*args: object, **kwargs: object) -> None:
         # The flow, the command and every profile context-dependent action share the
         # root command's operation, so no descriptor outlives the generation that made it.
@@ -104,6 +100,19 @@ def profile_wizard_behavior(mode: WizardPersistMode) -> Callable[..., None]:
             raise TypeError("profile wizard requires a parsed CLI context")
         ctx = cast(typer.Context, context)
         operation = authority_operation(ctx)
+
+        def _drain_invocation_notices() -> tuple[Notice, ...]:
+            from ..common import resolve_notice_actions
+
+            return resolve_notice_actions(
+                (
+                    *drain_profile_authentication_notices(),
+                    *drain_payer_fact_migration_notices(
+                        open_authority=lambda: nullcontext(authority_operation(ctx)),
+                    ),
+                ),
+            )
+
         flow = build_setup_flow(operation)
         patch_persister = None
         if mode == "edit":

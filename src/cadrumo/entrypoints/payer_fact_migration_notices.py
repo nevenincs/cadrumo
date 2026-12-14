@@ -18,7 +18,8 @@ facts decide the tier, and stays until one is recorded.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING
 
 from ..application.operator_actions.catalogue import next_action
@@ -144,14 +145,15 @@ def payer_fact_cleared_notices(
     return tuple(notices)
 
 
-def drain_payer_fact_migration_notices() -> tuple[Notice, ...]:
+def drain_payer_fact_migration_notices(
+    *,
+    open_authority: Callable[[], AbstractContextManager[PinnedAuthorityOperation]],
+) -> tuple[Notice, ...]:
     """Return the notices for a migration this invocation ran, exactly once."""
     paths = drain_migration_cleared_paths()
     if not paths:
         return ()
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
-
-    with bundled_indexed_authority().operation() as operation:
+    with open_authority() as operation:
         return payer_fact_cleared_notices(paths, operation=operation)
 
 

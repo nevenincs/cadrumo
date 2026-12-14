@@ -28,10 +28,12 @@ from cadrumo_client.commands.sign_in_refusal_projection import session_refusal_t
 from cadrumo_client.commands.windows_secret_channels import descriptor_from_inherited_handle
 from cadrumo_client.contracts.command_ports import ProfileAuthenticationPosture
 
+from ....application.user_profile.profile_schema_migration import drain_migration_cleared_paths
 from ....core.config import override_settings
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation, tr
 from ....core.profile_session import ProfileSessionRefusalReason
+from ....domain.calculations.registry import authority as registry_authority
 from .. import profile_authentication_gate
 from ..command_specs import COMMAND_GRAPH
 from ..errors import render_error_payload
@@ -166,6 +168,23 @@ def test_non_persistence_notice_is_delivered_on_a_post_login_refusal() -> None:
     ]
     assert payload["error"]["code"] == "REFUSED_CLI_BOUNDARY"
     assert drain_profile_authentication_notices() == ()
+
+
+def test_error_renderer_does_not_open_unreadable_authority_without_migration_paths(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    drain_migration_cleared_paths()
+
+    def unreadable_authority():
+        pytest.fail("error rendering should not read authority when there are no migration notices")
+
+    monkeypatch.setattr(registry_authority, "bundled_indexed_authority", unreadable_authority)
+    rendered = render_error_payload(
+        CliRefusedBoundaryError(translated_message="cli.config.custody.errors.profile_secrets_unused"),
+        as_json=True,
+    )
+
+    assert json.loads(rendered)["error"]["code"] == "REFUSED_CLI_BOUNDARY"
 
 
 def test_non_persistence_notice_uses_the_notice_transport_in_text_refusals() -> None:
