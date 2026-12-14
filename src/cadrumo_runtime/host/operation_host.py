@@ -504,7 +504,8 @@ class ProfileWorkerOperationHost:
         try:
             # Readiness outcomes are kept per served language; the profile's hint is the language its Home is read in.
             language = read_bucket_output_language_hint(storage_root=effective_storage_root(), bucket_id=profile_id)
-            with nullcontext() if language is None else override_settings(cadrumo_output_language=language):
+            language_scope = nullcontext() if language is None else override_settings(cadrumo_output_language=language)
+            with language_scope, self.governed():
                 compose_secure_stored_answers_refresh(
                     profile_id=profile_id, operation=self.pinned(), capture_memory=owner.for_profile(profile_id)
                 )()
@@ -644,7 +645,7 @@ class ProfileWorkerOperationHost:
         capture_memory = self._capture_memory
 
         def capture() -> WorkbenchGenerationV1:
-            with override_settings(cadrumo_output_language=payload.output_language.value):
+            with override_settings(cadrumo_output_language=payload.output_language.value), self.governed():
                 provider = compose_secure_workbench_generation_provider(
                     profile_id=str(payload.profile_id),
                     operation=self.pinned(),
@@ -688,7 +689,7 @@ class ProfileWorkerOperationHost:
         capture_memory = self._capture_memory
 
         def capture() -> HomeGenerationState:
-            with override_settings(cadrumo_output_language=payload.output_language.value):
+            with override_settings(cadrumo_output_language=payload.output_language.value), self.governed():
                 reader = compose_secure_workbench_home_reader(
                     profile_id=str(payload.profile_id),
                     operation=self.pinned(),
