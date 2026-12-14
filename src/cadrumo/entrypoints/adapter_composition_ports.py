@@ -250,17 +250,14 @@ def build_modelo_export_ports(
     )
 
 
-def profile_read_ports_for_bucket(bucket_id: str) -> ProfileReadPorts:
+def profile_read_ports_for_bucket(bucket_id: str, operation: PinnedAuthorityOperation) -> ProfileReadPorts:
     """Bind profile read ports to the requested bucket."""
-    return build_profile_read_ports(bucket_id=bucket_id)
+    return build_profile_read_ports(bucket_id=bucket_id, operation=operation)
 
 
-def build_profile_read_ports(*, bucket_id: str) -> ProfileReadPorts:
+def build_profile_read_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ProfileReadPorts:
     """Compose the authenticated profile projection for one calculation bucket."""
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
-
-    with bundled_indexed_authority().operation() as operation:
-        return build_pinned_profile_read_ports(bucket_id=bucket_id, operation=operation)
+    return build_pinned_profile_read_ports(bucket_id=bucket_id, operation=operation)
 
 
 def build_pinned_profile_read_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> ProfileReadPorts:

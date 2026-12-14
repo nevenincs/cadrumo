@@ -12,6 +12,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
 
 class ProfilePathValuesReadPort(Protocol):
     """Read the canonical path-keyed profile projection for one bucket."""
@@ -28,7 +30,7 @@ class ProfileReadPorts:
     path_values: ProfilePathValuesReadPort
 
 
-type ProfileReadPortsFactory = Callable[[str], ProfileReadPorts]
+type ProfileReadPortsFactory = Callable[[str, PinnedAuthorityOperation], ProfileReadPorts]
 """Compose the profile-read capabilities for one profile bucket."""
 
 
