@@ -442,7 +442,10 @@ def build_invoice_from_add_request(
         operation=authority_operation,
     )
     _require_prepared_invoice_profile(invoice, profile)
-    advisory_required = resolve_simplificada_tax_id_advisory(invoice=invoice) is SimplificadaTaxIdAdvisory.REQUIRED
+    advisory_required = (
+        resolve_simplificada_tax_id_advisory(invoice=invoice, operation=authority_operation)
+        is SimplificadaTaxIdAdvisory.REQUIRED
+    )
     return invoice, advisory_required
 
 

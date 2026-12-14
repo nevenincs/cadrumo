@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.contribuyente.renta_codes import FiscalResidency
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
 from ....domain.invoices.enums import InvoiceClass, IvaRate, PaymentStatus
@@ -66,27 +67,31 @@ def _invoice(**overrides: Any) -> Invoice:
 
 def test_a_domestic_ticket_from_an_established_issuer_wants_the_nif() -> None:
     """Case 3.º applying, so every refusal below is not vacuous."""
-    outcome = resolve_simplificada_tax_id_advisory(
-        invoice=_invoice(),
-        profile_resolver=lambda: _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf")),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        outcome = resolve_simplificada_tax_id_advisory(
+            operation=operation,
+            invoice=_invoice(),
+            profile_resolver=lambda: _profile(fiscal_residency=FiscalResidency.from_registry("resident_irpf")),
+        )
 
     assert outcome is SimplificadaTaxIdAdvisory.REQUIRED
 
 
 def test_a_non_established_issuer_is_evaluated_and_cleared() -> None:
     """Answered no, which is a different fact from not being answered."""
-    outcome = resolve_simplificada_tax_id_advisory(
-        invoice=_invoice(),
-        profile_resolver=lambda: _profile(
-            fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
-            tax_id="X0001500M",
-            # Required by the domain when residency is NON_RESIDENT_IRNR
-            # (TRLIRNR RDLeg 5/2004 art. 2); omitting it makes the profile
-            # unconstructable and the negative case untestable.
-            country_of_fiscal_residence="PT",
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        outcome = resolve_simplificada_tax_id_advisory(
+            operation=operation,
+            invoice=_invoice(),
+            profile_resolver=lambda: _profile(
+                fiscal_residency=FiscalResidency.from_registry("non_resident_irnr"),
+                tax_id="X0001500M",
+                # Required by the domain when residency is NON_RESIDENT_IRNR
+                # (TRLIRNR RDLeg 5/2004 art. 2); omitting it makes the profile
+                # unconstructable and the negative case untestable.
+                country_of_fiscal_residence="PT",
+            ),
+        )
 
     assert outcome is SimplificadaTaxIdAdvisory.NOT_REQUIRED
 
@@ -97,7 +102,10 @@ def test_an_unresolvable_issuer_is_reported_as_unknown_not_as_cleared() -> None:
     ``NOT_REQUIRED`` here would tell a filer with a degraded profile store that
     their invoice was checked and passed. It was not checked at all.
     """
-    outcome = resolve_simplificada_tax_id_advisory(invoice=_invoice(), profile_resolver=lambda: None)
+    with bundled_indexed_authority().operation() as operation:
+        outcome = resolve_simplificada_tax_id_advisory(
+            operation=operation, invoice=_invoice(), profile_resolver=lambda: None
+        )
 
     assert outcome is SimplificadaTaxIdAdvisory.ISSUER_UNKNOWN
 
@@ -116,10 +124,12 @@ def test_an_identified_destinatario_is_answered_without_reading_a_profile() -> N
         consulted = True
         return None
 
-    outcome = resolve_simplificada_tax_id_advisory(
-        invoice=_invoice(counterparty_tax_id="B00015016"),
-        profile_resolver=resolver,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        outcome = resolve_simplificada_tax_id_advisory(
+            operation=operation,
+            invoice=_invoice(counterparty_tax_id="B00015016"),
+            profile_resolver=resolver,
+        )
 
     assert outcome is SimplificadaTaxIdAdvisory.ALREADY_IDENTIFIED
     assert not consulted

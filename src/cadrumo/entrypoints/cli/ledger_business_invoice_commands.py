@@ -252,7 +252,10 @@ def simplificada_tax_id_notices(
     if required is None:
         if not isinstance(invoice, Invoice):
             raise ValueError("invoice add result requires a worker-owned simplificada advisory")
-        required = resolve_simplificada_tax_id_advisory(invoice=invoice) is SimplificadaTaxIdAdvisory.REQUIRED
+        required = (
+            resolve_simplificada_tax_id_advisory(invoice=invoice, operation=operation)
+            is SimplificadaTaxIdAdvisory.REQUIRED
+        )
     if not required:
         return []
     legal_refs = resolve_simplificada_tax_id_legal_refs(operation=operation)
