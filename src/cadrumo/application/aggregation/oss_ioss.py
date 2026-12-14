@@ -36,7 +36,7 @@ from calendar import monthrange
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Annotated, NamedTuple
+from typing import Annotated, NamedTuple, Self
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -51,7 +51,10 @@ from ...core.period import Period, PeriodError, PeriodKind, quarter_code
 from ...domain.calculations.record_row_membership import ClosedRecordRowSet, RecordRowMembership
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import BindingId
+from ...domain.calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from ...domain.calculations.registry.ledger_oss_bindings import (
     OssIossLedgerObservation,
     OssLineEffect,
@@ -127,6 +130,13 @@ class OssIossLedgerCandidate(BaseModel):
     iva_amount: Decimal = Field(ge=Decimal("0"))
     effect: OssLineEffect = OssLineEffect.SUPPLY
     corrected_period: Period | None = None
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate governed destination member state and IVA rate kind against ``authority``."""
+        selected = require_explicit_authority(authority, subject="OssIossLedgerCandidate")
+        self.destination_member_state.validate_governed_facts(selected, effective_date=self.transaction_date)
+        require_iva_rate_kind(self.rate_kind.value, effective_date=self.transaction_date, authority=selected)
+        return self
 
 
 def _cuota_at(base: Decimal, rate: IvaRateRecord) -> Decimal:

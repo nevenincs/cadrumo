@@ -21,9 +21,9 @@ because DR360 campo 114 lets it belong to the representante.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, Literal, override
+from typing import Annotated, Literal, Self, override
 
-from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
@@ -32,7 +32,9 @@ from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.parsing.codes import IsoCurrencyCodeText
 from ...core.period import Period
-from ...domain.calculations.registry.form_codes import RegistryCodedEnum, require_form_fit, require_form_width
+from ...domain.calculations.registry.form_codes import RegistryCodedEnum, require_form_fit_for, require_form_width_for
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import RefundAccount
 from ...domain.transactions.own_accounts import OwnAccountId
 
@@ -75,8 +77,9 @@ _REPRESENTANTE_FITS = {
 }
 
 
-def _fit(value: str | None, info: ValidationInfo, fits: dict[str, str]) -> str | None:
-    return require_form_fit(value, fits[str(info.field_name)])
+def _validate_fits(model: BaseModel, fits: dict[str, str], *, authority: GovernedFactSource) -> None:
+    for field_name, key in fits.items():
+        require_form_fit_for(getattr(model, field_name), key, authority=authority)
 
 
 #: DR360 Nota 3: Greece is written ``EL`` in these positions, never its ISO ``GR``.
@@ -196,11 +199,15 @@ class Modelo360SolicitudFacts(BaseModel):
             raise ValueError("DR360 Nota 5 admits the prorrata definitiva communication only with causa 1")
         return self
 
-    @field_validator("numero_registro_declaracion_anterior")
-    @classmethod
-    @pydantic_validation_boundary
-    def _previous_number_fits_the_design(cls, value: str | None) -> str | None:
-        return require_form_fit(value, "m360.numero_registro_anterior_max")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-coded previous registration number width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360SolicitudFacts")
+        require_form_fit_for(
+            self.numero_registro_declaracion_anterior,
+            "m360.numero_registro_anterior_max",
+            authority=selected,
+        )
+        return self
 
 
 class Modelo360DomicilioEspana(BaseModel):
@@ -225,23 +232,13 @@ class Modelo360DomicilioEspana(BaseModel):
     nombre_municipio: _Text | None = None
     provincia: _Text | None = None
 
-    @field_validator(*_ADDRESS_FITS)
-    @classmethod
-    @pydantic_validation_boundary
-    def _fits_the_design(cls, value: str | None, info: ValidationInfo) -> str | None:
-        return _fit(value, info, _ADDRESS_FITS)
-
-    @field_validator("numero_casa")
-    @classmethod
-    @pydantic_validation_boundary
-    def _house_number_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m360.address.house_number_digits")
-
-    @field_validator("codigo_postal")
-    @classmethod
-    @pydantic_validation_boundary
-    def _postal_code_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m360.address.postal_code_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate Spanish address field widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360DomicilioEspana")
+        _validate_fits(self, _ADDRESS_FITS, authority=selected)
+        require_form_width_for(self.numero_casa, "m360.address.house_number_digits", authority=selected)
+        require_form_width_for(self.codigo_postal, "m360.address.postal_code_digits", authority=selected)
+        return self
 
 
 class Modelo360ApartadoCorreos(BaseModel):
@@ -255,23 +252,13 @@ class Modelo360ApartadoCorreos(BaseModel):
     nombre_municipio: _Text | None = None
     provincia: _Text | None = None
 
-    @field_validator(*_PO_BOX_FITS)
-    @classmethod
-    @pydantic_validation_boundary
-    def _fits_the_design(cls, value: str | None, info: ValidationInfo) -> str | None:
-        return _fit(value, info, _PO_BOX_FITS)
-
-    @field_validator("numero")
-    @classmethod
-    @pydantic_validation_boundary
-    def _number_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m360.po_box.number_digits")
-
-    @field_validator("codigo_postal")
-    @classmethod
-    @pydantic_validation_boundary
-    def _postal_code_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m360.address.postal_code_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate Spanish PO box field widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360ApartadoCorreos")
+        _validate_fits(self, _PO_BOX_FITS, authority=selected)
+        require_form_width_for(self.numero, "m360.po_box.number_digits", authority=selected)
+        require_form_width_for(self.codigo_postal, "m360.address.postal_code_digits", authority=selected)
+        return self
 
 
 class Modelo360DireccionExtranjero(BaseModel):
@@ -295,11 +282,11 @@ class Modelo360DireccionExtranjero(BaseModel):
             raise ValueError('modelo 360 writes Greece as "EL", never "GR" (DR360 Nota 3)')
         return self
 
-    @field_validator(*_FOREIGN_ADDRESS_FITS)
-    @classmethod
-    @pydantic_validation_boundary
-    def _fits_the_design(cls, value: str | None, info: ValidationInfo) -> str | None:
-        return _fit(value, info, _FOREIGN_ADDRESS_FITS)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate foreign address field widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360DireccionExtranjero")
+        _validate_fits(self, _FOREIGN_ADDRESS_FITS, authority=selected)
+        return self
 
 
 class Modelo360EstablecimientoFacts(BaseModel):
@@ -334,6 +321,15 @@ class Modelo360EstablecimientoFacts(BaseModel):
         """Nota 6: only the territorio comun reads "1"; foral and Canarias/Ceuta/Melilla read "0"."""
         return self.ambito is M360AmbitoEstablecimiento.TERRITORIO_COMUN
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate establishment coded enums against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360EstablecimientoFacts")
+        if self.hacienda_foral is not None:
+            self.hacienda_foral.form_codes(authority=selected)
+        if self.delegacion_canarias_ceuta_melilla is not None:
+            self.delegacion_canarias_ceuta_melilla.form_codes(authority=selected)
+        return self
+
 
 class Modelo360SolicitanteFacts(BaseModel):
     """The solicitante's contact, address and establishment, página 1 campos 14-43."""
@@ -346,11 +342,11 @@ class Modelo360SolicitanteFacts(BaseModel):
     domicilio: Modelo360DomicilioEspana | None = None
     apartado_correos: Modelo360ApartadoCorreos | None = None
 
-    @field_validator(*_SOLICITANTE_FITS)
-    @classmethod
-    @pydantic_validation_boundary
-    def _fits_the_design(cls, value: str | None, info: ValidationInfo) -> str | None:
-        return _fit(value, info, _SOLICITANTE_FITS)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate solicitante contact field widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360SolicitanteFacts")
+        _validate_fits(self, _SOLICITANTE_FITS, authority=selected)
+        return self
 
 
 class Modelo360RepresentanteFacts(BaseModel):
@@ -370,11 +366,11 @@ class Modelo360RepresentanteFacts(BaseModel):
     foreign_address: Modelo360DireccionExtranjero | None = None
     apartado_correos: Modelo360ApartadoCorreos | None = None
 
-    @field_validator(*_REPRESENTANTE_FITS)
-    @classmethod
-    @pydantic_validation_boundary
-    def _fits_the_design(cls, value: str | None, info: ValidationInfo) -> str | None:
-        return _fit(value, info, _REPRESENTANTE_FITS)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate representante contact field widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360RepresentanteFacts")
+        _validate_fits(self, _REPRESENTANTE_FITS, authority=selected)
+        return self
 
 
 class Modelo360CuentaTitularFacts(BaseModel):
@@ -391,11 +387,11 @@ class Modelo360CuentaTitularFacts(BaseModel):
     #: currency is a fact about the account, so it is declared rather than assumed.
     divisa: _CurrencyCode
 
-    @field_validator("titular_nombre")
-    @classmethod
-    @pydantic_validation_boundary
-    def _holder_fits_the_design(cls, value: str | None) -> str | None:
-        return require_form_fit(value, "m360.account.holder_name_max")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate account holder name width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo360CuentaTitularFacts")
+        require_form_fit_for(self.titular_nombre, "m360.account.holder_name_max", authority=selected)
+        return self
 
 
 class Modelo360ProfileFacts(BaseModel):

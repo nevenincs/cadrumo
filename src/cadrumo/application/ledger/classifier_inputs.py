@@ -40,6 +40,8 @@ from pydantic import BaseModel, Field, model_validator
 from ...core.classifier_input_source import ClassifierInputSource, CounterpartyTaxablePersonStatus
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_regime_vocabulary import require_iva_regime
 
 # Runtime imports: both are pydantic field types on the models below, so a
@@ -135,11 +137,11 @@ class ClassifierInputs(BaseModel):
     filer_iva_regime: IVARegime | None = None
     facts: tuple[ClassifierInputFact, ...] = ()
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_filer_regime_registry_membership(self) -> ClassifierInputs:
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``filer_iva_regime`` against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ClassifierInputs")
         if self.filer_iva_regime is not None:
-            require_iva_regime(self.filer_iva_regime)
+            require_iva_regime(self.filer_iva_regime, authority=selected)
         return self
 
 

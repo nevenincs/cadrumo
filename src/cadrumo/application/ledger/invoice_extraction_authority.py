@@ -49,9 +49,9 @@ from pydantic import BaseModel, Field
 from ...core.decimal.constants import HUNDRED, ZERO
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
+from ...domain.calculations.registry.governed_fact_boundary import cache_for_authority
 from ...domain.calculations.registry.governed_fact_scope import (
     GovernedFactSource,
-    cache_governed_projection,
     validating_governed_facts,
 )
 from ...domain.iva.schema import IvaCategory, IvaRateKind
@@ -183,8 +183,8 @@ def _rate_kind_percentages(
         # RATE_0 is a permanent registry slot, while 0062's zero rows are
         # date-bounded temporary measures. Project the slot's zero value
         # through 0094 instead of treating an absent 0062 row as unavailable.
-        zero_slot = resolve_iva_rate_slot(ZERO, on_date)
-        zero_fraction = iva_rate_percentage(zero_slot, on_date)
+        zero_slot = resolve_iva_rate_slot(ZERO, on_date, authority=operation)
+        zero_fraction = iva_rate_percentage(zero_slot, on_date, authority=operation)
         return set() if zero_fraction is None else {zero_fraction * HUNDRED}
     state = spanish_eu_member_state(effective_date=on_date, authority=operation)
     percentages: set[Decimal] = set()
@@ -239,11 +239,10 @@ def _as_pcts(fractions: Iterable[Decimal]) -> tuple[Decimal, ...]:
     return tuple(sorted(fraction * HUNDRED for fraction in fractions))
 
 
-@cache_governed_projection(maxsize=64)
+@cache_for_authority(maxsize=64)
 def _resolve_scoped_invoice_extraction_authority_values(
-    period: Period,
-    *,
     authority: GovernedFactSource,
+    period: Period,
 ) -> InvoiceExtractionAuthorityValues:
     """Resolve one period once for the immutable authority generation in scope."""
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -259,7 +258,9 @@ def _resolve_scoped_invoice_extraction_authority_values(
     return InvoiceExtractionAuthorityValues(
         period=period,
         iva_rate_pcts=_overlapping_iva_rate_pcts(period, operation=operation),
-        retencion_rate_pcts=_as_pcts(statutory_activity_retencion_rates(effective_date=period.end_date)),
+        retencion_rate_pcts=_as_pcts(
+            statutory_activity_retencion_rates(effective_date=period.end_date, authority=operation)
+        ),
         no_printed_tax_categories=tuple(
             sorted(
                 registry_category_projection(
@@ -301,4 +302,4 @@ def resolve_invoice_extraction_authority_values(
         TransactionValidationError: When the retención parameters cannot be read.
     """
     with validating_governed_facts(operation):
-        return _resolve_scoped_invoice_extraction_authority_values(period, authority=operation)
+        return _resolve_scoped_invoice_extraction_authority_values(operation, period)

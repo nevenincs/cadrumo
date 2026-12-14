@@ -16,12 +16,12 @@ from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from typing import Self
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from ...core.casilla_id import CasillaId
 from ...core.country_code import CountryCodeAlpha2
-from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.i18n.render import tr as render_tr
 from ...core.i18n.translatable import Translatable as tr
 from ...core.identity.transaction_ids import TransactionId
@@ -31,7 +31,9 @@ from ...core.period import Period
 from ...core.prose_elision import IssueDetail
 from ...core.unit_proportion import UnitProportion
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.form_codes import require_form_width
+from ...domain.calculations.registry.form_codes import require_form_width_for
+from ...domain.calculations.registry.governed_fact_boundary import create_governed_model, require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.irnr_ledger_bindings import ledger_irnr_income_source_jurisdictions
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
@@ -90,11 +92,11 @@ class IrnrIncomeObservation(BaseModel):
     filing_date: date
     source_jurisdiction: CountryCodeAlpha2
 
-    @field_validator("official_tipo_renta_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m210.tipo_renta_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-coded M210 tipo-de-renta width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="IrnrIncomeObservation")
+        require_form_width_for(self.official_tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+        return self
 
 
 class IrnrIncomeLedgerAggregation(LedgerAggregationResultBase[IrnrIncomeObservation, IrnrIncomeLedgerAggregationIssue]):
@@ -103,11 +105,11 @@ class IrnrIncomeLedgerAggregation(LedgerAggregationResultBase[IrnrIncomeObservat
     selected_official_tipo_renta_code: str = Field(min_length=1, max_length=16)
     out_of_window_summary: OutOfWindowTransactionSummary | None = None
 
-    @field_validator("selected_official_tipo_renta_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m210.tipo_renta_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-coded M210 tipo-de-renta width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="IrnrIncomeLedgerAggregation")
+        require_form_width_for(self.selected_official_tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+        return self
 
 
 def _resolve_irnr_registry_revision(
@@ -261,7 +263,9 @@ def aggregate_irnr_income_ledger(
         else:
             observations.append(outcome)
 
-    return IrnrIncomeLedgerAggregation(
+    return create_governed_model(
+        IrnrIncomeLedgerAggregation,
+        authority=operation,
         modelo=modelo,
         period=period,
         selected_official_tipo_renta_code=selected_official_tipo_renta_code,

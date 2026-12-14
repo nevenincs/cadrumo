@@ -13,11 +13,13 @@ from ...core.hashing import canonical_json_bytes
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..aggregation.received_invoice_withholding import ReceivedInvoiceWithholdingFindingKind
 from ..aggregation.service import (
     PerModeloAggregationContributor,
 )
-from ..aggregation.withholding_modelo_routing import periodic_withholding_modelos_in_scope
+from ..aggregation.withholding_modelo_routing import periodic_withholding_modelos
 from ..aggregation.withholding_observation_service import (
     WithholdingGenerationAudit,
     WithholdingMutationMode,
@@ -148,6 +150,19 @@ class ModeloAggregateProjection(BaseModel):
             raise ValueError("refused result cannot carry a withholding window, calculation rows or findings")
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate periodic withholding window and annual-detail exclusivity against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ModeloAggregateProjection")
+        if self.outcome != "aggregated":
+            return self
+        periodic_modelos = periodic_withholding_modelos(authority=selected)
+        if self.modelo in periodic_modelos and self.withholding_window is None:
+            raise ValueError("withholding aggregate requires its exact window readback")
+        has_rows = bool(self.clave_breakdown) or bool(self.absent_source_families)
+        if self.modelo in periodic_modelos and (has_rows or self.calculation_revision_id is not None):
+            raise ValueError("periodic withholding aggregate cannot carry annual detail metadata")
+        return self
+
 
 class ModeloAggregateReport(BaseModel):
     """Private result operand correlated with the settled operation receipt."""
@@ -231,8 +246,6 @@ def _require_aggregated_summary_fields(self: ModeloAggregateProjection, aggregat
     """Require complete summary fields and the exact periodic withholding window."""
     if self.refusal_reason is not None or any(value is None for value in aggregate_fields):
         raise ValueError("aggregated result requires the canonical summary fields")
-    if self.modelo in periodic_withholding_modelos_in_scope() and self.withholding_window is None:
-        raise ValueError("withholding aggregate requires its exact window readback")
     if self.received_invoice_findings and self.withholding_window is None:
         raise ValueError("received invoice findings belong to a periodic withholding window")
     if len({finding.kind for finding in self.received_invoice_findings}) != len(self.received_invoice_findings):
@@ -240,14 +253,10 @@ def _require_aggregated_summary_fields(self: ModeloAggregateProjection, aggregat
 
 
 def _require_aggregate_row_metadata(self: ModeloAggregateProjection) -> None:
-    """Require annual source revisions and refuse annual detail on periodic results."""
+    """Require annual source revisions when calculation rows are present."""
     has_rows = bool(self.clave_breakdown) or bool(self.absent_source_families)
     if has_rows and self.calculation_revision_id is None:
         raise ValueError("calculation rows require the revision they were read for")
-    if self.modelo in periodic_withholding_modelos_in_scope() and (
-        has_rows or self.calculation_revision_id is not None
-    ):
-        raise ValueError("periodic withholding aggregate cannot carry annual detail metadata")
 
 
 def _require_aggregate_receipt_identity(

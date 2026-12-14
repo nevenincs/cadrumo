@@ -8,6 +8,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..aggregation.ledger_payment_withholding import (
     LedgerPaymentWithholdingEvidenceRequest,
 )
@@ -29,12 +31,17 @@ class ModeloAggregateOperationRequest(BaseModel):
 
     @model_validator(mode="after")
     def _closed_aggregate_scope(self) -> Self:
-        model = self.command.modelo
-        if self.ledger_payment is not None:
-            if refuses_ledger_payment_evidence(model):
-                raise ValueError("ledger-payment withholding capture is not supported for this modelo")
-            if self.command.counterpart_observations or self.command.foreign_asset_observations:
-                raise ValueError("ledger-payment capture cannot be mixed with another aggregation provider")
+        if self.ledger_payment is not None and (
+            self.command.counterpart_observations or self.command.foreign_asset_observations
+        ):
+            raise ValueError("ledger-payment capture cannot be mixed with another aggregation provider")
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ledger-payment withholding eligibility against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ModeloAggregateOperationRequest")
+        if self.ledger_payment is not None and refuses_ledger_payment_evidence(self.command.modelo, authority=selected):
+            raise ValueError("ledger-payment withholding capture is not supported for this modelo")
         return self
 
     @classmethod

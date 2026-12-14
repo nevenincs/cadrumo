@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...core.country_code import CountryCodeAlpha2
-from ...core.errors.hierarchy import pydantic_validation_boundary
-from ...domain.calculations.registry.form_codes import require_form_width
+from ...domain.calculations.registry.form_codes import require_form_width_for
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.modelos.m156_rows import Modelo156AfiliadoRow, Modelo156MonthlyContribution
 from ...domain.modelos.row_models import (
     Modelo184MemberRow,
@@ -163,11 +164,11 @@ class Modelo184MemberRowWireV1(_WireDetailRowMirror):
             rendimiento_neto_minorado_agricola_eo=_optional_decimal(self.rendimiento_neto_minorado_agricola_eo),
         )
 
-    @field_validator("codigo_provincia")
-    @classmethod
-    @pydantic_validation_boundary
-    def _provincia_has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m184.row.provincia_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate province code width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo184MemberRowWireV1")
+        require_form_width_for(self.codigo_provincia, "m184.row.provincia_digits", authority=selected)
+        return self
 
 
 class Modelo232VinculadaRowWireV1(_WireDetailRowMirror):
@@ -277,11 +278,11 @@ class Modelo210AgrupacionRentaRowWireV1(_WireDetailRowMirror):
             bien_derecho_id=self.bien_derecho_id,
         )
 
-    @field_validator("tipo_renta_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m210.tipo_renta_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate M210 tipo-de-renta code width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo210AgrupacionRentaRowWireV1")
+        require_form_width_for(self.tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+        return self
 
 
 type ModeloDetailRowWireV1 = Annotated[

@@ -32,10 +32,10 @@ See Also:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Final
+from typing import Final, Self
 
 from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.casilla_id import CasillaId
@@ -45,6 +45,8 @@ from ...domain.calculations.registry.binding_targets import casillas_by_binding
 from ...domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.governed_fact_boundary import create_governed_dataclass, require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.prorrata_register_activity_bindings import (
     PRORRATA_ACTIVITY_FIELD_CHANNEL,
@@ -128,6 +130,12 @@ class ProrrataPriorDefinitivaSeedEvaluation:
         return any(finding.blocking for finding in self.findings)
 
 
+def _prior_settlement_observation_defaults(authority: GovernedFactSource) -> dict[str, object]:
+    """Return governed default ``source_modelo`` for :class:`_PriorSettlementObservation`."""
+    selected = require_explicit_authority(authority, subject="_PriorSettlementObservation")
+    return {"source_modelo": form_for_role("iva.periodic", authority=selected)}
+
+
 @dataclass(frozen=True, slots=True)
 class _PriorSettlementObservation:
     percentage: Decimal
@@ -135,8 +143,18 @@ class _PriorSettlementObservation:
     source_period: str
     stamped_revision_id: RevisionId
     captured_at: datetime
-    source_modelo: str = field(default_factory=lambda: form_for_role("iva.periodic"))
+    source_modelo: str
     source_casilla_id: CasillaId = PRORRATA_PORCENTAJE_CASILLA
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``source_modelo`` against ``authority``."""
+        selected = require_explicit_authority(authority, subject="_PriorSettlementObservation")
+        if self.source_modelo not in (
+            form_for_role("iva.periodic", authority=selected),
+            form_for_role("iva.annual_summary", authority=selected),
+        ):
+            raise ValueError(f"unsupported prior settlement source modelo: {self.source_modelo!r}")
+        return self
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,16 +165,20 @@ class _OfficialPriorDefinitiva:
     findings: tuple[ProrrataSeedFinding, ...] = ()
 
 
-def prior_definitiva_source_coordinates() -> tuple[tuple[str, str], ...]:
+def prior_definitiva_source_coordinates(
+    *,
+    authority: GovernedFactSource | None = None,
+) -> tuple[tuple[str, str], ...]:
     """Return every ``(modelo, period)`` coordinate a prior definitive can be read from.
 
     The prior annual summary comes first, then the final-period self-assessments;
     a seed fences all of them, including absence, so a newly captured source
     invalidates an evaluated seed rather than escaping its fence.
     """
-    periodic = form_for_role("iva.periodic")
+    selected = require_governed_fact_authority(authority, subject="prior_definitiva_source_coordinates")
+    periodic = form_for_role("iva.periodic", authority=selected)
     return (
-        (form_for_role("iva.annual_summary"), StandardPeriodCode.ANNUAL.value),
+        (form_for_role("iva.annual_summary", authority=selected), StandardPeriodCode.ANNUAL.value),
         (periodic, StandardPeriodCode.Q4.value),
         (periodic, StandardPeriodCode.DEC.value),
     )
@@ -208,7 +230,10 @@ def evaluate_carried_prior_definitiva_seed_from_observations(
     )
     if seed is None:
         return ProrrataPriorDefinitivaSeedEvaluation(seed=None, findings=())
-    return ProrrataPriorDefinitivaSeedEvaluation(seed=seed, findings=(operator_stated_seed_finding(seed),))
+    return ProrrataPriorDefinitivaSeedEvaluation(
+        seed=seed,
+        findings=(operator_stated_seed_finding(seed, authority=operation),),
+    )
 
 
 def cross_check_prorrata_entry_against_observations(
@@ -272,8 +297,13 @@ def cross_check_prorrata_entry_against_observations(
     return evaluation.findings
 
 
-def operator_stated_seed_finding(seed: ProrrataPriorDefinitivaSeed) -> ProrrataSeedFinding:
+def operator_stated_seed_finding(
+    seed: ProrrataPriorDefinitivaSeed,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> ProrrataSeedFinding:
     """Disclose, without blocking, that the carried percentage is the taxpayer's own statement."""
+    selected = require_governed_fact_authority(authority, subject="operator_stated_seed_finding")
     return ProrrataSeedFinding(
         code=PRORRATA_OPERATOR_STATED,
         blocking=False,
@@ -281,7 +311,7 @@ def operator_stated_seed_finding(seed: ProrrataPriorDefinitivaSeed) -> ProrrataS
             f"The provisional prorrata {seed.entry.provisional_percentage} for {seed.entry.ejercicio} is the "
             f"taxpayer's statement of the {seed.source_filing_year} definitive percentage: neither the "
             f"{seed.source_filing_year} Modelo {seed.source_modelo} nor the final-period Modelo "
-            f"{form_for_role('iva.periodic')} is held."
+            f"{form_for_role('iva.periodic', authority=selected)} is held."
         ),
         source_modelo=seed.source_modelo,
         source_filing_year=seed.source_filing_year,
@@ -291,12 +321,18 @@ def operator_stated_seed_finding(seed: ProrrataPriorDefinitivaSeed) -> ProrrataS
     )
 
 
-def differentiated_sector_seed_finding(*, ejercicio: int, sector_ids: tuple[str, ...]) -> ProrrataSeedFinding:
+def differentiated_sector_seed_finding(
+    *,
+    ejercicio: int,
+    sector_ids: tuple[str, ...],
+    authority: GovernedFactSource | None = None,
+) -> ProrrataSeedFinding:
     """Withhold a whole-entity carry from a register partitioned into differentiated sectors.
 
     The finding names the prior annual summary coordinate, the return a
     whole-entity carry would have read.
     """
+    selected = require_governed_fact_authority(authority, subject="differentiated_sector_seed_finding")
     return ProrrataSeedFinding(
         code=PRORRATA_DIFFERENTIATED_SECTOR,
         blocking=True,
@@ -305,7 +341,7 @@ def differentiated_sector_seed_finding(*, ejercicio: int, sector_ids: tuple[str,
             f"({', '.join(sector_ids)}); each sector carries its own percentage, so no whole-entity "
             "percentage is computed."
         ),
-        source_modelo=form_for_role("iva.annual_summary"),
+        source_modelo=form_for_role("iva.annual_summary", authority=selected),
         source_filing_year=ejercicio - 1,
         source_period=StandardPeriodCode.ANNUAL.value,
         stamped_revision_id="",
@@ -713,12 +749,16 @@ def _prior_settlement_observations(
         if percentage is None:
             continue
         observations.append(
-            _PriorSettlementObservation(
+            create_governed_dataclass(
+                _PriorSettlementObservation,
+                authority=operation,
+                defaults=_prior_settlement_observation_defaults,
                 percentage=percentage,
                 source_filing_year=observation.filing_year,
                 source_period=period.registry_token,
                 stamped_revision_id=payload.stamped_revision_id,
                 captured_at=payload.captured_at,
+                source_modelo=periodic_modelo,
             )
         )
     return tuple(

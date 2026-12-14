@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, Final, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, StringConstraints, ValidationError, model_validator
+from pydantic import BaseModel, StringConstraints, ValidationError, model_validator
 
 from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
 
@@ -37,8 +37,9 @@ from ...domain.bienes_inversion.regularizacion_parameters import (
     BienesInversionRegularizacionParameters,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.form_codes import form_fit_validator, form_for_role, form_width_validator
-from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+from ...domain.calculations.registry.form_codes import form_for_role, require_form_fit_for, require_form_width_for
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.deadlines.models import ChargeAccount, ModeloIVAProfile, RefundAccount, TaxpayerProfile
 from ...domain.iva.refund_eligibility import is_last_filing_period_of_year
 from ...domain.modelos.calculation_revision_amendment import (
@@ -77,12 +78,10 @@ _NonBlankName = Annotated[str, StringConstraints(strip_whitespace=True, min_leng
 _AeatReceiptNumber = Annotated[
     str,
     StringConstraints(pattern=r"^\d+$", max_length=16),
-    AfterValidator(form_width_validator("aeat.receipt_digits")),
 ]
 _CnaeCode = Annotated[
     str,
     StringConstraints(pattern=r"^\d+$", max_length=16),
-    AfterValidator(form_width_validator("cnae.digits")),
 ]
 _M303_OFFICIAL_FILING_PERIODS: Final[frozenset[StandardPeriodCode]] = frozenset(
     {
@@ -289,14 +288,8 @@ class Modelo111ProfileFacts(BaseModel):
         return self
 
 
-_GrupoNumber = Annotated[
-    str, StringConstraints(min_length=1, max_length=16), AfterValidator(form_fit_validator("m222.numero_grupo_max"))
-]
-_ForalTerritory = Annotated[
-    str,
-    StringConstraints(min_length=1, max_length=16),
-    AfterValidator(form_fit_validator("m222.dominant_territory_max")),
-]
+_GrupoNumber = Annotated[str, StringConstraints(min_length=1, max_length=16)]
+_ForalTerritory = Annotated[str, StringConstraints(min_length=1, max_length=16)]
 
 
 class Modelo222ProfileFacts(BaseModel):
@@ -350,10 +343,20 @@ class Modelo222ProfileFacts(BaseModel):
     comunicacion_variacion_composicion_grupo: str | None = None
     numero_referencia_sociedades_variacion: str | None = None
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate group number, territory, and principal CNAE widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo222ProfileFacts")
+        require_form_fit_for(self.numero_grupo, "m222.numero_grupo_max", authority=selected)
+        require_form_fit_for(
+            self.entidad_dominante_pais_territorio_foral,
+            "m222.dominant_territory_max",
+            authority=selected,
+        )
+        require_form_width_for(self.cnae_actividad_principal, "cnae.digits", authority=selected)
+        return self
 
-_M353GrupoNumber = Annotated[
-    str, StringConstraints(min_length=1, max_length=16), AfterValidator(form_fit_validator("m353.numero_grupo_max"))
-]
+
+_M353GrupoNumber = Annotated[str, StringConstraints(min_length=1, max_length=16)]
 _SiNoMark = Annotated[str, StringConstraints(pattern=r"^[12]$")]
 #: Modelo 202 designs 2019 and 2023, page 01 position 126: "0" No consta, "1" Cooperativa, "2" Otras entidades.
 _M202CooperativaOMultiplesTipos = Annotated[str, StringConstraints(pattern=r"^[012]$")]
@@ -398,6 +401,12 @@ class Modelo353ProfileFacts(BaseModel):
     #: "X o blanco" in the design; absent means the group is not sometido a normativa foral.
     grupo_normativa_foral: _XOrBlankMark | None = None
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate Modelo 353 group number width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo353ProfileFacts")
+        require_form_fit_for(self.numero_grupo, "m353.numero_grupo_max", authority=selected)
+        return self
+
 
 class GeneralFilingProfileFacts(BaseModel):
     """Explicit absence of modelo-specific producer facts for a layout."""
@@ -411,6 +420,12 @@ class Modelo202ActivityFacts(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     cnae: _CnaeCode
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate CNAE width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo202ActivityFacts")
+        require_form_width_for(self.cnae, "cnae.digits", authority=selected)
+        return self
 
 
 class Modelo202ProducerProfile(BaseModel):
@@ -459,6 +474,12 @@ class Modelo202ProducerProfile(BaseModel):
     normativa_territorio_foral: _M202NormativaForal | None = None
     comunicacion_datos_adicionales: str | None = None
     numero_referencia_sociedades: str | None = None
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate principal CNAE width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo202ProducerProfile")
+        require_form_width_for(self.principal_cnae, "cnae.digits", authority=selected)
+        return self
 
 
 class FilingElectionFacts(BaseModel):
@@ -586,6 +607,12 @@ class AmendmentEvidence(BaseModel):
             raise ValueError("M303 rectificativa motive is valid only for rectificativa evidence")
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate original AEAT receipt width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="AmendmentEvidence")
+        require_form_width_for(self.original_aeat_receipt, "aeat.receipt_digits", authority=selected)
+        return self
+
     @property
     def is_complementaria(self) -> bool:
         """True when this evidence records a complementaria amendment."""
@@ -665,55 +692,64 @@ class FilingProducerSnapshot(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_model_profile(self) -> FilingProducerSnapshot:
-        _validate_snapshot_model_profile(self)
         _validate_snapshot_account_selection(self)
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate model-profile and account-page rules against ``authority``."""
+        selected = require_explicit_authority(authority, subject="FilingProducerSnapshot")
+        _validate_snapshot_model_profile(self, authority=selected)
+        _validate_snapshot_account_governed(self, authority=selected)
+        return self
 
-def _validate_snapshot_model_profile(snapshot: FilingProducerSnapshot) -> None:
-    _validate_snapshot_cross_model_facts(snapshot)
-    _validate_snapshot_modelo_profile(snapshot)
+
+def _validate_snapshot_model_profile(snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource) -> None:
+    _validate_snapshot_cross_model_facts(snapshot, authority=authority)
+    _validate_snapshot_modelo_profile(snapshot, authority=authority)
 
 
-def _validate_snapshot_cross_model_facts(snapshot: FilingProducerSnapshot) -> None:
-    if snapshot.modelo != form_for_role("iva.periodic") and snapshot.m303_filing_facts is not None:
+def _validate_snapshot_cross_model_facts(snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource) -> None:
+    if snapshot.modelo != form_for_role("iva.periodic", authority=authority) and snapshot.m303_filing_facts is not None:
         raise ValueError("M303FilingFacts are valid only for modelo 303")
-    if snapshot.modelo != form_for_role("iva.annual_summary") and snapshot.m390_filing_facts is not None:
+    if (
+        snapshot.modelo != form_for_role("iva.annual_summary", authority=authority)
+        and snapshot.m390_filing_facts is not None
+    ):
         raise ValueError("M390FilingFacts are valid only for modelo 390")
     if (
-        snapshot.modelo != form_for_role("iva.periodic")
+        snapshot.modelo != form_for_role("iva.periodic", authority=authority)
         and snapshot.amendment_evidence is not None
         and snapshot.amendment_evidence.m303_rectificativa_motive is not None
     ):
         raise ValueError("M303 rectificativa motive is valid only for modelo 303")
 
 
-def _validate_snapshot_modelo_profile(snapshot: FilingProducerSnapshot) -> None:
-    if snapshot.modelo == form_for_role("withholding.work_periodic"):
+def _validate_snapshot_modelo_profile(snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource) -> None:
+    if snapshot.modelo == form_for_role("withholding.work_periodic", authority=authority):
         _validate_modelo_111_snapshot(snapshot)
         return
-    if snapshot.modelo == form_for_role("sociedades.annual"):
+    if snapshot.modelo == form_for_role("sociedades.annual", authority=authority):
         _validate_modelo_200_snapshot(snapshot)
         return
-    if snapshot.modelo == form_for_role("sociedades.instalment"):
+    if snapshot.modelo == form_for_role("sociedades.instalment", authority=authority):
         _validate_modelo_202_snapshot(snapshot)
         return
-    if snapshot.modelo == form_for_role("sociedades.group_instalment"):
+    if snapshot.modelo == form_for_role("sociedades.group_instalment", authority=authority):
         _validate_modelo_222_snapshot(snapshot)
         return
-    if snapshot.modelo == form_for_role("iva.periodic"):
-        _validate_modelo_303_snapshot(snapshot)
+    if snapshot.modelo == form_for_role("iva.periodic", authority=authority):
+        _validate_modelo_303_snapshot(snapshot, authority=authority)
         return
-    if snapshot.modelo == form_for_role("irnr.withholding_annual"):
+    if snapshot.modelo == form_for_role("irnr.withholding_annual", authority=authority):
         _validate_modelo_296_snapshot(snapshot)
         return
-    if snapshot.modelo == form_for_role("iva.group_periodic"):
+    if snapshot.modelo == form_for_role("iva.group_periodic", authority=authority):
         _validate_modelo_353_snapshot(snapshot)
         return
-    if snapshot.modelo == form_for_role("iva.foreign_refund"):
+    if snapshot.modelo == form_for_role("iva.foreign_refund", authority=authority):
         _validate_modelo_360_snapshot(snapshot)
         return
-    if snapshot.modelo == form_for_role("iae.census_declaration"):
+    if snapshot.modelo == form_for_role("iae.census_declaration", authority=authority):
         _validate_modelo_840_snapshot(snapshot)
         return
     _validate_general_modelo_snapshot(snapshot)
@@ -796,12 +832,11 @@ def _validate_modelo_202_snapshot(snapshot: FilingProducerSnapshot) -> None:
         raise ValueError("modelo 202 requires Modelo202ProducerProfile")
 
 
-def _validate_modelo_303_snapshot(snapshot: FilingProducerSnapshot) -> None:
+def _validate_modelo_303_snapshot(snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource) -> None:
     if not isinstance(snapshot.model_profile, ModeloIVAProfile):
         raise ValueError("modelo 303 requires the canonical ModeloIVAProfile")
     if snapshot.m303_filing_facts is None:
         raise ValueError("modelo 303 requires complete M303FilingFacts")
-    authority = require_governed_fact_authority(None, subject="M303 filing snapshot validation")
     if not isinstance(authority, PinnedAuthorityOperation):
         raise ValueError("M303 filing snapshot validation requires a published generation-pinned authority")
     amendment = snapshot.amendment_evidence
@@ -832,8 +867,18 @@ def _validate_snapshot_account_selection(snapshot: FilingProducerSnapshot) -> No
     elif disposition is not None and result_disposition_is_refund(disposition):
         if not isinstance(snapshot.selected_account, RefundAccountSelection):
             raise ValueError("refund disposition requires a selected refund account")
-    elif snapshot.selected_account is not None and not (
-        _account_page_carries_refund_account(snapshot) and isinstance(snapshot.selected_account, RefundAccountSelection)
+    elif snapshot.selected_account is not None and not isinstance(snapshot.selected_account, RefundAccountSelection):
+        raise ValueError("a result disposition without an account must not retain one")
+
+
+def _validate_snapshot_account_governed(snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource) -> None:
+    disposition = snapshot.elections.result_disposition
+    if disposition is ResultDisposition.DOMICILIACION:
+        return
+    if disposition is not None and result_disposition_is_refund(disposition):
+        return
+    if snapshot.selected_account is not None and not _account_page_carries_refund_account(
+        snapshot, authority=authority
     ):
         raise ValueError("a result disposition without an account must not retain one")
 
@@ -845,21 +890,23 @@ def _validate_domiciliacion_selection(snapshot: FilingProducerSnapshot) -> None:
         raise ValueError("domiciliacion disposition requires a selected charge account")
 
 
-def _account_page_carries_refund_account(snapshot: FilingProducerSnapshot) -> bool:
+def _account_page_carries_refund_account(snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource) -> bool:
     """Whether the record design carries the refund account whatever the disposition says.
 
     Modelo 303 Nota 3 does so for a rectificativa keeping its prior domiciliation, and
     modelo 360 always does: a solicitud de devolución has no result casilla to derive a
     refund disposition from, yet DR360 campos 113-117 are its obligatorio datos bancarios.
     """
-    return _m303_nota_three_shape(snapshot) or snapshot.modelo == form_for_role("iva.foreign_refund")
+    return _m303_nota_three_shape(snapshot, authority=authority) or snapshot.modelo == form_for_role(
+        "iva.foreign_refund", authority=authority
+    )
 
 
-def _m303_nota_three_shape(snapshot: FilingProducerSnapshot) -> bool:
+def _m303_nota_three_shape(snapshot: FilingProducerSnapshot, *, authority: GovernedFactSource) -> bool:
     """Whether Modelo 303 Nota 3 may carry the refund account on the account page."""
     amendment = snapshot.amendment_evidence
     return (
-        snapshot.modelo == form_for_role("iva.periodic")
+        snapshot.modelo == form_for_role("iva.periodic", authority=authority)
         and amendment is not None
         and amendment.is_rectificativa
         and snapshot.elections.prior_domiciliation is PriorDomiciliationElection.KEEP

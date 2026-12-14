@@ -39,7 +39,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Final, Literal, Protocol, runtime_checkable
+from typing import Final, Literal, Protocol, Self, runtime_checkable
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
@@ -64,7 +64,9 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import RegistryModeloObservation
 from ...domain.calculations.registry.casilla_membership import undeclared_casilla_ids
 from ...domain.calculations.registry.errors import AmbiguousRevisionSelectionError, RegistrySnapshotError
-from ...domain.calculations.registry.form_codes import holds_role_in_scope
+from ...domain.calculations.registry.form_codes import holds_role_for
+from ...domain.calculations.registry.governed_fact_boundary import authority_from_context, require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.iva_compensation.filed_derivation import M303CompensationBasisValue
@@ -375,8 +377,11 @@ class ObservationEnvelopePayload(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _require_canonical_m303_shape(self, info: ValidationInfo) -> ObservationEnvelopePayload:
-        """Reject persisted M303 envelopes that predate canonical carry ingress."""
-        if not holds_role_in_scope(self.observation.modelo, "iva.periodic"):
+        """Reject persisted M303 envelopes that predate canonical carry ingress when authority is in context."""
+        authority = authority_from_context(info.context)
+        if authority is None:
+            return self
+        if not holds_role_for(self.observation.modelo, "iva.periodic", authority=authority):
             return self
         ingress_candidate = False
         if is_object_mapping(info.context):
@@ -384,6 +389,17 @@ class ObservationEnvelopePayload(BaseModel):
         if ingress_candidate:
             return self
         if self.result_disposition is None or self.m303_compensation_basis is None:
+            raise RegistrySnapshotError(
+                "Modelo 303 observation requires canonical result disposition and compensation basis"
+            )
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate canonical M303 shape against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ObservationEnvelopePayload")
+        if holds_role_for(self.observation.modelo, "iva.periodic", authority=selected) and (
+            self.result_disposition is None or self.m303_compensation_basis is None
+        ):
             raise RegistrySnapshotError(
                 "Modelo 303 observation requires canonical result disposition and compensation basis"
             )

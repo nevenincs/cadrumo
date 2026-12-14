@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import json
 from decimal import Decimal, InvalidOperation
-from typing import Final, Literal
+from typing import Final, Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.i18n.render import tr
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ...domain.calculations.registry.form_codes import require_form_width
+from ...domain.calculations.registry.form_codes import require_form_width_for
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import BusinessClassification
 from ...domain.transactions.own_accounts import OwnAccountId
@@ -73,11 +74,11 @@ class LedgerM210IncomeProjection(BaseModel):
             raise ValueError("income projection requires a finite decimal string")
         return value
 
-    @field_validator("official_tipo_renta_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m210.tipo_renta_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-coded M210 tipo-de-renta width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="LedgerM210IncomeProjection")
+        require_form_width_for(self.official_tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+        return self
 
 
 class LedgerTransactionLinkFieldProjection(LedgerLinkFieldProjection):

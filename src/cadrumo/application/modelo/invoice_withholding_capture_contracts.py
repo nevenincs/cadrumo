@@ -9,12 +9,13 @@ from dataclasses import dataclass
 from typing import Annotated, Literal, Protocol, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, NonNegativeInt, field_validator, model_validator
+from pydantic import BaseModel, Field, NonNegativeInt, model_validator
 
 from ...core.aggregation import BindingSourceKind
-from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.hex import Hex64Str
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ..aggregation.invoice_retencion import InvoiceRetencionProjectionDefect, InvoiceWithholdingEvidenceRequest
 from ..aggregation.retencion_observations_repository import RetencionObservationRepository
@@ -159,11 +160,11 @@ class ModeloInvoiceWithholdingCaptureProjection(BaseModel):
     modelo: str
     period: PublicPeriod
 
-    @field_validator("modelo")
-    @classmethod
-    @pydantic_validation_boundary
-    def _require_invoice_evidence_modelo(cls, value: str) -> str:
-        return require_invoice_evidence_modelo(value)
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``modelo`` as an invoice-evidenced withholding modelo against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ModeloInvoiceWithholdingCaptureProjection")
+        require_invoice_evidence_modelo(self.modelo, authority=selected)
+        return self
 
     provider: Literal[PerModeloAggregationContributor.RETENCIONES] | None = None
     observation_count: NonNegativeInt | None = None

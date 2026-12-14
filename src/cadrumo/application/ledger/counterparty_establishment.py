@@ -56,16 +56,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.classifier_input_source import ClassifierInputSource
-from ...core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
+from ...core.errors.hierarchy import CadrumoError
 from ...core.hashing import sha256_hex
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.clock import now, today_madrid
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.ine_provincia_catalogue import is_ine_provincia_code
 from ...domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind, DeclaredPartyNameRendering
 from ...domain.iva.classification import require_iva_territorial_scope
@@ -239,38 +240,24 @@ class ConfirmedCounterpartyFacts(BaseModel):
     filing_name_asserted_by: str | None = Field(default=None, min_length=1)
     filing_name_asserted_at: datetime | None = None
 
-    @field_validator("provincia_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _provincia_in_the_ine_catalogue(cls, value: str | None) -> str | None:
-        """Take only a provincia code the registry's INE catalogue declares."""
-        if value is None:
-            return None
-        authority = require_governed_fact_authority(None, subject="counterparty provincia validation")
-        if not is_ine_provincia_code(value, authority=authority):
-            raise ValueError(f"{value!r} is not a provincia code the INE catalogue declares")
-        return value
-
-    @field_validator("territorial_scope", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _project_stored_territorial_scope(cls, value: object) -> object:
-        """Re-enter a persisted territorial scope through the 0083 vocabulary.
-
-        The encrypted store serialises the token as its text, so a reload
-        carries a bare string. It is projected through the registry vocabulary
-        in force when the confirmation is read, because that is when it answers,
-        so a token the vocabulary does not declare is refused at load instead of
-        answering as a confirmation.
-        """
-        if not isinstance(value, str) or isinstance(value, IvaTerritorialScope):
-            return value
-        authority = require_governed_fact_authority(None, subject="counterparty territorial-scope projection")
-        if not isinstance(authority, PinnedAuthorityOperation):
-            raise ValueError(
-                "counterparty territorial-scope projection requires a published generation-pinned authority"
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate provincia code, territorial scope, and identification state against ``authority``."""
+        selected = require_explicit_authority(authority, subject="ConfirmedCounterpartyFacts")
+        if self.provincia_code is not None and not is_ine_provincia_code(self.provincia_code, authority=selected):
+            raise ValueError(f"{self.provincia_code!r} is not a provincia code the INE catalogue declares")
+        if self.territorial_scope is not None:
+            if not isinstance(selected, PinnedAuthorityOperation):
+                raise ValueError(
+                    "counterparty territorial-scope projection requires a published generation-pinned authority"
+                )
+            require_iva_territorial_scope(
+                self.territorial_scope.value,
+                effective_date=today_madrid(),
+                operation=selected,
             )
-        return require_iva_territorial_scope(value, effective_date=today_madrid(), operation=authority)
+        if self.identification_state is not None:
+            self.identification_state.validate_governed_facts(selected)
+        return self
 
     @model_validator(mode="after")
     def _only_an_operator_may_confirm(self) -> Self:

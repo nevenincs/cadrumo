@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from pydantic import BaseModel, Field, field_serializer, field_validator
 
@@ -60,6 +60,8 @@ from ...domain.bienes_inversion.register import (
     validate_investment_asset_reciprocity,
 )
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.iva_deduction_catalogue import (
     is_iva_deduction_kind,
 )
@@ -69,6 +71,8 @@ from ...domain.calculations.registry.ledger_iva_bindings import (
 from ...domain.calculations.registry.prorrata_register_catalogue import (
     general_prorrata_register_regime,
     regime_apportions_deduction,
+    require_prorrata_provenance,
+    require_prorrata_register_regime,
 )
 from ...domain.iva.prorrata import (
     ProrrataReference,
@@ -337,6 +341,12 @@ class ProrrataLedgerReference(BaseModel):
     input_iva_amount: Decimal = Field(..., ge=Decimal("0"))
 
 
+def iva_ledger_apportionment_defaults(authority: GovernedFactSource) -> dict[str, object]:
+    """Return governed default fields for ``IvaLedgerSectorApportionment`` / ``IvaLedgerProrrataApportionment``."""
+    selected = require_explicit_authority(authority, subject="iva_ledger_apportionment_defaults")
+    return {"regime": general_prorrata_register_regime(authority=selected)}
+
+
 class IvaLedgerSectorApportionment(BaseModel):
     """Per-sector prorrata apportionment for a sectores-diferenciados bucket.
 
@@ -356,7 +366,13 @@ class IvaLedgerSectorApportionment(BaseModel):
 
     sector_id: str = Field(min_length=1, max_length=64)
     percentage: Decimal = Field(..., ge=Decimal("0"), le=HUNDRED)
-    regime: ProrrataRegisterRegime = Field(default_factory=general_prorrata_register_regime)
+    regime: ProrrataRegisterRegime
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate the sector prorrata regime against ``authority``."""
+        selected = require_explicit_authority(authority, subject="IvaLedgerSectorApportionment")
+        require_prorrata_register_regime(self.regime.value, authority=selected)
+        return self
 
 
 class IvaLedgerSettlementSectorPercentage(BaseModel):
@@ -430,7 +446,7 @@ class IvaLedgerProrrataApportionment(BaseModel):
 
     percentage: Decimal = Field(..., ge=Decimal("0"), le=HUNDRED)
     provenance: ProrrataProvisionalProvenance
-    regime: ProrrataRegisterRegime = Field(default_factory=general_prorrata_register_regime)
+    regime: ProrrataRegisterRegime
     source_observation_ref: str | None = Field(default=None, min_length=1)
     authorisation_reference: str | None = Field(default=None, min_length=1)
     sector_apportionments: tuple[IvaLedgerSectorApportionment, ...] = ()
@@ -442,6 +458,13 @@ class IvaLedgerProrrataApportionment(BaseModel):
     liquidation keeps the provisional percentages while the regularisation box
     stays unresolved.
     """
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate provenance and regime tokens against ``authority``."""
+        selected = require_explicit_authority(authority, subject="IvaLedgerProrrataApportionment")
+        require_prorrata_provenance(self.provenance.value, authority=selected)
+        require_prorrata_register_regime(self.regime.value, authority=selected)
+        return self
 
 
 class IvaDifferentiatedDeductionContribution(BaseModel):

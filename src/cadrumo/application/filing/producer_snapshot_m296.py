@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints
 
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...domain.calculations.registry.form_codes import form_fit_validator, form_width_validator
+from ...domain.calculations.registry.form_codes import require_form_fit_for, require_form_width_for
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 _NonBlankName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
 _AeatReceiptNumber = Annotated[
     str,
     StringConstraints(pattern=r"^\d+$", max_length=16),
-    AfterValidator(form_width_validator("aeat.receipt_digits")),
 ]
 
 
@@ -23,12 +24,10 @@ _FourDigitYear = Annotated[str, StringConstraints(pattern=r"^\d{4}$")]
 _Telefono = Annotated[
     str,
     StringConstraints(pattern=r"^\d+$", max_length=16),
-    AfterValidator(form_fit_validator("m296.telefono_max")),
 ]
 _NumeroTotalPerceptores = Annotated[
     str,
     StringConstraints(pattern=r"^\d+$", max_length=16),
-    AfterValidator(form_fit_validator("m296.numero_total_perceptores_max")),
 ]
 
 
@@ -266,3 +265,24 @@ class Modelo296ProfileFacts(BaseModel):
     anexo_pago_rows: tuple[Modelo296AnexoPagoRow, ...] = ()
     #: One entry per certificado de pago. Empty emits no row of this record at all.
     anexo_certificado_rows: tuple[Modelo296AnexoCertificadoRow, ...] = ()
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate form-coded receipt, phone, and perceptor count widths against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Modelo296ProfileFacts")
+        require_form_fit_for(self.telefono, "m296.telefono_max", authority=selected)
+        require_form_width_for(
+            self.numero_identificativo_de_la_declaracio,
+            "aeat.receipt_digits",
+            authority=selected,
+        )
+        require_form_width_for(
+            self.numero_identificativo_de_la_declaracio_2,
+            "aeat.receipt_digits",
+            authority=selected,
+        )
+        require_form_fit_for(
+            self.numero_total_de_perceptores,
+            "m296.numero_total_perceptores_max",
+            authority=selected,
+        )
+        return self
