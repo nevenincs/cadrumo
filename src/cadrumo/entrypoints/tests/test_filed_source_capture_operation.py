@@ -188,7 +188,7 @@ class _SyntheticReconciliation:
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         assert self._is_guarded(), "filing-chain enrollment must use the operation write fence"
         assert actor == "aeat-filed-history"

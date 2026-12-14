@@ -797,7 +797,7 @@ def _register_and_confirm_capture(
     justificante: Justificante,
     expected_tax_id: str,
     ports: JustificanteRegistrationPorts,
-    authority_operation: PinnedAuthorityOperation | None,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ModeloRecord:
     from ...domain.modelos.filing_record import AeatRegisterRef, ExternalEvidenceKind
     from ..modelo.filing_chain_reconciliation import AeatRegisterEntry, FilingReconciliationOutcome

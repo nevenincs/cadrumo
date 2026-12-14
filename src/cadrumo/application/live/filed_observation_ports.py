@@ -328,7 +328,7 @@ class FiledFilingReconciliationPort(Protocol):
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         """Reconcile ``entry`` and return the chain decision."""
         ...

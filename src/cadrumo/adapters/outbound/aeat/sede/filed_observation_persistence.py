@@ -49,7 +49,7 @@ from .....core.observed_header_fact import ObservedHeaderFact
 from .....core.period import Period
 from .....domain.buckets.event import BucketEventHistoryCatalogue
 from .....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
-from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.bindings import RegistryModeloObservation
 from .....domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from .....domain.justificante.protocols import JustificanteRepositoryProtocol
@@ -479,16 +479,11 @@ class FilingReconciliationAdapter(FiledFilingReconciliationPort):
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         """Reconcile one AEAT register entry under the caller's retained authority."""
 
         def reconcile_with_authority() -> FilingReconciliationResult:
-            if authority_operation is None:
-                with bundled_indexed_authority().operation() as operation:
-                    return reconcile_aeat_register_entry(
-                        entry, ports=self._ports, operation=operation, actor=actor, clock=clock
-                    )
             return reconcile_aeat_register_entry(
                 entry, ports=self._ports, operation=authority_operation, actor=actor, clock=clock
             )

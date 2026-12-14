@@ -321,6 +321,7 @@ def _reconcile_matching_justificante_receipts(
                     ),
                     actor="aeat-filed-history",
                     clock=artefact.captured_at,
+                    authority_operation=operation,
                 ),
             )
     return results

@@ -79,7 +79,7 @@ class _RecordingReconciliation:
         *,
         actor: str,
         clock: datetime,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FilingReconciliationResult:
         """Record the entry, then let the real reconciliation decide."""
         self.observed.append(entry)
