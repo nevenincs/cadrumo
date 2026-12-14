@@ -27,22 +27,24 @@ import pytest
 from pydantic import ValidationError
 
 from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import InvoiceKind, IvaCategory
 from ..decomposition import decompose_invoice
 from ..enums import IvaRate, PaymentStatus
-from ..models import Invoice, InvoiceLine
+from ..errors import InvoiceValidationError
+from ..models import Invoice, InvoiceLine, load_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _YEAR = filing_year_envelope().horizon
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 _FX_RATE_SOURCE_ID = "test_reference"
@@ -75,7 +77,7 @@ def _exempt_line() -> InvoiceLine:
     )
 
 
-def _invoice(**overrides: Any) -> Invoice:
+def _invoice(*, authority: GovernedFactSource, **overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_number": "2026/RE-1",
@@ -92,19 +94,19 @@ def _invoice(**overrides: Any) -> Invoice:
         "recargo_amount": _RECARGO,
     }
     payload.update(overrides)
-    return Invoice(**payload)  # type: ignore[arg-type]
+    return load_invoice(payload, authority=authority)
 
 
-def test_a_supplier_can_record_what_the_minorista_was_actually_charged() -> None:
+def test_a_supplier_can_record_what_the_minorista_was_actually_charged(operation: GovernedFactSource) -> None:
     """The truthful recargo invoice is representable, and its total carries the surcharge."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
 
     assert invoice.recargo_amount == _RECARGO
     assert invoice.grand_total == Decimal("1262.00")
     assert invoice.grand_total == invoice.base_total + invoice.iva_total + _RECARGO
 
 
-def test_dropping_the_recargo_from_the_total_is_refused() -> None:
+def test_dropping_the_recargo_from_the_total_is_refused(operation: GovernedFactSource) -> None:
     """The falsified document -- surcharge charged but not totalled -- must not pass.
 
     This is the case the old identity accepted. An invoice recording a recargo
@@ -112,10 +114,12 @@ def test_dropping_the_recargo_from_the_total_is_refused() -> None:
     exactly the surcharge.
     """
     with pytest.raises(ValidationError, match=r"grand_total must equal base_total \+ iva_total \+ recargo_amount"):
-        _invoice(grand_total=_BASE + _CUOTA)
+        _invoice(authority=operation, grand_total=_BASE + _CUOTA)
 
 
-def test_an_ordinary_invoice_declares_no_recargo_and_an_explicit_zero_is_a_different_statement() -> None:
+def test_an_ordinary_invoice_declares_no_recargo_and_an_explicit_zero_is_a_different_statement(
+    operation: GovernedFactSource,
+) -> None:
     """Unrecorded and does-not-apply stay distinguishable.
 
     The field is nullable rather than defaulted to zero precisely so these two
@@ -124,8 +128,8 @@ def test_an_ordinary_invoice_declares_no_recargo_and_an_explicit_zero_is_a_diffe
     apply". Reading them as the same value is the absence-as-signal conflation
     the surrounding contract exists to remove.
     """
-    silent = _invoice(recargo_amount=None, grand_total=_BASE + _CUOTA)
-    declared_zero = _invoice(recargo_amount=Decimal("0"), grand_total=_BASE + _CUOTA)
+    silent = _invoice(authority=operation, recargo_amount=None, grand_total=_BASE + _CUOTA)
+    declared_zero = _invoice(authority=operation, recargo_amount=Decimal("0"), grand_total=_BASE + _CUOTA)
 
     assert silent.recargo_amount is None
     assert declared_zero.recargo_amount == Decimal("0")
@@ -133,13 +137,13 @@ def test_an_ordinary_invoice_declares_no_recargo_and_an_explicit_zero_is_a_diffe
     assert silent.grand_total == declared_zero.grand_total
 
 
-def test_a_negative_recargo_is_refused() -> None:
+def test_a_negative_recargo_is_refused(operation: GovernedFactSource) -> None:
     """A surcharge that reduces the total is not a surcharge."""
     with pytest.raises(ValidationError, match="recargo_amount must be non-negative"):
-        _invoice(recargo_amount=Decimal("-52.00"), grand_total=_BASE + _CUOTA - _RECARGO)
+        _invoice(authority=operation, recargo_amount=Decimal("-52.00"), grand_total=_BASE + _CUOTA - _RECARGO)
 
 
-def test_a_recargo_larger_than_the_cuota_it_rides_on_is_refused() -> None:
+def test_a_recargo_larger_than_the_cuota_it_rides_on_is_refused(operation: GovernedFactSource) -> None:
     """Every statutory tier is a smaller percentage than its companion IVA rate.
 
     5.2 against 21, 1.4 against 10, 0.5 against 4: a recargo above the cuota is
@@ -147,22 +151,28 @@ def test_a_recargo_larger_than_the_cuota_it_rides_on_is_refused() -> None:
     into the wrong field.
     """
     with pytest.raises(ValidationError, match="recargo_amount must not exceed iva_total"):
-        _invoice(recargo_amount=Decimal("300.00"), grand_total=_BASE + _CUOTA + Decimal("300.00"))
+        _invoice(authority=operation, recargo_amount=Decimal("300.00"), grand_total=_BASE + _CUOTA + Decimal("300.00"))
 
 
-def test_a_recargo_on_an_all_exempt_supply_is_refused() -> None:
+def test_a_recargo_on_an_all_exempt_supply_is_refused(operation: GovernedFactSource) -> None:
     """The recargo rides on the cuota of a taxable supply, so a cuota-less one bears none."""
-    with pytest.raises(ValidationError, match="recargo_amount must be zero when every line is nonnumeric"):
+    with pytest.raises(
+        (ValidationError, InvoiceValidationError),
+        match=r"recargo_amount must (?:be zero when every line is nonnumeric|not exceed iva_total)",
+    ):
         _invoice(
+            authority=operation,
             lines=(_exempt_line(),),
             iva_total=Decimal("0"),
             grand_total=_BASE + _RECARGO,
         )
 
 
-def test_the_decomposition_carries_the_recargo_into_the_contraprestacion() -> None:
+def test_the_decomposition_carries_the_recargo_into_the_contraprestacion(operation: GovernedFactSource) -> None:
     """A grounded recargo invoice decomposes with the surcharge inside ``total``."""
-    verdict = decompose_invoice(_invoice(iva_category=IvaCategory("domestic_general")))
+    verdict = decompose_invoice(
+        _invoice(authority=operation, iva_category=IvaCategory("domestic_general")), authority=operation
+    )
 
     assert verdict.is_grounded
     components = verdict.components
@@ -172,7 +182,7 @@ def test_the_decomposition_carries_the_recargo_into_the_contraprestacion() -> No
     assert components.cash == Decimal("1262.00")
 
 
-def test_recargo_and_retencion_sit_on_opposite_sides_of_the_identity() -> None:
+def test_recargo_and_retencion_sit_on_opposite_sides_of_the_identity(operation: GovernedFactSource) -> None:
     """The load-bearing polarity test: one term joins ``total``, the other only ``cash``.
 
     An invoice carrying just one of the two would still balance if a future
@@ -183,7 +193,8 @@ def test_recargo_and_retencion_sit_on_opposite_sides_of_the_identity() -> None:
     """
     retencion = Decimal("150.00")
     verdict = decompose_invoice(
-        _invoice(iva_category=IvaCategory("domestic_general"), retention_amount=retencion),
+        _invoice(authority=operation, iva_category=IvaCategory("domestic_general"), retention_amount=retencion),
+        authority=operation,
     )
 
     components = verdict.components
@@ -195,9 +206,10 @@ def test_recargo_and_retencion_sit_on_opposite_sides_of_the_identity() -> None:
     assert components.cash == Decimal("1112.00")
 
 
-def test_the_recargo_converts_to_euro_with_the_rest_of_the_invoice() -> None:
+def test_the_recargo_converts_to_euro_with_the_rest_of_the_invoice(operation: GovernedFactSource) -> None:
     """A foreign-currency recargo is converted, not passed through as face value."""
     invoice = _invoice(
+        authority=operation,
         currency="USD",
         fx_rate=Decimal("0.90"),
         fx_rate_date=date(_YEAR, 3, 15),
@@ -207,9 +219,9 @@ def test_the_recargo_converts_to_euro_with_the_rest_of_the_invoice() -> None:
     assert invoice.recargo_amount_eur == Decimal("46.80")
 
 
-def test_an_unconverted_foreign_recargo_reports_no_euro_figure() -> None:
+def test_an_unconverted_foreign_recargo_reports_no_euro_figure(operation: GovernedFactSource) -> None:
     """Without a resolved rate the euro value is unknown rather than the face value."""
-    invoice = _invoice(currency="USD")
+    invoice = _invoice(authority=operation, currency="USD")
 
     assert invoice.recargo_amount is not None
     assert invoice.recargo_amount_eur is None

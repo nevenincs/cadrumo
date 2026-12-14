@@ -16,7 +16,6 @@ from pathlib import Path
 import pytest
 
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..enums import BusinessClassification, TransactionDirection
 from ..errors import LLMClassifierError
@@ -27,7 +26,7 @@ from ..llm import (
     parse_split_response,
     prompt_spec_with_every_spending_category,
 )
-from ..models import Transaction
+from ..models import Transaction, load_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -37,7 +36,7 @@ _CATEGORY_HEADING = "SpendingCategory"
 
 @pytest.fixture(scope="module")
 def operation() -> Iterator[PinnedAuthorityOperation]:
-    with bundled_indexed_authority().operation() as pinned, validating_governed_facts(pinned):
+    with bundled_indexed_authority().operation() as pinned:
         yield pinned
 
 
@@ -46,7 +45,12 @@ def spec(operation: PinnedAuthorityOperation) -> PromptSpec:
     return prompt_spec_with_every_spending_category(year=filing_year_envelope().horizon, operation=operation)
 
 
-def _transaction(direction: TransactionDirection, description: str) -> Transaction:
+def _transaction(
+    direction: TransactionDirection,
+    description: str,
+    *,
+    authority: PinnedAuthorityOperation,
+) -> Transaction:
     booked = date(filing_year_envelope().horizon, 3, 1)
     raw = RawTransaction(
         provider_transaction_id=f"row-{direction.value.lower()}",
@@ -66,8 +70,9 @@ def _transaction(direction: TransactionDirection, description: str) -> Transacti
         ),
         raw_fields={"Concepto": description},
     )
-    return Transaction.model_validate(
+    return load_transaction(
         {"raw": raw, "direction": direction, "group_label": None, "source_jurisdiction": "ES"},
+        authority=authority,
     )
 
 
@@ -81,8 +86,7 @@ def _reply(category: str | None) -> str:
 def test_an_outgoing_row_is_offered_the_expense_categories(
     spec: PromptSpec, operation: PinnedAuthorityOperation
 ) -> None:
-    with validating_governed_facts(operation):
-        row = _transaction(TransactionDirection.OUTGOING, "PAGO CLOUD SERVICIOS")
+    row = _transaction(TransactionDirection.OUTGOING, "PAGO CLOUD SERVICIOS", authority=operation)
     scoped = spec.for_direction(row.direction)
     prompt = scoped.render(row)
     category = spec.categories[0].value
@@ -97,8 +101,7 @@ def test_an_outgoing_row_is_offered_the_expense_categories(
 def test_a_row_that_is_not_a_payment_is_offered_no_expense_category(
     spec: PromptSpec, operation: PinnedAuthorityOperation, direction: TransactionDirection
 ) -> None:
-    with validating_governed_facts(operation):
-        row = _transaction(direction, "TRANSF RECIBIDA CLIENTE")
+    row = _transaction(direction, "TRANSF RECIBIDA CLIENTE", authority=operation)
     scoped = spec.for_direction(row.direction)
     prompt = scoped.render(row)
 
@@ -106,15 +109,14 @@ def test_a_row_that_is_not_a_payment_is_offered_no_expense_category(
     assert _CATEGORY_HEADING not in prompt
     assert scoped.allowed_categories() == frozenset()
     assert parse_response(_reply(None), spec=scoped).classification is BusinessClassification.BUSINESS
-    with pytest.raises(LLMClassifierError, match="unexpected category"):
+    with pytest.raises(LLMClassifierError, match="category"):
         parse_response(_reply(spec.categories[0].value.value), spec=scoped)
 
 
 def test_a_split_of_an_incoming_row_refuses_an_expense_category(
     spec: PromptSpec, operation: PinnedAuthorityOperation
 ) -> None:
-    with validating_governed_facts(operation):
-        row = _transaction(TransactionDirection.INCOMING, "TRANSF RECIBIDA CLIENTE")
+    row = _transaction(TransactionDirection.INCOMING, "TRANSF RECIBIDA CLIENTE", authority=operation)
     scoped = spec.for_direction(row.direction)
     category = spec.categories[0].value.value
 

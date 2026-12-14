@@ -6,9 +6,11 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..enums import TransactionDirection
-from ..models import Transaction
+from ..models import Transaction, load_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 
@@ -17,7 +19,12 @@ def booked_date(year: int | None = None) -> date:
     return date(year if year is not None else filing_year_envelope().horizon, 3, 14)
 
 
-def rental_row(*, provider_id: str = "rental-link-row", **fields: object) -> Transaction:
+def rental_row(
+    *,
+    provider_id: str = "rental-link-row",
+    authority: GovernedFactSource | None = None,
+    **fields: object,
+) -> Transaction:
     """Return one validated ledger row with ``fields`` layered over a plain outgoing row."""
     raw = RawTransaction(
         provider_transaction_id=provider_id,
@@ -44,4 +51,7 @@ def rental_row(*, provider_id: str = "rental-link-row", **fields: object) -> Tra
         "source_jurisdiction": "ES",
     }
     payload.update(fields)
-    return Transaction.model_validate(payload)
+    if authority is not None:
+        return load_transaction(payload, authority=authority)
+    with bundled_indexed_authority().operation() as active:
+        return load_transaction(payload, authority=active)

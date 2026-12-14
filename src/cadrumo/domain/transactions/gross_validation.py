@@ -255,6 +255,7 @@ def _raise_withholding_above_supported_rate(
     recargo_amount: Decimal | None,
     expected: Decimal,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> NoReturn:
     """Raise the refusal for an activity row whose gap exceeds the supported withholding rate."""
     reconstituted = round_to_cents(taxable_base + (iva_amount + (recargo_amount or Decimal("0"))))
@@ -263,7 +264,8 @@ def _raise_withholding_above_supported_rate(
         context={
             "inferred_withholding": round_to_cents(reconstituted - expected),
             "maximum_withholding": round_to_cents(
-                taxable_base * maximum_supported_activity_retencion_rate(effective_date=effective_date, authority=None)
+                taxable_base
+                * maximum_supported_activity_retencion_rate(effective_date=effective_date, authority=authority)
             ),
         },
     )
@@ -276,6 +278,7 @@ def _raise_gross_mismatch(
     category_id: str | None,
     reconstituted: Decimal,
     expected: Decimal,
+    authority: GovernedFactSource,
 ) -> NoReturn:
     """Raise the ordinary gross-reconstitution refusal with the field that would explain its gap.
 
@@ -289,14 +292,18 @@ def _raise_gross_mismatch(
     if reconstituted < expected and recargo_amount is None:
         context[RECARGO_AMOUNT_FIELD_CONTEXT_KEY] = GROSS_RECARGO_AMOUNT_FIELD
     elif _names_net_paid_pairs(
-        direction=direction, category_id=category_id, reconstituted=reconstituted, expected=expected
+        direction=direction,
+        category_id=category_id,
+        reconstituted=reconstituted,
+        expected=expected,
+        authority=authority,
     ):
         context |= _withholding_context(direction=direction, category_id=category_id)
         context |= {
-            NET_PAID_PAIRS_CONTEXT_KEY: _net_paid_pairs(authority=None),
+            NET_PAID_PAIRS_CONTEXT_KEY: _net_paid_pairs(authority=authority),
             "category_id_field": GROSS_CATEGORY_FIELD,
             "irpf_category_field": GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD,
-            **withholding_route_context(authority=None),
+            **withholding_route_context(authority=authority),
         }
     raise TransactionValidationError(translated_message=GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, context=context)
 
@@ -327,7 +334,12 @@ def _net_paid_pairs(*, authority: GovernedFactSource | None) -> str:
 
 
 def _names_net_paid_pairs(
-    *, direction: TransactionDirection, category_id: str | None, reconstituted: Decimal, expected: Decimal
+    *,
+    direction: TransactionDirection,
+    category_id: str | None,
+    reconstituted: Decimal,
+    expected: Decimal,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether a mismatch is a payment above its substrate that a net-paid pair would settle.
 
@@ -338,7 +350,7 @@ def _names_net_paid_pairs(
     return (
         reconstituted > expected
         and direction is TransactionDirection.OUTGOING
-        and not is_net_paid_related_category(category_id)
+        and not is_net_paid_related_category(category_id, authority=authority)
     )
 
 
@@ -489,9 +501,10 @@ def validate_gross_reconstitution(
             recargo_amount=recargo_amount,
             expected=expected,
             effective_date=effective_date,
+            authority=authority,
         )
     if finding is GrossReconstitutionFinding.NEEDS_IRPF_CATEGORY:
-        _raise_needs_withholding_category(direction=direction, category_id=category_id, authority=None)
+        _raise_needs_withholding_category(direction=direction, category_id=category_id, authority=authority)
     recargo = recargo_amount or Decimal("0")
     _raise_gross_mismatch(
         recargo_amount=recargo_amount,
@@ -499,4 +512,5 @@ def validate_gross_reconstitution(
         category_id=category_id,
         reconstituted=round_to_cents(taxable_base + iva_amount + recargo),
         expected=expected,
+        authority=authority,
     )

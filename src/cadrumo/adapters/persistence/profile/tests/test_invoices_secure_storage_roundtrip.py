@@ -16,10 +16,11 @@ from pydantic import ValidationError
 
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate, PaymentStatus
-from .....domain.invoices.models import Invoice, InvoiceLine
+from .....domain.invoices.models import Invoice, InvoiceLine, load_invoice
 from .....domain.iva.schema import InvoiceKind
 from .....domain.transactions.raw_transaction import RawProvenance, SourceFormat
 from ...storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
@@ -35,11 +36,12 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 def _populated_invoice(
     invoice_number: str = "F-2025-001",
     *,
+    authority: GovernedFactSource,
     business_premises_lease: BusinessPremisesLease | None = None,
 ) -> Invoice:
     """Build a typed Invoice with every field set to a non-default value."""
 
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": invoice_number,
@@ -69,17 +71,17 @@ def _populated_invoice(
             "notes": "Test invoice for roundtrip coverage.",
             "business_premises_lease": business_premises_lease,
         },
+        authority=authority,
     )
 
 
 def test_invoice_catalogue_reopens_bulk_source_provenance_from_encrypted_storage(
     tmp_path: Path,
-    authority_operation: object,
+    operation: GovernedFactSource,
 ) -> None:
     """Encrypted catalogue reopening preserves canonical source identity."""
-    del authority_operation
     with isolated_runtime_profile(tmp_path=tmp_path):
-        invoice = _populated_invoice(invoice_number="F-2025-PROVENANCE").model_copy(
+        invoice = _populated_invoice(invoice_number="F-2025-PROVENANCE", authority=operation).model_copy(
             update={
                 "provenance": RawProvenance(
                     source_path=Path("invoices.csv"),
@@ -106,6 +108,7 @@ def test_invoice_catalogue_reopens_bulk_source_provenance_from_encrypted_storage
 
 def test_invoice_catalogue_survives_encrypted_storage_roundtrip(
     tmp_path: Path,
+    operation: GovernedFactSource,
 ) -> None:
     """A populated InvoiceCatalogue saved through the repository loads back equal."""
 
@@ -116,9 +119,10 @@ def test_invoice_catalogue_survives_encrypted_storage_roundtrip(
         )
         invoice_a = _populated_invoice(
             invoice_number="F-2025-001",
+            authority=operation,
             business_premises_lease=lease,
         )
-        invoice_b = _populated_invoice(invoice_number="F-2025-002")
+        invoice_b = _populated_invoice(invoice_number="F-2025-002", authority=operation)
         original = InvoiceCatalogue(
             invoices={
                 invoice_a.invoice_id: invoice_a,
@@ -148,7 +152,10 @@ def test_invoice_catalogue_survives_encrypted_storage_roundtrip(
         assert loaded_line.spending_category_id == "consultoria"
 
 
-def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(tmp_path: Path) -> None:
+def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """An old encrypted invoice defaults only the newly optional nested family."""
     from sqlalchemy import select
 
@@ -157,6 +164,7 @@ def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(tmp_path:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         invoice = _populated_invoice(
             invoice_number="F-2025-OLD-SHAPE",
+            authority=operation,
             business_premises_lease=BusinessPremisesLease(
                 situacion_inmueble=SituacionInmueble.SPAIN_OTHER_THAN_BASQUE_NAVARRE,
             ),
@@ -183,7 +191,10 @@ def test_previous_encrypted_invoice_shape_loads_without_a_lease_family(tmp_path:
         assert loaded.business_premises_lease is None
 
 
-def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(tmp_path: Path) -> None:
+def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     from sqlalchemy import select
 
     from ...storage.sql.tables import secure_objects_table
@@ -191,6 +202,7 @@ def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(tmp_pa
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         invoice = _populated_invoice(
             invoice_number="F-2025-MALFORMED-LEASE",
+            authority=operation,
             business_premises_lease=BusinessPremisesLease(
                 situacion_inmueble=SituacionInmueble.SPAIN_OTHER_THAN_BASQUE_NAVARRE,
             ),
@@ -216,7 +228,11 @@ def test_encrypted_malformed_non_null_lease_family_refuses_catalogue_read(tmp_pa
 
 
 @pytest.mark.parametrize("selected", [False, True])
-def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(tmp_path: Path, selected: bool) -> None:
+def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(
+    tmp_path: Path,
+    selected: bool,
+    operation: GovernedFactSource,
+) -> None:
     """Read the actual old ciphertext shape without losing the recorded lease."""
     from sqlalchemy import select
 
@@ -231,7 +247,11 @@ def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(t
         else None
     )
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        invoice = _populated_invoice(invoice_number="F-2025-HISTORICAL-LEASE", business_premises_lease=lease)
+        invoice = _populated_invoice(
+            invoice_number="F-2025-HISTORICAL-LEASE",
+            authority=operation,
+            business_premises_lease=lease,
+        )
         repo = InvoiceCatalogueRepository()
         repo.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
         statement = select(secure_objects_table).where(
@@ -264,6 +284,7 @@ def test_historical_encrypted_flat_lease_facts_survive_load_and_canonical_save(t
 
 def test_invoice_catalogue_persists_only_to_the_secure_database_object(
     tmp_path: Path,
+    operation: GovernedFactSource,
 ) -> None:
     """A saved catalogue never reaches the plaintext ``financial/invoices`` directory.
 
@@ -282,7 +303,7 @@ def test_invoice_catalogue_persists_only_to_the_secure_database_object(
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path):
-        invoice = _populated_invoice(invoice_number="F-2025-DORMANCY")
+        invoice = _populated_invoice(invoice_number="F-2025-DORMANCY", authority=operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
         repo.save(original)
@@ -291,7 +312,10 @@ def test_invoice_catalogue_persists_only_to_the_secure_database_object(
         assert not storage_path(StorageCategory.INVOICES).exists()
 
 
-def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(tmp_path: Path) -> None:
+def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """Anti-tautology proof: mutating an identity-bearing invoice field must surface.
 
     :class:`Invoice` derives ``invoice_id`` from the identity tuple
@@ -317,7 +341,7 @@ def test_invoice_catalogue_tampered_identity_field_surfaces_at_load(tmp_path: Pa
     from ...storage.sql.tables import secure_objects_table
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        invoice = _populated_invoice(invoice_number="F-2025-001")
+        invoice = _populated_invoice(invoice_number="F-2025-001", authority=operation)
         catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
         repo.save(catalogue)

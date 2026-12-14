@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from ...core.decimal.constants import ZERO
 from ..calculations.registry.iva_cash_accounting_vocabulary import (
@@ -16,6 +17,9 @@ from ..iva.schema import (
 )
 from .enums import TransactionDirection
 from .errors import TransactionValidationError
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 def _required_operation_date(operation_date: date | None) -> date:
@@ -107,6 +111,7 @@ def validate_cash_accounting_axis(
     iva_amount: Decimal | None,
     recargo_amount: Decimal | None,
     direction: TransactionDirection,
+    authority: GovernedFactSource | None = None,
 ) -> None:
     """Validate timing, direction, substrate, and settlement evidence coupling.
 
@@ -114,7 +119,7 @@ def validate_cash_accounting_axis(
     row is judged against a single resolution of the dated vocabulary, selected
     on ``effective_date``: the date the law selects the row's registry values on.
     """
-    catalogue = resolve_iva_cash_accounting_catalogue(effective_date=effective_date)
+    catalogue = resolve_iva_cash_accounting_catalogue(effective_date=effective_date, authority=authority)
     treatment = catalogue.require(treatment)
     if treatment == catalogue.none_token:
         if payment_evidence:

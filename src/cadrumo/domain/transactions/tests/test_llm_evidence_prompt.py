@@ -18,7 +18,7 @@ import pytest
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ..enums import TransactionDirection
 from ..llm import parse_response, prompt_spec_with_saturation_fields
-from ..models import Transaction
+from ..models import Transaction, load_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -27,7 +27,7 @@ _NOW = datetime(2026, 4, 6, 12, 0, tzinfo=UTC)
 _EVIDENCE = "Factura Acme SL material de oficina base 100,00 IVA 21,00 total 121,00"
 
 
-def _transaction() -> Transaction:
+def _transaction(*, authority: PinnedAuthorityOperation) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id="row-evidence",
         booked_date=date(2025, 3, 1),
@@ -46,14 +46,15 @@ def _transaction() -> Transaction:
         ),
         raw_fields={"Concepto": "office supplies"},
     )
-    return Transaction.model_validate(
+    return load_transaction(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
+        authority=authority,
     )
 
 
 def test_evidence_text_is_injected_into_prompt(operation: PinnedAuthorityOperation) -> None:
     prompt = prompt_spec_with_saturation_fields(year=2025, operation=operation).render(
-        _transaction(), evidence_text=_EVIDENCE
+        _transaction(authority=operation), evidence_text=_EVIDENCE
     )
     assert _EVIDENCE in prompt
     assert "begin evidence" in prompt
@@ -62,7 +63,9 @@ def test_evidence_text_is_injected_into_prompt(operation: PinnedAuthorityOperati
 
 
 def test_prompt_without_evidence_has_no_evidence_section(operation: PinnedAuthorityOperation) -> None:
-    prompt = prompt_spec_with_saturation_fields(year=2025, operation=operation).render(_transaction())
+    prompt = prompt_spec_with_saturation_fields(year=2025, operation=operation).render(
+        _transaction(authority=operation)
+    )
     assert "begin evidence" not in prompt
     assert _EVIDENCE not in prompt
 
@@ -75,15 +78,15 @@ def test_multiple_components_asked_only_when_evidence_present(operation: PinnedA
     they must be present.
     """
     spec = prompt_spec_with_saturation_fields(year=2025, operation=operation)
-    bare = spec.render(_transaction())
+    bare = spec.render(_transaction(authority=operation))
     assert '"multiple_components"' not in bare
     assert "multiple_components true" not in bare
 
-    with_text = spec.render(_transaction(), evidence_text=_EVIDENCE)
+    with_text = spec.render(_transaction(authority=operation), evidence_text=_EVIDENCE)
     assert '"multiple_components"' in with_text
     assert "multiple_components true" in with_text
 
-    with_image = spec.render(_transaction(), evidence_image_present=True)
+    with_image = spec.render(_transaction(authority=operation), evidence_image_present=True)
     assert '"multiple_components"' in with_image
 
 

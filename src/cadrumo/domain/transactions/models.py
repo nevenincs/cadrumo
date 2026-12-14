@@ -15,6 +15,7 @@ from pydantic import (
     BaseModel,
     Field,
     SkipValidation,
+    ValidationInfo,
     field_serializer,
     field_validator,
     model_validator,
@@ -34,6 +35,7 @@ from ...core.iva_deduction_fact import IvaDeductionFactKind
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.codes import normalise_iso_3166_alpha2_jurisdiction
 from ...core.prorrata_exclusions import Art104TresExclusion
+from ...core.registry_token import RegistryToken
 from ...core.time.clock import now
 from ...core.tipos_actividad import TipoActividad
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
@@ -46,8 +48,14 @@ from ..calculations.registry.eu_member_state_catalogue import (
     resolve_eu_member_state_catalogue,
 )
 from ..calculations.registry.facts.resolution import reading_dated_facts_below_support
-from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ..calculations.registry.gasto_capital_inmobiliario import require_gasto_capital_inmobiliario
+from ..calculations.registry.governed_fact_boundary import (
+    authority_context,
+    authority_from_context,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.iva_category_catalogue import require_iva_category
 from ..calculations.registry.iva_deduction_catalogue import require_iva_deduction_fact_kind
 from ..calculations.registry.iva_legal_vocabulary import require_iva_exemption_article
@@ -83,7 +91,7 @@ from .lineage_models import (
     derive_split_group_id,
     string_keyed_mapping,
 )
-from .m210_income_classification import M210IncomeClassification
+from .m210_income_classification import M210IncomeClassification, default_m210_payer_mode
 from .model_validation import (
     normalize_identifier_tuple,
     refusable_figures_of,
@@ -161,10 +169,16 @@ class _StoredRow:
     :func:`validate_stored_transaction_json`.
     """
 
-    __slots__ = ("skipped_checks",)
+    __slots__ = ("authority", "skipped_checks")
 
-    def __init__(self, skipped_checks: frozenset[str]) -> None:
+    def __init__(
+        self,
+        skipped_checks: frozenset[str],
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
         self.skipped_checks = skipped_checks
+        self.authority = authority
 
 
 _DERIVED_TRANSACTION_ID_CHECK = "derived_transaction_id"
@@ -194,48 +208,79 @@ _AUTHENTICATED_STORED_ROW = _StoredRow(
 )
 
 
-def _skips_admission_check(info: core_schema.ValidationInfo, check: str) -> bool:
+def _skips_admission_check(info: ValidationInfo, check: str) -> bool:
     context = info.context
     return isinstance(context, _StoredRow) and check in context.skipped_checks
 
 
-def validate_authenticated_stored_transaction_json[ModelT: BaseModel](model: type[ModelT], payload: bytes) -> ModelT:
+def _authority_from_info(info: ValidationInfo) -> GovernedFactSource | None:
+    context = info.context
+    if isinstance(context, _StoredRow):
+        return context.authority
+    return authority_from_context(context)
+
+
+def validate_authenticated_stored_transaction_json[ModelT: BaseModel](
+    model: type[ModelT],
+    payload: bytes,
+    *,
+    authority: GovernedFactSource,
+) -> ModelT:
     """Validate one stored transaction row the secure store authenticated in this call.
 
     Only the transaction repository's read paths call this, after the store
     decrypted the row under the AEAD binding of its namespace, object key,
     schema version and revision, and only for rows of the current schema
-    version. Every structural, field and registry check runs; only the checks
-    named by the authenticated-row context are skipped. Writes, imports, edits
-    and every other decode validate in full through the ordinary constructors.
+    version. Every structural, field and registry check runs against
+    ``authority``; only the checks named by the authenticated-row context
+    are skipped. Writes, imports, edits and every other decode validate in
+    full through the ordinary boundaries.
 
     Args:
         model: The model the stored bytes encode, such as the storage envelope
             parameterised with :class:`Transaction`.
         payload: The authenticated plaintext row bytes.
+        authority: Explicit governed-fact source pinning this stored-row read.
 
     Returns:
         The validated model.
     """
-    return model.model_validate_json(payload, context=_AUTHENTICATED_STORED_ROW)
+    selected = require_explicit_authority(authority, subject="validate_authenticated_stored_transaction_json")
+    loaded = model.model_validate_json(
+        payload,
+        context=_StoredRow(_AUTHENTICATED_STORED_ROW.skipped_checks, authority=selected),
+    )
+    return validate_governed_model(loaded, authority=selected)
 
 
-def validate_stored_transaction_json[ModelT: BaseModel](model: type[ModelT], payload: bytes) -> ModelT:
+def validate_stored_transaction_json[ModelT: BaseModel](
+    model: type[ModelT],
+    payload: bytes,
+    *,
+    authority: GovernedFactSource,
+) -> ModelT:
     """Validate one stored transaction row in full, as a row the store holds rather than a new write.
 
-    Every admission check runs, including the derived-id re-hash, except the
-    refusal of business figures on a personal row: a stored row may predate it,
-    and reading it must not fail. A reader passes the decoded row through
-    :func:`~.withheld_figures.withhold_figures_without_business` before anyone consumes it.
+    Every admission check runs against ``authority``, including the derived-id
+    re-hash, except the refusal of business figures on a personal row: a stored
+    row may predate it, and reading it must not fail. A reader passes the
+    decoded row through :func:`~.withheld_figures.withhold_figures_without_business`
+    before anyone consumes it.
 
     Args:
         model: The model the stored bytes encode.
         payload: The stored plaintext row bytes.
+        authority: Explicit governed-fact source pinning this stored-row read.
 
     Returns:
         The validated model.
     """
-    return model.model_validate_json(payload, context=_STORED_ROW)
+    selected = require_explicit_authority(authority, subject="validate_stored_transaction_json")
+    loaded = model.model_validate_json(
+        payload,
+        context=_StoredRow(_STORED_ROW.skipped_checks, authority=selected),
+    )
+    return validate_governed_model(loaded, authority=selected)
 
 
 def require_no_figures_without_business(transaction: Transaction) -> None:
@@ -249,7 +294,7 @@ def require_no_figures_without_business(transaction: Transaction) -> None:
     )
 
 
-def _effective_date_for_enum_projection(info: core_schema.ValidationInfo) -> date | None:
+def _effective_date_for_enum_projection(info: ValidationInfo) -> date | None:
     raw = info.data.get("raw")
     if isinstance(raw, RawTransaction):
         return raw.value_date or raw.booked_date
@@ -263,61 +308,89 @@ def _translate_registry_enum_error(resolve: Callable[[], object]) -> object:
         raise TransactionValidationError(str(exc)) from exc
 
 
-def _dated_token_coercer(
-    field: str, token_type: type, require: Callable[..., object]
-) -> Callable[[object, core_schema.ValidationInfo], object]:
-    """Return the projection of ``field`` through ``require`` on the row's effective date."""
-
-    def coerce(value: object, info: core_schema.ValidationInfo) -> object:
+def _structural_token_coercer(
+    field: str, token_type: type[RegistryToken]
+) -> Callable[[object, ValidationInfo], object]:
+    def coerce(value: object, _info: ValidationInfo) -> object:
         if value is None or isinstance(value, token_type):
             return value
+        if isinstance(value, str):
+            try:
+                return token_type.from_registry(value)
+            except (RegistryValidationError, ValueError) as exc:
+                raise TransactionValidationError(str(exc)) from exc
+        raise TransactionValidationError(f"{field} must be a {token_type.__name__} token")
+
+    return coerce
+
+
+def _dated_token_coercer(
+    field: str, token_type: type[RegistryToken], require: Callable[..., object]
+) -> Callable[[object, ValidationInfo], object]:
+    """Return the projection of ``field`` through ``require`` on the row's effective date."""
+    structural = _structural_token_coercer(field, token_type)
+
+    def coerce(value: object, info: ValidationInfo) -> object:
+        if value is None or isinstance(value, token_type):
+            return value
+        authority = _authority_from_info(info)
+        if authority is None:
+            return structural(value, info)
         effective_date = _effective_date_for_enum_projection(info)
         if effective_date is None:
             raise TransactionValidationError(
                 f"{field} requires the transaction's effective date for registry resolution",
             )
-        return _translate_registry_enum_error(lambda: require(value, effective_date=effective_date))
+        return _translate_registry_enum_error(
+            lambda: require(value, effective_date=effective_date, authority=authority),
+        )
 
     return coerce
 
 
-def _coerce_deduction_fact_kind_field(value: object, info: core_schema.ValidationInfo) -> object:
+def _coerce_deduction_fact_kind_field(value: object, info: ValidationInfo) -> object:
     if value is None or isinstance(value, IvaDeductionFactKind):
         return value
+    authority = _authority_from_info(info)
+    if authority is None:
+        return _structural_token_coercer("deduction_fact_kind", IvaDeductionFactKind)(value, info)
     effective_date = _effective_date_for_enum_projection(info)
     return _translate_registry_enum_error(
-        lambda: require_iva_deduction_fact_kind(value, effective_date=effective_date),
+        lambda: require_iva_deduction_fact_kind(value, effective_date=effective_date, authority=authority),
     )
 
 
-def _coerce_counterparty_identification_state_field(value: object, info: core_schema.ValidationInfo) -> object:
+def _coerce_counterparty_identification_state_field(value: object, info: ValidationInfo) -> object:
     if value is None or isinstance(value, EUMemberState):
         return value
+    authority = _authority_from_info(info)
+    if authority is None:
+        return _structural_token_coercer("counterparty_identification_state", EUMemberState)(value, info)
     effective_date = _effective_date_for_enum_projection(info)
-    return _translate_registry_enum_error(lambda: require_eu_member_state(value, effective_date=effective_date))
-
-
-_REGISTRY_TOKEN_PROJECTION_BY_FIELD: Mapping[str, Callable[[object, core_schema.ValidationInfo], object]] = (
-    MappingProxyType(
-        {
-            "concepto_ingreso": _dated_token_coercer("concepto_ingreso", ConceptoIngreso, require_concepto_ingreso),
-            "deduction_fact_kind": _coerce_deduction_fact_kind_field,
-            "input_classification": _dated_token_coercer(
-                "input_classification", InputClassification, require_input_classification
-            ),
-            "gasto_capital_inmobiliario": _dated_token_coercer(
-                "gasto_capital_inmobiliario", GastoCapitalInmobiliario, require_gasto_capital_inmobiliario
-            ),
-            "concepto_capital_mobiliario": _dated_token_coercer(
-                "concepto_capital_mobiliario", ConceptoCapitalMobiliario, require_concepto_capital_mobiliario
-            ),
-            "counterparty_identification_state": _coerce_counterparty_identification_state_field,
-        },
+    return _translate_registry_enum_error(
+        lambda: require_eu_member_state(value, effective_date=effective_date, authority=authority),
     )
+
+
+_REGISTRY_TOKEN_PROJECTION_BY_FIELD: Mapping[str, Callable[[object, ValidationInfo], object]] = MappingProxyType(
+    {
+        "concepto_ingreso": _dated_token_coercer("concepto_ingreso", ConceptoIngreso, require_concepto_ingreso),
+        "deduction_fact_kind": _coerce_deduction_fact_kind_field,
+        "input_classification": _dated_token_coercer(
+            "input_classification", InputClassification, require_input_classification
+        ),
+        "gasto_capital_inmobiliario": _dated_token_coercer(
+            "gasto_capital_inmobiliario", GastoCapitalInmobiliario, require_gasto_capital_inmobiliario
+        ),
+        "concepto_capital_mobiliario": _dated_token_coercer(
+            "concepto_capital_mobiliario", ConceptoCapitalMobiliario, require_concepto_capital_mobiliario
+        ),
+        "counterparty_identification_state": _coerce_counterparty_identification_state_field,
+    },
 )
 
 
-def _project_registry_token_field(value: object, info: core_schema.ValidationInfo) -> object:
+def _project_registry_token_field(value: object, info: ValidationInfo) -> object:
     # A loaded row carries ``None`` in most of these fields, and every
     # projection returns it unchanged, so it is answered before the dispatch.
     if value is None:
@@ -325,25 +398,37 @@ def _project_registry_token_field(value: object, info: core_schema.ValidationInf
     return _REGISTRY_TOKEN_PROJECTION_BY_FIELD[info.field_name or ""](value, info)
 
 
-def _default_cash_accounting_treatment(data: Mapping[str, object]) -> IvaCashAccountingTreatment:
-    """Return the ordinary cash-accounting token in force on the row's ledger date.
+def _raw_effective_date_from_input(raw: object) -> date | None:
+    if isinstance(raw, RawTransaction):
+        return raw.value_date or raw.booked_date
+    if is_object_mapping(raw):
+        candidate = raw.get("value_date")
+        if candidate is None:
+            candidate = raw.get("booked_date")
+        if isinstance(candidate, date):
+            return candidate
+        if isinstance(candidate, str):
+            try:
+                return date.fromisoformat(candidate.strip())
+            except ValueError:
+                return None
+    return None
 
-    The default is chosen before ``operation_date`` is validated, so it reads the
-    raw movement's value or booked date: the date a row without a stated devengo
-    selects its registry values on. A row dated before the filing years is still
-    a readable record, so its vocabulary is read as a backward projection.
 
-    Raises:
-        TransactionValidationError: When the raw movement is not available to
-            date the default.
-    """
-    raw = data.get("raw")
-    if not isinstance(raw, RawTransaction):
+def default_cash_accounting_treatment_for(
+    raw: object,
+    *,
+    authority: GovernedFactSource,
+) -> IvaCashAccountingTreatment:
+    """Return the ordinary cash-accounting token in force on ``raw``'s ledger date under ``authority``."""
+    selected = require_explicit_authority(authority, subject="cash accounting default")
+    effective_date = _raw_effective_date_from_input(raw)
+    if effective_date is None:
         raise TransactionValidationError(
             "cash_accounting_treatment default requires the transaction's raw movement date",
         )
     with reading_dated_facts_below_support():
-        return default_iva_cash_accounting_treatment(raw.value_date or raw.booked_date)
+        return default_iva_cash_accounting_treatment(effective_date, authority=selected)
 
 
 #: A UTC lifecycle instant. JSON text is parsed natively; the one check that
@@ -617,9 +702,7 @@ class Transaction(BaseModel):
     raw: RawTransaction
     own_account_id: OwnAccountId | None = None
     transaction_id: TransactionId = Field(default_factory=_derive_transaction_id_from_validated_data)
-    # Declared beside the raw movement it is dated from, so a refusal of a later
-    # field never also reports this default as uncomputed.
-    cash_accounting_treatment: IvaCashAccountingTreatment = Field(default_factory=_default_cash_accounting_treatment)
+    cash_accounting_treatment: IvaCashAccountingTreatment = IvaCashAccountingTreatment("none")
     direction: TransactionDirection
     business_classification: BusinessClassification = BusinessClassification.NOT_YET_PROCESSED
     business_pct: Decimal | None = None
@@ -726,14 +809,8 @@ class Transaction(BaseModel):
     )
     @classmethod
     @pydantic_validation_boundary
-    def _project_registry_token(cls, value: object, info: core_schema.ValidationInfo) -> object:
-        """Project a registry token's text through the vocabulary dated on the row.
-
-        The other enumerations and opaque tokens validate natively, from JSON
-        text or from a member, through the field's own type. These four are
-        dated registry vocabulary, so their text is resolved against the
-        catalogue effective on the row's own date. A projected token is kept.
-        """
+    def _project_registry_token(cls, value: object, info: ValidationInfo) -> object:
+        """Project a registry token structurally, or against explicit ``authority`` when supplied."""
         return _project_registry_token_field(value, info)
 
     @field_validator("iva_rate")
@@ -868,6 +945,20 @@ class Transaction(BaseModel):
         except CoreValidationError as exc:
             raise TransactionValidationError(str(exc)) from exc
 
+    def counterparty_eu_member_state_for(self, authority: GovernedFactSource) -> EUMemberState | None:
+        """Return the Member State the counterparty is established in under ``authority``, or ``None``."""
+        selected = require_explicit_authority(authority, subject="EU member-state catalogue")
+        if self.counterparty_country is None:
+            return None
+        catalogue = resolve_eu_member_state_catalogue(
+            effective_date=transaction_operation_date(self),
+            authority=selected,
+        )
+        try:
+            return catalogue.require(self.counterparty_country)
+        except RegistryValidationError:
+            return None
+
     @property
     def counterparty_eu_member_state(self) -> EUMemberState | None:
         """Return the Member State the counterparty is established in, or ``None``.
@@ -887,39 +978,100 @@ class Transaction(BaseModel):
         """
         if self.counterparty_country is None:
             return None
-        # Resolving the catalogue stays outside the refusal below: a missing
-        # authority scope is not evidence that the country is outside the Union.
-        # The row's devengo date (else its ledger date) selects the membership
-        # edition; the run date is never substituted.
-        catalogue = resolve_eu_member_state_catalogue(effective_date=transaction_operation_date(self))
-        try:
-            return catalogue.require(self.counterparty_country)
-        except RegistryValidationError:
-            return None
+        selected = require_governed_fact_authority(None, subject="EU member-state catalogue")
+        return self.counterparty_eu_member_state_for(selected)
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
-    def _enforce_whole_row_rules(self, info: core_schema.ValidationInfo) -> Self:
-        """Run every whole-row admission rule, in order, behind one validation boundary.
+    def _enforce_whole_row_rules(self, info: ValidationInfo) -> Self:
+        """Run every structural whole-row admission rule, in order, behind one boundary.
 
-        The first rule a row breaks is the one reported, exactly as when each
-        rule was its own validator. An authenticated stored row skips only the
-        rules its validation context names.
+        An authenticated stored row skips only the structural admission checks
+        its validation context names; governed-fact rules execute separately via
+        :meth:`validate_governed_facts`.
         """
         if not _skips_admission_check(info, _DERIVED_TRANSACTION_ID_CHECK):
             self._enforce_derived_transaction_id()
         self._enforce_business_pct()
         if not _skips_admission_check(info, _FIGURES_WITHOUT_BUSINESS_CHECK):
             self._enforce_figures_without_business()
-        self._enforce_exemption_article_category()
-        self._enforce_art_104_tres_exclusion_is_operator_declared()
-        self._enforce_cash_accounting_axis()
         self._enforce_fx_coupling()
         self._enforce_eur_tax_substrate()
-        self._enforce_gross_equals_base_plus_iva_plus_recargo()
         self._enforce_ledger_links()
-        _VALIDATED_ROWS[id(self)] = self
         return self
+
+    def _validate_governed_tokens(self, *, authority: GovernedFactSource) -> dict[str, object]:
+        """Validate already-constructed dated registry tokens against ``authority``."""
+        effective_date = self.raw.value_date or self.raw.booked_date
+        updates: dict[str, object] = {}
+        try:
+            if self.concepto_ingreso is not None:
+                resolved = require_concepto_ingreso(
+                    self.concepto_ingreso,
+                    effective_date=effective_date,
+                    authority=authority,
+                )
+                if resolved != self.concepto_ingreso:
+                    updates["concepto_ingreso"] = resolved
+            if self.deduction_fact_kind is not None:
+                resolved_deduction = require_iva_deduction_fact_kind(
+                    self.deduction_fact_kind,
+                    effective_date=effective_date,
+                    authority=authority,
+                )
+                if resolved_deduction != self.deduction_fact_kind:
+                    updates["deduction_fact_kind"] = resolved_deduction
+            if self.input_classification is not None:
+                resolved_input = require_input_classification(
+                    self.input_classification,
+                    effective_date=effective_date,
+                    authority=authority,
+                )
+                if resolved_input != self.input_classification:
+                    updates["input_classification"] = resolved_input
+            if self.gasto_capital_inmobiliario is not None:
+                resolved_gasto = require_gasto_capital_inmobiliario(
+                    self.gasto_capital_inmobiliario,
+                    effective_date=effective_date,
+                    authority=authority,
+                )
+                if resolved_gasto != self.gasto_capital_inmobiliario:
+                    updates["gasto_capital_inmobiliario"] = resolved_gasto
+            if self.concepto_capital_mobiliario is not None:
+                resolved_cap = require_concepto_capital_mobiliario(
+                    self.concepto_capital_mobiliario,
+                    effective_date=effective_date,
+                    authority=authority,
+                )
+                if resolved_cap != self.concepto_capital_mobiliario:
+                    updates["concepto_capital_mobiliario"] = resolved_cap
+            if self.counterparty_identification_state is not None:
+                resolved_state = require_eu_member_state(
+                    self.counterparty_identification_state,
+                    effective_date=effective_date,
+                    authority=authority,
+                )
+                if resolved_state != self.counterparty_identification_state:
+                    updates["counterparty_identification_state"] = resolved_state
+        except RegistryValidationError as exc:
+            raise TransactionValidationError(str(exc)) from exc
+        return updates
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate this transaction and any nested classification against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Transaction")
+        updates = self._validate_governed_tokens(authority=selected)
+        if self.m210_income_classification is not None:
+            validated_m210 = self.m210_income_classification.validate_governed_facts(selected)
+            if validated_m210 is not self.m210_income_classification:
+                updates["m210_income_classification"] = validated_m210
+        current = self.model_copy(update=updates) if updates else self
+        current._enforce_exemption_article_category_governed(authority=selected)
+        current._enforce_art_104_tres_exclusion_is_operator_declared_governed(authority=selected)
+        current._enforce_cash_accounting_axis_governed(authority=selected)
+        current._enforce_gross_equals_base_plus_iva_plus_recargo_governed(authority=selected)
+        _VALIDATED_ROWS[id(current)] = current
+        return current
 
     def _enforce_derived_transaction_id(self) -> Self:
         """Validate ``transaction_id`` against the already-validated raw record.
@@ -941,25 +1093,31 @@ class Transaction(BaseModel):
         require_no_figures_without_business(self)
         return self
 
-    def _enforce_exemption_article_category(self) -> Self:
+    def _enforce_exemption_article_category_governed(self, *, authority: GovernedFactSource) -> Self:
         """Keep the Art. 20 discriminator coupled to domestic exempt IVA rows."""
         if self.exemption_article is None:
             return self
         effective_date = self.operation_date or self.raw.value_date or self.raw.booked_date
-        require_iva_exemption_article(self.exemption_article, effective_date=effective_date)
-        if self.iva_category != require_iva_category("domestic_exempt", effective_date=effective_date):
+        require_iva_exemption_article(self.exemption_article, effective_date=effective_date, authority=authority)
+        if self.iva_category != require_iva_category(
+            "domestic_exempt", effective_date=effective_date, authority=authority
+        ):
             actual = self.iva_category.value if self.iva_category is not None else None
             raise TransactionValidationError(
                 f"exemption_article is only valid when iva_category is DOMESTIC_EXEMPT; got iva_category {actual!r}",
             )
         return self
 
-    def _enforce_art_104_tres_exclusion_is_operator_declared(self) -> Self:
+    def _enforce_art_104_tres_exclusion_is_operator_declared_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+    ) -> Self:
         """Reject registry-declared auto-derived exclusions as transaction tags."""
         if self.art_104_tres_exclusion is None:
             return self
         try:
-            catalogue = resolve_art104_tres_exclusion_catalogue()
+            catalogue = resolve_art104_tres_exclusion_catalogue(authority=authority)
             exclusion = catalogue.require(self.art_104_tres_exclusion)
         except RegistryValidationError as exc:
             raise TransactionValidationError(
@@ -973,21 +1131,8 @@ class Transaction(BaseModel):
             )
         return self
 
-    def _enforce_cash_accounting_axis(self) -> Self:
-        """Keep cash-accounting timing evidence independent and complete.
-
-        ``operation_date`` is deliberately NOT gated on the regime. It is the
-        LIVA art. 75 devengo date, which the general regime needs most: there
-        the operation date is legally controlling and collection timing is
-        irrelevant, so withholding the field from that regime forced its rows
-        onto the bank movement date. Only the settlement evidence below is
-        criterio-de-caja-specific, because only that regime settles a cuota
-        across several collections.
-
-        The treatment vocabulary is read on the row's own date. A row dated
-        before the filing years is still a readable record, so that read is a
-        backward projection; no filing reads through it.
-        """
+    def _enforce_cash_accounting_axis_governed(self, *, authority: GovernedFactSource) -> Self:
+        """Keep cash-accounting timing evidence independent and complete."""
         with reading_dated_facts_below_support():
             validate_cash_accounting_axis(
                 treatment=self.cash_accounting_treatment,
@@ -998,6 +1143,7 @@ class Transaction(BaseModel):
                 iva_amount=self.iva_amount,
                 recargo_amount=self.recargo_amount,
                 direction=self.direction,
+                authority=authority,
             )
         return self
 
@@ -1040,68 +1186,8 @@ class Transaction(BaseModel):
             raise TransactionValidationError("the current euro figures must be the last entry of their history")
         return self
 
-    def _enforce_gross_equals_base_plus_iva_plus_recargo(self) -> Self:
-        """Enforce ``gross == taxable_base + iva_amount + recargo_amount`` to the cent.
-
-        The IVA-exclusive :attr:`taxable_base`, the :attr:`iva_amount`
-        charged on the row, and the :attr:`recargo_amount` surcharged on it
-        must reconstitute the IVA-inclusive gross. The gross reference is
-        ``raw.amount`` taken as an absolute value: the tax substrate is
-        denominated in the row's native currency (the aggregation layer
-        carries ``value_in_eur`` as a separate parallel EUR projection and
-        does **not** apply ``fx_rate`` to the base or amount), and the
-        income/expense direction lives on :attr:`direction`, not on the sign
-        of the tax substrate.
-
-        Recargo sits on the opposite side of this identity from retención,
-        and that contrast is why it belongs inside the gross. Retención is
-        settlement-side: it reduces what the payer *transfers* without
-        changing what the operation *cost*, which is why every relaxation
-        below is gated on the reconstituted substrate exceeding the cash.
-        Recargo de equivalencia is a price component — LIVA art. 161 has the
-        supplier repercutir it on the entrega alongside the cuota, and the
-        comerciante minorista genuinely owes it — so it is part of the money
-        that moved. Omitting it inverted the check's polarity rather than
-        merely narrowing it: a recargo row reconstitutes *below* its cash and
-        no relaxation covers that direction, so the truthful row (cash
-        including the surcharge) was refused while the falsified one
-        (surcharge charged, cash understated by it) validated.
-
-        A ``recargo_amount`` of ``None`` contributes zero, which is the
-        ordinary case — the overwhelming majority of rows are not supplies to
-        a comerciante minorista.
-
-        For self-assessed IVA categories (reverse charge and imports), the
-        paid cash gross matches the taxable base; the IVA amount is
-        self-assessed but not paid in the transaction itself. Recargo stays
-        out of that branch for the same reason it stays out of the IVA
-        there: on a self-liquidated acquisition the supplier repercutes
-        neither the cuota nor the surcharge, so neither reaches the cash
-        movement this row records.
-
-        For professional activity invoices paid or received net of IRPF
-        withholding, the bank cash can be lower than the invoice gross while
-        the declared base and IVA still need to preserve the invoice substrate.
-        That relaxation is accepted only for INCOMING activity rows, or for
-        OUTGOING professional-service expense rows, with an explicit
-        actividad-economica ``irpf_category`` and only when the reconstituted
-        substrate is above the cash movement; under-declared invoice gross
-        remains refused.
-
-        For rent expenses paid net of withholding, the same substrate
-        preservation is accepted only for OUTGOING rows in the scoped rent
-        categories with an explicit non-work ``irpf_category``. The supplier
-        invoice base and IVA still reconstitute the invoice gross, while the
-        bank movement reflects cash after withholding.
-
-        The check fires **only when both** :attr:`taxable_base` and
-        :attr:`iva_amount` are present. A row with either field unset (the
-        common case — most transactions never carry the tax substrate)
-        validates unconditionally, so the invariant cannot break the
-        existing transaction corpus. A recargo declared without either of
-        them is therefore unchecked here too, which is the existing
-        deliberate shape of this gate rather than a new hole.
-        """
+    def _enforce_gross_equals_base_plus_iva_plus_recargo_governed(self, *, authority: GovernedFactSource) -> Self:
+        """Enforce ``gross == taxable_base + iva_amount + recargo_amount`` to the cent."""
         if self.taxable_base is None or self.iva_amount is None:
             return self
         validate_gross_reconstitution(
@@ -1117,10 +1203,7 @@ class Transaction(BaseModel):
                 value_date=self.raw.value_date,
                 booked_date=self.raw.booked_date,
             ),
-            authority=require_governed_fact_authority(
-                None,
-                subject="transaction gross reconstitution validation",
-            ),
+            authority=authority,
         )
         return self
 
@@ -1143,35 +1226,60 @@ class BucketTransactionRef(BaseModel):
         return trimmed
 
 
-def _json_catalogue_member(value: object) -> Transaction:
+def _json_catalogue_member(
+    value: object,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> Transaction:
     """Validate one catalogue member decoded from JSON text as that text."""
+    if authority is not None:
+        return load_transaction_json(json.dumps(value), authority=authority)
     return Transaction.model_validate_json(json.dumps(value))
 
 
-def _mapping_catalogue_input(data: Mapping[object, object], *, json_mode: bool) -> dict[str, object]:
+def _mapping_catalogue_input(
+    data: Mapping[object, object],
+    *,
+    json_mode: bool,
+    authority: GovernedFactSource | None = None,
+) -> dict[str, object]:
     payload = string_keyed_mapping(data)
     wrapped = "transactions" in payload
     members = payload["transactions"] if wrapped else payload
     if is_object_mapping(members):
         members = {
-            key: _catalogue_transaction(value, json_mode=json_mode)
+            key: _catalogue_transaction(value, json_mode=json_mode, authority=authority)
             for key, value in string_keyed_mapping(members).items()
         }
     return {**payload, "transactions": members} if wrapped else {"transactions": members}
 
 
-def _catalogue_transaction(item: object, *, json_mode: bool) -> Transaction:
+def _catalogue_transaction(
+    item: object,
+    *,
+    json_mode: bool,
+    authority: GovernedFactSource | None = None,
+) -> Transaction:
     if isinstance(item, Transaction):
-        # A row built by ``model_copy`` never passed the whole-row rules, so only
-        # an instance that did is admitted without running the model's validators again.
-        return item if _VALIDATED_ROWS.get(id(item)) is item else Transaction.model_validate(item)
-    return _json_catalogue_member(item) if json_mode else Transaction.model_validate(item)
+        if authority is None:
+            return item
+        return item if _VALIDATED_ROWS.get(id(item)) is item else validate_transaction(item, authority=authority)
+    if json_mode:
+        return _json_catalogue_member(item, authority=authority)
+    if authority is not None:
+        return load_transaction(item, authority=authority)
+    return Transaction.model_validate(item)
 
 
-def _iterable_catalogue_input(data: object, *, json_mode: bool) -> dict[str, object]:
+def _iterable_catalogue_input(
+    data: object,
+    *,
+    json_mode: bool,
+    authority: GovernedFactSource | None = None,
+) -> dict[str, object]:
     transactions: dict[str, Transaction] = {}
     for item in OBJECT_TUPLE_ADAPTER.validate_python(data):
-        transaction = _catalogue_transaction(item, json_mode=json_mode)
+        transaction = _catalogue_transaction(item, json_mode=json_mode, authority=authority)
         if transaction.transaction_id in transactions:
             raise TransactionValidationError(f"duplicate transaction_id: {transaction.transaction_id}")
         transactions[transaction.transaction_id] = transaction
@@ -1203,7 +1311,7 @@ class TransactionCatalogue(BaseModel):
     @model_validator(mode="before")
     @classmethod
     @pydantic_validation_boundary
-    def _coerce_catalogue_input(cls, data: object, info: core_schema.ValidationInfo) -> object:
+    def _coerce_catalogue_input(cls, data: object, info: ValidationInfo) -> object:
         """Accept either a bare mapping or an iterable of transactions.
 
         Reshaping the input hands the members to Python-mode validation, so a
@@ -1212,10 +1320,11 @@ class TransactionCatalogue(BaseModel):
         """
         if isinstance(data, cls):
             return data
+        authority = authority_from_context(info.context)
         if is_object_mapping(data):
-            return _mapping_catalogue_input(data, json_mode=info.mode == "json")
+            return _mapping_catalogue_input(data, json_mode=info.mode == "json", authority=authority)
         if _is_catalogue_iterable(data):
-            return _iterable_catalogue_input(data, json_mode=info.mode == "json")
+            return _iterable_catalogue_input(data, json_mode=info.mode == "json", authority=authority)
         return data
 
     @model_validator(mode="after")
@@ -1244,19 +1353,44 @@ class TransactionCatalogue(BaseModel):
         return dict(value)
 
     @classmethod
-    def from_transactions(cls, transactions: Iterable[Transaction | Mapping[str, object]]) -> Self:
+    def from_transactions(
+        cls,
+        transactions: Iterable[Transaction | Mapping[str, object]],
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> Self:
         """Build a catalogue from an iterable of transactions.
 
         Args:
             transactions: Transactions or transaction payloads to load.
+            authority: Optional explicit governed-fact source.
 
         Returns:
             A validated immutable transaction catalogue.
         """
+        if authority is not None:
+            selected = require_explicit_authority(authority, subject="TransactionCatalogue.from_transactions")
+            catalogue = cls.model_validate(tuple(transactions), context=authority_context(selected))
+            return validate_governed_model(catalogue, authority=selected, recursive=False)
         return cls.model_validate(tuple(transactions))
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate every catalogue transaction against ``authority``."""
+        selected = require_explicit_authority(authority, subject="TransactionCatalogue")
+        validated = {
+            key: (
+                transaction
+                if _VALIDATED_ROWS.get(id(transaction)) is transaction
+                else validate_transaction(transaction, authority=selected)
+            )
+            for key, transaction in self.transactions.items()
+        }
+        if all(validated[key] is transaction for key, transaction in self.transactions.items()):
+            return self
+        return self.model_copy(update={"transactions": MappingProxyType(validated)})
+
     @override
-    def __iter__(self) -> Iterator[Transaction]:  # pyright: ignore[reportIncompatibleMethodOverride]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields Transaction records, not BaseModel field-value tuples
+    def __iter__(self) -> Iterator[Transaction]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields Transaction records, not BaseModel field-value tuples
         """Iterate over catalogue transactions."""
         return iter(self.transactions.values())
 
@@ -1286,3 +1420,125 @@ class TransactionCatalogue(BaseModel):
     def values(self) -> Iterator[Transaction]:
         """Iterate over catalogue :class:`Transaction` records."""
         return iter(self.transactions.values())
+
+
+def _fill_governed_defaults_for_mapping(data: object, *, authority: GovernedFactSource) -> object:
+    """Populate omitted governed defaults on mapping inputs before structural validation."""
+    if not is_object_mapping(data):
+        return data
+    payload = dict(string_keyed_mapping(data))
+    if "cash_accounting_treatment" not in payload and "raw" in payload:
+        payload["cash_accounting_treatment"] = default_cash_accounting_treatment_for(
+            payload["raw"],
+            authority=authority,
+        )
+    m210_raw = payload.get("m210_income_classification")
+    if is_object_mapping(m210_raw):
+        m210_map = dict(string_keyed_mapping(m210_raw))
+        if "payer_mode" not in m210_map:
+            m210_map["payer_mode"] = default_m210_payer_mode(authority=authority)
+            payload["m210_income_classification"] = m210_map
+    return payload
+
+
+def create_transaction(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> Transaction:
+    """Construct and govern-validate one :class:`Transaction` against ``authority``."""
+    return load_transaction(fields, authority=authority)
+
+
+def load_transaction(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> Transaction:
+    """Hydrate and govern-validate one :class:`Transaction` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_transaction")
+    prepared = _fill_governed_defaults_for_mapping(data, authority=selected)
+    transaction = Transaction.model_validate(
+        prepared,
+        strict=strict,
+        context=authority_context(selected),
+    )
+    return validate_transaction(transaction, authority=selected)
+
+
+def load_transaction_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> Transaction:
+    """Hydrate one JSON-encoded :class:`Transaction` and govern-validate it against ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_transaction_json")
+    transaction = Transaction.model_validate_json(
+        payload,
+        strict=strict,
+        context=authority_context(selected),
+    )
+    return validate_transaction(transaction, authority=selected)
+
+
+def validate_transaction(
+    transaction: Transaction,
+    *,
+    authority: GovernedFactSource,
+) -> Transaction:
+    """Govern-validate one :class:`Transaction` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="validate_transaction")
+    return validate_governed_model(transaction, authority=selected)
+
+
+def create_transaction_catalogue(
+    *,
+    authority: GovernedFactSource,
+    transactions: object = (),
+) -> TransactionCatalogue:
+    """Construct and govern-validate one :class:`TransactionCatalogue` against ``authority``."""
+    return load_transaction_catalogue(transactions, authority=authority)
+
+
+def load_transaction_catalogue(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> TransactionCatalogue:
+    """Hydrate and govern-validate one :class:`TransactionCatalogue` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_transaction_catalogue")
+    catalogue = TransactionCatalogue.model_validate(
+        data,
+        strict=strict,
+        context=authority_context(selected),
+    )
+    return validate_transaction_catalogue(catalogue, authority=selected)
+
+
+def load_transaction_catalogue_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> TransactionCatalogue:
+    """Hydrate one JSON-encoded :class:`TransactionCatalogue` and govern-validate it against ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_transaction_catalogue_json")
+    catalogue = TransactionCatalogue.model_validate_json(
+        payload,
+        strict=strict,
+        context=authority_context(selected),
+    )
+    return validate_transaction_catalogue(catalogue, authority=selected)
+
+
+def validate_transaction_catalogue(
+    catalogue: TransactionCatalogue,
+    *,
+    authority: GovernedFactSource,
+) -> TransactionCatalogue:
+    """Govern-validate one :class:`TransactionCatalogue` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="validate_transaction_catalogue")
+    return validate_governed_model(catalogue, authority=selected, recursive=False)

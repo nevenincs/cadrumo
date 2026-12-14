@@ -10,12 +10,15 @@ recorded is read from its stamp, on the side that protects the person.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..classification_origin import (
     CLASSIFICATION_DECISION_FIELDS,
     ClassificationOrigin,
@@ -25,11 +28,18 @@ from ..classification_origin import (
     written_classification_origin,
 )
 from ..enums import BusinessClassification, TransactionDirection
-from ..models import Transaction, TransactionCatalogue
+from ..models import Transaction, TransactionCatalogue, load_transaction, load_transaction_json
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..service import set_classification
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("authority_operation")]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
+
+
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
+    with bundled_indexed_authority().operation() as active:
+        yield active
+
 
 _PERSON = ClassificationOrigin.PERSON
 _AUTOMATION = ClassificationOrigin.AUTOMATION
@@ -41,8 +51,9 @@ def _row(
     *,
     classified_by: str = "auto",
     origin: ClassificationOrigin | None = None,
+    authority: GovernedFactSource,
 ) -> Transaction:
-    return Transaction.model_validate(
+    return load_transaction(
         {
             "raw": RawTransaction(
                 provider_transaction_id="synthetic-origin-row",
@@ -67,6 +78,7 @@ def _row(
             "classified_by": classified_by,
             "classification_origin": origin,
         },
+        authority=authority,
     )
 
 
@@ -102,43 +114,45 @@ def test_a_write_is_the_decision_of_whoever_ran_it_unless_a_rule_decided(
     ],
 )
 def test_a_classified_row_stored_without_an_origin_is_the_persons_unless_a_rule_or_the_pipeline_stamped_it(
-    classified_by: str, origin: ClassificationOrigin
+    classified_by: str, origin: ClassificationOrigin, operation: GovernedFactSource
 ) -> None:
     """No automation could classify a row before the origin was recorded, so the stamp alone settles it."""
-    stored = _row(BusinessClassification.BUSINESS, classified_by=classified_by)
+    stored = _row(BusinessClassification.BUSINESS, classified_by=classified_by, authority=operation)
 
     assert stored.classification_origin is None
     assert resolved_classification_origin(stored) is origin
 
 
-def test_a_row_stored_before_the_origin_was_recorded_still_loads() -> None:
+def test_a_row_stored_before_the_origin_was_recorded_still_loads(operation: GovernedFactSource) -> None:
     """The stored form of an older row has no such member, and reads as the person's when classified by hand."""
-    older = json.loads(_row(BusinessClassification.PERSONAL, classified_by="manual").model_dump_json())
+    older = json.loads(
+        _row(BusinessClassification.PERSONAL, classified_by="manual", authority=operation).model_dump_json()
+    )
     del older["classification_origin"]
 
-    loaded = Transaction.model_validate_json(json.dumps(older))
+    loaded = load_transaction_json(json.dumps(older), authority=operation)
 
     assert loaded.classification_origin is None
     assert resolved_classification_origin(loaded) is _PERSON
 
 
-def test_the_recorded_origin_round_trips_through_the_stored_form() -> None:
-    recorded = _row(BusinessClassification.BUSINESS, classified_by="manual", origin=_AUTOMATION)
+def test_the_recorded_origin_round_trips_through_the_stored_form(operation: GovernedFactSource) -> None:
+    recorded = _row(BusinessClassification.BUSINESS, classified_by="manual", origin=_AUTOMATION, authority=operation)
 
-    assert Transaction.model_validate_json(recorded.model_dump_json()) == recorded
-    assert Transaction.model_validate(recorded.model_dump(mode="python")) == recorded
+    assert load_transaction_json(recorded.model_dump_json(), authority=operation) == recorded
+    assert load_transaction(recorded.model_dump(mode="python"), authority=operation) == recorded
     assert resolved_classification_origin(recorded) is _AUTOMATION
 
 
-def test_an_unprocessed_row_is_nobodys_whatever_it_records() -> None:
-    assert resolved_classification_origin(_row()) is None
-    assert resolved_classification_origin(_row(origin=_PERSON)) is None
-    assert resolved_classification_origin(_row(classified_by="manual")) is None
+def test_an_unprocessed_row_is_nobodys_whatever_it_records(operation: GovernedFactSource) -> None:
+    assert resolved_classification_origin(_row(authority=operation)) is None
+    assert resolved_classification_origin(_row(origin=_PERSON, authority=operation)) is None
+    assert resolved_classification_origin(_row(classified_by="manual", authority=operation)) is None
 
 
-def test_the_recorded_origin_wins_over_the_last_writers_stamp() -> None:
+def test_the_recorded_origin_wins_over_the_last_writers_stamp(operation: GovernedFactSource) -> None:
     """A later write that changes nothing of the classification leaves the hand stamp on a rule's row."""
-    restamped = _row(BusinessClassification.BUSINESS, classified_by="manual", origin=_AUTOMATIC)
+    restamped = _row(BusinessClassification.BUSINESS, classified_by="manual", origin=_AUTOMATIC, authority=operation)
 
     assert resolved_classification_origin(restamped) is _AUTOMATIC
 
@@ -146,10 +160,15 @@ def test_the_recorded_origin_wins_over_the_last_writers_stamp() -> None:
 @pytest.mark.parametrize("current_origin", [_PERSON, _AUTOMATION, _AUTOMATIC])
 @pytest.mark.parametrize("written", [_PERSON, _AUTOMATION, _AUTOMATIC])
 def test_a_write_that_sets_no_tax_bearing_fact_keeps_the_origin_it_found(
-    current_origin: ClassificationOrigin, written: ClassificationOrigin
+    current_origin: ClassificationOrigin, written: ClassificationOrigin, operation: GovernedFactSource
 ) -> None:
     """A note or a description edited by anyone decides nothing about how the row is taxed."""
-    current = _row(BusinessClassification.BUSINESS, classified_by="rule:vendor-map", origin=current_origin)
+    current = _row(
+        BusinessClassification.BUSINESS,
+        classified_by="rule:vendor-map",
+        origin=current_origin,
+        authority=operation,
+    )
     replacement = current.model_copy(update={"classified_by": "manual", "notes": "an unrelated edit"})
 
     stamped = with_classification_origin(replacement, replaces=current, written=written, decided=False)
@@ -161,8 +180,14 @@ def test_a_write_that_sets_no_tax_bearing_fact_keeps_the_origin_it_found(
 @pytest.mark.parametrize("current_origin", [_PERSON, _AUTOMATION, _AUTOMATIC])
 def test_a_person_restating_what_the_row_carries_accepts_it_and_the_row_becomes_theirs(
     current_origin: ClassificationOrigin,
+    operation: GovernedFactSource,
 ) -> None:
-    current = _row(BusinessClassification.BUSINESS, classified_by="rule:vendor-map", origin=current_origin)
+    current = _row(
+        BusinessClassification.BUSINESS,
+        classified_by="rule:vendor-map",
+        origin=current_origin,
+        authority=operation,
+    )
     restated = current.model_copy(update={"classified_by": "manual"})
 
     stamped = with_classification_origin(restated, replaces=current, written=_PERSON, decided=True)
@@ -174,19 +199,28 @@ def test_a_person_restating_what_the_row_carries_accepts_it_and_the_row_becomes_
 @pytest.mark.parametrize("current_origin", [_PERSON, _AUTOMATION, _AUTOMATIC])
 @pytest.mark.parametrize("written", [_AUTOMATION, _AUTOMATIC])
 def test_automation_or_a_rule_restating_what_the_row_carries_takes_nothing(
-    current_origin: ClassificationOrigin, written: ClassificationOrigin
+    current_origin: ClassificationOrigin,
+    written: ClassificationOrigin,
+    operation: GovernedFactSource,
 ) -> None:
     """Otherwise an automation would take the person's row by submitting the classification it already has."""
-    current = _row(BusinessClassification.BUSINESS, classified_by="manual", origin=current_origin)
+    current = _row(
+        BusinessClassification.BUSINESS,
+        classified_by="manual",
+        origin=current_origin,
+        authority=operation,
+    )
 
     stamped = with_classification_origin(current, replaces=current, written=written, decided=True)
 
     assert stamped.classification_origin is current_origin
 
 
-def test_a_write_that_changes_nothing_records_the_origin_an_older_row_was_read_as() -> None:
+def test_a_write_that_changes_nothing_records_the_origin_an_older_row_was_read_as(
+    operation: GovernedFactSource,
+) -> None:
     """The stamp is about to be replaced, so the reading it gave is recorded while it can still be made."""
-    older = _row(BusinessClassification.BUSINESS, classified_by="rule:vendor-map")
+    older = _row(BusinessClassification.BUSINESS, classified_by="rule:vendor-map", authority=operation)
     replacement = older.model_copy(update={"classified_by": "manual"})
 
     stamped = with_classification_origin(replacement, replaces=older, written=_AUTOMATION, decided=True)
@@ -230,9 +264,14 @@ def test_a_write_that_changes_nothing_records_the_origin_an_older_row_was_read_a
 @pytest.mark.parametrize("written", [_PERSON, _AUTOMATION, _AUTOMATIC])
 @pytest.mark.parametrize("decided", [False, True])
 def test_a_write_that_changes_a_tax_bearing_fact_records_who_wrote_it(
-    change: dict[str, object], written: ClassificationOrigin, decided: bool
+    change: dict[str, object], written: ClassificationOrigin, decided: bool, operation: GovernedFactSource
 ) -> None:
-    current = _row(BusinessClassification.BUSINESS, classified_by="rule:vendor-map", origin=_AUTOMATIC)
+    current = _row(
+        BusinessClassification.BUSINESS,
+        classified_by="rule:vendor-map",
+        origin=_AUTOMATIC,
+        authority=operation,
+    )
     replacement = current.model_copy(update=change)
 
     stamped = with_classification_origin(replacement, replaces=current, written=written, decided=decided)
@@ -241,9 +280,16 @@ def test_a_write_that_changes_a_tax_bearing_fact_records_who_wrote_it(
     assert stamped.classification_origin is written
 
 
-def test_a_change_to_the_movements_money_or_date_is_a_change_to_a_tax_bearing_fact() -> None:
+def test_a_change_to_the_movements_money_or_date_is_a_change_to_a_tax_bearing_fact(
+    operation: GovernedFactSource,
+) -> None:
     """The amount and the dates live on the raw movement, and decide the base and the period all the same."""
-    current = _row(BusinessClassification.BUSINESS, classified_by="rule:vendor-map", origin=_AUTOMATIC)
+    current = _row(
+        BusinessClassification.BUSINESS,
+        classified_by="rule:vendor-map",
+        origin=_AUTOMATIC,
+        authority=operation,
+    )
     for change in ({"amount": Decimal("242.00")}, {"booked_date": date(2026, 7, 1)}, {"currency": "USD"}):
         moved = current.model_copy(update={"raw": current.raw.model_copy(update=change)})
         stamped = with_classification_origin(moved, replaces=current, written=_PERSON, decided=False)
@@ -251,17 +297,19 @@ def test_a_change_to_the_movements_money_or_date_is_a_change_to_a_tax_bearing_fa
         assert stamped.classification_origin is _PERSON, change
 
 
-def test_every_decision_field_is_read_from_the_row() -> None:
+def test_every_decision_field_is_read_from_the_row(operation: GovernedFactSource) -> None:
     """A name the row does not carry would compare nothing and let a change through unseen."""
-    row = _row(BusinessClassification.BUSINESS)
+    row = _row(BusinessClassification.BUSINESS, authority=operation)
 
     assert len(classification_facts(row)) == len(CLASSIFICATION_DECISION_FIELDS)
     for field in CLASSIFICATION_DECISION_FIELDS:
         assert field in Transaction.model_fields or field in type(row.raw).model_fields, field
 
 
-def test_a_first_classification_records_who_wrote_it_and_a_row_left_unprocessed_records_nobody() -> None:
-    unprocessed = _row()
+def test_a_first_classification_records_who_wrote_it_and_a_row_left_unprocessed_records_nobody(
+    operation: GovernedFactSource,
+) -> None:
+    unprocessed = _row(authority=operation)
     classified = unprocessed.model_copy(update={"business_classification": BusinessClassification.BUSINESS})
 
     def origin(
@@ -273,16 +321,21 @@ def test_a_first_classification_records_who_wrote_it_and_a_row_left_unprocessed_
     assert origin(classified, unprocessed, _AUTOMATION) is _AUTOMATION
     assert origin(classified, None, _PERSON) is _PERSON
     assert origin(unprocessed, None, _PERSON) is None
-    returned = _row(BusinessClassification.BUSINESS, classified_by="manual", origin=_PERSON).model_copy(
-        update={"business_classification": BusinessClassification.NOT_YET_PROCESSED}
-    )
+    returned = _row(
+        BusinessClassification.BUSINESS,
+        classified_by="manual",
+        origin=_PERSON,
+        authority=operation,
+    ).model_copy(update={"business_classification": BusinessClassification.NOT_YET_PROCESSED})
     assert origin(returned, classified, _AUTOMATION) is None
 
 
-def test_the_domain_write_records_who_accepted_and_only_a_person_takes_a_row_by_restating_it() -> None:
+def test_the_domain_write_records_who_accepted_and_only_a_person_takes_a_row_by_restating_it(
+    operation: GovernedFactSource,
+) -> None:
     """The one caller of this write applies an accepted proposal, and names who accepted it."""
-    row = _row()
-    catalogue = TransactionCatalogue.from_transactions((row,))
+    row = _row(authority=operation)
+    catalogue = TransactionCatalogue.from_transactions((row,), authority=operation)
 
     accepted = set_classification(
         catalogue,

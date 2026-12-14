@@ -20,8 +20,12 @@ from datetime import date
 
 from ...core.country_code import COUNTRY_CODE_ALPHA2_PATTERN
 from ...core.identity.nif_iva import normalise_nif_iva
+from ...core.identity.tax_id import validate_spanish_tax_id
+from ...core.time.clock import today_madrid
 from ..calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
-from ..calculations.registry.nif_iva_catalogue import nif_iva_format_for_country
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
+from ..calculations.registry.nif_iva_catalogue import resolve_nif_iva_catalogue
+from ..calculations.registry.tax_id_format import tax_id_format
 from ..calculations.registry.tax_id_runtime import validate_runtime_spanish_tax_id
 from .errors import InvoiceValidationError
 
@@ -39,9 +43,9 @@ _SPAIN_COUNTRY_CODE = "ES"
 _ISO_2_RE = re.compile(rf"^{COUNTRY_CODE_ALPHA2_PATTERN}$")
 
 
-def _eu_member_state_codes(effective_date: date) -> frozenset[str]:
+def _eu_member_state_codes(effective_date: date, *, authority: GovernedFactSource) -> frozenset[str]:
     """Return the 27 strict EU members on ``effective_date``, excluding the fact-declared ``XI`` prefix."""
-    catalogue = resolve_eu_member_state_catalogue(effective_date=effective_date)
+    catalogue = resolve_eu_member_state_catalogue(effective_date=effective_date, authority=authority)
     northern_ireland = catalogue.require("XI")
     return frozenset(str(member).upper() for member in catalogue.all_states if member != northern_ireland)
 
@@ -72,7 +76,12 @@ def validate_country_code(value: str) -> str:
     return normalized
 
 
-def is_eu_member_state_code(value: str, *, effective_date: date) -> bool:
+def is_eu_member_state_code(
+    value: str,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> bool:
     """Return ``True`` when ``value`` matches one of the 27 EU Member State codes on ``effective_date``.
 
     The membership check is anchored to
@@ -84,6 +93,7 @@ def is_eu_member_state_code(value: str, *, effective_date: date) -> bool:
         value: Raw country code to check.
         effective_date: The date of the supply the membership decides, which selects
             the catalogue edition; the run date is never substituted.
+        authority: Optional explicit governed-fact source.
 
     Returns:
         ``True`` when ``value`` normalises to one of the 27 EU codes on that date.
@@ -92,10 +102,16 @@ def is_eu_member_state_code(value: str, *, effective_date: date) -> bool:
         normalized = validate_country_code(value)
     except InvoiceValidationError:
         return False
-    return normalized in _eu_member_state_codes(effective_date)
+    selected = require_governed_fact_authority(authority, subject="EU member-state catalogue")
+    return normalized in _eu_member_state_codes(effective_date, authority=selected)
 
 
-def validate_iva_number(value: str, country: str) -> str:
+def validate_iva_number(
+    value: str,
+    country: str,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> str:
     """Validate a non-ES IVA number shape against its country format.
 
     For an EU Member State (and Northern Ireland ``XI``) the number is matched
@@ -111,6 +127,7 @@ def validate_iva_number(value: str, country: str) -> str:
     Args:
         value: Raw IVA identifier to validate.
         country: ISO-3166 alpha-2 country code already validated.
+        authority: Optional explicit governed-fact source.
 
     Returns:
         The uppercased, whitespace-trimmed IVA identifier.
@@ -123,7 +140,8 @@ def validate_iva_number(value: str, country: str) -> str:
     if not normalized:
         raise InvoiceValidationError("IVA number must not be blank")
 
-    spec = nif_iva_format_for_country(country)
+    selected = require_governed_fact_authority(authority, subject="NIF-IVA catalogue")
+    spec = resolve_nif_iva_catalogue(authority=selected).format_for_country(country)
     if spec is not None:
         if not spec.pattern.match(normalized):
             raise InvoiceValidationError(
@@ -141,7 +159,12 @@ def validate_iva_number(value: str, country: str) -> str:
     return normalized
 
 
-def validate_counterparty_tax_id(tax_id: str, *, country: str | None) -> str:
+def validate_counterparty_tax_id(
+    tax_id: str,
+    *,
+    country: str | None,
+    authority: GovernedFactSource | None = None,
+) -> str:
     """Validate a counterparty's tax identifier under its country's regime.
 
     Which regime applies is a domain rule, not a detail of whichever surface
@@ -162,6 +185,7 @@ def validate_counterparty_tax_id(tax_id: str, *, country: str | None) -> str:
         tax_id: The counterparty identifier as declared.
         country: The counterparty's ISO alpha-2 country, or ``None`` when the
             document states none.
+        authority: Optional explicit governed-fact source.
 
     Returns:
         The identifier in the canonical form its regime's validator returns,
@@ -173,5 +197,7 @@ def validate_counterparty_tax_id(tax_id: str, *, country: str | None) -> str:
     if country is None:
         return tax_id
     if country == _SPAIN_COUNTRY_CODE:
+        if authority is not None:
+            return validate_spanish_tax_id(tax_id, tax_id_format(authority, effective_date=today_madrid()))
         return validate_runtime_spanish_tax_id(tax_id)
-    return validate_iva_number(tax_id, country)
+    return validate_iva_number(tax_id, country, authority=authority)

@@ -15,13 +15,14 @@ from pathlib import Path
 import pytest
 
 from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.schema import InvoiceKind
 from ...transactions.enums import BusinessClassification, TransactionDirection
-from ...transactions.models import Transaction, TransactionCatalogue
+from ...transactions.models import Transaction, TransactionCatalogue, load_transaction
 from ...transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from ..catalogue import InvoiceCatalogue
+from ..catalogue import load_invoice_catalogue
 from ..enums import IvaRate, PaymentStatus
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 from ..service import suggest_reconciliations
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -29,14 +30,14 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 _ISSUED_ON = date(2026, 2, 3)
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
-def _issued_invoice(*, retention_amount: Decimal | None) -> Invoice:
-    return Invoice.model_validate(
+def _issued_invoice(*, retention_amount: Decimal | None, authority: GovernedFactSource) -> Invoice:
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "F-2026-001",
@@ -64,11 +65,12 @@ def _issued_invoice(*, retention_amount: Decimal | None) -> Invoice:
             "retention_rate": None if retention_amount is None else Decimal("0.15"),
             "retention_amount": retention_amount,
         },
+        authority=authority,
     )
 
 
-def _incoming_transfer(amount: str) -> Transaction:
-    return Transaction.model_validate(
+def _incoming_transfer(amount: str, *, authority: GovernedFactSource) -> Transaction:
+    return load_transaction(
         {
             "raw": RawTransaction(
                 provider_transaction_id=f"bank-{amount}",
@@ -93,25 +95,29 @@ def _incoming_transfer(amount: str) -> Transaction:
             "source_jurisdiction": "ES",
             "business_classification": BusinessClassification.NOT_YET_PROCESSED,
         },
+        authority=authority,
     )
 
 
-def _suggested_amounts(invoice: Invoice, *amounts: str) -> set[Decimal]:
-    transactions = {_incoming_transfer(amount).transaction_id: amount for amount in amounts}
+def _suggested_amounts(invoice: Invoice, *amounts: str, authority: GovernedFactSource) -> set[Decimal]:
+    transactions = {_incoming_transfer(amount, authority=authority).transaction_id: amount for amount in amounts}
     suggestions = suggest_reconciliations(
-        InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}}),
-        TransactionCatalogue.from_transactions([_incoming_transfer(amount) for amount in amounts]),
+        load_invoice_catalogue({"invoices": {invoice.invoice_id: invoice}}, authority=authority),
+        TransactionCatalogue.from_transactions(
+            [_incoming_transfer(amount, authority=authority) for amount in amounts],
+            authority=authority,
+        ),
     )
     return {Decimal(transactions[suggestion.transaction_id]) for suggestion in suggestions}
 
 
-def test_a_retencion_invoice_matches_the_net_transfer_only() -> None:
-    invoice = _issued_invoice(retention_amount=Decimal("225.00"))
+def test_a_retencion_invoice_matches_the_net_transfer_only(operation: GovernedFactSource) -> None:
+    invoice = _issued_invoice(retention_amount=Decimal("225.00"), authority=operation)
 
-    assert _suggested_amounts(invoice, "1590.00", "1815.00") == {Decimal("1590.00")}
+    assert _suggested_amounts(invoice, "1590.00", "1815.00", authority=operation) == {Decimal("1590.00")}
 
 
-def test_an_invoice_without_retencion_still_matches_its_total() -> None:
-    invoice = _issued_invoice(retention_amount=None)
+def test_an_invoice_without_retencion_still_matches_its_total(operation: GovernedFactSource) -> None:
+    invoice = _issued_invoice(retention_amount=None, authority=operation)
 
-    assert _suggested_amounts(invoice, "1590.00", "1815.00") == {Decimal("1815.00")}
+    assert _suggested_amounts(invoice, "1590.00", "1815.00", authority=operation) == {Decimal("1815.00")}

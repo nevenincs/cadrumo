@@ -23,9 +23,10 @@ from pathlib import Path
 import pytest
 
 from .....core.classification.policies import SensitivityClass
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate, PaymentStatus
-from .....domain.invoices.models import Invoice, InvoiceLine
+from .....domain.invoices.models import Invoice, InvoiceLine, load_invoice
 from .....domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
 from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..invoices import InvoiceCatalogueRepository, invoice_object_key
@@ -37,7 +38,7 @@ _INVOICE_NAMESPACE = "cadrumo.domain.invoices"
 _INVOICE_CATALOGUE_VERSION = 1
 
 
-def _french_identified_invoice() -> Invoice:
+def _french_identified_invoice(authority: GovernedFactSource) -> Invoice:
     """An issued supply whose acquirer is established in Spain and identified in France.
 
     The two facts diverge deliberately. A boundary that re-derived the
@@ -45,7 +46,7 @@ def _french_identified_invoice() -> Invoice:
     ``None``) here and the strict equality below would fail -- which is the only
     reason this fixture is worth anything.
     """
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "F-2026-0417",
@@ -72,18 +73,22 @@ def _french_identified_invoice() -> Invoice:
             "payment_status": PaymentStatus.PAID,
             "iva_category": IvaCategory("intra_community_supply"),
         },
+        authority=authority,
     )
 
 
-def _catalogue() -> InvoiceCatalogue:
-    invoice = _french_identified_invoice()
+def _catalogue(authority: GovernedFactSource) -> InvoiceCatalogue:
+    invoice = _french_identified_invoice(authority)
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
 
-def test_identification_state_survives_the_encrypted_roundtrip_intact(tmp_path: Path) -> None:
+def test_identification_state_survives_the_encrypted_roundtrip_intact(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """Strict equality across the real encrypted cycle, with the fact non-default."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"):
-        original = _catalogue()
+        original = _catalogue(operation)
         InvoiceCatalogueRepository().save(original)
         loaded = InvoiceCatalogueRepository().load()
 
@@ -96,7 +101,10 @@ def test_identification_state_survives_the_encrypted_roundtrip_intact(tmp_path: 
     assert restored.counterparty_eu_member_state == EUMemberState.from_registry("es")
 
 
-def test_dropping_the_persisted_identification_surfaces_at_load(tmp_path: Path) -> None:
+def test_dropping_the_persisted_identification_surfaces_at_load(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """Anti-tautology proof: the field cannot vanish on disk and re-default in silence.
 
     Deletes ``counterparty_identification_state`` from the encrypted envelope
@@ -107,7 +115,7 @@ def test_dropping_the_persisted_identification_surfaces_at_load(tmp_path: Path) 
     else.
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        original = _catalogue()
+        original = _catalogue(operation)
         invoice = next(iter(original.values()))
         InvoiceCatalogueRepository().save(original)
 

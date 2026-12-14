@@ -2,16 +2,32 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import Self, override
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    SerializationInfo,
+    ValidationInfo,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
-from ...core.errors.hierarchy import pydantic_validation_boundary
+from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-from ..calculations.registry.form_codes import RegistryCodedEnum, form_codes_in_scope, require_form_fit
+from ..calculations.registry.form_codes import RegistryCodedEnum, resolve_form_codes
+from ..calculations.registry.governed_fact_boundary import (
+    authority_context,
+    authority_from_context,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import InvoiceValidationError
 from .rule_findings import InvoiceRuleFinding, InvoiceRuleFindingCode, raise_first_rule_finding
 
+_FORM_ROW_CODES_FACT = "form-row-codes"
 _REFERENCE_WIDTH_KEY = "m347.inmueble.referencia_catastral_max"
 
 
@@ -34,15 +50,28 @@ SITUACIONES_CON_REFERENCIA_CATASTRAL = frozenset(
 )
 
 
-def require_situacion_inmueble(value: object) -> SituacionInmueble:
-    """Normalize one declared situation, otherwise refuse it."""
+_SITUACION_BY_VALUE: dict[str, SituacionInmueble] = {member.value: member for member in SituacionInmueble}
+
+
+def require_situacion_inmueble(
+    value: object,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> SituacionInmueble:
+    """Normalize one declared situation, resolving form codes only with explicit authority."""
     if isinstance(value, SituacionInmueble):
         return value
     if isinstance(value, str):
-        try:
-            return SituacionInmueble(value.strip())
-        except ValueError as exc:
-            raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation") from exc
+        cleaned = value.strip()
+        member = _SITUACION_BY_VALUE.get(cleaned)
+        if member is not None:
+            return member
+        if authority is not None:
+            try:
+                return SituacionInmueble.from_code(cleaned, authority=authority)
+            except ValueError as exc:
+                raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation") from exc
+        raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
     raise InvoiceValidationError("situacion_inmueble must be a declared Modelo 347 situation")
 
 
@@ -63,12 +92,16 @@ def lease_reference_situation_finding(
     return None
 
 
-def lease_reference_fit_finding(referencia_catastral: str | None) -> InvoiceRuleFinding | None:
-    """A cadastral reference fits the width the Modelo 347 design gives it, read from the scope's fact."""
-    codes = form_codes_in_scope()
-    if codes is None or referencia_catastral is None:
+def lease_reference_fit_finding(
+    referencia_catastral: str | None,
+    *,
+    authority: GovernedFactSource,
+) -> InvoiceRuleFinding | None:
+    """A cadastral reference fits the width the Modelo 347 design gives it, read from ``authority``."""
+    selected = require_explicit_authority(authority, subject="lease reference width")
+    if referencia_catastral is None:
         return None
-    limit = codes.integer(_REFERENCE_WIDTH_KEY)
+    limit = resolve_form_codes(_FORM_ROW_CODES_FACT, authority=selected).integer(_REFERENCE_WIDTH_KEY)
     if len(referencia_catastral) <= limit:
         return None
     return InvoiceRuleFinding(
@@ -90,10 +123,19 @@ class BusinessPremisesLease(BaseModel):
     @field_validator("situacion_inmueble", mode="before")
     @classmethod
     @pydantic_validation_boundary
-    def _normalize_situation(cls, value: object) -> object:
+    def _normalize_situation(cls, value: object, info: ValidationInfo) -> object:
         if value is None:
             return None
-        return require_situacion_inmueble(value)
+        return require_situacion_inmueble(value, authority=authority_from_context(info.context))
+
+    @field_serializer("situacion_inmueble", when_used="json")
+    def _serialize_situation(self, value: SituacionInmueble | None, info: SerializationInfo) -> str | None:
+        if value is None:
+            return None
+        authority = authority_from_context(info.context)
+        if authority is not None:
+            return type(value).form_codes(authority=authority)[value]
+        return value.code
 
     @field_validator("referencia_catastral", mode="before")
     @classmethod
@@ -101,12 +143,6 @@ class BusinessPremisesLease(BaseModel):
         if not isinstance(value, str):
             return value
         return value.strip().upper() or None
-
-    @field_validator("referencia_catastral")
-    @classmethod
-    @pydantic_validation_boundary
-    def _reference_fits_the_design(cls, value: str | None) -> str | None:
-        return require_form_fit(value, _REFERENCE_WIDTH_KEY)
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -116,22 +152,69 @@ class BusinessPremisesLease(BaseModel):
         )
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate the cadastral reference width against ``authority``."""
+        selected = require_explicit_authority(authority, subject="BusinessPremisesLease")
+        finding = lease_reference_fit_finding(self.referencia_catastral, authority=selected)
+        if finding is not None:
+            raise CoreValidationError(f"{finding.message} ({_REFERENCE_WIDTH_KEY})")
+        return self
+
+
+def create_business_premises_lease(
+    *,
+    authority: GovernedFactSource,
+    situacion_inmueble: object = None,
+    referencia_catastral: object = None,
+) -> BusinessPremisesLease:
+    """Construct and govern-validate one :class:`BusinessPremisesLease` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="create_business_premises_lease")
+    fields: dict[str, object] = {
+        "situacion_inmueble": situacion_inmueble,
+        "referencia_catastral": referencia_catastral,
+    }
+    lease = BusinessPremisesLease.model_validate(fields, context=authority_context(selected))
+    return lease.validate_governed_facts(selected)
+
+
+def load_business_premises_lease(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+) -> BusinessPremisesLease:
+    """Hydrate and govern-validate one :class:`BusinessPremisesLease` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_business_premises_lease")
+    lease = BusinessPremisesLease.model_validate(data, context=authority_context(selected))
+    return lease.validate_governed_facts(selected)
+
+
+def validate_business_premises_lease(
+    lease: BusinessPremisesLease,
+    *,
+    authority: GovernedFactSource,
+) -> BusinessPremisesLease:
+    """Govern-validate one already-constructed :class:`BusinessPremisesLease` against ``authority``."""
+    return validate_governed_model(lease, authority=authority)
+
 
 def business_premises_lease_from_inputs(
     *,
     lease_selected: bool,
     situacion_inmueble: object = None,
     referencia_catastral: object = None,
+    authority: GovernedFactSource | None = None,
 ) -> BusinessPremisesLease | None:
     """Convert existing CLI/TUI fields into the one typed aggregate value."""
     if type(lease_selected) is not bool:
         raise InvoiceValidationError("lease_selected must be a boolean")
-    candidate = BusinessPremisesLease.model_validate(
-        {
-            "situacion_inmueble": situacion_inmueble,
-            "referencia_catastral": referencia_catastral,
-        }
-    )
+    fields: dict[str, object] = {
+        "situacion_inmueble": situacion_inmueble,
+        "referencia_catastral": referencia_catastral,
+    }
+    if authority is not None:
+        candidate = load_business_premises_lease(fields, authority=authority)
+    else:
+        candidate = BusinessPremisesLease.model_validate(fields)
     if not lease_selected:
         if candidate.situacion_inmueble is not None or candidate.referencia_catastral is not None:
             raise InvoiceValidationError("premises facts require the business-premises lease choice")
@@ -139,7 +222,11 @@ def business_premises_lease_from_inputs(
     return candidate
 
 
-def normalise_legacy_business_premises_lease(payload: dict[str, object]) -> dict[str, object]:
+def normalise_legacy_business_premises_lease(
+    payload: dict[str, object],
+    *,
+    authority: GovernedFactSource | None = None,
+) -> dict[str, object]:
     """Hydrate historical flat invoice facts into the sole nested lease family.
 
     Older encrypted catalogues carry these three fields on the invoice. Keep
@@ -157,11 +244,16 @@ def normalise_legacy_business_premises_lease(payload: dict[str, object]) -> dict
         lease_selected=selected,
         situacion_inmueble=migrated.pop("situacion_inmueble", None),
         referencia_catastral=migrated.pop("referencia_catastral", None),
+        authority=authority,
     )
     if "business_premises_lease" in migrated:
         nested = migrated["business_premises_lease"]
         if nested is not None and not isinstance(nested, BusinessPremisesLease):
-            nested = BusinessPremisesLease.model_validate(nested)
+            nested = (
+                load_business_premises_lease(nested, authority=authority)
+                if authority is not None
+                else BusinessPremisesLease.model_validate(nested)
+            )
         if nested != legacy:
             raise InvoiceValidationError("historical and nested business-premises lease facts disagree")
     migrated["business_premises_lease"] = legacy
@@ -173,8 +265,11 @@ __all__ = [
     "BusinessPremisesLease",
     "SituacionInmueble",
     "business_premises_lease_from_inputs",
+    "create_business_premises_lease",
     "lease_reference_fit_finding",
     "lease_reference_situation_finding",
+    "load_business_premises_lease",
     "normalise_legacy_business_premises_lease",
     "require_situacion_inmueble",
+    "validate_business_premises_lease",
 ]

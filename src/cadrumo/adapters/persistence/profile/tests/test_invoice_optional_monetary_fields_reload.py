@@ -36,9 +36,10 @@ from pydantic import ValidationError
 
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_path
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate, PaymentStatus
-from .....domain.invoices.models import Invoice, InvoiceLine
+from .....domain.invoices.models import Invoice, InvoiceLine, load_invoice
 from .....domain.iva.schema import InvoiceKind
 from ...storage.secure_object_namespaces import INVOICE_CATALOGUE_NAMESPACE
 from ...storage.tests.secure_sql import (
@@ -52,9 +53,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 _INVOICE_NUMBER = "F-2025-FX-001"
 
 
-def _invoice_with_every_optional_monetary_field_populated() -> Invoice:
+def _invoice_with_every_optional_monetary_field_populated(authority: GovernedFactSource) -> Invoice:
     """A GBP invoice with every optional monetary field set to a non-default value."""
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.RECEIVED,
             "invoice_number": _INVOICE_NUMBER,
@@ -85,13 +86,17 @@ def _invoice_with_every_optional_monetary_field_populated() -> Invoice:
             "fx_rate_date": date(2025, 4, 2),
             "fx_rate_source": "ecb_reference",
         },
+        authority=authority,
     )
 
 
-def test_every_optional_monetary_field_survives_the_encrypted_roundtrip(tmp_path: Path) -> None:
+def test_every_optional_monetary_field_survives_the_encrypted_roundtrip(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """The fixed shape: a present, non-null value for every optional monetary field round-trips exactly."""
     with isolated_runtime_profile(tmp_path=tmp_path):
-        invoice = _invoice_with_every_optional_monetary_field_populated()
+        invoice = _invoice_with_every_optional_monetary_field_populated(operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
         repo = InvoiceCatalogueRepository()
@@ -109,7 +114,10 @@ def test_every_optional_monetary_field_survives_the_encrypted_roundtrip(tmp_path
         assert loaded_invoice.fx_rate_source == "ecb_reference"
 
 
-def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_none(tmp_path: Path) -> None:
+def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_none(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """The defect this fix closes: a field left UNSET reloads as ``None``, not a refusal.
 
     ``model_dump_json()`` writes every unset optional field as a present
@@ -132,7 +140,7 @@ def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_no
             iva_rate=IvaRate.from_registry("RATE_21"),
             iva_amount=Decimal("105.00"),
         )
-        invoice = Invoice.model_validate(
+        invoice = load_invoice(
             {
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "F-2025-EUR-002",
@@ -147,6 +155,7 @@ def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_no
                 "lines": (line,),
                 "payment_status": PaymentStatus.PAID,
             },
+            authority=operation,
         )
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
 
@@ -162,7 +171,10 @@ def test_an_unset_optional_monetary_field_survives_the_encrypted_roundtrip_as_no
         assert loaded_invoice.suplido_amount is None
 
 
-def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(tmp_path: Path) -> None:
+def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """Anti-tautology proof: a field silently dropped on disk must NOT reload as if nothing changed.
 
     Saves an invoice with real, non-default ``fx_rate``/``fx_rate_date``/
@@ -186,7 +198,7 @@ def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(tmp_p
     from ...storage.sql.tables import secure_objects_table
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        invoice = _invoice_with_every_optional_monetary_field_populated()
+        invoice = _invoice_with_every_optional_monetary_field_populated(operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
         repo.save(original)
@@ -208,7 +220,10 @@ def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(tmp_p
             repo.load()
 
 
-def test_a_genuinely_unparseable_optional_field_still_refuses(tmp_path: Path) -> None:
+def test_a_genuinely_unparseable_optional_field_still_refuses(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """A present NON-null value that fails to parse must still raise -- the fix narrows, not removes, the guard.
 
     Mutates the persisted ``fx_rate`` to a non-numeric string (simulating a
@@ -224,7 +239,7 @@ def test_a_genuinely_unparseable_optional_field_still_refuses(tmp_path: Path) ->
     from ...storage.sql.tables import secure_objects_table
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        invoice = _invoice_with_every_optional_monetary_field_populated()
+        invoice = _invoice_with_every_optional_monetary_field_populated(operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
         repo.save(original)
@@ -243,10 +258,13 @@ def test_a_genuinely_unparseable_optional_field_still_refuses(tmp_path: Path) ->
             repo.load()
 
 
-def test_a_saved_catalogue_with_optional_fields_never_reaches_plaintext_storage(tmp_path: Path) -> None:
+def test_a_saved_catalogue_with_optional_fields_never_reaches_plaintext_storage(
+    tmp_path: Path,
+    operation: GovernedFactSource,
+) -> None:
     """Same dormancy guarantee ``test_invoices_secure_storage_roundtrip.py`` proves, for this fixture's shape."""
     with isolated_runtime_profile(tmp_path=tmp_path):
-        invoice = _invoice_with_every_optional_monetary_field_populated()
+        invoice = _invoice_with_every_optional_monetary_field_populated(operation)
         original = InvoiceCatalogue(invoices={invoice.invoice_id: invoice})
         repo = InvoiceCatalogueRepository()
         repo.save(original)

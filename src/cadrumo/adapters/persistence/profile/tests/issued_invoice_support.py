@@ -5,14 +5,34 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.enums import IvaRate, PaymentStatus
-from .....domain.invoices.models import Invoice, InvoiceLine
+from .....domain.invoices.models import Invoice, load_invoice, load_invoice_line
 from .....domain.iva.schema import InvoiceKind
 
 
-def issued_consulting_invoice(invoice_number: str, *, iva_rate: IvaRate, bucket_id: str | None = None) -> Invoice:
+def _resolve_authority(authority: GovernedFactSource | None) -> GovernedFactSource | None:
+    return authority
+
+
+def issued_consulting_invoice(
+    invoice_number: str,
+    *,
+    iva_rate: IvaRate,
+    bucket_id: str | None = None,
+    authority: GovernedFactSource | None = None,
+) -> Invoice:
     """Build one issued 100.00 EUR invoice at 21 percent; ``bucket_id`` attributes it to a bucket when given."""
-    line = InvoiceLine.model_validate(
+    if authority is None:
+        with bundled_indexed_authority().operation() as active:
+            return issued_consulting_invoice(
+                invoice_number,
+                iva_rate=iva_rate,
+                bucket_id=bucket_id,
+                authority=active,
+            )
+    line = load_invoice_line(
         {
             "description": "Consultoría",
             "quantity": Decimal("1"),
@@ -21,8 +41,9 @@ def issued_consulting_invoice(invoice_number: str, *, iva_rate: IvaRate, bucket_
             "iva_rate": iva_rate,
             "iva_amount": Decimal("21.00"),
         },
+        authority=authority,
     )
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": invoice_number,
@@ -40,12 +61,27 @@ def issued_consulting_invoice(invoice_number: str, *, iva_rate: IvaRate, bucket_
             "linked_transaction_ids": (),
             **({} if bucket_id is None else {"bucket_id": bucket_id}),
         },
+        authority=authority,
     )
 
 
-def paid_servicios_invoice(invoice_number: str, *, issued_at: date, notes: str | None = None) -> Invoice:
+def paid_servicios_invoice(
+    invoice_number: str,
+    *,
+    issued_at: date,
+    notes: str | None = None,
+    authority: GovernedFactSource | None = None,
+) -> Invoice:
     """Build one issued, paid 100.00 EUR "Servicios" invoice at the registry's 21 percent rate."""
-    return Invoice.model_validate(
+    if authority is None:
+        with bundled_indexed_authority().operation() as active:
+            return paid_servicios_invoice(
+                invoice_number,
+                issued_at=issued_at,
+                notes=notes,
+                authority=active,
+            )
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": invoice_number,
@@ -61,7 +97,7 @@ def paid_servicios_invoice(invoice_number: str, *, issued_at: date, notes: str |
             "payment_status": PaymentStatus.PAID,
             **({} if notes is None else {"notes": notes}),
             "lines": (
-                InvoiceLine.model_validate(
+                load_invoice_line(
                     {
                         "description": "Servicios",
                         "quantity": Decimal("1"),
@@ -70,7 +106,9 @@ def paid_servicios_invoice(invoice_number: str, *, issued_at: date, notes: str |
                         "iva_rate": IvaRate.from_registry("RATE_21"),
                         "iva_amount": Decimal("21.00"),
                     },
+                    authority=authority,
                 ),
             ),
         },
+        authority=authority,
     )

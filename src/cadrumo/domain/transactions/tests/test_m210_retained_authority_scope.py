@@ -14,12 +14,13 @@ from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.facts.schema import GovernedFactCatalogue
 from ...calculations.registry.governed_fact_scope import (
     CandidateFactAuthority,
-    governed_facts_in_scope,
-    validating_governed_facts,
 )
 from ...calculations.registry.snapshot_globals import SupportedFilingYearsCatalogue
 from ..errors import TransactionValidationError
-from ..m210_income_classification import M210IncomeClassification, resolve_m210_payer_mode
+from ..m210_income_classification import (
+    create_m210_income_classification,
+    resolve_m210_payer_mode,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -46,14 +47,13 @@ def test_m210_model_and_payer_mode_resolution_reuse_the_leased_published_generat
     """Both detail and revision validation use the one real retained operation."""
     monkeypatch.setattr(authority_module, "bundled_indexed_authority", _unexpected_bundle)
 
-    with validating_governed_facts(authority_operation):
-        assert governed_facts_in_scope() is authority_operation
-        payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE)
-        classification = M210IncomeClassification(
-            official_tipo_renta_code="01",
-            gross_income_amount=Decimal("1000.00"),
-            applicable_rate=Decimal("0.19"),
-        )
+    payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=authority_operation)
+    classification = create_m210_income_classification(
+        authority=authority_operation,
+        official_tipo_renta_code="01",
+        gross_income_amount=Decimal("1000.00"),
+        applicable_rate=Decimal("0.19"),
+    )
 
     assert classification.official_tipo_renta_code == "01"
     assert classification.gross_income_amount == Decimal("1000.00")
@@ -65,17 +65,17 @@ def test_m210_model_and_payer_mode_resolution_refuse_candidate_scope_without_bun
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A candidate's real fact source cannot substitute for a published pin."""
-    with validating_governed_facts(authority_operation):
-        payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE)
+    payer_mode = resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=authority_operation)
 
     monkeypatch.setattr(authority_module, "bundled_indexed_authority", _unexpected_bundle)
-    with validating_governed_facts(_candidate_authority()):
-        with pytest.raises(TransactionValidationError):
-            resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE)
-        with pytest.raises(ValidationError, match="published generation-pinned authority"):
-            M210IncomeClassification(
-                official_tipo_renta_code="01",
-                gross_income_amount=Decimal("1000.00"),
-                applicable_rate=Decimal("0.19"),
-                payer_mode=payer_mode,
-            )
+    candidate = _candidate_authority()
+    with pytest.raises(TransactionValidationError):
+        resolve_m210_payer_mode(effective_date=_EFFECTIVE_DATE, authority=candidate)
+    with pytest.raises((ValidationError, TransactionValidationError), match="published generation-pinned authority"):
+        create_m210_income_classification(
+            authority=candidate,
+            official_tipo_renta_code="01",
+            gross_income_amount=Decimal("1000.00"),
+            applicable_rate=Decimal("0.19"),
+            payer_mode=payer_mode,
+        )

@@ -45,16 +45,19 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
+from ...core.type_guards import is_object_mapping
 from ...core.unit_proportion import UNIT_PROPORTION_MAX, UNIT_PROPORTION_MIN, is_unit_proportion
+from ..calculations.registry.governed_fact_boundary import authority_from_context
 from ..calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ..categories.registry import resolve_category_profiles
 from ..categories.spending_category import SpendingCategory
-from ..categories.spending_category_catalogue import spending_category_tokens
+from ..categories.spending_category_catalogue import require_spending_category, spending_category_tokens
 from ..iva.schema import IvaCategory
 from .enums import BusinessClassification, TransactionDirection
 from .errors import LLMClassifierError, TransactionValidationError
@@ -72,6 +75,28 @@ _NOTES_PREVIEW = 120
 _PAYLOAD_PREVIEW = 100
 _ERROR_PREVIEW = 200
 _OUTPUT_PREVIEW = 400
+_ALLOWED_CATEGORIES_CONTEXT_KEY = "_llm_allowed_categories"
+
+
+def _coerce_llm_category(value: object, info: ValidationInfo) -> object:
+    """Resolve string category tokens from explicit authority or allow-list context."""
+    if value is None or isinstance(value, SpendingCategory):
+        return value
+    if isinstance(value, str):
+        authority = authority_from_context(info.context)
+        if authority is not None:
+            return require_spending_category(value, authority=authority)
+        if is_object_mapping(info.context) and _ALLOWED_CATEGORIES_CONTEXT_KEY in info.context:
+            allowed = info.context[_ALLOWED_CATEGORIES_CONTEXT_KEY]
+            if isinstance(allowed, frozenset):
+                allowed_items = OBJECT_TUPLE_ADAPTER.validate_python(allowed)
+                for member in allowed_items:
+                    if isinstance(member, SpendingCategory) and member.value == value:
+                        return member
+                if not allowed_items:
+                    raise TransactionValidationError(f"unexpected category {value!r}")
+                raise TransactionValidationError(f"disallowed category {value!r}")
+    return value
 
 
 class LLMClassificationResponse(BaseModel):
@@ -92,6 +117,13 @@ class LLMClassificationResponse(BaseModel):
     judge multiplicity from the bank row alone). A boolean judgement, not an
     allow-list value, so hallucination containment is unaffected; it only drives a
     non-blocking split *recommendation*, never a write."""
+
+    @field_validator("category", mode="before")
+    @classmethod
+    @pydantic_validation_boundary
+    def _coerce_category(cls, value: object, info: ValidationInfo) -> object:
+        """Resolve ``category`` from explicit authority or the parser allow-list."""
+        return _coerce_llm_category(value, info)
 
     @field_validator("confidence")
     @classmethod
@@ -143,6 +175,13 @@ class LLMSplitChild(BaseModel):
     category: SpendingCategory | None = None
     iva_category: IvaCategory | None = None
     evidence_citation: str = Field(default="", max_length=_REASON_MAX_LENGTH)
+
+    @field_validator("category", mode="before")
+    @classmethod
+    @pydantic_validation_boundary
+    def _coerce_category(cls, value: object, info: ValidationInfo) -> object:
+        """Resolve ``category`` from explicit authority or the parser allow-list."""
+        return _coerce_llm_category(value, info)
 
     @field_validator("proportion")
     @classmethod
@@ -801,7 +840,10 @@ def _parse_classification_candidate(
 ) -> LLMClassificationResponse | str:
     """Validate one candidate and return either its response or its failure text."""
     try:
-        response = LLMClassificationResponse.model_validate_json(payload)
+        response = LLMClassificationResponse.model_validate_json(
+            payload,
+            context={_ALLOWED_CATEGORIES_CONTEXT_KEY: allowed_categories},
+        )
     except ValueError as exc:
         return f"schema: {str(exc)[:_ERROR_PREVIEW]} (payload {payload[:_PAYLOAD_PREVIEW]!r})"
     failure = _classification_response_failure(
@@ -979,10 +1021,17 @@ def _split_child_failure(
     return None
 
 
-def _parse_split_payload(payload: str) -> LLMSplitResponse:
+def _parse_split_payload(
+    payload: str,
+    *,
+    allowed_categories: frozenset[SpendingCategory],
+) -> LLMSplitResponse:
     """Validate the schema portion of one split-response JSON payload."""
     try:
-        return LLMSplitResponse.model_validate_json(payload)
+        return LLMSplitResponse.model_validate_json(
+            payload,
+            context={_ALLOWED_CATEGORIES_CONTEXT_KEY: allowed_categories},
+        )
     except ValueError as exc:
         raise LLMClassifierError(f"split response failed schema validation: {str(exc)[:_ERROR_PREVIEW]}") from exc
 
@@ -1012,7 +1061,7 @@ def parse_split_response(stdout: str, *, spec: PromptSpec | None = None) -> LLMS
     payload = _extract_json_object(stdout)
     if payload is None:
         raise LLMClassifierError(f"no JSON object in LLM split output: {stdout[:_OUTPUT_PREVIEW]!r}")
-    response = _parse_split_payload(payload)
+    response = _parse_split_payload(payload, allowed_categories=allowed_categories)
     for child in response.children:
         failure = _split_child_failure(child, allowed_categories, allowed_iva_categories)
         if failure is not None:

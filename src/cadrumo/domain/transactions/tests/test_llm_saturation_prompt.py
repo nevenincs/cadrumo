@@ -39,7 +39,7 @@ from ..llm import (
     parse_response,
     prompt_spec_with_saturation_fields,
 )
-from ..models import Transaction
+from ..models import Transaction, load_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
@@ -49,7 +49,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 _NOW = datetime(2026, 4, 6, 12, 0, tzinfo=UTC)
 
 
-def _transaction() -> Transaction:
+def _transaction(*, authority: PinnedAuthorityOperation) -> Transaction:
     raw = RawTransaction(
         provider_transaction_id="row-saturate",
         booked_date=date(2025, 3, 1),
@@ -68,8 +68,9 @@ def _transaction() -> Transaction:
         ),
         raw_fields={"Concepto": "client lunch"},
     )
-    return Transaction.model_validate(
+    return load_transaction(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
+        authority=authority,
     )
 
 
@@ -155,7 +156,9 @@ def test_saturation_spec_allow_list_matches_every_category(operation: PinnedAuth
 
 
 def test_rendered_prompt_requests_iva_category_without_numbers(operation: PinnedAuthorityOperation) -> None:
-    prompt = prompt_spec_with_saturation_fields(year=2025, operation=operation).render(_transaction())
+    prompt = prompt_spec_with_saturation_fields(year=2025, operation=operation).render(
+        _transaction(authority=operation)
+    )
     assert "iva_category" in prompt
     assert IvaCategory("domestic_general").value in prompt
     # Explicitly instructs the model not to compute a figure.

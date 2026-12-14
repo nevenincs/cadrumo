@@ -20,7 +20,10 @@ from pydantic import ValidationError
 
 from ....core.type_adapters import STRICT_STR_KEYED_MAPPING_ADAPTER
 from ...calculations.registry.authority import bundled_indexed_authority
-from ..models import Transaction, validate_authenticated_stored_transaction_json
+from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
+from ..errors import TransactionValidationError
+from ..models import Transaction, load_transaction_json, validate_authenticated_stored_transaction_json
 from .varied_ledger_seed import varied_transactions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -35,46 +38,54 @@ _REPOSITORY_PATH = Path("src/cadrumo/adapters/persistence/profile/transactions.p
 _AUTHENTICATED_READERS = frozenset({"_decode_catalogue_row", "_decode_targeted_row"})
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 def _payload(transaction: Transaction) -> dict[str, object]:
     return STRICT_STR_KEYED_MAPPING_ADAPTER.validate_python(json.loads(transaction.model_dump_json()))
 
 
-def _authenticated(payload: dict[str, object]) -> Transaction:
-    return validate_authenticated_stored_transaction_json(Transaction, json.dumps(payload).encode("utf-8"))
+def _authenticated(payload: dict[str, object], *, authority: GovernedFactSource) -> Transaction:
+    return validate_authenticated_stored_transaction_json(
+        Transaction,
+        json.dumps(payload).encode("utf-8"),
+        authority=authority,
+    )
 
 
-def _full(payload: dict[str, object]) -> Transaction:
-    return Transaction.model_validate_json(json.dumps(payload))
+def _full(payload: dict[str, object], *, authority: GovernedFactSource) -> Transaction:
+    return load_transaction_json(json.dumps(payload), authority=authority)
 
 
-def _row(predicate: Callable[[Transaction], bool]) -> dict[str, object]:
-    for transaction in varied_transactions():
+def _row(predicate: Callable[[Transaction], bool], *, authority: GovernedFactSource) -> dict[str, object]:
+    for transaction in varied_transactions(authority=authority):
         if predicate(transaction):
             return _payload(transaction)
     raise AssertionError("the varied seed carries no matching row")
 
 
-def _another_row_id(payload: dict[str, object]) -> str:
-    for transaction in varied_transactions():
+def _another_row_id(payload: dict[str, object], *, authority: GovernedFactSource) -> str:
+    for transaction in varied_transactions(authority=authority):
         if transaction.transaction_id != payload["transaction_id"]:
             return transaction.transaction_id
     raise AssertionError("the varied seed carries a single row")
 
 
 @pytest.mark.parametrize("count", [1, 7, 96, 193])
-def test_an_authenticated_decode_equals_a_full_decode(count: int) -> None:
+def test_an_authenticated_decode_equals_a_full_decode(count: int, operation: GovernedFactSource) -> None:
     """Values, JSON form and set fields match for every row shape the seed reaches."""
-    for row in varied_transactions(count):
+    for row in varied_transactions(count, authority=operation):
         stored = row.model_dump_json()
 
-        authenticated = validate_authenticated_stored_transaction_json(Transaction, stored.encode("utf-8"))
-        full = Transaction.model_validate_json(stored)
+        authenticated = validate_authenticated_stored_transaction_json(
+            Transaction,
+            stored.encode("utf-8"),
+            authority=operation,
+        )
+        full = load_transaction_json(stored, authority=operation)
 
         assert authenticated == full == row
         assert authenticated.model_dump_json() == full.model_dump_json() == stored
@@ -82,18 +93,18 @@ def test_an_authenticated_decode_equals_a_full_decode(count: int) -> None:
         assert authenticated.model_fields_set == full.model_fields_set
 
 
-def test_only_the_derived_id_rehash_is_skipped() -> None:
+def test_only_the_derived_id_rehash_is_skipped(operation: GovernedFactSource) -> None:
     """A row whose id no longer derives from its raw record loads only when authenticated."""
-    payload = _row(lambda _row: True)
-    payload["transaction_id"] = _another_row_id(payload)
+    payload = _row(lambda _row: True, authority=operation)
+    payload["transaction_id"] = _another_row_id(payload, authority=operation)
 
     with pytest.raises(ValidationError) as caught:
-        _full(payload)
+        _full(payload, authority=operation)
     assert [error["msg"] for error in caught.value.errors()] == [
         "Value error, transaction_id must match the stable hash derived from raw",
     ]
 
-    restored = _authenticated(payload)
+    restored = _authenticated(payload, authority=operation)
     assert restored.transaction_id == payload["transaction_id"]
 
 
@@ -155,23 +166,28 @@ _KEPT_REFUSALS: dict[str, tuple[Callable[[Transaction], bool], Callable[[dict[st
 
 
 @pytest.mark.parametrize("refusal", sorted(_KEPT_REFUSALS))
-def test_every_kept_refusal_fires_identically_on_an_authenticated_row(refusal: str) -> None:
+def test_every_kept_refusal_fires_identically_on_an_authenticated_row(
+    refusal: str,
+    operation: GovernedFactSource,
+) -> None:
     """The authenticated decode refuses exactly what the full decode refuses, in the same words."""
     predicate, mutate = _KEPT_REFUSALS[refusal]
-    payload = _row(predicate)
+    payload = _row(predicate, authority=operation)
     mutate(payload)
 
-    with pytest.raises(ValidationError) as full:
-        _full(payload)
-    with pytest.raises(ValidationError) as authenticated:
-        _authenticated(payload)
+    with pytest.raises((ValidationError, TransactionValidationError, RegistryValidationError)) as full:
+        _full(payload, authority=operation)
+    with pytest.raises((ValidationError, TransactionValidationError, RegistryValidationError)) as authenticated:
+        _authenticated(payload, authority=operation)
 
     assert _comparable(authenticated.value) == _comparable(full.value)
     assert _comparable(full.value)
 
 
-def _comparable(error: ValidationError) -> list[tuple[object, ...]]:
+def _comparable(error: Exception) -> list[tuple[object, ...]]:
     """Each refusal's location, kind, words and registered cause type."""
+    if not isinstance(error, ValidationError):
+        return [(type(error), str(error))]
     comparable: list[tuple[object, ...]] = []
     for detail in error.errors(include_url=False):
         raised = detail.get("ctx", {}).get("error")
@@ -189,15 +205,15 @@ def _comparable(error: ValidationError) -> list[tuple[object, ...]]:
         "derived_transaction_id",
     ],
 )
-def test_no_context_value_of_its_own_skips_the_rehash(context: object) -> None:
+def test_no_context_value_of_its_own_skips_the_rehash(context: object, operation: GovernedFactSource) -> None:
     """Only the private authenticated-row context skips a check; a lookalike does not."""
-    payload = _row(lambda _row: True)
-    payload["transaction_id"] = _another_row_id(payload)
+    payload = _row(lambda _row: True, authority=operation)
+    payload["transaction_id"] = _another_row_id(payload, authority=operation)
 
     with pytest.raises(ValidationError):
         Transaction.model_validate_json(json.dumps(payload), context=context)
     with pytest.raises(ValidationError):
-        Transaction.model_validate(_authenticated(payload).model_dump(), context=context)
+        Transaction.model_validate(_authenticated(payload, authority=operation).model_dump(), context=context)
 
 
 def _source_files() -> Iterator[Path]:

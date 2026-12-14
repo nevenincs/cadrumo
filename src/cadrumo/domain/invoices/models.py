@@ -22,13 +22,10 @@ from weakref import WeakValueDictionary
 from pydantic import (
     BaseModel,
     Field,
-    ModelWrapValidatorHandler,
     ValidationInfo,
     field_validator,
     model_validator,
 )
-
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 
 from ...core.aggregation import IntracomOperationType, TravelAgencyMediationType
 from ...core.country_code import CountryCodeAlpha2
@@ -43,10 +40,18 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.utc import UtcInstant, parse_iso_datetime
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER, STR_KEYED_MAPPING_ADAPTER
+from ...core.type_guards import is_object_mapping
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.eu_member_state_catalogue import require_eu_member_state
 from ..calculations.registry.eu_member_state_goods_only import resolve_goods_only_identification
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
+from ..calculations.registry.governed_fact_boundary import (
+    GovernedValidationMemo,
+    authority_context,
+    authority_from_context,
+    fill_governed_defaults,
+    require_explicit_authority,
+)
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.invoice_legal_classification import (
     InvoiceLegalClassificationCatalogue,
@@ -105,7 +110,12 @@ from .figures import (
     suplido_finding,
     total_sign_finding,
 )
-from .payload_normalisation import normalise_invoice_enum_fields, normalise_invoice_string_fields
+from .payload_normalisation import (
+    normalise_invoice_enum_fields,
+    normalise_invoice_enum_fields_structural,
+    normalise_invoice_string_fields,
+    validate_invoice_enum_fields,
+)
 from .rectification_period import (
     issuer_minoracion_regularisation_period_outside_window,
     recipient_increase_period_outside_window,
@@ -175,9 +185,25 @@ class _AuthenticatedStoredRead:
 AUTHENTICATED_STORED_READ: Final = _AuthenticatedStoredRead()
 
 
+_AUTHENTICATED_STORED_READ_KEY: Final[str] = "_invoice_authenticated_stored_read"
+_VALIDATION_MEMO_KEY: Final[str] = "_invoice_validation_memo"
+
+
+def _memo_from_context(context: object) -> GovernedValidationMemo | None:
+    if is_object_mapping(context):
+        memo = context.get(_VALIDATION_MEMO_KEY)
+        if isinstance(memo, GovernedValidationMemo):
+            return memo
+    return None
+
+
 def _reads_authenticated_record(info: ValidationInfo) -> bool:
     """Return whether this validation decodes a record the store authenticated."""
-    return info.context is AUTHENTICATED_STORED_READ
+    if info.context is AUTHENTICATED_STORED_READ:
+        return True
+    if is_object_mapping(info.context):
+        return info.context.get(_AUTHENTICATED_STORED_READ_KEY) is AUTHENTICATED_STORED_READ
+    return False
 
 
 @final
@@ -198,11 +224,6 @@ class _InvoiceWriteAdmission:
 
 
 INVOICE_WRITE_ADMISSION: Final = _InvoiceWriteAdmission()
-
-
-def _admits_written_record(info: ValidationInfo) -> bool:
-    """Return whether this validation admits facts a write path is about to persist."""
-    return info.context is INVOICE_WRITE_ADMISSION
 
 
 def simplificada_mandatory_tax_id_categories(
@@ -245,6 +266,7 @@ def invoice_class_findings(
     tax_id_missing: bool,
     effective_date: date,
     authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
 ) -> tuple[InvoiceRuleFinding, ...]:
     """Answer the invoice-class axis under the supplied authority, as the invoice itself is refused."""
     return invoice_class_rule_findings(
@@ -252,11 +274,13 @@ def invoice_class_findings(
         == answer_once(
             invoice_class_rectificativa,
             authority=authority,
+            memo=memo,
         ),
         simplificada=invoice_class
         == answer_once(
             invoice_class_simplificada,
             authority=authority,
+            memo=memo,
         ),
         issued=None if kind is None else kind is InvoiceKind.ISSUED,
         series=series,
@@ -268,6 +292,7 @@ def invoice_class_findings(
             "intra_community_supply",
             effective_date=effective_date,
             authority=authority,
+            memo=memo,
         ),
         tax_id_missing=tax_id_missing,
         category_mandates_tax_id=category
@@ -276,6 +301,7 @@ def invoice_class_findings(
             simplificada_mandatory_tax_id_categories,
             effective_date=effective_date,
             authority=authority,
+            memo=memo,
         ),
         category_value=getattr(category, "value", ""),
     )
@@ -357,7 +383,7 @@ class InvoiceLine(BaseModel):
     @classmethod
     @pydantic_validation_boundary
     def _coerce_inputs(cls, data: object) -> object:
-        """Coerce JSON-decoded strings into their strict pydantic types."""
+        """Coerce JSON-decoded strings structurally without reading governed facts."""
         if isinstance(data, cls):
             return data
         if not isinstance(data, Mapping):
@@ -367,39 +393,37 @@ class InvoiceLine(BaseModel):
             if key in payload:
                 payload[key] = coerce_decimal(payload[key])
         if "iva_rate" in payload and isinstance(payload["iva_rate"], str):
-            payload["iva_rate"] = answer_once(
-                resolve_iva_rate_token,
-                payload["iva_rate"],
-                today_madrid(),
-                authority=require_governed_fact_authority(None, subject="IVA rate-slot catalogue"),
-            )
+            payload["iva_rate"] = IvaRate.from_registry(payload["iva_rate"])
         if "oss_rate_kind" in payload and isinstance(payload["oss_rate_kind"], str):
             stripped = payload["oss_rate_kind"].strip()
-            payload["oss_rate_kind"] = (
-                answer_once(
-                    require_iva_rate_kind,
-                    stripped,
-                    effective_date=today_madrid(),
-                    authority=require_governed_fact_authority(None, subject="IVA rate-kind catalogue"),
-                )
-                if stripped
-                else None
-            )
+            payload["oss_rate_kind"] = IvaRateKind(stripped) if stripped else None
         return payload
 
-    @field_validator("oss_rate_kind")
-    @classmethod
-    @pydantic_validation_boundary
-    def _validate_oss_rate_kind(cls, value: IvaRateKind | None) -> IvaRateKind | None:
-        """Refuse an OSS/IOSS rate tier absent from the IVA facts catalogue."""
-        if value is None:
-            return None
-        return answer_once(
-            require_iva_rate_kind,
-            value,
-            effective_date=today_madrid(),
-            authority=require_governed_fact_authority(None, subject="IVA rate-kind catalogue"),
+    def validate_governed_facts(
+        self,
+        authority: GovernedFactSource,
+        *,
+        memo: GovernedValidationMemo | None = None,
+    ) -> Self:
+        """Validate this line's IVA rate token and optional OSS rate kind against ``authority``."""
+        selected = require_explicit_authority(authority, subject="InvoiceLine")
+        effective = today_madrid()
+        answer_once(
+            resolve_iva_rate_token,
+            self.iva_rate.value,
+            effective,
+            authority=selected,
+            memo=memo,
         )
+        if self.oss_rate_kind is not None:
+            answer_once(
+                require_iva_rate_kind,
+                self.oss_rate_kind,
+                effective_date=effective,
+                authority=selected,
+                memo=memo,
+            )
+        return self
 
     @field_validator("description")
     @classmethod
@@ -454,7 +478,7 @@ class Invoice(BaseModel):
     invoice_id: InvoiceId
     bucket_id: BucketId | None = Field(default=None)
     kind: InvoiceKind
-    invoice_class: InvoiceClass = Field(default_factory=default_invoice_class)
+    invoice_class: InvoiceClass
     series: str | None = Field(default=None, min_length=1)
     invoice_number: str = Field(min_length=1)
     issued_at: date
@@ -648,12 +672,17 @@ class Invoice(BaseModel):
     @field_validator("business_premises_lease", mode="before")
     @classmethod
     @pydantic_validation_boundary
-    def _normalize_business_premises_lease_wire_value(cls, value: object) -> object:
+    def _normalize_business_premises_lease_wire_value(cls, value: object, info: ValidationInfo) -> object:
         """Rehydrate the nested family from its secure-object JSON mapping."""
         if value is None or isinstance(value, BusinessPremisesLease):
             return value
         if isinstance(value, Mapping):
-            return BusinessPremisesLease.model_validate(STR_KEYED_MAPPING_ADAPTER.validate_python(value))
+            authority = authority_from_context(info.context)
+            ctx = authority_context(authority) if authority is not None else None
+            return BusinessPremisesLease.model_validate(
+                STR_KEYED_MAPPING_ADAPTER.validate_python(value),
+                context=ctx,
+            )
         return value
 
     @field_validator("provenance", mode="before")
@@ -799,12 +828,19 @@ class Invoice(BaseModel):
 
         An authenticated stored read keeps the stored id instead of deriving
         it again; a record without one is refused as structurally incomplete.
+        When an explicit ``authority`` is supplied in ``info.context``, enum
+        and counterparty facts are normalised against it; otherwise purely
+        structural coercions run with no ambient governed-fact read.
         """
         if isinstance(data, cls):
             return data
         if not isinstance(data, Mapping):
             return data
         payload = STR_KEYED_MAPPING_ADAPTER.validate_python(data)
+        authority = authority_from_context(info.context)
+        memo = _memo_from_context(info.context)
+        if authority is not None and "invoice_class" not in payload:
+            payload["invoice_class"] = answer_once(default_invoice_class, authority=authority, memo=memo)
         identify: Callable[[dict[str, object]], dict[str, object]] = (
             normalization.default_absent_counterparty_tax_id
             if _reads_authenticated_record(info)
@@ -813,21 +849,27 @@ class Invoice(BaseModel):
                 derive_invoice_id=derive_invoice_id,
             )
         )
-        # Typed explicitly: the tuple mixes named normalisers with two lambdas,
-        # and without a declared element type the lambda parameters and the
-        # loop variable all read as unknown.
+        enum_normaliser: Callable[[dict[str, object]], dict[str, object]] = (
+            (lambda item: normalise_invoice_enum_fields(item, authority=authority, memo=memo))
+            if authority is not None
+            else normalise_invoice_enum_fields_structural
+        )
+        counterparty_normaliser: Callable[[dict[str, object]], dict[str, object]] = (
+            (lambda item: normalization.normalise_invoice_counterparty(item, authority=authority, memo=memo))
+            if authority is not None
+            else normalization.normalise_invoice_counterparty_structural
+        )
+        lease_normaliser: Callable[[dict[str, object]], dict[str, object]] = (
+            (lambda item: normalise_legacy_business_premises_lease(item, authority=authority))
+            if authority is not None
+            else normalise_legacy_business_premises_lease
+        )
         normalisers: tuple[Callable[[dict[str, object]], dict[str, object]], ...] = (
             normalization.normalise_invoice_dates,
-            lambda payload: normalise_invoice_enum_fields(
-                payload,
-                authority=require_governed_fact_authority(None, subject="invoice enum catalogues"),
-            ),
+            enum_normaliser,
             normalise_invoice_string_fields,
-            normalise_legacy_business_premises_lease,
-            lambda payload: normalization.normalise_invoice_counterparty(
-                payload,
-                authority=require_governed_fact_authority(None, subject="invoice counterparty identification"),
-            ),
+            lease_normaliser,
+            counterparty_normaliser,
             normalization.normalise_invoice_currency,
             normalization.normalise_invoice_monetary_fields,
             identify,
@@ -841,17 +883,21 @@ class Invoice(BaseModel):
             payload = normalise(payload)
         return payload
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_dispatch_member_state_on_the_operation_date(self) -> Self:
+    def _validate_dispatch_member_state_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
         """Admit the dispatch state only where the dated EU catalogue declares it."""
         if self.dispatch_member_state is not None:
-            require_eu_member_state(
+            answer_once(
+                require_eu_member_state,
                 self.dispatch_member_state,
                 effective_date=self.operation_date or self.issued_at,
-                authority=require_governed_fact_authority(None, subject="require eu member state"),
+                authority=authority,
+                memo=memo,
             )
-        return self
 
     @field_validator("base_total", "iva_total", "grand_total")
     @classmethod
@@ -914,23 +960,13 @@ class Invoice(BaseModel):
         )
         return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_line_rates_were_in_force(self) -> Self:
-        """Refuse a line naming a rate the statute did not offer on the devengo date.
-
-        The invoice is the first object that knows WHEN the operation happened,
-        so it is the first that can ask whether each line's rate was legally
-        available. The question is live because the taxonomy carries the RD-ley
-        4/2024 food rates: 2 % and 4 % were both correct super-reducido rates in
-        late 2024, so a slot cannot be checked against its tier alone, and a
-        2025 invoice claiming 2 % is naming a rate already withdrawn.
-
-        Checked against the operation date when one is recorded and the issue
-        date otherwise -- RD 1619/2012 art. 6.1.i records the operation date
-        precisely when it differs from expedition, and both readings are the
-        LIVA art. 75 devengo date the rate binds to (art. 90.Dos).
-        """
+    def _validate_line_rates_were_in_force_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Refuse a line naming a rate the statute did not offer on the devengo date."""
         devengo_date = self.operation_date or self.issued_at
         for line in self.lines:
             try:
@@ -939,7 +975,8 @@ class Invoice(BaseModel):
                     iva_rate_percentage,
                     line.iva_rate,
                     devengo_date,
-                    authority=require_governed_fact_authority(None, subject="IVA rate-slot catalogue"),
+                    authority=authority,
+                    memo=memo,
                 )
             except IvaRateNotFoundError as exc:
                 raise figure_refusal(
@@ -958,16 +995,14 @@ class Invoice(BaseModel):
                 iva_rate_slot_is_published,
                 line.iva_rate,
                 devengo_date,
-                authority=require_governed_fact_authority(None, subject="IVA rate-slot catalogue"),
+                authority=authority,
+                memo=memo,
             ):
                 # The rate is only the nearest edition, so a differing cuota is not shown wrong.
                 finding = rate_refusal_finding(line.iva_rate, devengo_date, coverage_gap=True)
             raise_first_figure_finding((finding,))
-        return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_totals_and_exempt_invariants(self) -> Self:
+    def _validate_totals_and_exempt_invariants_direct(self) -> None:
         raise_first_figure_finding(
             invoice_total_findings(
                 base_total=self.base_total,
@@ -979,6 +1014,19 @@ class Invoice(BaseModel):
                 suplido=self.suplido_amount,
             )
         )
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_totals_and_exempt_invariants(self) -> Self:
+        self._validate_totals_and_exempt_invariants_direct()
+        return self
+
+    def _validate_nonnumeric_totals_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
         devengo_date = self.operation_date or self.issued_at
         all_non_numeric = all(
             answer_once_per_edition(
@@ -986,7 +1034,8 @@ class Invoice(BaseModel):
                 iva_rate_percentage,
                 line.iva_rate,
                 devengo_date,
-                authority=require_governed_fact_authority(None, subject="IVA rate-slot catalogue"),
+                authority=authority,
+                memo=memo,
             )
             is None
             for line in self.lines
@@ -1001,7 +1050,6 @@ class Invoice(BaseModel):
                     suplido=self.suplido_amount,
                 )
             )
-        return self
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -1107,52 +1155,13 @@ class Invoice(BaseModel):
         raise_first_figure_finding((suplido_finding(self.suplido_amount),))
         return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_invoice_class_consistency(self) -> Self:
-        """Enforce the RD 1619/2012 art. 6.1 invoice-class axis.
-
-        A rectificativa is coupled to two facts art. 6.1 makes mandatory only
-        for that class: a specific issuing series (art. 6.1.a.2.º) and the
-        invoice it corrects (LIVA art. 89 requires a rectificativa to
-        rectify a named prior invoice). Neither field is meaningful outside
-        that class, so both are refused on any other one -- a stray
-        ``rectifies_invoice_number`` on an ordinaria would silently assert a
-        correction the invoice's own class denies.
-
-        A factura simplificada's counterparty tax id is optional under art. 6
-        UNLESS one of the three art. 6.1.d cases this table can read from the
-        invoice's own data applies: an entrega intracomunitaria exenta (case
-        1.º) or an operation where the destinatario is the sujeto pasivo
-        (case 2.º, ``domestic_reverse_charge``). Case 3.º -- a domestic
-        operation where the issuer is established in the territorio de
-        aplicación del impuesto -- is NOT modelled here: this record carries
-        no field stating where its issuer is established, so it is a declared
-        gap rather than a guessed default. An ordinaria or rectificativa keeps
-        the tax id mandatory unconditionally, unchanged from before this
-        class axis existed.
-
-        The simplificada relief applies to the ISSUED side only.
-        :attr:`counterparty_tax_id` names a different party depending on
-        :attr:`kind`: on an ISSUED invoice it is the destinatario's NIF --
-        the fact art. 6.1.d's three cases actually govern -- but on a
-        RECEIVED invoice it is the ISSUER's OWN identification, which
-        art. 6.1.d's opening clause (and art. 7.1.d for a simplificada
-        specifically) keeps mandatory regardless of class. A received
-        simplificada with no supplier NIF is not a relieved case 3.º
-        scenario; it is a document missing its own issuer's identity, so
-        the relief must never fire for :attr:`kind` ``RECEIVED``.
-
-        An entrega intracomunitaria exenta is refused for the simplified class outright,
-        independent of the tax id question above: RD 1619/2012 art. 4.4.a)
-        forbids a factura simplificada for this category altogether, so a
-        document naming this category must never carry this class at all --
-        it is not merely a case where the tax id relief does not apply. Art. 4
-        also carries amount-based eligibility (the 400 EUR general and 3.000
-        EUR sector-specific ceilings) and a closed sector list neither this
-        record nor any field on it can express; that axis is a declared,
-        documented gap, not modelled here or anywhere on this class.
-        """
+    def _validate_invoice_class_consistency_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Enforce the RD 1619/2012 art. 6.1 invoice-class axis."""
         raise_first_rule_finding(
             invoice_class_findings(
                 invoice_class=self.invoice_class,
@@ -1162,56 +1171,24 @@ class Invoice(BaseModel):
                 category=self.iva_category,
                 tax_id_missing=self.counterparty_tax_id is None,
                 effective_date=self.issued_at,
-                authority=require_governed_fact_authority(None, subject="invoice class applicability"),
+                authority=authority,
+                memo=memo,
             )
         )
-        return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_rectification_fact_coherence(self, info: ValidationInfo) -> Self:
-        """Refuse rectification facts the document cannot be stating.
-
-        The four facts answer questions only a factura rectificativa raises --
-        which of RD 1619/2012 art. 15.5's two readings its figures carry, on
-        which LIVA art. 80 or art. 89 ground, in which direction, and when the
-        recipient received it -- so on any other class each one asserts a
-        correction the invoice's own class denies, exactly as a stray
-        ``rectifies_invoice_number`` does in
-        :meth:`_validate_invoice_class_consistency`.
-
-        ``document_received_on`` is narrower still. It records the RECIPIENT's
-        reception, which LIVA art. 114.Dos makes the period of most
-        received-side rectifications, and :attr:`kind` decides who the
-        recipient is: on a RECEIVED invoice it is the filer, on an ISSUED one
-        it is the counterparty, whose reception this record never observed. A
-        date on an issued rectificativa would therefore manufacture the one
-        fact art. 24.1 RIVA makes the issuer prove by remittance. And a
-        reception before :attr:`issued_at` is not a tight window, it is
-        impossible: the document cannot arrive before it exists.
-
-        A rectificativa that states NONE of the facts is admitted, which is
-        the point of recording them as four optional facts rather than one
-        required group. The person records the document as it reaches them and
-        completes it afterwards; the Modelo 303 declaration is what refuses,
-        naming each absent fact for the invoice's side
-        (:func:`~cadrumo.domain.invoices.rectification.missing_rectification_facts`).
-        Nothing is defaulted on the way.
-
-        Scoped to write admission (:data:`INVOICE_WRITE_ADMISSION`) for the
-        reason :meth:`_validate_m349_clave_agrees_with_the_iva_category`
-        states. No record stored before these fields existed can carry one, so
-        nothing is stranded today; the gate is what keeps a record written by a
-        path these rules later tighten openable by the edit that corrects it,
-        instead of locking the catalogue that holds it.
-        """
-        if not _admits_written_record(info):
-            return self
+    def _validate_rectification_fact_coherence_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Refuse rectification facts the document cannot be stating at write admission."""
         rectificativa = self.invoice_class == answer_once_per_edition(
             INVOICE_LEGAL_CLASSIFICATION_FACTS,
             invoice_class_rectificativa,
             effective_date=self.issued_at,
-            authority=require_governed_fact_authority(None, subject="invoice legal-classification catalogue"),
+            authority=authority,
+            memo=memo,
         )
         raise_first_rule_finding(
             rectification_fact_rule_findings(
@@ -1222,40 +1199,22 @@ class Invoice(BaseModel):
                 document_received_on=self.document_received_on,
             )
         )
-        return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_rectification_election_coherence(self, info: ValidationInfo) -> Self:
-        """Refuse an election the law gives the other side or the other direction.
-
-        LIVA art. 89.Cinco hands the issuer two elections, art. 114.Dos.1.º
-        hands the recipient one, and each answers a question only one side and
-        one direction asks. An issuer's minoración route recorded on a received
-        invoice, or a recipient's elected period recorded against an aumento
-        the record calls a minoración, asserts a choice the law never offered.
-
-        It also refuses an elected period outside the window its own route
-        allows: art. 89.Cinco letter b) bounds the issuer's regularisation at
-        one year from the rectification, and art. 114.Dos.1.º bounds the
-        recipient's elected period at four years, or one where the ground sits
-        outside art. 80. Both durations are dated registry facts.
-
-        Scoped to write admission (:data:`INVOICE_WRITE_ADMISSION`) like the
-        rectification facts above and for the same reason: a record written
-        before a window moved stays openable by the edit that corrects it.
-        """
-        if not _admits_written_record(info) or not self._states_an_election():
-            return self
+    def _validate_rectification_election_coherence_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Refuse an election the law gives the other side or direction at write admission."""
+        if not self._states_an_election():
+            return
         raise_first_rule_finding(
             rectification_election_rule_findings(
                 issued=self.kind is InvoiceKind.ISSUED,
-                state=self._rectification_election_state(
-                    authority=require_governed_fact_authority(None, subject="invoice rectification election"),
-                ),
+                state=self._rectification_election_state(authority=authority, memo=memo),
             )
         )
-        return self
 
     def _states_an_election(self) -> bool:
         """Whether the record carries any of the elections or the attestation."""
@@ -1271,13 +1230,19 @@ class Invoice(BaseModel):
             )
         )
 
-    def _rectification_election_state(self, *, authority: GovernedFactSource) -> RectificationElectionState:
+    def _rectification_election_state(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> RectificationElectionState:
         """Resolve the dated answers the election rules need, through fact 0141 and the window facts."""
         catalogue = answer_once_per_edition(
             INVOICE_LEGAL_CLASSIFICATION_FACTS,
             resolve_invoice_legal_classification_catalogue,
             effective_date=self.issued_at,
             authority=authority,
+            memo=memo,
         )
         minoracion = (
             None if self.rectification_direction is None else self.rectification_direction == catalogue.minoracion_token
@@ -1303,7 +1268,7 @@ class Invoice(BaseModel):
             attestation_stated=self.art_80_tres_obligations_attested is not None,
             minoracion_election_stated=self.issuer_minoracion_election is not None,
             regularisation_period_stated=self.issuer_minoracion_regularisation_period is not None,
-            period_outside_window=self._elected_period_outside_window(catalogue, authority=authority),
+            period_outside_window=self._elected_period_outside_window(catalogue, authority=authority, memo=memo),
         )
 
     def _stated_fields(self, *field_names: str) -> tuple[str, ...]:
@@ -1315,6 +1280,7 @@ class Invoice(BaseModel):
         catalogue: InvoiceLegalClassificationCatalogue,
         *,
         authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
     ) -> str | None:
         """The first elected period field whose own legal window excludes it, if any."""
         windows = answer_once_per_edition(
@@ -1322,6 +1288,7 @@ class Invoice(BaseModel):
             resolve_rectification_period_windows,
             effective_date=self.issued_at,
             authority=authority,
+            memo=memo,
         )
         regularisation = self.issuer_minoracion_regularisation_period
         if regularisation is not None and issuer_minoracion_regularisation_period_outside_window(
@@ -1361,49 +1328,27 @@ class Invoice(BaseModel):
         )
         return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_intracommunity_acquirer_identification(self) -> Self:
-        """Refuse an entrega intracomunitaria exenta to a Spanish-IDENTIFIED acquirer.
-
-        RD 1619/2012 art. 6.1.d requires the invoice state "el Número de
-        Identificación Fiscal ... atribuido por la Administración ... de otro
-        Estado miembro", and LIVA art. 25 exempts on that identification. A
-        counterparty purchasing under a Spanish IVA identification therefore
-        contradicts the declared category outright, and the contradiction is
-        what this refuses.
-
-        It reads the identification and NOT
-        :attr:`counterparty_country`, which is an address. The two diverge in
-        real trade, and keying this on the address refused a supply art. 25
-        exempts: a Spanish-established acquirer holding a French IVA number is
-        an intra-community acquirer, and could not previously be recorded at
-        all. Establishment is a question about where a party IS, and it does
-        not answer this one.
-
-        ABSENT identification is NOT refused here. It is not a contradiction --
-        it is a fact not yet recorded, and inferring it from the address is the
-        substitution this whole field exists to remove. The aggregation gate
-        withholds such a row with a resolvable review item naming the fact to
-        supply, which is where an unanswered question belongs.
-
-        Deliberately not an EU-membership check: Northern Ireland (``XI``) and
-        a non-EU destination are both legitimate declared facts a later
-        M349/export classification decides between; this guard only refuses the
-        one identification the category can never legitimately name.
-        """
+    def _validate_intracommunity_acquirer_identification_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Refuse an entrega intracomunitaria exenta to a Spanish-IDENTIFIED acquirer."""
         intra_community_supply = answer_once_per_edition(
             IVA_CATEGORY_FACTS,
             require_iva_category,
             "intra_community_supply",
             effective_date=self.issued_at,
-            authority=require_governed_fact_authority(None, subject="IVA category catalogue"),
+            authority=authority,
+            memo=memo,
         )
         if self.iva_category == intra_community_supply and (
             self.counterparty_identification_state
             == answer_once(
                 spanish_eu_member_state,
-                authority=require_governed_fact_authority(None, subject="EU member-state catalogue"),
+                authority=authority,
+                memo=memo,
             )
         ):
             raise invoice_rule_refusal(
@@ -1415,56 +1360,36 @@ class Invoice(BaseModel):
                     ("counterparty_tax_id", "iva_category"),
                 )
             )
-        return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_m349_clave_names_another_member_state(self, info: ValidationInfo) -> Self:
-        """Refuse a Modelo 349 clave de operación unless the counterparty belongs to another Member State.
-
-        Every clave this record carries is a letter of the declaración
-        recapitulativa, which RIVA art. 79 confines to intra-community
-        operations with operators of another Member State, and every operator
-        row it produces carries the "NIF OPERADOR COMUNITARIO" -- the IVA
-        number another Member State attributed to the counterparty. The
-        exemptions and place-of-supply rules those letters report key on the
-        same fact: an entrega intracomunitaria is exempt when the acquirer is
-        identified in another Member State (LIVA art. 25), and a service reaches
-        the 349 because art. 69 locates it where a business recipient
-        established in another Member State is, against the art. 72 reading for
-        a supply made inside Spain.
-
-        Two typed facts can place the counterparty in another Member State: the
-        Member State its printed IVA number identifies it in, and the country it
-        is established in, both read against fact 0131 on the supply's date. An
-        identification in another Member State answers the question whatever the
-        address says -- a British-addressed acquirer holding a French number is
-        still the acquirer the 349 reports. A Spanish identification never does,
-        whatever the address: it names a domestic operator. With no
-        identification, the establishment answers, and Spain is not another
-        Member State. When neither fact places the party in another Member State
-        the clave is refused rather than the missing identification being
-        assumed, because the record would report to VIES an operation no other
-        Member State can match.
-
-        Scoped to write admission for the reason
-        :meth:`_validate_m349_clave_agrees_with_the_iva_category` gives: a
-        contradicting record may already be stored, and it must stay readable to
-        be corrected.
-        """
+    def _validate_m349_clave_names_another_member_state_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Refuse a Modelo 349 clave de operación unless the counterparty belongs to another Member State."""
         operation_type = self.operation_type
-        if operation_type is None or not _admits_written_record(info):
-            return self
+        if operation_type is None:
+            return
         spain = answer_once(
             spanish_eu_member_state,
-            authority=require_governed_fact_authority(None, subject="EU member-state catalogue"),
+            authority=authority,
+            memo=memo,
         )
         identification = self.counterparty_identification_state
         if identification is not None:
             if identification != spain:
-                return self._m349_clave_reaches_the_identification(operation_type, identification)
-        elif (established := self.counterparty_eu_member_state) is not None and established != spain:
-            return self
+                self._m349_clave_reaches_the_identification(
+                    operation_type,
+                    identification,
+                    authority=authority,
+                    memo=memo,
+                )
+                return
+        elif (established := self.counterparty_eu_member_state_for(authority, memo=memo)) is not None and (
+            established != spain
+        ):
+            return
         raise invoice_rule_refusal(
             InvoiceRuleFinding(
                 InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE,
@@ -1478,20 +1403,22 @@ class Invoice(BaseModel):
         )
 
     def _m349_clave_reaches_the_identification(
-        self, operation_type: IntracomOperationType, identification: EUMemberState
-    ) -> Self:
-        """Refuse a service clave for an identification the intra-community rules reach for goods only.
-
-        The Protocolo sobre Irlanda/Irlanda del Norte, art. 8, keeps the Union
-        IVA rules applying in Northern Ireland to goods and not to services, and
-        the Modelo 349 instructions follow it: an ``XI`` number reports entregas
-        and adquisiciones of goods, while the service claves ``S`` and ``I`` do
-        not admit it. Which identifications and claves those are is the
-        registry's dated fact, read on the supply's date.
-        """
-        goods_only = resolve_goods_only_identification(effective_date=self.operation_date or self.issued_at)
+        self,
+        operation_type: IntracomOperationType,
+        identification: EUMemberState,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Refuse a service clave for an identification the intra-community rules reach for goods only."""
+        goods_only = answer_once(
+            resolve_goods_only_identification,
+            effective_date=self.operation_date or self.issued_at,
+            authority=authority,
+            memo=memo,
+        )
         if goods_only.admits(identification, operation_type.value):
-            return self
+            return
         raise invoice_rule_refusal(
             InvoiceRuleFinding(
                 InvoiceRuleFindingCode.M349_SERVICE_CLAVE_GOODS_ONLY_IDENTIFICATION,
@@ -1503,73 +1430,26 @@ class Invoice(BaseModel):
             )
         )
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_m349_clave_agrees_with_the_iva_category(self, info: ValidationInfo) -> Self:
-        """Refuse a Modelo 349 clave de operación that contradicts the IVA category.
-
-        The two fields are independent inputs that decide the same operation's
-        fate in two different declarations, and
-        :func:`~cadrumo.application.invoices.source_observations.intracommunity_clave`
-        returns a stated clave verbatim, checking only that the letter is
-        reachable from the invoice's direction. So an invoice could carry
-        ``domestic_general`` -- settling cuota repercutida in Modelo 303 -- and
-        clave ``S``, which reports the same base to VIES as a prestación
-        intracomunitaria de servicios. RIVA art. 79 admits only the
-        intra-community operations to the declaración recapitulativa, so that
-        pair files one operation twice and incompatibly; one of the two
-        declarations is necessarily false.
-
-        The pairing is not restated here. The diseño de registro defines each
-        letter as a named operation (position 133, "CLAVE DE OPERACIÓN"), and
-        the registry carries that reading as fact 0084's
-        ``category_for_operation_type`` entries -- the same fact the derivation
-        in the other direction reads, so the two cannot disagree.
-
-        A clave the fact declares NO category for is not refused, which bounds
-        this rule to the five the fact maps. For ``R``, ``D`` and ``C`` that
-        silence is meaningful rather than missing: they report movements under
-        acuerdos de ventas de bienes en consigna -- a transferencia, a
-        devolución, and a sustitución del destinatario. LIVA art. 9 bis.Dos
-        places the entrega and its exemption at the later moment the acquirer
-        takes the power of disposal, so the movement these letters report is
-        not an entrega and has no IVA treatment to agree with.
-
-        For ``M`` and ``H`` the silence is a real gap rather than a boundary.
-        The diseño defines both as "Entregas intracomunitarias de bienes
-        posteriores a una importación exenta" (LIVA art. 27.12º, ``H`` by a
-        representante fiscal under art. 86.Tres), so each contradicts a
-        domestic category exactly as ``E`` does -- but declaring a category for
-        them changes what the clave-only derivation stores on a record, which is
-        a registry decision rather than one this validator may take. The
-        boundary is pinned by a test rather than left to be rediscovered.
-
-        An ABSENT category is likewise not refused. It is an unrecorded fact
-        rather than a contradiction, and the clave already supplies the
-        treatment through that same mapping.
-
-        Scoped to write admission (:data:`INVOICE_WRITE_ADMISSION`), which
-        covers both the creation and the edit path, for the reason the pagos
-        anticipados rule states: the two fields were independent before this
-        rule, so a contradicting pair may already be stored, and
-        :class:`~cadrumo.domain.invoices.catalogue.StoredInvoiceCatalogue`
-        validates each record as it is READ. Refusing on hydration would strand
-        exactly the records that need correcting -- the operator could not open
-        one to fix it. So such a record still hydrates, and
-        :func:`~cadrumo.application.invoices.source_observations.intracommunity_clave`
-        refuses to DECLARE it, which keeps the incoherent filing from being
-        produced without making the record unreachable.
-        """
+    def _validate_m349_clave_agrees_with_the_iva_category_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Refuse a Modelo 349 clave de operación that contradicts the IVA category."""
         operation_type = self.operation_type
-        if operation_type is None or self.iva_category is None or not _admits_written_record(info):
-            return self
-        catalogue = resolve_iva_category_catalogue(
+        if operation_type is None or self.iva_category is None:
+            return
+        catalogue = answer_once_per_edition(
+            IVA_CATEGORY_FACTS,
+            resolve_iva_category_catalogue,
             effective_date=self.operation_date or self.issued_at,
-            authority=require_governed_fact_authority(None, subject="resolve iva category catalogue"),
+            authority=authority,
+            memo=memo,
         )
         declared = catalogue.category_for_operation_type(operation_type.value)
         if declared is None or declared == self.iva_category:
-            return self
+            return
         raise invoice_rule_refusal(
             InvoiceRuleFinding(
                 InvoiceRuleFindingCode.M349_CLAVE_CATEGORY_MISMATCH,
@@ -1584,30 +1464,8 @@ class Invoice(BaseModel):
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
-    def _validate_operation_date_consistency(self, info: ValidationInfo) -> Self:
-        """Enforce the LIVA art. 75 devengo-date axis art. 6.1.i lets an invoice state.
-
-        ``operation_date`` and ``operation_date_role`` travel together: a date
-        with no stated role would leave a reader guessing which of art. 6.1.i's
-        two clauses it answers, and a role with no date states nothing.
-
-        A pago anticipado devengo (the advance-payment role, LIVA
-        art. 75.Dos) requires money to have actually been received -- "el
-        cobro total o parcial del precio" -- so it is refused against a
-        ``payment_status`` that states none was. It is also refused outright
-        on ``INTRA_COMMUNITY_SUPPLY``: art. 75.Dos, párrafo segundo, excludes
-        "las entregas de bienes comprendidas en el artículo 25" from the
-        pagos-anticipados rule, so that category always devengues under
-        art. 75.Uno.8.º regardless of any advance received.
-
-        Write admission (:data:`INVOICE_WRITE_ADMISSION`) further requires
-        the price to be collected in full. The advance devengues only "por
-        los importes efectivamente percibidos", and one invoice carries one
-        devengo date, so a partly collected price would file the whole base
-        in the advance's period. A record stored before this rule still
-        hydrates, so the operator can open and correct it; aggregation
-        refuses to attribute it.
-        """
+    def _validate_operation_date_consistency(self) -> Self:
+        """Enforce the structural pairing of ``operation_date`` and ``operation_date_role``."""
         raise_first_rule_finding(
             (
                 operation_date_role_finding(
@@ -1616,9 +1474,20 @@ class Invoice(BaseModel):
                 ),
             )
         )
+        return self
+
+    def _validate_operation_date_consistency_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+        write_admission: bool = False,
+    ) -> None:
+        """Enforce LIVA art. 75.Dos pago anticipado rules against ``authority``."""
         advance_payment_role = answer_once(
             advance_payment_received_role,
-            authority=require_governed_fact_authority(None, subject="invoice legal-classification catalogue"),
+            authority=authority,
+            memo=memo,
         )
         if self.operation_date_role == advance_payment_role:
             if self.iva_category == answer_once_per_edition(
@@ -1626,7 +1495,8 @@ class Invoice(BaseModel):
                 require_iva_category,
                 "intra_community_supply",
                 effective_date=self.issued_at,
-                authority=require_governed_fact_authority(None, subject="IVA category catalogue"),
+                authority=authority,
+                memo=memo,
             ):
                 raise InvoiceValidationError(
                     "a pago anticipado devengo does not apply to an entrega intracomunitaria exenta "
@@ -1637,7 +1507,7 @@ class Invoice(BaseModel):
                     f"operation_date_role {advance_payment_role.value} requires a collected payment_status "
                     "(PAID or PARTIALLY_PAID); LIVA art. 75.Dos devengues on actual cobro",
                 )
-            if _admits_written_record(info):
+            if write_admission:
                 raise_first_rule_finding(
                     (
                         advance_payment_collection_finding(
@@ -1646,12 +1516,11 @@ class Invoice(BaseModel):
                         ),
                     )
                 )
-        return self
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_oss_ioss_axes(self) -> Self:
-        """Validate the optional OSS/IOSS projection axes used by Modelo 369."""
+        """Validate structural pairing of optional OSS/IOSS projection axes."""
         has_oss_line_rate = any(line.oss_rate_kind is not None for line in self.lines)
         axis_flags = (self.oss_ioss_regime is None, self.oss_transaction_kind is None)
         if axis_flags != (False, False):
@@ -1671,25 +1540,35 @@ class Invoice(BaseModel):
                     ),
                 ),
             )
-            return self
-        operation = require_governed_fact_authority(None, subject="invoice OSS/IOSS validation")
+        return self
+
+    def _validate_oss_ioss_axes_governed(
+        self,
+        *,
+        authority: GovernedFactSource,
+        memo: GovernedValidationMemo | None = None,
+    ) -> None:
+        """Validate optional OSS/IOSS projection axes against the pinned registry."""
+        if self.oss_ioss_regime is None or self.oss_transaction_kind is None:
+            return
         from ..calculations.registry.authority import PinnedAuthorityOperation
 
-        if not isinstance(operation, PinnedAuthorityOperation):
+        if not isinstance(authority, PinnedAuthorityOperation):
             raise RegistryValidationError(
                 "invoice OSS/IOSS validation requires a generation-pinned authority operation",
             )
+        effective = self.operation_date or self.issued_at
         try:
             transaction_kind = resolve_transaction_kind_catalogue(
-                self.operation_date or self.issued_at,
-                operation=operation,
+                effective,
+                operation=authority,
             ).require(self.oss_transaction_kind)
         except IvaValidationError as exc:
             raise InvoiceValidationError("oss_transaction_kind must be declared by the facts registry") from exc
         try:
             catalogue = resolve_oss_ioss_regime_catalogue(
-                effective_date=self.operation_date or self.issued_at,
-                authority=operation,
+                effective_date=effective,
+                authority=authority,
             )
             regime = catalogue.require(self.oss_ioss_regime)
         except RegistryValidationError as exc:
@@ -1701,7 +1580,7 @@ class Invoice(BaseModel):
                     "OSS/IOSS invoice projection only applies to issued invoices",
                 ),
                 (
-                    self.counterparty_eu_member_state is None,
+                    self.counterparty_eu_member_state_for(authority, memo=memo) is None,
                     "OSS/IOSS invoice projection requires an EU destination member state",
                 ),
                 (
@@ -1710,51 +1589,249 @@ class Invoice(BaseModel):
                 ),
             ),
         )
-        return self
+
+    def counterparty_eu_member_state_for(
+        self,
+        authority: GovernedFactSource,
+        *,
+        memo: GovernedValidationMemo | None = None,
+    ) -> EUMemberState | None:
+        """Return the substrate-typed ``EUMemberState`` for the counterparty under ``authority``."""
+        selected = require_explicit_authority(authority, subject="EU member-state catalogue")
+        effective = self.operation_date or self.issued_at
+        if not answer_once(
+            is_eu_member_state_code,
+            self.counterparty_country,
+            effective_date=effective,
+            authority=selected,
+            memo=memo,
+        ):
+            return None
+        return answer_once(
+            require_eu_member_state,
+            self.counterparty_country,
+            effective_date=effective,
+            authority=selected,
+            memo=memo,
+        )
 
     @property
     def counterparty_eu_member_state(self) -> EUMemberState | None:
-        """Return the substrate-typed EUMemberState for the counterparty, or ``None`` for non-EU.
+        """Return the substrate-typed EUMemberState for the counterparty, or ``None`` for non-EU."""
+        selected = require_governed_fact_authority(None, subject="EU member-state catalogue")
+        return self.counterparty_eu_member_state_for(selected)
 
-        :attr:`counterparty_country` carries the raw uppercase ISO-3166-1
-        alpha-2 code (validated at construction time). This typed
-        accessor lets downstream consumers (Modelo 369 OSS bindings,
-        intra-community classification, OSS classifier dispatch) work with a
-        registry-projected token without a per-call lowercase / membership
-        check. It is anchored to the dated EU member-state fact 0131.
-        """
-        # The supply's own date selects the membership edition: the LIVA art. 75
-        # devengo when stated, else the issue date, as the OSS projection below does.
-        if not is_eu_member_state_code(
-            self.counterparty_country,
-            effective_date=self.operation_date or self.issued_at,
-        ):
-            return None
-        return require_eu_member_state(self.counterparty_country)
+    def validate_governed_facts(
+        self,
+        authority: GovernedFactSource,
+        *,
+        memo: GovernedValidationMemo | None = None,
+        write_admission: bool = False,
+    ) -> Self:
+        """Validate this invoice and its children against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Invoice")
+        with invoice_validation_pass(selected, memo=memo) as active_memo:
+            if self.business_premises_lease is not None:
+                self.business_premises_lease.validate_governed_facts(selected)
+            for line in self.lines:
+                line.validate_governed_facts(selected, memo=active_memo)
+            updates = validate_invoice_enum_fields(
+                {name: getattr(self, name) for name in type(self).model_fields},
+                issued_at=self.issued_at,
+                authority=selected,
+                memo=active_memo,
+            )
+            if self.counterparty_tax_id is not None:
+                checked_tax_id = normalization.validate_counterparty_tax_id_field(
+                    self.counterparty_tax_id,
+                    country=self.counterparty_country,
+                    authority=selected,
+                    memo=active_memo,
+                )
+                if checked_tax_id != self.counterparty_tax_id:
+                    updates["counterparty_tax_id"] = checked_tax_id
+                if self.counterparty_identification_state is None:
+                    derived_state = normalization.printed_identification_state(
+                        checked_tax_id,
+                        authority=selected,
+                        memo=active_memo,
+                    )
+                    if derived_state is not None:
+                        updates["counterparty_identification_state"] = derived_state
+            current = self.model_copy(update=updates) if updates else self
+            current._validate_totals_and_exempt_invariants_direct()
+            current._validate_dispatch_member_state_governed(authority=selected, memo=active_memo)
+            current._validate_line_rates_were_in_force_governed(authority=selected, memo=active_memo)
+            current._validate_nonnumeric_totals_governed(authority=selected, memo=active_memo)
+            current._validate_invoice_class_consistency_governed(authority=selected, memo=active_memo)
+            current._validate_intracommunity_acquirer_identification_governed(authority=selected, memo=active_memo)
+            current._validate_operation_date_consistency_governed(
+                authority=selected,
+                memo=active_memo,
+                write_admission=write_admission,
+            )
+            current._validate_oss_ioss_axes_governed(authority=selected, memo=active_memo)
+            if write_admission:
+                current._validate_rectification_fact_coherence_governed(authority=selected, memo=active_memo)
+                current._validate_rectification_election_coherence_governed(authority=selected, memo=active_memo)
+                current._validate_m349_clave_names_another_member_state_governed(authority=selected, memo=active_memo)
+                current._validate_m349_clave_agrees_with_the_iva_category_governed(
+                    authority=selected,
+                    memo=active_memo,
+                )
+        _VALIDATED_INVOICES[id(current)] = current
+        return current
 
-    # Declared last on purpose: pydantic nests wrap and after validators in
-    # declaration order, so the last one encloses every other validator.
-    @model_validator(mode="wrap")
-    @classmethod
-    def _validate_in_one_pass(cls, data: object, handler: ModelWrapValidatorHandler[Self]) -> Self:
-        """Answer each registry question once while this invoice validates."""
-        with invoice_validation_pass():
-            invoice = handler(data)
-        _VALIDATED_INVOICES[id(invoice)] = invoice
-        return invoice
+
+def _invoice_governed_defaults(authority: GovernedFactSource) -> dict[str, object]:
+    """Supply governed default fields for newly constructed/loaded invoices."""
+    return {"invoice_class": default_invoice_class(authority=authority)}
 
 
-#: Every invoice instance that passed validation, by identity, for as long as it lives.
+#: Every invoice instance that passed governed validation, by identity, for as long as it lives.
 _VALIDATED_INVOICES: WeakValueDictionary[int, Invoice] = WeakValueDictionary()
 
 
-def validated_invoice(invoice: Invoice) -> Invoice:
-    """Return ``invoice`` when this instance passed validation, else validate it again.
+def create_invoice_line(
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+    **fields: object,
+) -> InvoiceLine:
+    """Construct and govern-validate one :class:`InvoiceLine` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="create_invoice_line")
+    line = InvoiceLine.model_validate(fields)
+    return line.validate_governed_facts(selected, memo=memo)
 
-    An invoice built by ``model_copy`` never ran the model's validators, so a
-    catalogue admits it only after running them.
-    """
-    return invoice if _VALIDATED_INVOICES.get(id(invoice)) is invoice else Invoice.model_validate(invoice)
+
+def load_invoice_line(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+    strict: bool | None = None,
+) -> InvoiceLine:
+    """Hydrate and govern-validate one :class:`InvoiceLine` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_invoice_line")
+    line = InvoiceLine.model_validate(data, strict=strict)
+    return line.validate_governed_facts(selected, memo=memo)
+
+
+def validate_invoice_line(
+    line: InvoiceLine,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> InvoiceLine:
+    """Govern-validate one already-constructed :class:`InvoiceLine` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="validate_invoice_line")
+    return line.validate_governed_facts(selected, memo=memo)
+
+
+def create_invoice(
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+    write_admission: bool = False,
+    **fields: object,
+) -> Invoice:
+    """Construct and govern-validate one :class:`Invoice` against ``authority``."""
+    return load_invoice(
+        fields,
+        authority=authority,
+        memo=memo,
+        write_admission=write_admission,
+    )
+
+
+def load_invoice(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+    authenticated_stored_read: bool = False,
+    write_admission: bool = False,
+    strict: bool | None = None,
+) -> Invoice:
+    """Hydrate and govern-validate one :class:`Invoice` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_invoice")
+    with invoice_validation_pass(selected, memo=memo) as active_memo:
+        payload = (
+            fill_governed_defaults(
+                STR_KEYED_MAPPING_ADAPTER.validate_python(data),
+                authority=selected,
+                defaults=_invoice_governed_defaults,
+            )
+            if isinstance(data, Mapping)
+            else data
+        )
+        extra: dict[str, object] = {_VALIDATION_MEMO_KEY: active_memo}
+        if authenticated_stored_read:
+            extra[_AUTHENTICATED_STORED_READ_KEY] = AUTHENTICATED_STORED_READ
+        invoice = Invoice.model_validate(
+            payload,
+            strict=strict,
+            context=authority_context(selected, extra=extra),
+        )
+        return validate_invoice(
+            invoice,
+            authority=selected,
+            memo=active_memo,
+            write_admission=write_admission,
+        )
+
+
+def load_invoice_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+    authenticated_stored_read: bool = False,
+    write_admission: bool = False,
+    strict: bool | None = None,
+) -> Invoice:
+    """Hydrate one JSON-encoded :class:`Invoice` and govern-validate it against ``authority``."""
+    import json
+
+    selected = require_explicit_authority(authority, subject="load_invoice_json")
+    raw_obj: object = json.loads(payload)
+    return load_invoice(
+        raw_obj,
+        authority=selected,
+        memo=memo,
+        authenticated_stored_read=authenticated_stored_read,
+        write_admission=write_admission,
+        strict=strict,
+    )
+
+
+def validate_invoice(
+    invoice: Invoice,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+    write_admission: bool = False,
+) -> Invoice:
+    """Govern-validate one :class:`Invoice` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="validate_invoice")
+    return invoice.validate_governed_facts(
+        selected,
+        memo=memo,
+        write_admission=write_admission,
+    )
+
+
+def validated_invoice(
+    invoice: Invoice,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> Invoice:
+    """Return ``invoice`` when this instance passed governed validation, else validate it against ``authority``."""
+    selected = require_explicit_authority(authority, subject="validated_invoice")
+    if _VALIDATED_INVOICES.get(id(invoice)) is invoice:
+        return invoice
+    return validate_invoice(invoice, authority=selected, memo=memo)
 
 
 def _normalise_linked_transaction_ids(value: object) -> tuple[str, ...]:

@@ -243,6 +243,7 @@ def decompose_invoice(invoice: Invoice, *, authority: GovernedFactSource) -> Inv
 
     Args:
         invoice: An already-valid invoice record.
+        authority: Governed-fact source pinning registry rate and decomposition lookups.
 
     Returns:
         The verdict, carrying either euro components or the defects that

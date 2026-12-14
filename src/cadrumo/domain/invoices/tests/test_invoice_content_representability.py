@@ -16,7 +16,6 @@ coupling between the two; a separate gating decision is a different scope.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -28,24 +27,25 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import InvoiceLegalMention, resolve_iva_rate_token
 
 from ....core.resources.bundled_data import bundled_path
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import InvoiceKind
 from ..enums import PaymentStatus
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, create_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _YEAR = filing_year_envelope().horizon
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 _BASE = Decimal("1000.00")
@@ -65,7 +65,7 @@ def _line(authority: GovernedFactSource) -> InvoiceLine:
     )
 
 
-def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
+def _invoice(authority: GovernedFactSource, **overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_number": "2026/CT-1",
@@ -81,7 +81,7 @@ def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
         "payment_status": PaymentStatus.PAID,
     }
     payload.update(overrides)
-    return Invoice(**payload)  # type: ignore[arg-type]
+    return create_invoice(authority=authority, **payload)
 
 
 def test_an_invoice_can_state_both_parties_domicilio(operation: GovernedFactSource) -> None:
@@ -89,7 +89,8 @@ def test_an_invoice_can_state_both_parties_domicilio(operation: GovernedFactSour
     invoice = _invoice(
         issuer_address="Calle Mayor 1, 28001 Madrid",
         recipient_address="Avenida Diagonal 200, 08018 Barcelona",
-    , authority=operation)
+        authority=operation,
+    )
 
     assert invoice.issuer_address == "Calle Mayor 1, 28001 Madrid"
     assert invoice.recipient_address == "Avenida Diagonal 200, 08018 Barcelona"
@@ -112,8 +113,7 @@ def test_a_blank_domicilio_normalises_to_absent(operation: GovernedFactSource) -
 
 def test_an_invoice_can_state_the_exemption_reference(operation: GovernedFactSource) -> None:
     """art. 6.1.j: a reference the issuer composed, not a fixed phrase, so it is free text."""
-    invoice = _invoice(exemption_reference="Exenta por el artículo 20.Uno.9º LIVA")
-, authority=operation
+    invoice = _invoice(exemption_reference="Exenta por el artículo 20.Uno.9º LIVA", authority=operation)
     assert invoice.exemption_reference == "Exenta por el artículo 20.Uno.9º LIVA"
 
 
@@ -124,7 +124,8 @@ def test_an_invoice_can_state_its_fixed_legal_mentions(operation: GovernedFactSo
             InvoiceLegalMention.from_registry("REVERSE_CHARGE"),
             InvoiceLegalMention.from_registry("CASH_ACCOUNTING_REGIME"),
         ],
-    , authority=operation)
+        authority=operation,
+    )
 
     assert invoice.legal_mentions == (
         InvoiceLegalMention.from_registry("REVERSE_CHARGE"),
@@ -190,7 +191,8 @@ def test_legal_mentions_are_never_derived_from_iva_category(operation: GovernedF
         ),
         iva_total=Decimal("0"),
         grand_total=_BASE,
-    , authority=operation)
+        authority=operation,
+    )
 
     assert invoice.legal_mentions == ()
     assert invoice.exemption_reference is None

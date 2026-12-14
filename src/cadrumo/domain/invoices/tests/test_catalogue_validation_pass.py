@@ -20,12 +20,16 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import authority_context
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.iva.rates import IVA_RATE_FACT_ID
 
+from ....core.identity.documents import IdentityError
 from .. import models
-from ..catalogue import InvoiceCatalogue
+from ..catalogue import load_invoice_catalogue_json
 from ..enums import IvaRate
-from ..models import Invoice
+from ..errors import InvoiceValidationError
+from ..models import Invoice, load_invoice_json
 from .invoice_catalogue_seed import (
     CENT,
     SLOT_FRACTIONS,
@@ -39,33 +43,39 @@ from .invoice_catalogue_seed import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
-def _decode_alone(payload: Mapping[str, object]) -> Invoice:
-    return Invoice.model_validate_json(json.dumps(payload))
+def _decode_alone(payload: Mapping[str, object], *, authority: GovernedFactSource) -> Invoice:
+    return load_invoice_json(json.dumps(payload), authority=authority)
 
 
-def _catalogue_json(payloads: list[dict[str, object]]) -> str:
-    entries = {_decode_alone(payload).invoice_id: payload for payload in payloads}
+def _catalogue_key(payload: Mapping[str, object], *, authority: GovernedFactSource) -> str:
+    return Invoice.model_validate(payload, context=authority_context(authority)).invoice_id
+
+
+def _catalogue_json(payloads: list[dict[str, object]], *, authority: GovernedFactSource) -> str:
+    entries = {_decode_alone(payload, authority=authority).invoice_id: payload for payload in payloads}
     assert len(entries) == len(payloads), "seeded invoices must not collide on identity"
     return json.dumps({"invoices": entries})
 
 
-def _first_message(error: ValidationError) -> str:
-    return str(error.errors()[0]["msg"])
+def _first_message(error: Exception) -> str:
+    if isinstance(error, ValidationError):
+        return str(error.errors()[0]["msg"])
+    return str(error)
 
 
-def test_the_seed_reaches_every_slot_and_every_window_edge() -> None:
+def test_the_seed_reaches_every_slot_and_every_window_edge(operation: GovernedFactSource) -> None:
     """The identity below means nothing unless the seed exercises what changed."""
     payloads = seed_payloads()
     seen = {
         (str(line.iva_rate), invoice.operation_date or invoice.issued_at)
-        for invoice in (_decode_alone(payload) for payload in payloads)
+        for invoice in (_decode_alone(payload, authority=operation) for payload in payloads)
         for line in invoice.lines
     }
     assert {slot for slot, _on in seen} == set(SLOT_FRACTIONS)
@@ -75,14 +85,14 @@ def test_the_seed_reaches_every_slot_and_every_window_edge() -> None:
     assert len(payloads) > 50
 
 
-def test_a_catalogue_decodes_each_invoice_to_what_it_validates_to_alone() -> None:
+def test_a_catalogue_decodes_each_invoice_to_what_it_validates_to_alone(operation: GovernedFactSource) -> None:
     """One shared pass yields the same values, JSON and set fields as one pass per invoice."""
     payloads = seed_payloads()
-    catalogue = InvoiceCatalogue.model_validate_json(_catalogue_json(payloads))
+    catalogue = load_invoice_catalogue_json(_catalogue_json(payloads, authority=operation), authority=operation)
 
     assert len(catalogue) == len(payloads)
     for payload in payloads:
-        alone = _decode_alone(payload)
+        alone = _decode_alone(payload, authority=operation)
         decoded = catalogue.get(alone.invoice_id)
         assert decoded is not None
         assert decoded == alone
@@ -90,18 +100,18 @@ def test_a_catalogue_decodes_each_invoice_to_what_it_validates_to_alone() -> Non
         assert fields_set(decoded) == fields_set(alone)
 
 
-def test_the_catalogue_round_trips_through_its_own_json() -> None:
+def test_the_catalogue_round_trips_through_its_own_json(operation: GovernedFactSource) -> None:
     """Re-decoding the dumped catalogue reproduces it exactly."""
-    catalogue = InvoiceCatalogue.model_validate_json(_catalogue_json(seed_payloads()))
-    again = InvoiceCatalogue.model_validate_json(catalogue.model_dump_json())
+    catalogue = load_invoice_catalogue_json(_catalogue_json(seed_payloads(), authority=operation), authority=operation)
+    again = load_invoice_catalogue_json(catalogue.model_dump_json(), authority=operation)
 
     assert again == catalogue
     assert again.model_dump_json() == catalogue.model_dump_json()
 
 
-def test_each_line_carries_the_statutory_fraction_of_its_devengo_date() -> None:
+def test_each_line_carries_the_statutory_fraction_of_its_devengo_date(operation: GovernedFactSource) -> None:
     """Every decoded cuota is the slot's own statutory fraction of the line's base."""
-    catalogue = InvoiceCatalogue.model_validate_json(_catalogue_json(seed_payloads()))
+    catalogue = load_invoice_catalogue_json(_catalogue_json(seed_payloads(), authority=operation), authority=operation)
 
     for invoice in catalogue.values():
         for line in invoice.lines:
@@ -139,36 +149,46 @@ _OUT_OF_WINDOW: Final = (
 
 @pytest.mark.parametrize(("slot", "accepted_on", "refused_on"), _OUT_OF_WINDOW)
 def test_a_rate_accepted_on_one_date_is_still_refused_the_day_it_is_not_in_force(
-    slot: str, accepted_on: date, refused_on: date
+    slot: str, accepted_on: date, refused_on: date, operation: GovernedFactSource
 ) -> None:
     """An answer given for the in-force day is never reused for the day either side of the window."""
     accepted = seed_payload(SeedCase(1, accepted_on, (slot,)))
     refused = seed_payload(SeedCase(2, refused_on, (slot,)))
-    with pytest.raises(ValidationError) as alone:
-        _decode_alone(refused)
+    with pytest.raises((ValidationError, InvoiceValidationError)) as alone:
+        _decode_alone(refused, authority=operation)
     expected = f"line rate {slot} was not in force on {refused_on.isoformat()}"
     assert expected in _first_message(alone.value)
 
-    entries = {_decode_alone(accepted).invoice_id: accepted, "f" * 64: refused}
-    with pytest.raises(ValidationError) as in_catalogue:
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": entries}))
+    entries = {
+        _decode_alone(accepted, authority=operation).invoice_id: accepted,
+        _catalogue_key(refused, authority=operation): refused,
+    }
+    with pytest.raises((ValidationError, InvoiceValidationError)) as in_catalogue:
+        load_invoice_catalogue_json(json.dumps({"invoices": entries}), authority=operation)
 
     assert _first_message(in_catalogue.value) == _first_message(alone.value)
 
 
-def test_an_operation_date_outside_the_window_is_refused_though_the_issue_date_differs() -> None:
+def test_an_operation_date_outside_the_window_is_refused_though_the_issue_date_differs(
+    operation: GovernedFactSource,
+) -> None:
     """The devengo is the operation date, and the pass keys its answer by that date."""
     inside = seed_payload(SeedCase(1, date(2024, 12, 31), ("RATE_2",), issued_offset=2))
     outside = seed_payload(SeedCase(2, date(2025, 1, 1), ("RATE_2",), issued_offset=1))
-    entries = {_decode_alone(inside).invoice_id: inside, "f" * 64: outside}
+    entries = {
+        _decode_alone(inside, authority=operation).invoice_id: inside,
+        _catalogue_key(outside, authority=operation): outside,
+    }
 
-    with pytest.raises(ValidationError) as caught:
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": entries}))
+    with pytest.raises((ValidationError, InvoiceValidationError)) as caught:
+        load_invoice_catalogue_json(json.dumps({"invoices": entries}), authority=operation)
 
     assert "line rate RATE_2 was not in force on 2025-01-01" in _first_message(caught.value)
 
 
-def test_a_cuota_at_the_wrong_rate_is_refused_after_the_same_rate_was_accepted() -> None:
+def test_a_cuota_at_the_wrong_rate_is_refused_after_the_same_rate_was_accepted(
+    operation: GovernedFactSource,
+) -> None:
     """A memoised rate still meets each line's own arithmetic."""
     accepted = seed_payload(SeedCase(1, date(2024, 11, 15), ("RATE_7.5",)))
     wrong = seed_payload(SeedCase(2, date(2024, 11, 15), ("RATE_7.5",)))
@@ -179,67 +199,79 @@ def test_a_cuota_at_the_wrong_rate_is_refused_after_the_same_rate_was_accepted()
     wrong["lines"] = [wrong_line]
     wrong["iva_total"] = wrong_line["iva_amount"]
     wrong["grand_total"] = str(Decimal(str(wrong["base_total"])) + Decimal(str(wrong_line["iva_amount"])))
-    entries = {_decode_alone(accepted).invoice_id: accepted, "f" * 64: wrong}
+    entries = {
+        _decode_alone(accepted, authority=operation).invoice_id: accepted,
+        _catalogue_key(wrong, authority=operation): wrong,
+    }
 
-    with pytest.raises(ValidationError) as caught:
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": entries}))
+    with pytest.raises((ValidationError, InvoiceValidationError)) as caught:
+        load_invoice_catalogue_json(json.dumps({"invoices": entries}), authority=operation)
 
     assert "iva_amount must equal subtotal * iva_rate within 1 cent" in _first_message(caught.value)
 
 
-def test_an_invalid_tax_id_is_refused_naming_its_field_once_after_a_valid_one() -> None:
+def test_an_invalid_tax_id_is_refused_naming_its_field_once_after_a_valid_one(
+    operation: GovernedFactSource,
+) -> None:
     """Refusals are raised afresh per invoice, so the field prefix is never applied twice."""
     valid = seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
     invalid = seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",), counterparty=("B12345670", "ES")))
-    with pytest.raises(ValidationError) as alone:
-        _decode_alone(invalid)
-    entries = {_decode_alone(valid).invoice_id: valid, "f" * 64: invalid, "e" * 64: dict(invalid)}
+    with pytest.raises((ValidationError, InvoiceValidationError, IdentityError)) as alone:
+        _decode_alone(invalid, authority=operation)
+    entries = {_decode_alone(valid, authority=operation).invoice_id: valid, "f" * 64: invalid, "e" * 64: dict(invalid)}
 
-    with pytest.raises(ValidationError) as in_catalogue:
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": entries}))
+    with pytest.raises((ValidationError, InvoiceValidationError, IdentityError)) as in_catalogue:
+        load_invoice_catalogue_json(json.dumps({"invoices": entries}), authority=operation)
 
     message = _first_message(in_catalogue.value)
     assert message == _first_message(alone.value)
     assert message.count("counterparty_tax_id: ") == 1
 
 
-def test_a_simplified_intra_community_supply_without_a_tax_id_is_refused_in_a_catalogue() -> None:
+def test_a_simplified_intra_community_supply_without_a_tax_id_is_refused_in_a_catalogue(
+    operation: GovernedFactSource,
+) -> None:
     """The applicability catalogue answered once still refuses every invoice it governs."""
     allowed = seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",), counterparty=(None, "ES")))
     allowed["invoice_class"] = "SIMPLIFICADA"
     refused = seed_payload(SeedCase(2, date(2025, 7, 7), ("EXEMPT",), counterparty=(None, "ES")))
     refused["invoice_class"] = "SIMPLIFICADA"
     refused["iva_category"] = "domestic_reverse_charge"
-    with pytest.raises(ValidationError) as alone:
-        _decode_alone(refused)
-    entries = {_decode_alone(allowed).invoice_id: allowed, "f" * 64: refused}
+    with pytest.raises((ValidationError, InvoiceValidationError)) as alone:
+        _decode_alone(refused, authority=operation)
+    entries = {
+        _decode_alone(allowed, authority=operation).invoice_id: allowed,
+        _catalogue_key(refused, authority=operation): refused,
+    }
 
-    with pytest.raises(ValidationError) as in_catalogue:
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": entries}))
+    with pytest.raises((ValidationError, InvoiceValidationError)) as in_catalogue:
+        load_invoice_catalogue_json(json.dumps({"invoices": entries}), authority=operation)
 
     assert _first_message(in_catalogue.value) == _first_message(alone.value)
     assert "counterparty_tax_id is required on a factura simplificada" in _first_message(alone.value)
 
 
-def test_a_catalogue_key_that_is_not_its_invoice_id_is_refused() -> None:
+def test_a_catalogue_key_that_is_not_its_invoice_id_is_refused(operation: GovernedFactSource) -> None:
     """The key check runs on the decoded invoice after the shared pass."""
     payload = seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
-    invoice_id = _decode_alone(payload).invoice_id
+    invoice_id = _decode_alone(payload, authority=operation).invoice_id
 
     with pytest.raises(ValidationError, match=f"does not match invoice_id '{invoice_id}'"):
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": {"0" * 64: payload}}))
+        load_invoice_catalogue_json(json.dumps({"invoices": {"0" * 64: payload}}), authority=operation)
 
 
-def test_a_stored_invoice_id_that_is_not_derived_from_its_content_is_refused() -> None:
+def test_a_stored_invoice_id_that_is_not_derived_from_its_content_is_refused(operation: GovernedFactSource) -> None:
     """The derived identity is recomputed for every invoice the pass decodes."""
     payload = seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
     tampered = {**payload, "invoice_id": "0" * 64}
 
     with pytest.raises(ValidationError, match="invoice_id must match the stable hash derived"):
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": {"0" * 64: tampered}}))
+        load_invoice_catalogue_json(json.dumps({"invoices": {"0" * 64: tampered}}), authority=operation)
 
 
-def test_one_pass_encloses_every_validator_of_an_invoice_and_of_a_catalogue(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_one_pass_encloses_every_validator_of_an_invoice_and_of_a_catalogue(
+    monkeypatch: pytest.MonkeyPatch, operation: GovernedFactSource
+) -> None:
     """The line-rate and totals validators share one answer per slot and devengo date.
 
     The counter delegates to the real projection; it only observes how often
@@ -248,18 +280,18 @@ def test_one_pass_encloses_every_validator_of_an_invoice_and_of_a_catalogue(monk
     real = models.iva_rate_percentage
     asked: list[tuple[str, date]] = []
 
-    def counted(rate: IvaRate, on_date: date) -> Decimal | None:
+    def counted(rate: IvaRate, on_date: date, *, authority: GovernedFactSource) -> Decimal | None:
         asked.append((str(rate), on_date))
-        return real(rate, on_date)
+        return real(rate, on_date, authority=authority)
 
     monkeypatch.setattr(models, "iva_rate_percentage", counted)
     on = date(2024, 11, 15)
-    Invoice.model_validate_json(json.dumps(seed_payload(SeedCase(1, on, ("RATE_21", "RATE_21", "RATE_10")))))
+    load_invoice_json(json.dumps(seed_payload(SeedCase(1, on, ("RATE_21", "RATE_21", "RATE_10")))), authority=operation)
     assert sorted(asked) == [("RATE_10", on), ("RATE_21", on)]
 
     asked.clear()
     payloads = [seed_payload(SeedCase(index, on, ("RATE_21",))) for index in range(1, 4)]
-    entries = {Invoice.model_validate_json(json.dumps(payload)).invoice_id: payload for payload in payloads}
+    entries = {load_invoice_json(json.dumps(payload), authority=operation).invoice_id: payload for payload in payloads}
     asked.clear()
-    InvoiceCatalogue.model_validate_json(json.dumps({"invoices": entries}))
+    load_invoice_catalogue_json(json.dumps({"invoices": entries}), authority=operation)
     assert asked == [("RATE_21", on)]

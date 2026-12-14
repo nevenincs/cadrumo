@@ -26,7 +26,7 @@ from ..llm import (
     parse_split_response,
     prompt_spec_with_saturation_fields,
 )
-from ..models import Transaction
+from ..models import load_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -161,8 +161,9 @@ def test_build_split_prompt_includes_evidence_and_no_numbers_guard(operation: Pi
         ),
         raw_fields={"Concepto": "mixed invoice"},
     )
-    txn = Transaction.model_validate(
+    txn = load_transaction(
         {"raw": raw, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
+        authority=operation,
     )
     prompt = build_split_prompt(
         txn,

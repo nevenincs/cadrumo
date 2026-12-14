@@ -39,7 +39,7 @@ from ...calculations.registry.eu_member_state_catalogue import require_eu_member
 from ...iva.establishment import StatedCountryCodeStatus, stated_country_code_status, territorial_scope_for_country
 from ...iva.schema import IvaTerritorialScope
 from ..enums import TransactionDirection
-from ..models import Transaction
+from ..models import Transaction, create_transaction, load_transaction, load_transaction_json
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
@@ -47,15 +47,21 @@ _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def authority_operation() -> Iterator[PinnedAuthorityOperation]:
+@pytest.fixture
+def operation() -> Iterator[PinnedAuthorityOperation]:
     """Validate every ledger row inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation() as operation:
-        yield operation
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
-def _transaction(*, counterparty_country: str | None, booked: date = date(2026, 4, 10)) -> Transaction:
-    return Transaction(
+def _transaction(
+    *,
+    counterparty_country: str | None,
+    booked: date = date(2026, 4, 10),
+    authority: PinnedAuthorityOperation,
+) -> Transaction:
+    return create_transaction(
+        authority=authority,
         raw=RawTransaction(
             provider_transaction_id="row-1",
             booked_date=booked,
@@ -81,7 +87,7 @@ def _transaction(*, counterparty_country: str | None, booked: date = date(2026, 
     )
 
 
-def test_a_third_country_establishment_is_recordable_at_all() -> None:
+def test_a_third_country_establishment_is_recordable_at_all(operation: PinnedAuthorityOperation) -> None:
     """The capability the enum-typed field structurally lacked.
 
     Asserted against :func:`territorial_scope_for_country` rather than against
@@ -89,68 +95,77 @@ def test_a_third_country_establishment_is_recordable_at_all() -> None:
     it is that the stored value RESOLVES to a third country, which is what a
     gate downstream has to be able to ask.
     """
-    with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        transaction = _transaction(counterparty_country="US")
+    transaction = _transaction(counterparty_country="US", authority=operation)
 
-        assert transaction.counterparty_country == "US"
-        assert territorial_scope_for_country(
-            transaction.counterparty_country, operation=_authority_operation_for_test, effective_date=_ON_DATE
-        ) == require_iva_territorial_scope(
-            "third_country", operation=_authority_operation_for_test, effective_date=_ON_DATE
-        )
+    assert transaction.counterparty_country == "US"
+    assert territorial_scope_for_country(
+        transaction.counterparty_country, operation=operation, effective_date=_ON_DATE
+    ) == require_iva_territorial_scope("third_country", operation=operation, effective_date=_ON_DATE)
 
 
-def test_the_member_state_is_derived_and_never_stored_twice() -> None:
+def test_the_member_state_is_derived_and_never_stored_twice(operation: PinnedAuthorityOperation) -> None:
     """One establishment fact, one home.
 
     Two stored copies of one fact can disagree, and the disagreement is silent.
     ``counterparty_eu_member_state`` is therefore a read-only projection: this
     asserts it derives correctly AND that it cannot be set independently.
     """
-    assert _transaction(counterparty_country="DE").counterparty_eu_member_state == require_eu_member_state("DE")
-    assert _transaction(counterparty_country="US").counterparty_eu_member_state is None
+    assert _transaction(counterparty_country="DE", authority=operation).counterparty_eu_member_state_for(
+        operation
+    ) == require_eu_member_state("DE", authority=operation)
+    assert (
+        _transaction(counterparty_country="US", authority=operation).counterparty_eu_member_state_for(operation) is None
+    )
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate(
+        load_transaction(
             {
-                **_transaction(counterparty_country="DE").model_dump(),
+                **_transaction(counterparty_country="DE", authority=operation).model_dump(),
                 "counterparty_eu_member_state": "fr",
             },
+            authority=operation,
         )
 
 
-def test_the_membership_is_decided_on_the_rows_own_date_across_the_support_envelope() -> None:
+def test_the_membership_is_decided_on_the_rows_own_date_across_the_support_envelope(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A row at the envelope's floor and one at its horizon both resolve their membership."""
-    with bundled_indexed_authority().operation() as authority:
-        envelope = authority.supported_filing_years().date_envelope()
+    envelope = operation.supported_filing_years().date_envelope()
     for booked in (envelope.floor, envelope.horizon):
-        row = _transaction(counterparty_country="DE", booked=booked)
-        assert row.counterparty_eu_member_state == require_eu_member_state("DE", effective_date=booked)
+        row = _transaction(counterparty_country="DE", booked=booked, authority=operation)
+        assert row.counterparty_eu_member_state_for(operation) == require_eu_member_state(
+            "DE", effective_date=booked, authority=operation
+        )
 
 
-def test_a_row_dated_outside_the_envelope_is_not_decided_on_the_run_date() -> None:
+def test_a_row_dated_outside_the_envelope_is_not_decided_on_the_run_date(operation: PinnedAuthorityOperation) -> None:
     """The membership read takes the row's date: a date below the floor is refused, not replaced by today."""
-    with bundled_indexed_authority().operation() as authority:
-        envelope = authority.supported_filing_years().date_envelope()
+    envelope = operation.supported_filing_years().date_envelope()
     below_floor = date(envelope.floor.year - 1, 6, 1)
-    row = _transaction(counterparty_country="DE", booked=below_floor)
+    row = _transaction(counterparty_country="DE", booked=below_floor, authority=operation)
 
     with pytest.raises(RegistryValidationError, match="outside the supported filing years"):
-        _ = row.counterparty_eu_member_state
+        _ = row.counterparty_eu_member_state_for(operation)
 
 
 @pytest.mark.parametrize("country", ("US", "XX"))
-def test_a_country_that_names_no_member_state_derives_none(country: str) -> None:
-    assert _transaction(counterparty_country=country).counterparty_eu_member_state is None
+def test_a_country_that_names_no_member_state_derives_none(country: str, operation: PinnedAuthorityOperation) -> None:
+    assert (
+        _transaction(counterparty_country=country, authority=operation).counterparty_eu_member_state_for(operation)
+        is None
+    )
 
 
-def test_a_missing_authority_scope_is_refused_rather_than_read_as_outside_the_union() -> None:
+def test_a_missing_authority_scope_is_refused_rather_than_read_as_outside_the_union(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """``None`` claims the country names no Member State; without a scope nobody knows.
 
     Read in an empty context, the accessor must surface the missing scope. Turning
     it into ``None`` would let an EU counterparty look like a third-country one.
     """
-    transaction = _transaction(counterparty_country="DE")
+    transaction = _transaction(counterparty_country="DE", authority=operation)
 
     with pytest.raises(InternalInvariantError, match="requires an explicit generation-pinned governed-fact scope"):
         contextvars.Context().run(lambda: transaction.counterparty_eu_member_state)
@@ -170,6 +185,7 @@ def test_the_four_ways_a_row_can_fail_to_name_a_third_country_stay_distinct(
     country: str | None,
     scope: IvaTerritorialScope | None,
     status: StatedCountryCodeStatus | None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Every one of these used to be the same value: ``None``.
 
@@ -182,24 +198,21 @@ def test_the_four_ways_a_row_can_fail_to_name_a_third_country_stay_distinct(
     test.
     ``None`` is an unrecorded fact. Only ``US`` may license export treatment.
     """
-    with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        transaction = _transaction(counterparty_country=country)
+    transaction = _transaction(counterparty_country=country, authority=operation)
 
-        assert transaction.counterparty_country == country
-        assert (
-            territorial_scope_for_country(
-                transaction.counterparty_country, operation=_authority_operation_for_test, effective_date=_ON_DATE
-            )
-            == scope
-        )
-        assert (
-            stated_country_code_status(transaction.counterparty_country, operation=_authority_operation_for_test)
-            is status
-        )
+    assert transaction.counterparty_country == country
+    assert (
+        territorial_scope_for_country(transaction.counterparty_country, operation=operation, effective_date=_ON_DATE)
+        == scope
+    )
+    assert stated_country_code_status(transaction.counterparty_country, operation=operation) is status
 
 
 @pytest.mark.parametrize("malformed", ("USA", "us", "1E", "U", ""))
-def test_a_code_that_is_not_a_well_formed_alpha_2_pair_is_refused(malformed: str) -> None:
+def test_a_code_that_is_not_a_well_formed_alpha_2_pair_is_refused(
+    malformed: str,
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Shape is refused at construction; MEMBERSHIP deliberately is not.
 
     The uncatalogued case above proves why: a membership check here would make a
@@ -207,24 +220,21 @@ def test_a_code_that_is_not_a_well_formed_alpha_2_pair_is_refused(malformed: str
     reality, which trades a silent wrong answer for a silent missing one.
     """
     with pytest.raises(ValidationError):
-        _transaction(counterparty_country=malformed)
+        _transaction(counterparty_country=malformed, authority=operation)
 
 
-def test_the_stored_country_survives_a_strict_json_round_trip() -> None:
+def test_the_stored_country_survives_a_strict_json_round_trip(operation: PinnedAuthorityOperation) -> None:
     """The fact must survive the persistence boundary, not just construction.
 
     A field that validates and then does not persist would leave the gate
     reading ``None`` again on every reload -- the same blank, one layer down.
     """
-    with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        original = _transaction(counterparty_country="US")
+    original = _transaction(counterparty_country="US", authority=operation)
 
-        restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
-        assert restored == original
-        assert restored.counterparty_country == "US"
-        assert territorial_scope_for_country(
-            restored.counterparty_country, operation=_authority_operation_for_test, effective_date=_ON_DATE
-        ) == require_iva_territorial_scope(
-            "third_country", operation=_authority_operation_for_test, effective_date=_ON_DATE
-        )
+    assert restored == original
+    assert restored.counterparty_country == "US"
+    assert territorial_scope_for_country(
+        restored.counterparty_country, operation=operation, effective_date=_ON_DATE
+    ) == require_iva_territorial_scope("third_country", operation=operation, effective_date=_ON_DATE)

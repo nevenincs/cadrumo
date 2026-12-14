@@ -226,9 +226,12 @@ def require_invoice_class(
     authority: GovernedFactSource,
 ) -> InvoiceClass:
     """Resolve an invoice-class token through the dated facts authority."""
-    from ..calculations.registry.invoice_legal_classification import require_invoice_class
+    from ..calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 
-    return require_invoice_class(value, effective_date=effective_date, authority=authority)
+    return resolve_invoice_legal_classification_catalogue(
+        effective_date=effective_date,
+        authority=authority,
+    ).require_invoice_class(value)
 
 
 def require_invoice_operation_date_role(
@@ -239,10 +242,13 @@ def require_invoice_operation_date_role(
 ) -> InvoiceOperationDateRole:
     """Resolve an operation-date role through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import (
-        require_invoice_operation_date_role,
+        resolve_invoice_legal_classification_catalogue,
     )
 
-    return require_invoice_operation_date_role(value, effective_date=effective_date, authority=authority)
+    return resolve_invoice_legal_classification_catalogue(
+        effective_date=effective_date,
+        authority=authority,
+    ).require_operation_date_role(value)
 
 
 def invoice_class_ordinaria(*, effective_date: date | None = None, authority: GovernedFactSource) -> InvoiceClass:
@@ -325,9 +331,12 @@ def require_rectification_method(
     authority: GovernedFactSource,
 ) -> RectificationMethod:
     """Resolve an RD 1619/2012 art. 15.5 rectification method through the dated facts authority."""
-    from ..calculations.registry.invoice_legal_classification import require_rectification_method
+    from ..calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 
-    return require_rectification_method(value, effective_date=effective_date, authority=authority)
+    return resolve_invoice_legal_classification_catalogue(
+        effective_date=effective_date,
+        authority=authority,
+    ).require_rectification_method(value)
 
 
 def require_rectification_direction(
@@ -337,9 +346,12 @@ def require_rectification_direction(
     authority: GovernedFactSource,
 ) -> RectificationDirection:
     """Resolve a rectification direction through the dated facts authority."""
-    from ..calculations.registry.invoice_legal_classification import require_rectification_direction
+    from ..calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 
-    return require_rectification_direction(value, effective_date=effective_date, authority=authority)
+    return resolve_invoice_legal_classification_catalogue(
+        effective_date=effective_date,
+        authority=authority,
+    ).require_rectification_direction(value)
 
 
 def require_rectification_cause(
@@ -349,9 +361,12 @@ def require_rectification_cause(
     authority: GovernedFactSource,
 ) -> RectificationCause:
     """Resolve a rectification cause through the dated facts authority."""
-    from ..calculations.registry.invoice_legal_classification import require_rectification_cause
+    from ..calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 
-    return require_rectification_cause(value, effective_date=effective_date, authority=authority)
+    return resolve_invoice_legal_classification_catalogue(
+        effective_date=effective_date,
+        authority=authority,
+    ).require_rectification_cause(value)
 
 
 def require_issuer_increase_election(
@@ -361,9 +376,12 @@ def require_issuer_increase_election(
     authority: GovernedFactSource,
 ) -> IssuerIncreaseElection:
     """Resolve a LIVA art. 89.Cinco increase election through the dated facts authority."""
-    from ..calculations.registry.invoice_legal_classification import require_issuer_increase_election
+    from ..calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 
-    return require_issuer_increase_election(value, effective_date=effective_date, authority=authority)
+    return resolve_invoice_legal_classification_catalogue(
+        effective_date=effective_date,
+        authority=authority,
+    ).require_issuer_increase_election(value)
 
 
 def require_issuer_minoracion_election(
@@ -373,9 +391,12 @@ def require_issuer_minoracion_election(
     authority: GovernedFactSource,
 ) -> IssuerMinoracionElection:
     """Resolve a LIVA art. 89.Cinco minoración election through the dated facts authority."""
-    from ..calculations.registry.invoice_legal_classification import require_issuer_minoracion_election
+    from ..calculations.registry.invoice_legal_classification import resolve_invoice_legal_classification_catalogue
 
-    return require_issuer_minoracion_election(value, effective_date=effective_date, authority=authority)
+    return resolve_invoice_legal_classification_catalogue(
+        effective_date=effective_date,
+        authority=authority,
+    ).require_issuer_minoracion_election(value)
 
 
 def default_invoice_class(*, effective_date: date | None = None, authority: GovernedFactSource) -> InvoiceClass:
@@ -623,6 +644,7 @@ def _iva_rate_slot_kind(
         return require_iva_rate_kind(
             declarations["substrate_kind"],
             effective_date=authority.supported_filing_years().date_envelope().clamp_coordinate(on_date),
+            authority=authority,
         )
     except (KeyError, ValueError) as exc:
         raise RegistryValidationError("IVA rate slot catalogue has an invalid substrate kind") from exc
@@ -690,6 +712,7 @@ def iva_rate_percentage(
     Args:
         rate: IVA rate slot.
         on_date: The explicit devengo date at which the slot is resolved.
+        authority: Governed-fact source resolving the slot and rate tables.
 
     Returns:
         The slot's own percentage as a fractional Decimal; ``None`` for

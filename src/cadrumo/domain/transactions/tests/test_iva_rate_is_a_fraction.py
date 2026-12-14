@@ -29,23 +29,25 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..enums import TransactionDirection
-from ..models import Transaction
+from ..models import Transaction, create_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def authority_operation() -> Iterator[PinnedAuthorityOperation]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate every ledger row inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation() as operation:
-        yield operation
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
-def _transaction(*, iva_rate: Decimal | None) -> Transaction:
-    return Transaction(
+def _transaction(*, iva_rate: Decimal | None, authority: GovernedFactSource) -> Transaction:
+    return create_transaction(
+        authority=authority,
         raw=RawTransaction(
             provider_transaction_id="row-1",
             booked_date=date(2026, 4, 10),
@@ -83,7 +85,10 @@ def _transaction(*, iva_rate: Decimal | None) -> Transaction:
         Decimal("1"),  # the boundary itself, admitted
     ],
 )
-def test_every_real_spanish_rate_expressed_as_a_fraction_is_accepted(rate: Decimal) -> None:
+def test_every_real_spanish_rate_expressed_as_a_fraction_is_accepted(
+    rate: Decimal,
+    operation: GovernedFactSource,
+) -> None:
     """The guard must not narrow the rates a real filing can carry.
 
     This is the positive control, and it runs on the rates that actually exist
@@ -91,20 +96,20 @@ def test_every_real_spanish_rate_expressed_as_a_fraction_is_accepted(rate: Decim
     still refuse ``21`` while quietly rejecting the superreducido band, and a
     refusal test alone could not tell those two apart.
     """
-    assert _transaction(iva_rate=rate).iva_rate == rate
+    assert _transaction(iva_rate=rate, authority=operation).iva_rate == rate
 
 
-def test_a_percentage_supplied_where_a_fraction_belongs_is_refused() -> None:
+def test_a_percentage_supplied_where_a_fraction_belongs_is_refused(operation: GovernedFactSource) -> None:
     """``21`` is the inventory surface's spelling, and it must not pass here."""
     with pytest.raises(ValidationError) as exc_info:
-        _transaction(iva_rate=Decimal("21"))
+        _transaction(iva_rate=Decimal("21"), authority=operation)
 
     message = str(exc_info.value)
     assert "not a percentage" in message
     assert "0.21" in message, "the refusal must show the correct spelling, not just reject the wrong one"
 
 
-def test_the_refusal_names_the_unit_rather_than_the_bound() -> None:
+def test_the_refusal_names_the_unit_rather_than_the_bound(operation: GovernedFactSource) -> None:
     """A bound-shaped message would not tell the operator what went wrong.
 
     The mistake this catches is a unit confusion carried over from a sibling
@@ -115,20 +120,20 @@ def test_the_refusal_names_the_unit_rather_than_the_bound() -> None:
     that does the explaining.
     """
     with pytest.raises(ValidationError) as exc_info:
-        _transaction(iva_rate=Decimal("10"))
+        _transaction(iva_rate=Decimal("10"), authority=operation)
 
     message = str(exc_info.value)
     assert "fraction" in message
     assert "less than or equal to" not in message
 
 
-def test_a_rate_just_above_the_boundary_is_refused_and_just_below_is_kept() -> None:
+def test_a_rate_just_above_the_boundary_is_refused_and_just_below_is_kept(operation: GovernedFactSource) -> None:
     """Pins the boundary itself, so a later off-by-one cannot pass unnoticed.
 
     Without this, widening the guard to ``value > 100`` would leave both other
     refusal tests green -- ``21`` is above neither bound -- while restoring the
     exact hole the guard exists to close.
     """
-    assert _transaction(iva_rate=Decimal("0.999")).iva_rate == Decimal("0.999")
+    assert _transaction(iva_rate=Decimal("0.999"), authority=operation).iva_rate == Decimal("0.999")
     with pytest.raises(ValidationError):
-        _transaction(iva_rate=Decimal("1.001"))
+        _transaction(iva_rate=Decimal("1.001"), authority=operation)

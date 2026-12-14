@@ -17,6 +17,7 @@ from pydantic import ValidationError
 
 from ...calculations.registry.authority import bundled_indexed_authority
 from ..enums import InvoiceClass
+from ..errors import InvoiceValidationError
 from .issued_services_invoice_support import issued_services_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -57,7 +58,7 @@ def test_a_rectificativa_names_the_invoice_it_corrects_in_its_own_series() -> No
 
 def test_a_rectificativa_with_no_series_is_refused() -> None:
     """RD 1619/2012 art. 6.1.a.2.º makes a specific series obligatoria for rectificativas."""
-    with pytest.raises(ValidationError, match="must be issued in a specific series"):
+    with pytest.raises((ValidationError, InvoiceValidationError), match="must be issued in a specific series"):
         issued_services_invoice(
             _INVOICE_NUMBER,
             invoice_class=InvoiceClass.from_registry("RECTIFICATIVA"),
@@ -67,7 +68,7 @@ def test_a_rectificativa_with_no_series_is_refused() -> None:
 
 def test_a_rectificativa_naming_nothing_it_corrects_is_refused() -> None:
     """LIVA art. 89 requires a rectificativa to rectify a named prior invoice."""
-    with pytest.raises(ValidationError, match="must name the invoice it rectifies"):
+    with pytest.raises((ValidationError, InvoiceValidationError), match="must name the invoice it rectifies"):
         issued_services_invoice(_INVOICE_NUMBER, invoice_class=InvoiceClass.from_registry("RECTIFICATIVA"), series="R")
 
 
@@ -77,7 +78,10 @@ def test_a_stray_rectification_reference_on_an_ordinaria_is_refused() -> None:
     An ordinaria carrying ``rectifies_invoice_number`` would silently assert a
     correction the invoice's own declared class denies.
     """
-    with pytest.raises(ValidationError, match="rectifies_invoice_number only applies to a factura rectificativa"):
+    with pytest.raises(
+        (ValidationError, InvoiceValidationError),
+        match="rectifies_invoice_number only applies to a factura rectificativa",
+    ):
         issued_services_invoice(_INVOICE_NUMBER, rectifies_invoice_number="2026/RECT-0")
 
 

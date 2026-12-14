@@ -19,7 +19,6 @@ were changed.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -28,22 +27,24 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
+
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import InvoiceKind
 from ..enums import IvaRate, PaymentStatus, iva_rate_percentage
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _YEAR = filing_year_envelope().horizon
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 def _line(unit_price: str, authority: GovernedFactSource) -> InvoiceLine:
@@ -67,12 +68,13 @@ def _invoice(
     retention_rate: Decimal | None = None,
     retention_amount: Decimal | None = None,
     grand_total: Decimal | None = None,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     """Build a domestic professional invoice with the given retención fields."""
     line = _line(unit_price, authority=authority)
     base_total = line.subtotal
     iva_total = line.iva_amount
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "F-2026-001",
@@ -89,6 +91,7 @@ def _invoice(
             "retention_rate": retention_rate,
             "retention_amount": retention_amount,
         },
+        authority=authority,
     )
 
 
@@ -148,7 +151,8 @@ def test_retencion_rate_product_is_allowed_one_cent_of_rounding(operation: Gover
         unit_price="333.33",
         retention_rate=Decimal("0.15"),
         retention_amount=Decimal("50.00"),
-    , authority=operation)
+        authority=operation,
+    )
 
     assert invoice.retention_amount == Decimal("50.00")
 
@@ -179,4 +183,5 @@ def test_grand_total_netted_of_retencion_is_refused(operation: GovernedFactSourc
             retention_rate=Decimal("0.15"),
             retention_amount=Decimal("150.00"),
             grand_total=Decimal("1060.00"),
-        , authority=operation)
+            authority=operation,
+        )

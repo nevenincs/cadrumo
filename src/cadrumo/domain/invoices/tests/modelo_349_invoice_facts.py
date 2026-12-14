@@ -6,13 +6,14 @@ and leaves storage and calculation to the owning test harness.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import PaymentStatus, resolve_iva_rate_slot
-from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
+from cadrumo.domain.invoices.models import Invoice, InvoiceLine, create_invoice, derive_invoice_id
 from cadrumo.domain.iva.schema import IvaCategory
 
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -37,8 +38,20 @@ def intra_community_invoice(
     counterparty_tax_id: str,
     issued_at: date,
     base_total: Decimal,
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource | None = None,
+) -> Invoice:
     """Build one issued intra-community supply with a zero-rate line."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as active:
+            return intra_community_invoice(
+                bucket_id=bucket_id,
+                invoice_number=invoice_number,
+                counterparty_country=counterparty_country,
+                counterparty_tax_id=counterparty_tax_id,
+                issued_at=issued_at,
+                base_total=base_total,
+                authority=active,
+            )
     invoice_id = derive_invoice_id(
         kind=InvoiceKind.ISSUED,
         invoice_number=invoice_number,
@@ -47,7 +60,8 @@ def intra_community_invoice(
         currency="EUR",
         grand_total=base_total,
     )
-    return Invoice(
+    return create_invoice(
+        authority=authority,
         invoice_id=invoice_id,
         bucket_id=bucket_id,
         kind=InvoiceKind.ISSUED,

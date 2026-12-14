@@ -23,12 +23,12 @@ SQL backend, independent repository instances. Nothing is mocked.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 
 import pytest
 
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import resolve_iva_rate_token
 
 from .....domain.invoices.catalogue import InvoiceCatalogue
@@ -55,7 +55,9 @@ def _invoice(invoice_number: str, authority: GovernedFactSource) -> Invoice:
     read and write, so the bucket attribution is required.
     """
     return issued_consulting_invoice(
-        invoice_number, iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority), bucket_id=_BUCKET_ID
+        invoice_number,
+        iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
+        bucket_id=_BUCKET_ID,
     )
 
 
@@ -88,11 +90,11 @@ def test_a_concurrent_create_does_not_discard_the_other_invoice(operation: Gover
     interloper_written = False
     first = _invoice("INV-FIRST", authority=operation)
 
-    def _create_one_while_another_lands(current: InvoiceCatalogue, authority: GovernedFactSource) -> InvoiceCatalogue:
+    def _create_one_while_another_lands(current: InvoiceCatalogue) -> InvoiceCatalogue:
         nonlocal interloper_written
         if not interloper_written:
             interloper_written = True
-            interloper = _invoice("INV-INTERLOPER", authority=authority)
+            interloper = _invoice("INV-INTERLOPER", authority=operation)
             InvoiceCatalogueRepository().mutate(
                 lambda inner: InvoiceCatalogue.model_validate(
                     {"invoices": {**inner.invoices, interloper.invoice_id: interloper}},
@@ -118,12 +120,12 @@ def test_the_mutation_is_re_applied_to_the_catalogue_that_actually_won(operation
     interloper_written = False
     first = _invoice("INV-FIRST", authority=operation)
 
-    def _record_what_each_attempt_sees(current: InvoiceCatalogue, authority: GovernedFactSource) -> InvoiceCatalogue:
+    def _record_what_each_attempt_sees(current: InvoiceCatalogue) -> InvoiceCatalogue:
         nonlocal interloper_written
         seen_counts.append(len(current.invoices))
         if not interloper_written:
             interloper_written = True
-            interloper = _invoice("INV-INTERLOPER", authority=authority)
+            interloper = _invoice("INV-INTERLOPER", authority=operation)
             InvoiceCatalogueRepository().mutate(
                 lambda inner: InvoiceCatalogue.model_validate(
                     {"invoices": {**inner.invoices, interloper.invoice_id: interloper}},
