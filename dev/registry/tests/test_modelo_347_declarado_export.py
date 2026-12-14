@@ -11,6 +11,7 @@ permanent establishment is declared by its país de residencia (79-80), and the
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -333,7 +334,7 @@ def _render(record: ExportRecordDefinition, offset: int, row: dict[str, object])
     return render_fixed_width_export_field(field, row[str(field.binding)])
 
 
-def test_a_net_negative_declarado_renders_the_n_sign_in_the_2025_record() -> None:
+def test_a_net_negative_declarado_renders_the_n_sign_in_the_2025_record(operation: GovernedFactSource) -> None:
     """RD 1065/2007 art. 34.4 nets the rectificativas; the 2025 design signs a negative amount with "N".
 
     aeat-dr-347-2025 pos. 83: "Se consignará una "N" cuando el importe anual de las

@@ -29,6 +29,7 @@ DOCUMENT was issued with when the RECORD was entered.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json as _json
 from datetime import UTC, date, datetime
@@ -80,7 +81,7 @@ _HEX64_B = "b" * 64
 _HEX64_C = "c" * 64
 
 
-def _domestic_retention_invoice() -> Invoice:
+def _domestic_retention_invoice(authority: GovernedFactSource) -> Invoice:
     """Domestic ISSUED invoice populating the retention + identification axis.
 
     Also populates the P06 identity/timing axes -- ``recargo_amount`` and
@@ -150,7 +151,7 @@ def _domestic_retention_invoice() -> Invoice:
         )
 
 
-def _oss_union_scheme_invoice() -> Invoice:
+def _oss_union_scheme_invoice(authority: GovernedFactSource) -> Invoice:
     """Cross-border ISSUED invoice populating the OSS union-scheme axis."""
 
     issued_at = date(FILING_YEAR, 5, 12)
@@ -205,19 +206,19 @@ def _oss_union_scheme_invoice() -> Invoice:
         )
 
 
-def _populated_catalogue() -> InvoiceCatalogue:
-    domestic = _domestic_retention_invoice()
-    oss = _oss_union_scheme_invoice()
+def _populated_catalogue(authority: GovernedFactSource) -> InvoiceCatalogue:
+    domestic = _domestic_retention_invoice(authority=authority)
+    oss = _oss_union_scheme_invoice(authority=authority)
     return InvoiceCatalogue(invoices={domestic.invoice_id: domestic, oss.invoice_id: oss})
 
 
 def test_invoice_catalogue_with_retention_and_oss_axes_survives_encrypted_storage_roundtrip(
     tmp_path: Path,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Every optional Invoice field round-trips through encrypted SQL."""
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"):
-        original = _populated_catalogue()
+        original = _populated_catalogue(authority=operation)
         repo = InvoiceCatalogueRepository()
         repo.save(original)
         loaded = InvoiceCatalogueRepository().load()
@@ -288,7 +289,7 @@ def _delete_stored_invoice_field(profile: TestRuntimeProfile, invoice_id: str, f
 
 def test_invoice_catalogue_dropped_oss_transaction_kind_surfaces_at_load(
     tmp_path: Path,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Anti-tautology proof: dropping ``oss_transaction_kind`` on disk must surface.
 
     :class:`Invoice` enforces that ``oss_ioss_regime`` and
@@ -307,7 +308,7 @@ def test_invoice_catalogue_dropped_oss_transaction_kind_surfaces_at_load(
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        oss = _oss_union_scheme_invoice()
+        oss = _oss_union_scheme_invoice(authority=operation)
         catalogue = InvoiceCatalogue(invoices={oss.invoice_id: oss})
         InvoiceCatalogueRepository().save(catalogue)
 
@@ -320,7 +321,7 @@ def test_invoice_catalogue_dropped_oss_transaction_kind_surfaces_at_load(
             InvoiceCatalogueRepository().load()
 
 
-def _simplificada_advance_payment_invoice() -> Invoice:
+def _simplificada_advance_payment_invoice(authority: GovernedFactSource) -> Invoice:
     """A ticket-style invoice with no counterparty tax id and a pago anticipado.
 
     Populates the two P06 axes the fixtures above do not: a ``None``
@@ -371,11 +372,11 @@ def _simplificada_advance_payment_invoice() -> Invoice:
 
 def test_simplificada_advance_payment_invoice_survives_encrypted_storage_roundtrip(
     tmp_path: Path,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """A ``None`` counterparty tax id and the pago-anticipado role both round-trip."""
 
     with isolated_runtime_profile(tmp_path=tmp_path):
-        original = _simplificada_advance_payment_invoice()
+        original = _simplificada_advance_payment_invoice(authority=operation)
         InvoiceCatalogueRepository().save(InvoiceCatalogue(invoices={original.invoice_id: original}))
         loaded = InvoiceCatalogueRepository().load()
 
@@ -387,7 +388,7 @@ def test_simplificada_advance_payment_invoice_survives_encrypted_storage_roundtr
     assert restored.operation_date_role == InvoiceOperationDateRole.from_registry("ADVANCE_PAYMENT_RECEIVED")
 
 
-def _foreign_currency_invoice() -> Invoice:
+def _foreign_currency_invoice(authority: GovernedFactSource) -> Invoice:
     """GBP invoice carrying the euro-conversion stamp resolved at ingest."""
 
     issued_at = date(FILING_YEAR, 3, 14)
@@ -426,11 +427,11 @@ def _foreign_currency_invoice() -> Invoice:
 
 def test_foreign_currency_conversion_stamp_survives_encrypted_storage_roundtrip(
     tmp_path: Path,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """The fx rate and its date round-trip, and the euro views re-derive from them."""
 
     with isolated_runtime_profile(tmp_path=tmp_path):
-        original = _foreign_currency_invoice()
+        original = _foreign_currency_invoice(authority=operation)
         repo = InvoiceCatalogueRepository()
         repo.save(InvoiceCatalogue(invoices={original.invoice_id: original}))
         loaded = InvoiceCatalogueRepository().load()
@@ -448,7 +449,7 @@ def test_foreign_currency_conversion_stamp_survives_encrypted_storage_roundtrip(
 
 
 @pytest.mark.parametrize("dropped_field", ["fx_rate_date", "fx_rate_source"])
-def test_dropping_either_fx_provenance_field_surfaces_at_load(tmp_path: Path, dropped_field: str) -> None:
+def test_dropping_either_fx_provenance_field_surfaces_at_load(tmp_path: Path, dropped_field: str, operation: GovernedFactSource) -> None:
     """Anti-tautology proof: deleting a stamp field on disk must refuse the load.
 
     ``fx_rate``, ``fx_rate_date`` and ``fx_rate_source`` are an all-or-nothing
@@ -467,7 +468,7 @@ def test_dropping_either_fx_provenance_field_surfaces_at_load(tmp_path: Path, dr
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        invoice = _foreign_currency_invoice()
+        invoice = _foreign_currency_invoice(authority=operation)
         InvoiceCatalogueRepository().save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
 
         removed = _delete_stored_invoice_field(profile, invoice.invoice_id, dropped_field)
@@ -477,7 +478,7 @@ def test_dropping_either_fx_provenance_field_surfaces_at_load(tmp_path: Path, dr
             InvoiceCatalogueRepository().load()
 
 
-def _record_lifecycle_stamped_invoice() -> Invoice:
+def _record_lifecycle_stamped_invoice(authority: GovernedFactSource) -> Invoice:
     """Domestic invoice carrying both record-lifecycle timestamps non-default."""
 
     issued_at = date(FILING_YEAR, 5, 2)
@@ -518,7 +519,7 @@ def _record_lifecycle_stamped_invoice() -> Invoice:
 
 def test_record_lifecycle_timestamps_survive_encrypted_storage_roundtrip(
     tmp_path: Path,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Both record-lifecycle stamps round-trip, distinct from the document date.
 
     These carry the fact the slim business-operation store recorded and the
@@ -529,7 +530,7 @@ def test_record_lifecycle_timestamps_survive_encrypted_storage_roundtrip(
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path):
-        original = _record_lifecycle_stamped_invoice()
+        original = _record_lifecycle_stamped_invoice(authority=operation)
         InvoiceCatalogueRepository().save(InvoiceCatalogue(invoices={original.invoice_id: original}))
         loaded = InvoiceCatalogueRepository().load()
 
@@ -541,7 +542,7 @@ def test_record_lifecycle_timestamps_survive_encrypted_storage_roundtrip(
     assert restored.issued_at == date(FILING_YEAR, 5, 2)
 
 
-def test_dropped_created_at_surfaces_as_inequality_at_load(tmp_path: Path) -> None:
+def test_dropped_created_at_surfaces_as_inequality_at_load(tmp_path: Path, operation: GovernedFactSource) -> None:
     """Anti-tautology proof for the record-lifecycle stamps.
 
     Unlike the fx-rate pair these fields carry no cross-field invariant, so a
@@ -556,7 +557,7 @@ def test_dropped_created_at_surfaces_as_inequality_at_load(tmp_path: Path) -> No
     """
 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        invoice = _record_lifecycle_stamped_invoice()
+        invoice = _record_lifecycle_stamped_invoice(authority=operation)
         InvoiceCatalogueRepository().save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
 
         removed = _delete_stored_invoice_field(profile, invoice.invoice_id, "created_at")

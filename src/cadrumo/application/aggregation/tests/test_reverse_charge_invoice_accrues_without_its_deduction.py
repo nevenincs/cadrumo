@@ -17,6 +17,7 @@ over the published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -53,14 +54,14 @@ def _on(year: int) -> date:
     return date(year, 5, 12)
 
 
-def _invoice(year: int, *, linked: tuple[str, ...] = ()) -> Invoice:
+def _invoice(year: int, *, linked: tuple[str, ...] = (), authority: GovernedFactSource) -> Invoice:
     on = _on(year)
     line = InvoiceLine(
         description="Licencia anual de software",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", on),
+        iva_rate=resolve_iva_rate_token("RATE_21", on, authority=authority),
         iva_amount=_CUOTA,
     )
     return Invoice.model_validate(
@@ -120,8 +121,8 @@ def _declared(screen: ScreenedInvoiceIva, year: int) -> dict[str, Decimal]:
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_family(year: int) -> None:
-    invoice = _invoice(year)
+def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_family(year: int, operation: GovernedFactSource) -> None:
+    invoice = _invoice(year, authority=operation)
 
     screen = _screen(invoice, year, ())
     declared = _declared(screen, year)
@@ -133,9 +134,9 @@ def test_the_self_assessment_is_declared_while_the_deduction_waits_for_its_famil
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_once_the_payment_states_the_family_the_cuota_is_also_deducted(year: int) -> None:
+def test_once_the_payment_states_the_family_the_cuota_is_also_deducted(year: int, operation: GovernedFactSource) -> None:
     movement = _paying_movement()
-    invoice = _invoice(year, linked=(movement.transaction_id,))
+    invoice = _invoice(year, linked=(movement.transaction_id,), authority=operation)
 
     screen = _screen(invoice, year, (movement,))
     declared = _declared(screen, year)

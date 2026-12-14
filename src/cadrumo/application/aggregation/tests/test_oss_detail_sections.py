@@ -9,6 +9,7 @@ what the resolver computes:
   base and cuota.
 * France publishes 20 and 10; Poland publishes 23 and 8.
 """
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -83,13 +84,13 @@ def oss_detail_sections_invoice(
     supply_date: date | None = _SUPPLY,
     issued_at: date | None = None,
     kind: str | None = None,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     dated: dict[str, object] = (
         {}
         if supply_date is None
         else {
             "operation_date": supply_date,
-            "operation_date_role": operation_performed_role(effective_date=supply_date),
+            "operation_date_role": operation_performed_role(effective_date=supply_date, authority=authority),
         }
     )
     return Invoice.model_validate(
@@ -99,7 +100,7 @@ def oss_detail_sections_invoice(
             "issued_at": issued_at or supply_date,
             **dated,
             "counterparty_name": "Cliente ficticio",
-            "invoice_class": invoice_class_simplificada(),
+            "invoice_class": invoice_class_simplificada(authority=authority),
             "counterparty_country": country,
             "base_total": Decimal(base),
             "iva_total": Decimal(cuota),
@@ -193,12 +194,12 @@ def oss_detail_sections_row(
     )
 
 
-def _two_states_two_tiers(regime: Regime) -> tuple[Invoice, ...]:
+def _two_states_two_tiers(regime: Regime, authority: GovernedFactSource) -> tuple[Invoice, ...]:
     return (
-        oss_detail_sections_invoice(regime, "SYNTHETIC-1", country="PL", tier="reduced", base="50.00", cuota="4.00"),
-        oss_detail_sections_invoice(regime, "SYNTHETIC-2", country="FR", tier="general", base="100.00", cuota="20.00"),
-        oss_detail_sections_invoice(regime, "SYNTHETIC-3", country="PL", tier="general", base="100.00", cuota="23.00"),
-        oss_detail_sections_invoice(regime, "SYNTHETIC-4", country="FR", tier="reduced", base="20.00", cuota="2.00"),
+        oss_detail_sections_invoice(regime, "SYNTHETIC-1", country="PL", tier="reduced", base="50.00", cuota="4.00", authority=authority),
+        oss_detail_sections_invoice(regime, "SYNTHETIC-2", country="FR", tier="general", base="100.00", cuota="20.00", authority=authority),
+        oss_detail_sections_invoice(regime, "SYNTHETIC-3", country="PL", tier="general", base="100.00", cuota="23.00", authority=authority),
+        oss_detail_sections_invoice(regime, "SYNTHETIC-4", country="FR", tier="reduced", base="20.00", cuota="2.00", authority=authority),
     )
 
 
@@ -206,7 +207,7 @@ def _two_states_two_tiers(regime: Regime) -> tuple[Invoice, ...]:
 def test_france_and_a_third_state_at_both_rates_take_their_own_rows(
     operation: PinnedAuthorityOperation, regime: Regime
 ) -> None:
-    resolution = resolve(operation, regime, _two_states_two_tiers(regime))
+    resolution = resolve(operation, regime, _two_states_two_tiers(regime, authority=operation))
 
     assert [oss_detail_sections_row(resolution, regime, row) for row in (1, 2, 3, 4)] == [
         ("FR", "S", Decimal("20"), Decimal("100.00"), Decimal("20.00")),
@@ -230,10 +231,10 @@ def test_lines_at_one_destination_and_rate_sum_into_one_row(
         (
             oss_detail_sections_invoice(
                 regime, "SYNTHETIC-1", country="FR", tier="general", base="100.00", cuota="20.00"
-            ),
+            , authority=operation),
             oss_detail_sections_invoice(
                 regime, "SYNTHETIC-2", country="FR", tier="general", base="50.00", cuota="10.00"
-            ),
+            , authority=operation),
         ),
     )
 
@@ -251,7 +252,7 @@ def test_lines_at_one_destination_and_rate_sum_into_one_row(
 def test_union_closes_its_goods_and_establishment_tables_empty_on_the_same_read(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    resolution = resolve(operation, UNION, _two_states_two_tiers(UNION))
+    resolution = resolve(operation, UNION, _two_states_two_tiers(UNION, authority=operation))
 
     closed = {row_set.record_id: row_set for row_set in resolution.closed_record_row_sets}
     assert sorted(closed) == [
@@ -282,10 +283,10 @@ def test_union_goods_stay_unrouted_because_the_invoice_has_no_state_of_dispatch(
         (
             oss_detail_sections_invoice(
                 UNION, "SYNTHETIC-1", country="FR", tier="general", base="100.00", cuota="20.00"
-            ),
+            , authority=operation),
             oss_detail_sections_invoice(
                 UNION, "SYNTHETIC-2", country="FR", tier="general", base="100.00", cuota="20.00", kind=kind
-            ),
+            , authority=operation),
         ),
     )
 
@@ -300,7 +301,7 @@ def test_a_line_of_another_regime_stays_unrouted_on_this_revision(operation: Pin
         (
             oss_detail_sections_invoice(
                 IMPORT, "SYNTHETIC-1", country="FR", tier="general", base="100.00", cuota="20.00"
-            ),
+            , authority=operation),
         ),
     )
 
@@ -317,7 +318,7 @@ def test_union_services_in_the_state_of_identification_are_refused(operation: Pi
             (
                 oss_detail_sections_invoice(
                     UNION, "SYNTHETIC-1", country="ES", tier="general", base="100.00", cuota="21.00"
-                ),
+                , authority=operation),
             ),
         )
     assert refused.value.translated_message == "aggregation.oss_ioss.errors.detail_consumption_state_excluded"
@@ -333,7 +334,7 @@ def test_spain_is_an_ordinary_state_of_consumption_outside_the_union_scheme(
         (
             oss_detail_sections_invoice(
                 regime, "SYNTHETIC-1", country="ES", tier="general", base="100.00", cuota="21.00"
-            ),
+            , authority=operation),
         ),
     )
 
@@ -367,7 +368,7 @@ def test_a_date_before_the_published_rates_refuses_a_figure_the_projection_does_
                     base="100.00",
                     cuota="19.60",
                     supply_date=uncovered,
-                ),
+                , authority=operation),
             ),
             period=regime.period(uncovered),
         )
@@ -393,7 +394,7 @@ def test_union_rows_either_side_of_a_rate_change_carry_their_own_percentage(
                 base="100.00",
                 cuota=str(before_cuota),
                 supply_date=change.last_day_before,
-            ),
+            , authority=operation),
             oss_detail_sections_invoice(
                 UNION,
                 "SYNTHETIC-AFTER",
@@ -402,7 +403,7 @@ def test_union_rows_either_side_of_a_rate_change_carry_their_own_percentage(
                 base="200.00",
                 cuota=str(after_cuota),
                 supply_date=change.first_day_after,
-            ),
+            , authority=operation),
         ),
         period=UNION.period(change.first_day_after),
     )
@@ -432,7 +433,7 @@ def test_union_refuses_an_issue_date_standing_in_for_the_devengo_across_a_rate_c
                     cuota=str(cuota),
                     supply_date=None,
                     issued_at=change.first_day_after,
-                ),
+                , authority=operation),
             ),
             period=UNION.period(change.first_day_after),
         )
@@ -460,7 +461,7 @@ def test_importacion_files_by_month_so_each_side_of_a_change_is_its_own_return(
                 cuota=str(cuota),
                 supply_date=None,
                 issued_at=change.first_day_after,
-            ),
+            , authority=operation),
         ),
         period=IMPORT.period(change.first_day_after),
     )
@@ -493,14 +494,14 @@ def _distinct_rows(operation: PinnedAuthorityOperation, regime: Regime, count: i
             tier=tier,
             base="100.00",
             cuota=str(round_to_cents(pct)),
-        )
+        , authority=operation)
         for index, (state, tier, pct) in enumerate(sorted(tiers)[:count], start=1)
     )
 
 
 @pytest.mark.parametrize("regime", _REGIMES, ids=_regime_ids)
 def test_twenty_eight_rows_fill_the_page(operation: PinnedAuthorityOperation, regime: Regime) -> None:
-    resolution = resolve(operation, regime, _distinct_rows(operation, regime, 28))
+    resolution = resolve(operation, regime, _distinct_rows(operation, regime, 28, authority=operation))
 
     closed = {row_set.record_id: row_set for row_set in resolution.closed_record_row_sets}
     assert all(row.occupied for row in closed[regime.record].rows)
@@ -512,7 +513,7 @@ def test_a_twenty_ninth_row_is_refused_rather_than_exported_short(
     operation: PinnedAuthorityOperation, regime: Regime
 ) -> None:
     with pytest.raises(AggregationValidationError) as refused:
-        resolve(operation, regime, _distinct_rows(operation, regime, 29))
+        resolve(operation, regime, _distinct_rows(operation, regime, 29, authority=operation))
     assert refused.value.translated_message == "aggregation.oss_ioss.errors.detail_rows_exceed_page"
     assert refused.value.context is not None
     assert refused.value.context["rows"] == "29"

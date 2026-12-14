@@ -18,6 +18,7 @@ mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -137,7 +138,7 @@ def test_a_received_rectificativa_row_imports_with_every_fact(
     assert str(invoice.rectification_cause) == cause
     assert str(invoice.rectification_direction) == direction
     assert invoice.document_received_on == received
-    assert missing_rectification_facts(invoice) == ()
+    assert missing_rectification_facts(invoice, authority=operation) == ()
 
 
 def test_a_rectificativa_row_missing_facts_imports_and_stays_blocked(
@@ -166,7 +167,7 @@ def test_a_rectificativa_row_missing_facts_imports_and_stays_blocked(
     assert invoice.rectification_cause is None
     assert invoice.rectification_direction is None
     assert invoice.document_received_on is None
-    assert missing_rectification_facts(invoice) == tuple(
+    assert missing_rectification_facts(invoice, authority=operation) == tuple(
         fact
         for fact in required_rectification_facts(InvoiceKind.RECEIVED)
         if fact is not RectificationFact.RECTIFICATION_METHOD
@@ -252,7 +253,7 @@ def test_an_ordinaria_row_without_the_columns_is_unchanged(tmp_path: Path, opera
     assert str(invoice.invoice_class) == "ORDINARIA"
     assert invoice.series is None
     assert invoice.rectifies_invoice_number is None
-    assert missing_rectification_facts(invoice) == ()
+    assert missing_rectification_facts(invoice, authority=operation) == ()
     assert invoice.base_total == Decimal("1000.00")
 
 

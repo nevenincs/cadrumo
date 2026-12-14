@@ -24,6 +24,7 @@ Every figure is invoice arithmetic worked out here, with synthetic data.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -237,8 +238,8 @@ def _issued_invoice(
     retencion: Decimal,
     linked: str | None,
     issued_at: date | None = None,
-) -> Invoice:
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_WITHHELD_YEAR, 1, 1))
+ authority: GovernedFactSource) -> Invoice:
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_WITHHELD_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -271,7 +272,7 @@ def _issued_invoice(
     )
 
 
-def _persist_ledger(secure_objects: SecureObjectRepository, *, older: tuple[Invoice, ...] = ()) -> None:
+def _persist_ledger(secure_objects: SecureObjectRepository, *, older: tuple[Invoice, ...] = (), authority: GovernedFactSource) -> None:
     """The capped quarter's two invoiced receipts, and an earlier year's receipt paid in full."""
     receipts = [_receipt(number, value_date=date(_WITHHELD_YEAR, 2, 10), cash=cash) for number, _, _, cash in _INVOICES]
     unwithheld = _receipt(
@@ -283,7 +284,7 @@ def _persist_ledger(secure_objects: SecureObjectRepository, *, older: tuple[Invo
     )
     catalogue = TransactionCatalogue.from_transactions((*receipts, unwithheld))
     invoices = tuple(
-        _issued_invoice(number, base=base, retencion=retencion, linked=receipt.transaction_id)
+        _issued_invoice(number, base=base, retencion=retencion, linked=receipt.transaction_id, authority=authority)
         for (number, base, retencion, _), receipt in zip(_INVOICES, receipts, strict=True)
     )
     for invoice, receipt in zip(invoices, receipts, strict=True):
@@ -389,9 +390,9 @@ def _verify(revision: CalculationRevision, operation: PinnedAuthorityOperation) 
     ).report
 
 
-def test_stated_retenciones_reach_casilla_06_at_filing_grade(secure_objects: SecureObjectRepository) -> None:
+def test_stated_retenciones_reach_casilla_06_at_filing_grade(secure_objects: SecureObjectRepository, operation: GovernedFactSource) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects)
+    _persist_ledger(secure_objects, authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
@@ -424,7 +425,7 @@ def test_stated_retenciones_reach_casilla_06_at_filing_grade(secure_objects: Sec
 
 def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
     secure_objects: SecureObjectRepository,
-) -> None:
+ operation: GovernedFactSource) -> None:
     _seed_taxpayer_profile()
     with bundled_indexed_authority().operation() as operation:
         floor = operation.supported_filing_years().floor
@@ -434,8 +435,8 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
             retencion=Decimal("150.00"),
             linked=None,
             issued_at=date(floor - 1, 2, 10),
-        )
-        _persist_ledger(secure_objects, older=(older,))
+        , authority=operation)
+        _persist_ledger(secure_objects, older=(older,), authority=operation)
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)
         revision = _calculate(work_unit, operation)
 
@@ -448,9 +449,9 @@ def test_an_invoice_older_than_the_filing_years_stays_readable_and_moves_no_box(
 
 def test_receipts_without_a_retencion_state_casilla_06_zero_and_pass_the_gate(
     secure_objects: SecureObjectRepository,
-) -> None:
+ operation: GovernedFactSource) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects)
+    _persist_ledger(secure_objects, authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _ZERO_YEAR, operation)
@@ -513,9 +514,9 @@ def _store_as_filed_before_stamps(
 
 def test_a_revision_filed_before_screen_stamps_with_a_casilla_06_figure_still_exports(
     secure_objects: SecureObjectRepository,
-) -> None:
+ operation: GovernedFactSource) -> None:
     _seed_taxpayer_profile()
-    _persist_ledger(secure_objects)
+    _persist_ledger(secure_objects, authority=operation)
 
     with bundled_indexed_authority().operation() as operation:
         work_unit = _work_unit(secure_objects, _WITHHELD_YEAR, operation)

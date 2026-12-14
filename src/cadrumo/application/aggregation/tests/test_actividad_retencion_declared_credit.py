@@ -20,6 +20,7 @@ which no single rate over the 3.000,00 combined base reproduces.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -127,8 +128,8 @@ def _issued_invoice(
     linked_transaction_ids: tuple[str, ...],
     retention_amount: Decimal | None,
     retention_rate: Decimal | None,
-) -> Invoice:
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1))
+ authority: GovernedFactSource) -> Invoice:
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -161,7 +162,7 @@ def _issued_invoice(
     )
 
 
-def declared_pair() -> tuple[TransactionCatalogue, InvoiceCatalogue]:
+def declared_pair(authority: GovernedFactSource) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     """Two issued invoices whose retención each invoice states, at 15 % and 7 %."""
     profesional = _transaction(provider_id="cobro-15", cash=_PROFESIONAL_CASH)
     reduced = _transaction(provider_id="cobro-07", cash=_REDUCED_CASH)
@@ -173,14 +174,14 @@ def declared_pair() -> tuple[TransactionCatalogue, InvoiceCatalogue]:
             linked_transaction_ids=(profesional.transaction_id,),
             retention_amount=_PROFESIONAL_RETENCION,
             retention_rate=Decimal("0.15"),
-        ),
+        , authority=authority),
         _issued_invoice(
             number="F-2026-002",
             base=_REDUCED_BASE,
             linked_transaction_ids=(reduced.transaction_id,),
             retention_amount=_REDUCED_RETENCION,
             retention_rate=Decimal("0.07"),
-        ),
+        , authority=authority),
     )
     for invoice, transaction in zip(invoices, (profesional, reduced), strict=True):
         catalogue = link_invoice(catalogue, transaction.transaction_id, invoice.invoice_id)
@@ -205,14 +206,14 @@ def _aggregate(
     )
 
 
-def test_declared_retenciones_at_two_rates_reach_the_credit() -> None:
+def test_declared_retenciones_at_two_rates_reach_the_credit(operation: GovernedFactSource) -> None:
     """Both invoices' stated retención enters the credit, each at its own rate.
 
     The oracle is invoice arithmetic: 150,00 at 15 % of 1.000,00 and 140,00 at
     7 % of 2.000,00, so the credit is 290,00. No single rate over the combined
     3.000,00 base reproduces that figure, which is why two rates are used.
     """
-    transactions, invoices = declared_pair()
+    transactions, invoices = declared_pair(authority=operation)
 
     aggregation = _aggregate(transactions, invoices)
     revision = m130_2026_q1_revision()
@@ -225,13 +226,13 @@ def test_declared_retenciones_at_two_rates_reach_the_credit() -> None:
     assert partition.unresolved_observations == ()
 
 
-def test_every_consumed_row_carries_its_declaring_marker() -> None:
+def test_every_consumed_row_carries_its_declaring_marker(operation: GovernedFactSource) -> None:
     """Marker propagation: the credit's rows say where their figure came from.
 
     The marker is what the fact dispatches on, so a row whose figure the invoice
     states and one reconstructed from cash must not arrive indistinguishable.
     """
-    transactions, invoices = declared_pair()
+    transactions, invoices = declared_pair(authority=operation)
 
     observations = _aggregate(transactions, invoices).observations
 
@@ -245,7 +246,7 @@ def test_every_consumed_row_carries_its_declaring_marker() -> None:
     }
 
 
-def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged() -> None:
+def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged(operation: GovernedFactSource) -> None:
     """An unlinked net-paid receipt is reported, and adds nothing to the credit.
 
     Same two declared invoices as the positive case, plus a third receipt banked
@@ -253,7 +254,7 @@ def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged() -
     retención is reconstructed, so the credit stays at 290,00 and the excluded
     amount is reported with its count.
     """
-    transactions, invoices = declared_pair()
+    transactions, invoices = declared_pair(authority=operation)
     inferred = _transaction(provider_id="cobro-sin-factura", cash=Decimal("850.00"))
     transactions = TransactionCatalogue.from_transactions((*transactions.values(), inferred))
 
@@ -272,7 +273,7 @@ def test_an_inferred_row_raises_the_advisory_and_leaves_the_credit_unchanged() -
     assert inferred.transaction_id in reported, "the excluded row must be reported, not silently dropped"
 
 
-def test_a_substrate_less_row_is_unresolved_rather_than_a_proven_zero() -> None:
+def test_a_substrate_less_row_is_unresolved_rather_than_a_proven_zero(operation: GovernedFactSource) -> None:
     """A row the substrate cannot price reports UNKNOWN, never nothing withheld.
 
     An activity receipt with no taxable base and no linked invoice leaves the
@@ -280,7 +281,7 @@ def test_a_substrate_less_row_is_unresolved_rather_than_a_proven_zero() -> None:
     nothing, which the ledger does not know, so it is reported as unresolved and
     the credit stays at the declared 290,00.
     """
-    transactions, invoices = declared_pair()
+    transactions, invoices = declared_pair(authority=operation)
     substrate_less = _transaction(provider_id="cobro-sin-base", cash=Decimal("400.00"))
     transactions = TransactionCatalogue.from_transactions((*transactions.values(), substrate_less))
 
@@ -301,7 +302,7 @@ def test_a_substrate_less_row_is_unresolved_rather_than_a_proven_zero() -> None:
     assert observation not in partition.inferred_observations
 
 
-def test_employment_and_non_activity_rows_never_reach_the_credit() -> None:
+def test_employment_and_non_activity_rows_never_reach_the_credit(operation: GovernedFactSource) -> None:
     """Only actividad-económica receipts feed the credit.
 
     An employment receipt's withholding is Modelo 100 casilla 0596's subject and
@@ -314,7 +315,7 @@ def test_employment_and_non_activity_rows_never_reach_the_credit() -> None:
     reported as inferred or unresolved, because neither leaves a retención
     undetermined: there is none to determine.
     """
-    transactions, invoices = declared_pair()
+    transactions, invoices = declared_pair(authority=operation)
     employment = _transaction(
         provider_id="nomina",
         cash=Decimal("1800.00"),
@@ -340,14 +341,14 @@ def test_employment_and_non_activity_rows_never_reach_the_credit() -> None:
     assert reported == set()
 
 
-def test_the_unrouted_quantity_screen_is_silent_while_a_binding_draws_the_retencion() -> None:
+def test_the_unrouted_quantity_screen_is_silent_while_a_binding_draws_the_retencion(operation: GovernedFactSource) -> None:
     """The screen reports only a retención no binding draws.
 
     Silence here is not a property of the rows: strip the retención binding from
     the revision and the same rows produce the finding, which is what proves the
     screen was watching rather than switched off.
     """
-    transactions, invoices = declared_pair()
+    transactions, invoices = declared_pair(authority=operation)
     observations = _aggregate(transactions, invoices).observations
 
     assert unrouted_ledger_renta_income_quantities(m130_2026_q1_revision(), observations) == ()
@@ -361,7 +362,7 @@ def test_the_unrouted_quantity_screen_is_silent_while_a_binding_draws_the_retenc
     assert stripped[0].total == _DECLARED_CREDIT
 
 
-def test_the_fourth_quarter_credit_agrees_with_the_same_ledger_read_annually() -> None:
+def test_the_fourth_quarter_credit_agrees_with_the_same_ledger_read_annually(operation: GovernedFactSource) -> None:
     """The cumulative fourth quarter credits exactly the ejercicio's declared retención.
 
     Modelo 130 casilla 06 accumulates from the start of the year, so the fourth
@@ -369,7 +370,7 @@ def test_the_fourth_quarter_credit_agrees_with_the_same_ledger_read_annually() -
     consistency the annual declaration has to agree with, asserted against the
     hand-derived 290,00 rather than against either read's own output.
     """
-    transactions, invoices = declared_pair()
+    transactions, invoices = declared_pair(authority=operation)
 
     fourth_quarter = _aggregate(transactions, invoices, period=_Q4)
     revision = m130_2026_q1_revision()

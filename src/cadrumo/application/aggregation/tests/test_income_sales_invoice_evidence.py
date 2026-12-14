@@ -16,6 +16,7 @@ formula under test.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -112,8 +113,8 @@ def _invoice(
     retention_rate: str = "0.15",
     number: str = "F-2024-001",
     iva_category: IvaCategory | None = _DEFAULT_IVA_CATEGORY,
-) -> Invoice:
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1))
+ authority: GovernedFactSource) -> Invoice:
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(_YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Servicios profesionales",
@@ -150,14 +151,14 @@ def _linked(
     *,
     cash: str = "1060.00",
     retention_rate: str = "0.15",
-    **invoice_kwargs: Any,
+     authority: GovernedFactSource, **invoice_kwargs: Any,
 ) -> tuple[TransactionCatalogue, InvoiceCatalogue]:
     transaction = _transaction(cash=cash)
     invoice = _invoice(
         linked_transaction_ids=(transaction.transaction_id,),
         retention_rate=retention_rate,
         **invoice_kwargs,  # type: ignore[arg-type]
-    )
+    , authority=authority)
     catalogue = link_invoice(
         TransactionCatalogue.from_transactions((transaction,)),
         transaction.transaction_id,
@@ -166,9 +167,9 @@ def _linked(
     return catalogue, build_invoice_catalogue((invoice,))
 
 
-def test_a_linked_sales_invoice_puts_casilla_01_on_the_base_not_the_cash() -> None:
+def test_a_linked_sales_invoice_puts_casilla_01_on_the_base_not_the_cash(operation: GovernedFactSource) -> None:
     """The defect this path closes: 1060 credited, 1000 declared."""
-    transactions, invoices = _linked()
+    transactions, invoices = _linked(authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         transactions,
@@ -188,9 +189,9 @@ def test_a_linked_sales_invoice_puts_casilla_01_on_the_base_not_the_cash() -> No
     assert observation.grounding is LedgerIncomeGrounding.SUBSTRATE_DECLARED
 
 
-def test_the_declared_retencion_is_preferred_over_the_inference() -> None:
+def test_the_declared_retencion_is_preferred_over_the_inference(operation: GovernedFactSource) -> None:
     """A figure the invoice states beats one reconstructed from the bank credit."""
-    transactions, invoices = _linked()
+    transactions, invoices = _linked(authority=operation)
 
     observation = aggregate_renta_income_ledger(
         transactions,
@@ -216,7 +217,7 @@ def test_the_declared_retencion_is_preferred_over_the_inference() -> None:
     )
 
 
-def test_a_declared_retencion_is_never_screened_by_the_rate_advisory() -> None:
+def test_a_declared_retencion_is_never_screened_by_the_rate_advisory(operation: GovernedFactSource) -> None:
     """The advisory discloses INFERENCES; it does not second-guess a document.
 
     The exclusion is implemented -- ``DECLARED_ON_LINKED_INVOICE`` is absent from
@@ -234,7 +235,7 @@ def test_a_declared_retencion_is_never_screened_by_the_rate_advisory() -> None:
         cash="1086.55",
         retention_amount="123.45",
         retention_rate="0.12345",
-    )
+    , authority=operation)
 
     observations = aggregate_renta_income_ledger(
         transactions,
@@ -267,14 +268,14 @@ def test_a_declared_retencion_is_never_screened_by_the_rate_advisory() -> None:
     assert inferred_actividad_retencion_rate_advisory_observations(observations) == ()
 
 
-def test_the_annual_m100_path_grounds_identically_to_the_quarterly_one() -> None:
+def test_the_annual_m100_path_grounds_identically_to_the_quarterly_one(operation: GovernedFactSource) -> None:
     """Both entry points must ground the same row the same way.
 
     The single production call site chooses between them by modelo, so a row
     grounded on one path and not the other would declare different income on
     the annual return than the quarterly payments it reconciles against.
     """
-    transactions, invoices = _linked()
+    transactions, invoices = _linked(authority=operation)
 
     quarterly = aggregate_renta_income_ledger(
         transactions,
@@ -323,7 +324,7 @@ def test_an_unlinked_row_is_untouched_by_the_evidence_path() -> None:
     assert aggregation.observations[0].grounding is LedgerIncomeGrounding.CASH_FALLBACK
 
 
-def test_a_credit_matching_the_gross_rather_than_the_net_is_refused() -> None:
+def test_a_credit_matching_the_gross_rather_than_the_net_is_refused(operation: GovernedFactSource) -> None:
     """The guard that must NOT be copied from the expense side.
 
     An expense pays the whole contraprestación, so that pipeline asserts the
@@ -331,7 +332,7 @@ def test_a_credit_matching_the_gross_rather_than_the_net_is_refused() -> None:
     a credit of the full 1210 does not describe this payment and the link is
     refused rather than applied.
     """
-    transactions, invoices = _linked(cash="1210.00")
+    transactions, invoices = _linked(cash="1210.00", authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         transactions,
@@ -348,9 +349,9 @@ def test_a_credit_matching_the_gross_rather_than_the_net_is_refused() -> None:
     assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1210.00")
 
 
-def test_an_invoice_without_retencion_is_matched_on_its_gross() -> None:
+def test_an_invoice_without_retencion_is_matched_on_its_gross(operation: GovernedFactSource) -> None:
     """With no retención declared, net and gross coincide and the row grounds."""
-    transactions, invoices = _linked(cash="1210.00", retention_amount=None)
+    transactions, invoices = _linked(cash="1210.00", retention_amount=None, authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         transactions,
@@ -368,9 +369,9 @@ def test_an_invoice_without_retencion_is_matched_on_its_gross() -> None:
     assert aggregation.observations[0].withheld_amount == Decimal("0")
 
 
-def test_a_received_invoice_is_refused_as_income_evidence() -> None:
+def test_a_received_invoice_is_refused_as_income_evidence(operation: GovernedFactSource) -> None:
     """A purchase invoice is not this taxpayer's income, whatever it is linked to."""
-    transactions, invoices = _linked(kind=InvoiceKind.RECEIVED)
+    transactions, invoices = _linked(kind=InvoiceKind.RECEIVED, authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         transactions,
@@ -387,9 +388,9 @@ def test_a_received_invoice_is_refused_as_income_evidence() -> None:
     assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1060.00")
 
 
-def test_an_invoice_from_another_bucket_is_refused() -> None:
+def test_an_invoice_from_another_bucket_is_refused(operation: GovernedFactSource) -> None:
     """Evidence must belong to the bucket whose return is being built."""
-    transactions, invoices = _linked(bucket_id=_OTHER_BUCKET)
+    transactions, invoices = _linked(bucket_id=_OTHER_BUCKET, authority=operation)
 
     aggregation = aggregate_renta_income_ledger(
         transactions,
@@ -406,7 +407,7 @@ def test_an_invoice_from_another_bucket_is_refused() -> None:
     assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1060.00")
 
 
-def test_a_link_held_on_the_movement_alone_still_pairs_the_receipt() -> None:
+def test_a_link_held_on_the_movement_alone_still_pairs_the_receipt(operation: GovernedFactSource) -> None:
     """A link is one fact on two records, read from either side.
 
     The movement names its invoice while the invoice does not yet list the
@@ -415,7 +416,7 @@ def test_a_link_held_on_the_movement_alone_still_pairs_the_receipt() -> None:
     casilla 01: hand-derived, 1000.00 rather than the 1060.00 cash.
     """
     transaction = _transaction(cash="1060.00")
-    invoice = _invoice(linked_transaction_ids=())
+    invoice = _invoice(linked_transaction_ids=(), authority=operation)
     transactions = link_invoice(
         TransactionCatalogue.from_transactions((transaction,)),
         transaction.transaction_id,
@@ -437,10 +438,10 @@ def test_a_link_held_on_the_movement_alone_still_pairs_the_receipt() -> None:
     assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1000.00")
 
 
-def test_an_invoice_spanning_several_transactions_is_refused() -> None:
+def test_an_invoice_spanning_several_transactions_is_refused(operation: GovernedFactSource) -> None:
     """A part-paid invoice cannot attribute its whole base to one credit."""
     transaction = _transaction(cash="1060.00")
-    invoice = _invoice(linked_transaction_ids=(transaction.transaction_id, "e" * 64))
+    invoice = _invoice(linked_transaction_ids=(transaction.transaction_id, "e" * 64), authority=operation)
     transactions = link_invoice(
         TransactionCatalogue.from_transactions((transaction,)),
         transaction.transaction_id,
@@ -464,11 +465,11 @@ def test_an_invoice_spanning_several_transactions_is_refused() -> None:
     assert aggregation.casilla_aggregation.casilla_values["01"] == Decimal("1060.00")
 
 
-def test_each_guard_reports_its_own_reason() -> None:
+def test_each_guard_reports_its_own_reason(operation: GovernedFactSource) -> None:
     """Five distinct repairs must not present as one generic mismatch."""
     reasons = {
         aggregate_renta_income_ledger(
-            *_linked(kind=InvoiceKind.RECEIVED),
+            *_linked(kind=InvoiceKind.RECEIVED, authority=operation),
             bucket_id=_BUCKET,
             period=_QUARTER,
             modelo="130",
@@ -479,7 +480,7 @@ def test_each_guard_reports_its_own_reason() -> None:
         .observations[0]
         .sales_invoice_refusal,
         aggregate_renta_income_ledger(
-            *_linked(bucket_id=_OTHER_BUCKET),
+            *_linked(bucket_id=_OTHER_BUCKET, authority=operation),
             bucket_id=_BUCKET,
             period=_QUARTER,
             modelo="130",
@@ -490,7 +491,7 @@ def test_each_guard_reports_its_own_reason() -> None:
         .observations[0]
         .sales_invoice_refusal,
         aggregate_renta_income_ledger(
-            *_linked(cash="1210.00"),
+            *_linked(cash="1210.00", authority=operation),
             bucket_id=_BUCKET,
             period=_QUARTER,
             modelo="130",
@@ -505,7 +506,7 @@ def test_each_guard_reports_its_own_reason() -> None:
     assert len(reasons) == 3, "distinct guards collapsed onto one reason"
 
 
-def test_an_instalment_paid_invoice_still_declares_its_cash() -> None:
+def test_an_instalment_paid_invoice_still_declares_its_cash(operation: GovernedFactSource) -> None:
     """The regression that made this path degrade rather than exclude.
 
     One invoice settled in two instalments is ordinary for professional work.
@@ -519,7 +520,7 @@ def test_an_instalment_paid_invoice_still_declares_its_cash() -> None:
     """
     first = _transaction(cash="530.00", provider_id="instalment-1")
     second = _transaction(cash="530.00", provider_id="instalment-2")
-    invoice = _invoice(linked_transaction_ids=(first.transaction_id, second.transaction_id))
+    invoice = _invoice(linked_transaction_ids=(first.transaction_id, second.transaction_id), authority=operation)
     transactions = TransactionCatalogue.from_transactions((first, second))
     for transaction in (first, second):
         transactions = link_invoice(transactions, transaction.transaction_id, invoice.invoice_id)
@@ -545,7 +546,7 @@ def test_an_instalment_paid_invoice_still_declares_its_cash() -> None:
     assert all(observation.grounding is LedgerIncomeGrounding.CASH_FALLBACK for observation in aggregation.observations)
 
 
-def test_no_evidence_guard_ever_removes_income_from_the_aggregation() -> None:
+def test_no_evidence_guard_ever_removes_income_from_the_aggregation(operation: GovernedFactSource) -> None:
     """The contract the issue-reason enum already stated, now enforced.
 
     An unevidenced ingreso must still be declared -- only an unevidenced gasto
@@ -553,9 +554,9 @@ def test_no_evidence_guard_ever_removes_income_from_the_aggregation() -> None:
     cannot quietly reintroduce an exclusion.
     """
     cases = (
-        _linked(kind=InvoiceKind.RECEIVED),
-        _linked(bucket_id=_OTHER_BUCKET),
-        _linked(cash="1210.00"),
+        _linked(kind=InvoiceKind.RECEIVED, authority=operation),
+        _linked(bucket_id=_OTHER_BUCKET, authority=operation),
+        _linked(cash="1210.00", authority=operation),
     )
     for transactions, invoices in cases:
         aggregation = aggregate_renta_income_ledger(
@@ -573,7 +574,7 @@ def test_no_evidence_guard_ever_removes_income_from_the_aggregation() -> None:
         assert aggregation.casilla_aggregation.casilla_values["01"] > Decimal("0")
 
 
-def test_an_uncategorised_invoice_grounds_its_irpf_base_and_retencion() -> None:
+def test_an_uncategorised_invoice_grounds_its_irpf_base_and_retencion(operation: GovernedFactSource) -> None:
     """An undeclared IVA treatment is an IVA defect, not an IRPF one.
 
     This invoice satisfies every linkage guard: same bucket, ISSUED, reciprocal
@@ -583,7 +584,7 @@ def test_an_uncategorised_invoice_grounds_its_irpf_base_and_retencion() -> None:
     facts that treatment does not change. Hand-derived: base 1000.00 enters
     casilla 01 and the stated 150.00 is a declared retención.
     """
-    transactions, invoices = _linked(iva_category=None)
+    transactions, invoices = _linked(iva_category=None, authority=operation)
 
     result = aggregate_renta_income_ledger(
         transactions,
@@ -604,14 +605,14 @@ def test_an_uncategorised_invoice_grounds_its_irpf_base_and_retencion() -> None:
     assert observation.withheld_derivation is LedgerWithholdingDerivation.DECLARED_ON_LINKED_INVOICE
 
 
-def test_a_category_that_contradicts_its_cuota_is_still_refused() -> None:
+def test_a_category_that_contradicts_its_cuota_is_still_refused(operation: GovernedFactSource) -> None:
     """The IRPF reading admits only the undeclared treatment, not every defect.
 
     An exempt category carries no cuota by law, so this invoice's 21 per cent
     cuota contradicts it: the record is not interpretable and the row degrades
     to its cash with the refusal named.
     """
-    transactions, invoices = _linked(iva_category=IvaCategory("domestic_exempt"))
+    transactions, invoices = _linked(iva_category=IvaCategory("domestic_exempt"), authority=operation)
 
     result = aggregate_renta_income_ledger(
         transactions,
@@ -629,14 +630,14 @@ def test_a_category_that_contradicts_its_cuota_is_still_refused() -> None:
     assert observation.grounding is LedgerIncomeGrounding.CASH_FALLBACK
 
 
-def test_a_categorised_invoice_still_grounds_on_its_base() -> None:
+def test_a_categorised_invoice_still_grounds_on_its_base(operation: GovernedFactSource) -> None:
     """The coherence check must not refuse the invoices this path exists to ground.
 
     The companion to the case above: identical in every respect except that the
     IVA treatment is declared. A guard that rejected both would look correct on
     the refusal test alone while destroying the feature.
     """
-    transactions, invoices = _linked()
+    transactions, invoices = _linked(authority=operation)
 
     result = aggregate_renta_income_ledger(
         transactions,

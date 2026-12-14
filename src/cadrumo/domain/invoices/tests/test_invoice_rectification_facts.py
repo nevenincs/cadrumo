@@ -27,6 +27,7 @@ vocabulary. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -108,7 +109,7 @@ def _served_tokens() -> tuple[str, str, str]:
     )
 
 
-def test_a_rectificativa_carries_every_fact_the_document_states() -> None:
+def test_a_rectificativa_carries_every_fact_the_document_states(operation: GovernedFactSource) -> None:
     """The four facts round trip onto the record as the projected registry tokens."""
     method, cause, direction = _served_tokens()
 
@@ -123,10 +124,10 @@ def test_a_rectificativa_carries_every_fact_the_document_states() -> None:
     assert str(invoice.rectification_cause) == cause
     assert str(invoice.rectification_direction) == direction
     assert invoice.document_received_on == date(_YEAR, 4, 20)
-    assert missing_rectification_facts(invoice) == ()
+    assert missing_rectification_facts(invoice, authority=operation) == ()
 
 
-def test_a_rectificativa_stating_none_of_the_facts_is_admitted_and_reports_every_gap() -> None:
+def test_a_rectificativa_stating_none_of_the_facts_is_admitted_and_reports_every_gap(operation: GovernedFactSource) -> None:
     """The record takes the document as it arrived; the gaps are reported, never defaulted."""
     invoice = _rectificativa()
 
@@ -134,19 +135,19 @@ def test_a_rectificativa_stating_none_of_the_facts_is_admitted_and_reports_every
     assert invoice.rectification_cause is None
     assert invoice.rectification_direction is None
     assert invoice.document_received_on is None
-    assert missing_rectification_facts(invoice) == required_rectification_facts(InvoiceKind.RECEIVED)
+    assert missing_rectification_facts(invoice, authority=operation) == required_rectification_facts(InvoiceKind.RECEIVED)
 
 
-def test_the_issued_side_needs_no_reception_date() -> None:
+def test_the_issued_side_needs_no_reception_date(operation: GovernedFactSource) -> None:
     """LIVA art. 114.Dos keys the recipient's period on reception; an issuer states none."""
     issued = _rectificativa(kind=InvoiceKind.ISSUED)
 
-    assert RectificationFact.DOCUMENT_RECEIVED_ON not in missing_rectification_facts(issued)
-    assert missing_rectification_facts(issued) == required_rectification_facts(InvoiceKind.ISSUED)
-    assert len(missing_rectification_facts(issued)) == 3
+    assert RectificationFact.DOCUMENT_RECEIVED_ON not in missing_rectification_facts(issued, authority=operation)
+    assert missing_rectification_facts(issued, authority=operation) == required_rectification_facts(InvoiceKind.ISSUED)
+    assert len(missing_rectification_facts(issued, authority=operation)) == 3
 
 
-def test_an_ordinaria_needs_none_of_the_facts() -> None:
+def test_an_ordinaria_needs_none_of_the_facts(operation: GovernedFactSource) -> None:
     """A document of any other class states no rectification fact, so none is missing."""
     ordinaria = _rectificativa(
         invoice_class=InvoiceClass.from_registry("ORDINARIA"),
@@ -154,7 +155,7 @@ def test_an_ordinaria_needs_none_of_the_facts() -> None:
         rectifies_invoice_number=None,
     )
 
-    assert missing_rectification_facts(ordinaria) == ()
+    assert missing_rectification_facts(ordinaria, authority=operation) == ()
 
 
 @pytest.mark.parametrize(

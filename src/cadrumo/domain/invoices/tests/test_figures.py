@@ -5,6 +5,7 @@ rate slot names, never from a run of the code under test.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator, Mapping
 from datetime import date, timedelta
@@ -434,8 +435,8 @@ def test_each_rate_slot_in_and_out_of_force_through_the_real_authority(
     on_date: date,
     transitional_in_force: dict[str, str],
     transitional_out: set[str],
-) -> None:
-    slots = {str(slot.slot): slot for slot in dated_rate_slots(on_date)}
+ operation: GovernedFactSource) -> None:
+    slots = {str(slot.slot): slot for slot in dated_rate_slots(on_date, authority=operation)}
 
     assert set(slots) == set(_STANDING) | _NONNUMERIC | set(transitional_in_force) | transitional_out
     for token, fraction in {**_STANDING, **transitional_in_force}.items():
@@ -462,11 +463,11 @@ def test_each_rate_slot_in_and_out_of_force_through_the_real_authority(
 
 def test_a_date_before_the_filing_years_still_has_its_ordinary_rates_and_no_temporary_ones(
     _authority_operation: PinnedAuthorityOperation,
-) -> None:
+ operation: GovernedFactSource) -> None:
     envelope = _authority_operation.supported_filing_years().date_envelope()
     before_floor = envelope.floor - timedelta(days=1)
     assert not envelope.admits_coordinate(before_floor)
-    slots = {str(slot.slot): slot for slot in dated_rate_slots(before_floor)}
+    slots = {str(slot.slot): slot for slot in dated_rate_slots(before_floor, authority=operation)}
     assert slots["RATE_21"].fraction == Decimal("0.21")
     assert not slots["RATE_5"].in_force
 

@@ -153,7 +153,7 @@ def _slots_on_date(
     """
     try:
         with validating_governed_facts(operation):
-            return dated_rate_slots(on_date)
+            return dated_rate_slots(on_date, authority=operation)
     except RegistryValidationError:
         if invoice_date_outside_registry_support(on_date, operation):
             return None
@@ -220,7 +220,7 @@ def _with_rate_line(
                 operation=operation,
             ):
                 return request
-            token = str(resolve_iva_rate_slot(percentage, on_date))
+            token = str(resolve_iva_rate_slot(percentage, on_date, authority=operation))
     except (IvaRateNotFoundError, RegistryValidationError):
         if percentage is None:
             return request

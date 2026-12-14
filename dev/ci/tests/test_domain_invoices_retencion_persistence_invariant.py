@@ -31,6 +31,7 @@ mutation itself could not be mistaken for the property under test.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date
@@ -68,13 +69,13 @@ _RETENCION = Decimal("150.00")
 _RETENCION_RATE = Decimal("0.15")
 
 
-def _retention_invoice() -> Invoice:
+def _retention_invoice(authority: GovernedFactSource) -> Invoice:
     """A received professional invoice declaring both retencion fields."""
     rate_date = date(FILING_YEAR, 1, 1)
     issued_at = date(FILING_YEAR, 3, 15)
     with bundled_indexed_authority().operation() as operation:
         rate_token = resolve_iva_rate_token("RATE_21", rate_date, authority=operation)
-        rate = iva_rate_percentage(rate_token, rate_date)
+        rate = iva_rate_percentage(rate_token, rate_date, authority=authority)
         assert rate is not None
         line = InvoiceLine(
             description="Servicios profesionales",
@@ -109,7 +110,7 @@ def _retention_invoice() -> Invoice:
         )
 
 
-def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...]) -> None:
+def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...], authority: GovernedFactSource) -> None:
     """Persist the fixture, prove the untouched bytes reload, then apply *mutate*.
 
     The control runs inside the same profile as the mutation, so the two share
@@ -125,7 +126,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...]) -> No
     unrelated invoice validator names ``retention_amount``.
     """
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
-        invoice = _retention_invoice()
+        invoice = _retention_invoice(authority=authority)
         InvoiceCatalogueRepository().save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
 
         record = profile.repository.load(
@@ -167,7 +168,7 @@ def _persist_and_mutate(tmp_path: Path, mutate, *, names: tuple[str, ...]) -> No
         assert name in raised, f"the refusal must name {name!r}; a different invariant fired: {raised!r}"
 
 
-def test_a_stored_rate_without_its_amount_refuses_on_load(tmp_path: Path) -> None:
+def test_a_stored_rate_without_its_amount_refuses_on_load(tmp_path: Path, operation: GovernedFactSource) -> None:
     """A rate alone declares no withheld figure, on disk as in memory.
 
     Were this to load, the routing step would read the absent amount as "no
@@ -182,10 +183,10 @@ def test_a_stored_rate_without_its_amount_refuses_on_load(tmp_path: Path) -> Non
     def _drop_amount(stored: dict[str, object]) -> None:
         del stored["retention_amount"]
 
-    _persist_and_mutate(tmp_path, _drop_amount, names=("retention_rate", "retention_amount"))
+    _persist_and_mutate(tmp_path, _drop_amount, names=("retention_rate", "retention_amount"), authority=operation)
 
 
-def test_a_stored_retencion_above_its_base_refuses_on_load(tmp_path: Path) -> None:
+def test_a_stored_retencion_above_its_base_refuses_on_load(tmp_path: Path, operation: GovernedFactSource) -> None:
     """The base imponible bounds the withholding after persistence too.
 
     RIRPF art. 95.1 withholds on the ingresos integros, so a stored figure
@@ -211,4 +212,4 @@ def test_a_stored_retencion_above_its_base_refuses_on_load(tmp_path: Path) -> No
         stored["retention_amount"] = str(_BASE + Decimal("0.01"))
         del stored["retention_rate"]
 
-    _persist_and_mutate(tmp_path, _inflate_amount, names=("retention_amount", "base_total"))
+    _persist_and_mutate(tmp_path, _inflate_amount, names=("retention_amount", "base_total"), authority=operation)

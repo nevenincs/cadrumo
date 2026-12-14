@@ -23,6 +23,7 @@ implementations and unauthorised CLI surfaces.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -145,8 +146,8 @@ class _EmptyTransactionReader:
         return LedgerDatePartition(in_window=TransactionCatalogue(), index_complete=True)
 
 
-def _historical_two_percent_oss_invoice(*, devengo_date: date) -> tuple[Invoice, IvaRate]:
-    rate = resolve_iva_rate_slot(Decimal("2"), devengo_date)
+def _historical_two_percent_oss_invoice(*, devengo_date: date, authority: GovernedFactSource) -> tuple[Invoice, IvaRate]:
+    rate = resolve_iva_rate_slot(Decimal("2"), devengo_date, authority=authority)
     line = InvoiceLine(
         description="Bien OSS de tasa temporal",
         quantity=Decimal("1"),
@@ -161,7 +162,7 @@ def _historical_two_percent_oss_invoice(*, devengo_date: date) -> tuple[Invoice,
             "invoice_number": "OSS-HISTORIC-2-PCT",
             "issued_at": date(2025, 6, 15),
             "operation_date": devengo_date,
-            "operation_date_role": operation_performed_role(effective_date=devengo_date),
+            "operation_date_role": operation_performed_role(effective_date=devengo_date, authority=authority),
             "counterparty_name": "Cliente alemán",
             "counterparty_tax_id": "DE345678901",
             "counterparty_country": "DE",
@@ -182,17 +183,17 @@ def _historical_two_percent_oss_invoice(*, devengo_date: date) -> tuple[Invoice,
 def test_repository_projection_passes_invoice_devengo_to_rate_tier_classifier(
     monkeypatch: pytest.MonkeyPatch,
     observation_date: date,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Pass the invoice devengo to the real tier classifier as the observation clock changes."""
     devengo_date = date(2024, 10, 1)
-    invoice, rate = _historical_two_percent_oss_invoice(devengo_date=devengo_date)
+    invoice, rate = _historical_two_percent_oss_invoice(devengo_date=devengo_date, authority=operation)
 
     # The invoice is valid at devengo, while the same published slot is not
     # numerically in force on either observation date. The real repository
     # projection must keep its date axis on the invoice, not today's clock.
-    assert invoice_enums.iva_rate_percentage(rate, devengo_date) == Decimal("0.02")
+    assert invoice_enums.iva_rate_percentage(rate, devengo_date, authority=operation) == Decimal("0.02")
     with pytest.raises(IvaRateNotFoundError):
-        invoice_enums.iva_rate_percentage(rate, observation_date)
+        invoice_enums.iva_rate_percentage(rate, observation_date, authority=operation)
     monkeypatch.setattr(invoice_enums, "today_madrid", lambda: observation_date)
     classified_dates: list[date] = []
     real_iva_rate_kind = invoice_enums.iva_rate_kind

@@ -18,6 +18,7 @@ no stated rate is reported as in the next design.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, time, timedelta
@@ -381,8 +382,8 @@ def _quarter_of(day: date) -> Period:
     return Period.from_year_and_code(day.year, f"{(day.month - 1) // 3 + 1}T")
 
 
-def _electricity_rate(on_date: date) -> Decimal:
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_5"), on_date)
+def _electricity_rate(on_date: date, authority: GovernedFactSource) -> Decimal:
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_5"), on_date, authority=authority)
     assert rate is not None
     return rate * 100
 
@@ -461,7 +462,7 @@ def test_electricity_at_five_percent_shares_rows_01_to_03_and_box_02_states_the_
 
     assert values[_BOX_01] == Decimal(four[0]) + Decimal(five[0])
     assert values[_BOX_03] == Decimal(four[1]) + Decimal(five[1])
-    expected = _electricity_rate(start) if larger == "five" else _ordinary_rate(_BOX_02, period, operation)
+    expected = _electricity_rate(start, authority=operation) if larger == "five" else _ordinary_rate(_BOX_02, period, operation)
     assert values[_BOX_02] == expected
 
     payload, layout = _rendered(period, draft, operation)
@@ -550,7 +551,7 @@ def test_the_rate_stated_for_equal_cuotas_is_box_02_and_its_filed_rate(
 ) -> None:
     start = _electricity_track_start(operation)
     period = _quarter_of(start)
-    rate = _electricity_rate(start) if stated == "five" else _ordinary_rate(_BOX_02, period, operation)
+    rate = _electricity_rate(start, authority=operation) if stated == "five" else _ordinary_rate(_BOX_02, period, operation)
     inputs = _electricity_inputs(period, operation, four=_TIE_FOUR, five=_TIE_FIVE)
     inputs[_TIE_RATE] = rate
 
@@ -570,7 +571,7 @@ def test_the_rate_stated_for_equal_cuotas_is_box_02_and_its_filed_rate(
 def test_a_tie_rate_that_is_neither_rate_is_refused(*, operation: PinnedAuthorityOperation) -> None:
     start = _electricity_track_start(operation)
     period = _quarter_of(start)
-    rates = (_electricity_rate(start), _ordinary_rate(_BOX_02, period, operation))
+    rates = (_electricity_rate(start, authority=operation), _ordinary_rate(_BOX_02, period, operation))
     for outside in (min(rates) - 1, max(rates) + 1):
         inputs = _electricity_inputs(period, operation, four=_TIE_FOUR, five=_TIE_FIVE)
         inputs[_TIE_RATE] = outside
@@ -582,7 +583,7 @@ def test_the_tie_rate_input_is_not_read_when_one_cuota_is_larger(*, operation: P
     start = _electricity_track_start(operation)
     period = _quarter_of(start)
     inputs = _electricity_inputs(period, operation, four=("2000.00", "80.00"), five=("1000.00", "50.00"))
-    inputs[_TIE_RATE] = _electricity_rate(start)
+    inputs[_TIE_RATE] = _electricity_rate(start, authority=operation)
 
     assert _calculated(period, operation, inputs).values[_BOX_02] == _ordinary_rate(_BOX_02, period, operation)
 

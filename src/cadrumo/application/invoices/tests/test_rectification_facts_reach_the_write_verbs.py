@@ -21,6 +21,7 @@ correction over the published authority. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date, timedelta
@@ -115,7 +116,7 @@ def test_the_add_request_carries_every_fact_onto_the_record(operation: PinnedAut
     assert str(invoice.rectification_cause) == cause
     assert str(invoice.rectification_direction) == direction
     assert invoice.document_received_on == _RECEIVED_ON
-    assert missing_rectification_facts(invoice) == ()
+    assert missing_rectification_facts(invoice, authority=operation) == ()
     # The record stays a magnitude record: the direction, not a sign, is the sense.
     assert invoice.base_total == Decimal("1000.00")
 
@@ -130,7 +131,7 @@ def test_an_add_request_stating_no_fact_still_creates_the_rectificativa(
     assert invoice.rectification_cause is None
     assert invoice.rectification_direction is None
     assert invoice.document_received_on is None
-    assert missing_rectification_facts(invoice) == required_rectification_facts(InvoiceKind.RECEIVED)
+    assert missing_rectification_facts(invoice, authority=operation) == required_rectification_facts(InvoiceKind.RECEIVED)
 
 
 def test_an_add_request_with_a_reception_date_on_an_issued_invoice_is_refused(

@@ -1,6 +1,7 @@
 """Contracts for the ledger invoice-validation terminal projection."""
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Mapping
 from datetime import date
@@ -54,7 +55,7 @@ def _assert_invoice_terminal(error: InvoiceValidationError | ValidationError) ->
     assert refusal.precondition_action.model_dump(mode="json") == _EXPECTED_ACTION
 
 
-def _invoice_line_validation(*, description: object, quantity: object) -> ValidationError:
+def _invoice_line_validation(*, description: object, quantity: object, authority: GovernedFactSource) -> ValidationError:
     """Produce a real Pydantic invoice-line validation transport."""
     with bundled_indexed_authority().operation(), pytest.raises(ValidationError) as raised:
         InvoiceLine.model_validate(
@@ -63,19 +64,19 @@ def _invoice_line_validation(*, description: object, quantity: object) -> Valida
                 "quantity": quantity,
                 "unit_price": Decimal("100"),
                 "subtotal": Decimal("100"),
-                "iva_rate": resolve_iva_rate_token("RATE_21", date.today()),
+                "iva_rate": resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
                 "iva_amount": Decimal("21"),
             },
         )
     return raised.value
 
 
-def _nested_invoice_line_validation() -> ValidationError:
+def _nested_invoice_line_validation(authority: GovernedFactSource) -> ValidationError:
     """Produce the Pydantic transport shape that preserves a domain error."""
-    return _invoice_line_validation(description="   ", quantity=Decimal("1"))
+    return _invoice_line_validation(description="   ", quantity=Decimal("1"), authority=authority)
 
 
-def _invoice_payload(*, counterparty_country: object = "DE") -> dict[str, object]:
+def _invoice_payload(*, counterparty_country: object = "DE", authority: GovernedFactSource) -> dict[str, object]:
     """Return one otherwise-valid Invoice payload for a boundary coercion test."""
     with bundled_indexed_authority().operation():
         return {
@@ -95,7 +96,7 @@ def _invoice_payload(*, counterparty_country: object = "DE") -> dict[str, object
                     quantity=Decimal("1"),
                     unit_price=Decimal("100.00"),
                     subtotal=Decimal("100.00"),
-                    iva_rate=resolve_iva_rate_token("RATE_21", date.today()),
+                    iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
                     iva_amount=Decimal("21.00"),
                 ),
             ),
@@ -103,9 +104,9 @@ def _invoice_payload(*, counterparty_country: object = "DE") -> dict[str, object
         }
 
 
-def _invoice_validation(*, counterparty_country: object) -> ValidationError:
+def _invoice_validation(*, counterparty_country: object, authority: GovernedFactSource) -> ValidationError:
     """Produce a real Invoice Pydantic coercion failure without domain errors."""
-    payload = _invoice_payload(counterparty_country=counterparty_country)
+    payload = _invoice_payload(counterparty_country=counterparty_country, authority=authority)
     with bundled_indexed_authority().operation(), pytest.raises(ValidationError) as raised:
         Invoice.model_validate(payload)
     return raised.value
@@ -126,12 +127,12 @@ def _nested_invoice_error_count(error: ValidationError) -> int:
     "error",
     (
         InvoiceValidationError("invoice field violates its declared invariant"),
-        _nested_invoice_line_validation(),
+        _nested_invoice_line_validation(authority=operation),
     ),
 )
 def test_invoice_projection_accepts_direct_and_nested_domain_transport(
     error: InvoiceValidationError | ValidationError,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Both real transports receive the one exact ledger condition once."""
     _assert_invoice_terminal(error)
 
@@ -145,9 +146,9 @@ def test_invoice_projection_does_not_reclassify_catalogue_load_corruption() -> N
     assert ledger_invoice_validation_no_recovery(raised.value) is None
 
 
-def test_invoice_projection_does_not_hide_ordinary_coercion_in_a_mixed_invoice_line() -> None:
+def test_invoice_projection_does_not_hide_ordinary_coercion_in_a_mixed_invoice_line(operation: GovernedFactSource) -> None:
     """A mixed wrapper retains the ordinary coercion owner rather than projecting it."""
-    error = _invoice_line_validation(description=123, quantity=Decimal("-1"))
+    error = _invoice_line_validation(description=123, quantity=Decimal("-1"), authority=operation)
 
     assert error.title == "InvoiceLine"
     assert len(error.errors(include_url=False)) == 2
@@ -160,14 +161,14 @@ def test_invoice_projection_does_not_hide_ordinary_coercion_in_a_mixed_invoice_l
 @pytest.mark.parametrize(
     ("error", "title"),
     (
-        (_invoice_line_validation(description="Valid description", quantity="not-a-decimal"), "InvoiceLine"),
-        (_invoice_validation(counterparty_country=123), "Invoice"),
+        (_invoice_line_validation(description="Valid description", quantity="not-a-decimal", authority=operation), "InvoiceLine"),
+        (_invoice_validation(counterparty_country=123, authority=operation), "Invoice"),
     ),
 )
 def test_invoice_projection_does_not_reclassify_pure_ordinary_pydantic_coercion(
     error: ValidationError,
     title: str,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """Ordinary Invoice and InvoiceLine coercion wrappers stay unprojected."""
     assert error.title == title
     assert _nested_invoice_error_count(error) == 0

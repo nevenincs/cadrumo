@@ -6,6 +6,7 @@ and leaves storage and calculation to the owning test harness.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -36,7 +37,7 @@ def intra_community_invoice(
     counterparty_tax_id: str,
     issued_at: date,
     base_total: Decimal,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     """Build one issued intra-community supply with a zero-rate line."""
     invoice_id = derive_invoice_id(
         kind=InvoiceKind.ISSUED,
@@ -65,7 +66,7 @@ def intra_community_invoice(
                 quantity=Decimal("1"),
                 unit_price=base_total,
                 subtotal=base_total,
-                iva_rate=resolve_iva_rate_slot(Decimal("0"), date.today()),
+                iva_rate=resolve_iva_rate_slot(Decimal("0"), date.today(), authority=authority),
                 iva_amount=Decimal("0"),
             ),
         ),

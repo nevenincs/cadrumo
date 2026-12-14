@@ -13,6 +13,7 @@ The screen runs for real here, over the published authority and real invoices.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -36,13 +37,13 @@ _PERIOD = Period.from_year_and_code(2026, "2T")
 _ISSUED = date(2026, 5, 12)
 
 
-def _line(description: str, base: str, rate: str, cuota: str) -> InvoiceLine:
+def _line(description: str, base: str, rate: str, cuota: str, authority: GovernedFactSource) -> InvoiceLine:
     return InvoiceLine(
         description=description,
         quantity=Decimal("1"),
         unit_price=Decimal(base),
         subtotal=Decimal(base),
-        iva_rate=resolve_iva_rate_token(rate, _ISSUED),
+        iva_rate=resolve_iva_rate_token(rate, _ISSUED, authority=authority),
         iva_amount=Decimal(cuota),
     )
 
@@ -77,18 +78,18 @@ def _invoice(
     )
 
 
-def _mixed(*, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED) -> Invoice:
+def _mixed(*, recargo: str, kind: InvoiceKind = InvoiceKind.ISSUED, authority: GovernedFactSource) -> Invoice:
     """1000.00 at 21% and 500.00 at 10%: art. 161 gives 5.2% and 1.4%, so 52.00 + 7.00."""
     return _invoice(
         f"RECARGO-MIXED-{recargo}",
-        (_line("General", "1000.00", "RATE_21", "210.00"), _line("Reducido", "500.00", "RATE_10", "50.00")),
+        (_line("General", "1000.00", "RATE_21", "210.00", authority=authority), _line("Reducido", "500.00", "RATE_10", "50.00", authority=authority)),
         recargo=recargo,
         kind=kind,
     )
 
 
-def _single() -> Invoice:
-    return _invoice("RECARGO-SINGLE", (_line("General", "1000.00", "RATE_21", "210.00"),), recargo="52.00")
+def _single(authority: GovernedFactSource) -> Invoice:
+    return _invoice("RECARGO-SINGLE", (_line("General", "1000.00", "RATE_21", "210.00", authority=authority),), recargo="52.00")
 
 
 def _screen(*invoices: Invoice) -> ScreenedInvoiceIva:
@@ -106,8 +107,8 @@ def _recargo_by_line(screened: ScreenedInvoiceIva) -> dict[str, Decimal]:
     return {observation.ledger_id: observation.recargo_amount for observation in screened.observations}
 
 
-def test_a_recargo_whose_rate_parts_add_up_is_declared_under_each_rate() -> None:
-    invoice = _mixed(recargo="59.00")
+def test_a_recargo_whose_rate_parts_add_up_is_declared_under_each_rate(operation: GovernedFactSource) -> None:
+    invoice = _mixed(recargo="59.00", authority=operation)
 
     screened = _screen(invoice)
 
@@ -118,9 +119,9 @@ def test_a_recargo_whose_rate_parts_add_up_is_declared_under_each_rate() -> None
     assert screened.recargo_split_unresolved == ()
 
 
-def test_a_recargo_the_published_rates_do_not_produce_is_declared_nowhere_and_named() -> None:
+def test_a_recargo_the_published_rates_do_not_produce_is_declared_nowhere_and_named(operation: GovernedFactSource) -> None:
     """60.00 is not 52.00 + 7.00, and no recorded figure says which rate holds the extra euro."""
-    invoice = _mixed(recargo="60.00")
+    invoice = _mixed(recargo="60.00", authority=operation)
 
     screened = _screen(invoice)
 
@@ -128,16 +129,16 @@ def test_a_recargo_the_published_rates_do_not_produce_is_declared_nowhere_and_na
     assert screened.recargo_split_unresolved == (invoice,)
 
 
-def test_a_received_invoice_recargo_is_never_named() -> None:
+def test_a_received_invoice_recargo_is_never_named(operation: GovernedFactSource) -> None:
     """No Modelo 303 casilla declares a recargo the filer bore, so it cannot block the period."""
-    screened = _screen(_mixed(recargo="60.00", kind=InvoiceKind.RECEIVED))
+    screened = _screen(_mixed(recargo="60.00", kind=InvoiceKind.RECEIVED, authority=operation))
 
     assert screened.recargo_split_unresolved == ()
 
 
-def test_a_recargo_over_one_rate_is_declared_as_recorded() -> None:
+def test_a_recargo_over_one_rate_is_declared_as_recorded(operation: GovernedFactSource) -> None:
     """One rate names its casilla, so the recorded figure stands; the rate advisory cross-checks it."""
-    invoice = _single()
+    invoice = _single(authority=operation)
 
     screened = _screen(invoice)
 
@@ -145,8 +146,8 @@ def test_a_recargo_over_one_rate_is_declared_as_recorded() -> None:
     assert screened.recargo_split_unresolved == ()
 
 
-def test_the_unresolved_split_blocks_the_period_with_a_door_to_the_invoice() -> None:
-    invoice = _mixed(recargo="60.00")
+def test_the_unresolved_split_blocks_the_period_with_a_door_to_the_invoice(operation: GovernedFactSource) -> None:
+    invoice = _mixed(recargo="60.00", authority=operation)
     window = TransactionCatalogue.from_transactions(())
 
     with bundled_indexed_authority().operation() as operation:

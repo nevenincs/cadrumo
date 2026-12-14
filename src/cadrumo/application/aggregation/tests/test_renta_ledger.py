@@ -1,6 +1,7 @@
 """Tests for repository-backed Renta ledger expense aggregation."""
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -78,14 +79,14 @@ def _invoice(
     issued_at: date = date(2025, 4, 1),
     grand_total: Decimal = Decimal("121.00"),
     linked_transaction_ids: tuple[str, ...] | None = None,
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     base_total = grand_total - Decimal("21.00")
     line = InvoiceLine(
         description="Asesoria fiscal",
         quantity=Decimal("1"),
         unit_price=base_total,
         subtotal=base_total,
-        iva_rate=resolve_iva_rate_token("RATE_21", date.today()),
+        iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
         iva_amount=Decimal("21.00"),
     )
     return Invoice.model_validate(
@@ -325,9 +326,9 @@ def test_an_annual_cap_holds_across_the_rows_of_the_year() -> None:
     assert [observation.deductible_amount for observation in by_date] == [Decimal("300.00"), Decimal("200.00")]
 
 
-def test_linked_invoice_issue_date_controls_period_filtering() -> None:
+def test_linked_invoice_issue_date_controls_period_filtering(operation: GovernedFactSource) -> None:
     initial = ledger_expense_transaction("row-outside")
-    invoice = _invoice(initial.transaction_id, issued_at=date(2024, 12, 31))
+    invoice = _invoice(initial.transaction_id, issued_at=date(2024, 12, 31), authority=operation)
     linked = ledger_expense_transaction("row-outside", purchase_invoice_evidence_id=invoice.invoice_id)
 
     with bundled_indexed_authority().operation() as operation:
@@ -345,10 +346,10 @@ def test_linked_invoice_issue_date_controls_period_filtering() -> None:
     assert result.issues[0].transaction_id == linked.transaction_id
 
 
-def test_multi_transaction_invoice_link_is_excluded_from_first_slice() -> None:
+def test_multi_transaction_invoice_link_is_excluded_from_first_slice(operation: GovernedFactSource) -> None:
     first = ledger_expense_transaction("row-partial-a")
     second = ledger_expense_transaction("row-partial-b", amount=Decimal("60.50"))
-    invoice = _invoice(first.transaction_id, linked_transaction_ids=(first.transaction_id, second.transaction_id))
+    invoice = _invoice(first.transaction_id, linked_transaction_ids=(first.transaction_id, second.transaction_id), authority=operation)
     linked = ledger_expense_transaction("row-partial-a", purchase_invoice_evidence_id=invoice.invoice_id)
 
     with bundled_indexed_authority().operation() as operation:
@@ -368,9 +369,9 @@ def test_multi_transaction_invoice_link_is_excluded_from_first_slice() -> None:
     )
 
 
-def test_purchase_invoice_evidence_from_other_bucket_is_reported_as_issue() -> None:
+def test_purchase_invoice_evidence_from_other_bucket_is_reported_as_issue(operation: GovernedFactSource) -> None:
     initial = ledger_expense_transaction("row-cross-bucket")
-    invoice = _invoice(initial.transaction_id, bucket_id="other")
+    invoice = _invoice(initial.transaction_id, bucket_id="other", authority=operation)
     linked = ledger_expense_transaction("row-cross-bucket", purchase_invoice_evidence_id=invoice.invoice_id)
 
     with bundled_indexed_authority().operation() as operation:
@@ -388,13 +389,13 @@ def test_purchase_invoice_evidence_from_other_bucket_is_reported_as_issue() -> N
     assert result.issues[0].purchase_invoice_evidence_id == invoice.invoice_id
 
 
-def test_linked_incoming_refund_becomes_negative_binding_value() -> None:
+def test_linked_incoming_refund_becomes_negative_binding_value(operation: GovernedFactSource) -> None:
     initial = ledger_expense_transaction(
         "row-refund",
         amount=Decimal("121.00"),
         direction=TransactionDirection.INCOMING,
     )
-    invoice = _invoice(initial.transaction_id)
+    invoice = _invoice(initial.transaction_id, authority=operation)
     refund = ledger_expense_transaction(
         "row-refund",
         amount=Decimal("121.00"),

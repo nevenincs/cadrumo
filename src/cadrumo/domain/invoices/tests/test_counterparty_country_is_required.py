@@ -14,6 +14,7 @@ only because of the second.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -45,7 +46,7 @@ def _authority_operation() -> Iterator[None]:
         yield
 
 
-def _valid_payload() -> dict[str, object]:
+def _valid_payload(authority: GovernedFactSource) -> dict[str, object]:
     """A payload the model accepts, so a refusal below can only be the country."""
     line = InvoiceLine.model_validate(
         {
@@ -53,7 +54,7 @@ def _valid_payload() -> dict[str, object]:
             "quantity": Decimal("1"),
             "unit_price": Decimal("100.00"),
             "subtotal": Decimal("100.00"),
-            "iva_rate": resolve_iva_rate_token("RATE_21", date.today()),
+            "iva_rate": resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
             "iva_amount": Decimal("21.00"),
         },
     )
@@ -73,14 +74,14 @@ def _valid_payload() -> dict[str, object]:
     }
 
 
-def test_the_unmodified_payload_validates() -> None:
+def test_the_unmodified_payload_validates(operation: GovernedFactSource) -> None:
     """Anti-tautology control: without it the refusals below prove nothing."""
-    assert Invoice.model_validate(_valid_payload()).counterparty_country == "ES"
+    assert Invoice.model_validate(_valid_payload(authority=operation)).counterparty_country == "ES"
 
 
-def test_an_absent_counterparty_country_is_refused_on_that_field() -> None:
+def test_an_absent_counterparty_country_is_refused_on_that_field(operation: GovernedFactSource) -> None:
     """Absence must refuse, and refuse for the country rather than incidentally."""
-    payload = _valid_payload()
+    payload = _valid_payload(authority=operation)
     payload["counterparty_country"] = None
 
     with pytest.raises(ValidationError) as caught:
@@ -90,7 +91,7 @@ def test_an_absent_counterparty_country_is_refused_on_that_field() -> None:
     assert "counterparty_country" in failing_fields, caught.value.errors()
 
 
-def test_the_normaliser_forwards_an_unvalidated_tax_id_when_no_country_is_stated() -> None:
+def test_the_normaliser_forwards_an_unvalidated_tax_id_when_no_country_is_stated(operation: GovernedFactSource) -> None:
     """Documents the gap the required field closes, so a later reader sees the coupling.
 
     This is not a defect today. It becomes one the moment the country is
@@ -99,7 +100,7 @@ def test_the_normaliser_forwards_an_unvalidated_tax_id_when_no_country_is_stated
     """
     normalised = normalise_invoice_counterparty(
         {"counterparty_country": None, "counterparty_tax_id": " notavalidnif "},
-    )
+    , authority=operation)
 
     assert normalised["counterparty_tax_id"] == "NOTAVALIDNIF"
 
@@ -107,13 +108,13 @@ def test_the_normaliser_forwards_an_unvalidated_tax_id_when_no_country_is_stated
     with pytest.raises(IdentityError):  # identity errors vary by country, but all derive from IdentityError
         normalise_invoice_counterparty(
             {"counterparty_country": "ES", "counterparty_tax_id": " notavalidnif "},
-        )
+        , authority=operation)
 
 
 # ── which field, not merely which value ────────────────────────────────────
 
 
-def test_a_refused_country_names_the_field_it_judged() -> None:
+def test_a_refused_country_names_the_field_it_judged(operation: GovernedFactSource) -> None:
     """The half of the projection row the projection could not deliver.
 
     The normaliser runs inside a model-level before-mode validator, so pydantic
@@ -124,19 +125,19 @@ def test_a_refused_country_names_the_field_it_judged() -> None:
     field it is judging.
     """
     with pytest.raises(InvoiceValidationError, match="counterparty_country"):
-        normalise_invoice_counterparty({"counterparty_country": "ZZ9"})
+        normalise_invoice_counterparty({"counterparty_country": "ZZ9"}, authority=operation)
 
 
-def test_a_refused_tax_id_names_the_field_it_judged() -> None:
+def test_a_refused_tax_id_names_the_field_it_judged(operation: GovernedFactSource) -> None:
     """Both identity arms, because they raise from two different hierarchies."""
     with pytest.raises(IdentityError, match="counterparty_tax_id"):
-        normalise_invoice_counterparty({"counterparty_country": "ES", "counterparty_tax_id": "BADID"})
+        normalise_invoice_counterparty({"counterparty_country": "ES", "counterparty_tax_id": "BADID"}, authority=operation)
 
     with pytest.raises(InvoiceValidationError, match="counterparty_tax_id"):
-        normalise_invoice_counterparty({"counterparty_country": "FR", "counterparty_tax_id": "XX"})
+        normalise_invoice_counterparty({"counterparty_country": "FR", "counterparty_tax_id": "XX"}, authority=operation)
 
 
-def test_naming_the_field_keeps_everything_else_the_error_carried() -> None:
+def test_naming_the_field_keeps_everything_else_the_error_carried(operation: GovernedFactSource) -> None:
     """The annotation must not cost the structure, which rebuilding it did.
 
     Rebuilding the exception as ``type(error)(text)`` looks equivalent and is
@@ -148,7 +149,7 @@ def test_naming_the_field_keeps_everything_else_the_error_carried() -> None:
     two packages away.
     """
     with pytest.raises(IdentityError) as caught:
-        normalise_invoice_counterparty({"counterparty_country": "ES", "counterparty_tax_id": "BADID"})
+        normalise_invoice_counterparty({"counterparty_country": "ES", "counterparty_tax_id": "BADID"}, authority=operation)
 
     assert "must be exactly 9 characters" in str(caught.value), "the value-level reasoning was lost"
     assert caught.value.translated_message == "errors.identity.tax_id_invalid_length", (
@@ -157,11 +158,11 @@ def test_naming_the_field_keeps_everything_else_the_error_carried() -> None:
     assert caught.value.context == {"candidate": "BADID", "length": 5}, "the structured context did not survive either"
 
 
-def test_a_valid_counterparty_passes_through_unwrapped() -> None:
+def test_a_valid_counterparty_passes_through_unwrapped(operation: GovernedFactSource) -> None:
     """Precision: the wrapper must not touch the path that does not refuse."""
     normalised = normalise_invoice_counterparty(
         {"counterparty_country": "es", "counterparty_tax_id": "b00015016"},
-    )
+    , authority=operation)
 
     assert normalised["counterparty_country"] == "ES"
     assert normalised["counterparty_tax_id"] == "B00015016"

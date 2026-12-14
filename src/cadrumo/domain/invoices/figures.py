@@ -28,13 +28,16 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, DecimalException
 from enum import StrEnum
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from ...core.decimal.constants import ONE, ZERO
 from ...core.money.rounding import CENT, round_to_cents
 from ..iva.errors import IvaRateNotFoundError
 from .enums import IvaRate, iva_rate_percentage, iva_rate_slot_is_published, iva_rate_slots_on
 from .errors import InvoiceRetentionFigureError, InvoiceValidationError
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 _COMPARISON_SCALE: Final = Decimal("0.0001")
 
@@ -489,21 +492,21 @@ class DatedRateSlot:
     projected_on: date | None = None
 
 
-def dated_rate_slots(on_date: date) -> tuple[DatedRateSlot, ...]:
-    """Return every declared slot with its standing, under the authority in scope.
+def dated_rate_slots(on_date: date, *, authority: GovernedFactSource) -> tuple[DatedRateSlot, ...]:
+    """Return every declared slot with its standing, under the supplied authority.
 
     A nonnumeric slot is in force with no fraction. A registry that cannot answer
     for the date raises its own failure here: this neither substitutes a rate nor
     decides what that failure means to a caller.
     """
     slots: list[DatedRateSlot] = []
-    for slot in iva_rate_slots_on(on_date):
+    for slot in iva_rate_slots_on(on_date, authority=authority):
         try:
-            fraction = iva_rate_percentage(slot, on_date)
+            fraction = iva_rate_percentage(slot, on_date, authority=authority)
         except IvaRateNotFoundError as refused:
             slots.append(DatedRateSlot(slot, None, in_force=False, coverage_gap=rate_refusal_is_coverage_gap(refused)))
         else:
-            published = iva_rate_slot_is_published(slot, on_date)
+            published = iva_rate_slot_is_published(slot, on_date, authority=authority)
             slots.append(DatedRateSlot(slot, fraction, in_force=True, projected_on=None if published else on_date))
     return tuple(slots)
 

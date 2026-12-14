@@ -22,6 +22,7 @@ last year's net activity income above the casilla 13 ceiling, so casilla 13 is z
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -87,7 +88,7 @@ _EXPENSE_DEPENDENTS = (
 )
 
 
-def _invoice(kind: InvoiceKind, number: str, *, on: date, base: Decimal, party: str) -> Invoice:
+def _invoice(kind: InvoiceKind, number: str, *, on: date, base: Decimal, party: str, authority: GovernedFactSource) -> Invoice:
     iva = (base * Decimal("0.21")).quantize(Decimal("0.01"))
     return Invoice(
         invoice_id=derive_invoice_id(
@@ -103,7 +104,7 @@ def _invoice(kind: InvoiceKind, number: str, *, on: date, base: Decimal, party: 
         invoice_number=number,
         issued_at=on,
         operation_date=on,
-        operation_date_role=operation_performed_role(),
+        operation_date_role=operation_performed_role(authority=authority),
         counterparty_name="CONTRAPARTE SL",
         counterparty_tax_id=party,
         counterparty_country="ES",
@@ -125,12 +126,12 @@ def _invoice(kind: InvoiceKind, number: str, *, on: date, base: Decimal, party: 
     )
 
 
-def _issued() -> Invoice:
-    return _invoice(InvoiceKind.ISSUED, "V-001", on=date(_YEAR, 8, 1), base=Decimal("2000.00"), party="B00015016")
+def _issued(authority: GovernedFactSource) -> Invoice:
+    return _invoice(InvoiceKind.ISSUED, "V-001", on=date(_YEAR, 8, 1), base=Decimal("2000.00"), party="B00015016", authority=authority)
 
 
-def _received() -> Invoice:
-    return _invoice(InvoiceKind.RECEIVED, "R-001", on=date(_YEAR, 8, 2), base=Decimal("100.00"), party=_SUPPLIER)
+def _received(authority: GovernedFactSource) -> Invoice:
+    return _invoice(InvoiceKind.RECEIVED, "R-001", on=date(_YEAR, 8, 2), base=Decimal("100.00"), party=_SUPPLIER, authority=authority)
 
 
 @dataclass(frozen=True)
@@ -148,7 +149,7 @@ class _Quarter:
         }
 
 
-def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_states_base: bool = True) -> _Quarter:
+def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_states_base: bool = True, authority: GovernedFactSource) -> _Quarter:
     facts = _facts(criterion or "devengo", "directa_simplificada")
     if criterion is None:
         facts = tuple(fact for fact in facts if fact.path != _CRITERION)
@@ -165,7 +166,7 @@ def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_
         )
         objects = profile.repository
         _record_prior_year_renta(objects)
-        received = _received()
+        received = _received(authority=authority)
         if expense_row:
             row = ledger_expense_transaction(
                 "proveedor-agosto",
@@ -183,7 +184,7 @@ def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_
                 TransactionCatalogue.from_transactions((row,))
             )
         InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).save(
-            build_invoice_catalogue((_issued(), received))
+            build_invoice_catalogue((_issued(authority=authority), received))
         )
         with bundled_indexed_authority().operation() as operation:
             revision_id = operation.snapshot("130", filing_year=_YEAR, period="3T").revision.id
@@ -211,9 +212,9 @@ def _calculate(tmp_path: Path, *, criterion: str | None, expense_row: bool, row_
 
 
 @pytest.fixture(params=[True, False], ids=["movement-states-base", "base-from-linked-invoice"])
-def placed(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[_Quarter]:
+def placed(request: pytest.FixtureRequest, tmp_path: Path, operation: GovernedFactSource) -> Iterator[_Quarter]:
     """The received invoice's payment either states its base, or only links the invoice that states it."""
-    yield _calculate(tmp_path, criterion="devengo", expense_row=True, row_states_base=request.param)
+    yield _calculate(tmp_path, criterion="devengo", expense_row=True, row_states_base=request.param, authority=operation)
 
 
 def test_a_quarter_with_every_row_placed_carries_the_simplified_provision(placed: _Quarter) -> None:
@@ -227,8 +228,8 @@ def test_a_quarter_with_every_row_placed_carries_the_simplified_provision(placed
     assert placed.box("19") == Decimal("361.00")
 
 
-def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(tmp_path: Path) -> None:
-    quarter = _calculate(tmp_path, criterion="devengo", expense_row=False)
+def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(tmp_path: Path, operation: GovernedFactSource) -> None:
+    quarter = _calculate(tmp_path, criterion="devengo", expense_row=False, authority=operation)
 
     assert quarter.flagged_bindings() == {_EXPENSE_BINDING: "gastos-deducibles-previos"}
     assert quarter.box("01") == Decimal("2000.00")
@@ -240,8 +241,8 @@ def test_an_unplaced_expense_leaves_every_box_worked_from_it_unworked(tmp_path: 
     assert unworked.issuperset(_EXPENSE_DEPENDENTS)
 
 
-def test_an_undeclared_criterion_withholds_income_but_not_the_agrarian_boxes(tmp_path: Path) -> None:
-    quarter = _calculate(tmp_path, criterion=None, expense_row=True)
+def test_an_undeclared_criterion_withholds_income_but_not_the_agrarian_boxes(tmp_path: Path, operation: GovernedFactSource) -> None:
+    quarter = _calculate(tmp_path, criterion=None, expense_row=True, authority=operation)
 
     flagged = quarter.flagged_bindings()
     assert flagged[_INCOME_BINDING] == "01"

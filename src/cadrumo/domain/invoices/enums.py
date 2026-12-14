@@ -28,7 +28,6 @@ from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedM
 from ..calculations.registry.governed_fact_editions import answer_per_edition
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
-    governed_facts_in_scope,
     require_governed_fact_authority,
 )
 from ..calculations.registry.iva_rate_kind_catalogue import (
@@ -65,7 +64,12 @@ class IvaRate(RegistryToken):
             return value
         if isinstance(value, str):
             try:
-                resolved = answer_once(resolve_iva_rate_token, value, today_madrid())
+                resolved = answer_once(
+                    resolve_iva_rate_token,
+                    value,
+                    today_madrid(),
+                    authority=require_governed_fact_authority(None, subject="IVA rate-slot catalogue"),
+                )
                 return cls.from_registry(str(resolved))
             except RegistryValidationError as exc:
                 raise ValueError("IvaRate token is not declared by the scoped facts registry") from exc
@@ -215,24 +219,30 @@ class IssuerMinoracionElection(StrictRegistryToken):
 INVOICE_LEGAL_CLASSIFICATION_FACTS: tuple[str, ...] = ("invoice-legal-classification-catalogue",)
 
 
-def require_invoice_class(value: object, *, effective_date: date | None = None) -> InvoiceClass:
+def require_invoice_class(
+    value: object,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
+) -> InvoiceClass:
     """Resolve an invoice-class token through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import require_invoice_class
 
-    return require_invoice_class(value, effective_date=effective_date)
+    return require_invoice_class(value, effective_date=effective_date, authority=authority)
 
 
 def require_invoice_operation_date_role(
     value: object,
     *,
     effective_date: date | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceOperationDateRole:
     """Resolve an operation-date role through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import (
         require_invoice_operation_date_role,
     )
 
-    return require_invoice_operation_date_role(value, effective_date=effective_date)
+    return require_invoice_operation_date_role(value, effective_date=effective_date, authority=authority)
 
 
 def invoice_class_ordinaria(*, effective_date: date | None = None, authority: GovernedFactSource) -> InvoiceClass:
@@ -241,7 +251,10 @@ def invoice_class_ordinaria(*, effective_date: date | None = None, authority: Go
 
     # Read once per edition span: thousands of invoices share a handful of editions.
     return answer_per_edition(
-        INVOICE_LEGAL_CLASSIFICATION_FACTS, invoice_class_ordinaria, effective_date=effective_date, authority=authority
+        INVOICE_LEGAL_CLASSIFICATION_FACTS,
+        invoice_class_ordinaria,
+        effective_date=effective_date,
+        authority=authority,
     )
 
 
@@ -272,7 +285,9 @@ def invoice_class_rectificativa(*, effective_date: date | None = None, authority
 
 
 def operation_performed_role(
-    *, effective_date: date | None = None, authority: GovernedFactSource
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceOperationDateRole:
     """Return the registry-declared performed-operation date role."""
     from ..calculations.registry.invoice_legal_classification import operation_performed_role
@@ -287,7 +302,9 @@ def operation_performed_role(
 
 
 def advance_payment_received_role(
-    *, effective_date: date | None = None, authority: GovernedFactSource
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
 ) -> InvoiceOperationDateRole:
     """Return the registry-declared advance-payment date role."""
     from ..calculations.registry.invoice_legal_classification import advance_payment_received_role
@@ -301,48 +318,69 @@ def advance_payment_received_role(
     )
 
 
-def require_rectification_method(value: object, *, effective_date: date | None = None) -> RectificationMethod:
+def require_rectification_method(
+    value: object,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
+) -> RectificationMethod:
     """Resolve an RD 1619/2012 art. 15.5 rectification method through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import require_rectification_method
 
-    return require_rectification_method(value, effective_date=effective_date)
+    return require_rectification_method(value, effective_date=effective_date, authority=authority)
 
 
-def require_rectification_direction(value: object, *, effective_date: date | None = None) -> RectificationDirection:
+def require_rectification_direction(
+    value: object,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
+) -> RectificationDirection:
     """Resolve a rectification direction through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import require_rectification_direction
 
-    return require_rectification_direction(value, effective_date=effective_date)
+    return require_rectification_direction(value, effective_date=effective_date, authority=authority)
 
 
-def require_rectification_cause(value: object, *, effective_date: date | None = None) -> RectificationCause:
+def require_rectification_cause(
+    value: object,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
+) -> RectificationCause:
     """Resolve a rectification cause through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import require_rectification_cause
 
-    return require_rectification_cause(value, effective_date=effective_date)
+    return require_rectification_cause(value, effective_date=effective_date, authority=authority)
 
 
-def require_issuer_increase_election(value: object, *, effective_date: date | None = None) -> IssuerIncreaseElection:
+def require_issuer_increase_election(
+    value: object,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
+) -> IssuerIncreaseElection:
     """Resolve a LIVA art. 89.Cinco increase election through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import require_issuer_increase_election
 
-    return require_issuer_increase_election(value, effective_date=effective_date)
+    return require_issuer_increase_election(value, effective_date=effective_date, authority=authority)
 
 
 def require_issuer_minoracion_election(
     value: object,
     *,
     effective_date: date | None = None,
+    authority: GovernedFactSource,
 ) -> IssuerMinoracionElection:
     """Resolve a LIVA art. 89.Cinco minoración election through the dated facts authority."""
     from ..calculations.registry.invoice_legal_classification import require_issuer_minoracion_election
 
-    return require_issuer_minoracion_election(value, effective_date=effective_date)
+    return require_issuer_minoracion_election(value, effective_date=effective_date, authority=authority)
 
 
-def default_invoice_class(*, effective_date: date | None = None) -> InvoiceClass:
+def default_invoice_class(*, effective_date: date | None = None, authority: GovernedFactSource) -> InvoiceClass:
     """Return the registry-declared default invoice-class token."""
-    return invoice_class_ordinaria(effective_date=effective_date)
+    return invoice_class_ordinaria(effective_date=effective_date, authority=authority)
 
 
 @dataclass(frozen=True, slots=True)
@@ -502,15 +540,14 @@ IVA_RATE_SLOT_FACTS: tuple[str, ...] = ("eu-member-state-catalogue", IVA_RATE_FA
 def _iva_rate_slot_registry_values(
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> Mapping[str, str]:
     """Resolve the dated slot membership and declarations from the registry."""
-    selected = require_governed_fact_authority(authority, subject="IVA rate-slot catalogue")
-    resolved = selected.resolve_governed_fact(
+    resolved = authority.resolve_governed_fact(
         MappingFactQuery(
             fact_id=_IVA_RATE_SLOT_FACT_ID,
             date_axis=DateAxis.DEVENGO_DATE,
-            effective_date=selected.supported_filing_years().date_envelope().clamp_coordinate(on_date),
+            effective_date=authority.supported_filing_years().date_envelope().clamp_coordinate(on_date),
         ),
     )
     if not isinstance(resolved, ResolvedMappingFact):
@@ -535,9 +572,14 @@ def _iva_rate_slot_registry_order(values: Mapping[str, str]) -> tuple[str, ...]:
     return order
 
 
-def _iva_rate_slot_registry_declarations(rate: IvaRate, on_date: date) -> Mapping[str, str]:
+def _iva_rate_slot_registry_declarations(
+    rate: IvaRate,
+    on_date: date,
+    *,
+    authority: GovernedFactSource,
+) -> Mapping[str, str]:
     """Resolve one registry-validated slot's taxonomy."""
-    values = _iva_rate_slot_registry_values(on_date)
+    values = _iva_rate_slot_registry_values(on_date, authority=authority)
     order = _iva_rate_slot_registry_order(values)
     token = str(rate)
     if token not in order:
@@ -554,7 +596,7 @@ def resolve_iva_rate_token(
     value: str,
     on_date: date,
     *,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaRate:
     """Project one persisted rate token only when its registry membership exists."""
     if not isinstance(value, str):
@@ -565,14 +607,18 @@ def resolve_iva_rate_token(
     return IvaRate.from_registry(value)
 
 
-def iva_rate_slots_on(on_date: date) -> tuple[IvaRate, ...]:
-    values = _iva_rate_slot_registry_values(on_date)
+def iva_rate_slots_on(on_date: date, *, authority: GovernedFactSource) -> tuple[IvaRate, ...]:
+    values = _iva_rate_slot_registry_values(on_date, authority=authority)
     return tuple(IvaRate.from_registry(token) for token in _iva_rate_slot_registry_order(values))
 
 
-def _iva_rate_slot_kind(declarations: Mapping[str, str], on_date: date) -> IvaRateKind:
+def _iva_rate_slot_kind(
+    declarations: Mapping[str, str],
+    on_date: date,
+    *,
+    authority: GovernedFactSource,
+) -> IvaRateKind:
     """Parse the registry-declared substrate kind without a Python fallback."""
-    authority = require_governed_fact_authority(None, subject="IVA rate-slot catalogue")
     try:
         return require_iva_rate_kind(
             declarations["substrate_kind"],
@@ -582,14 +628,13 @@ def _iva_rate_slot_kind(declarations: Mapping[str, str], on_date: date) -> IvaRa
         raise RegistryValidationError("IVA rate slot catalogue has an invalid substrate kind") from exc
 
 
-def _pinned_iva_rate_operation() -> PinnedAuthorityOperation:
+def _pinned_iva_rate_operation(authority: GovernedFactSource) -> PinnedAuthorityOperation:
     """Require the enclosing rate projection to use one pinned generation."""
     from ..calculations.registry.authority import PinnedAuthorityOperation
 
-    operation = governed_facts_in_scope()
-    if not isinstance(operation, PinnedAuthorityOperation):
+    if not isinstance(authority, PinnedAuthorityOperation):
         raise RegistryValidationError("IVA rate resolution requires a generation-pinned authority operation")
-    return operation
+    return authority
 
 
 def _resolve_numeric_iva_rate_slot_fact(
@@ -620,7 +665,12 @@ def _resolve_numeric_iva_rate_slot_fact(
     return resolved
 
 
-def iva_rate_percentage(rate: IvaRate, on_date: date) -> Decimal | None:
+def iva_rate_percentage(
+    rate: IvaRate,
+    on_date: date,
+    *,
+    authority: GovernedFactSource,
+) -> Decimal | None:
     """Resolve ``rate`` to its fractional authority value at ``on_date``.
 
     The result is projected from the exact Spanish member-state, tier, role,
@@ -658,11 +708,11 @@ def iva_rate_percentage(rate: IvaRate, on_date: date) -> Decimal | None:
             the rate table cannot express, so its silence there is incomplete
             coverage rather than a statement that zero-rating was unlawful.
     """
-    declarations = _iva_rate_slot_registry_declarations(rate, on_date)
+    declarations = _iva_rate_slot_registry_declarations(rate, on_date, authority=authority)
     if declarations["numeric"] != "true":
         return None
-    operation = _pinned_iva_rate_operation()
-    kind = _iva_rate_slot_kind(declarations, on_date)
+    operation = _pinned_iva_rate_operation(authority)
+    kind = _iva_rate_slot_kind(declarations, on_date, authority=authority)
     vocabulary_date = rate_vocabulary_date(on_date, operation)
     if kind == resolve_iva_rate_kind_catalogue(effective_date=vocabulary_date, authority=operation).zero_token:
         if kind not in rate_kinds_for_declared_rate(
@@ -713,18 +763,23 @@ def iva_rate_percentage(rate: IvaRate, on_date: date) -> Decimal | None:
         ) from exc
 
 
-def iva_rate_slot_is_published(rate: IvaRate, on_date: date) -> bool:
+def iva_rate_slot_is_published(
+    rate: IvaRate,
+    on_date: date,
+    *,
+    authority: GovernedFactSource,
+) -> bool:
     """Return whether the slot's percentage on ``on_date`` is a published rate.
 
     ``False`` means :func:`iva_rate_percentage` read the nearest edition: the
     figure prices a line, but neither confirms nor refutes one a document stated.
     A nonnumeric or zero slot has no edition to be missing.
     """
-    declarations = _iva_rate_slot_registry_declarations(rate, on_date)
+    declarations = _iva_rate_slot_registry_declarations(rate, on_date, authority=authority)
     if declarations["numeric"] != "true":
         return True
-    operation = _pinned_iva_rate_operation()
-    kind = _iva_rate_slot_kind(declarations, on_date)
+    operation = _pinned_iva_rate_operation(authority)
+    kind = _iva_rate_slot_kind(declarations, on_date, authority=authority)
     if (
         kind
         == resolve_iva_rate_kind_catalogue(
@@ -742,7 +797,7 @@ def iva_rate_slot_is_published(rate: IvaRate, on_date: date) -> bool:
     ).published_on_date
 
 
-def iva_rate_kind(rate: IvaRate, on_date: date) -> IvaRateKind | None:
+def iva_rate_kind(rate: IvaRate, on_date: date, *, authority: GovernedFactSource) -> IvaRateKind | None:
     """Return the substrate rate tier for an invoice line rate slot.
 
     The out-of-scope slot has no OSS/IOSS rate tier because it is outside the
@@ -751,28 +806,33 @@ def iva_rate_kind(rate: IvaRate, on_date: date) -> IvaRateKind | None:
     corresponding :class:`IvaRateKind`; a slot whose declared substrate kind is
     the catalogue's non-rate token returns ``None``.
     """
-    declarations = _iva_rate_slot_registry_declarations(rate, on_date)
-    non_rate = resolve_iva_rate_kind_catalogue(effective_date=on_date).non_rate_token
+    declarations = _iva_rate_slot_registry_declarations(rate, on_date, authority=authority)
+    non_rate = resolve_iva_rate_kind_catalogue(effective_date=on_date, authority=authority).non_rate_token
     if declarations.get("substrate_kind") == non_rate:
         return None
-    return _iva_rate_slot_kind(declarations, on_date)
+    return _iva_rate_slot_kind(declarations, on_date, authority=authority)
 
 
-def resolve_iva_rate_slot(percentage: Decimal | None, on_date: date) -> IvaRate:
+def resolve_iva_rate_slot(
+    percentage: Decimal | None,
+    on_date: date,
+    *,
+    authority: GovernedFactSource,
+) -> IvaRate:
     """Resolve a printed percentage to its persisted slot at an explicit date.
 
     A printed percentage is a claim about the law, so only a published rate can
     admit it: a date with no edition for the tier leaves the claim unconfirmed.
     """
     if percentage is None:
-        return _exempt_iva_rate_slot(on_date)
+        return _exempt_iva_rate_slot(on_date, authority=authority)
     resolved_rates: list[tuple[Decimal, IvaRate]] = []
-    for rate in iva_rate_slots_on(on_date):
+    for rate in iva_rate_slots_on(on_date, authority=authority):
         try:
-            resolved = iva_rate_percentage(rate, on_date)
+            resolved = iva_rate_percentage(rate, on_date, authority=authority)
         except IvaRateNotFoundError:
             continue
-        if resolved is not None and iva_rate_slot_is_published(rate, on_date):
+        if resolved is not None and iva_rate_slot_is_published(rate, on_date, authority=authority):
             resolved_rates.append((resolved, rate))
     matches = tuple(rate for resolved, rate in resolved_rates if resolved * Decimal("100") == percentage)
     if len(matches) == 1:
@@ -784,17 +844,15 @@ def resolve_iva_rate_slot(percentage: Decimal | None, on_date: date) -> IvaRate:
     )
 
 
-def _exempt_iva_rate_slot(on_date: date) -> IvaRate:
-    for rate in iva_rate_slots_on(on_date):
-        declarations = _iva_rate_slot_registry_declarations(rate, on_date)
+def _exempt_iva_rate_slot(on_date: date, *, authority: GovernedFactSource) -> IvaRate:
+    for rate in iva_rate_slots_on(on_date, authority=authority):
+        declarations = _iva_rate_slot_registry_declarations(rate, on_date, authority=authority)
         if (
             declarations["numeric"] != "true"
             and declarations["substrate_kind"]
             == resolve_iva_rate_kind_catalogue(
-                effective_date=require_governed_fact_authority(None, subject="IVA rate-slot catalogue")
-                .supported_filing_years()
-                .date_envelope()
-                .clamp_coordinate(on_date),
+                effective_date=authority.supported_filing_years().date_envelope().clamp_coordinate(on_date),
+                authority=authority,
             ).exempt_token.value
         ):
             return rate

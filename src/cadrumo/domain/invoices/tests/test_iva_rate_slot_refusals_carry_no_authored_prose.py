@@ -19,6 +19,7 @@ key-and-context assertion in the suite -- but it cannot hide from this one.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -46,10 +47,10 @@ def _authority_operation() -> Iterator[None]:
 _COVERED_BUT_OUT_OF_WINDOW = date(2024, 6, 1)
 
 
-def test_not_in_force_refusal_carries_no_authored_sentence() -> None:
+def test_not_in_force_refusal_carries_no_authored_sentence(operation: GovernedFactSource) -> None:
     """A covered date with an out-of-window rate takes the legality branch."""
     with pytest.raises(IvaRateNotFoundError) as caught:
-        iva_rate_percentage(resolve_iva_rate_token("RATE_2", date.today()), _COVERED_BUT_OUT_OF_WINDOW)
+        iva_rate_percentage(resolve_iva_rate_token("RATE_2", date.today(), authority=operation), _COVERED_BUT_OUT_OF_WINDOW, authority=operation)
 
     assert str(caught.value) == "errors.iva.rate_slot_not_in_force"
 

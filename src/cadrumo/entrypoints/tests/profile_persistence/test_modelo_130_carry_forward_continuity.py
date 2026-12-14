@@ -29,6 +29,7 @@ the prior-quarter negative result carried forward "sin signo".
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator, Mapping
 from datetime import UTC, date, datetime
@@ -517,10 +518,10 @@ _SOFIA_Q1_RETENCION = Decimal("162.00")
 _SOFIA_Q2_UNWITHHELD_INCOME = Decimal("187.00")
 
 
-def _seed_sofia_q1_invoiced_receipt() -> None:
+def _seed_sofia_q1_invoiced_receipt(authority: GovernedFactSource) -> None:
     """Book Q1's receipt with its linked issued invoice, which states the retención."""
     with bundled_indexed_authority().operation():
-        rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2026, 1, 1))
+        rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2026, 1, 1), authority=authority)
         assert rate is not None
         receipt = Transaction.model_validate(
             {
@@ -601,7 +602,7 @@ def test_sofia_q2_carry_forward_caps_to_positive_c14_and_verifies(
     withholding Q1 carries in box 06, so Q2 verifies complete.
     """
     _wu_repo, _cr_repo, _bv_repo, obs_repo, _vr_repo, _filing_repo = repos
-    _seed_sofia_q1_invoiced_receipt()
+    _seed_sofia_q1_invoiced_receipt(authority=operation)
     q1 = _calculate_quarter(
         repos,
         period="1T",
@@ -717,7 +718,7 @@ def test_sofia_q1_with_activity_withholding_verifies_complete_and_exports(
 
     The 62,00 saldo is the Q1 figure the Q2 continuity case above already states.
     """
-    _seed_sofia_q1_invoiced_receipt()
+    _seed_sofia_q1_invoiced_receipt(authority=operation)
     _seed_sofia_prior_year(repos, operation=operation)
     q1 = _calculate_quarter(
         repos,

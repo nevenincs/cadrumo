@@ -163,9 +163,12 @@ def _currency_rule_findings(request: InvoiceFiguresPreviewRequest) -> tuple[Invo
     return ()
 
 
-def _stated_class(request: InvoiceFiguresPreviewRequest) -> InvoiceClass | InvoiceRuleFinding:
+def _stated_class(
+    request: InvoiceFiguresPreviewRequest,
+    operation: PinnedAuthorityOperation,
+) -> InvoiceClass | InvoiceRuleFinding:
     try:
-        return declared_invoice_class(request.invoice_class) or default_invoice_class()
+        return declared_invoice_class(request.invoice_class) or default_invoice_class(authority=operation)
     except InvoiceValidationError as refused:
         return InvoiceRuleFinding(InvoiceRuleFindingCode.INVOICE_CLASS_UNDECLARED, str(refused), ("invoice_class",))
 
@@ -187,7 +190,7 @@ def _class_rule_findings(
     operation: PinnedAuthorityOperation,
 ) -> tuple[InvoiceRuleFinding, ...]:
     """Ask the class axis over the text as the invoice normalises it."""
-    invoice_class = _stated_class(request)
+    invoice_class = _stated_class(request, operation)
     category = _stated_category(request, on_date, operation)
     undeclared = tuple(item for item in (invoice_class, category) if isinstance(item, InvoiceRuleFinding))
     if isinstance(invoice_class, InvoiceRuleFinding):
@@ -202,6 +205,7 @@ def _class_rule_findings(
             category=None if isinstance(category, InvoiceRuleFinding) else category,
             tax_id_missing=request.counterparty_tax_id is None,
             effective_date=on_date,
+            authority=operation,
         ),
     )
 

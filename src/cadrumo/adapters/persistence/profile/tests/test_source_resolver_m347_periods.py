@@ -1,6 +1,7 @@
 """Modelo 347 period, threshold, and correction tests."""
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -206,11 +207,11 @@ def _sale(bucket_id: str, *, invoice_number: str, issued_at: date, gross: str) -
     )
 
 
-def _rectificativa_of(original_number: str, sale: Invoice) -> Invoice:
+def _rectificativa_of(original_number: str, sale: Invoice, authority: GovernedFactSource) -> Invoice:
     """``sale`` reissued as the factura rectificativa of ``original_number`` (RD 1619/2012 art. 15)."""
     return sale.model_copy(
         update={
-            "invoice_class": invoice_class_rectificativa(),
+            "invoice_class": invoice_class_rectificativa(authority=authority),
             "series": "R",
             "rectifies_invoice_number": original_number,
         },
@@ -224,7 +225,7 @@ def _declarado_row(resolution, *, clave: str) -> dict[str, object]:
     return next(row for row in rows.values() if row["clave"] == clave)
 
 
-def test_m347_nets_a_rectificativa_against_the_operation_it_corrects(secure_profile: TestRuntimeProfile) -> None:
+def test_m347_nets_a_rectificativa_against_the_operation_it_corrects(secure_profile: TestRuntimeProfile, operation: GovernedFactSource) -> None:
     """RD 1065/2007 art. 34.4: the annual amount is declared "neto de las devoluciones, descuentos y bonificaciones".
 
     A 5,000 sale in the first quarter and its 1,000 rectificativa in the second
@@ -236,7 +237,7 @@ def test_m347_nets_a_rectificativa_against_the_operation_it_corrects(secure_prof
     correction = _rectificativa_of(
         "F-2026-001",
         _sale(bucket_id, invoice_number="R-2026-001", issued_at=date(2026, 5, 10), gross="1000.00"),
-    )
+    , authority=operation)
 
     resolution = public_resolution((sale, correction), context=m347_2026_context(bucket_id))
 
@@ -260,14 +261,14 @@ def test_m347_nets_a_rectificativa_against_the_operation_it_corrects(secure_prof
 
 def test_m347_full_rectification_nets_to_nil_and_is_left_out_as_settled(
     secure_profile: TestRuntimeProfile,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """A sale rectified in full in its own year nets to nil (art. 34.4), and art. 33.1 relates no party at nil."""
     bucket_id = secure_profile.bucket_id
     sale = _sale(bucket_id, invoice_number="F-2026-002", issued_at=date(2026, 3, 1), gross="5000.00")
     correction = _rectificativa_of(
         "F-2026-002",
         _sale(bucket_id, invoice_number="R-2026-002", issued_at=date(2026, 9, 1), gross="5000.00"),
-    )
+    , authority=operation)
 
     resolution = public_resolution((sale, correction), context=m347_2026_context(bucket_id))
 
@@ -279,7 +280,7 @@ def test_m347_full_rectification_nets_to_nil_and_is_left_out_as_settled(
 
 def test_m347_rectificativa_of_an_invoice_outside_the_ejercicio_is_named(
     secure_profile: TestRuntimeProfile,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """A rectificativa of a 2025 sale enters the 2026 total (RD 1065/2007 art. 35.2) but not its floor comparison."""
     bucket_id = secure_profile.bucket_id
     earlier_sale = _sale(bucket_id, invoice_number="F-2025-099", issued_at=date(2025, 11, 20), gross="2000.00")
@@ -287,7 +288,7 @@ def test_m347_rectificativa_of_an_invoice_outside_the_ejercicio_is_named(
     correction = _rectificativa_of(
         "F-2025-099",
         _sale(bucket_id, invoice_number="R-2026-003", issued_at=date(2026, 1, 15), gross="500.00"),
-    )
+    , authority=operation)
 
     resolution = public_resolution((earlier_sale, sale, correction), context=m347_2026_context(bucket_id))
 

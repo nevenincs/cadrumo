@@ -11,6 +11,7 @@ boundary case the whole mechanism exists for.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -44,18 +45,18 @@ _BASE = Decimal("1000.00")
 _CUOTA = Decimal("210.00")
 
 
-def _line() -> InvoiceLine:
+def _line(authority: GovernedFactSource) -> InvoiceLine:
     return InvoiceLine(
         description="Servicios profesionales",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", date.today()),
+        iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
         iva_amount=_CUOTA,
     )
 
 
-def _invoice(**overrides: Any) -> Invoice:
+def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_number": "2026/DEV-1",
@@ -67,35 +68,35 @@ def _invoice(**overrides: Any) -> Invoice:
         "iva_total": _CUOTA,
         "grand_total": _BASE + _CUOTA,
         "currency": "EUR",
-        "lines": (_line(),),
+        "lines": (_line(authority=authority),),
         "payment_status": PaymentStatus.PAID,
     }
     payload.update(overrides)
     return Invoice(**payload)  # type: ignore[arg-type]
 
 
-def test_an_undated_invoice_falls_back_to_the_issue_date_proxy() -> None:
+def test_an_undated_invoice_falls_back_to_the_issue_date_proxy(operation: GovernedFactSource) -> None:
     """No recorded operation date: the only date on the record is the proxy."""
-    devengo = resolve_invoice_devengo(_invoice())
+    devengo = resolve_invoice_devengo(_invoice(authority=operation))
 
     assert devengo.devengo_date == date(_YEAR, 4, 15)
     assert devengo.rank is InvoiceDevengoRank.ISSUE_DATE_PROXY
 
 
-def test_a_recorded_operation_date_takes_precedence_over_the_issue_date() -> None:
+def test_a_recorded_operation_date_takes_precedence_over_the_issue_date(operation: GovernedFactSource) -> None:
     """Art. 75.Uno: the general-regime devengo date, when it differs from issue."""
     devengo = resolve_invoice_devengo(
         _invoice(
             operation_date=date(_YEAR, 3, 28),
             operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-        ),
+        , authority=operation),
     )
 
     assert devengo.devengo_date == date(_YEAR, 3, 28)
     assert devengo.rank is InvoiceDevengoRank.OPERATION_DATE_DECLARED
 
 
-def test_a_pago_anticipado_collection_date_is_read_identically() -> None:
+def test_a_pago_anticipado_collection_date_is_read_identically(operation: GovernedFactSource) -> None:
     """Art. 75.Dos: the collection date is the devengo date, read the same way.
 
     The role changes WHICH clause supplied the date, not how this helper reads
@@ -106,14 +107,14 @@ def test_a_pago_anticipado_collection_date_is_read_identically() -> None:
         _invoice(
             operation_date=date(_YEAR, 4, 1),
             operation_date_role=require_invoice_operation_date_role("ADVANCE_PAYMENT_RECEIVED"),
-        ),
+        , authority=operation),
     )
 
     assert devengo.devengo_date == date(_YEAR, 4, 1)
     assert devengo.rank is InvoiceDevengoRank.OPERATION_DATE_DECLARED
 
 
-def test_an_operation_performed_in_q1_and_invoiced_in_q2_is_attributed_to_q1() -> None:
+def test_an_operation_performed_in_q1_and_invoiced_in_q2_is_attributed_to_q1(operation: GovernedFactSource) -> None:
     """The boundary case the whole mechanism exists for.
 
     RD 1619/2012 art. 11 lets a B2B invoice be issued up to the fifteenth of
@@ -124,7 +125,7 @@ def test_an_operation_performed_in_q1_and_invoiced_in_q2_is_attributed_to_q1() -
         issued_at=date(_YEAR, 4, 15),
         operation_date=date(_YEAR, 3, 28),
         operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-    )
+    , authority=operation)
     q1 = Period.from_year_and_code(_YEAR, "1T")
     q2 = Period.from_year_and_code(_YEAR, "2T")
 
@@ -134,27 +135,27 @@ def test_an_operation_performed_in_q1_and_invoiced_in_q2_is_attributed_to_q1() -
     assert q2.contains(invoice.issued_at) is True
 
 
-def test_an_invoice_with_no_operation_date_is_attributed_on_its_issue_date() -> None:
+def test_an_invoice_with_no_operation_date_is_attributed_on_its_issue_date(operation: GovernedFactSource) -> None:
     """The proxy still attributes -- degraded, not withheld.
 
     Refusing to place an invoice that records no operation date would make an
     ordinary catalogue unfileable. The placement happens and the rank says it
     was a substitution.
     """
-    invoice = _invoice(issued_at=date(_YEAR, 4, 15))
+    invoice = _invoice(issued_at=date(_YEAR, 4, 15), authority=operation)
 
     assert invoice_devengo_in_period(invoice, period=Period.from_year_and_code(_YEAR, "2T")) is True
     assert invoice_devengo_in_period(invoice, period=Period.from_year_and_code(_YEAR, "1T")) is False
 
 
-def test_proxy_advisory_names_only_the_records_resting_on_a_substitute() -> None:
+def test_proxy_advisory_names_only_the_records_resting_on_a_substitute(operation: GovernedFactSource) -> None:
     """The reporting half: declared-date invoices are not named."""
     declared = _invoice(
         invoice_number="2026/DEV-DECLARED",
         operation_date=date(_YEAR, 3, 28),
         operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-    )
-    proxied = _invoice(invoice_number="2026/DEV-PROXY")
+    , authority=operation)
+    proxied = _invoice(invoice_number="2026/DEV-PROXY", authority=operation)
 
     diagnostics = devengo_proxy_attribution_diagnostics(
         (declared, proxied),
@@ -166,7 +167,7 @@ def test_proxy_advisory_names_only_the_records_resting_on_a_substitute() -> None
     assert declared.invoice_number not in diagnostics[0].message
 
 
-def test_a_period_built_only_on_declared_dates_raises_no_advisory() -> None:
+def test_a_period_built_only_on_declared_dates_raises_no_advisory(operation: GovernedFactSource) -> None:
     """The negative direction of the guard.
 
     A guard proved only by its firing case passes while firing on everything,
@@ -175,7 +176,7 @@ def test_a_period_built_only_on_declared_dates_raises_no_advisory() -> None:
     declared = _invoice(
         operation_date=date(_YEAR, 3, 28),
         operation_date_role=require_invoice_operation_date_role("OPERATION_PERFORMED"),
-    )
+    , authority=operation)
 
     assert (
         devengo_proxy_attribution_diagnostics(
@@ -187,9 +188,9 @@ def test_a_period_built_only_on_declared_dates_raises_no_advisory() -> None:
     )
 
 
-def test_a_proxy_attributed_invoice_raises_one_advisory_naming_it() -> None:
+def test_a_proxy_attributed_invoice_raises_one_advisory_naming_it(operation: GovernedFactSource) -> None:
     """The rank reaches an operator, not just a return value."""
-    proxied = _invoice()
+    proxied = _invoice(authority=operation)
 
     diagnostics = devengo_proxy_attribution_diagnostics(
         (proxied,),
@@ -211,13 +212,13 @@ def test_a_proxy_attributed_invoice_raises_one_advisory_naming_it() -> None:
     assert diagnostic.asserted_legal_refs == ("ley-37-1992:art-75",)
 
 
-def test_the_advisory_message_stays_inside_its_bound_for_a_large_catalogue() -> None:
+def test_the_advisory_message_stays_inside_its_bound_for_a_large_catalogue(operation: GovernedFactSource) -> None:
     """A household's worth of invoices must not overflow the message field.
 
     The diagnostic message is length-bounded, and the interpolated part scales
     with taxpayer data -- exactly the shape that has crashed advisories before.
     """
-    invoices = tuple(_invoice(invoice_number=f"2026/DEV-{index:04d}") for index in range(400))
+    invoices = tuple(_invoice(invoice_number=f"2026/DEV-{index:04d}", authority=operation) for index in range(400))
 
     diagnostics = devengo_proxy_attribution_diagnostics(
         invoices,

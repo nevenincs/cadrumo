@@ -160,7 +160,7 @@ def derive_rectification_modification(
     invoice: Invoice,
     *,
     originals: Sequence[Invoice] = (),
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> DerivedRectificationModification:
     """Derive the signed per-rate, per-category modification ``invoice`` makes.
 
@@ -178,7 +178,7 @@ def derive_rectification_modification(
     )
     if invoice.invoice_class != catalogue.rectificativa_token:
         return DerivedRectificationModification(refusal=RectificationModificationRefusal.NOT_A_RECTIFICATIVA)
-    if missing_rectification_facts(invoice):
+    if missing_rectification_facts(invoice, authority=authority):
         return DerivedRectificationModification(refusal=RectificationModificationRefusal.FACTS_NOT_STATED)
     method = invoice.rectification_method
     direction = invoice.rectification_direction

@@ -12,6 +12,7 @@ provider, real engine) — no mocks.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -187,7 +188,7 @@ def test_remove_catalogue_invoice_refuses_linked_record(tmp_path: Path) -> None:
         assert linked_invoice.invoice_id in reloaded
 
 
-def _linked_invoice(bucket_id: str):
+def _linked_invoice(bucket_id: str, authority: GovernedFactSource):
     """A persisted invoice already bound to a transaction."""
     from datetime import date as _date
 
@@ -223,7 +224,7 @@ def _linked_invoice(bucket_id: str):
                 quantity=Decimal("1"),
                 unit_price=Decimal("100.00"),
                 subtotal=Decimal("100.00"),
-                iva_rate=resolve_iva_rate_slot(Decimal("21"), date.today()),
+                iva_rate=resolve_iva_rate_slot(Decimal("21"), date.today(), authority=authority),
                 iva_amount=Decimal("21.00"),
             ),
         ),
@@ -232,7 +233,7 @@ def _linked_invoice(bucket_id: str):
     )
 
 
-def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(tmp_path: Path) -> None:
+def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(tmp_path: Path, operation: GovernedFactSource) -> None:
     """The canonical update corrects in place without re-keying the record.
 
     This is the property the whole verb exists to provide. The canonical
@@ -246,7 +247,7 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(tmp_path: P
     would sever a bidirectional binding the operator never asked to break.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        original = _linked_invoice(_BUCKET_ID)
+        original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
         repo.save(build_invoice_catalogue((original,)))
 
@@ -274,9 +275,9 @@ def test_a_correction_keeps_the_invoice_id_and_its_transaction_links(tmp_path: P
     assert result.bucket_event_ids != ()
 
 
-def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other_fields(tmp_path: Path) -> None:
+def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other_fields(tmp_path: Path, operation: GovernedFactSource) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        original = _linked_invoice(_BUCKET_ID).model_copy(update={"payment_id": "b" * 64})
+        original = _linked_invoice(_BUCKET_ID, authority=operation).model_copy(update={"payment_id": "b" * 64})
         repo = InvoiceCatalogueRepository(objects=profile.repository)
         repo.save(build_invoice_catalogue((original,)))
 
@@ -294,9 +295,9 @@ def test_explicit_clear_removes_optional_payment_id_but_omission_preserves_other
     assert restored.linked_transaction_ids == original.linked_transaction_ids
 
 
-def test_explicit_clear_of_required_counterparty_refuses_before_mutation(tmp_path: Path) -> None:
+def test_explicit_clear_of_required_counterparty_refuses_before_mutation(tmp_path: Path, operation: GovernedFactSource) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        original = _linked_invoice(_BUCKET_ID)
+        original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
         repo.save(build_invoice_catalogue((original,)))
 
@@ -311,7 +312,7 @@ def test_explicit_clear_of_required_counterparty_refuses_before_mutation(tmp_pat
         assert repo.load().get(original.invoice_id) == original
 
 
-def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path) -> None:
+def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path, operation: GovernedFactSource) -> None:
     """The corrected record is re-validated in full, not patched blindly.
 
     A retención cannot exceed the base it is withheld from. Merging a patch
@@ -320,7 +321,7 @@ def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path) -> None:
     turning a correctable input error into an unreadable record.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        original = _linked_invoice(_BUCKET_ID)
+        original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
         repo.save(build_invoice_catalogue((original,)))
 
@@ -333,14 +334,14 @@ def test_a_correction_that_breaks_an_invariant_refuses(tmp_path: Path) -> None:
             )
 
 
-def test_an_empty_correction_refuses(tmp_path: Path) -> None:
+def test_an_empty_correction_refuses(tmp_path: Path, operation: GovernedFactSource) -> None:
     """A patch stating no change is an operator error, not a no-op.
 
     Accepting it would emit an UPDATED audit event for a record nothing
     changed on, which pollutes the trail the event exists to provide.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        original = _linked_invoice(_BUCKET_ID)
+        original = _linked_invoice(_BUCKET_ID, authority=operation)
         repo = InvoiceCatalogueRepository(objects=profile.repository)
         repo.save(build_invoice_catalogue((original,)))
 

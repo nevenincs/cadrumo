@@ -1,6 +1,7 @@
 """Narrow hard-cut contracts for invoice-backed withholding CLI capture."""
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date
@@ -32,9 +33,9 @@ from ....domain.iva.schema import InvoiceKind, IvaCategory
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
 
-def _invoice() -> Invoice:
+def _invoice(authority: GovernedFactSource) -> Invoice:
     base = Decimal("1000.00")
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2025, 3, 31))
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2025, 3, 31), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Professional services",
@@ -121,9 +122,9 @@ def _annual_detail(invoice: Invoice) -> WithholdingObservation:
     )
 
 
-def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisions() -> None:
+def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisions(operation: GovernedFactSource) -> None:
     """A different invoice write cannot consume or strand this invoice's capacity."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     first = build_invoice_withholding_capture(
         invoice,
         catalogue_revision_id="a" * 64,
@@ -144,20 +145,20 @@ def test_invoice_liability_revision_is_stable_across_unrelated_catalogue_revisio
     assert first.command.liability_snapshot.source_revision_id == first.command.source_revision_id
 
 
-def test_cli_evidence_shape_refuses_a_caller_authored_recognition_date() -> None:
+def test_cli_evidence_shape_refuses_a_caller_authored_recognition_date(operation: GovernedFactSource) -> None:
     """The transport accepts dated events, never a derived filing coordinate."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     payload = _request(invoice).model_dump(mode="json") | {"recognized_on": "2025-04-02"}
 
     with pytest.raises(ValidationError, match="recognized_on"):
         InvoiceWithholdingEvidenceRequest.model_validate(payload)
 
 
-def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payment() -> None:
+def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payment(operation: GovernedFactSource) -> None:
     """The public request carries evidence, never a caller-selected 123 quarter."""
     from ..modelo_aggregate_commands import parse_typed_cli_observations
 
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     parsed = parse_typed_cli_observations(
         [_capital_request(invoice).model_dump_json()],
         model=InvoiceWithholdingEvidenceRequest,
@@ -191,11 +192,11 @@ def test_capital_cli_evidence_derives_the_123_exigibility_period_without_a_payme
 def test_capital_cli_evidence_refuses_partial_underlying_events(
     update: dict[str, object],
     message: str,
-) -> None:
+ operation: GovernedFactSource) -> None:
     """A CLI payload cannot create an event identity without its legal date."""
     from ..modelo_aggregate_commands import parse_typed_cli_observations
 
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     payload = json.loads(_capital_request(invoice).model_dump_json()) | update
 
     with pytest.raises(typer.BadParameter, match=message) as exc_info:
@@ -231,9 +232,9 @@ def test_modelo_aggregate_keeps_capital_out_of_the_raw_mutation_path() -> None:
     modelo_aggregate_commands.refuse_m123_invoice("111", ["{}"])
 
 
-def test_rent_cli_evidence_refuses_missing_property_detail() -> None:
+def test_rent_cli_evidence_refuses_missing_property_detail(operation: GovernedFactSource) -> None:
     """Public rent capture cannot create periodic evidence that strands Modelo 180."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     request = _request(invoice).model_copy(
         update={
             "income_kind": WithholdingIncomeKind.URBAN_RENT,
@@ -251,9 +252,9 @@ def test_rent_cli_evidence_refuses_missing_property_detail() -> None:
         )
 
 
-def test_professional_cli_evidence_refuses_missing_modelo_190_detail() -> None:
+def test_professional_cli_evidence_refuses_missing_modelo_190_detail(operation: GovernedFactSource) -> None:
     """Public 111 evidence cannot leave a totals-only annual Modelo 190 row."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     request = _request(invoice).model_copy(update={"modelo_190_detail": None})
 
     with pytest.raises(ValidationError, match="Modelo 190 annual detail"):

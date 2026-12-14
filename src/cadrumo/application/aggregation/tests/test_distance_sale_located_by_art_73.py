@@ -27,6 +27,7 @@ No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -131,7 +132,7 @@ def _assemble(on: date, place: DistanceSalePlace | None, operation: PinnedAuthor
     )
 
 
-def _sale(on: date, category: IvaCategory, *, taxed_here: bool) -> Invoice:
+def _sale(on: date, category: IvaCategory, *, taxed_here: bool, authority: GovernedFactSource) -> Invoice:
     cuota = _CUOTA if taxed_here else Decimal("0")
     line = InvoiceLine(
         description="Lámpara de mesa",
@@ -147,7 +148,7 @@ def _sale(on: date, category: IvaCategory, *, taxed_here: bool) -> Invoice:
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "VD-1",
             # A consumer has no tax identifier to print, so the sale is a factura simplificada.
-            "invoice_class": invoice_class_simplificada(),
+            "invoice_class": invoice_class_simplificada(authority=authority),
             "issued_at": on,
             "counterparty_name": "Consumidor final",
             "counterparty_country": "FR",
@@ -212,7 +213,7 @@ def test_a_stated_art_73_position_places_the_sale_and_its_boxes(
         assert result.matched_rule_id == "R15_distance_sales_b2c", result
         assert result.category == IvaCategory("operacion_no_sujeta"), result
 
-    quarter = _resolve(year, _sale(on, result.category, taxed_here=taxed_here))
+    quarter = _resolve(year, _sale(on, result.category, taxed_here=taxed_here, authority=operation))
 
     if taxed_here:
         assert _value(quarter, _GENERAL_BASE) == _BASE, quarter.binding_values

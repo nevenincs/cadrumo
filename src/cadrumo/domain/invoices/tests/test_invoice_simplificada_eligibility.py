@@ -28,6 +28,7 @@ this record and must be judged by the taxpayer before filing.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -62,29 +63,29 @@ _BASE = Decimal("1000.00")
 _CUOTA = Decimal("210.00")
 
 
-def _rated_line() -> InvoiceLine:
+def _rated_line(authority: GovernedFactSource) -> InvoiceLine:
     return InvoiceLine(
         description="Servicios profesionales",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("RATE_21", date.today()),
+        iva_rate=resolve_iva_rate_token("RATE_21", date.today(), authority=authority),
         iva_amount=_CUOTA,
     )
 
 
-def _exempt_line() -> InvoiceLine:
+def _exempt_line(authority: GovernedFactSource) -> InvoiceLine:
     return InvoiceLine(
         description="Entrega intracomunitaria",
         quantity=Decimal("1"),
         unit_price=_BASE,
         subtotal=_BASE,
-        iva_rate=resolve_iva_rate_token("EXEMPT", date.today()),
+        iva_rate=resolve_iva_rate_token("EXEMPT", date.today(), authority=authority),
         iva_amount=Decimal("0"),
     )
 
 
-def _invoice(**overrides: Any) -> Invoice:
+def _invoice(authority: GovernedFactSource**overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_number": "2026/EL-1",
@@ -96,7 +97,7 @@ def _invoice(**overrides: Any) -> Invoice:
         "iva_total": Decimal("0"),
         "grand_total": _BASE,
         "currency": "EUR",
-        "lines": (_exempt_line(),),
+        "lines": (_exempt_line(authority=authority),),
         "payment_status": PaymentStatus.PAID,
         "iva_category": IvaCategory("intra_community_supply"),
     }
@@ -104,7 +105,7 @@ def _invoice(**overrides: Any) -> Invoice:
     return Invoice(**payload)  # type: ignore[arg-type]
 
 
-def test_a_simplificada_entrega_intracomunitaria_is_refused_regardless_of_tax_id() -> None:
+def test_a_simplificada_entrega_intracomunitaria_is_refused_regardless_of_tax_id(operation: GovernedFactSource) -> None:
     """The falsified case this guard exists to close.
 
     A valid foreign tax id is present -- the content relief question is
@@ -113,60 +114,60 @@ def test_a_simplificada_entrega_intracomunitaria_is_refused_regardless_of_tax_id
     relief that would otherwise come with it.
     """
     with pytest.raises(ValidationError, match=r"RD 1619/2012 art. 4.4.a"):
-        _invoice(invoice_class=require_invoice_class("SIMPLIFICADA"))
+        _invoice(invoice_class=require_invoice_class("SIMPLIFICADA", authority=operation), authority=operation)
 
 
-def test_the_same_operation_is_representable_as_an_ordinaria() -> None:
+def test_the_same_operation_is_representable_as_an_ordinaria(operation: GovernedFactSource) -> None:
     """The truthful companion: the identical entrega intracomunitaria, correctly classed."""
-    invoice = _invoice(invoice_class=require_invoice_class("ORDINARIA"))
+    invoice = _invoice(invoice_class=require_invoice_class("ORDINARIA", authority=operation), authority=operation)
 
-    assert invoice.invoice_class == require_invoice_class("ORDINARIA")
+    assert invoice.invoice_class == require_invoice_class("ORDINARIA", authority=operation)
     assert invoice.iva_category == IvaCategory("intra_community_supply")
 
 
-def test_a_rectificativa_correcting_an_intracommunity_supply_is_unaffected() -> None:
+def test_a_rectificativa_correcting_an_intracommunity_supply_is_unaffected(operation: GovernedFactSource) -> None:
     """Art. 4.4.a) names SIMPLIFICADA specifically; a rectificativa is a different class."""
     invoice = _invoice(
-        invoice_class=require_invoice_class("RECTIFICATIVA"),
+        invoice_class=require_invoice_class("RECTIFICATIVA", authority=operation),
         series="R",
         rectifies_invoice_number="2026/EL-0",
-    )
+    , authority=operation)
 
-    assert invoice.invoice_class == require_invoice_class("RECTIFICATIVA")
+    assert invoice.invoice_class == require_invoice_class("RECTIFICATIVA", authority=operation)
     assert invoice.iva_category == IvaCategory("intra_community_supply")
 
 
-def test_a_simplificada_for_a_different_category_is_unaffected() -> None:
+def test_a_simplificada_for_a_different_category_is_unaffected(operation: GovernedFactSource) -> None:
     """The guard is keyed on the category, not a blanket refusal of SIMPLIFICADA.
 
     A domestic ticket-style sale still needs no counterparty tax id at all
     (RD 1619/2012 art. 6.1.d, outside its three mandatory cases).
     """
     invoice = _invoice(
-        invoice_class=require_invoice_class("SIMPLIFICADA"),
+        invoice_class=require_invoice_class("SIMPLIFICADA", authority=operation),
         counterparty_country="ES",
         counterparty_tax_id=None,
-        lines=(_rated_line(),),
+        lines=(_rated_line(authority=operation),),
         iva_total=_CUOTA,
         grand_total=_BASE + _CUOTA,
         iva_category=IvaCategory("domestic_general"),
-    )
+    , authority=operation)
 
-    assert invoice.invoice_class == require_invoice_class("SIMPLIFICADA")
+    assert invoice.invoice_class == require_invoice_class("SIMPLIFICADA", authority=operation)
     assert invoice.counterparty_tax_id is None
 
 
-def test_a_simplificada_with_no_declared_category_is_unaffected() -> None:
+def test_a_simplificada_with_no_declared_category_is_unaffected(operation: GovernedFactSource) -> None:
     """An untagged category cannot trigger a category-specific exclusion."""
     invoice = _invoice(
-        invoice_class=require_invoice_class("SIMPLIFICADA"),
+        invoice_class=require_invoice_class("SIMPLIFICADA", authority=operation),
         counterparty_country="ES",
         counterparty_tax_id=None,
-        lines=(_rated_line(),),
+        lines=(_rated_line(authority=operation),),
         iva_total=_CUOTA,
         grand_total=_BASE + _CUOTA,
         iva_category=None,
-    )
+    , authority=operation)
 
-    assert invoice.invoice_class == require_invoice_class("SIMPLIFICADA")
+    assert invoice.invoice_class == require_invoice_class("SIMPLIFICADA", authority=operation)
     assert invoice.iva_category is None

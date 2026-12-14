@@ -8,6 +8,7 @@ token list for machines and as a localized explanation per defect for people.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -46,9 +47,9 @@ def _invoice(
     tax_id: str = "B00015016",
     retention_amount: str | None = "190.00",
     retention_rate: str | None = "0.19",
-) -> Invoice:
+ authority: GovernedFactSource) -> Invoice:
     base = Decimal("1000.00")
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2025, 3, 31))
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(2025, 3, 31), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Professional services",
@@ -112,9 +113,9 @@ def _capture_refusal(invoice: Invoice) -> InvoiceWithholdingDefectsError:
     return exc_info.value
 
 
-def test_an_invoice_with_two_defects_is_refused_with_both() -> None:
+def test_an_invoice_with_two_defects_is_refused_with_both(operation: GovernedFactSource) -> None:
     """A non-resident supplier's invoice with no withheld amount names both defects, in sweep order."""
-    invoice = _invoice(country="PT", tax_id="PT123456789", retention_amount=None, retention_rate=None)
+    invoice = _invoice(country="PT", tax_id="PT123456789", retention_amount=None, retention_rate=None, authority=operation)
 
     with override_settings(cadrumo_output_language="en"):
         refusal = _capture_refusal(invoice)
@@ -137,18 +138,18 @@ def test_an_invoice_with_two_defects_is_refused_with_both() -> None:
     assert reasons.index("no withheld amount") < reasons.index("not resident in Spain")
 
 
-def test_a_single_defect_refuses_with_the_code_it_always_carried() -> None:
+def test_a_single_defect_refuses_with_the_code_it_always_carried(operation: GovernedFactSource) -> None:
     """An issued invoice's retención is a credit; the refusal keeps its one-token code."""
-    refusal = _capture_refusal(_invoice(kind=InvoiceKind.ISSUED))
+    refusal = _capture_refusal(_invoice(kind=InvoiceKind.ISSUED, authority=operation))
 
     assert refusal.defects == (InvoiceRetencionProjectionDefect.NOT_A_RETENEDOR_LIABILITY,)
     assert refusal.refusal_code == "not_a_retenedor_liability"
     assert isinstance(refusal, InvoiceWithholdingEvidenceError)
 
 
-def test_a_clean_invoice_still_captures_the_projected_liability() -> None:
+def test_a_clean_invoice_still_captures_the_projected_liability(operation: GovernedFactSource) -> None:
     """A routable invoice yields a capture command bounded by its declared euro figures."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
     assert invoice_retencion_liability_defects(invoice) == ()
 
     capture = build_invoice_withholding_capture(

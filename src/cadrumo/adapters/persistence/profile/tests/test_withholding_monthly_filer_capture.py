@@ -7,6 +7,7 @@ back empty.
 """
 
 from __future__ import annotations
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from datetime import date
 from decimal import Decimal
@@ -80,9 +81,9 @@ def _stored(
     )
 
 
-def received_professional_invoice() -> Invoice:
+def received_professional_invoice(authority: GovernedFactSource) -> Invoice:
     subtotal = Decimal("500.00")
-    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(YEAR, 1, 1))
+    rate = iva_rate_percentage(IvaRate.from_registry("RATE_21"), date(YEAR, 1, 1), authority=authority)
     assert rate is not None
     line = InvoiceLine(
         description="Synthetic professional service",
@@ -162,8 +163,8 @@ def _assert_quarter_refused(
 @_MONTHLY_111_FILERS
 def test_invoice_capture_refuses_a_monthly_111_filer_and_writes_nothing(
     tmp_path: Path, facts: tuple[UserProfileFact, ...]
-) -> None:
-    invoice = received_professional_invoice()
+, operation: GovernedFactSource) -> None:
+    invoice = received_professional_invoice(authority=operation)
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         with pytest.raises(WithholdingFilingCadenceError) as raised:
             build_invoice_withholding_capture(
