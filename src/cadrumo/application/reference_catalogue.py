@@ -217,13 +217,13 @@ class _RegistryScope:
     period: str
 
 
-def refuse_ceded_autonomic_modelo(modelo: str) -> None:
+def refuse_ceded_autonomic_modelo(modelo: str, *, operation: PinnedAuthorityOperation) -> None:
     """Raise the regional redirect when ``modelo`` is a ceded autonomic tax.
 
     A no-op for every registry-backed or genuinely unknown code.
     """
     code = modelo.strip()
-    locale_key = ceded_autonomic_modelo_locale_key(code)
+    locale_key = ceded_autonomic_modelo_locale_key(code, authority=operation)
     if locale_key is not None:
         raise CededAutonomicModeloError(modelo=code, locale_key=locale_key)
 
@@ -264,8 +264,8 @@ def _registry_scope(
     return _RegistryScope(filing_year=composed.filing_year, period=composed.registry_token)
 
 
-def _modelo_row_payload(row: ModeloListRow) -> ModeloRowPayload:
-    locale_key = modelo_work_create_refusal_locale_key(row.code)
+def _modelo_row_payload(row: ModeloListRow, *, operation: PinnedAuthorityOperation) -> ModeloRowPayload:
+    locale_key = modelo_work_create_refusal_locale_key(row.code, authority=operation)
     local_work_supported = locale_key is None
     return ModeloRowPayload(
         code=row.code,
@@ -288,7 +288,7 @@ def list_modelos(
         year_filter=year,
         domain_filter=domain.value if domain is not None else None,
         modelo_count=len(report.modelos),
-        modelos=[_modelo_row_payload(row) for row in report.modelos],
+        modelos=[_modelo_row_payload(row, operation=operation) for row in report.modelos],
     )
 
 
@@ -301,7 +301,7 @@ def describe_modelo(
     operation: PinnedAuthorityOperation,
 ) -> ModeloDescribeResult:
     """Describe one modelo revision, for an exact filing year and period or the latest by period."""
-    refuse_ceded_autonomic_modelo(modelo)
+    refuse_ceded_autonomic_modelo(modelo, operation=operation)
     scope = _registry_scope(modelo, filing_year=year, period=period, operation=operation)
     if scope is None:
         report = registry_describe_modelo(modelo, period=period, as_of=as_of, operation=operation)
@@ -350,7 +350,7 @@ def list_casillas(
     operation: PinnedAuthorityOperation,
 ) -> ModeloCasillasResult:
     """List the casillas of one modelo revision, narrowed by kind, requiredness, form box or number."""
-    refuse_ceded_autonomic_modelo(modelo)
+    refuse_ceded_autonomic_modelo(modelo, operation=operation)
     scope = _registry_scope(modelo, filing_year=year, period=period, operation=operation)
     if scope is None:
         report = registry_casillas(
@@ -396,7 +396,7 @@ def describe_casilla(
     operation: PinnedAuthorityOperation,
 ) -> ModeloCasillaResult:
     """Describe one casilla: its label, grounding, input kind and, when computed, its formula."""
-    refuse_ceded_autonomic_modelo(modelo)
+    refuse_ceded_autonomic_modelo(modelo, operation=operation)
     scope = _registry_scope(modelo, filing_year=year, period=period, operation=operation)
     if scope is None:
         report = registry_casilla(modelo, casilla, period=period, as_of=as_of, operation=operation)
@@ -441,7 +441,7 @@ def list_bindings(
     composes the exact registry scope; neither leaves the revision to the
     period token and ``as_of``.
     """
-    refuse_ceded_autonomic_modelo(modelo)
+    refuse_ceded_autonomic_modelo(modelo, operation=operation)
     if year is None:
         return registry_bindings(modelo, period=period, as_of=as_of, operation=operation)
     if period is None or not period.strip():
@@ -463,7 +463,7 @@ def list_formulas(
     operation: PinnedAuthorityOperation,
 ) -> FormulasResult:
     """List the formulas of one modelo revision with their inputs and grounding."""
-    refuse_ceded_autonomic_modelo(modelo)
+    refuse_ceded_autonomic_modelo(modelo, operation=operation)
     scope = _registry_scope(modelo, filing_year=year, period=period, operation=operation)
     if scope is None:
         report = registry_formulas(modelo, period=period, as_of=as_of, operation=operation)

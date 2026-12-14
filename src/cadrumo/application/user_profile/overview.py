@@ -699,6 +699,9 @@ def _field_view(
         f"{section_key}.{field.key}", ()
     )
     served = field_parts(section_key, field.key, raw, masked=masked)
+    from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+    authority = require_governed_fact_authority(None, subject="profile overview schema requirement")
     return ProfileFieldView(
         path=path,
         label=f"{profile_field_label(section_key, field) or tr('flows.manager.field_unavailable')}{label_suffix}",
@@ -707,7 +710,8 @@ def _field_view(
         # is set here".
         value=MASKED_PLACEHOLDER if (masked and present) else raw,
         masked=masked,
-        required=(field.required and schema_requirement_applies(path, values)) or path in conditionally_required,
+        required=(field.required and schema_requirement_applies(path, values, authority=authority))
+        or path in conditionally_required,
         field_type=field.type,
         country_options=() if field.code_list is None else code_lists.get(field.code_list, ()),
         choices=choices,
@@ -1004,7 +1008,10 @@ def _required_field_paths(
     # the index would not have fixed it either, because a section with no
     # rows has no facts to strip; the rule that was missing is that an
     # absent row demands nothing.
-    missing_required: list[str] = list(missing_required_field_paths(resolved_schema, values))
+    from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+    authority = require_governed_fact_authority(None, subject="profile overview completeness")
+    missing_required: list[str] = list(missing_required_field_paths(resolved_schema, values, authority=authority))
     # Cross-field requirements come from the same completeness contract the
     # taxpayer projection enforces, so the manager never lists fewer required
     # fields than a filing or the workbench will demand.
@@ -1028,7 +1035,7 @@ def _required_field_paths(
     # One pinned generation for the whole walk: the conditional rules and the
     # baseline read the same governed entity-type and income-category
     # vocabularies, and two scopes could judge them against two generations.
-    with pinned_registry_scope():
+    with pinned_registry_scope(authority):
         # The filer identity holds back verification and export, not work on
         # the figures, yet it is a gap the profile names; which fields it owes
         # depends on which name parts are stated.
@@ -1040,9 +1047,13 @@ def _required_field_paths(
             declared,
         )
         baseline_required = (*_declared_only(modelo_work_profile_baseline_paths(record), declared), *baseline_missing)
-        conditionally_required = frozenset((*conditional_profile_required_paths(values), *baseline_required))
+        conditionally_required = frozenset(
+            (*conditional_profile_required_paths(values, authority=authority), *baseline_required)
+        )
         missing_required.extend(
-            path for path in conditional_profile_missing_required(values) if path not in missing_required
+            path
+            for path in conditional_profile_missing_required(values, authority=authority)
+            if path not in missing_required
         )
         # A baseline path is unindexed, so a blank fact already reported at its
         # own row path is the same unfilled detail, not counted twice.

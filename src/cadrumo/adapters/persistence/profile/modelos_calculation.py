@@ -79,7 +79,7 @@ from ....core.secure_object_write import (
 from ....core.time.clock import now, today_madrid
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.form_codes import form_for_role
-from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
@@ -625,7 +625,7 @@ class CalculationRevisionCatalogueRepository:
             revision_id=record.revision_id,
             payload_digest=payload_digest,
             operation=operation,
-            governed_facts=governed_facts_in_scope(),
+            governed_facts=operation,
             validated_on=today_madrid(),
             aggregate_context=aggregate_context,
             rendering_rows=tuple((digest, rendering_revisions.get(digest)) for digest in referenced),

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
 
 from ....calculations.registry.tests.authored_editions import filing_year_envelope
+from ....calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ....filing_evidence import FilingEvidenceReference
 from ..anexo_d_records import InventoryAnexoDResult
 from ..closing_authority_records import (
@@ -41,11 +42,20 @@ from ..records import (
     MovementRecord,
     ValuationMethod,
 )
-from ..valuation import compute_inventory_anexo_d_projection
+from ..valuation import compute_inventory_anexo_d_projection as _compute_inventory_anexo_d_projection
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
 
 EXERCISE = filing_year_envelope().horizon
+
+
+def compute_inventory_anexo_d_projection(ledger: InventoryLedger, **kwargs: Any) -> InventoryAnexoDResult:
+    """Use the test's pinned operation for projection authority resolution."""
+    return _compute_inventory_anexo_d_projection(
+        ledger,
+        authority=require_governed_fact_authority(None, subject="inventory Anexo D test projection"),
+        **kwargs,
+    )
 
 
 def _ref(value: str) -> FilingEvidenceReference:

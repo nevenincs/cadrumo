@@ -790,7 +790,9 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
             workspace=capture.declarations,
             calendar=capture.calendar_inputs.declarations_calendar,
             activity_start_unanswered=ACTIVITY_START_DATE_PATH
-            in conditional_profile_missing_required(record_to_path_values(capture.catalogues.record)),
+            in conditional_profile_missing_required(
+                record_to_path_values(capture.catalogues.record), authority=self.operation
+            ),
         )
 
     def _capture_declaration_sources(self, *, prepare_in_background: bool = False) -> _DeclarationSources:

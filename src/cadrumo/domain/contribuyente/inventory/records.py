@@ -494,17 +494,18 @@ class MovementRecord(BaseModel):
         if not isinstance(movement_date, date):
             raise InventoryValidationError("inventory IVA default requires a valid movement_date")
         from ...calculations.registry.authority import PinnedAuthorityOperation
-        from ...calculations.registry.governed_fact_scope import governed_facts_in_scope
+        from ...calculations.registry.governed_fact_scope import require_governed_fact_authority
         from ...calculations.registry.iva_category_catalogue import require_iva_category
         from ...calculations.registry.iva_rate_kind_catalogue import resolve_iva_rate_kind_catalogue
         from ...iva.lookup import lookup_rate
         from ...iva.schema import spanish_eu_member_state
 
-        operation = governed_facts_in_scope()
-        if not isinstance(operation, PinnedAuthorityOperation):
+        authority = require_governed_fact_authority(None, subject="inventory IVA default")
+        if not isinstance(authority, PinnedAuthorityOperation):
             raise InventoryValidationError(
                 "inventory IVA default requires a generation-pinned authority operation",
             )
+        operation = authority
         rate_kind = resolve_iva_rate_kind_catalogue(
             effective_date=movement_date,
             authority=operation,
@@ -922,11 +923,15 @@ class InventoryLedger(BaseModel):
             record = self.closing_authority_record
             if (record.decision.actividad_id, record.decision.filing_year) != (self.actividad_id, self.year):
                 raise InventoryValidationError("closing authority record must match the inventory ledger coordinate")
+            from ...calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+            authority = require_governed_fact_authority(None, subject="inventory closing authority")
             resolve_inventory_authoritative_closing(
                 self,
                 decision=record.decision,
                 physical_observation=record.physical_observation,
                 prior_closing_link=record.prior_closing_link,
+                authority=authority,
             )
         return self
 

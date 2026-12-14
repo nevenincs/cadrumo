@@ -20,6 +20,7 @@ from ....domain.calculations.registry.tests.published_authority import (
     published_modelo_ids,
     published_source_reference,
 )
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..modelo_work_lifecycle_cli import guard_unsupported_work_modelo
 from .cli_runner import invoke_cached_cli
 
@@ -118,11 +119,11 @@ def test_registry_entries_for_unsupported_local_work_are_legally_grounded() -> N
         assert published_source_reference(source_id).id == source_id
 
 
-def test_aeat_modelos_are_not_classified_by_a_rollout_census() -> None:
+def test_aeat_modelos_are_not_classified_by_a_rollout_census(operation: PinnedAuthorityOperation) -> None:
     """Every AEAT modelo proceeds to its real capability-owning boundary."""
 
     for modelo in ("151", "210", "714", "721"):
-        guard_unsupported_work_modelo(modelo)
+        guard_unsupported_work_modelo(modelo, operation=operation)
 
 
 @pytest.mark.parametrize(

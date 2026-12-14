@@ -11,7 +11,7 @@ from ...core.decimal.coercion import coerce_decimal
 from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.export_xml_dictionary import XmlDictionaryEntry
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
-from ...domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.filing.errors import FilingExportDesignIntegrityError, FilingExportValidationError
 from .errors import ModeloApplicationError
@@ -48,14 +48,8 @@ def refuse_family_minimum_without_its_rows(document: Element) -> None:
             )
 
 
-def registry_modelo_100_xml_declarations() -> Mapping[str, str]:
+def registry_modelo_100_xml_declarations(*, authority: GovernedFactSource) -> Mapping[str, str]:
     """Resolve the selected XML export declarations without a Python copy."""
-    authority = governed_facts_in_scope()
-    if authority is None:
-        raise FilingExportDesignIntegrityError(
-            "Modelo 100 XML export declarations require a generation-pinned authority operation",
-            translated_message="errors.integrity.filing_export_modelo100_declarations_unpinned",
-        )
     resolved = authority.resolve_governed_fact(
         MappingFactQuery(
             fact_id="modelo-100-xml-export-declarations-mapping",

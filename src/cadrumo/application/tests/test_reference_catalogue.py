@@ -159,12 +159,14 @@ def test_a_ceded_autonomic_tax_is_redirected_before_any_registry_lookup(
         assert refused.value.locale_key
 
 
-def test_the_redirect_ignores_surrounding_whitespace_and_leaves_other_codes_alone() -> None:
+def test_the_redirect_ignores_surrounding_whitespace_and_leaves_other_codes_alone(
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(catalogue.CededAutonomicModeloError) as refused:
-        catalogue.refuse_ceded_autonomic_modelo(" 650 ")
+        catalogue.refuse_ceded_autonomic_modelo(" 650 ", operation=operation)
     assert refused.value.modelo == "650"
-    catalogue.refuse_ceded_autonomic_modelo("303")
-    catalogue.refuse_ceded_autonomic_modelo("999")
+    catalogue.refuse_ceded_autonomic_modelo("303", operation=operation)
+    catalogue.refuse_ceded_autonomic_modelo("999", operation=operation)
 
 
 def test_casillas_narrow_by_kind_requiredness_form_box_and_number(operation: PinnedAuthorityOperation) -> None:
@@ -460,7 +462,7 @@ def test_a_reference_refusal_is_worded_again_in_the_reader_s_language(
     with pytest.raises(catalogue.PortalFilterConflictError) as conflicting:
         catalogue.list_portals(category=PortalCategory.FILING, modelo=Modelo("303"), operation=operation)
     with pytest.raises(catalogue.CededAutonomicModeloError) as ceded:
-        catalogue.refuse_ceded_autonomic_modelo("650")
+        catalogue.refuse_ceded_autonomic_modelo("650", operation=operation)
 
     declared_words = declared.value.worded(language)
     assert declared_words == tr(

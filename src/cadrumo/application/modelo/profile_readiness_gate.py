@@ -23,7 +23,7 @@ See Also:
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager
 from datetime import date
 from typing import TYPE_CHECKING, TypedDict
 
@@ -39,7 +39,7 @@ from ...domain.calculations.registry.applicability_models import TaxpayerModelFa
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role, forms_for_role
-from ...domain.calculations.registry.governed_fact_scope import governed_facts_in_scope, validating_governed_facts
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, validating_governed_facts
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.irpf_income_categories import irpf_income_category_actividad_economica_token
 from ...domain.calculations.registry.profile_grounding import (
@@ -545,11 +545,9 @@ def _require_not_pre_activity_period(
     )
 
 
-def _governed_facts_scope(operation: PinnedAuthorityOperation) -> AbstractContextManager[None]:
-    """Judge registry vocabularies against the caller's pin, or the scope already open."""
-    if governed_facts_in_scope() is not None:
-        return nullcontext()
-    return validating_governed_facts(operation)
+def _governed_facts_scope(authority: GovernedFactSource) -> AbstractContextManager[None]:
+    """Judge registry vocabularies against the caller's governed-fact source."""
+    return validating_governed_facts(authority)
 
 
 def taxpayer_projection_missing_paths(
@@ -569,7 +567,10 @@ def taxpayer_projection_missing_paths(
     """
     values = record_to_path_values(record, as_of=work_profile_as_of(period, today=today_madrid()))
     with _governed_facts_scope(operation):
-        return (*modelo_iva_block_missing_paths(values), *representante_fiscal_missing_paths(values))
+        return (
+            *modelo_iva_block_missing_paths(values, authority=operation),
+            *representante_fiscal_missing_paths(values, authority=operation),
+        )
 
 
 def require_taxpayer_projection_facts_declared(
@@ -838,7 +839,7 @@ def outstanding_profile_requirements(
         paths = (
             *modelo_work_profile_baseline_missing_paths(record, modelo=modelo),
             *(
-                profile_completeness_gaps(schema, values).paths
+                profile_completeness_gaps(schema, values, authority=operation).paths
                 if record.setup_state is ProfileSetupState.INCOMPLETE
                 else ()
             ),
@@ -926,7 +927,9 @@ def require_every_profile_fact_stated(
     refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
     asked = tuple(f"{item.section_key}.{item.field_key}" for item in missing)
     with _governed_facts_scope(operation):
-        followup_paths = conditional_profile_followup_paths(record_to_path_values(record), asked)
+        followup_paths = conditional_profile_followup_paths(
+            record_to_path_values(record), asked, authority=operation
+        )
     # The filer's name holds back verification and export rather than this
     # work, so it is not asked here; it is named so it is not a surprise later.
     identity_paths = filer_identity_missing_paths(record, schema=profile_decode_context.schema)
@@ -1016,6 +1019,7 @@ def _require_profile_setup_complete(
     bucket_id: str,
     modelo: str,
     profile_decode_context: ProfileDecodeContext,
+    operation: PinnedAuthorityOperation,
     grounding_index: Mapping[str, ProfileKeyGrounding] | None = None,
 ) -> None:
     """Refuse setup profiles before any filing-grade readiness checks run."""
@@ -1025,7 +1029,9 @@ def _require_profile_setup_complete(
     # Schema-required and conditional gaps alike: a setup owing only a
     # conditional fact (the large-company answer a claimed IVA block owes)
     # otherwise reached the generic refusal naming nothing to fill in.
-    missing_paths = profile_completeness_gaps(schema, record_to_path_values(record)).paths
+    missing_paths = profile_completeness_gaps(
+        schema, record_to_path_values(record), authority=operation
+    ).paths
     if missing_paths:
         grounding = grounding_index or {}
         requirements = tuple(
@@ -1130,6 +1136,7 @@ def require_profile_ready_for_modelo_work(
         bucket_id=bucket_id,
         modelo=modelo,
         profile_decode_context=resolved_profile_decode_context,
+        operation=operation,
         grounding_index=grounding_index,
     )
     applicability_first = enforce_applicability and modelo.strip() in forms_for_role(

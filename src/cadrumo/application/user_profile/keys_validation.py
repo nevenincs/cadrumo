@@ -76,7 +76,7 @@ def validate_profile_values(
         A typed validation result carrying missing, present, and unknown paths.
     """
     entries = profile_keys(operation)
-    required_keys = _required_profile_keys(values, entries)
+    required_keys = _required_profile_keys(values, entries, authority=operation)
     optional_keys = tuple(entry.key for entry in optional_profile_keys(operation))
     known_keys = set(required_keys) | set(optional_keys)
 
@@ -100,17 +100,25 @@ def validate_profile_values(
 def _required_profile_keys(
     values: Mapping[str, str],
     entries: tuple[ProfileKey, ...],
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Return static and conditional required paths in declaration order."""
-    static_required_keys = tuple(entry.key for entry in entries if _profile_entry_is_required(values, entry))
-    return tuple(dict.fromkeys((*static_required_keys, *conditional_profile_required_paths(values))))
+    static_required_keys = tuple(
+        entry.key for entry in entries if _profile_entry_is_required(values, entry, authority=authority)
+    )
+    return tuple(
+        dict.fromkeys((*static_required_keys, *conditional_profile_required_paths(values, authority=authority)))
+    )
 
 
-def _profile_entry_is_required(values: Mapping[str, str], entry: ProfileKey) -> bool:
+def _profile_entry_is_required(
+    values: Mapping[str, str], entry: ProfileKey, *, authority: PinnedAuthorityOperation
+) -> bool:
     """Apply the catalogue requirement, owed only where the shared requirement rule applies."""
     return (
         entry.requirement is Requirement.REQUIRED or _conditional_requirement_applies(values, entry)
-    ) and schema_requirement_applies(entry.key, values)
+    ) and schema_requirement_applies(entry.key, values, authority=authority)
 
 
 def _present_profile_keys(values: Mapping[str, str], keys: Iterable[str]) -> tuple[str, ...]:

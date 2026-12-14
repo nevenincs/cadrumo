@@ -361,22 +361,27 @@ def _profile_overview(
     authority_operation: PinnedAuthorityOperation,
 ) -> ProfileOverview:
     """The canonical overview of the record, under the pinned authority's flow and code lists."""
-    return build_profile_overview(
-        record,
-        label=label,
-        schema=schema,
-        flow=build_setup_flow(authority_operation),
-        code_lists={
-            ProfileFieldCodeList.COUNTRIES: tuple(sorted(catalogued_country_codes(operation=authority_operation))),
-            ProfileFieldCodeList.EU_EEA_COUNTRIES: tuple(sorted(ue_eea_country_codes(authority=authority_operation))),
-        },
-        registry_choices={
-            PRINCIPAL_CNAE_CLASSIFICATION_PATH: tuple(
-                ProfileFieldChoice(value=identifier, label=name)
-                for identifier, name in cnae_classification_names(authority=authority_operation).items()
-            ),
-        },
-    )
+    from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+
+    with validating_governed_facts(authority_operation):
+        return build_profile_overview(
+            record,
+            label=label,
+            schema=schema,
+            flow=build_setup_flow(authority_operation),
+            code_lists={
+                ProfileFieldCodeList.COUNTRIES: tuple(sorted(catalogued_country_codes(operation=authority_operation))),
+                ProfileFieldCodeList.EU_EEA_COUNTRIES: tuple(
+                    sorted(ue_eea_country_codes(authority=authority_operation))
+                ),
+            },
+            registry_choices={
+                PRINCIPAL_CNAE_CLASSIFICATION_PATH: tuple(
+                    ProfileFieldChoice(value=identifier, label=name)
+                    for identifier, name in cnae_classification_names(authority=authority_operation).items()
+                ),
+            },
+        )
 
 
 def _build_overview_source(

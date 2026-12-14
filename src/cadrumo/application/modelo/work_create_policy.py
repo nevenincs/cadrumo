@@ -37,15 +37,14 @@ from ...core.period import Period
 from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.applicability import derive_modelo_applicability
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict, ModeloApplicability
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.form_codes import resolve_form_codes
-from ...domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ...domain.modelos.errors import ModeloError
 from ...domain.user_profile.errors import ProfileFactUnreadableError
 from ..user_profile.projections import projection_for_taxpayer
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.deadlines.models import TaxpayerProfile
     from ...domain.user_profile.schema import ProfileSchemaDefinition
     from ...domain.user_profile.values import UserProfileRecord
@@ -61,15 +60,12 @@ if TYPE_CHECKING:
 _CEDED_AUTONOMIC_LOCALE_KEY = "cli.app.modelo.work.create_stub_modelo_{modelo}_refused"
 
 
-def _ceded_autonomic_modelos() -> frozenset[str]:
-    """Read the scope's list, or the published authority for a refusal raised before any scope opens."""
-    if governed_facts_in_scope() is not None:
-        return resolve_form_codes("form-row-codes").codes("ceded_autonomic.modelos")
-    with bundled_indexed_authority().operation() as operation:
-        return resolve_form_codes("form-row-codes", authority=operation).codes("ceded_autonomic.modelos")
+def _ceded_autonomic_modelos(*, authority: GovernedFactSource) -> frozenset[str]:
+    """Read the ceded-modelo list from the caller's governed-fact source."""
+    return resolve_form_codes("form-row-codes", authority=authority).codes("ceded_autonomic.modelos")
 
 
-def ceded_autonomic_modelo_locale_key(modelo: str) -> str | None:
+def ceded_autonomic_modelo_locale_key(modelo: str, *, authority: GovernedFactSource) -> str | None:
     """Return the instructive autonomic-redirect locale key for a ceded modelo.
 
     ITP-AJD and ISD are ceded autonomic taxes administered by the Comunidades Autónomas, not AEAT modelos present in
@@ -84,7 +80,7 @@ def ceded_autonomic_modelo_locale_key(modelo: str) -> str | None:
             The sibling work-create refusal this discovery redirect mirrors.
     """
     code = modelo.strip()
-    if code not in _ceded_autonomic_modelos():
+    if code not in _ceded_autonomic_modelos(authority=authority):
         return None
     return _CEDED_AUTONOMIC_LOCALE_KEY.format(modelo=code)
 
@@ -149,7 +145,7 @@ def derive_work_applicability(
     )
 
 
-def modelo_work_create_refusal_locale_key(modelo: str) -> str | None:
+def modelo_work_create_refusal_locale_key(modelo: str, *, authority: GovernedFactSource) -> str | None:
     """Return the jurisdiction redirect for a ceded autonomic tax, if any.
 
     AEAT modelo capability is deliberately absent from this policy. Registry
@@ -163,7 +159,7 @@ def modelo_work_create_refusal_locale_key(modelo: str) -> str | None:
         :mod:`cadrumo.entrypoints.cli.modelo_work_lifecycle_cli`:
             Converts the locale key into a typed CLI refusal.
     """
-    return ceded_autonomic_modelo_locale_key(modelo)
+    return ceded_autonomic_modelo_locale_key(modelo, authority=authority)
 
 
 def modelo_work_create_applicability_refusal(

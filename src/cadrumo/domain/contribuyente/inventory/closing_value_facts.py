@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from .closing_authority_records import (
     InventoryClosingAuthorityDecision,
@@ -30,6 +31,9 @@ from .closing_foundations import (
 from .corrections import inventory_refusal_key
 from .records import InventoryLedger, InventoryLedgerDocument
 from .valuation import derive_inventory_authoritative_closing_value
+
+if TYPE_CHECKING:
+    from ...calculations.registry.governed_fact_scope import GovernedFactSource
 
 PRIOR_CLOSING_DOCUMENT_NEEDED_KEY = inventory_refusal_key("prior_closing_document_needed")
 
@@ -86,12 +90,13 @@ def _prior_closing_link(
     *,
     ledger: InventoryLedger,
     prior_ledger: InventoryLedger | None,
+    authority: GovernedFactSource,
 ) -> PriorAuthoritativeClosingLink:
     """Link the opening to the closed prior book, or to the documents that show that closing."""
     record = None if prior_ledger is None else prior_ledger.closing_authority_record
     prior_year = facts.year - 1
     if prior_ledger is not None and record is not None:
-        prior_value = derive_inventory_authoritative_closing_value(prior_ledger)
+        prior_value = derive_inventory_authoritative_closing_value(prior_ledger, authority=authority)
         evidence = facts.prior_evidence or tuple(
             PriorClosingContinuityEvidence(reference=item.reference, content_digest=item.content_digest)
             for item in record.decision.evidence
@@ -144,6 +149,7 @@ def build_closing_authority_record(
     actor: str,
     source_command: str,
     now: datetime,
+    authority: GovernedFactSource,
 ) -> InventoryClosingAuthorityRecord:
     """Derive the complete record of one closing value; the record's validators stay the only judges."""
     observation = _physical_observation(facts)
@@ -166,6 +172,7 @@ def build_closing_authority_record(
             facts,
             ledger=ledger,
             prior_ledger=_find_ledger(document, facts.actividad_id, facts.year - 1),
+            authority=authority,
         ),
     )
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from dataclasses import fields as dataclass_fields
 from decimal import Decimal
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import ValidationError
 
@@ -39,6 +39,9 @@ from .records import (
     StockLayer,
     ValuationMethod,
 )
+
+if TYPE_CHECKING:
+    from ...calculations.registry.governed_fact_scope import GovernedFactSource
 
 STOCK_WOULD_GO_NEGATIVE_KEY = "application.inventory.service.errors.stock_would_go_negative"
 COUNT_WOULD_RAISE_STOCK_KEY = "application.inventory.service.errors.count_would_raise_stock"
@@ -143,6 +146,8 @@ def _validate_anexo_d_ledger(ledger: InventoryLedger) -> InventoryLedger:
             },
         )
     try:
+        # Revalidation runs the ledger's Pydantic authority validator against
+        # the same explicit source used by the projection.
         validated = InventoryLedger.model_validate(ledger.model_dump())
     except ValidationError as exc:
         raise InventoryLedgerError("inventory projection source is incomplete or unreadable") from exc
@@ -151,6 +156,8 @@ def _validate_anexo_d_ledger(ledger: InventoryLedger) -> InventoryLedger:
 
 def _resolve_anexo_d_closing(
     ledger: InventoryLedger,
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[InventoryClosingAuthorityRecord, InventoryClosingResolution]:
     """Resolve the retained closing-authority record for a validated ledger."""
     record = ledger.closing_authority_record
@@ -161,13 +168,16 @@ def _resolve_anexo_d_closing(
         decision=record.decision,
         physical_observation=record.physical_observation,
         prior_closing_link=record.prior_closing_link,
+        authority=authority,
     )
     return record, resolution
 
 
-def derive_inventory_authoritative_closing_value(ledger: InventoryLedger) -> Decimal:
+def derive_inventory_authoritative_closing_value(
+    ledger: InventoryLedger, *, authority: GovernedFactSource
+) -> Decimal:
     """Resolve a closed book's own closing value, whichever year it belongs to."""
-    _record, resolution = _resolve_anexo_d_closing(ledger)
+    _record, resolution = _resolve_anexo_d_closing(ledger, authority=authority)
     return resolution.authoritative_value
 
 
@@ -188,10 +198,15 @@ def _complete_acquisition_summary(
     return acquisition_total, acquisition_fingerprints
 
 
-def derive_inventory_anexo_d_values(ledger: InventoryLedger) -> InventoryAnexoDDerivation:
+def derive_inventory_anexo_d_values(
+    ledger: InventoryLedger, *, authority: GovernedFactSource
+) -> InventoryAnexoDDerivation:
     """Derive every public projection field from one retained canonical source."""
-    validated = _validate_anexo_d_ledger(ledger)
-    record, resolution = _resolve_anexo_d_closing(validated)
+    from ...calculations.registry.governed_fact_scope import validating_governed_facts
+
+    with validating_governed_facts(authority):
+        validated = _validate_anexo_d_ledger(ledger)
+    record, resolution = _resolve_anexo_d_closing(validated, authority=authority)
     acquisition_total, acquisition_fingerprints = _complete_acquisition_summary(validated)
     valuation = compute_inventory_valuation(validated)
     if acquisition_total != valuation.purchase_value:
@@ -225,16 +240,21 @@ def derive_inventory_anexo_d_values(ledger: InventoryLedger) -> InventoryAnexoDD
 
 def compute_inventory_anexo_d_projection(
     ledger: InventoryLedger,
+    *,
+    authority: GovernedFactSource,
 ) -> InventoryAnexoDResult:
     """Project one complete applicable activity ledger to inventory casillas."""
-    projection_values = derive_inventory_anexo_d_values(ledger)
+    from ...calculations.registry.governed_fact_scope import validating_governed_facts
+
+    projection_values = derive_inventory_anexo_d_values(ledger, authority=authority)
     payload = {field.name: getattr(projection_values, field.name) for field in dataclass_fields(projection_values)}
     projection = InventoryAnexoDResult.model_construct(
         None,
         **payload,
         projection_fingerprint="0" * 64,
     )
-    return InventoryAnexoDResult(**payload, projection_fingerprint=projection.expected_projection_fingerprint)
+    with validating_governed_facts(authority):
+        return InventoryAnexoDResult(**payload, projection_fingerprint=projection.expected_projection_fingerprint)
 
 
 def compute_inventory_valuation(ledger: InventoryLedger) -> InventoryValuationResult:

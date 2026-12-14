@@ -52,7 +52,7 @@ def format_missing_flags(missing: tuple[str, ...]) -> str:
 
 
 def missing_filing_baseline_flag_groups_for_flow(
-    flow: WizardFlow, answers: BaseModel
+    flow: WizardFlow, answers: BaseModel, *, authority: PinnedAuthorityOperation
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Return missing filing flags split into identity and Modelo groups."""
     profile_path_flags = {
@@ -61,10 +61,18 @@ def missing_filing_baseline_flag_groups_for_flow(
         for question in section.questions
         if question.profile_key is not None
     }
-    return missing_filing_baseline_flag_groups(serialise_answers(flow, answers), profile_path_flags=profile_path_flags)
+    return missing_filing_baseline_flag_groups(
+        serialise_answers(flow, answers), profile_path_flags=profile_path_flags, authority=authority
+    )
 
 
-def require_filing_baseline(flow: WizardFlow, answers: BaseModel, *, standing: BaseModel | None = None) -> None:
+def require_filing_baseline(
+    flow: WizardFlow,
+    answers: BaseModel,
+    *,
+    authority: PinnedAuthorityOperation,
+    standing: BaseModel | None = None,
+) -> None:
     """Refuse a complete-profile candidate lacking its filing baseline.
 
     ``standing`` is the record a patch changes. A baseline detail it already
@@ -73,9 +81,13 @@ def require_filing_baseline(flow: WizardFlow, answers: BaseModel, *, standing: B
     completed must not lock every later edit of it -- so only a gap the patch
     itself opens refuses, as the fact write door judges.
     """
-    identity_missing, conditional_missing = missing_filing_baseline_flag_groups_for_flow(flow, answers)
+    identity_missing, conditional_missing = missing_filing_baseline_flag_groups_for_flow(
+        flow, answers, authority=authority
+    )
     if standing is not None:
-        standing_identity, standing_conditional = missing_filing_baseline_flag_groups_for_flow(flow, standing)
+        standing_identity, standing_conditional = missing_filing_baseline_flag_groups_for_flow(
+            flow, standing, authority=authority
+        )
         identity_missing = tuple(flag for flag in identity_missing if flag not in standing_identity)
         conditional_missing = tuple(flag for flag in conditional_missing if flag not in standing_conditional)
     missing = (*identity_missing, *conditional_missing)
@@ -161,7 +173,10 @@ def validate_profile_patch(
         merged_values.pop(path, None)
     if setup_state is not ProfileSetupState.INCOMPLETE:
         require_filing_baseline(
-            flow, project_answers(flow, merged_values), standing=project_answers(flow, current_values)
+            flow,
+            project_answers(flow, merged_values),
+            authority=operation,
+            standing=project_answers(flow, current_values),
         )
     return (
         *(UserProfileFact(path=path, value=value) for path, value in patched_values.items()),

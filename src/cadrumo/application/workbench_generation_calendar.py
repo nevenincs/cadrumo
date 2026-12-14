@@ -177,8 +177,8 @@ def _taxpayer_profile_refusal(
     from .user_profile.completeness import conditional_profile_missing_required, missing_required_field_paths
 
     missing = (
-        *missing_required_field_paths(operation.profile_schema(), raw_values),
-        *conditional_profile_missing_required(raw_values),
+        *missing_required_field_paths(operation.profile_schema(), raw_values, authority=operation),
+        *conditional_profile_missing_required(raw_values, authority=operation),
     )
     return HomeZoneState(
         availability=HomeAvailability.UNAVAILABLE,

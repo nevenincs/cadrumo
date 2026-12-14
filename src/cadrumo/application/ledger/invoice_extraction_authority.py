@@ -50,8 +50,8 @@ from ...core.decimal.constants import HUNDRED, ZERO
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.calculations.registry.governed_fact_scope import (
+    GovernedFactSource,
     cache_governed_projection,
-    governed_facts_in_scope,
     validating_governed_facts,
 )
 from ...domain.iva.schema import IvaCategory, IvaRateKind
@@ -240,13 +240,17 @@ def _as_pcts(fractions: Iterable[Decimal]) -> tuple[Decimal, ...]:
 
 
 @cache_governed_projection(maxsize=64)
-def _resolve_scoped_invoice_extraction_authority_values(period: Period) -> InvoiceExtractionAuthorityValues:
+def _resolve_scoped_invoice_extraction_authority_values(
+    period: Period,
+    *,
+    authority: GovernedFactSource,
+) -> InvoiceExtractionAuthorityValues:
     """Resolve one period once for the immutable authority generation in scope."""
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
-    operation = governed_facts_in_scope()
-    if not isinstance(operation, PinnedAuthorityOperation):
+    if not isinstance(authority, PinnedAuthorityOperation):
         raise TypeError("invoice extraction authority requires a pinned published authority operation")
+    operation = authority
 
     from ...domain.iva.components import registry_category_projection
     from ...domain.iva.regime_legend import regime_legend_phrases, resolve_regime_legends
@@ -297,4 +301,4 @@ def resolve_invoice_extraction_authority_values(
         TransactionValidationError: When the retención parameters cannot be read.
     """
     with validating_governed_facts(operation):
-        return _resolve_scoped_invoice_extraction_authority_values(period)
+        return _resolve_scoped_invoice_extraction_authority_values(period, authority=operation)

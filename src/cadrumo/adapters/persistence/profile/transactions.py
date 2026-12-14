@@ -21,7 +21,11 @@ from ....core.time.clock import now
 from ....domain.bienes_inversion.register import (
     BienesInversionIvaRegister,
 )
-from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ....domain.calculations.registry.governed_fact_scope import (
+    GovernedFactSource,
+    require_governed_fact_authority,
+    validating_governed_facts,
+)
 from ....domain.transactions.date_partition import (
     LedgerDatePartition,
     OutOfWindowTransactionSummary,
@@ -350,12 +354,18 @@ class TransactionCatalogueRepository:
                 refuse_legacy=self._refuse_targeted_implicit_migration,
             )
         }
+        authority = require_governed_fact_authority(None, subject="stored transaction catalogue row validation")
         transactions: list[Transaction] = []
         for transaction_id, object_key in transaction_keys.items():
             record = records_by_digest.get(secure_object_key_digest(object_key))
             if record is None:
                 continue
-            transaction = self._validated_catalogue_row(record.payload, transaction_id, authenticated=authenticated)
+            transaction = self._validated_catalogue_row(
+                record.payload,
+                transaction_id,
+                authenticated=authenticated,
+                authority=authority,
+            )
             self._assert_transaction_row_identity(transaction, expected_transaction_id=transaction_id)
             # Write-path cache: memoize the stored envelope's payload hash against this exact
             # loaded instance. An untouched row at save time is the SAME
@@ -370,7 +380,14 @@ class TransactionCatalogueRepository:
         )
         return catalogue_from_loaded_transactions(transactions)
 
-    def _validated_catalogue_row(self, payload: bytes, transaction_id: str, *, authenticated: bool) -> Transaction:
+    def _validated_catalogue_row(
+        self,
+        payload: bytes,
+        transaction_id: str,
+        *,
+        authenticated: bool,
+        authority: GovernedFactSource,
+    ) -> Transaction:
         """Decode a current transaction row with all schema and classification refusals."""
         from ..storage.schema_lineage import (
             inner_envelope_classification_is_expected,
@@ -381,7 +398,7 @@ class TransactionCatalogueRepository:
         # ``strict=True`` config needs for string -> datetime and string -> enum
         # coercion. The store decrypted it under its AEAD binding in the same
         # call, so an ordinary read decodes it as an authenticated stored row.
-        envelope = self._decode_catalogue_row(payload, authenticated=authenticated)
+        envelope = self._decode_catalogue_row(payload, authenticated=authenticated, authority=authority)
         if not inner_envelope_classification_is_expected(
             envelope.classification, TRANSACTION_CATALOGUE_NAMESPACE.sensitivity
         ):
@@ -411,7 +428,7 @@ class TransactionCatalogueRepository:
         ):
             # The authenticated-row exemption covers only the current schema, so
             # a row of any other version is validated in full before it is refused.
-            self._decode_catalogue_row(payload, authenticated=False)
+            self._decode_catalogue_row(payload, authenticated=False, authority=authority)
             raise EnvelopeVersionError(
                 context={
                     "namespace": TRANSACTION_CATALOGUE_NAMESPACE.namespace,
@@ -426,7 +443,9 @@ class TransactionCatalogueRepository:
         # read without them; its bytes stay as stored until its next write.
         return withhold_figures_without_business(envelope.payload)
 
-    def _decode_catalogue_row(self, payload: bytes, *, authenticated: bool) -> Envelope[Transaction]:
+    def _decode_catalogue_row(
+        self, payload: bytes, *, authenticated: bool, authority: GovernedFactSource
+    ) -> Envelope[Transaction]:
         """Decode one stored row, translating a validation failure into drift.
 
         ``authenticated`` selects the authenticated stored-row decode, which only
@@ -436,22 +455,15 @@ class TransactionCatalogueRepository:
         from ..storage.envelope.contract import Envelope
 
         try:
-            if authenticated:
-                envelope = validate_authenticated_stored_transaction_json(Envelope[Transaction], payload)
-            else:
-                envelope = validate_stored_transaction_json(Envelope[Transaction], payload)
-            # A row that lost its D6 lifecycle timestamps is refused rather than
-            # returned with the defaults the decode stamped on it.
-            require_persisted_transaction_timestamps(envelope.payload)
+            with validating_governed_facts(authority):
+                if authenticated:
+                    envelope = validate_authenticated_stored_transaction_json(Envelope[Transaction], payload)
+                else:
+                    envelope = validate_stored_transaction_json(Envelope[Transaction], payload)
+                # A row that lost its D6 lifecycle timestamps is refused rather than
+                # returned with the defaults the decode stamped on it.
+                require_persisted_transaction_timestamps(envelope.payload)
         except ValidationError as exc:
-            if governed_facts_in_scope() is None:
-                # A row validates against registry vocabulary, so a decode
-                # attempted outside an authority operation cannot tell drift
-                # from its own missing scope. Reporting drift here sent the
-                # operator to repair data that may be perfectly current.
-                raise InternalInvariantError(
-                    "stored transaction decode requires an explicit authority operation or scope"
-                ) from exc
             _log.error(
                 "transaction row schema drift bucket_id=%s",
                 self._bucket_id,

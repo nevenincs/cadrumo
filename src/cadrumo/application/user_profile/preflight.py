@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.calculations.registry.ids import RevisionId
 from ...domain.calculations.registry.profile_grounding import (
     ProfileKeyGrounding,
@@ -350,6 +351,11 @@ class ProfilePreflightService:
             nothing schema-required was examined for that modelo; it MUST NOT
             be rendered as a clean bill of health.
         """
+        authority: GovernedFactSource = (
+            operation
+            if operation is not None
+            else require_governed_fact_authority(None, subject="profile preflight completeness")
+        )
         values = record_to_path_values(record)
         grounding_index: Mapping[str, ProfileKeyGrounding] = (
             deferred_profile_grounding_index(operation) if operation is not None else dict[str, ProfileKeyGrounding]()
@@ -360,8 +366,13 @@ class ProfilePreflightService:
             period=period,
             values=values,
             grounding_index=grounding_index,
+            authority=authority,
         )
-        missing.extend(self._missing_conditional_profile_requirements(values, missing, grounding_index, revision))
+        missing.extend(
+            self._missing_conditional_profile_requirements(
+                values, missing, grounding_index, revision, authority=authority
+            )
+        )
         if revision is not None:
             missing.extend(
                 self._missing_schedule_deciding_requirements(
@@ -391,6 +402,7 @@ class ProfilePreflightService:
         period: Period,
         values: dict[str, str],
         grounding_index: Mapping[str, ProfileKeyGrounding],
+        authority: GovernedFactSource,
     ) -> tuple[list[ProfilePreflightRequirement], int]:
         """Walk the schema, returning the missing requirements and the selected-field count."""
         missing: list[ProfilePreflightRequirement] = []
@@ -411,6 +423,7 @@ class ProfilePreflightService:
                     period=period,
                     values=values,
                     grounding_index=grounding_index,
+                    authority=authority,
                 )
                 per_operation_selected += selected
                 missing.extend(field_missing)
@@ -427,6 +440,7 @@ class ProfilePreflightService:
         period: Period,
         values: dict[str, str],
         grounding_index: Mapping[str, ProfileKeyGrounding],
+        authority: GovernedFactSource,
     ) -> tuple[bool, list[ProfilePreflightRequirement]]:
         """Say whether the per-operation axis selected ``field``, and what it leaves missing."""
         # A field reaches this walk either because it is required of
@@ -461,6 +475,7 @@ class ProfilePreflightService:
                 record=record,
                 values=values,
                 period=period,
+                authority=authority,
             )
             if not self._has_value(values, path)
         ]
@@ -476,6 +491,7 @@ class ProfilePreflightService:
         record: UserProfileRecord,
         values: dict[str, str],
         period: Period,
+        authority: GovernedFactSource,
     ) -> tuple[tuple[str, str], ...]:
         """Return the (path, selector) rows this selected field actually demands.
 
@@ -488,7 +504,7 @@ class ProfilePreflightService:
         own = ((candidate_path, field.model_selectors[0] if field.model_selectors else candidate_path),)
         if required_here or not modelo_scoped or not field_is_conditionally_modelo_scoped(field):
             return own
-        with pinned_registry_scope():
+        with pinned_registry_scope(authority):
             requirement = modelo_scoped_requirement(
                 field,
                 profile=projection_for_taxpayer(record, schema=self._schema, as_of=period.end_date),
@@ -521,10 +537,12 @@ class ProfilePreflightService:
         existing: list[ProfilePreflightRequirement],
         grounding_index: Mapping[str, ProfileKeyGrounding],
         revision: ModeloRevision | None,
+        *,
+        authority: GovernedFactSource,
     ) -> list[ProfilePreflightRequirement]:
         already_missing = {(item.section_key, item.field_key) for item in existing}
         missing: list[ProfilePreflightRequirement] = []
-        for path in conditional_profile_missing_required(values):
+        for path in conditional_profile_missing_required(values, authority=authority):
             section_key, field_key = self._split_path(path)
             if (section_key, field_key) in already_missing:
                 continue

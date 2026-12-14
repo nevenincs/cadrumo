@@ -59,6 +59,7 @@ from ...core.modelo import Modelo
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.calculations.registry.export_shared_owner import canonical_export_layout
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import (
@@ -329,6 +330,7 @@ def _render_prepared_export(
     dictionary_values: Mapping[str, object] | None,
     prior_domiciliation_election: PriorDomiciliationElection | None,
     product_software_identity: AeatProductSoftwareIdentity | None,
+    authority: GovernedFactSource,
 ) -> bytes:
     if prepared.renders_filing_envelope:
         if prior_domiciliation_election is None:
@@ -357,6 +359,7 @@ def _render_prepared_export(
         xml_aux_version=prepared.xml_aux_version,
         schema_provider=prepared.provider,
         registry_snapshot=prepared.registry_snapshot,
+        authority=authority,
     )
 
 
@@ -582,6 +585,7 @@ def export_draft(
         dictionary_values=dictionary_values,
         prior_domiciliation_election=prior_domiciliation_election,
         product_software_identity=product_software_identity,
+        authority=operation,
     )
     casilla_provenance = _validate_prepared_export(draft, prepared=prepared, payload=payload)
     if states_whole_return:
@@ -656,6 +660,7 @@ def refuse_xml_export_content(
     *,
     dictionary_values: Mapping[str, object] | None,
     schema_provider: RegistrySchemaAccessor,
+    authority: GovernedFactSource,
 ) -> None:
     """Refuse, without keeping any byte, what :func:`export_draft` would refuse in an XML return's content.
 
@@ -688,6 +693,7 @@ def refuse_xml_export_content(
         aux_version=aeat_aux_version(),
         dictionary_values=dictionary_values,
         schema_provider=schema_provider,
+        authority=authority,
     )
     refuse_incomplete_xml_export(layout, draft=draft, payload=payload, schema_provider=schema_provider)
 
@@ -778,6 +784,7 @@ def render_export_layout(
     xml_aux_version: str | None,
     schema_provider: RegistrySchemaAccessor,
     registry_snapshot: RegistrySnapshot,
+    authority: GovernedFactSource,
 ) -> bytes:
     """Render ``layout`` to export bytes, refusing shared cells and a missing XML Aux/VERSION token.
 
@@ -803,6 +810,7 @@ def render_export_layout(
             aux_version=xml_aux_version,
             dictionary_values=dictionary_values,
             schema_provider=schema_provider,
+            authority=authority,
         )
     return render_filing_layout(
         layout,
@@ -812,6 +820,7 @@ def render_export_layout(
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=prior_domiciliation_election,
         product_software_identity=product_software_identity,
+        authority=authority,
     )
 
 
@@ -824,6 +833,7 @@ def render_filing_layout(
     producer_snapshot: FilingProducerSnapshot,
     prior_domiciliation_election: PriorDomiciliationElection,
     product_software_identity: AeatProductSoftwareIdentity | None,
+    authority: GovernedFactSource,
 ) -> bytes:
     """Render one already-selected layout after enforcing immutable filing context.
 
@@ -847,6 +857,7 @@ def render_filing_layout(
         headers=headers,
         producer_snapshot=producer_snapshot,
         prior_domiciliation_election=prior_domiciliation_election,
+        authority=authority,
     )
     auxiliary_header = layout.auxiliary_envelope_header
     if auxiliary_header is None:
@@ -875,6 +886,7 @@ def _render_layout_occurrences(
     headers: Mapping[FilingProducerKey, object],
     producer_snapshot: FilingProducerSnapshot,
     prior_domiciliation_election: PriorDomiciliationElection,
+    authority: GovernedFactSource,
 ) -> tuple[RenderedRecordOccurrence, ...]:
     """Derive one projection plan and render every applicable record occurrence.
 
@@ -892,6 +904,7 @@ def _render_layout_occurrences(
         registry_snapshot=registry_snapshot,
         draft=draft,
         producer_snapshot=producer_snapshot,
+        authority=authority,
     )
     projection_values = preflight_projection_plan(projection_plan)
     casilla_values: dict[CasillaId, object] = {value.casilla_id: value.value for value in draft.values}
@@ -991,6 +1004,7 @@ def _projection_plan_for_layout(
     registry_snapshot: RegistrySnapshot,
     draft: ModeloDraft,
     producer_snapshot: FilingProducerSnapshot,
+    authority: GovernedFactSource,
 ) -> FilingProjectionPlan:
     if draft.modelo == form_for_role("iva.periodic"):
         return build_m303_filing_projection_plan(
@@ -1003,12 +1017,14 @@ def _projection_plan_for_layout(
             registry_snapshot=registry_snapshot,
             layout=layout,
             producer_snapshot=producer_snapshot,
+            authority=authority,
         )
     if draft.modelo == form_for_role("irnr.withholding_annual"):
         return build_m296_filing_projection_plan(
             registry_snapshot=registry_snapshot,
             layout=layout,
             producer_snapshot=producer_snapshot,
+            authority=authority,
         )
     if draft.modelo == form_for_role("iae.census_declaration"):
         return build_m840_filing_projection_plan(

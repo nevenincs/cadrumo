@@ -127,7 +127,12 @@ def refuse_on_arguments_alone(spec: CommandSpec, arguments: Mapping[str, object]
     if not isinstance(requested, str):
         return
     modelo_code = requested.strip()
-    locale_key = modelo_work_create_refusal_locale_key(modelo_code)
+    from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+    locale_key = modelo_work_create_refusal_locale_key(
+        modelo_code,
+        authority=require_governed_fact_authority(None, subject="argument-only modelo work-create refusal"),
+    )
     if locale_key is None:
         return
     raise CliRefusedBoundaryError(translated_message=locale_key, context={"modelo": modelo_code})

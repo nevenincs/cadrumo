@@ -19,6 +19,7 @@ from cadrumo.application.aggregation.tests.withholding_filer_profile_support imp
     published_work_profile_declaring_activities,
 )
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from cadrumo.domain.calculations.registry.irpf_regimes import (
     irpf_estimation_regime_directa_normal_token,
     irpf_estimation_regime_directa_simplificada_token,
@@ -333,7 +334,10 @@ def test_inventory_row_templates_expand_complete_activities_in_canonical_rows() 
         assert result.row_source_identities[(binding_id, 2)].source_row_identity == "zeta"
         assert (
             result.row_source_identities[(binding_id, 1)].fingerprint
-            == compute_inventory_anexo_d_projection(alpha).projection_fingerprint
+            == compute_inventory_anexo_d_projection(
+                alpha,
+                authority=require_governed_fact_authority(None, subject="inventory source test projection"),
+            ).projection_fingerprint
         )
     assert len({item.fingerprint for key, item in result.row_source_identities.items() if key[1] == 1}) == 1
     assert len({item.fingerprint for key, item in result.row_source_identities.items() if key[1] == 2}) == 1

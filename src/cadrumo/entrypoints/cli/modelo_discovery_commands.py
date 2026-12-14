@@ -94,7 +94,7 @@ def _command_error(error: ReferenceQueryError) -> Exception:
     return typer.BadParameter(str(error))
 
 
-def guard_ceded_autonomic_modelo(modelo: str) -> None:
+def guard_ceded_autonomic_modelo(modelo: str, *, operation: PinnedAuthorityOperation) -> None:
     """Refuse a discovery lookup for a ceded autonomic modelo with a redirect.
 
     ITP-AJD (``600`` / ``620``) and ISD (``650`` / ``660``) are ceded autonomic
@@ -105,7 +105,7 @@ def guard_ceded_autonomic_modelo(modelo: str) -> None:
     a no-op for every registry-backed or genuinely unknown code.
     """
     try:
-        refuse_ceded_autonomic_modelo(modelo)
+        refuse_ceded_autonomic_modelo(modelo, operation=operation)
     except CededAutonomicModeloError as error:
         raise _command_error(error) from error
 
@@ -286,9 +286,9 @@ def casilla(
 
 def requires(ctx: typer.Context, modelo: str, year: int, period: str) -> None:
     """Report admitted profile data required for one modelo period."""
-    guard_ceded_autonomic_modelo(modelo)
-    typed_period = deps.resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     operation = authority_operation(ctx)
+    guard_ceded_autonomic_modelo(modelo, operation=operation)
+    typed_period = deps.resolve_year_period(year, period, modelo=modelo, operation=operation)
     projection = read_modelo_requires(
         ctx,
         ModeloRequiresRequest(

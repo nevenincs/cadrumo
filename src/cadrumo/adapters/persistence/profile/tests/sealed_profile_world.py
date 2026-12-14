@@ -156,7 +156,14 @@ def _register_world(tree: Path, register: Callable[[], str]) -> tuple[str, bytes
     """Register one profile into the empty ``tree`` and leave its bytes at rest."""
     try:
         # Registration judges the tax ID in a pinned generation, as the registration doors do.
-        with isolated_profile_storage_root(tmp_path=tree), portable_password_custody(), pinned_registry_scope():
+        from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
+        with (
+            isolated_profile_storage_root(tmp_path=tree),
+            portable_password_custody(),
+            bundled_indexed_authority().operation() as authority,
+            pinned_registry_scope(authority),
+        ):
             profile_id = register()
             session = current_active_bucket_session()
             if session is None or session.bucket_id != profile_id:

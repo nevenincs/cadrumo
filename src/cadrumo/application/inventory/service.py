@@ -662,6 +662,8 @@ class InventoryService:
                 context=coordinate,
             )
         try:
+            from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
             return build_closing_authority_record(
                 facts,
                 document=document,
@@ -669,6 +671,7 @@ class InventoryService:
                 actor=actor,
                 source_command=source_command,
                 now=clock_now_utc(),
+                authority=require_governed_fact_authority(None, subject="inventory closing-value record"),
             )
         except (InventoryLedgerError, ValidationError) as exc:
             needs_document = (

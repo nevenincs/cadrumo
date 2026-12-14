@@ -22,6 +22,7 @@ from cadrumo.application.inventory.ports import InventoryLedgerServiceRepository
 from cadrumo.application.inventory.service import InventoryLedgerResult, InventoryMovementCommand, InventoryService
 from cadrumo.core.time.clock import now
 from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from cadrumo.domain.filing_evidence import FilingEvidenceReference
 
 from .....domain.contribuyente.inventory.closing_foundations import (
@@ -351,8 +352,9 @@ class TestLedgerCorrections:
         assert second.ledger.history[-1].prior_descriptor == first.ledger.descriptor
         preview = svc.valuation_preview(bucket_id=bucket, actividad_id="A1", year=2025).preview
         assert preview.derived_closing_value == Decimal("100.00")
-        assert compute_inventory_anexo_d_projection(first.ledger).projection_fingerprint == (
-            compute_inventory_anexo_d_projection(second.ledger).projection_fingerprint
+        authority = require_governed_fact_authority(None, subject="inventory service test projection")
+        assert compute_inventory_anexo_d_projection(first.ledger, authority=authority).projection_fingerprint == (
+            compute_inventory_anexo_d_projection(second.ledger, authority=authority).projection_fingerprint
         )
 
     def test_a_recorded_closing_authority_refuses_every_stock_change(self, secure_engine: TestRuntimeProfile) -> None:
@@ -649,7 +651,8 @@ class TestClosingValueFromPlainFacts:
         assert record.decision.source_command == _CLOSING_SOURCE
         assert record.decision.physical_observation_fingerprint is None
         ledger = svc.show(bucket_id=bucket, actividad_id="A1", year=2025)
-        assert derive_inventory_anexo_d_values(ledger).authoritative_closing_value == Decimal("60.00")
+        authority = require_governed_fact_authority(None, subject="inventory service test valuation")
+        assert derive_inventory_anexo_d_values(ledger, authority=authority).authoritative_closing_value == Decimal("60.00")
 
     def test_a_count_is_bound_by_its_own_fingerprint_and_its_difference_retained(
         self, secure_engine: TestRuntimeProfile
@@ -668,7 +671,10 @@ class TestClosingValueFromPlainFacts:
         assert observation is not None
         assert observation.as_of_date == date(2025, 12, 31)
         assert record.decision.physical_observation_fingerprint == observation.fingerprint
-        derivation = derive_inventory_anexo_d_values(svc.show(bucket_id=bucket, actividad_id="A1", year=2025))
+        authority = require_governed_fact_authority(None, subject="inventory service test valuation")
+        derivation = derive_inventory_anexo_d_values(
+            svc.show(bucket_id=bucket, actividad_id="A1", year=2025), authority=authority
+        )
         assert derivation.authoritative_closing_value == Decimal("55.00")
         assert derivation.movement_derived_closing_value == Decimal("60.00")
         assert derivation.issues == ("physical_closing_conflict",)
