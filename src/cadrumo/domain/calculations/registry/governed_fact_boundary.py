@@ -29,14 +29,31 @@ This module provides the shared base primitives for those boundaries:
 from __future__ import annotations
 
 import json
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Mapping
-from dataclasses import Field, is_dataclass, replace
+from dataclasses import Field, dataclass, is_dataclass, replace
 from dataclasses import fields as dataclass_fields
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
 from functools import wraps
 from threading import RLock
-from typing import ClassVar, Concatenate, Final, Literal, Protocol, Self, TypeIs, cast, runtime_checkable
+from types import NoneType, UnionType
+from typing import (
+    TYPE_CHECKING,
+    ClassVar,
+    Concatenate,
+    Final,
+    Literal,
+    Protocol,
+    Self,
+    TypeIs,
+    cast,
+    get_args,
+    get_origin,
+    runtime_checkable,
+)
 from weakref import ReferenceType, ref
 
 from pydantic import BaseModel
@@ -47,8 +64,40 @@ from .facts.resolution import dated_facts_read_below_support
 from .governed_fact_editions import answer_per_edition, governed_fact_edition_span
 from .governed_fact_scope import GovernedFactSource
 
+if TYPE_CHECKING:
+    from .authority import PinnedAuthorityOperation
+
 AUTHORITY_CONTEXT_KEY: Final[str] = "governed_fact_authority"
 """Canonical Pydantic context dictionary key carrying an explicit authority."""
+
+_PRIMITIVE_EXACT_TYPES: Final[frozenset[type[object]]] = frozenset(
+    {
+        NoneType,
+        str,
+        bytes,
+        int,
+        float,
+        bool,
+        Decimal,
+        date,
+        datetime,
+    }
+)
+_SCALAR_ANNOTATION_TYPES: Final[frozenset[object]] = frozenset(
+    {
+        NoneType,
+        str,
+        bytes,
+        int,
+        float,
+        bool,
+        Decimal,
+        date,
+        datetime,
+    }
+)
+_CLASS_PLAN_LIMIT: Final[int] = 1024
+_MEMO_DAY_REFRESH_SECONDS: Final[float] = 1.0
 
 
 type GovernedDefaultsProvider = Callable[[GovernedFactSource], Mapping[str, object]]
@@ -59,6 +108,8 @@ type GovernedModelValidator[ModelT] = Callable[[ModelT, GovernedFactSource], Mod
 
 type GovernedTokenCoercer[TokenT] = Callable[[object, GovernedFactSource], TokenT]
 """Callable coercing or validating one raw token against an explicit authority."""
+
+type _ValidateMethod = Callable[[object, GovernedFactSource], object]
 
 
 @runtime_checkable
@@ -75,31 +126,82 @@ class GovernedFactValidated(Protocol):
         ...
 
 
-def require_explicit_authority(authority: GovernedFactSource | None, *, subject: str) -> GovernedFactSource:
-    """Return ``authority`` or fail closed when no explicit authority was supplied.
-
-    Unlike ambient scope helpers, this function never reads ``ContextVar``
-    state; a missing authority always raises :class:`InternalInvariantError`.
-    """
-    if authority is None:
-        raise InternalInvariantError(f"{subject} requires an explicit GovernedFactSource")
-    return authority
-
-
-def authority_context(
-    authority: GovernedFactSource,
-    *,
-    extra: Mapping[str, object] | None = None,
-) -> dict[str, object]:
-    """Build a Pydantic validation/serialization context carrying ``authority``."""
-    selected = require_explicit_authority(authority, subject="authority_context")
-    context: dict[str, object] = dict(extra) if extra is not None else {}
-    context[AUTHORITY_CONTEXT_KEY] = selected
-    return context
-
-
 class _DataclassInstance(Protocol):
     __dataclass_fields__: ClassVar[dict[str, Field[object]]]
+
+
+@dataclass(frozen=True, slots=True)
+class _ModelPlan:
+    """Cached per-class traversal plan avoiding repeated reflection and Protocol checks."""
+
+    kind: Literal["noop", "pydantic", "dataclass", "leaf_validated"]
+    fields: tuple[str, ...]
+    validate_method: _ValidateMethod | None
+
+
+_CLASS_PLANS: dict[type[object], _ModelPlan] = {}
+_pinned_op_type: type[PinnedAuthorityOperation] | None = None
+
+
+def _pinned_operation_type() -> type[PinnedAuthorityOperation]:
+    global _pinned_op_type
+    resolved = _pinned_op_type
+    if resolved is None:
+        from .authority import PinnedAuthorityOperation
+
+        resolved = PinnedAuthorityOperation
+        _pinned_op_type = resolved
+    return resolved
+
+
+def _is_scalar_only_annotation(annotation: object) -> bool:
+    """Return True only when ``annotation`` is provably a primitive scalar (or optional scalar)."""
+    if annotation in _SCALAR_ANNOTATION_TYPES:
+        return True
+    if isinstance(annotation, UnionType) or get_origin(annotation) is UnionType:
+        args = get_args(annotation)
+        return bool(args) and all(arg in _SCALAR_ANNOTATION_TYPES for arg in args)
+    return False
+
+
+def _extract_validate_method(cls: type[object]) -> _ValidateMethod | None:
+    method: object = getattr(cls, "validate_governed_facts", None)
+    if callable(method):
+        # Cast rationale: classes implementing GovernedFactValidated expose (self, authority) -> Self.
+        return cast("_ValidateMethod", method)  # nosemgrep: no-cast-in-domain-application
+    return None
+
+
+def _build_class_plan(cls: type[object]) -> _ModelPlan:
+    validate_method = _extract_validate_method(cls)
+    if issubclass(cls, BaseModel):
+        traversable = tuple(
+            name
+            for name, field_info in cls.model_fields.items()
+            if not _is_scalar_only_annotation(field_info.annotation)
+        )
+        return _ModelPlan(kind="pydantic", fields=traversable, validate_method=validate_method)
+    if is_dataclass(cls):
+        init_fields = tuple(dc_field.name for dc_field in dataclass_fields(cls) if dc_field.init)
+        return _ModelPlan(kind="dataclass", fields=init_fields, validate_method=validate_method)
+    if issubclass(cls, Enum):
+        if validate_method is None:
+            return _ModelPlan(kind="noop", fields=(), validate_method=None)
+        return _ModelPlan(kind="leaf_validated", fields=(), validate_method=validate_method)
+    if validate_method is not None:
+        return _ModelPlan(kind="leaf_validated", fields=(), validate_method=validate_method)
+    return _ModelPlan(kind="noop", fields=(), validate_method=None)
+
+
+def _class_plan_for(cls: type[object]) -> _ModelPlan:
+    plan = _CLASS_PLANS.get(cls)
+    if plan is not None:
+        return plan
+    plan = _build_class_plan(cls)
+    if len(_CLASS_PLANS) >= _CLASS_PLAN_LIMIT:
+        _CLASS_PLANS.clear()
+    _CLASS_PLANS[cls] = plan
+    return plan
 
 
 def _is_dataclass_instance(candidate: object) -> TypeIs[_DataclassInstance]:
@@ -125,6 +227,31 @@ def _is_object_sequence(
     candidate: object,
 ) -> TypeIs[tuple[object, ...] | list[object] | frozenset[object] | set[object]]:
     return isinstance(candidate, (tuple, list, frozenset, set))
+
+
+def require_explicit_authority(authority: GovernedFactSource | None, *, subject: str) -> GovernedFactSource:
+    """Return ``authority`` or fail closed when no explicit authority was supplied.
+
+    Unlike ambient scope helpers, this function never reads ``ContextVar``
+    state; a missing authority always raises :class:`InternalInvariantError`.
+    """
+    if authority is None:
+        raise InternalInvariantError(f"{subject} requires an explicit GovernedFactSource")
+    return authority
+
+
+def authority_context(
+    authority: GovernedFactSource,
+    *,
+    extra: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    """Build a Pydantic validation/serialization context carrying ``authority``."""
+    selected = require_explicit_authority(authority, subject="authority_context")
+    if extra is None:
+        return {AUTHORITY_CONTEXT_KEY: selected}
+    context: dict[str, object] = dict(extra)
+    context[AUTHORITY_CONTEXT_KEY] = selected
+    return context
 
 
 def authority_from_context(context: object) -> GovernedFactSource | None:
@@ -171,15 +298,22 @@ def _validate_mapping_children(
     *,
     authority: GovernedFactSource,
 ) -> tuple[object, bool]:
-    changed = False
-    rebuilt: dict[object, object] = {}
+    if not value:
+        return value, False
+    rebuilt: dict[object, object] | None = None
     for key, item in value.items():
         new_key, key_changed = _validate_value_recursive(key, authority=authority)
         new_item, item_changed = _validate_value_recursive(item, authority=authority)
-        if key_changed or item_changed:
-            changed = True
-        rebuilt[new_key] = new_item
-    if not changed:
+        if rebuilt is not None:
+            rebuilt[new_key] = new_item
+        elif key_changed or item_changed:
+            rebuilt = {}
+            for prev_k, prev_v in value.items():
+                if prev_k is key:
+                    break
+                rebuilt[prev_k] = prev_v
+            rebuilt[new_key] = new_item
+    if rebuilt is None:
         return value, False
     return rebuilt, True
 
@@ -189,6 +323,20 @@ def _validate_sequence_children(
     *,
     authority: GovernedFactSource,
 ) -> tuple[object, bool]:
+    if not value:
+        return value, False
+    if isinstance(value, (tuple, list)):
+        rebuilt: list[object] | None = None
+        for idx, item in enumerate(value):
+            new_item, item_changed = _validate_value_recursive(item, authority=authority)
+            if rebuilt is not None:
+                rebuilt.append(new_item)
+            elif item_changed:
+                rebuilt = list(value[:idx])
+                rebuilt.append(new_item)
+        if rebuilt is None:
+            return value, False
+        return (tuple(rebuilt), True) if isinstance(value, tuple) else (rebuilt, True)
     changed = False
     items: list[object] = []
     for item in value:
@@ -198,27 +346,28 @@ def _validate_sequence_children(
         items.append(new_item)
     if not changed:
         return value, False
-    if isinstance(value, tuple):
-        return tuple(items), True
-    if isinstance(value, list):
-        return items, True
-    if isinstance(value, frozenset):
-        return frozenset(items), True
-    return set(items), True
+    return (frozenset(items), True) if isinstance(value, frozenset) else (set(items), True)
 
 
 def _validate_pydantic_children(
     value: BaseModel,
     *,
+    fields: tuple[str, ...],
     authority: GovernedFactSource,
 ) -> tuple[BaseModel, bool]:
-    updates: dict[str, object] = {}
-    for field_name in type(value).model_fields:
-        current = getattr(value, field_name)
+    if not fields:
+        return value, False
+    updates: dict[str, object] | None = None
+    for field_name in fields:
+        current: object = getattr(value, field_name)
+        if type(current) in _PRIMITIVE_EXACT_TYPES:
+            continue
         updated, child_changed = _validate_value_recursive(current, authority=authority)
         if child_changed:
+            if updates is None:
+                updates = {}
             updates[field_name] = updated
-    if not updates:
+    if updates is None:
         return value, False
     return value.model_copy(update=updates), True
 
@@ -226,17 +375,22 @@ def _validate_pydantic_children(
 def _validate_dataclass_children(
     value: _DataclassInstance,
     *,
+    fields: tuple[str, ...],
     authority: GovernedFactSource,
 ) -> tuple[_DataclassInstance, bool]:
-    updates: dict[str, object] = {}
-    for dc_field in dataclass_fields(value):
-        if not dc_field.init:
+    if not fields:
+        return value, False
+    updates: dict[str, object] | None = None
+    for field_name in fields:
+        current: object = getattr(value, field_name)
+        if type(current) in _PRIMITIVE_EXACT_TYPES:
             continue
-        current = getattr(value, dc_field.name)
         updated, child_changed = _validate_value_recursive(current, authority=authority)
         if child_changed:
-            updates[dc_field.name] = updated
-    if not updates:
+            if updates is None:
+                updates = {}
+            updates[field_name] = updated
+    if updates is None:
         return value, False
     return replace(value, **updates), True
 
@@ -246,28 +400,40 @@ def _validate_value_recursive(
     *,
     authority: GovernedFactSource,
 ) -> tuple[object, bool]:
-    if value is None or isinstance(value, (str, bytes, int, float, bool)):
+    val_type = type(value)
+    if val_type in _PRIMITIVE_EXACT_TYPES:
         return value, False
-    if isinstance(value, BaseModel):
-        current_model, changed = _validate_pydantic_children(value, authority=authority)
-        if isinstance(current_model, GovernedFactValidated):
-            validated = current_model.validate_governed_facts(authority)
+    if val_type is tuple or val_type is list or val_type is frozenset or val_type is set:
+        if _is_object_sequence(value):
+            return _validate_sequence_children(value, authority=authority)
+        return value, False
+    if val_type is dict:
+        if _is_object_mapping(value):
+            return _validate_mapping_children(value, authority=authority)
+        return value, False
+    plan = _class_plan_for(val_type)
+    if plan.kind == "noop":
+        if _is_object_sequence(value):
+            return _validate_sequence_children(value, authority=authority)
+        if _is_object_mapping(value):
+            return _validate_mapping_children(value, authority=authority)
+        return value, False
+    if plan.kind == "pydantic" and isinstance(value, BaseModel):
+        current_model, changed = _validate_pydantic_children(value, fields=plan.fields, authority=authority)
+        if plan.validate_method is not None:
+            validated = plan.validate_method(current_model, authority)
             if validated is not current_model:
                 return validated, True
         return current_model, changed
-    if _is_dataclass_instance(value):
-        current_dc, changed = _validate_dataclass_children(value, authority=authority)
-        if isinstance(current_dc, GovernedFactValidated):
-            validated_dc = current_dc.validate_governed_facts(authority)
+    if plan.kind == "dataclass" and _is_dataclass_instance(value):
+        current_dc, changed = _validate_dataclass_children(value, fields=plan.fields, authority=authority)
+        if plan.validate_method is not None:
+            validated_dc = plan.validate_method(current_dc, authority)
             if validated_dc is not current_dc:
                 return validated_dc, True
         return current_dc, changed
-    if _is_object_sequence(value):
-        return _validate_sequence_children(value, authority=authority)
-    if _is_object_mapping(value):
-        return _validate_mapping_children(value, authority=authority)
-    if isinstance(value, GovernedFactValidated):
-        validated_leaf = value.validate_governed_facts(authority)
+    if plan.validate_method is not None:
+        validated_leaf = plan.validate_method(value, authority)
         return validated_leaf, validated_leaf is not value
     return value, False
 
@@ -292,9 +458,13 @@ def validate_governed_model[ModelT](
         validated_obj, _changed = _validate_value_recursive(current, authority=selected)
         # Cast rationale: recursive validation preserves the root model/dataclass type.
         current = cast("ModelT", validated_obj)  # nosemgrep: no-cast-in-domain-application
-    elif isinstance(current, GovernedFactValidated):
-        # Cast rationale: validate_governed_facts returns Self, preserving ModelT.
-        current = cast("ModelT", current.validate_governed_facts(selected))  # nosemgrep: no-cast-in-domain-application
+    else:
+        plan = _class_plan_for(type(current))
+        if plan.validate_method is not None:
+            # Cast rationale: validate_governed_facts returns Self, preserving ModelT.
+            current = cast(
+                "ModelT", plan.validate_method(current, selected)
+            )  # nosemgrep: no-cast-in-domain-application
     if validator is not None:
         result = validator(current, selected)
         if result is not None:
@@ -400,9 +570,9 @@ def dump_governed_model(
         mode=mode,
         by_alias=by_alias,
         exclude_none=exclude_none,
-        context=authority_context(selected),
+        context={AUTHORITY_CONTEXT_KEY: selected},
     )
-    return {key: value for key, value in dumped.items()}
+    return dict(dumped)
 
 
 def dump_governed_model_json(
@@ -419,7 +589,7 @@ def dump_governed_model_json(
         by_alias=by_alias,
         exclude_none=exclude_none,
         indent=indent,
-        context=authority_context(selected),
+        context={AUTHORITY_CONTEXT_KEY: selected},
     )
 
 
@@ -430,10 +600,8 @@ def authority_cache_key(authority: GovernedFactSource) -> tuple[str, object]:
     logical generation. Unpublished candidates and test fakes partition by
     object identity (paired with weakref liveness checks by cache holders).
     """
-    from .authority import PinnedAuthorityOperation
-
     selected = require_explicit_authority(authority, subject="authority_cache_key")
-    if isinstance(selected, PinnedAuthorityOperation):
+    if isinstance(selected, _pinned_operation_type()):
         return ("generation", selected.generation.logical_generation)
     return ("instance", id(selected))
 
@@ -465,8 +633,9 @@ class GovernedProjectionCache[KeyT: Hashable, ValueT]:
     ) -> ValueT:
         """Return the cached projection for ``(authority, key)`` or compute and store it."""
         selected = require_explicit_authority(authority, subject="GovernedProjectionCache.get_or_compute")
-        partition = authority_cache_key(selected)
-        full_key: tuple[object, ...] = (partition, dated_facts_read_below_support(), key)
+        is_pinned = isinstance(selected, _pinned_operation_type())
+        owner_key: object = selected.generation.logical_generation if is_pinned else id(selected)
+        full_key: tuple[object, ...] = (owner_key, dated_facts_read_below_support(), key)
         with self._lock:
             cached = self._entries.get(full_key)
             if cached is not None:
@@ -477,7 +646,7 @@ class GovernedProjectionCache[KeyT: Hashable, ValueT]:
                 del self._entries[full_key]
         result = compute()
         owner_ref_to_store: ReferenceType[GovernedFactSource] | None = None
-        if partition[0] == "instance":
+        if not is_pinned:
             try:
                 owner_ref_to_store = ref(selected)
             except TypeError:
@@ -507,19 +676,34 @@ def cache_for_authority[**P, R](
         function: Callable[Concatenate[GovernedFactSource, P], R],
     ) -> Callable[Concatenate[GovernedFactSource, P], R]:
         cache: GovernedProjectionCache[tuple[object, ...], R] = GovernedProjectionCache(maxsize=maxsize)
+        subject = getattr(function, "__qualname__", type(function).__name__)
 
         @wraps(function)
         def projected(authority: GovernedFactSource, *args: P.args, **kwargs: P.kwargs) -> R:
-            selected = require_explicit_authority(
-                authority,
-                subject=getattr(function, "__qualname__", type(function).__name__),
-            )
-            call_key: tuple[object, ...] = (args, tuple(sorted(kwargs.items())))
+            selected = require_explicit_authority(authority, subject=subject)
+            call_key: tuple[object, ...] = (args, tuple(sorted(kwargs.items()))) if kwargs else args
             return cache.get_or_compute(selected, call_key, lambda: function(selected, *args, **kwargs))
 
         return projected
 
     return decorate
+
+
+def _find_single_date(args: tuple[object, ...], kwargs: Mapping[str, object]) -> date | None:
+    """Return the sole ``date`` argument across ``args``/``kwargs``, or ``None`` if 0 or >1."""
+    found: date | None = None
+    for value in args:
+        if isinstance(value, date):
+            if found is not None:
+                return None
+            found = value
+    if kwargs:
+        for value in kwargs.values():
+            if isinstance(value, date):
+                if found is not None:
+                    return None
+                found = value
+    return found
 
 
 class GovernedValidationMemo:
@@ -534,19 +718,36 @@ class GovernedValidationMemo:
         """Bind a new validation memo to one explicit ``authority``."""
         self._authority = require_explicit_authority(authority, subject="GovernedValidationMemo")
         self._answers: dict[tuple[object, ...], object] = {}
+        self._span_cache: dict[tuple[tuple[str, ...], date], date | None] = {}
+        self._cached_today: date = today_madrid()
+        self._day_check_at: float = time.monotonic() + _MEMO_DAY_REFRESH_SECONDS
 
     @property
     def authority(self) -> GovernedFactSource:
         """Return the pinned authority backing this validation memo."""
         return self._authority
 
+    def _today(self) -> date:
+        now_mono = time.monotonic()
+        if now_mono >= self._day_check_at:
+            self._cached_today = today_madrid()
+            self._day_check_at = now_mono + _MEMO_DAY_REFRESH_SECONDS
+        return self._cached_today
+
+    def _span_first(self, facts: tuple[str, ...], coordinate: date) -> date | None:
+        span_key = (facts, coordinate)
+        if span_key in self._span_cache:
+            return self._span_cache[span_key]
+        span = governed_fact_edition_span(self._authority, facts, coordinate)
+        first = None if span is None else span.first
+        self._span_cache[span_key] = first
+        return first
+
     def answer_once[**P, R](self, projection: Callable[P, R], /, *args: P.args, **kwargs: P.kwargs) -> R:
         """Return ``projection(*args, **kwargs)``, computed once per memo and civil day."""
+        today = self._today()
         key: tuple[object, ...] = (
-            projection,
-            today_madrid(),
-            args,
-            tuple(sorted(kwargs.items())),
+            (projection, today, args, tuple(sorted(kwargs.items()))) if kwargs else (projection, today, args)
         )
         if key in self._answers:
             # Cast rationale: memo key includes the exact projection and arguments, preserving R.
@@ -564,17 +765,27 @@ class GovernedValidationMemo:
         **kwargs: P.kwargs,
     ) -> R:
         """Return ``projection(*args, **kwargs)``, computed once per edition span of ``facts``."""
-        dated = [value for value in (*args, *kwargs.values()) if isinstance(value, date)]
-        span = governed_fact_edition_span(self._authority, facts, dated[0]) if len(dated) == 1 else None
-        if span is None:
+        coordinate = _find_single_date(args, kwargs)
+        if coordinate is None:
             return self.answer_once(projection, *args, **kwargs)
+        span_first = self._span_first(facts, coordinate)
+        if span_first is None:
+            return self.answer_once(projection, *args, **kwargs)
+        today = self._today()
+        norm_args = tuple(span_first if isinstance(value, date) else value for value in args)
         key: tuple[object, ...] = (
-            projection,
-            today_madrid(),
-            facts,
-            span.first,
-            tuple(span.first if isinstance(value, date) else value for value in args),
-            tuple(sorted((name, span.first if isinstance(value, date) else value) for name, value in kwargs.items())),
+            (
+                projection,
+                today,
+                facts,
+                span_first,
+                norm_args,
+                tuple(
+                    sorted((name, span_first if isinstance(value, date) else value) for name, value in kwargs.items())
+                ),
+            )
+            if kwargs
+            else (projection, today, facts, span_first, norm_args)
         )
         if key in self._answers:
             # Cast rationale: memo key includes the exact projection and arguments, preserving R.
@@ -586,6 +797,9 @@ class GovernedValidationMemo:
     def clear(self) -> None:
         """Drop every memoized answer held by this pass."""
         self._answers.clear()
+        self._span_cache.clear()
+        self._cached_today = today_madrid()
+        self._day_check_at = time.monotonic() + _MEMO_DAY_REFRESH_SECONDS
 
 
 def answer_for_authority_edition[T](
