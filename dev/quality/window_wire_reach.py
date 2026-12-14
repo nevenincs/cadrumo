@@ -462,7 +462,7 @@ def _with_ports(index: WindowIndex, roots: set[Site]) -> set[Site]:
         }
         if not found:
             return reached
-        ports |= found
+        ports.update(found)
         reached = _reached(index, roots | ports)
 
 

@@ -608,7 +608,7 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         with session_scope(self._engine) as session:
             rows = (
                 session.execute(
-                    select(type_coerce(secure_objects_table.c.namespace, String))
+                    select(type_coerce(secure_objects_table.c.namespace, String()))
                     .distinct()
                     .order_by(secure_objects_table.c.namespace),
                 )

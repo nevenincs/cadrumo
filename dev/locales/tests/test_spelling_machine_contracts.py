@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from textual.binding import Binding
 
 from cadrumo.application.ledger.models import BULK_CLASSIFY_ALLOWED_COLUMNS
 from cadrumo.application.modelo.local_observation_spreadsheet import parse_casilla_value_spreadsheet
@@ -113,7 +114,7 @@ def test_only_real_complete_operation_names_protect_their_span() -> None:
 
 
 def test_keyboard_notation_matches_real_bindings_and_keeps_the_key_or_action() -> None:
-    bindings = {binding.key for binding in CasillaEditorPanel.BINDINGS}
+    bindings = {binding.key if isinstance(binding, Binding) else binding[0] for binding in CasillaEditorPanel.BINDINGS}
     assert {"escape", "ctrl+enter"} <= bindings
     assert filtered_translation_text("Ctrl+⏎ {save} definitelywrong")[0] == "⏎ definitelywrong"
     assert "kattintás" in filtered_translation_text("Ctrl+kattintás definitelywrong")[0]

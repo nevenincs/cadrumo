@@ -1035,7 +1035,7 @@ def override_settings(**overrides: object) -> Generator[Settings]:
     from .i18n.render import clear_output_language_cache_for_settings_override
 
     token = settings_override.set(new_settings)
-    fields_token = settings_override_fields.set(settings_override_fields.get() | overrides.keys())
+    fields_token = settings_override_fields.set(settings_override_fields.get() | frozenset(overrides.keys()))
     clear_output_language_cache_for_settings_override()
     try:
         yield new_settings

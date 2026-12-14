@@ -385,7 +385,7 @@ class SessionAuthorityCore:
             dependents = {s.session_id for s in self._leases() if s.parent_session_id in retired}
             if dependents <= retired:
                 break
-            retired |= dependents
+            retired.update(dependents)
 
     def _publish_retirements(
         self,

@@ -396,7 +396,9 @@ class ModeloWorkbenchScreen(
         Binding("n", "next_attention(1)", "", show=False, priority=True),
         Binding("N", "next_attention(-1)", "", show=False, priority=True),
     ]
-    _OWN_ACTIONS: ClassVar[frozenset[str]] = frozenset(binding.action.partition("(")[0] for binding in BINDINGS)
+    _OWN_ACTIONS: ClassVar[frozenset[str]] = frozenset(
+        (binding.action if isinstance(binding, Binding) else binding[1]).partition("(")[0] for binding in BINDINGS
+    )
     """The workbench's own key actions, which stay quiet while the filer works in the docked box panel."""
 
     def __init__(

@@ -104,7 +104,7 @@ async def _click[Result](pilot: Pilot[Result], selector: str) -> None:
     assert await pilot.click(button), f"Wizard control could not be clicked: {selector}"
 
 
-async def _enter_get_data_stage(pilot: Pilot[object], screen: ProfileManagerScreen) -> None:
+async def _enter_get_data_stage[Result](pilot: Pilot[Result], screen: ProfileManagerScreen) -> None:
     await _until(pilot, lambda: screen.query_one("#onboarding-continue", Button).is_attached, "overview")
     assert screen.overview.setup_state is ProfileSetupState.INCOMPLETE
     assert screen._setup_stage is ProfileSetupStage.OVERVIEW
@@ -114,7 +114,7 @@ async def _enter_get_data_stage(pilot: Pilot[object], screen: ProfileManagerScre
     assert screen.query_one("#source-censal_review Button", Button).disabled
 
 
-async def _save_authentication_settings(pilot: Pilot[object], screen: ProfileManagerScreen) -> None:
+async def _save_authentication_settings[Result](pilot: Pilot[Result], screen: ProfileManagerScreen) -> None:
     """An incomplete, an invalid and finally a complete authentication setting are each saved and judged."""
     await _click(pilot, "#manager-auth-edit")
     await _until(pilot, lambda: isinstance(pilot.app.screen, AeatAuthSetupScreen), "open authentication")
@@ -151,7 +151,7 @@ async def _save_authentication_settings(pilot: Pilot[object], screen: ProfileMan
     assert tr("tui.aeat_auth.ready") in str(screen.query_one("#manager-auth-readiness", Static).render())
 
 
-async def _change_method_and_protected_password(pilot: Pilot[object], screen: ProfileManagerScreen) -> None:
+async def _change_method_and_protected_password[Result](pilot: Pilot[Result], screen: ProfileManagerScreen) -> None:
     await _click(pilot, "#manager-auth-edit")
     await _until(pilot, lambda: isinstance(pilot.app.screen, AeatAuthSetupScreen), "reopen authentication")
     reopened = pilot.app.screen
@@ -177,7 +177,7 @@ async def _change_method_and_protected_password(pilot: Pilot[object], screen: Pr
     )
 
 
-async def _read_back_protected_credentials(pilot: Pilot[object], screen: ProfileManagerScreen) -> None:
+async def _read_back_protected_credentials[Result](pilot: Pilot[Result], screen: ProfileManagerScreen) -> None:
     await _click(pilot, "#manager-auth-edit")
     await _until(pilot, lambda: isinstance(pilot.app.screen, AeatAuthSetupScreen), "reopen protected credentials")
     protected = pilot.app.screen
@@ -207,7 +207,7 @@ async def _answer_row_form(pilot: Pilot[object], dialog: RepeatableRowAddScreen)
     await settle(pilot, workers=False)
 
 
-async def _answer_required_fields_and_finish(pilot: Pilot[object], screen: ProfileManagerScreen) -> None:
+async def _answer_required_fields_and_finish[Result](pilot: Pilot[Result], screen: ProfileManagerScreen) -> None:
     """Answer each required field with its verified answer, review, and complete setup."""
     await _click(pilot, "#onboarding-continue")
     await _until(pilot, lambda: screen._setup_stage is ProfileSetupStage.REQUIRED, "required answers")
