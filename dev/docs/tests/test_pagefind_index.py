@@ -120,7 +120,7 @@ def test_custom_record_injection_seam_writes_one_index_split(tmp_path: Path) -> 
 
     async def inject(index: object) -> None:
         # The custom-record step plugs in here, under the index's own language.
-        await index.add_custom_record(  # type: ignore[attr-defined]  # ty: ignore[unresolved-attribute]  # reason: pagefind index is dynamically typed
+        await index.add_custom_record(  # type: ignore[attr-defined]  # ty: ignore[missing-attribute]  # reason: pagefind index is dynamically typed
             url="_generated/glossary.html#term-prorrata",
             content="La prorrata es la regla del porcentaje de IVA deducible.",
             language=SHARED_INDEX_LANGUAGE,

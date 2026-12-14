@@ -10,7 +10,6 @@ from contextvars import copy_context
 from importlib.metadata import version
 from pathlib import Path
 from threading import Event
-from typing import cast
 from uuid import uuid4
 
 import pytest
@@ -133,7 +132,7 @@ def test_installed_create_waits_for_separate_human_decision_and_protects_candida
                     assert not any(proof)
                 finally:
                     human.close()
-                created = cast(Result, creating.result(timeout=45))
+                created = creating.result(timeout=45)
                 assert created.exit_code == 0, created.output
                 envelope = json.loads(created.stdout)
                 assert envelope["command"] == "config.profile.automation.create"

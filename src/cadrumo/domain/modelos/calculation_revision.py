@@ -1059,7 +1059,7 @@ class CalculationRevisionCatalogue(BaseModel):
         return tuple(rev for rev in self.revisions.values() if rev.work_unit_id == work_unit_id)
 
     @override
-    def __iter__(self) -> Iterator[CalculationRevision]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[invalid-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields CalculationRevision records, not BaseModel field-value tuples
+    def __iter__(self) -> Iterator[CalculationRevision]:  # pyright: ignore[reportIncompatibleMethodOverride]  # ty: ignore[incompatible-method-override]  # pyrefly: ignore[bad-override]  # reason: intentional Pydantic catalogue iteration adapter; the established public API yields CalculationRevision records, not BaseModel field-value tuples
         return iter(self.revisions.values())
 
     def __len__(self) -> int:
