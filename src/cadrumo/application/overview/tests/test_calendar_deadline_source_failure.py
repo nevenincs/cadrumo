@@ -31,13 +31,20 @@ class _WindowlessYearEngine(DeadlineEngine):
         self._windowless_year = windowless_year
 
     @override
-    def compute(self, profile: TaxpayerProfile, year: int, *, today: date | None = None) -> Schedule:
+    def compute(
+        self,
+        profile: TaxpayerProfile,
+        year: int,
+        *,
+        today: date | None = None,
+        modelos: frozenset[str] | None = None,
+    ) -> Schedule:
         if year == self._windowless_year:
             raise NoDeadlineWindowsError(
                 translated_message="application.overview.calendar.shift.modelo_exception",
                 context={"filing_year": year},
             )
-        return super().compute(profile, year, today=today)
+        return super().compute(profile, year, today=today, modelos=modelos)
 
 
 @pytest.fixture(scope="module")

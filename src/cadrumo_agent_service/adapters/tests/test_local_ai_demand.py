@@ -272,14 +272,14 @@ def _serve_one(pipe: str, answer: bytes, received: list[bytes], listening: threa
         listening.set()
         win32pipe.ConnectNamedPipe(handle, None)
         try:
-            _, request = win32file.ReadFile(handle, 4096)
+            _, request = win32file.ReadFile(int(handle), 4096)
         except win32file.error:
             return
         received.append(bytes(request))
-        win32file.WriteFile(handle, answer)
-        win32file.FlushFileBuffers(handle)
+        win32file.WriteFile(int(handle), answer)
+        win32file.FlushFileBuffers(int(handle))
     finally:
-        win32file.CloseHandle(handle)
+        handle.Close()
 
 
 def _this_image() -> Path:

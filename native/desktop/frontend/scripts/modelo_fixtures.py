@@ -1511,7 +1511,8 @@ def _observe_at_aeat(work: Any) -> None:
             casillas=(),
             extraction_coverage={"register_row": 1.0},
             registry_snapshot_ref=work.operation.snapshot(modelo, filing_year=year, period=period_code).snapshot_ref,
-        )
+        ),
+        operation=work.operation,
     )
 
 

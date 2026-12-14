@@ -231,7 +231,7 @@ def _indexed_ids(profile: TestRuntimeProfile) -> frozenset[str]:
     with session_scope(profile.repository.engine) as session:
         return frozenset(
             session.execute(
-                select(type_coerce(ledger_transaction_index_table.c.transaction_id, String)).where(
+                select(type_coerce(ledger_transaction_index_table.c.transaction_id, String())).where(
                     ledger_transaction_index_table.c.bucket_id == _BUCKET,
                 ),
             ).scalars()

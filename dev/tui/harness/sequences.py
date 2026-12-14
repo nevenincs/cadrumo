@@ -105,7 +105,7 @@ _TYPED_SAMPLES: Final[Mapping[str, str]] = {
 }
 """What the review walk types, by the box's value kind; a kind not listed (except year) is passed over."""
 
-type _Walk = Callable[["SequenceScenario", Pilot[object]], Awaitable[None]]
+type _Walk = Callable[["SequenceScenario", Pilot[None]], Awaitable[None]]
 
 
 def _require_no_confirmable_value(form: ModeloWorkForm, scenario: SequenceScenario) -> None:
@@ -194,22 +194,22 @@ SEQUENCE_SCENARIOS: Final[dict[str, SequenceScenario]] = {
 this only chooses which declaration of its outcome to show."""
 
 
-def _workbench(scenario: SequenceScenario, app: App[object]) -> ModeloWorkbenchScreen:
+def _workbench(scenario: SequenceScenario, app: App[None]) -> ModeloWorkbenchScreen:
     screen = app.screen
     if not isinstance(screen, ModeloWorkbenchScreen):
         raise ScenarioError(f"{scenario.sequence_id}: the declaration opened {type(screen).__qualname__}")
     return screen
 
 
-async def _open_sources(_scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _open_sources(_scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     await pilot.press("s")
     await _settle(pilot)
 
 
-type _BoxAction = Callable[[SequenceScenario, Pilot[object], CasillaList, CasillaListEntry], Awaitable[bool]]
+type _BoxAction = Callable[[SequenceScenario, Pilot[None], CasillaList, CasillaListEntry], Awaitable[bool]]
 
 
-async def _first_box(scenario: SequenceScenario, pilot: Pilot[object], act: _BoxAction, wanted: str) -> None:
+async def _first_box(scenario: SequenceScenario, pilot: Pilot[None], act: _BoxAction, wanted: str) -> None:
     """Try ``act`` on each box, page by page, until one answers as ``wanted``."""
     workbench = _workbench(scenario, pilot.app)
     listed: tuple[object, ...] | None = None
@@ -227,20 +227,20 @@ async def _first_box(scenario: SequenceScenario, pilot: Pilot[object], act: _Box
     raise PageUnavailableError(f"{scenario.sequence_id}: no box on the workbench {wanted}")
 
 
-async def _open_review(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _open_review(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Stage one typed value the application reads cleanly, then ask for the review, which checks it first."""
     await _first_box(scenario, pilot, _stage, "accepted a typed value to review")
     await pilot.press("R")
     await _settle(pilot)
 
 
-def _box_panel(app: App[object]) -> CasillaEditorPanel | None:
+def _box_panel(app: App[None]) -> CasillaEditorPanel | None:
     """The box panel on top, docked in the workbench or held in the centred dialog; ``None`` when none is open."""
     return next(iter(app.screen.query(CasillaEditorPanel)), None)
 
 
 async def _open_panel(
-    pilot: Pilot[object], casilla_list: CasillaList, entry: CasillaListEntry
+    pilot: Pilot[None], casilla_list: CasillaList, entry: CasillaListEntry
 ) -> CasillaEditorPanel | None:
     """Press Enter on one box, as a filer opens its panel, and return the panel it opened, if it opened one."""
     if casilla_list.focus_address(entry.key):
@@ -250,18 +250,18 @@ async def _open_panel(
     return _box_panel(pilot.app)
 
 
-async def _close_panel(pilot: Pilot[object]) -> None:
+async def _close_panel(pilot: Pilot[None]) -> None:
     """Close what Enter opened; Escape on the bare workbench would leave it, so it is never pressed there."""
     if not isinstance(pilot.app.screen, ModeloWorkbenchScreen) or _box_panel(pilot.app) is not None:
         await pilot.press("escape")
         await _settle(pilot)
 
 
-async def _open_read_only_panel(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _open_read_only_panel(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Open the panel of the first box a filer cannot type into, which says why and where to change it."""
 
     async def read_only(
-        _scenario: SequenceScenario, pilot: Pilot[object], casilla_list: CasillaList, entry: CasillaListEntry
+        _scenario: SequenceScenario, pilot: Pilot[None], casilla_list: CasillaList, entry: CasillaListEntry
     ) -> bool:
         panel = await _open_panel(pilot, casilla_list, entry)
         if panel is not None and panel.read_only:
@@ -272,11 +272,11 @@ async def _open_read_only_panel(scenario: SequenceScenario, pilot: Pilot[object]
     await _first_box(scenario, pilot, read_only, "opened a panel without an input")
 
 
-async def _open_assumed_panel(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _open_assumed_panel(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Open the panel of the first assumed box, where the filer confirms or replaces the value."""
 
     async def assumed(
-        _scenario: SequenceScenario, pilot: Pilot[object], casilla_list: CasillaList, entry: CasillaListEntry
+        _scenario: SequenceScenario, pilot: Pilot[None], casilla_list: CasillaList, entry: CasillaListEntry
     ) -> bool:
         if entry.field.origin is not ModeloFormOrigin.DEFAULT_TO_CONFIRM:
             return False
@@ -289,7 +289,7 @@ async def _open_assumed_panel(scenario: SequenceScenario, pilot: Pilot[object]) 
     await _first_box(scenario, pilot, assumed, "holds an assumed value the filer can confirm")
 
 
-async def _turn_one_page(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _turn_one_page(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Press ``]`` once, as a filer turns to the declaration's next page; a one-page declaration has none."""
     workbench = _workbench(scenario, pilot.app)
     if len(workbench.pages_shown) < 2:
@@ -301,7 +301,7 @@ async def _turn_one_page(scenario: SequenceScenario, pilot: Pilot[object]) -> No
         raise PageUnavailableError(f"{scenario.sequence_id}: ] stayed where it was, on the last page")
 
 
-async def _open_legend(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _open_legend(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Press ``?`` twice: the first widens the help band, the second opens the legend of every mark."""
     await pilot.press("question_mark", "question_mark")
     await _settle(pilot)
@@ -309,7 +309,7 @@ async def _open_legend(scenario: SequenceScenario, pilot: Pilot[object]) -> None
         raise PageUnavailableError(f"{scenario.sequence_id}: pressing ? twice did not open the legend")
 
 
-async def _search_a_box(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _search_a_box(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Press ``/`` and type the number of the declaration's first numbered box, as a filer looks one up."""
     workbench = _workbench(scenario, pilot.app)
     form = workbench.form
@@ -328,7 +328,7 @@ async def _search_a_box(scenario: SequenceScenario, pilot: Pilot[object]) -> Non
         raise PageUnavailableError(f"{scenario.sequence_id}: searching for box {box} found nothing")
 
 
-async def _ask_to_confirm_assumed(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _ask_to_confirm_assumed(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Press ``b`` only where the workbench lists the assumed values; the list is a question, not a change."""
     workbench = _workbench(scenario, pilot.app)
     form = workbench.form
@@ -345,7 +345,7 @@ async def _ask_to_confirm_assumed(scenario: SequenceScenario, pilot: Pilot[objec
     await _settle(pilot)
 
 
-async def _press_f8_with_nothing_to_confirm(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _press_f8_with_nothing_to_confirm(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Press F8 only where its next step is Confirm and no assumed value can be confirmed from a list.
 
     F8 runs whatever the next step is, and a calculation, verification or
@@ -372,7 +372,7 @@ def _typed_sample(data_type: str) -> str | None:
 
 
 async def _stage(
-    scenario: SequenceScenario, pilot: Pilot[object], casilla_list: CasillaList, entry: CasillaListEntry
+    scenario: SequenceScenario, pilot: Pilot[None], casilla_list: CasillaList, entry: CasillaListEntry
 ) -> bool:
     """Put a sample into one box's panel and keep it, or close the panel when the box or the value is refused."""
     field = entry.field
@@ -396,7 +396,7 @@ async def _stage(
     return bool(_workbench(scenario, pilot.app).staged_changes)
 
 
-async def _ask_to_recalculate(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _ask_to_recalculate(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     """Press ``c`` only where the workbench asks first; anywhere else it would recalculate the shared sandbox."""
     form = _workbench(scenario, pilot.app).form
     if form is None or not form.edit_admitted or form.calculation_revision_id is None or form.operator_entries_known:
@@ -408,7 +408,7 @@ async def _ask_to_recalculate(scenario: SequenceScenario, pilot: Pilot[object]) 
     await _settle(pilot)
 
 
-async def _open_issues(scenario: SequenceScenario, pilot: Pilot[object]) -> None:
+async def _open_issues(scenario: SequenceScenario, pilot: Pilot[None]) -> None:
     form = _workbench(scenario, pilot.app).form
     if form is None or form.verification is None:
         raise PageUnavailableError(
@@ -418,7 +418,7 @@ async def _open_issues(scenario: SequenceScenario, pilot: Pilot[object]) -> None
     await _settle(pilot)
 
 
-async def _stay(_scenario: SequenceScenario, _pilot: Pilot[object]) -> None:
+async def _stay(_scenario: SequenceScenario, _pilot: Pilot[None]) -> None:
     return None
 
 
@@ -710,7 +710,7 @@ async def _capture(
     )
 
 
-def _declaration_key(scenario: SequenceScenario, app: App[object]) -> str:
+def _declaration_key(scenario: SequenceScenario, app: App[None]) -> str:
     """The work unit whose pages this scenario shows, refusing an ambiguous outcome."""
     screen = app.screen
     if not isinstance(screen, DeclarationsWorkspaceScreen):
@@ -731,7 +731,7 @@ def _declaration_key(scenario: SequenceScenario, app: App[object]) -> str:
     return str(matches[0].work_unit_id)
 
 
-def _require_page(scenario: SequenceScenario, app: App[object], page: str) -> None:
+def _require_page(scenario: SequenceScenario, app: App[None], page: str) -> None:
     """Refuse a capture whose walk did not land on the page it is named for."""
     expected = _PAGE_SCREENS.get(page)
     landed = _box_panel(app) is not None if expected is CasillaEditorPanel else type(app.screen) is expected
@@ -742,7 +742,7 @@ def _require_page(scenario: SequenceScenario, app: App[object], page: str) -> No
         )
 
 
-async def _select(pilot: Pilot[object], selector: str, key: str) -> None:
+async def _select(pilot: Pilot[None], selector: str, key: str) -> None:
     """Pick one row by key and press Enter, as an operator does."""
     table = cast("DataTable[str]", pilot.app.screen.query_one(selector, DataTable))
     table.move_cursor(row=table.get_row_index(key))
@@ -751,7 +751,7 @@ async def _select(pilot: Pilot[object], selector: str, key: str) -> None:
     await _settle(pilot)
 
 
-async def _settle(pilot: Pilot[object]) -> None:
+async def _settle(pilot: Pilot[None]) -> None:
     """Wait until no worker is running; a worker superseded by an exclusive successor is not a failure."""
     await pilot.pause()
     for _ in range(_SETTLE_ROUNDS):

@@ -104,10 +104,12 @@ def link_directory(request: pytest.FixtureRequest) -> Callable[[Path, Path], Non
             create_symlink(link, target)
 
         return symlink_directory
-    winapi = pytest.importorskip("_winapi", reason="junctions exist only on Windows")
+    if sys.platform != "win32":
+        pytest.skip("junctions exist only on Windows")
+    import _winapi
 
     def junction_directory(link: Path, target: Path) -> None:
-        winapi.CreateJunction(str(target), str(link))
+        _winapi.CreateJunction(str(target), str(link))
 
     return junction_directory
 

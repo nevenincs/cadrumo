@@ -174,7 +174,7 @@ def test_every_projection_folder_the_frontend_reads_is_seeded_by_the_window_sele
         for path in (_FRONTEND / tree).rglob("*"):
             if path.suffix in {".ts", ".tsx", ".mts"} and "node_modules" not in path.parts:
                 text = path.read_text(encoding="utf-8")
-                read |= set(_FIXTURE_IMPORT.findall(text)) | set(_FIXTURE_READ.findall(text))
+                read.update(_FIXTURE_IMPORT.findall(text), _FIXTURE_READ.findall(text))
                 if "MODELO_FIXTURES" in text:
                     read.add("modelo")
     assert read
