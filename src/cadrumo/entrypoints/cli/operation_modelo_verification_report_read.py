@@ -26,6 +26,7 @@ from ...application.modelo.verification_report_read_projection import (
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .modelo_rendering import verification_report_lines, verification_report_payload
 from .modelo_results import VerificationReportListResult, VerificationReportShowResult
+from .state_projection_support import authority_operation
 
 
 def _invalid_projection(completed: object) -> NoReturn:
@@ -76,7 +77,7 @@ def read_modelo_verification_report_list(
         result = VerificationReportListResult(
             calculation_revision_id_filter=calculation_revision_id,
             report_count=len(reports),
-            reports=[verification_report_payload(report) for report in reports],
+            reports=[verification_report_payload(report, operation=authority_operation(ctx)) for report in reports],
         )
         lines = [
             "operation\tmodelo.verification_report.list",
@@ -138,9 +139,12 @@ def read_modelo_verification_report_view(
         ):
             _invalid_projection(completed)
         report = projection.report.to_report()
-        payload = verification_report_payload(report)
+        payload = verification_report_payload(report, operation=authority_operation(ctx))
         result = VerificationReportShowResult.model_validate(payload.model_dump(mode="python"))
-        lines = ["operation\tmodelo.verification_report.show", *verification_report_lines(report)]
+        lines = [
+            "operation\tmodelo.verification_report.show",
+            *verification_report_lines(report, operation=authority_operation(ctx)),
+        ]
     except Exception:
         _invalid_projection(completed)
     return result, lines

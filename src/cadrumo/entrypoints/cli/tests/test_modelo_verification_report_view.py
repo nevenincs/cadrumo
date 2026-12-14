@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 
@@ -48,11 +50,12 @@ def _render_in_every_locale(locale_key: str, message_facts: dict[str, str | int]
     )
     rendered: dict[str, str] = {}
     for locale in ("en", "es", "ca", "hu"):
-        with override_settings(cadrumo_output_language=locale):
+        with override_settings(cadrumo_output_language=locale), bundled_indexed_authority().operation() as operation:
             (rendered[locale],) = verification_finding_messages(
                 (finding,),
                 modelo=_REGISTRY_SNAPSHOT_REF.modelo,
                 registry_revision_id=_REGISTRY_SNAPSHOT_REF.revision_id,
+                operation=operation,
             )
 
     assert len(set(rendered.values())) == len(rendered)
@@ -146,7 +149,8 @@ def test_verification_report_lines_preserve_persisted_findings_without_recovery_
         granted_verificado_completo=False,
     )
 
-    lines = verification_report_lines(report)
+    with bundled_indexed_authority().operation() as operation:
+        lines = verification_report_lines(report, operation=operation)
 
     finding_line = next(line for line in lines if line.startswith("finding\t"))
     assert finding_line.endswith("\tnull")
@@ -157,7 +161,8 @@ def test_verification_report_lines_preserve_persisted_findings_without_recovery_
     # report ``view`` and ``list``. Historical facts cannot reconstruct a live
     # recovery action, so the typed payload and its JSON wire shape must retain
     # an explicit null.
-    payload = verification_report_payload(report)
+    with bundled_indexed_authority().operation() as operation:
+        payload = verification_report_payload(report, operation=operation)
     assert payload.findings[0].action is None
     view = VerificationReportShowResult.model_validate(payload.model_dump(mode="python")).model_dump(mode="json")
     listing = VerificationReportListResult(report_count=1, reports=[payload]).model_dump(mode="json")
@@ -228,12 +233,14 @@ def test_verification_report_payload_resolves_the_exact_registry_recovery_verdic
         finding=findings[0],
         precondition_failure=precondition_failure,
     )
-    payload = verification_report_payload(report, finding_preconditions=(projection,))
+    with bundled_indexed_authority().operation() as operation:
+        payload = verification_report_payload(report, finding_preconditions=(projection,), operation=operation)
     expected_action = resolve_cli_precondition_action(precondition_failure.verdict)
     assert payload.findings[0].action == expected_action
     assert expected_action.action is None
 
-    lines = verification_report_lines(report, finding_actions=(expected_action,))
+    with bundled_indexed_authority().operation() as operation:
+        lines = verification_report_lines(report, finding_actions=(expected_action,), operation=operation)
     finding_line = next(line for line in lines if line.startswith("finding\t"))
     assert finding_line.rsplit("\t", 1)[-1] == resolved_precondition_action_json_cell(expected_action)
     assert '"failed_condition_id"' in finding_line
@@ -270,7 +277,8 @@ def test_verification_report_lines_omits_recovery_when_granted() -> None:
         granted_verificado_completo=True,
     )
 
-    lines = verification_report_lines(report)
+    with bundled_indexed_authority().operation() as operation:
+        lines = verification_report_lines(report, operation=operation)
 
     assert not any("next_action" in line for line in lines)
 
@@ -334,7 +342,8 @@ def test_verification_report_view_exposes_finding_legal_and_source_refs() -> Non
     )
 
     # Text transport: the line iterator the view command emits in text mode.
-    lines = verification_report_lines(report)
+    with bundled_indexed_authority().operation() as operation:
+        lines = verification_report_lines(report, operation=operation)
     legal_lines = [line for line in lines if line.startswith("finding_legal_refs\t")]
     source_lines = [line for line in lines if line.startswith("finding_source_refs\t")]
     assert len(legal_lines) == 1
@@ -344,7 +353,8 @@ def test_verification_report_view_exposes_finding_legal_and_source_refs() -> Non
 
     # JSON transport: the exact typed payload the view command validates and
     # surfaces on the envelope's ``result``.
-    payload = verification_report_payload(report)
+    with bundled_indexed_authority().operation() as operation:
+        payload = verification_report_payload(report, operation=operation)
     result = VerificationReportShowResult.model_validate(payload.model_dump(mode="python"))
     dumped = result.model_dump(mode="json")
     finding = dumped["findings"][0]
@@ -395,13 +405,15 @@ def test_verification_report_view_lists_missing_required_casillas() -> None:
     )
 
     # Text transport: one ``missing_casilla_id`` line per id, alongside the count.
-    lines = verification_report_lines(report)
+    with bundled_indexed_authority().operation() as operation:
+        lines = verification_report_lines(report, operation=operation)
     missing_lines = [line for line in lines if line.startswith("missing_casilla_id\t")]
     assert {line.split("\t", 1)[1] for line in missing_lines} == set(missing)
     assert f"missing_required_casilla_id_count\t{len(missing)}" in lines
 
     # JSON transport: the typed payload carries the full list, not just the count.
-    payload = verification_report_payload(report)
+    with bundled_indexed_authority().operation() as operation:
+        payload = verification_report_payload(report, operation=operation)
     result = VerificationReportShowResult.model_validate(payload.model_dump(mode="python"))
     dumped = result.model_dump(mode="json")
     assert dumped["missing_required_casilla_ids"] == list(missing)
@@ -469,7 +481,8 @@ def test_the_projected_completeness_status_is_the_canonical_enum_not_a_free_stri
     from ....domain.modelos.verification_report import VerificationCompletenessStatus
     from ..modelo_rendering import verification_report_payload
 
-    payload = verification_report_payload(_blocked_report())
+    with bundled_indexed_authority().operation() as operation:
+        payload = verification_report_payload(_blocked_report(), operation=operation)
 
     assert payload.completeness_status is VerificationCompletenessStatus.BLOCKED
 
@@ -483,7 +496,8 @@ def test_a_completeness_status_outside_the_closed_set_is_refused() -> None:
         WorkVerifyResult,
     )
 
-    fields = verification_report_payload(_blocked_report()).model_dump(mode="python")
+    with bundled_indexed_authority().operation() as operation:
+        fields = verification_report_payload(_blocked_report(), operation=operation).model_dump(mode="python")
 
     for schema in (VerificationReportPayload, VerificationReportShowResult, WorkVerifyResult):
         with pytest.raises(ValidationError):
@@ -498,7 +512,8 @@ def test_narrowing_the_status_left_the_json_wire_form_untouched() -> None:
     """
     from ..modelo_rendering import verification_report_payload
 
-    wire = verification_report_payload(_blocked_report()).model_dump(mode="json")
+    with bundled_indexed_authority().operation() as operation:
+        wire = verification_report_payload(_blocked_report(), operation=operation).model_dump(mode="json")
 
     assert wire["completeness_status"] == "blocked"
     assert wire["run_at"] == "2026-05-27T10:00:00+00:00"
@@ -528,8 +543,8 @@ def test_reconciliation_public_report_roundtrip_renders_cli_findings(locale):
     wire = ModeloVerificationReportSnapshot.from_report(report).model_dump_json()
     restored = ModeloVerificationReportSnapshot.model_validate_json(wire).to_report()
     assert restored.findings == findings
-    with override_settings(cadrumo_output_language=locale):
-        lines = verification_report_lines(restored)
+    with override_settings(cadrumo_output_language=locale), bundled_indexed_authority().operation() as operation:
+        lines = verification_report_lines(restored, operation=operation)
     messages = [line for line in lines if line.startswith("finding\t")]
     assert len(messages) == 3
     assert all("warning" in line for line in messages)
@@ -593,9 +608,16 @@ def test_the_cli_says_a_stated_carry_in_words_with_its_printed_box(
     report = original.model_copy(update={"findings": (finding,)})
 
     with override_settings(cadrumo_output_language=locale):
-        (line,) = [line for line in verification_report_lines(report) if line.startswith("finding	")]
-        (payload_finding,) = verification_report_payload(report).findings
-        (notice,) = verification_report_notices(report)
+        with bundled_indexed_authority().operation() as operation:
+            (line,) = [
+                line
+                for line in verification_report_lines(report, operation=operation)
+                if line.startswith("finding	")
+            ]
+        with bundled_indexed_authority().operation() as operation:
+            (payload_finding,) = verification_report_payload(report, operation=operation).findings
+        with bundled_indexed_authority().operation() as operation:
+            (notice,) = verification_report_notices(report, operation=operation)
 
     message = line.split("	")[4]
     assert payload_finding.message == message == notice.message

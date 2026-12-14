@@ -164,7 +164,7 @@ def quickfile(
         command="quickfile",
         result=payload,
         lines=_quickfile_lines(result, output_path_display=str(output)),
-        notices=_quickfile_notices(result),
+        notices=_quickfile_notices(result, operation=authority_operation(ctx)),
     )
     if not result.completed:
         raise typer.Exit(code=1)
@@ -196,7 +196,7 @@ def _quickfile_lines(result: QuickfileProjection, *, output_path_display: str) -
     return lines
 
 
-def _quickfile_notices(result: QuickfileProjection) -> list[Notice]:
+def _quickfile_notices(result: QuickfileProjection, *, operation: PinnedAuthorityOperation) -> list[Notice]:
     """Render safe stage notices and canonical verification finding notices."""
     notices = [
         stage_notice(stage)
@@ -204,7 +204,7 @@ def _quickfile_notices(result: QuickfileProjection) -> list[Notice]:
         if stage.status not in (QuickfileStageStatus.OK, QuickfileStageStatus.SKIPPED)
     ]
     if result.stopped_at_stage is QuickfileStage.VERIFY and result.verification_report is not None:
-        notices.extend(verification_report_notices(result.verification_report.to_report()))
+        notices.extend(verification_report_notices(result.verification_report.to_report(), operation=operation))
     return notices
 
 

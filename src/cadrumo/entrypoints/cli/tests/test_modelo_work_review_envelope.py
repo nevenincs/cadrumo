@@ -35,7 +35,7 @@ def test_review_record_round_trips_through_registered_schema_envelope(
     with persist_blocked_review(tmp_path, operation=authority_operation) as seeded:
         review, report = seeded.review, seeded.report
         result = WorkReviewResult(review=WorkReviewPayload.from_review(review))
-        notices = verification_report_notices(report)
+        notices = verification_report_notices(report, operation=authority_operation)
         envelope_cls = SchemaEnvelope[WorkReviewResult]
         envelope = envelope_cls(
             command=_COMMAND,
