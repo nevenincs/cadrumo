@@ -42,10 +42,13 @@ from .transaction_row_contracts import (
 )
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
+    from ....domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..storage.secure_object_namespaces import SecureObjectNamespaceDefinition
 
 
-def validated_migrated_transactions(bucket_id: str, payloads: Mapping[str, bytes]) -> tuple[Transaction, ...]:
+def validated_migrated_transactions(
+    bucket_id: str, payloads: Mapping[str, bytes], *, operation: PinnedAuthorityOperation
+) -> tuple[Transaction, ...]:
     """Return the complete semantically validated upgraded transaction set."""
     from ..storage.envelope.contract import Envelope
 
@@ -68,17 +71,17 @@ def validated_migrated_transactions(bucket_id: str, payloads: Mapping[str, bytes
         payload = payloads[transaction_object_key(bucket_id, transaction_id)]
         envelope = validate_stored_transaction_json(Envelope[Transaction], payload)
         assert_transaction_row_identity(envelope.payload, bucket_id=bucket_id, expected_transaction_id=transaction_id)
-        validate_migrated_deduction_fact(envelope.payload)
+        validate_migrated_deduction_fact(envelope.payload, operation=operation)
         transactions.append(envelope.payload)
     return tuple(transactions)
 
 
-def validate_migrated_deduction_fact(transaction: Transaction) -> None:
+def validate_migrated_deduction_fact(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> None:
     """Validate persisted v1 tax evidence without defaulting any semantic axis."""
     fact = migrated_iva_deduction_fact(transaction)
     if fact is None:
         return
-    rate_kind = migrated_iva_rate_kind(transaction, fact)
+    rate_kind = migrated_iva_rate_kind(transaction, fact, operation=operation)
     invoice_kind = (
         InvoiceKind.RECEIVED if transaction.direction is TransactionDirection.OUTGOING else InvoiceKind.ISSUED
     )
@@ -149,6 +152,7 @@ def validate_iva_authority_migration(
     bienes_definition: SecureObjectNamespaceDefinition,
     bienes_key: str,
     asset_profile_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Validate upgraded transaction rows against reciprocal bienes authority."""
     transaction_payloads = {
@@ -156,7 +160,7 @@ def validate_iva_authority_migration(
         for (namespace, key), payload in payloads.items()
         if namespace == TRANSACTION_CATALOGUE_NAMESPACE.namespace
     }
-    transactions = validated_migrated_transactions(bucket_id, transaction_payloads)
+    transactions = validated_migrated_transactions(bucket_id, transaction_payloads, operation=operation)
     register_payload = payloads.get((bienes_definition.namespace, bienes_key))
     if register_payload is None:
         raise LedgerStorageError("bienes-inversion register is absent during IVA authority migration")

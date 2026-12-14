@@ -58,6 +58,7 @@ class CalculationTransactionRepositoryProtocol(TransactionCatalogueRepositoryPro
         self,
         *,
         asset_profile_id: str,
+        operation: PinnedAuthorityOperation,
     ) -> BienesInversionIvaRegister:
         """Migrate and return the reciprocal capital-goods IVA authority."""
         ...

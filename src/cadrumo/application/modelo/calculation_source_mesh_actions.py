@@ -109,6 +109,7 @@ def resolve_bucket_source_mesh(
     if any(binding.source == BindingSourceKind.LEDGER_IVA_AGGREGATION for binding in snapshot.revision.bindings):
         iva_investment_asset_register = resolved_transaction_repository.migrate_iva_deduction_authority(
             asset_profile_id=work_unit.bucket_id,
+            operation=ports.operation,
         )
         iva_investment_asset_profile_id = work_unit.bucket_id
     from ..aggregation.source_mesh import CalculationSourceContext, ModeloSourceResolver
