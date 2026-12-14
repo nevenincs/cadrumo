@@ -527,7 +527,6 @@ def _append_ledger_evidence_findings(
         work_unit=work_unit,
         transaction_repository=transaction_repository,
         operation=operation,
-        operation=operation,
         blocking_finding_observer=lambda finding, diagnostic: failures_by_finding_id.__setitem__(
             id(finding),
             build_verification_precondition_failure(

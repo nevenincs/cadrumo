@@ -152,7 +152,10 @@ def _project_deduction_fact_kinds(value: object) -> object:
     """Project authored deduction-kind tokens through fact 0085, element-wise."""
     if not is_object_list_or_tuple(value):
         return value
-    return tuple(require_iva_deduction_fact_kind(item) for item in value)
+    from .governed_fact_scope import require_governed_fact_authority
+
+    authority = require_governed_fact_authority(None, subject="ledger_iva_bindings._project_deduction_fact_kinds")
+    return tuple(require_iva_deduction_fact_kind(item, authority=authority) for item in value)
 
 
 class IvaLedgerObservation(BaseModel):
