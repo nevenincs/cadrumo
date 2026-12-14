@@ -92,8 +92,11 @@ def _emit_profile_record_status(ctx: typer.Context, pointer: ProfileBucketPointe
     from ....application.workflow.profile_health import ProfileHealthStatus
     from ....application.workflow.profile_repair import inspect_profile_record
     from ...diagnostics_repair_composition import read_session_profile_record
+    from ..state_projection_support import authority_operation
 
-    inspection = inspect_profile_record(pointer, read_profile_record=read_session_profile_record)
+    inspection = inspect_profile_record(
+        pointer, read_profile_record=read_session_profile_record, operation=authority_operation(ctx)
+    )
     repair_payload = resolved_payload(
         RepairProfileResult, profile_record_document(inspection), resolve_action=resolve_cli_precondition_action
     )

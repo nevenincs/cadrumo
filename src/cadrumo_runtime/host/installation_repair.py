@@ -122,7 +122,10 @@ class _RepairActs:
         with _profile_stores(exchange, repairs_pointer=True):
             pointer = None if request.profile is None else resolve_repair_profile(request.profile)
             if pointer is not None and not request.clear_active:
-                inspection = inspect_profile_record(pointer, read_profile_record=read_session_profile_record)
+                with bundled_indexed_authority().operation() as operation:
+                    inspection = inspect_profile_record(
+                        pointer, read_profile_record=read_session_profile_record, operation=operation
+                    )
                 document = profile_record_document(inspection)
                 return _reply_with(exchange, RepairProfileReply, document)
             named = None if request.profile is None or pointer is None else (request.profile, pointer)

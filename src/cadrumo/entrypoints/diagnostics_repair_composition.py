@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from ..application.connectivity_probe import ConnectivityProbePort, ObservedSiteHealth
     from ..application.diagnostics_ports import DiagnosticsPorts
     from ..application.operations.execution_actor import OperationExecutionCallerReader
+    from ..domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..domain.user_profile.values import UserProfileRecord
 
 __all__ = [
@@ -66,7 +67,9 @@ def probe_aeat_sede_connectivity() -> ObservedSiteHealth:
     return probe_browser_connectivity()
 
 
-def read_session_profile_record(*, profile_id: str, bucket_id: str) -> UserProfileRecord:
+def read_session_profile_record(
+    *, profile_id: str, bucket_id: str, operation: PinnedAuthorityOperation
+) -> UserProfileRecord:
     """Read one profile's record through the session this process already holds for it.
 
     Raises:
@@ -75,15 +78,13 @@ def read_session_profile_record(*, profile_id: str, bucket_id: str) -> UserProfi
     """
     from ..adapters.persistence.storage.master_key.active_session import active_bucket_session_serves
     from ..application.user_profile.profile_record_repository import ProfileRecordRepository
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
     from ..domain.user_profile.errors import ProfileNotFoundError
 
     if active_bucket_session_serves(bucket_id):
-        with bundled_indexed_authority().operation() as operation:
-            return ProfileRecordRepository.for_current_session(
-                bucket_id,
-                profile_decode_context=operation.profile_decode_context(),
-            ).load(profile_id)
+        return ProfileRecordRepository.for_current_session(
+            bucket_id,
+            profile_decode_context=operation.profile_decode_context(),
+        ).load(profile_id)
     raise ProfileNotFoundError("profile record requires its active authenticated custody session")
 
 

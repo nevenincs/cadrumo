@@ -30,6 +30,7 @@ from .profile_bucket_scan import read_profile_bucket
 from .profile_health import ProfileHealthStatus, unavailable_profile_record_verdict
 
 if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.user_profile.values import UserProfileRecord
 
 _LOGGER = get_logger(__name__)
@@ -60,7 +61,7 @@ class ProfileRepairRefusal:
 class ProfileRecordReader(Protocol):
     """Read one profile's record through whatever session this process already holds."""
 
-    def __call__(self, *, profile_id: str, bucket_id: str) -> UserProfileRecord:
+    def __call__(self, *, profile_id: str, bucket_id: str, operation: PinnedAuthorityOperation) -> UserProfileRecord:
         """Return the record, or raise ``ProfileNotFoundError`` when no session here serves it."""
         ...
 
@@ -136,7 +137,7 @@ def pointer_repair_refusal(
 
 
 def inspect_profile_record(
-    pointer: ProfileBucketPointer, *, read_profile_record: ProfileRecordReader
+    pointer: ProfileBucketPointer, *, read_profile_record: ProfileRecordReader, operation: PinnedAuthorityOperation
 ) -> ProfileRecordInspection:
     """Report whether the record of the profile ``pointer`` names can be read here.
 
@@ -146,7 +147,7 @@ def inspect_profile_record(
     """
     profile_id = pointer.bucket_id
     try:
-        record = read_profile_record(profile_id=profile_id, bucket_id=profile_id)
+        record = read_profile_record(profile_id=profile_id, bucket_id=profile_id, operation=operation)
     except ProfileNotFoundError:
         return _unread(pointer, status=ProfileHealthStatus.MISSING_PROFILE_RECORD, error=None)
     except Exception as exc:
