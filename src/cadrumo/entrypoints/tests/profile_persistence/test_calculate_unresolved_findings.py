@@ -17,6 +17,7 @@ import pytest
 from sqlalchemy import select
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
@@ -354,13 +355,15 @@ def _save_first_quarter(objects: SecureObjectRepository, *, year: int, payment: 
         },
     )
     observations = CalculationObservationRepository(objects=objects)
-    observations.save(
-        observations.prepare_observation_envelope(
-            filed_first_quarter,
-            source_kind="app_filing",
-            stamped_revision_id=revision_id_for_observation(filed_first_quarter),
+    with bundled_indexed_authority().operation() as operation:
+        observations.save(
+            observations.prepare_observation_envelope(
+                filed_first_quarter,
+                source_kind="app_filing",
+                stamped_revision_id=revision_id_for_observation(filed_first_quarter),
+                operation=operation,
+            )
         )
-    )
 
 
 def _restamp_first_quarter(objects: SecureObjectRepository, *, year: int, stamp: str) -> None:

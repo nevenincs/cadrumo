@@ -19,6 +19,8 @@ from uuid import UUID
 import pytest
 from pydantic import BaseModel
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ...adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ...adapters.persistence.profile.m145_communication_records import build_m145_communication_records_ports
 from ...application.bucket_event_repository import bucket_event_history_repository
@@ -171,27 +173,29 @@ def _store_observation(profile_id: UUID, value: str, *, source_kind: Observation
     revision = resolved_revision(modelo=_MODELO, filing_year=_PERIOD.filing_year, period=_PERIOD.registry_token)
     casilla = next(item for item in revision.casillas if item.id == _CASILLA)
     repository = CalculationObservationRepository(bucket_id=str(profile_id))
-    repository.save(
-        repository.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo=_MODELO,
-                filing_year=_PERIOD.filing_year,
-                period=_PERIOD.registry_token,
-                observations=(
-                    CasillaObservation(
-                        casilla_id=_CASILLA,
-                        value=Decimal(value),
-                        legal_refs=casilla.legal_refs,
-                        source_refs=casilla.source_refs,
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                RegistryModeloObservation(
+                    modelo=_MODELO,
+                    filing_year=_PERIOD.filing_year,
+                    period=_PERIOD.registry_token,
+                    observations=(
+                        CasillaObservation(
+                            casilla_id=_CASILLA,
+                            value=Decimal(value),
+                            legal_refs=casilla.legal_refs,
+                            source_refs=casilla.source_refs,
+                        ),
                     ),
                 ),
-            ),
-            source_kind=source_kind,
-            captured_at=_STORED_AT,
-            source_metadata=_OFFICIAL_METADATA if source_kind.is_official_aeat else {},
-            stamped_revision_id=revision.id,
+                source_kind=source_kind,
+                captured_at=_STORED_AT,
+                source_metadata=_OFFICIAL_METADATA if source_kind.is_official_aeat else {},
+                stamped_revision_id=revision.id,
+                operation=operation,
+            )
         )
-    )
 
 
 def _stored_layers(profile_id: UUID) -> ObservationLayers:

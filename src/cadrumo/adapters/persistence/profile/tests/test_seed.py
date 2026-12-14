@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.calculations.cross_period_models import CrossPeriodCleanStateBlocker
 from .....application.prorrata_register.seed import evaluate_carried_prior_definitiva_seed_from_observations
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -66,13 +68,15 @@ def _save_prior_prorrata_observation(
         period=_SETTLEMENT_PERIOD,
         casilla_values=casilla_values,
     )
-    envelope = repo.prepare_observation_envelope(
-        observation,
-        source_kind=_SOURCE_KIND,
-        captured_at=_CLOCK,
-        source_headers=source_headers,
-        stamped_revision_id=_prior_revision_id(),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        envelope = repo.prepare_observation_envelope(
+            observation,
+            source_kind=_SOURCE_KIND,
+            captured_at=_CLOCK,
+            source_headers=source_headers,
+            stamped_revision_id=_prior_revision_id(),
+            operation=operation,
+        )
     # Divergence is a read-side corruption scenario: canonical writes reject it.
     repo.save(envelope.model_copy(update={"stamped_revision_id": stamped_revision_id}))
 

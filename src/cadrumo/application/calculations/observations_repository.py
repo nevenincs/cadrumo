@@ -733,6 +733,7 @@ class CalculationObservationRepositoryProtocol(Protocol):
         prior_domiciliation_election: PriorDomiciliationElectionProjection | None = None,
         override: ObservationOverride | None = None,
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Validate and normalize one observation before persistence."""
         ...

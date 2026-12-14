@@ -257,6 +257,7 @@ def _seed_local_filing(
             source_kind=ObservationSourceKind.APP_FILING,
             stamped_revision_id=work_unit.revision_id,
             captured_at=at,
+            operation=operation,
         ),
     )
     record_id = derive_filing_record_id(

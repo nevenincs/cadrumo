@@ -885,6 +885,7 @@ def test_file_modelo_390_passes_clean_state_with_imported_bound_justificantes(
                         "aeat_justificante_csv": evidence_reference_id,
                         "authenticated_identity": "X0001500M",
                     },
+                    operation=operation,
                 )
             )
 
@@ -958,6 +959,7 @@ def test_file_refuses_modelo_353_when_expected_member_roster_is_incomplete(
                         ),
                     )
                 ),
+                operation=operation,
             )
         )
         revision_id = _seed_verified_revision(
@@ -1042,6 +1044,7 @@ def test_file_uses_profile_group_roster_for_modelo_353_member_fan_in(
                         ),
                     )
                 ),
+                operation=operation,
             )
         )
         revision_id = _seed_verified_revision(

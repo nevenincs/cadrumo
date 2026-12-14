@@ -285,6 +285,7 @@ def _seed_clean_cross_period_sources_for_m130(
                     "aeat_justificante_csv": evidence_reference_id,
                     "authenticated_identity": "X0001500M",
                 },
+                operation=operation,
             )
         )
     return observation_repository

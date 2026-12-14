@@ -112,27 +112,9 @@ _CLOCK = datetime(2027, 1, 20, 9, 0, 0, tzinfo=UTC)
 def _seed_prior_saldo_final(*, source_year: int, obs_repo: CalculationObservationRepository) -> None:
     """Record a prior-year end-of-year dotaciones-deterioro saldo final (01498/01499)."""
     stock = _STOCK_BY_SOURCE_YEAR[source_year]
-    obs_repo.save(
-        obs_repo.prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo=_MODELO_200,
-                filing_year=source_year,
-                period="0A",
-                observations=registry_grounded_observations(
-                    modelo=_MODELO_200,
-                    filing_year=source_year,
-                    period="0A",
-                    casilla_values={
-                        _SALDO_FINAL_NO_CUMPLIDO: stock[_SALDO_FINAL_NO_CUMPLIDO],
-                        _SALDO_FINAL_CUMPLIDO: stock[_SALDO_FINAL_CUMPLIDO],
-                        _M200_TURNOVER: _PRIOR_TURNOVER,
-                    },
-                    grade=RegistryAuthorityGrade.CALCULATION,
-                ),
-            ),
-            source_kind="app_filing",
-            captured_at=_CLOCK,
-            stamped_revision_id=revision_id_for_observation(
+    with bundled_indexed_authority().operation() as operation:
+        obs_repo.save(
+            obs_repo.prepare_observation_envelope(
                 RegistryModeloObservation(
                     modelo=_MODELO_200,
                     filing_year=source_year,
@@ -148,10 +130,30 @@ def _seed_prior_saldo_final(*, source_year: int, obs_repo: CalculationObservatio
                         },
                         grade=RegistryAuthorityGrade.CALCULATION,
                     ),
-                )
-            ),
+                ),
+                source_kind="app_filing",
+                captured_at=_CLOCK,
+                stamped_revision_id=revision_id_for_observation(
+                    RegistryModeloObservation(
+                        modelo=_MODELO_200,
+                        filing_year=source_year,
+                        period="0A",
+                        observations=registry_grounded_observations(
+                            modelo=_MODELO_200,
+                            filing_year=source_year,
+                            period="0A",
+                            casilla_values={
+                                _SALDO_FINAL_NO_CUMPLIDO: stock[_SALDO_FINAL_NO_CUMPLIDO],
+                                _SALDO_FINAL_CUMPLIDO: stock[_SALDO_FINAL_CUMPLIDO],
+                                _M200_TURNOVER: _PRIOR_TURNOVER,
+                            },
+                            grade=RegistryAuthorityGrade.CALCULATION,
+                        ),
+                    )
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def _calculate_200(

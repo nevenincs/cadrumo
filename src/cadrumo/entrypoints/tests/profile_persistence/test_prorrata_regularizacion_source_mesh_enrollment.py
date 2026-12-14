@@ -30,6 +30,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.adapters.persistence.profile.tests.taxpayer_persona_support import seed_modelo_ready_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.profile.prorrata_register import ProrrataRegisterRepository
@@ -133,30 +134,32 @@ def _register_with_carried_prior() -> ProrrataRegister:
 def _save_filed_settlement_observation(repository: CalculationObservationRepository) -> None:
     """Persist the filed fourth-quarter liquidation carrying the manual's casilla 44."""
     snapshot = published_authority_operation().snapshot("303", filing_year=_FILING_YEAR, period="4T")
-    repository.save(
-        repository.prepare_observation_envelope(
-            registry_grounded_modelo_observation(
-                modelo="303",
-                filing_year=_FILING_YEAR,
-                period="4T",
-                casilla_values={
-                    _VOLUMEN_CON_DERECHO_ID: _MANUAL_CURRENT_YEAR_CON_DERECHO,
-                    _VOLUMEN_TOTAL_ID: _MANUAL_CURRENT_YEAR_TOTAL,
-                    _PORCENTAJE_ID: _MANUAL_DEFINITIVE_PERCENTAGE,
-                    _CASILLA_44_ID: _MANUAL_CASILLA_44_REGULARIZACION,
-                    M303_COMPENSATION_RESULTADO_CASILLA: Decimal("0.00"),
-                },
-            ),
-            source_kind="app_filing",
-            captured_at=_CREATED_AT,
-            stamped_revision_id=snapshot.revision.id,
-            result_disposition=ResultDispositionProjection(
-                disposition=ResultDisposition.NEGATIVA,
-                provenance_kind="app_filing",
-                provenance_locator=f"test-local-filing:{_FILING_YEAR}:4T",
-            ),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                registry_grounded_modelo_observation(
+                    modelo="303",
+                    filing_year=_FILING_YEAR,
+                    period="4T",
+                    casilla_values={
+                        _VOLUMEN_CON_DERECHO_ID: _MANUAL_CURRENT_YEAR_CON_DERECHO,
+                        _VOLUMEN_TOTAL_ID: _MANUAL_CURRENT_YEAR_TOTAL,
+                        _PORCENTAJE_ID: _MANUAL_DEFINITIVE_PERCENTAGE,
+                        _CASILLA_44_ID: _MANUAL_CASILLA_44_REGULARIZACION,
+                        M303_COMPENSATION_RESULTADO_CASILLA: Decimal("0.00"),
+                    },
+                ),
+                source_kind="app_filing",
+                captured_at=_CREATED_AT,
+                stamped_revision_id=snapshot.revision.id,
+                result_disposition=ResultDispositionProjection(
+                    disposition=ResultDisposition.NEGATIVA,
+                    provenance_kind="app_filing",
+                    provenance_locator=f"test-local-filing:{_FILING_YEAR}:4T",
+                ),
+                operation=operation,
+            )
         )
-    )
 
 
 def _resolve_m303(tmp_path: Path, period_code: str) -> CalculationSourceResolution:

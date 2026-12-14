@@ -68,19 +68,21 @@ def _save_normalized_m303_carry_observation(
     disposition: ResultDisposition,
 ) -> None:
     """Persist real app-filing carry evidence through the production ingress."""
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind="app_filing",
-            captured_at=datetime(2027, 1, 30, 12, 0, tzinfo=UTC),
-            result_disposition=ResultDispositionProjection(
-                disposition=disposition,
-                provenance_kind="app_filing",
-                provenance_locator=f"test-local-filing:{observation.filing_year}:{observation.period}",
-            ),
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind="app_filing",
+                captured_at=datetime(2027, 1, 30, 12, 0, tzinfo=UTC),
+                result_disposition=ResultDispositionProjection(
+                    disposition=disposition,
+                    provenance_kind="app_filing",
+                    provenance_locator=f"test-local-filing:{observation.filing_year}:{observation.period}",
+                ),
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _prepare_m303_carry_envelope(
@@ -100,18 +102,20 @@ def _prepare_m303_carry_envelope(
         period=period,
         casilla_values=casilla_values,
     )
-    return repository.prepare_observation_envelope(
-        observation,
-        source_kind=source_kind,
-        captured_at=datetime(2027, 1, 30, 12, 0, tzinfo=UTC),
-        source_headers=source_headers,
-        result_disposition=ResultDispositionProjection(
-            disposition=disposition,
-            provenance_kind=provenance_kind,
-            provenance_locator=f"test-filing:2025:{period}",
-        ),
-        stamped_revision_id=revision_id_for_observation(observation),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return repository.prepare_observation_envelope(
+            observation,
+            source_kind=source_kind,
+            captured_at=datetime(2027, 1, 30, 12, 0, tzinfo=UTC),
+            source_headers=source_headers,
+            result_disposition=ResultDispositionProjection(
+                disposition=disposition,
+                provenance_kind=provenance_kind,
+                provenance_locator=f"test-filing:2025:{period}",
+            ),
+            stamped_revision_id=revision_id_for_observation(observation),
+            operation=operation,
+        )
 
 
 def _raw_m303_carry_envelope(
@@ -690,16 +694,18 @@ def test_relation_prefill_fifo_state_refuses_printed_number_compensation_referen
             period="4T",
             observations=(generated_observation,),
         )
-        envelope = repository.prepare_observation_envelope(
-            valid_observation,
-            source_kind="app_filing",
-            result_disposition=ResultDispositionProjection(
-                disposition=ResultDisposition.COMPENSACION,
-                provenance_kind="app_filing",
-                provenance_locator="test-local-filing:2025:4T",
-            ),
-            stamped_revision_id=revision_id_for_observation(valid_observation),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            envelope = repository.prepare_observation_envelope(
+                valid_observation,
+                source_kind="app_filing",
+                result_disposition=ResultDispositionProjection(
+                    disposition=ResultDisposition.COMPENSACION,
+                    provenance_kind="app_filing",
+                    provenance_locator="test-local-filing:2025:4T",
+                ),
+                stamped_revision_id=revision_id_for_observation(valid_observation),
+                operation=operation,
+            )
         observation = envelope.observation.model_copy(
             update={
                 "observations": (

@@ -108,13 +108,15 @@ def _save_prior_filing(
     repository: CalculationObservationRepository, value: str, *, source_kind: str = "app_filing"
 ) -> None:
     """Store the prior filing's observation at ``value``, replacing any earlier one at the same key."""
-    repository.save(
-        repository.prepare_observation_envelope(
-            _prior_observation(value=value),
-            source_kind=source_kind,
-            stamped_revision_id=_stamped_revision_id(),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                _prior_observation(value=value),
+                source_kind=source_kind,
+                stamped_revision_id=_stamped_revision_id(),
+                operation=operation,
+            )
         )
-    )
 
 
 def _approve_operator_draft(

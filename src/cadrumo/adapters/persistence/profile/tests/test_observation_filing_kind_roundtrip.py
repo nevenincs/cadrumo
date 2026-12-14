@@ -27,6 +27,7 @@ from cadrumo.application.calculations.observations_repository import Observation
 from cadrumo.application.persistence_errors import PersistenceDegradationError
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.registry_observations import revision_id_for_observation
 from cadrumo.domain.modelos.filing_kind_evidence import (
@@ -82,16 +83,18 @@ def _complementaria() -> ObservedFilingKind:
 
 
 def _save(repo: CalculationObservationRepository, filing_kind: ObservedFilingKind | None) -> ObservationEnvelopePayload:
-    repo.save(
-        repo.prepare_observation_envelope(
-            _observation(),
-            source_kind="aeat_sede_justificante",
-            captured_at=_CAPTURED_AT,
-            member_nif=_MEMBER,
-            filing_kind=filing_kind,
-            stamped_revision_id=revision_id_for_observation(_observation()),
+    with bundled_indexed_authority().operation() as operation:
+        repo.save(
+            repo.prepare_observation_envelope(
+                _observation(),
+                source_kind="aeat_sede_justificante",
+                captured_at=_CAPTURED_AT,
+                member_nif=_MEMBER,
+                filing_kind=filing_kind,
+                stamped_revision_id=revision_id_for_observation(_observation()),
+                operation=operation,
+            )
         )
-    )
     loaded = repo.load(member_observation_key("130", _PERIOD, _MEMBER))
     assert loaded is not None
     return loaded

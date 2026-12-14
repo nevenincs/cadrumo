@@ -166,11 +166,13 @@ def test_persisted_source_metadata_carries_the_register_request_type_signal(tmp_
         "the raw observation does not carry the signal, so this test cannot show it being carried"
     )
 
-    with secure_backend(tmp_path):
-        with bundled_indexed_authority().operation() as operation:
-            persist_filed_calculation_observation(
-                observation, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
-            )
+    with (
+        secure_backend(tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        persist_filed_calculation_observation(
+            observation, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+        )
         loaded = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
     assert loaded is not None
@@ -195,17 +197,21 @@ def test_persisted_source_metadata_omits_an_absent_request_type_rather_than_writ
     blank = _filed_130_observation().model_copy(update={"metadata": {"tipo_solicitud": "   "}})
     missing = _filed_130_observation().model_copy(update={"metadata": {"observaciones": ""}})
 
-    with secure_backend(tmp_path / "blank"):
-        with bundled_indexed_authority().operation() as operation:
-            persist_filed_calculation_observation(
-                blank, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
-            )
+    with (
+        secure_backend(tmp_path / "blank"),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        persist_filed_calculation_observation(
+            blank, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+        )
         blank_row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
-    with secure_backend(tmp_path / "missing"):
-        with bundled_indexed_authority().operation() as operation:
-            persist_filed_calculation_observation(
-                missing, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
-            )
+    with (
+        secure_backend(tmp_path / "missing"),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        persist_filed_calculation_observation(
+            missing, ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path), operation=operation
+        )
         missing_row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
     assert blank_row is not None
@@ -229,14 +235,16 @@ def test_the_request_type_signal_survives_a_strict_persistence_roundtrip(tmp_pat
     observation = _filed_130_observation().model_copy(
         update={"metadata": {"tipo_solicitud": _SYNTHETIC_REQUEST_TYPE, "observaciones": "OBS"}},
     )
-    with secure_backend(tmp_path):
-        with bundled_indexed_authority().operation() as operation:
-            persist_filed_calculation_observation(
-                observation,
-                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-                justificante_csvs=("CSV13020261T",),
-                operation=operation,
-            )
+    with (
+        secure_backend(tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        persist_filed_calculation_observation(
+            observation,
+            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+            justificante_csvs=("CSV13020261T",),
+            operation=operation,
+        )
         first = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
         second = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
@@ -657,12 +665,16 @@ def test_an_incomplete_prior_filing_observation_never_reaches_the_store(tmp_path
     )
     with bundled_indexed_authority().operation(), secure_backend(tmp_path):
         repository = CalculationObservationRepository()
-        with pytest.raises(M303CarryIngressError):
+        with (
+            pytest.raises(M303CarryIngressError),
+            bundled_indexed_authority().operation() as operation,
+        ):
             repository.prepare_observation_envelope(
                 observation,
                 source_kind="aeat_sede_justificante",
                 captured_at=CAPTURED_AT,
                 stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
             )
         assert tuple(repository.iter_records()) == ()
 
@@ -738,28 +750,32 @@ def test_discovery_driven_capture_stamps_the_same_official_source_kind(tmp_path:
     observation = _filed_130_observation()
     period = Period.from_year_and_code(2026, "1T")
 
-    with secure_backend(tmp_path / "single"):
-        with bundled_indexed_authority().operation() as operation:
-            single_finalization = finalize_filed_capture(
-                (observation,),
-                policy=FiledCaptureFailurePolicy.FAIL_FAST,
-                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "single"),
-                operation=operation,
-            )
+    with (
+        secure_backend(tmp_path / "single"),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        single_finalization = finalize_filed_capture(
+            (observation,),
+            policy=FiledCaptureFailurePolicy.FAIL_FAST,
+            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "single"),
+            operation=operation,
+        )
         single_row = CalculationObservationRepository().load_observation("130", period)
 
     # A discovery-driven sweep reaches capture through the bulk grid, whose
     # finalizer policy is BEST_EFFORT because partial success is the expected
     # outcome of a history walk. That policy is the ONLY thing the discovery route
     # changes about finalization, which is why it is the arm under test.
-    with secure_backend(tmp_path / "discovered"):
-        with bundled_indexed_authority().operation() as operation:
-            discovered_finalization = finalize_filed_capture(
-                (observation,),
-                policy=FiledCaptureFailurePolicy.BEST_EFFORT,
-                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "discovered"),
-                operation=operation,
-            )
+    with (
+        secure_backend(tmp_path / "discovered"),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        discovered_finalization = finalize_filed_capture(
+            (observation,),
+            policy=FiledCaptureFailurePolicy.BEST_EFFORT,
+            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path / "discovered"),
+            operation=operation,
+        )
         discovered_row = CalculationObservationRepository().load_observation("130", period)
 
     assert single_row is not None
@@ -789,14 +805,16 @@ def test_no_discovery_signal_token_reaches_the_observation_provenance(tmp_path: 
     """
     from cadrumo.core.filed_history_discovery_signal import FiledHistoryDiscoverySignal
 
-    with secure_backend(tmp_path):
-        with bundled_indexed_authority().operation() as operation:
-            finalize_filed_capture(
-                (_filed_130_observation(),),
-                policy=FiledCaptureFailurePolicy.BEST_EFFORT,
-                ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
-                operation=operation,
-            )
+    with (
+        secure_backend(tmp_path),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        finalize_filed_capture(
+            (_filed_130_observation(),),
+            policy=FiledCaptureFailurePolicy.BEST_EFFORT,
+            ports=filed_ports(bucket_id=SESSION_BUCKET_ID, root=tmp_path),
+            operation=operation,
+        )
         row = CalculationObservationRepository().load_observation("130", Period.from_year_and_code(2026, "1T"))
 
     assert row is not None

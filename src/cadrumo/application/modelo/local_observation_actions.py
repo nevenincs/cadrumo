@@ -217,6 +217,7 @@ def record_operator_local_observation[CasillaKey](
             "filing_record_created": "false",
         },
         override=override,
+        operation=operation,
     )
     replaced_kind = override.replaced_source_kind
     event = _override_event(

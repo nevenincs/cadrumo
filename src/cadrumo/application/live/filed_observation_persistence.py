@@ -175,7 +175,8 @@ def persist_filed_calculation_observation(
         filing_kind=filed_observation_filing_kind(observation),
         # Canonical ingress: official evidence must recover its one typed
         # disposition from the submitted-file header before it can participate
-        # in M303 carry. No compensación default is admitted here.
+        # in M303 carry. No compensación default is admitted here.,
+        operation=operation,
     )
     if observation.modelo == form_for_role("iva.periodic"):
         source_artefact_sha256 = next(

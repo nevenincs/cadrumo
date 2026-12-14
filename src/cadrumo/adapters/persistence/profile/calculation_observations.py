@@ -264,6 +264,7 @@ class CalculationObservationRepository:
         prior_domiciliation_election: PriorDomiciliationElectionProjection | None = None,
         override: ObservationOverride | None = None,
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Build one validated observation envelope without writing it.
 
@@ -307,39 +308,38 @@ class CalculationObservationRepository:
         ``to_secure_object_write`` and the storage backend's batch boundary
         so the pair cannot half-persist.
         """
-        with bundled_indexed_authority().operation() as operation:
-            law_revision_id = validate_observation_casilla_ids(
-                observation,
-                operation=operation,
-                stamped_revision_id=stamped_revision_id,
+        law_revision_id = validate_observation_casilla_ids(
+            observation,
+            operation=operation,
+            stamped_revision_id=stamped_revision_id,
+        )
+        if stamped_revision_id != law_revision_id:
+            raise RegistrySnapshotError(
+                "observation stamp differs from the law-determined registry revision: "
+                f"stamped={stamped_revision_id!r}, selected={law_revision_id!r}"
             )
-            if stamped_revision_id != law_revision_id:
-                raise RegistrySnapshotError(
-                    "observation stamp differs from the law-determined registry revision: "
-                    f"stamped={stamped_revision_id!r}, selected={law_revision_id!r}"
-                )
-            resolved_source_kind = ObservationSourceKind(source_kind)
-            when = captured_at if captured_at is not None else now()
-            payload = ObservationEnvelopePayload.model_validate(
-                {
-                    "observation": observation,
-                    "captured_at": when,
-                    "source_kind": resolved_source_kind,
-                    "member_nif": member_nif,
-                    "stamped_revision_id": stamped_revision_id,
-                    "authority_generation": operation.pin().logical_generation,
-                    "source_metadata": dict(source_metadata or {}),
-                    "source_headers": source_headers,
-                    "result_disposition": result_disposition,
-                    "prior_domiciliation_election": prior_domiciliation_election,
-                    "override": override,
-                    "filing_kind": filing_kind,
-                },
-                context={"canonical_m303_ingress_candidate": True},
-            )
-            # Keep the serialisable envelope model independent from the application
-            # policy that normalizes it, while making this sole write door canonical.
-            payload = normalize_m303_carry_observation_envelope(payload, operation=operation)
+        resolved_source_kind = ObservationSourceKind(source_kind)
+        when = captured_at if captured_at is not None else now()
+        payload = ObservationEnvelopePayload.model_validate(
+            {
+                "observation": observation,
+                "captured_at": when,
+                "source_kind": resolved_source_kind,
+                "member_nif": member_nif,
+                "stamped_revision_id": stamped_revision_id,
+                "authority_generation": operation.pin().logical_generation,
+                "source_metadata": dict(source_metadata or {}),
+                "source_headers": source_headers,
+                "result_disposition": result_disposition,
+                "prior_domiciliation_election": prior_domiciliation_election,
+                "override": override,
+                "filing_kind": filing_kind,
+            },
+            context={"canonical_m303_ingress_candidate": True},
+        )
+        # Keep the serialisable envelope model independent from the application
+        # policy that normalizes it, while making this sole write door canonical.
+        payload = normalize_m303_carry_observation_envelope(payload, operation=operation)
         return ObservationEnvelopePayload.model_validate(payload.model_dump())
 
     def iter_modelo(self, modelo: str) -> Iterator[ObservationEnvelopePayload]:

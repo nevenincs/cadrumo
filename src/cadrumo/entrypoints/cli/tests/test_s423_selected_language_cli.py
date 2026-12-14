@@ -143,6 +143,7 @@ with composed_profile_persistence_ports(), bundled_indexed_authority().operation
             result_disposition=None,
             filing_kind=None,
             stamped_revision_id=revision_id_for_observation(observation),
+            operation=operation,
         )
     )
 """

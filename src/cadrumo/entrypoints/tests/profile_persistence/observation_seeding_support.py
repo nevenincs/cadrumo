@@ -36,16 +36,18 @@ def save_stamped_observation(
     filing_kind: ObservedFilingKind | None = None,
 ) -> None:
     """Save ``observation`` stamped with the canonical revision of its own coordinates."""
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=source_kind,
-            captured_at=captured_at,
-            result_disposition=result_disposition,
-            filing_kind=filing_kind,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=source_kind,
+                captured_at=captured_at,
+                result_disposition=result_disposition,
+                filing_kind=filing_kind,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def save_local_m303_compensacion_filings(

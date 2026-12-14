@@ -1039,6 +1039,7 @@ def _aeat_content_writes(
         expected_tax_id=entry.tax_id,
         filing_record_id=filing_record_id,
         source_headers=entry.source_headers,
+        operation=context.operation,
     )
     # Both layers live in one row, so clearing the pending layer and placing
     # AEAT's content must be one write; two writes would each carry a stale copy.

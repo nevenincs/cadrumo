@@ -65,7 +65,10 @@ def test_local_calendar_filing_evidence_is_scoped_to_profile_storage_session() -
             casilla_values={validated_casilla_id("iva.resultado"): Decimal("10.00")},
         ),
     )
-    with open_test_profile_session(PRIMARY_PROFILE_ID):
+    with (
+        open_test_profile_session(PRIMARY_PROFILE_ID),
+        bundled_indexed_authority().operation() as operation,
+    ):
         CalculationObservationRepository().save(
             CalculationObservationRepository().prepare_observation_envelope(
                 observation,
@@ -85,6 +88,7 @@ def test_local_calendar_filing_evidence_is_scoped_to_profile_storage_session() -
                         source_locator="overview-calendar-local-evidence:declaration-type",
                     ),
                 ),
+                operation=operation,
             )
         )
         artefact_body = b"modelo-303-2025-1T-justificante"

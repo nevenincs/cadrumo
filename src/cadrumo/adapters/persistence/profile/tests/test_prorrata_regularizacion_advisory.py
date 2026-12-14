@@ -85,21 +85,23 @@ def _seed_prior_year_percentage(obs_repo: CalculationObservationRepository, *, p
         period="4T",
         casilla_values={_PORCENTAJE_ID: percentage, M303_RESULTADO_CASILLA: Decimal("1")},
     )
-    obs_repo.save(
-        obs_repo.prepare_observation_envelope(
-            observation,
-            source_kind="aeat_sede_justificante",
-            source_headers=(
-                ObservedHeaderFact(
-                    header_key="filing.result_disposition",
-                    value="I",
-                    source_artefact_kind="submitted_file",
-                    source_locator="test:prorrata-prior-declaration-type",
+    with bundled_indexed_authority().operation() as operation:
+        obs_repo.save(
+            obs_repo.prepare_observation_envelope(
+                observation,
+                source_kind="aeat_sede_justificante",
+                source_headers=(
+                    ObservedHeaderFact(
+                        header_key="filing.result_disposition",
+                        value="I",
+                        source_artefact_kind="submitted_file",
+                        source_locator="test:prorrata-prior-declaration-type",
+                    ),
                 ),
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
             ),
-            stamped_revision_id=revision_id_for_observation(observation),
-        ),
-    )
+        )
 
 
 _SETTLEMENT_VALUES = {

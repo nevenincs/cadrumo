@@ -420,6 +420,7 @@ def _seed_303_cross_period_sources(
                     "aeat_justificante_csv": evidence_reference_id,
                     "authenticated_identity": "X0001500M",
                 },
+                operation=operation,
             )
         )
 

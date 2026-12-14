@@ -82,13 +82,15 @@ def _observations() -> tuple[RegistryModeloObservation, ...]:
 def _seeded_repository() -> CalculationObservationRepository:
     repository = CalculationObservationRepository()
     for observation in _observations():
-        repository.save(
-            repository.prepare_observation_envelope(
-                observation,
-                source_kind="app_filing",
-                stamped_revision_id=revision_id_for_observation(observation),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            repository.save(
+                repository.prepare_observation_envelope(
+                    observation,
+                    source_kind="app_filing",
+                    stamped_revision_id=revision_id_for_observation(observation),
+                    operation=operation,
+                ),
+            )
     return repository
 
 

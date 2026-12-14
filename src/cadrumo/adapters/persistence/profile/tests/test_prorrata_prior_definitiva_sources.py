@@ -108,6 +108,7 @@ def _save(
             captured_at=_captured_at(prior_year),
             source_headers=source_headers,
             stamped_revision_id=revision_id,
+            operation=operation,
         )
     )
 

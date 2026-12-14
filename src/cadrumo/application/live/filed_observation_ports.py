@@ -282,6 +282,7 @@ class FiledCalculationObservationRepositoryPort(Protocol):
         source_metadata: Mapping[str, str] | None = None,
         source_headers: tuple[ObservedHeaderFact, ...] = (),
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Build a validated calculation-observation envelope."""
         ...

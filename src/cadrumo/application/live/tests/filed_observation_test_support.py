@@ -167,6 +167,7 @@ class _InMemoryCalculationRepository:
         source_metadata: Mapping[str, str] | None = None,
         source_headers: tuple[ObservedHeaderFact, ...] = (),
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Build one validated payload accepted by this test repository."""
         if captured_at is None:

@@ -371,25 +371,27 @@ def _seed_prior_year_m100(
     # The binding sums whichever of M100 casillas 0224/1479/1553/1577 apply.
     # This full-filing scenario records net income in 0224 and explicit zeros
     # for its non-applicable rendimiento sources.
-    obs_repo.save(
-        obs_repo.prepare_observation_envelope(
-            registry_grounded_modelo_observation(
-                modelo="100",
-                filing_year=2025,
-                period="0A",
-                casilla_values={
-                    _M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA: net_income,
-                    _M100_RENDIMIENTO_SOURCE_1479_CASILLA: Decimal("0"),
-                    _M100_RENDIMIENTO_SOURCE_1553_CASILLA: Decimal("0"),
-                    _M100_RENDIMIENTO_SOURCE_1577_CASILLA: Decimal("0"),
-                },
-            ),
-            source_kind=source_kind,
-            captured_at=_CLOCK,
-            stamped_revision_id=stamped_revision_id,
-            source_metadata=source_metadata,
+    with bundled_indexed_authority().operation() as operation:
+        obs_repo.save(
+            obs_repo.prepare_observation_envelope(
+                registry_grounded_modelo_observation(
+                    modelo="100",
+                    filing_year=2025,
+                    period="0A",
+                    casilla_values={
+                        _M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA: net_income,
+                        _M100_RENDIMIENTO_SOURCE_1479_CASILLA: Decimal("0"),
+                        _M100_RENDIMIENTO_SOURCE_1553_CASILLA: Decimal("0"),
+                        _M100_RENDIMIENTO_SOURCE_1577_CASILLA: Decimal("0"),
+                    },
+                ),
+                source_kind=source_kind,
+                captured_at=_CLOCK,
+                stamped_revision_id=stamped_revision_id,
+                source_metadata=source_metadata,
+                operation=operation,
+            )
         )
-    )
 
 
 def test_q1_loss_produces_carry_forward_saldo(repos: _Repos, *, operation: PinnedAuthorityOperation) -> None:
@@ -624,6 +626,7 @@ def test_sofia_q2_carry_forward_caps_to_positive_c14_and_verifies(
             captured_at=_CLOCK,
             stamped_revision_id=q1_revision_stamp,
             source_metadata=q1_source_metadata,
+            operation=operation,
         )
     )
     m100_values = {

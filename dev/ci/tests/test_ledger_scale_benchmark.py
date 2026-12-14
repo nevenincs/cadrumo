@@ -312,14 +312,16 @@ def _seed_prior_year_m130_minoracion(objects: SecureObjectRepository) -> None:
                 },
             ),
         )
-        observation_repo.save(
-            observation_repo.prepare_observation_envelope(
-                observation,
-                source_kind="app_filing",
-                stamped_revision_id=revision_id_for_observation(observation),
-                captured_at=datetime(target_year, 4, 6, 12, 0, tzinfo=UTC),
+        with bundled_indexed_authority().operation() as operation:
+            observation_repo.save(
+                observation_repo.prepare_observation_envelope(
+                    observation,
+                    source_kind="app_filing",
+                    stamped_revision_id=revision_id_for_observation(observation),
+                    captured_at=datetime(target_year, 4, 6, 12, 0, tzinfo=UTC),
+                    operation=operation,
+                )
             )
-        )
 
 
 def _seed_taxpayer_profile() -> None:

@@ -131,46 +131,48 @@ def testprior_domiciliation_export_and_filing_events_keep_the_safe_baseline_u_pr
     filing_repository.save(upsert_filing_record(filing_repository.load(), baseline))
 
     source_header_locator = "modelo-303-fichero-boe:modelo-303-page-01:declaration-type:13:1"
-    CalculationObservationRepository().save(
-        CalculationObservationRepository().prepare_observation_envelope(
-            RegistryModeloObservation(
-                modelo="303",
-                filing_year=work_unit.filing_year,
-                period=work_unit.period.registry_token,
-                # A domiciliation settles a positive result; the carry ingress
-                # proves the disposition against this sign.
-                observations=registry_grounded_observations(
-                    modelo="303",
-                    filing_year=work_unit.filing_year,
-                    period=work_unit.period.registry_token,
-                    casilla_values={validated_casilla_id("iva.resultado", surface="test"): Decimal("125.00")},
-                ),
-            ),
-            source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
-            captured_at=datetime(2026, 5, 21, 11, 59, tzinfo=UTC),
-            source_metadata={"aeat_justificante_csv": baseline_evidence_reference},
-            source_headers=(
-                ObservedHeaderFact(
-                    header_key="filing.result_disposition",
-                    value=ResultDisposition.DOMICILIACION.value,
-                    source_artefact_kind="submitted_file",
-                    source_locator=source_header_locator,
-                ),
-            ),
-            result_disposition=ResultDispositionProjection(
-                disposition=ResultDisposition.DOMICILIACION,
-                provenance_kind="source_header",
-                provenance_locator=source_header_locator,
-            ),
-            stamped_revision_id=revision_id_for_observation(
+    with bundled_indexed_authority().operation() as operation:
+        CalculationObservationRepository().save(
+            CalculationObservationRepository().prepare_observation_envelope(
                 RegistryModeloObservation(
                     modelo="303",
                     filing_year=work_unit.filing_year,
                     period=work_unit.period.registry_token,
-                )
-            ),
+                    # A domiciliation settles a positive result; the carry ingress
+                    # proves the disposition against this sign.
+                    observations=registry_grounded_observations(
+                        modelo="303",
+                        filing_year=work_unit.filing_year,
+                        period=work_unit.period.registry_token,
+                        casilla_values={validated_casilla_id("iva.resultado", surface="test"): Decimal("125.00")},
+                    ),
+                ),
+                source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+                captured_at=datetime(2026, 5, 21, 11, 59, tzinfo=UTC),
+                source_metadata={"aeat_justificante_csv": baseline_evidence_reference},
+                source_headers=(
+                    ObservedHeaderFact(
+                        header_key="filing.result_disposition",
+                        value=ResultDisposition.DOMICILIACION.value,
+                        source_artefact_kind="submitted_file",
+                        source_locator=source_header_locator,
+                    ),
+                ),
+                result_disposition=ResultDispositionProjection(
+                    disposition=ResultDisposition.DOMICILIACION,
+                    provenance_kind="source_header",
+                    provenance_locator=source_header_locator,
+                ),
+                stamped_revision_id=revision_id_for_observation(
+                    RegistryModeloObservation(
+                        modelo="303",
+                        filing_year=work_unit.filing_year,
+                        period=work_unit.period.registry_token,
+                    )
+                ),
+                operation=operation,
+            )
         )
-    )
     _amended = verified.model_copy(
         update={
             "amendment_identity": CalculationRevisionAmendmentIdentity(

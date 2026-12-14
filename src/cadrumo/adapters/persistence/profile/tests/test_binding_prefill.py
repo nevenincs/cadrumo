@@ -249,18 +249,20 @@ def test_modelo_390_prefill_compares_annual_totals_to_persisted_periodic_observa
         }
         repository = CalculationObservationRepository()
         for period, result in quarterly_results.items():
-            repository.save(
-                repository.prepare_observation_envelope(
-                    _registry_observation(filing_year=2025, period=period, result=result),
-                    source_kind="app_filing",
-                    stamped_revision_id=_snapshot("303", 2025, period).revision.id,
-                    result_disposition=ResultDispositionProjection(
-                        disposition=_filing_result_disposition(result, filing_year=2025, period=period),
-                        provenance_kind="app_filing",
-                        provenance_locator=f"test-local-filing:2025:{period}",
-                    ),
+            with bundled_indexed_authority().operation() as operation:
+                repository.save(
+                    repository.prepare_observation_envelope(
+                        _registry_observation(filing_year=2025, period=period, result=result),
+                        source_kind="app_filing",
+                        stamped_revision_id=_snapshot("303", 2025, period).revision.id,
+                        result_disposition=ResultDispositionProjection(
+                            disposition=_filing_result_disposition(result, filing_year=2025, period=period),
+                            provenance_kind="app_filing",
+                            provenance_locator=f"test-local-filing:2025:{period}",
+                        ),
+                        operation=operation,
+                    )
                 )
-            )
 
         snapshot = _snapshot("390", 2025, "0A")
 

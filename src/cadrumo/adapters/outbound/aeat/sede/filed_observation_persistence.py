@@ -221,6 +221,7 @@ class CalculationObservationRepositoryAdapter(FiledCalculationObservationReposit
         source_metadata: Mapping[str, str] | None = None,
         source_headers: tuple[ObservedHeaderFact, ...] = (),
         filing_kind: ObservedFilingKind | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> ObservationEnvelopePayload:
         """Prepare one validated calculation-observation envelope."""
         return _call_adapter(
@@ -233,6 +234,7 @@ class CalculationObservationRepositoryAdapter(FiledCalculationObservationReposit
                 source_metadata=source_metadata,
                 source_headers=source_headers,
                 filing_kind=filing_kind,
+                operation=operation,
             ),
         )
 

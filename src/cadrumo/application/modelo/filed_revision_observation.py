@@ -221,6 +221,7 @@ def prepare_filed_revision_observation(
         result_disposition=disposition_projection,
         prior_domiciliation_election=prior_domiciliation_election,
         filing_kind=filing_kind,
+        operation=operation,
     )
     state = None
     if history_repo is not None and taxpayer_nif is not None:

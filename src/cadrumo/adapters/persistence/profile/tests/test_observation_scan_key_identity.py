@@ -37,6 +37,7 @@ from cadrumo.application.persistence_errors import PersistenceDegradationError
 from cadrumo.core.external_constants import UTF_8_ENCODING
 from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from cadrumo.domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_RESULTADO_CASILLA as M303_RESULTADO_CASILLA,
@@ -77,20 +78,22 @@ def _write_under_key(
     object_key: str,
 ) -> None:
     """Persist canonical ``observation`` under an arbitrary key."""
-    payload = repository.prepare_observation_envelope(
-        observation,
-        captured_at=_CAPTURED_AT,
-        source_kind="aeat_sede_justificante",
-        source_headers=(
-            ObservedHeaderFact(
-                header_key="filing.result_disposition",
-                value="I",
-                source_artefact_kind="submitted_file",
-                source_locator="test:observation-scan:declaration-type",
+    with bundled_indexed_authority().operation() as operation:
+        payload = repository.prepare_observation_envelope(
+            observation,
+            captured_at=_CAPTURED_AT,
+            source_kind="aeat_sede_justificante",
+            source_headers=(
+                ObservedHeaderFact(
+                    header_key="filing.result_disposition",
+                    value="I",
+                    source_artefact_kind="submitted_file",
+                    source_locator="test:observation-scan:declaration-type",
+                ),
             ),
-        ),
-        stamped_revision_id=revision_id_for_observation(observation),
-    )
+            stamped_revision_id=revision_id_for_observation(observation),
+            operation=operation,
+        )
     layers = ObservationLayers(
         modelo=str(observation.modelo),
         filing_year=observation.filing_year,
@@ -139,22 +142,24 @@ def test_iter_modelo_yields_an_observation_filed_under_its_own_key(
     """Anti-vacuity: a correctly filed row still reaches the scan."""
     with isolated_runtime_profile(tmp_path=tmp_path):
         repository = CalculationObservationRepository()
-        repository.save(
-            repository.prepare_observation_envelope(
-                _observation(2025),
-                source_kind="aeat_sede_justificante",
-                captured_at=_CAPTURED_AT,
-                source_headers=(
-                    ObservedHeaderFact(
-                        header_key="filing.result_disposition",
-                        value="I",
-                        source_artefact_kind="submitted_file",
-                        source_locator="test:observation-scan:declaration-type",
+        with bundled_indexed_authority().operation() as operation:
+            repository.save(
+                repository.prepare_observation_envelope(
+                    _observation(2025),
+                    source_kind="aeat_sede_justificante",
+                    captured_at=_CAPTURED_AT,
+                    source_headers=(
+                        ObservedHeaderFact(
+                            header_key="filing.result_disposition",
+                            value="I",
+                            source_artefact_kind="submitted_file",
+                            source_locator="test:observation-scan:declaration-type",
+                        ),
                     ),
+                    stamped_revision_id=revision_id_for_observation(_observation(2025)),
+                    operation=operation,
                 ),
-                stamped_revision_id=revision_id_for_observation(_observation(2025)),
-            ),
-        )
+            )
 
         scanned = tuple(repository.iter_modelo("303"))
 

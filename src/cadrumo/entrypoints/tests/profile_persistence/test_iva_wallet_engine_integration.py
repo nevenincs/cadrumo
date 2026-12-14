@@ -546,13 +546,15 @@ def _official_303_envelope(
         period=work_unit.period.registry_token,
         observations=revision.observations,
     )
-    prepared = repository.prepare_observation_envelope(
-        observation,
-        source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
-        captured_at=DECIDED_AT,
-        stamped_revision_id=work_unit.revision_id,
-        source_headers=source_headers,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        prepared = repository.prepare_observation_envelope(
+            observation,
+            source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+            captured_at=DECIDED_AT,
+            stamped_revision_id=work_unit.revision_id,
+            source_headers=source_headers,
+            operation=operation,
+        )
     mutated = prepared.model_copy(
         update={
             "stamped_revision_id": stamped_revision_id,

@@ -21,6 +21,7 @@ import pytest
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import open_test_profile_session
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices
 
 from ...native_commands.runtime_profile_cli_fixture import NativeCliProfileFixture, native_cli_profile_scope
@@ -127,13 +128,15 @@ def test_one_pulled_observation_from_any_modelo_silences_the_sociedades_notice_t
     assert pointer is not None
     with open_test_profile_session(pointer.bucket_id):
         repository = CalculationObservationRepository()
-        repository.save(
-            repository.prepare_observation_envelope(
-                RegistryModeloObservation(modelo="130", filing_year=2025, period="1T"),
-                source_kind="aeat_sede_justificante",
-                stamped_revision_id=str(published_snapshot("130", filing_year=2025, period="1T").revision.id),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            repository.save(
+                repository.prepare_observation_envelope(
+                    RegistryModeloObservation(modelo="130", filing_year=2025, period="1T"),
+                    source_kind="aeat_sede_justificante",
+                    stamped_revision_id=str(published_snapshot("130", filing_year=2025, period="1T").revision.id),
+                    operation=operation,
+                ),
+            )
 
     notices = _status_notices(_native_scope)
     assert not [notice for notice in notices if notice.get("code") == _NOTICE_CODE], notices

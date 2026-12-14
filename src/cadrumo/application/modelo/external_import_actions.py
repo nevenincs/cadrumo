@@ -630,10 +630,12 @@ def build_external_filing_observation_payload(
     expected_tax_id: str | None,
     filing_record_id: str,
     source_headers: tuple[ObservedHeaderFact, ...],
+    operation: PinnedAuthorityOperation,
 ) -> ObservationEnvelopePayload | None:
     """Build the CSV observation envelope when that evidence channel applies.
 
     Args:
+        operation: Generation-pinned authority operation.
         evidence_kind: The import's evidence channel; only an AEAT register CSV
             carries an observation envelope.
         observation_repository: The store that prepares the envelope.
@@ -670,6 +672,7 @@ def build_external_filing_observation_payload(
             "external_evidence_reference_id": cleaned_reference,
             "filing_record_id": filing_record_id,
         },
+        operation=operation,
     )
 
 

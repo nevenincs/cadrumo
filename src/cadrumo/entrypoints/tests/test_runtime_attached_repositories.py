@@ -570,16 +570,18 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
         ).save(history_a)
         # Ingress normalizes the observation (derived carry casillas), so the
         # prepared envelope, not the raw input, is what a reload must return.
-        envelope_a = CalculationObservationRepository(bucket_id=BUCKET_A_ID).prepare_observation_envelope(
-            observation_a,
-            source_kind="app_filing",
-            stamped_revision_id=str(published_snapshot("303", filing_year=2026, period="1T").revision.id),
-            result_disposition=ResultDispositionProjection(
-                disposition=ResultDisposition.INGRESO,
-                provenance_kind="app_filing",
-                provenance_locator="runtime-attached-local-filing:2026:1T",
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            envelope_a = CalculationObservationRepository(bucket_id=BUCKET_A_ID).prepare_observation_envelope(
+                observation_a,
+                source_kind="app_filing",
+                stamped_revision_id=str(published_snapshot("303", filing_year=2026, period="1T").revision.id),
+                result_disposition=ResultDispositionProjection(
+                    disposition=ResultDisposition.INGRESO,
+                    provenance_kind="app_filing",
+                    provenance_locator="runtime-attached-local-filing:2026:1T",
+                ),
+                operation=operation,
+            )
         CalculationObservationRepository(bucket_id=BUCKET_A_ID).save(envelope_a)
         IvaWalletDecisionRepository().save_decision(decision_a)
         IvaCompensationHistoryRepository(bucket_id=BUCKET_A_ID).save_period(iva_state(BUCKET_A_ID))
@@ -618,18 +620,20 @@ def test_application_repository_defaults_isolate_active_profile_writes(tmp_path:
                 bucket_id=BUCKET_B_ID,
             ),
         ).save(history_b)
-        CalculationObservationRepository(bucket_id=BUCKET_B_ID).save(
-            CalculationObservationRepository(bucket_id=BUCKET_B_ID).prepare_observation_envelope(
-                observation_b,
-                source_kind="app_filing",
-                stamped_revision_id=str(published_snapshot("303", filing_year=2026, period="2T").revision.id),
-                result_disposition=ResultDispositionProjection(
-                    disposition=ResultDisposition.INGRESO,
-                    provenance_kind="app_filing",
-                    provenance_locator="runtime-attached-local-filing:2026:2T",
-                ),
+        with bundled_indexed_authority().operation() as operation:
+            CalculationObservationRepository(bucket_id=BUCKET_B_ID).save(
+                CalculationObservationRepository(bucket_id=BUCKET_B_ID).prepare_observation_envelope(
+                    observation_b,
+                    source_kind="app_filing",
+                    stamped_revision_id=str(published_snapshot("303", filing_year=2026, period="2T").revision.id),
+                    result_disposition=ResultDispositionProjection(
+                        disposition=ResultDisposition.INGRESO,
+                        provenance_kind="app_filing",
+                        provenance_locator="runtime-attached-local-filing:2026:2T",
+                    ),
+                    operation=operation,
+                )
             )
-        )
         IvaWalletDecisionRepository().save_decision(decision_b)
         IvaCompensationHistoryRepository(bucket_id=BUCKET_B_ID).save_period(iva_state(BUCKET_B_ID))
         save_usage_ratios_with_secure_object_writes(usage_b, (), bucket_id=BUCKET_B_ID)

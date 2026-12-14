@@ -40,6 +40,7 @@ import pytest
 
 from cadrumo.application.calculations.tests.cross_period_verdict_support import has_non_official_local_chain
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.user_profile.tests.imputation_criterion_facts import cash_criterion_facts
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
     profile_creation_context_for_test,
@@ -929,13 +930,15 @@ def _persist_unreadable_prior_303(period_code: str = "4T", filing_year: int = 20
     observation, disposition = _local_m303_observation(
         filing_year=filing_year, period_code=period_code, available=Decimal("850.00")
     )
-    envelope = repository.prepare_observation_envelope(
-        observation,
-        source_kind=APP_FILING_SOURCE_KIND,
-        captured_at=_T1,
-        result_disposition=disposition,
-        stamped_revision_id=revision_id_for_observation(observation),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        envelope = repository.prepare_observation_envelope(
+            observation,
+            source_kind=APP_FILING_SOURCE_KIND,
+            captured_at=_T1,
+            result_disposition=disposition,
+            stamped_revision_id=revision_id_for_observation(observation),
+            operation=operation,
+        )
     repository.save(envelope.model_copy(update={"stamped_revision_id": "2026-y-siguientes"}))
 
 
@@ -1010,15 +1013,17 @@ def _persist_prior_303(
     observation, disposition = _local_m303_observation(
         filing_year=filing_year, period_code=period_code, available=Decimal("1200.00")
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=APP_FILING_SOURCE_KIND,
-            captured_at=_T1,
-            result_disposition=disposition,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=APP_FILING_SOURCE_KIND,
+                captured_at=_T1,
+                result_disposition=disposition,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def test_first_filer_same_year_chain_is_fully_reachable(

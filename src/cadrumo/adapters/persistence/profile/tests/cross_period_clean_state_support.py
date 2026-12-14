@@ -173,16 +173,18 @@ def _save_source_observation(
                 source_locator=f"test:cross-period-clean-state:{period}:declaration-type",
             ),
         )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind=source_kind,
-            captured_at=_CLOCK,
-            source_metadata=source_metadata,
-            source_headers=source_headers,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind=source_kind,
+                captured_at=_CLOCK,
+                source_metadata=source_metadata,
+                source_headers=source_headers,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 @cache
@@ -221,16 +223,18 @@ def _save_member_322_observation(
         period=_M353_PERIOD,
         casilla_values=_member_source_values(member_nif, source_casilla_ids),
     )
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind="aeat_sede_justificante",
-            captured_at=_CLOCK,
-            member_nif=member_nif,
-            source_metadata=source_metadata,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind="aeat_sede_justificante",
+                captured_at=_CLOCK,
+                member_nif=member_nif,
+                source_metadata=source_metadata,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )
 
 
 def _seed_member_322_filing(

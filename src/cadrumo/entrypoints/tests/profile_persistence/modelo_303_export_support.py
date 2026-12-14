@@ -424,6 +424,7 @@ def seed_modelo_303_1t_clean_state(
                 "aeat_justificante_csv": "JUST30320261T",
                 "authenticated_identity": taxpayer_tax_id,
             },
+            operation=operation,
         )
     )
 

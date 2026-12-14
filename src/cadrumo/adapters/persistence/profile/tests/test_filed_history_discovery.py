@@ -698,21 +698,9 @@ def test_recapture_divergence_notices_absorbs_a_within_tolerance_change_end_to_e
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                RegistryModeloObservation(
-                    modelo="130",
-                    filing_year=2026,
-                    period="1T",
-                    observations=registry_grounded_observations(
-                        modelo="130",
-                        filing_year=2026,
-                        period="1T",
-                        casilla_values={validated_casilla_id("03"): Decimal("1499.99")},
-                    ),
-                ),
-                source_kind="app_filing",
-                stamped_revision_id=revision_id_for_observation(
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
                     RegistryModeloObservation(
                         modelo="130",
                         filing_year=2026,
@@ -723,10 +711,24 @@ def test_recapture_divergence_notices_absorbs_a_within_tolerance_change_end_to_e
                             period="1T",
                             casilla_values={validated_casilla_id("03"): Decimal("1499.99")},
                         ),
-                    )
+                    ),
+                    source_kind="app_filing",
+                    stamped_revision_id=revision_id_for_observation(
+                        RegistryModeloObservation(
+                            modelo="130",
+                            filing_year=2026,
+                            period="1T",
+                            observations=registry_grounded_observations(
+                                modelo="130",
+                                filing_year=2026,
+                                period="1T",
+                                casilla_values={validated_casilla_id("03"): Decimal("1499.99")},
+                            ),
+                        )
+                    ),
+                    operation=operation,
                 ),
-            ),
-        )
+            )
 
         with bundled_indexed_authority().operation() as operation:
             notices = recapture_divergence_notices(
@@ -745,21 +747,9 @@ def test_recapture_divergence_notices_fires_beyond_tolerance_end_to_end(tmp_path
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                RegistryModeloObservation(
-                    modelo="130",
-                    filing_year=2026,
-                    period="1T",
-                    observations=registry_grounded_observations(
-                        modelo="130",
-                        filing_year=2026,
-                        period="1T",
-                        casilla_values={validated_casilla_id("03"): Decimal("1499.98")},
-                    ),
-                ),
-                source_kind="app_filing",
-                stamped_revision_id=revision_id_for_observation(
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
                     RegistryModeloObservation(
                         modelo="130",
                         filing_year=2026,
@@ -770,10 +760,24 @@ def test_recapture_divergence_notices_fires_beyond_tolerance_end_to_end(tmp_path
                             period="1T",
                             casilla_values={validated_casilla_id("03"): Decimal("1499.98")},
                         ),
-                    )
+                    ),
+                    source_kind="app_filing",
+                    stamped_revision_id=revision_id_for_observation(
+                        RegistryModeloObservation(
+                            modelo="130",
+                            filing_year=2026,
+                            period="1T",
+                            observations=registry_grounded_observations(
+                                modelo="130",
+                                filing_year=2026,
+                                period="1T",
+                                casilla_values={validated_casilla_id("03"): Decimal("1499.98")},
+                            ),
+                        )
+                    ),
+                    operation=operation,
                 ),
-            ),
-        )
+            )
 
         with bundled_indexed_authority().operation() as operation:
             notices = recapture_divergence_notices(

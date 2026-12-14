@@ -48,6 +48,7 @@ from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.period import Period
 from cadrumo.core.result_disposition import ResultDisposition
 from cadrumo.core.secure_object_write import SecureObjectWrite
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation, RegistryModeloObservation
 from cadrumo.domain.iva_compensation.filed_derivation import M303CompensationBasis
 from cadrumo.domain.iva_compensation.reconciliation import (
@@ -133,17 +134,19 @@ def test_calculation_observation_survives_encrypted_storage_roundtrip(
     with isolated_runtime_profile(tmp_path=tmp_path):
         original = _populated_observation()
         repo = CalculationObservationRepository()
-        prepared = repo.prepare_observation_envelope(
-            original,
-            source_kind="aeat_sede_justificante",
-            stamped_revision_id=_revision_id("303", 2025, "1T"),
-            captured_at=_CAPTURED_AT,
-            source_headers=_m303_ingreso_header(),
-            source_metadata={
-                "aeat_register_status": "ALTA",
-                "aeat_expediente_id": "202530300000001Z",
-            },
-        )
+        with bundled_indexed_authority().operation() as operation:
+            prepared = repo.prepare_observation_envelope(
+                original,
+                source_kind="aeat_sede_justificante",
+                stamped_revision_id=_revision_id("303", 2025, "1T"),
+                captured_at=_CAPTURED_AT,
+                source_headers=_m303_ingreso_header(),
+                source_metadata={
+                    "aeat_register_status": "ALTA",
+                    "aeat_expediente_id": "202530300000001Z",
+                },
+                operation=operation,
+            )
         repo.save(prepared)
         loaded = repo.load_observation("303", Period.from_year_and_code(2025, "1T"))
 
@@ -188,15 +191,17 @@ def test_encrypted_observation_roundtrip_detects_a_dropped_text_value(tmp_path: 
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         original = _populated_observation()
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                original,
-                source_kind="aeat_sede_justificante",
-                stamped_revision_id=_revision_id("303", 2025, "1T"),
-                captured_at=_CAPTURED_AT,
-                source_headers=_m303_ingreso_header(),
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    original,
+                    source_kind="aeat_sede_justificante",
+                    stamped_revision_id=_revision_id("303", 2025, "1T"),
+                    captured_at=_CAPTURED_AT,
+                    source_headers=_m303_ingreso_header(),
+                    operation=operation,
+                )
             )
-        )
         stmt = select(secure_objects_table).where(
             secure_objects_table.c.namespace == repo.namespace,
             secure_objects_table.c.object_key == observation_key("303", period),
@@ -247,13 +252,17 @@ def test_calculation_observation_repository_rejects_printed_number_reference(
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        with pytest.raises(ObservationCasillaReferenceError) as raised:
+        with (
+            pytest.raises(ObservationCasillaReferenceError) as raised,
+            bundled_indexed_authority().operation() as operation,
+        ):
             repo.save(
                 repo.prepare_observation_envelope(
                     observation,
                     source_kind="aeat_sede_justificante",
                     stamped_revision_id=_revision_id("303", 2025, "1T"),
                     captured_at=_CAPTURED_AT,
+                    operation=operation,
                 )
             )
 
@@ -289,13 +298,17 @@ def test_calculation_observation_repository_rejects_printed_operand_casilla_ref(
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        with pytest.raises(ObservationCasillaReferenceError) as raised:
+        with (
+            pytest.raises(ObservationCasillaReferenceError) as raised,
+            bundled_indexed_authority().operation() as operation,
+        ):
             repo.save(
                 repo.prepare_observation_envelope(
                     observation,
                     source_kind="aeat_sede_justificante",
                     stamped_revision_id=_revision_id("303", 2025, "1T"),
                     captured_at=_CAPTURED_AT,
+                    operation=operation,
                 )
             )
 
@@ -329,12 +342,16 @@ def test_calculation_observation_repository_rejects_unregistered_m303_annual_ing
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         repo = CalculationObservationRepository()
-        with pytest.raises(ObservationCasillaReferenceError) as raised:
+        with (
+            pytest.raises(ObservationCasillaReferenceError) as raised,
+            bundled_indexed_authority().operation() as operation,
+        ):
             repo.save(
                 repo.prepare_observation_envelope(
                     annual_ingress,
                     source_kind="aeat_sede_justificante",
                     stamped_revision_id="2025",
+                    operation=operation,
                 )
             )
 
@@ -386,14 +403,16 @@ def test_calculation_observation_absent_by_design_flag_survives_encrypted_storag
         )
 
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                absent_by_design_observation,
-                source_kind="aeat_sede_justificante",
-                stamped_revision_id=_revision_id("130", 2026, "1T"),
-                captured_at=_CAPTURED_AT,
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    absent_by_design_observation,
+                    source_kind="aeat_sede_justificante",
+                    stamped_revision_id=_revision_id("130", 2026, "1T"),
+                    captured_at=_CAPTURED_AT,
+                    operation=operation,
+                )
             )
-        )
         loaded = repo.load_observation("130", Period.from_year_and_code(2026, "1T"))
 
         assert loaded is not None
@@ -422,22 +441,26 @@ def test_calculation_observation_iter_modelo_enumerates_decrypted_records(
         repo = CalculationObservationRepository()
         target = _populated_observation()
         other = RegistryModeloObservation(modelo="130", filing_year=2025, period="2T")
-        prepared_target = repo.prepare_observation_envelope(
-            target,
-            source_kind="aeat_sede_justificante",
-            stamped_revision_id=_revision_id("303", 2025, "1T"),
-            source_headers=_m303_ingreso_header(),
-            captured_at=datetime(2026, 5, 21, 12, 0, tzinfo=UTC),
-        )
-        repo.save(prepared_target)
-        repo.save(
-            repo.prepare_observation_envelope(
-                other,
+        with bundled_indexed_authority().operation() as operation:
+            prepared_target = repo.prepare_observation_envelope(
+                target,
                 source_kind="aeat_sede_justificante",
-                stamped_revision_id=_revision_id("130", 2025, "2T"),
-                captured_at=datetime(2026, 5, 21, 12, 1, tzinfo=UTC),
+                stamped_revision_id=_revision_id("303", 2025, "1T"),
+                source_headers=_m303_ingreso_header(),
+                captured_at=datetime(2026, 5, 21, 12, 0, tzinfo=UTC),
+                operation=operation,
             )
-        )
+        repo.save(prepared_target)
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    other,
+                    source_kind="aeat_sede_justificante",
+                    stamped_revision_id=_revision_id("130", 2025, "2T"),
+                    captured_at=datetime(2026, 5, 21, 12, 1, tzinfo=UTC),
+                    operation=operation,
+                )
+            )
 
         loaded = tuple(repo.iter_modelo("303"))
 
@@ -475,15 +498,17 @@ def test_calculation_observation_dropped_legal_refs_surfaces_at_load(
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         original = _populated_observation()
         repo = CalculationObservationRepository()
-        repo.save(
-            repo.prepare_observation_envelope(
-                original,
-                source_kind="aeat_sede_justificante",
-                stamped_revision_id=_revision_id("303", 2025, "1T"),
-                source_headers=_m303_ingreso_header(),
-                captured_at=_CAPTURED_AT,
+        with bundled_indexed_authority().operation() as operation:
+            repo.save(
+                repo.prepare_observation_envelope(
+                    original,
+                    source_kind="aeat_sede_justificante",
+                    stamped_revision_id=_revision_id("303", 2025, "1T"),
+                    source_headers=_m303_ingreso_header(),
+                    captured_at=_CAPTURED_AT,
+                    operation=operation,
+                )
             )
-        )
 
         object_key = observation_key("303", Period.from_year_and_code(2025, "1T"))
         stmt = select(secure_objects_table).where(

@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.calculations.observations_repository import ResultDispositionProjection
 from .....core.result_disposition import ResultDisposition
 from .....domain.calculations.registry.bindings import (
@@ -134,16 +136,18 @@ def save_compensacion_filing(
 ) -> None:
     """Persist a local app filing whose disposition is a compensation carry."""
     observation = registry_observation(filing_year=filing_year, period=period, result=result)
-    repository.save(
-        repository.prepare_observation_envelope(
-            observation,
-            source_kind="app_filing",
-            result_disposition=ResultDispositionProjection(
-                disposition=ResultDisposition.COMPENSACION,
-                provenance_kind="app_filing",
-                provenance_locator="test-local-filing:compensacion-carry",
-            ),
-            captured_at=captured_at,
-            stamped_revision_id=revision_id_for_observation(observation),
+    with bundled_indexed_authority().operation() as operation:
+        repository.save(
+            repository.prepare_observation_envelope(
+                observation,
+                source_kind="app_filing",
+                result_disposition=ResultDispositionProjection(
+                    disposition=ResultDisposition.COMPENSACION,
+                    provenance_kind="app_filing",
+                    provenance_locator="test-local-filing:compensacion-carry",
+                ),
+                captured_at=captured_at,
+                stamped_revision_id=revision_id_for_observation(observation),
+                operation=operation,
+            )
         )
-    )

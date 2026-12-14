@@ -172,6 +172,7 @@ def seed_clean_cross_period_sources(
                     "aeat_justificante_csv": evidence_reference_id,
                     "authenticated_identity": tax_id,
                 },
+                operation=operation,
             ),
         )
 

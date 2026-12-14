@@ -220,6 +220,7 @@ def _import_clean_source_cohort(
             "aeat_justificante_csv": source_reference,
             "authenticated_identity": _TAX_ID,
         },
+        operation=operation,
     )
     assert source_envelope.stamped_revision_id == source_snapshot.revision.id
     assert source_envelope.observation.modelo == source_modelo

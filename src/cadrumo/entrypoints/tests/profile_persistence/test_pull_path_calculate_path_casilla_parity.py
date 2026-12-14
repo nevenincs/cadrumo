@@ -117,7 +117,7 @@ from cadrumo.core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDe
 from cadrumo.core.period import Period
 from cadrumo.core.prorrata_register import ProrrataProvisionalProvenance, ProrrataRegisterRegime
 from cadrumo.domain.bienes_inversion.register import BienesInversionIvaRegister
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import (
     RegistryModeloObservation,
     resolve_available_bound_inputs_by_casilla_id,
@@ -237,19 +237,21 @@ def _seed_115_observations(obs_repo: CalculationObservationRepository) -> dict[C
             binding_values={},
             date_context={"filing_period": date(_YEAR, 12, 31)},
         )
-        obs_repo.save(
-            obs_repo.prepare_observation_envelope(
-                RegistryModeloObservation(
-                    modelo="115",
-                    filing_year=_YEAR,
-                    period=period,
-                    observations=result.observations,
-                ),
-                source_kind="app_filing",
-                stamped_revision_id=snap.revision.id,
-                captured_at=_T0,
+        with bundled_indexed_authority().operation() as operation:
+            obs_repo.save(
+                obs_repo.prepare_observation_envelope(
+                    RegistryModeloObservation(
+                        modelo="115",
+                        filing_year=_YEAR,
+                        period=period,
+                        observations=result.observations,
+                    ),
+                    source_kind="app_filing",
+                    stamped_revision_id=snap.revision.id,
+                    captured_at=_T0,
+                    operation=operation,
+                )
             )
-        )
         for output_cid in totals:
             totals[output_cid] += result.values[output_cid]
     return totals
