@@ -438,6 +438,7 @@ def _confirm_counterparty_action(
             country_code=payload.country_code,
             note=payload.note,
             repository=repository,
+            operation=context.authority_operation,
         )
     except CounterpartyEstablishmentConflictError as error:
         return LedgerCounterpartyResult(
@@ -462,16 +463,22 @@ def _withdraw_counterparty_action(
     payload: LedgerCounterpartyRequest,
     *,
     bucket_id: str,
+    context: OperationExecutorContext,
     repository: _TrackedCounterpartyRepository,
 ) -> LedgerCounterpartyResult:
     """Withdraw only a verifiable exact-key fact and report the actual delete."""
-    if confirmed_counterparty_facts_key(payload.tax_identifier, country_code=payload.country_code) is None:
+    operation = context.authority_operation
+    if (
+        confirmed_counterparty_facts_key(payload.tax_identifier, country_code=payload.country_code, operation=operation)
+        is None
+    ):
         raise ValueError("counterparty identifier is unverifiable")
     withdrawn = forget_confirmed_counterparty_facts(
         bucket_id=bucket_id,
         tax_identifier=payload.tax_identifier,
         country_code=payload.country_code,
         repository=repository,
+        operation=operation,
     )
     return LedgerCounterpartyResult(
         profile_id=payload.profile_id,
@@ -487,16 +494,22 @@ def _withdraw_filing_name_counterparty_action(
     payload: LedgerCounterpartyRequest,
     *,
     bucket_id: str,
+    context: OperationExecutorContext,
     repository: _TrackedCounterpartyRepository,
 ) -> LedgerCounterpartyResult:
     """Withdraw only the stated filing name, keeping every other answer, and report the actual write."""
-    if confirmed_counterparty_facts_key(payload.tax_identifier, country_code=payload.country_code) is None:
+    operation = context.authority_operation
+    if (
+        confirmed_counterparty_facts_key(payload.tax_identifier, country_code=payload.country_code, operation=operation)
+        is None
+    ):
         raise ValueError("counterparty identifier is unverifiable")
     withdrawn, remaining = withdraw_counterparty_filing_name(
         bucket_id=bucket_id,
         tax_identifier=payload.tax_identifier,
         country_code=payload.country_code,
         repository=repository,
+        operation=operation,
     )
     return LedgerCounterpartyResult(
         profile_id=payload.profile_id,
@@ -574,6 +587,7 @@ def _filing_name_counterparty_action(
         asserted_by=payload.asserted_by or "",
         country_code=payload.country_code,
         repository=repository,
+        operation=context.authority_operation,
     )
     return LedgerCounterpartyResult(
         profile_id=payload.profile_id,
@@ -614,9 +628,13 @@ def _view_counterparty_action(
             else None
         ),
         repository=repository,
+        operation=context.authority_operation,
     )
     stated = stated_counterparty_filing_name(
-        payload.tax_identifier, country_code=payload.country_code, repository=repository
+        payload.tax_identifier,
+        country_code=payload.country_code,
+        repository=repository,
+        operation=context.authority_operation,
     )
     stated_name = None if stated is None else CounterpartyFilingNameProjection.from_fact(stated)
     slots, part_limits = counterparty_filing_name_slots(
@@ -630,7 +648,10 @@ def _view_counterparty_action(
         evidenced_scope=payload.evidenced_scope,
         resolution=CounterpartyResolutionProjection.from_resolution(resolution),
         provincia_code=stated_counterparty_provincia(
-            payload.tax_identifier, country_code=payload.country_code, repository=repository
+            payload.tax_identifier,
+            country_code=payload.country_code,
+            repository=repository,
+            operation=context.authority_operation,
         ),
         provincia_choices=_provincia_choices(context.authority_operation),
         filing_name=stated_name,
@@ -663,9 +684,11 @@ def _perform_counterparty_action(
     if payload.action == "confirm":
         return _confirm_counterparty_action(payload, bucket_id=bucket_id, context=context, repository=repository)
     if payload.action == "withdraw":
-        return _withdraw_counterparty_action(payload, bucket_id=bucket_id, repository=repository)
+        return _withdraw_counterparty_action(payload, bucket_id=bucket_id, context=context, repository=repository)
     if payload.action == "withdraw_filing_name":
-        return _withdraw_filing_name_counterparty_action(payload, bucket_id=bucket_id, repository=repository)
+        return _withdraw_filing_name_counterparty_action(
+            payload, bucket_id=bucket_id, context=context, repository=repository
+        )
     if payload.action == "provincia":
         return _provincia_counterparty_action(payload, bucket_id=bucket_id, context=context, repository=repository)
     if filing_name is not None:

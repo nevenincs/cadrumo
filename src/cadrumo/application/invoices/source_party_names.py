@@ -13,7 +13,7 @@ The slots are those of the :class:`ModeloRevision` layout being exported.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Final, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
@@ -30,6 +30,9 @@ from ..aggregation.source_mesh import CalculationSourceContext, CalculationSourc
 from ..ledger.counterparty_establishment import confirmed_counterparty_facts_key
 from .source_observations import ObservedInvoice
 from .source_resolver_ports import CounterpartyFilingNameReader
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 #: How many characters of a party's stated-facts key name it in a refusal.
 _PARTY_HANDLE_LENGTH: Final = 12
@@ -48,6 +51,8 @@ _REMEDY: Final = (
 def with_declared_filing_names(
     observed_items: tuple[ObservedInvoice, ...],
     filing_names: CounterpartyFilingNameReader,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ObservedInvoice, ...]:
     """Give each observation its party's declared filing name and the handle that names the party.
 
@@ -61,8 +66,12 @@ def with_declared_filing_names(
     for invoice, observation in observed_items:
         party = (observation.country_code, str(observation.party_tax_id))
         if party not in stated:
-            key = confirmed_counterparty_facts_key(party[1], country_code=party[0])
-            name = None if key is None else filing_names.filing_name_of(party[1], country_code=party[0])
+            key = confirmed_counterparty_facts_key(party[1], country_code=party[0], operation=operation)
+            name = (
+                None
+                if key is None
+                else filing_names.filing_name_of(party[1], country_code=party[0], operation=operation)
+            )
             stated[party] = (name, None if key is None else key[:_PARTY_HANDLE_LENGTH])
         name, handle = stated[party]
         placed.append(

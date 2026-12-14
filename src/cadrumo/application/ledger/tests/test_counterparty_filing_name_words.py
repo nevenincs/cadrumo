@@ -110,11 +110,16 @@ def test_the_view_serves_each_slot_state_and_part_limit_in_the_workers_language(
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage))
-def test_the_stated_name_and_the_kind_choices_serve_the_kind_words(language: OutputLanguage) -> None:
+def test_the_stated_name_and_the_kind_choices_serve_the_kind_words(
+    language: OutputLanguage, operation: PinnedAuthorityOperation
+) -> None:
     with override_settings(cadrumo_output_language=language.value):
         choices = party_kind_choices()
         fact = ConfirmedCounterpartyFacts.create(
-            tax_identifier="B00015016", asserted_by="operator", declared_filing_name=_entity(10)
+            tax_identifier="B00015016",
+            asserted_by="operator",
+            declared_filing_name=_entity(10),
+            operation=operation,
         )
         projection = CounterpartyFilingNameProjection.from_fact(fact)
 

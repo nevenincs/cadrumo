@@ -25,6 +25,7 @@ from ...application.ledger.counterparty_operation import (
     LedgerCounterpartyResult,
 )
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.filing.declared_party_name import DeclaredPartyKind
 from . import registered_executor_case_support as conformance
 
@@ -52,7 +53,8 @@ def _stated_name(profile_id: UUID) -> LedgerCounterpartyRequest:
 
 
 def _stored(profile_id: UUID) -> ConfirmedCounterpartyFacts | None:
-    key = confirmed_counterparty_facts_key(_SUPPLIER_CIF)
+    with bundled_indexed_authority().operation() as operation:
+        key = confirmed_counterparty_facts_key(_SUPPLIER_CIF, operation=operation)
     assert key is not None
     return build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key)
 

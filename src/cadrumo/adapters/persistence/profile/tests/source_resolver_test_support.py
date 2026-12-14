@@ -19,7 +19,7 @@ from cadrumo.application.invoices.source_resolver_ports import (
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.core.aggregation import IntracomOperationType, ThirdPartyDeclarationRole
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.temporal import select_revision
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
@@ -91,8 +91,14 @@ class InMemoryFilingNames:
             if invoice.counterparty_tax_id is not None
         }
 
-    def filing_name_of(self, tax_identifier: str, *, country_code: str | None) -> DeclaredPartyFilingName | None:
-        del country_code
+    def filing_name_of(
+        self,
+        tax_identifier: str,
+        *,
+        country_code: str | None,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPartyFilingName | None:
+        del country_code, operation
         return self._names.get(tax_identifier)
 
 

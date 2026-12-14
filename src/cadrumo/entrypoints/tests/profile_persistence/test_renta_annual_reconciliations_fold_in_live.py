@@ -361,6 +361,7 @@ def _state_perceptor_filing_name(secure_objects: SecureObjectRepository, *, tax_
         asserted_by="test-operator",
         asserted_at=_T0,
         repository=CounterpartyEstablishmentRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
+        operation=published_authority_operation(),
     )
 
 

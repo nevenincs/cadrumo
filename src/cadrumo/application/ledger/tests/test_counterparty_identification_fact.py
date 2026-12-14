@@ -57,6 +57,7 @@ def repository() -> CounterpartyEstablishmentRepositoryProtocol:
 def _confirm(
     repository: CounterpartyEstablishmentRepositoryProtocol,
     *,
+    operation: PinnedAuthorityOperation,
     scope: IvaTerritorialScope = _DEFAULT_SCOPE,
     identification_state: EUMemberState | None = None,
     note: str = "",
@@ -70,18 +71,23 @@ def _confirm(
         note=note,
         asserted_at=_ASSERTED_AT,
         repository=repository,
+        operation=operation,
     )
 
 
-def _resolve(repository: CounterpartyEstablishmentRepositoryProtocol):
+def _resolve(repository: CounterpartyEstablishmentRepositoryProtocol, *, operation: PinnedAuthorityOperation):
     return resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_CIF,
         repository=repository,
+        operation=operation,
     )
 
 
-def test_one_answer_serves_every_later_read(repository: CounterpartyEstablishmentRepositoryProtocol) -> None:
+def test_one_answer_serves_every_later_read(
+    repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The row's whole justification: asked once, answered for every document after.
 
     The establishment is Spanish and the identification German -- the divergent
@@ -89,12 +95,13 @@ def test_one_answer_serves_every_later_read(repository: CounterpartyEstablishmen
     """
     _confirm(
         repository,
+        operation=operation,
         scope=IvaTerritorialScope.from_registry("es_mainland"),
         identification_state=EUMemberState.from_registry("de"),
     )
 
     for _ in range(3):
-        resolution = _resolve(repository)
+        resolution = _resolve(repository, operation=operation)
         assert resolution.identification is not None
         assert resolution.identification.value == EUMemberState.from_registry("de")
         assert resolution.fact is not None
@@ -103,6 +110,7 @@ def test_one_answer_serves_every_later_read(repository: CounterpartyEstablishmen
 
 def test_an_unanswered_identification_resolves_to_nothing(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Absence is absence: a confirmed TERRITORY never supplies a registration.
 
@@ -110,9 +118,9 @@ def test_an_unanswered_identification_resolves_to_nothing(
     across would hand back an identification the operator never gave, which is
     the substitution the whole axis exists to prevent.
     """
-    _confirm(repository, scope=IvaTerritorialScope.from_registry("eu_member"))
+    _confirm(repository, operation=operation, scope=IvaTerritorialScope.from_registry("eu_member"))
 
-    resolution = _resolve(repository)
+    resolution = _resolve(repository, operation=operation)
     assert resolution.fact is not None
     assert resolution.identification is None
 
@@ -127,12 +135,13 @@ def test_no_territory_ever_produces_an_identification(*, operation: PinnedAuthor
         # A confirmed territory cannot be replaced in place, so each territory
         # is confirmed against its own store.
         repository = InMemoryCounterpartyEstablishmentRepository()
-        _confirm(repository, scope=scope)
-        assert _resolve(repository).identification is None
+        _confirm(repository, operation=operation, scope=scope)
+        assert _resolve(repository, operation=operation).identification is None
 
 
 def test_answering_the_identification_later_is_an_addition_not_a_conflict(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A second question answered later must not read as overwriting the first.
 
@@ -140,11 +149,12 @@ def test_answering_the_identification_later_is_an_addition_not_a_conflict(
     learns the registration afterwards. Refusing that would force a withdraw
     plus a re-confirm to record a fact that contradicts nothing.
     """
-    first = _confirm(repository, scope=IvaTerritorialScope.from_registry("es_mainland"))
+    first = _confirm(repository, operation=operation, scope=IvaTerritorialScope.from_registry("es_mainland"))
     assert first.identification_state is None
 
     second = _confirm(
         repository,
+        operation=operation,
         scope=IvaTerritorialScope.from_registry("es_mainland"),
         identification_state=EUMemberState.from_registry("de"),
     )
@@ -153,29 +163,31 @@ def test_answering_the_identification_later_is_an_addition_not_a_conflict(
     # The original attribution survives: answering a further question is not a
     # fresh confirmation of the first one.
     assert second.asserted_at == first.asserted_at
-    assert _resolve(repository).identification is not None
+    assert _resolve(repository, operation=operation).identification is not None
 
 
 def test_a_different_identification_refuses_and_names_both_values(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Replacing a confirmed registration takes the withdraw path, like a territory."""
-    _confirm(repository, identification_state=EUMemberState.from_registry("de"))
+    _confirm(repository, operation=operation, identification_state=EUMemberState.from_registry("de"))
 
     with pytest.raises(CounterpartyEstablishmentConflictError) as raised:
-        _confirm(repository, identification_state=EUMemberState.from_registry("fr"))
+        _confirm(repository, operation=operation, identification_state=EUMemberState.from_registry("fr"))
 
     context = raised.value.context or {}
     assert context["confirmed_identification_state"] == EUMemberState.from_registry("de").value
     assert context["asserted_identification_state"] == EUMemberState.from_registry("fr").value
     # The stored answer is untouched by the refused call.
-    resolved = _resolve(repository).identification
+    resolved = _resolve(repository, operation=operation).identification
     assert resolved is not None
     assert resolved.value == EUMemberState.from_registry("de")
 
 
 def test_a_retry_omitting_the_identification_does_not_withdraw_it(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The silent-erasure case, which is the one that would move money.
 
@@ -184,27 +196,29 @@ def test_a_retry_omitting_the_identification_does_not_withdraw_it(
     later intra-community supply for this counterparty into a refusal -- an
     over-declaration nobody asked for and nothing would report.
     """
-    _confirm(repository, identification_state=EUMemberState.from_registry("de"))
+    _confirm(repository, operation=operation, identification_state=EUMemberState.from_registry("de"))
 
-    _confirm(repository, note="corrected the reference on the confirmation call")
+    _confirm(repository, operation=operation, note="corrected the reference on the confirmation call")
 
-    resolved = _resolve(repository).identification
+    resolved = _resolve(repository, operation=operation).identification
     assert resolved is not None
     assert resolved.value == EUMemberState.from_registry("de")
 
 
 def test_withdrawing_removes_both_axes_together(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Withdrawal is about the entity, so it cannot leave half a record standing."""
-    _confirm(repository, identification_state=EUMemberState.from_registry("de"))
+    _confirm(repository, operation=operation, identification_state=EUMemberState.from_registry("de"))
 
     assert forget_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_CIF,
         repository=repository,
+        operation=operation,
     )
 
-    resolution = _resolve(repository)
+    resolution = _resolve(repository, operation=operation)
     assert resolution.fact is None
     assert resolution.identification is None

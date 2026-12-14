@@ -27,6 +27,7 @@ from .counterparty_correlation import (
     counterparty_resolution_invalid,
     counterparty_withdrawal_invalid,
 )
+from .state_projection_support import authority_operation
 
 
 def run_counterparty(
@@ -49,13 +50,15 @@ def run_counterparty(
     result = completed.projection
     invalid = counterparty_receipt_invalid(completed, result, request, client.profile_id)
     if request.action == "confirm":
-        invalid = counterparty_confirmation_invalid(invalid, request, result)
+        invalid = counterparty_confirmation_invalid(invalid, request, result, operation=authority_operation(ctx))
     elif request.action == "filing_name":
-        invalid = counterparty_filing_name_invalid(invalid, request, result)
+        invalid = counterparty_filing_name_invalid(invalid, request, result, operation=authority_operation(ctx))
     elif request.action == "withdraw":
         invalid = counterparty_withdrawal_invalid(invalid, request, result)
     elif request.action == "withdraw_filing_name":
-        invalid = counterparty_filing_name_withdrawal_invalid(invalid, request, result)
+        invalid = counterparty_filing_name_withdrawal_invalid(
+            invalid, request, result, operation=authority_operation(ctx)
+        )
     else:
         invalid = counterparty_resolution_invalid(invalid, request, result)
     if invalid:

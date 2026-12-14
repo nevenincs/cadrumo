@@ -14,6 +14,7 @@ from ...application.ledger.counterparty_operation import (
     LedgerCounterpartyResult,
 )
 from ...core.operations import OperationEffect, OperationTerminalCondition
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 def counterparty_confirmation_shape_invalid(invalid: bool, result: LedgerCounterpartyResult) -> bool:
@@ -72,7 +73,11 @@ def counterparty_receipt_invalid(
 
 
 def counterparty_confirmation_invalid(
-    invalid: bool, request: LedgerCounterpartyRequest, result: LedgerCounterpartyResult
+    invalid: bool,
+    request: LedgerCounterpartyRequest,
+    result: LedgerCounterpartyResult,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Correlate the confirmation shape without losing an earlier receipt mismatch."""
     invalid = counterparty_confirmation_shape_invalid(invalid, result)
@@ -81,7 +86,7 @@ def counterparty_confirmation_invalid(
     else:
         invalid = invalid or result.facts is None or result.recorded is None
     if result.facts is not None and result.conflict_context is None:
-        invalid = counterparty_confirmed_facts_invalid(invalid, request, result, result.facts)
+        invalid = counterparty_confirmed_facts_invalid(invalid, request, result, result.facts, operation=operation)
     return invalid
 
 
@@ -103,7 +108,11 @@ def counterparty_withdrawal_invalid(
 
 
 def counterparty_filing_name_withdrawal_invalid(
-    invalid: bool, request: LedgerCounterpartyRequest, result: LedgerCounterpartyResult
+    invalid: bool,
+    request: LedgerCounterpartyRequest,
+    result: LedgerCounterpartyResult,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Correlate a filing-name withdrawal: a write only if a name was removed, and the remaining record on the key."""
     invalid = invalid or any(
@@ -119,7 +128,9 @@ def counterparty_filing_name_withdrawal_invalid(
     facts = result.facts
     if facts is None:
         return invalid
-    expected_key = confirmed_counterparty_facts_key(request.tax_identifier, country_code=request.country_code)
+    expected_key = confirmed_counterparty_facts_key(
+        request.tax_identifier, country_code=request.country_code, operation=operation
+    )
     return invalid or facts.counterparty_key != expected_key
 
 
@@ -146,9 +157,13 @@ def counterparty_confirmed_facts_invalid(
     request: LedgerCounterpartyRequest,
     result: LedgerCounterpartyResult,
     facts: CounterpartyFactProjection,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Check the confirmed fact key, answered axes and actor details in original order."""
-    expected_key = confirmed_counterparty_facts_key(request.tax_identifier, country_code=request.country_code)
+    expected_key = confirmed_counterparty_facts_key(
+        request.tax_identifier, country_code=request.country_code, operation=operation
+    )
     invalid = (
         invalid
         or facts.counterparty_key != expected_key
@@ -174,7 +189,11 @@ def _stated_parts_differ(request: LedgerCounterpartyRequest, stated: Counterpart
 
 
 def counterparty_filing_name_invalid(
-    invalid: bool, request: LedgerCounterpartyRequest, result: LedgerCounterpartyResult
+    invalid: bool,
+    request: LedgerCounterpartyRequest,
+    result: LedgerCounterpartyResult,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Correlate a filing-name statement: the stored name is the stated one, on the requested record."""
     stated = result.filing_name
@@ -191,7 +210,9 @@ def counterparty_filing_name_invalid(
     )
     if stated is None or facts is None:
         return invalid
-    expected_key = confirmed_counterparty_facts_key(request.tax_identifier, country_code=request.country_code)
+    expected_key = confirmed_counterparty_facts_key(
+        request.tax_identifier, country_code=request.country_code, operation=operation
+    )
     return (
         invalid
         or facts.counterparty_key != expected_key

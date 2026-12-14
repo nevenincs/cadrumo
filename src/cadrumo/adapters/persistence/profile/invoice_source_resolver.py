@@ -65,10 +65,10 @@ class CounterpartyProvinciaAdapter(CounterpartyProvinciaReader):
         self._repository = repository
 
     @override
-    def provincia_of(self, tax_identifier: str) -> str | None:
+    def provincia_of(self, tax_identifier: str, *, operation: PinnedAuthorityOperation) -> str | None:
         """Return the stated provincia while translating storage failures."""
         try:
-            return stated_counterparty_provincia(tax_identifier, repository=self._repository)
+            return stated_counterparty_provincia(tax_identifier, repository=self._repository, operation=operation)
         except CounterpartyEstablishmentPersistenceError as exc:
             raise InvoiceSourcePersistenceError("counterparty_provincia_load") from exc
 
@@ -81,11 +81,20 @@ class CounterpartyFilingNameAdapter(CounterpartyFilingNameReader):
         self._repository = repository
 
     @override
-    def filing_name_of(self, tax_identifier: str, *, country_code: str | None) -> DeclaredPartyFilingName | None:
+    def filing_name_of(
+        self,
+        tax_identifier: str,
+        *,
+        country_code: str | None,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPartyFilingName | None:
         """Return the declared filing name while translating storage failures."""
         try:
             stated = stated_counterparty_filing_name(
-                tax_identifier, country_code=country_code, repository=self._repository
+                tax_identifier,
+                country_code=country_code,
+                repository=self._repository,
+                operation=operation,
             )
         except CounterpartyEstablishmentPersistenceError as exc:
             raise InvoiceSourcePersistenceError("counterparty_filing_name_load") from exc

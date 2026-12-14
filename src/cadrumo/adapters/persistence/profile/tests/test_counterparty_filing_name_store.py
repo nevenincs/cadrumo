@@ -32,7 +32,7 @@ from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.iva.schema import IvaTerritorialScope
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -55,13 +55,16 @@ def _entity(razon_social: str) -> DeclaredPartyFilingName:
     return DeclaredPartyFilingName(kind=DeclaredPartyKind.ENTITY, razon_social=razon_social)
 
 
-def _key() -> str:
-    key = confirmed_counterparty_facts_key(_SUPPLIER_CIF)
+def _key(operation: PinnedAuthorityOperation) -> str:
+    key = confirmed_counterparty_facts_key(_SUPPLIER_CIF, operation=operation)
     assert key is not None
     return key
 
 
-def test_a_stated_name_is_stored_with_its_own_attribution(repository: CounterpartyEstablishmentRepository) -> None:
+def test_a_stated_name_is_stored_with_its_own_attribution(
+    repository: CounterpartyEstablishmentRepository,
+    operation: PinnedAuthorityOperation,
+) -> None:
     stated = record_counterparty_filing_name(
         bucket_id=_BUCKET_ID,
         tax_identifier=_SUPPLIER_CIF,
@@ -69,9 +72,10 @@ def test_a_stated_name_is_stored_with_its_own_attribution(repository: Counterpar
         asserted_by="operator",
         asserted_at=_FIRST_STATED,
         repository=repository,
+        operation=operation,
     )
 
-    loaded = repository.load(_key())
+    loaded = repository.load(_key(operation))
     assert loaded == stated
     assert loaded is not None
     assert loaded.declared_filing_name == _entity("Suministros Ficticios del Norte, S.L.")
@@ -85,15 +89,16 @@ def test_a_name_keeps_the_establishment_answers_and_their_attribution(
     repository: CounterpartyEstablishmentRepository,
 ) -> None:
     canarias = IvaTerritorialScope.from_registry("es_canarias")
-    record_confirmed_counterparty_facts(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        asserted_by="first operator",
-        territorial_scope=canarias,
-        asserted_at=_FIRST_STATED,
-        repository=repository,
-    )
     with bundled_indexed_authority().operation() as operation:
+        record_confirmed_counterparty_facts(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            asserted_by="first operator",
+            territorial_scope=canarias,
+            asserted_at=_FIRST_STATED,
+            repository=repository,
+            operation=operation,
+        )
         record_counterparty_provincia(
             bucket_id=_BUCKET_ID,
             tax_identifier=_SUPPLIER_CIF,
@@ -103,35 +108,38 @@ def test_a_name_keeps_the_establishment_answers_and_their_attribution(
             operation=operation,
         )
 
-    named = record_counterparty_filing_name(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        filing_name=_entity("Suministros Ficticios del Norte, S.L."),
-        asserted_by="second operator",
-        asserted_at=_RESTATED,
-        repository=repository,
-    )
+        named = record_counterparty_filing_name(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            filing_name=_entity("Suministros Ficticios del Norte, S.L."),
+            asserted_by="second operator",
+            asserted_at=_RESTATED,
+            repository=repository,
+            operation=operation,
+        )
 
-    assert repository.load(_key()) == named
-    assert named.territorial_scope == canarias
-    assert named.provincia_code == "35"
-    assert (named.asserted_by, named.asserted_at) == ("first operator", _FIRST_STATED)
-    assert (named.filing_name_asserted_by, named.filing_name_asserted_at) == ("second operator", _RESTATED)
+        assert repository.load(_key(operation)) == named
+        assert named.territorial_scope == canarias
+        assert named.provincia_code == "35"
+        assert (named.asserted_by, named.asserted_at) == ("first operator", _FIRST_STATED)
+        assert (named.filing_name_asserted_by, named.filing_name_asserted_at) == ("second operator", _RESTATED)
 
-    # An establishment confirmation afterwards keeps the stated name.
-    reconfirmed = record_confirmed_counterparty_facts(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        asserted_by="first operator",
-        territorial_scope=canarias,
-        note="checked again",
-        repository=repository,
-    )
-    assert reconfirmed.declared_filing_name == named.declared_filing_name
+        # An establishment confirmation afterwards keeps the stated name.
+        reconfirmed = record_confirmed_counterparty_facts(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            asserted_by="first operator",
+            territorial_scope=canarias,
+            note="checked again",
+            repository=repository,
+            operation=operation,
+        )
+        assert reconfirmed.declared_filing_name == named.declared_filing_name
 
 
 def test_restating_replaces_the_name_and_the_same_name_writes_nothing(
     repository: CounterpartyEstablishmentRepository,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     record_counterparty_filing_name(
         bucket_id=_BUCKET_ID,
@@ -140,6 +148,7 @@ def test_restating_replaces_the_name_and_the_same_name_writes_nothing(
         asserted_by="operator",
         asserted_at=_FIRST_STATED,
         repository=repository,
+        operation=operation,
     )
     retried = record_counterparty_filing_name(
         bucket_id=_BUCKET_ID,
@@ -148,6 +157,7 @@ def test_restating_replaces_the_name_and_the_same_name_writes_nothing(
         asserted_by="someone else",
         asserted_at=_RESTATED,
         repository=repository,
+        operation=operation,
     )
     assert (retried.filing_name_asserted_by, retried.filing_name_asserted_at) == ("operator", _FIRST_STATED)
 
@@ -161,8 +171,9 @@ def test_restating_replaces_the_name_and_the_same_name_writes_nothing(
         asserted_by="someone else",
         asserted_at=_RESTATED,
         repository=repository,
+        operation=operation,
     )
-    assert repository.load(_key()) == restated
+    assert repository.load(_key(operation)) == restated
     assert restated.declared_filing_name == renamed
     assert (restated.filing_name_asserted_by, restated.filing_name_asserted_at) == ("someone else", _RESTATED)
 
@@ -170,6 +181,7 @@ def test_restating_replaces_the_name_and_the_same_name_writes_nothing(
 def test_a_record_written_before_the_name_existed_loads_with_no_name(
     repository: CounterpartyEstablishmentRepository,
     runtime_profile: TestRuntimeProfile,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     confirmed = record_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
@@ -178,12 +190,13 @@ def test_a_record_written_before_the_name_existed_loads_with_no_name(
         territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
         asserted_at=_FIRST_STATED,
         repository=repository,
+        operation=operation,
     )
     objects: SecureObjectRepository = runtime_profile.repository
     namespace = LEDGER_CONFIRMED_COUNTERPARTY_FACTS_NAMESPACE
     record = objects.load(
         namespace.namespace,
-        _key(),
+        _key(operation),
         expected_class=SensitivityClass.FINANCIAL,
         max_supported_version=namespace.schema_version,
     )
@@ -194,14 +207,14 @@ def test_a_record_written_before_the_name_existed_loads_with_no_name(
         del envelope["payload"][member]
     objects.save(
         namespace=namespace.namespace,
-        object_key=_key(),
+        object_key=_key(operation),
         classification=record.classification,
         schema_version=record.schema_version,
         written_at=record.written_at,
         payload=json.dumps(envelope).encode("utf-8"),
     )
 
-    loaded = repository.load(_key())
+    loaded = repository.load(_key(operation))
     assert loaded == confirmed
     assert loaded is not None
     assert loaded.declared_filing_name is None
@@ -212,12 +225,16 @@ def test_a_record_written_before_the_name_existed_loads_with_no_name(
         filing_name=_entity("Suministros Ficticios del Norte, S.L."),
         asserted_by="operator",
         repository=repository,
+        operation=operation,
     )
-    assert repository.load(_key()) == named
+    assert repository.load(_key(operation)) == named
     assert named.territorial_scope == confirmed.territorial_scope
 
 
-def test_an_unverifiable_identifier_holds_no_name(repository: CounterpartyEstablishmentRepository) -> None:
+def test_an_unverifiable_identifier_holds_no_name(
+    repository: CounterpartyEstablishmentRepository,
+    operation: PinnedAuthorityOperation,
+) -> None:
     with pytest.raises(ConfirmedCounterpartyFactsInputError):
         record_counterparty_filing_name(
             bucket_id=_BUCKET_ID,
@@ -225,6 +242,7 @@ def test_an_unverifiable_identifier_holds_no_name(repository: CounterpartyEstabl
             filing_name=_entity("Suministros Ficticios del Norte, S.L."),
             asserted_by="operator",
             repository=repository,
+            operation=operation,
         )
 
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.iva.schema import EUMemberState, IvaTerritorialScope
 from ..counterparty_establishment import (
     ConfirmedCounterpartyFactsInputError,
@@ -34,6 +35,7 @@ _IDENTIFIER = "B00015016"
 
 def test_a_first_confirmation_reports_that_it_recorded(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The baseline the repeat case is measured against."""
     outcome = confirm_counterparty_establishment(
@@ -42,6 +44,7 @@ def test_a_first_confirmation_reports_that_it_recorded(
         asserted_by="operator-a",
         territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
         repository=repository,
+        operation=operation,
     )
 
     assert outcome.recorded is True
@@ -51,6 +54,7 @@ def test_a_first_confirmation_reports_that_it_recorded(
 
 def test_a_repeat_of_the_same_answer_reports_that_it_did_not_record(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The distinction the outcome exists for.
 
@@ -64,6 +68,7 @@ def test_a_repeat_of_the_same_answer_reports_that_it_did_not_record(
         asserted_by="operator-a",
         territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
         repository=repository,
+        operation=operation,
     )
     second = confirm_counterparty_establishment(
         bucket_id=_BUCKET,
@@ -71,6 +76,7 @@ def test_a_repeat_of_the_same_answer_reports_that_it_did_not_record(
         asserted_by="operator-b",
         territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
         repository=repository,
+        operation=operation,
     )
 
     assert first.recorded is True
@@ -81,6 +87,7 @@ def test_a_repeat_of_the_same_answer_reports_that_it_did_not_record(
 
 def test_an_identification_only_confirmation_is_accepted(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Identification is its own axis, answerable without a territory."""
     outcome = confirm_counterparty_establishment(
@@ -89,6 +96,7 @@ def test_an_identification_only_confirmation_is_accepted(
         asserted_by="operator-a",
         identification_state=EUMemberState.from_registry("es"),
         repository=repository,
+        operation=operation,
     )
 
     assert outcome.recorded is True
@@ -98,6 +106,7 @@ def test_an_identification_only_confirmation_is_accepted(
 
 def test_answering_neither_axis_is_refused(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A confirmation with no content is not a confirmation."""
     with pytest.raises(ConfirmedCounterpartyFactsInputError):
@@ -106,11 +115,13 @@ def test_answering_neither_axis_is_refused(
             tax_identifier=_IDENTIFIER,
             asserted_by="operator-a",
             repository=repository,
+            operation=operation,
         )
 
 
 def test_a_refused_confirmation_writes_nothing(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The refusal fires before persistence, not after a partial write."""
     with pytest.raises(ConfirmedCounterpartyFactsInputError):
@@ -119,6 +130,7 @@ def test_a_refused_confirmation_writes_nothing(
             tax_identifier=_IDENTIFIER,
             asserted_by="operator-a",
             repository=repository,
+            operation=operation,
         )
 
     recorded = confirm_counterparty_establishment(
@@ -127,6 +139,7 @@ def test_a_refused_confirmation_writes_nothing(
         asserted_by="operator-a",
         territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
         repository=repository,
+        operation=operation,
     )
 
     # A confirmation landing as a first write proves the refused call stored

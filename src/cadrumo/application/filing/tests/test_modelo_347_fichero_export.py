@@ -132,8 +132,14 @@ class _FilingNames:
             if invoice.counterparty_tax_id is not None
         }
 
-    def filing_name_of(self, tax_identifier: str, *, country_code: str | None) -> DeclaredPartyFilingName | None:
-        del country_code
+    def filing_name_of(
+        self,
+        tax_identifier: str,
+        *,
+        country_code: str | None,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPartyFilingName | None:
+        del country_code, operation
         return self._names.get(tax_identifier)
 
 

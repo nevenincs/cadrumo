@@ -31,6 +31,7 @@ from cadrumo.application.ledger.counterparty_establishment import ConfirmedCount
 from cadrumo.application.ledger.counterparty_establishment_ports import CounterpartyEstablishmentPersistenceError
 from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.core.classifier_input_source import ClassifierInputSource
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .....domain.calculations.registry.eu_member_state_catalogue import require_eu_member_state
 from .....domain.iva.schema import IvaTerritorialScope
@@ -71,14 +72,16 @@ def _fully_populated_fact() -> ConfirmedCounterpartyFacts:
     default here to leave in place -- the fixture states it, and the persisted
     payload carries it.
     """
-    return ConfirmedCounterpartyFacts.create(
-        tax_identifier="B00015016",
-        territorial_scope=IvaTerritorialScope.from_registry("es_canarias"),
-        asserted_by="operator@example.test",
-        identification_state=require_eu_member_state("FR"),
-        note="supplier confirmed established in Las Palmas by telephone on 2026-04-17",
-        asserted_at=_ASSERTED_AT,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ConfirmedCounterpartyFacts.create(
+            tax_identifier="B00015016",
+            territorial_scope=IvaTerritorialScope.from_registry("es_canarias"),
+            asserted_by="operator@example.test",
+            identification_state=require_eu_member_state("FR"),
+            note="supplier confirmed established in Las Palmas by telephone on 2026-04-17",
+            asserted_at=_ASSERTED_AT,
+            operation=operation,
+        )
 
 
 def test_establishment_fact_roundtrips_through_encrypted_storage(
