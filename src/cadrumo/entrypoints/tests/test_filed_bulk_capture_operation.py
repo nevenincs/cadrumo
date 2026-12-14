@@ -84,7 +84,7 @@ class _NeverOpenFiledDataPort:
         self,
         *,
         operation: str,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AbstractAsyncContextManager[FiledDataRegisterPort]:
@@ -110,6 +110,7 @@ class _NeverOpenFiledDataPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> tuple[FiledObservationProtocol, ...]:
         raise AssertionError("unsupported-only preview unexpectedly captured filed observations")
 
@@ -122,6 +123,7 @@ class _NeverOpenFiledDataPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         raise AssertionError("unsupported-only preview unexpectedly captured deferred filed observations")
 

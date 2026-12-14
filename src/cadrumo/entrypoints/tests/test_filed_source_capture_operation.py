@@ -143,6 +143,7 @@ class _SyntheticSourcePort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         assert not self._is_guarded(), "source acquisition must finish before local writes"
         assert effect_guard is not None and on_session_write is not None

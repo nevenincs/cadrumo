@@ -265,6 +265,7 @@ def test_source_capture_revocation_after_remote_fetch_discards_batch(
             operation,
             effect_guard: FiledEffectGuard | None = None,
             on_session_write: SessionWriteReporter | None = None,
+            authority_operation: PinnedAuthorityOperation,
         ):
             del revision
             assert (filing_year, period, operation) == (2025, Period.from_year_and_code(2025, "1T"), "live-filed-read")
@@ -318,6 +319,7 @@ def test_source_capture_revocation_before_finalization_preserves_first_fence(
             operation,
             effect_guard: FiledEffectGuard | None = None,
             on_session_write: SessionWriteReporter | None = None,
+            authority_operation: PinnedAuthorityOperation,
         ):
             del revision, filing_year, period, operation
             assert effect_guard is Guard

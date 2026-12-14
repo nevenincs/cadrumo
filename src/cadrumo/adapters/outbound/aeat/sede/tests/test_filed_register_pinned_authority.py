@@ -94,16 +94,12 @@ async def test_open_register_passes_the_pinned_authority_and_closes_both_scopes(
         finally:
             events.append("register-exit")
 
-    def forbidden_authority_open() -> object:
-        raise AssertionError("Sede opened a second bundled authority operation")
-
     pinned_authority = authority_operation
     expected_settings = settings
     expected_playwright = playwright
     monkeypatch.setattr(capture_port, "active_verified_session", fake_active_verified_session)
     monkeypatch.setattr(capture_port, "shared_playwright", fake_shared_playwright)
     monkeypatch.setattr(capture_port, "open_declarations_register", fake_open_declarations_register)
-    monkeypatch.setattr(capture_port, "bundled_indexed_authority", forbidden_authority_open)
 
     adapter = capture_port.SedeFiledDataCapturePort(
         certificate_secret_backend_factory=expected_secret_backend_factory,

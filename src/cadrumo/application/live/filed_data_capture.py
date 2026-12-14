@@ -130,7 +130,10 @@ async def capture_filed_data(
     bucket_id = require_active_bucket_id()
 
     async with filed_data_port.open_register(
-        operation="live-filed-read", effect_guard=effect_guard, on_session_write=on_session_write
+        operation="live-filed-read",
+        authority_operation=operation,
+        effect_guard=effect_guard,
+        on_session_write=on_session_write,
     ) as register:
         declarations = await await_filed_register_walk(
             register.walk(modelo=modelo, ejercicio=year),
@@ -605,6 +608,7 @@ async def _capture_filed_data_query_pairs(
     events: FiledHistoryEventSink | None = None,
     pair_completed: int = 0,
     pair_total: int | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> int:
     """Walk, cap, and absorb every queryable pair in canonical sweep order."""
     total = pair_total if pair_total is not None else len(query_pairs)
@@ -612,7 +616,10 @@ async def _capture_filed_data_query_pairs(
     await emit_filed_history_phase(events, FILED_HISTORY_PHASE_PAIR_WALK)
     phase_state = _CapturePairPhaseState()
     async with filed_data_port.open_register(
-        operation="live-expedientes-read", effect_guard=effect_guard, on_session_write=on_session_write
+        operation="live-expedientes-read",
+        authority_operation=operation,
+        effect_guard=effect_guard,
+        on_session_write=on_session_write,
     ) as opened_register:
         for code, year in query_pairs:
             pair_completed, limit_reached = await _capture_filed_data_query_pair(
@@ -990,6 +997,7 @@ async def capture_filed_data_bulk(
 
     await _capture_filed_data_query_pairs(
         query_pairs,
+        operation=operation,
         filed_data_port=filed_data_port,
         accumulator=accumulator,
         ports=ports,
@@ -1058,6 +1066,7 @@ async def capture_source_filed_data(
             period=period,
             artefact_sink=ports.observation_persistence.persist_artefact,
             operation="live-filed-read",
+            authority_operation=operation,
         )
     else:
         deferred = await filed_data_port.capture_source_observations_deferred(
@@ -1065,6 +1074,7 @@ async def capture_source_filed_data(
             filing_year=year,
             period=period,
             operation="live-filed-read",
+            authority_operation=operation,
             effect_guard=effect_guard,
             on_session_write=on_session_write,
         )

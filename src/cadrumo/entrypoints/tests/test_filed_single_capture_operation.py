@@ -164,7 +164,7 @@ class _SyntheticFiledPort:
         self,
         *,
         operation: str,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AsyncGenerator[FiledDataRegisterPort]:
@@ -188,6 +188,7 @@ class _SyntheticFiledPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> tuple[FiledObservationProtocol, ...]:
         del revision, filing_year, period, artefact_sink, operation
         raise AssertionError("single-pair capture must not capture filing sources")
@@ -201,6 +202,7 @@ class _SyntheticFiledPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         del revision, filing_year, period, operation
         raise AssertionError("single-pair capture must not defer filing source capture")

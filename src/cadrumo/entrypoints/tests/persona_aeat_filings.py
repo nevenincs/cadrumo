@@ -250,7 +250,7 @@ class RecordedAeatRegister:
         self,
         *,
         operation: str,
-        authority_operation: PinnedAuthorityOperation | None = None,
+        authority_operation: PinnedAuthorityOperation,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
     ) -> AsyncGenerator[FiledDataRegisterPort]:
@@ -287,6 +287,7 @@ class RecordedAeatRegister:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> tuple[FiledObservationProtocol, ...]:
         raise NotImplementedError("the recorded register holds declarations, not registry-selected sources")
 
@@ -299,6 +300,7 @@ class RecordedAeatRegister:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> DeferredFiledObservations:
         raise NotImplementedError("the recorded register holds declarations, not registry-selected sources")
 
