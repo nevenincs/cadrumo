@@ -110,8 +110,9 @@ def _delete_profile_through_custody(profile_id: str, *, root: Path) -> None:
         observed_at=observed_at,
     )
     lifecycle = ProfileCapsuleLifecycle(root=root)
-    journal = lifecycle.prepare_delete(profile_id=identity)
-    lifecycle.delete(lifecycle.confirm_delete(journal))
+    with bundled_indexed_authority().operation() as authority_operation:
+        journal = lifecycle.prepare_delete(profile_id=identity, authority_operation=authority_operation)
+        lifecycle.delete(lifecycle.confirm_delete(journal), authority_operation=authority_operation)
 
 
 def _remove_bucket_directory_out_of_band(profile_id: str, *, root: Path) -> None:

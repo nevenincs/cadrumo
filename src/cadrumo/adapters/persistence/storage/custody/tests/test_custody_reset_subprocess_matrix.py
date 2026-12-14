@@ -27,6 +27,7 @@ from ......application.user_profile.custody_transactions import ProfileCustodyTr
 from ......application.user_profile.lifecycle import ProfileCapsuleLifecycle
 from ......core.storage_taxonomy import StorageCategory
 from ......core.storage_taxonomy_locations import storage_location
+from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ...tests.secure_sql import isolated_profile_storage_root
 from ..errors import ProfileCustodyRecoveryGuidance, ProfileCustodyRefusal
 
@@ -126,7 +127,7 @@ profile_id = sys.argv[2]
 with open_test_profile_session(profile_id):
     register_minimal_profile(profile_id=profile_id, record_empty_legal_hold=True)
 lifecycle = ProfileCapsuleLifecycle(root=root)
-journal = lifecycle.prepare_delete(profile_id=UUID(profile_id))
+journal = lifecycle.prepare_delete(profile_id=UUID(profile_id), authority_operation=reset_ports["authority_operation"])
 confirmation = lifecycle.confirm_delete(journal)
 print(journal.transaction_id, flush=True)
 os._exit(97)
@@ -251,7 +252,8 @@ def test_crash_between_confirm_and_delete_leaves_an_intact_capsule_and_no_resuma
         ):
             ProfileCustodyTransactionService(root=root).recover_create(stale_transaction_id)
 
-        journal = lifecycle.prepare_delete(profile_id=_PROFILE_ID)
-        confirmation = lifecycle.confirm_delete(journal)
-        lifecycle.delete(confirmation)
+        with bundled_indexed_authority().operation() as authority_operation:
+            journal = lifecycle.prepare_delete(profile_id=_PROFILE_ID, authority_operation=authority_operation)
+            confirmation = lifecycle.confirm_delete(journal)
+            lifecycle.delete(confirmation, authority_operation=authority_operation)
         assert not capsule.exists()

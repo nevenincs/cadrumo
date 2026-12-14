@@ -25,6 +25,7 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import open_test_profile_session
 from cadrumo.application.user_profile.custody_hold_models import ProfileCustodyRetentionOverride
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .test_config_reset import (
     OVERRIDE_REASON,
@@ -70,10 +71,11 @@ def test_the_override_clears_a_filing_hold_and_is_recorded_in_the_journal(tmp_pa
 
     with isolated_reset_root(tmp_path) as root:
         _held_profile(root)
-        with open_test_profile_session(_PROFILE_ID):
+        with open_test_profile_session(_PROFILE_ID), bundled_indexed_authority().operation() as authority_operation:
             journal = ProfileCapsuleLifecycle().prepare_delete(
                 profile_id=UUID(_PROFILE_ID),
                 retention_override=_override(),
+                authority_operation=authority_operation,
             )
 
         assert journal.hold_assessment is not None
@@ -102,10 +104,15 @@ def test_an_open_legal_case_still_refuses_with_a_valid_override(tmp_path: Path) 
             observed_at=datetime.now(UTC),
         )
 
-        with open_test_profile_session(_PROFILE_ID), pytest.raises(ProfileCustodyTransactionRefusalError):
+        with (
+            open_test_profile_session(_PROFILE_ID),
+            bundled_indexed_authority().operation() as authority_operation,
+            pytest.raises(ProfileCustodyTransactionRefusalError),
+        ):
             ProfileCapsuleLifecycle().prepare_delete(
                 profile_id=UUID(_PROFILE_ID),
                 retention_override=_override(),
+                authority_operation=authority_operation,
             )
 
         assert _bucket_dir(root).is_dir()
@@ -124,10 +131,15 @@ def test_an_override_is_refused_where_no_filing_hold_blocks(tmp_path: Path) -> N
     with isolated_reset_root(tmp_path) as root:
         create_profile(_PROFILE_ID, label="No hold", tax_id="00001501Y")
 
-        with open_test_profile_session(_PROFILE_ID), pytest.raises(ProfileCustodyTransactionRefusalError):
+        with (
+            open_test_profile_session(_PROFILE_ID),
+            bundled_indexed_authority().operation() as authority_operation,
+            pytest.raises(ProfileCustodyTransactionRefusalError),
+        ):
             ProfileCapsuleLifecycle().prepare_delete(
                 profile_id=UUID(_PROFILE_ID),
                 retention_override=_override(),
+                authority_operation=authority_operation,
             )
 
         assert _bucket_dir(root).is_dir()
@@ -145,11 +157,12 @@ def test_a_legal_case_opened_after_preparation_still_stops_the_execution(tmp_pat
 
     with isolated_reset_root(tmp_path) as root:
         _held_profile(root)
-        with open_test_profile_session(_PROFILE_ID):
+        with open_test_profile_session(_PROFILE_ID), bundled_indexed_authority().operation() as authority_operation:
             lifecycle = ProfileCapsuleLifecycle()
             journal = lifecycle.prepare_delete(
                 profile_id=UUID(_PROFILE_ID),
                 retention_override=_override(),
+                authority_operation=authority_operation,
             )
             confirmation = lifecycle.confirm_delete(journal)
 
@@ -160,6 +173,6 @@ def test_a_legal_case_opened_after_preparation_still_stops_the_execution(tmp_pat
             )
 
             with pytest.raises(ProfileCustodyTransactionRefusalError):
-                lifecycle.delete(confirmation)
+                lifecycle.delete(confirmation, authority_operation=authority_operation)
 
         assert _bucket_dir(root).is_dir()

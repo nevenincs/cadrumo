@@ -130,9 +130,12 @@ def _authorise_clear_hold(root: Path, profile_id: UUID) -> None:
 
 def _destroy(root: Path, profile_id: UUID) -> None:
     """Run the real prepare / confirm / execute custody deletion."""
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
     lifecycle = ProfileCapsuleLifecycle(root=root)
-    journal = lifecycle.prepare_delete(profile_id=profile_id)
-    lifecycle.delete(lifecycle.confirm_delete(journal))
+    with bundled_indexed_authority().operation() as authority_operation:
+        journal = lifecycle.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
+        lifecycle.delete(lifecycle.confirm_delete(journal), authority_operation=authority_operation)
 
 
 def test_destroying_a_profile_clears_its_durable_failed_login_backoff(tmp_path: Path) -> None:
@@ -206,10 +209,16 @@ def test_destroying_a_profile_records_both_session_owner_effects(tmp_path: Path)
         try:
             profile_id, _live = _register_with_a_live_process_secret(storage_root)
             _authorise_clear_hold(storage_root, profile_id)
-            service = ProfileCustodyTransactionService(root=storage_root)
-            journal = service.prepare_delete(profile_id=profile_id)
+            from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
-            service.execute_delete(service.confirmation_for(journal))
+            service = ProfileCustodyTransactionService(root=storage_root)
+            with bundled_indexed_authority().operation() as authority_operation:
+                journal = service.prepare_delete(profile_id=profile_id, authority_operation=authority_operation)
+
+                service.execute_delete(
+                    service.confirmation_for(journal),
+                    authority_operation=authority_operation,
+                )
 
             process_receipt = service._repository.load_owner_receipt(
                 journal.transaction_id,

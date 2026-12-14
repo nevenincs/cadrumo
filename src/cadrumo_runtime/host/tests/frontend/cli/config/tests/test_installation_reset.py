@@ -44,6 +44,7 @@ from cadrumo.core.async_cleanup import has_async_cleanup_failure
 from cadrumo.core.config import override_settings
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.operations import OperationFrontendProjection
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.cli.operation_installation import run_installation_act
 from cadrumo.tests.env_scope import derived_storage_settings, scoped_env_var
 from cadrumo_client.commands.errors import CliOperationStillRunningError, CliRefusedBoundaryError
@@ -261,12 +262,15 @@ def _interrupt_the_first_capsule_deletion(monkeypatch: pytest.MonkeyPatch, error
     interruption = error or OSError("synthetic interruption before the first capsule is deleted")
 
     def interrupted_once(
-        owner: ProfileCapsuleLifecycle, confirmation: ProfileCustodyDeleteConfirmation
+        owner: ProfileCapsuleLifecycle,
+        confirmation: ProfileCustodyDeleteConfirmation,
+        *,
+        authority_operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyTransactionReceipt:
         attempts.append(confirmation)
         if len(attempts) == 1:
             raise interruption
-        return original_delete(owner, confirmation)
+        return original_delete(owner, confirmation, authority_operation=authority_operation)
 
     monkeypatch.setattr(ProfileCapsuleLifecycle, "delete", interrupted_once)
 

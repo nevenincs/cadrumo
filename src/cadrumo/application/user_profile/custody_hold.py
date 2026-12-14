@@ -11,6 +11,7 @@ from ...core.paths import effective_storage_root
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_location
 from ...core.time.utc import validate_utc_aware
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..profile_deletion_hold_contract import (
     ProfileDeletionHoldOwner,
     ProfileDeletionHoldOwnerProjection,
@@ -66,9 +67,15 @@ class _ProfileCustodyHoldEvidenceOwner:
             / owner
         )
 
-    def refresh(self, profile_id: UUID, *, now: datetime) -> ProfileCustodyHoldEvidence:
+    def refresh(
+        self,
+        profile_id: UUID,
+        *,
+        now: datetime,
+        operation: PinnedAuthorityOperation,
+    ) -> ProfileCustodyHoldEvidence:
         store = default_profile_custody_local_record_store()
-        projection = self._owner_projection(profile_id, now=now)
+        projection = self._owner_projection(profile_id, now=now, operation=operation)
         evidence = evidence_from_owner_projection(projection)
         try:
             store.ensure_directory(self._root.parent.parent)
@@ -86,7 +93,13 @@ class _ProfileCustodyHoldEvidenceOwner:
             ) from exc
         return evidence
 
-    def _owner_projection(self, profile_id: UUID, *, now: datetime) -> ProfileDeletionHoldOwnerProjection:
+    def _owner_projection(
+        self,
+        profile_id: UUID,
+        *,
+        now: datetime,
+        operation: PinnedAuthorityOperation,
+    ) -> ProfileDeletionHoldOwnerProjection:
         try:
             # Deferred to break the import cycle these owner packages form with
             # custody, not to reach past their facades: each names its owning
@@ -95,18 +108,16 @@ class _ProfileCustodyHoldEvidenceOwner:
                 from ..evidence.profile_legal_hold import LegalHoldCaseAuthority
 
                 return LegalHoldCaseAuthority(root=self._storage_root).project(profile_id, now=now)
-            from ...domain.calculations.registry.authority import bundled_indexed_authority
             from ..filing.retention import FilingRetentionAuthority
 
             # The retention floor is a dated registry scalar, so projecting it
             # needs the authority pinned for this read exactly as every other
             # governed-fact consumer does.
-            with bundled_indexed_authority().operation() as operation:
-                return FilingRetentionAuthority(root=self._storage_root).project(
-                    profile_id,
-                    now=now,
-                    authority=operation,
-                )
+            return FilingRetentionAuthority(root=self._storage_root).project(
+                profile_id,
+                now=now,
+                authority=operation,
+            )
         except FileNotFoundError as exc:
             raise ProfileCustodyTransactionRefusalError(f"canonical {self._owner} hold owner facts are absent") from exc
         except ProfileCustodyTransactionError:
@@ -128,12 +139,18 @@ class ProfileCustodyHoldAuthority:
         self._legal = _ProfileCustodyHoldEvidenceOwner(root=root, owner=ProfileDeletionHoldOwner.LEGAL)
         self._filing = _ProfileCustodyHoldEvidenceOwner(root=root, owner=ProfileDeletionHoldOwner.FILING)
 
-    def assess(self, profile_id: UUID, *, now: datetime) -> ProfileCustodyHoldAssessment:
+    def assess(
+        self,
+        profile_id: UUID,
+        *,
+        now: datetime,
+        operation: PinnedAuthorityOperation,
+    ) -> ProfileCustodyHoldAssessment:
         """Return the joined deletion-preflight assessment for a profile at ``now``."""
         validate_utc_aware(now)
         return ProfileCustodyHoldAssessment.from_owner_evidence(
-            legal=self._legal.refresh(profile_id, now=now),
-            filing=self._filing.refresh(profile_id, now=now),
+            legal=self._legal.refresh(profile_id, now=now, operation=operation),
+            filing=self._filing.refresh(profile_id, now=now, operation=operation),
         )
 
 

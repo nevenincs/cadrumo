@@ -15,6 +15,7 @@ from ...core.profile_archive_limits import PROFILE_ARCHIVE_MAX_DATABASE_BYTES
 from ...core.profile_publication import ProfilePublicationKind
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_location
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.user_profile.values import UserProfileRecord
 from .aggregate import CommittedProfileView, ProfileRestoreAuthority
 from .capsule_record import (
@@ -227,6 +228,7 @@ class ProfileCapsuleLifecycle:
         profile_id: UUID,
         retention_override: ProfileCustodyRetentionOverride | None = None,
         requires_inactive_target: bool = False,
+        authority_operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyTransactionJournal:
         """Prepare one local deletion, carrying any operator retention authorisation.
 
@@ -239,15 +241,21 @@ class ProfileCapsuleLifecycle:
             profile_id=profile_id,
             retention_override=retention_override,
             requires_inactive_target=requires_inactive_target,
+            authority_operation=authority_operation,
         )
 
     def confirm_delete(self, journal: ProfileCustodyTransactionJournal) -> ProfileCustodyDeleteConfirmation:
         """Bind a deletion confirmation to a prepared journal."""
         return self._transactions.confirmation_for(journal)
 
-    def delete(self, confirmation: ProfileCustodyDeleteConfirmation) -> ProfileCustodyTransactionReceipt:
+    def delete(
+        self,
+        confirmation: ProfileCustodyDeleteConfirmation,
+        *,
+        authority_operation: PinnedAuthorityOperation,
+    ) -> ProfileCustodyTransactionReceipt:
         """Execute a confirmed profile deletion."""
-        return self._transactions.execute_delete(confirmation)
+        return self._transactions.execute_delete(confirmation, authority_operation=authority_operation)
 
 
 __all__ = ["ProfileCapsuleLifecycle"]

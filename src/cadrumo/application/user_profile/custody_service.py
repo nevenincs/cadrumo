@@ -16,6 +16,7 @@ from ...core.logging import get_logger
 from ...core.paths import effective_storage_root
 from ...core.profile_publication import ProfilePublicationKind, ProfilePublicationKindValue
 from ...core.time.clock import now as clock_utc_now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .custody_hold import ProfileCustodyHoldAuthority
 from .custody_hold_models import ProfileCustodyRetentionOverride, hold_permits_local_deletion
 from .custody_ports import ProfileCustodyPort, profile_custody_port
@@ -138,6 +139,7 @@ class ProfileCustodyTransactionService:
         retention_override: ProfileCustodyRetentionOverride | None = None,
         requires_inactive_target: bool = False,
         now: datetime | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyTransactionJournal:
         """Record all local preflight evidence before any destructive action.
 
@@ -160,7 +162,7 @@ class ProfileCustodyTransactionService:
                 profile_id=profile_id,
                 requires_inactive_target=requires_inactive_target,
             )
-            hold_assessment = self._holds.assess(profile_id, now=instant)
+            hold_assessment = self._holds.assess(profile_id, now=instant, operation=authority_operation)
             if retention_override is not None and not hold_assessment.filing_hold:
                 raise ProfileCustodyTransactionRefusalError(
                     "retention override presented where no filing hold blocks deletion"
@@ -647,6 +649,7 @@ class ProfileCustodyTransactionService:
         confirmation: ProfileCustodyDeleteConfirmation,
         *,
         now: datetime | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyTransactionReceipt:
         """Execute or resume one fully confirmed local deletion; never touch external state.
 
@@ -668,7 +671,7 @@ class ProfileCustodyTransactionService:
                 self._validate_confirmation(journal, confirmation)
                 receipt = self._repository.load_receipt(journal.transaction_id)
                 if receipt is None:
-                    receipt = self._resume_delete(journal, instant)
+                    receipt = self._resume_delete(journal, instant, authority_operation=authority_operation)
                 elif journal.state is not ProfileCustodyTransactionState.COMPLETE:
                     self._repository.save_journal(
                         journal.with_update(state=ProfileCustodyTransactionState.COMPLETE, updated_at=instant)
@@ -691,6 +694,8 @@ class ProfileCustodyTransactionService:
         self,
         journal: ProfileCustodyTransactionJournal,
         instant: datetime,
+        *,
+        authority_operation: PinnedAuthorityOperation,
     ) -> ProfileCustodyTransactionReceipt:
         """Advance the ordered local-delete owners from the prepared journal.
 
@@ -702,7 +707,7 @@ class ProfileCustodyTransactionService:
             profile_id=journal.profile_id,
             requires_inactive_target=journal.requires_inactive_target,
         )
-        self._validate_current_delete_hold(journal, instant)
+        self._validate_current_delete_hold(journal, instant, authority_operation=authority_operation)
         inventory_value = _staged(journal.inventory, field="inventory")
         inventory_digest = inventory_value.digest
         journal = self._mark_delete_prepared(journal, instant)
@@ -745,6 +750,8 @@ class ProfileCustodyTransactionService:
         self,
         journal: ProfileCustodyTransactionJournal,
         instant: datetime,
+        *,
+        authority_operation: PinnedAuthorityOperation,
     ) -> None:
         """Require the original hold assessment to remain current at execution.
 
@@ -787,7 +794,7 @@ class ProfileCustodyTransactionService:
             retention_override=override,
         ):
             raise ProfileCustodyTransactionRefusalError("a legal or filing hold blocks local profile deletion")
-        current_hold = self._holds.assess(journal.profile_id, now=instant)
+        current_hold = self._holds.assess(journal.profile_id, now=instant, operation=authority_operation)
         recorded = journal.hold_assessment
         dispositions_changed = (
             current_hold.profile_id != recorded.profile_id

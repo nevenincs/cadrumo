@@ -27,6 +27,7 @@ from cadrumo.core.config import Settings
 from cadrumo.core.profile_publication import ProfilePublicationKind
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.core.storage_taxonomy_locations import storage_location
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.tests.process_results import receive_process_result
 
@@ -84,11 +85,15 @@ def _touch_lock(root: Path, profile_id: UUID) -> None:
         pass
 
 
-def _delete(root: Path, profile_id: UUID) -> None:
+def _delete(root: Path, profile_id: UUID, *, authority_operation: PinnedAuthorityOperation) -> None:
     service = ProfileCustodyTransactionService(root=root)
     _clear_holds(root, profile_id)
-    journal = service.prepare_delete(profile_id=profile_id, now=_INSTANT)
-    service.execute_delete(service.confirmation_for(journal), now=_INSTANT)
+    journal = service.prepare_delete(profile_id=profile_id, now=_INSTANT, authority_operation=authority_operation)
+    service.execute_delete(
+        service.confirmation_for(journal),
+        now=_INSTANT,
+        authority_operation=authority_operation,
+    )
 
 
 def _hold_profile_lock_leaf_in_sibling(leaf_text: str, release_event: Any, result_queue: Any) -> None:
@@ -100,12 +105,14 @@ def _hold_profile_lock_leaf_in_sibling(leaf_text: str, release_event: Any, resul
         release_event.wait(30)
 
 
-def test_delete_removes_its_profile_lock_leaf_and_keeps_a_live_one(tmp_path: Path) -> None:
+def test_delete_removes_its_profile_lock_leaf_and_keeps_a_live_one(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     _publish_capsule(tmp_path, _DELETED)
     _publish_capsule(tmp_path, _LIVE)
     _touch_lock(tmp_path, _LIVE)
 
-    _delete(tmp_path, _DELETED)
+    _delete(tmp_path, _DELETED, authority_operation=authority_operation)
 
     assert _lock_leaves(tmp_path) == {_lock_leaf(tmp_path, _LIVE).name}
     assert (_buckets(tmp_path) / str(_LIVE)).is_dir()

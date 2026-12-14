@@ -1060,9 +1060,10 @@ def _delete_targets(
             profile_id=UUID(target.bucket_id),
             retention_override=_custody_retention_override(target),
             requires_inactive_target=False,
+            authority_operation=authority_operation,
         )
         confirmation = lifecycle.confirm_delete(journal)
-        result = lifecycle.delete(confirmation)
+        result = lifecycle.delete(confirmation, authority_operation=authority_operation)
         target = _update_target(
             target,
             phase=ConfigResetTargetPhase.DELETED,
