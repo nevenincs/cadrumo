@@ -497,8 +497,9 @@ class JustificanteCaptureSnapshotService(
         *,
         filing_year: int | None = None,
         state: SnapshotLifecycleState | None = SnapshotLifecycleState.ACTIVE,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[JustificanteCaptureSnapshot, ...]:
-        snapshots: tuple[JustificanteCaptureSnapshot, ...] = super().list_snapshots()
+        snapshots: tuple[JustificanteCaptureSnapshot, ...] = super().list_snapshots(operation=operation)
         if filing_year is not None:
             snapshots = tuple(snapshot for snapshot in snapshots if snapshot.filing_year == filing_year)
         if state is not None:

@@ -28,7 +28,7 @@ from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.type_guards import is_object_mapping
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.ids import BindingId
@@ -557,11 +557,8 @@ class Borrador100SnapshotService(SnapshotService[Borrador100Snapshot, _Borrador1
         *,
         filing_year: int | None = None,
         state: SnapshotLifecycleState | None = SnapshotLifecycleState.ACTIVE,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[Borrador100Snapshot, ...]:
-        if operation is None:
-            with bundled_indexed_authority().operation() as pinned:
-                return self._list_snapshots_current(operation=pinned, filing_year=filing_year, state=state)
         return self._list_snapshots_current(operation=operation, filing_year=filing_year, state=state)
 
     def _list_snapshots_current(
@@ -573,16 +570,13 @@ class Borrador100SnapshotService(SnapshotService[Borrador100Snapshot, _Borrador1
     ) -> tuple[Borrador100Snapshot, ...]:
         return tuple(
             require_borrador_100_snapshot_coordinates_current(snapshot, operation=operation)
-            for snapshot in self._selected_snapshots(filing_year=filing_year, state=state)
+            for snapshot in self._selected_snapshots(filing_year=filing_year, state=state, operation=operation)
         )
 
     def _selected_snapshots(
-        self,
-        *,
-        filing_year: int | None,
-        state: SnapshotLifecycleState | None,
+        self, *, filing_year: int | None, state: SnapshotLifecycleState | None, operation: PinnedAuthorityOperation
     ) -> tuple[Borrador100Snapshot, ...]:
-        return self._selected_from(super().list_snapshots(), filing_year=filing_year, state=state)
+        return self._selected_from(super().list_snapshots(operation=operation), filing_year=filing_year, state=state)
 
     @staticmethod
     def _selected_from(

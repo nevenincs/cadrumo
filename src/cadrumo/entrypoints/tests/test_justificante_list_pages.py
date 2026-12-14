@@ -76,7 +76,11 @@ def test_pages_serve_every_active_capture_once_newest_first_and_refuse_a_foreign
         active = [
             [_capture(service, axis, version) for version in range(_RECAPTURES + 1)][-1] for axis in range(_ACTIVE)
         ]
-        assert len(service.list_snapshots(state=SnapshotLifecycleState.SUPERSEDED)) == _ACTIVE * _RECAPTURES
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                len(service.list_snapshots(state=SnapshotLifecycleState.SUPERSEDED, operation=operation))
+                == _ACTIVE * _RECAPTURES
+            )
 
         definition = build_justificante_list_definition(build_justificante_capture_service)
         registry = OperationRegistry(

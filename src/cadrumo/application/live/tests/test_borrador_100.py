@@ -369,7 +369,8 @@ def test_borrador_100_snapshot_service_deduplicates_identical_captures() -> None
     second = capture()
 
     assert first == second
-    assert service.list_snapshots() == (first,)
+    with bundled_indexed_authority().operation() as operation:
+        assert service.list_snapshots(operation=operation) == (first,)
 
 
 def test_borrador_100_snapshot_service_supersedes_prior_current_snapshot() -> None:
@@ -396,13 +397,15 @@ def test_borrador_100_snapshot_service_supersedes_prior_current_snapshot() -> No
 
     assert repository.load(older.snapshot_id).state is SnapshotLifecycleState.SUPERSEDED
     assert repository.load(older.snapshot_id).superseded_by_snapshot_id == newer.snapshot_id
-    assert service.list_snapshots() == (newer,)
-    assert service.list_snapshots(state=None) == (
-        older.model_copy(
-            update={"state": SnapshotLifecycleState.SUPERSEDED, "superseded_by_snapshot_id": newer.snapshot_id},
-        ),
-        newer,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        assert service.list_snapshots(operation=operation) == (newer,)
+    with bundled_indexed_authority().operation() as operation:
+        assert service.list_snapshots(state=None, operation=operation) == (
+            older.model_copy(
+                update={"state": SnapshotLifecycleState.SUPERSEDED, "superseded_by_snapshot_id": newer.snapshot_id},
+            ),
+            newer,
+        )
 
 
 def test_borrador_100_snapshot_service_preserves_newer_current_for_out_of_order_capture() -> None:
@@ -430,7 +433,8 @@ def test_borrador_100_snapshot_service_preserves_newer_current_for_out_of_order_
     assert repository.load(newer.snapshot_id).state is SnapshotLifecycleState.ACTIVE
     assert repository.load(older.snapshot_id).state is SnapshotLifecycleState.SUPERSEDED
     assert repository.load(older.snapshot_id).superseded_by_snapshot_id == newer.snapshot_id
-    assert service.list_snapshots() == (newer,)
+    with bundled_indexed_authority().operation() as operation:
+        assert service.list_snapshots(operation=operation) == (newer,)
 
 
 def test_borrador_reading_reads_the_store_once_and_reports_the_older_rows_store_wide() -> None:
