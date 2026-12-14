@@ -109,7 +109,10 @@ def test_objective_estimation_exclusion_advisory_fires_for_settled_year_excess()
         objective_estimation_prior_year_purchases_eur=Decimal("250000.01"),
     )
 
-    findings = objective_estimation_exclusion_advisory_findings(work_unit=_work_unit(), profile=profile)
+    with bundled_indexed_authority().operation() as operation:
+        findings = objective_estimation_exclusion_advisory_findings(
+            work_unit=_work_unit(), profile=profile, authority=operation
+        )
 
     assert len(findings) == 4
     assert {finding.kind for finding in findings} == {ModeloVerificationFindingKind.ADVISORY}
@@ -154,10 +157,12 @@ def test_objective_estimation_exclusion_advisory_reverts_to_article31_after_dt32
         objective_estimation_prior_year_purchases_eur=Decimal("250000.01"),
     )
 
-    findings = objective_estimation_exclusion_advisory_findings(
-        work_unit=_work_unit(filing_year=filing_year),
-        profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = objective_estimation_exclusion_advisory_findings(
+            work_unit=_work_unit(filing_year=filing_year),
+            profile=profile,
+            authority=operation,
+        )
 
     assert len(findings) == 4
     assert all(finding.message_facts["filing_year"] == filing_year for finding in findings)
@@ -173,10 +178,12 @@ def test_objective_estimation_exclusion_advisory_uses_article31_for_the_invoice_
         objective_estimation_prior_year_invoice_gross_income_eur=Decimal("125000.01"),
     )
 
-    findings = objective_estimation_exclusion_advisory_findings(
-        work_unit=_work_unit(filing_year=filing_year),
-        profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = objective_estimation_exclusion_advisory_findings(
+            work_unit=_work_unit(filing_year=filing_year),
+            profile=profile,
+            authority=operation,
+        )
 
     assert len(findings) == 1
     assert findings[0].legal_refs == ("ley-35-2006:art-31",)
@@ -191,10 +198,12 @@ def test_objective_estimation_exclusion_advisory_does_not_project_beyond_officia
         objective_estimation_prior_year_purchases_eur=Decimal("999999.00"),
     )
 
-    findings = objective_estimation_exclusion_advisory_findings(
-        work_unit=_work_unit(filing_year=2027),
-        profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        findings = objective_estimation_exclusion_advisory_findings(
+            work_unit=_work_unit(filing_year=2027),
+            profile=profile,
+            authority=operation,
+        )
 
     assert findings == ()
 
@@ -236,6 +245,9 @@ def test_objective_estimation_exclusion_advisory_does_not_apply_direct_estimatio
         objective_estimation_prior_year_gross_income_eur=Decimal("999999.00"),
     )
 
-    findings = objective_estimation_exclusion_advisory_findings(work_unit=_work_unit(), profile=profile)
+    with bundled_indexed_authority().operation() as operation:
+        findings = objective_estimation_exclusion_advisory_findings(
+            work_unit=_work_unit(), profile=profile, authority=operation
+        )
 
     assert findings == ()

@@ -131,7 +131,9 @@ def append_revision_advisory_findings(
     ):
         if finding is not None:
             findings.append(finding)
-    findings.extend(objective_estimation_exclusion_advisory_findings(work_unit=work_unit, profile=profile))
+    findings.extend(
+        objective_estimation_exclusion_advisory_findings(work_unit=work_unit, profile=profile, authority=operation)
+    )
     findings.extend(
         attribution_received_omission_advisory_findings(
             work_unit=work_unit,
