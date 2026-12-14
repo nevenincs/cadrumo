@@ -83,10 +83,13 @@ def _evidence(data: bytes, shape: DocumentShape, mime_type: str) -> EvidenceInpu
 
 def _ports(evidence: EvidenceInput) -> InvoiceDraftExtractionPorts:
     """The composed readers, with evidence resolution handed the document directly."""
-    return replace(
-        invoice_draft_extraction_ports(evidence_ports=build_ledger_evidence_ports(bucket_id=_BUCKET_ID)),
-        resolve_evidence_input=lambda *_args: evidence,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return replace(
+            invoice_draft_extraction_ports(
+                evidence_ports=build_ledger_evidence_ports(bucket_id=_BUCKET_ID), operation=operation
+            ),
+            resolve_evidence_input=lambda *_args: evidence,
+        )
 
 
 def _extract(evidence: EvidenceInput, settings: Settings, operation: PinnedAuthorityOperation) -> InvoiceDraft:

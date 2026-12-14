@@ -99,7 +99,7 @@ def prepare_evidence_followup_conformance_case(
         ),
     )
     bucket_id = str(profile_id)
-    invoice_ports = build_invoice_evidence_operation_ports(bucket_id=bucket_id)
+    invoice_ports = build_invoice_evidence_operation_ports(bucket_id=bucket_id, operation=operation)
     source = (
         Path(__file__).resolve().parents[2]
         / "application/ledger/tests/_evidence_corpus/facturae_32_recargo_invoice.xml"

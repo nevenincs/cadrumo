@@ -14,10 +14,11 @@ import pytest
 from ....core.config import Settings
 from ....core.config_support import LLMProvider
 from ....core.operations import OperationEffect, profile_operation_subject
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations.models import OperationRequest
 from ...operations.owner import OperationExecutorContext
 from .. import invoice_evidence_extract_operation as extract_operation
-from .. import invoice_evidence_operation as operation
+from .. import invoice_evidence_operation as evidence_operation
 from ..invoice_draft_extraction_ports import EvidenceConsentProof, InvoiceDraftExtractionPorts
 from ..invoice_draft_records import InvoiceDraft
 
@@ -74,13 +75,14 @@ def _context(recorder: _Recorder) -> OperationExecutorContext:
 def _factory(
     recorder: _Recorder,
     hooks: list[tuple[Callable[[], None] | None, Callable[[bool], None] | None]],
-) -> operation.InvoiceEvidenceOperationPortsFactory:
+) -> evidence_operation.InvoiceEvidenceOperationPortsFactory:
     def make(
         *,
         bucket_id: str,
+        operation: PinnedAuthorityOperation,
         before_consent_save: Callable[[], None] | None = None,
         after_consent_save: Callable[[bool], None] | None = None,
-    ) -> operation.InvoiceEvidenceOperationPorts:
+    ) -> evidence_operation.InvoiceEvidenceOperationPorts:
         assert bucket_id == str(_PROFILE)
         hooks.append((before_consent_save, after_consent_save))
 
@@ -91,14 +93,16 @@ def _factory(
             recorder.timeline.append(("mint", content_sha256))
             return cast(EvidenceConsentProof, SimpleNamespace(evidence_content_address=content_sha256))
 
-        return operation.InvoiceEvidenceOperationPorts(
+        return evidence_operation.InvoiceEvidenceOperationPorts(
             bucket_id=bucket_id,
             settings=cast(Settings, object()),
-            evidence_ports=cast(operation.LedgerEvidencePorts, object()),
+            evidence_ports=cast(evidence_operation.LedgerEvidencePorts, object()),
             extraction_ports=cast(InvoiceDraftExtractionPorts, object()),
-            catalogue_creation_ports=cast(operation.CatalogueCreationPorts, object()),
-            invoice_confirmation_ports=cast(operation.InvoiceConfirmationPorts, object()),
-            counterparty_establishment_repository=cast(operation.CounterpartyEstablishmentRepositoryProtocol, object()),
+            catalogue_creation_ports=cast(evidence_operation.CatalogueCreationPorts, object()),
+            invoice_confirmation_ports=cast(evidence_operation.InvoiceConfirmationPorts, object()),
+            counterparty_establishment_repository=cast(
+                evidence_operation.CounterpartyEstablishmentRepositoryProtocol, object()
+            ),
             mint_consent=mint,
         )
 
@@ -125,7 +129,7 @@ async def test_on_host_executor_captures_full_draft_with_no_consent_write(monkey
     recorder = _Recorder()
     hooks: list[tuple[Callable[[], None] | None, Callable[[bool], None] | None]] = []
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation, "require_active_bucket_id", lambda: str(_PROFILE))
+    monkeypatch.setattr(evidence_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     monkeypatch.setattr(extract_operation, "resolve_invoice_evidence_authority_legends", lambda _context: ())
 
     def read(**kwargs: object) -> InvoiceDraft:
@@ -160,7 +164,7 @@ async def test_off_host_executor_reports_the_actual_append_effect(
     recorder = _Recorder()
     hooks: list[tuple[Callable[[], None] | None, Callable[[bool], None] | None]] = []
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation, "require_active_bucket_id", lambda: str(_PROFILE))
+    monkeypatch.setattr(evidence_operation, "require_active_bucket_id", lambda: str(_PROFILE))
     monkeypatch.setattr(extract_operation, "resolve_invoice_evidence_authority_legends", lambda _context: ())
     monkeypatch.setattr(
         extract_operation.PurchaseInvoiceEvidenceService,

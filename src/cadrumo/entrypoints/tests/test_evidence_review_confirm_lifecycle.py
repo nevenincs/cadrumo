@@ -127,7 +127,7 @@ def _store_draft(
 ) -> _Stored:
     """Add a document as evidence, read it, and keep its draft where the review queue looks."""
     bucket_id = str(runtime.profile_id)
-    ports = build_invoice_evidence_operation_ports(bucket_id=bucket_id)
+    ports = build_invoice_evidence_operation_ports(bucket_id=bucket_id, operation=operation)
     record = (
         PurchaseInvoiceEvidenceService(ports=ports.evidence_ports).add(bucket_id=bucket_id, source_path=source).record
     )

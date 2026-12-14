@@ -345,7 +345,7 @@ def test_production_confirmation_and_correction_preserve_only_authorized_anchors
     evidence = _kept_evidence(tmp_path)
     invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     candidate = invoices.load().invoices[old_id]
-    ports = build_invoice_evidence_operation_ports(bucket_id=_BUCKET)
+    ports = build_invoice_evidence_operation_ports(bucket_id=_BUCKET, operation=operation)
     preparation = InvoiceConfirmationPreparation(
         settings=ports.settings,
         draft=InvoiceDraft(invoice_number=candidate.invoice_number),

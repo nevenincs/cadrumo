@@ -24,6 +24,7 @@ from ..core.bucket_pointer import require_active_bucket_id
 from ..core.config import load_settings
 from ..core.config_support import LLMProvider
 from ..core.identity.bucket import canonical_bucket_id
+from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from .adapter_composition_work_ports import build_ledger_evidence_ports
 from .ledger_evidence_extraction_composition import invoice_draft_extraction_ports
 
@@ -31,6 +32,7 @@ from .ledger_evidence_extraction_composition import invoice_draft_extraction_por
 def build_invoice_evidence_operation_ports(
     *,
     bucket_id: str,
+    operation: PinnedAuthorityOperation,
     before_consent_save: Callable[[], None] | None = None,
     after_consent_save: Callable[[bool], None] | None = None,
 ) -> InvoiceEvidenceOperationPorts:
@@ -71,7 +73,9 @@ def build_invoice_evidence_operation_ports(
         bucket_id=normalized_bucket_id,
         settings=settings,
         evidence_ports=evidence_ports,
-        extraction_ports=invoice_draft_extraction_ports(evidence_ports=evidence_ports, consent_ledger=consent_ledger),
+        extraction_ports=invoice_draft_extraction_ports(
+            evidence_ports=evidence_ports, consent_ledger=consent_ledger, operation=operation
+        ),
         catalogue_creation_ports=build_catalogue_creation_ports(bucket_id=normalized_bucket_id),
         invoice_confirmation_ports=build_invoice_confirmation_ports(bucket_id=normalized_bucket_id),
         counterparty_establishment_repository=build_counterparty_establishment_repository(

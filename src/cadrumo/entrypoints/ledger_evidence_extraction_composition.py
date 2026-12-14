@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import nullcontext
 
 import httpx
 
@@ -101,7 +100,7 @@ def invoice_draft_extraction_ports(
     *,
     evidence_ports: LedgerEvidencePorts,
     consent_ledger: EvidenceConsentLedger | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     before_read: Callable[[], None] | None = None,
 ) -> InvoiceDraftExtractionPorts:
     """Bind evidence readers, optionally tracking exact off-host consent writes."""
@@ -237,7 +236,7 @@ def invoice_read_text(
     authority_values: object,
     *,
     consent_ledger: EvidenceConsentLedger | None,
-    operation: PinnedAuthorityOperation | None,
+    operation: PinnedAuthorityOperation,
     before_read: Callable[[], None] | None,
 ) -> InvoiceDraft:
     """Read invoice fields on the person's text-extraction selection, through the agent service.
@@ -251,21 +250,18 @@ def invoice_read_text(
     try:
         if not isinstance(authority_values, InvoiceExtractionAuthorityValues):
             raise TypeError("text reader requires resolved invoice extraction authority values")
-        from ..domain.calculations.registry.authority import bundled_indexed_authority
-
-        with nullcontext(operation) if operation is not None else bundled_indexed_authority().operation() as pinned:
-            return TextInvoiceFieldExtractor(
-                operation=pinned,
-                settings=settings,
-                authority_values=authority_values,
-                consent_token=_invoice_require_llm_consent_token(consent_token),
-                client=_consent_ledger_client(
-                    settings,
-                    consent_ledger,
-                    caller="cadrumo.adapters.outbound.llm.evidence_draft_text",
-                    prompt_id="ledger-invoice-text-extract",
-                ),
-            ).extract(transcription=transcription)
+        return TextInvoiceFieldExtractor(
+            operation=operation,
+            settings=settings,
+            authority_values=authority_values,
+            consent_token=_invoice_require_llm_consent_token(consent_token),
+            client=_consent_ledger_client(
+                settings,
+                consent_ledger,
+                caller="cadrumo.adapters.outbound.llm.evidence_draft_text",
+                prompt_id="ledger-invoice-text-extract",
+            ),
+        ).extract(transcription=transcription)
     except LLMConfigError as exc:
         raise _reader_unavailable(exc) from exc
     except (LLMProviderError, httpx.HTTPError) as exc:

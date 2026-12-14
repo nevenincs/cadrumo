@@ -201,7 +201,7 @@ class LedgerEvidenceConfirmExecutor:
         require_operation_profile(request, context, payload.profile_id)
         await context.events.phase(LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID)
         await context.events.effect(OperationEffect.NONE)
-        ports = self._ports_factory(bucket_id=bucket_id)
+        ports = self._ports_factory(bucket_id=bucket_id, operation=context.authority_operation)
         require_bound_invoice_evidence_ports(ports, bucket_id=bucket_id)
 
         def prepare() -> PreparedInvoiceConfirmation:

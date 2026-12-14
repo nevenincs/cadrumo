@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, Protocol
+from typing import TYPE_CHECKING, Annotated, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -45,6 +45,9 @@ from .invoice_confirmation_ports import InvoiceConfirmationPorts
 from .invoice_draft_extraction_ports import EvidenceConsentProof, InvoiceDraftExtractionPorts
 from .invoice_extraction_authority import default_invoice_extraction_period
 
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
 InvoiceEvidenceReference = Annotated[str, Field(min_length=1, max_length=64)]
 
 
@@ -83,6 +86,7 @@ class InvoiceEvidenceOperationPortsFactory(Protocol):
         self,
         *,
         bucket_id: str,
+        operation: PinnedAuthorityOperation,
         before_consent_save: Callable[[], None] | None = None,
         after_consent_save: Callable[[bool], None] | None = None,
     ) -> InvoiceEvidenceOperationPorts:

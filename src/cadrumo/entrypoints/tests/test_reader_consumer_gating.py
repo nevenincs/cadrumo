@@ -563,7 +563,10 @@ def _drive_classification_job_read(runtime: _Runtime) -> object:
 
 
 def _extraction_ports():
-    return invoice_draft_extraction_ports(evidence_ports=build_ledger_evidence_ports(bucket_id=_BUCKET_ID))
+    with bundled_indexed_authority().operation() as operation:
+        return invoice_draft_extraction_ports(
+            evidence_ports=build_ledger_evidence_ports(bucket_id=_BUCKET_ID), operation=operation
+        )
 
 
 def _drive_evidence_text_read(runtime: _Runtime) -> object:

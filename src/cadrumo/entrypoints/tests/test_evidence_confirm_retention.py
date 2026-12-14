@@ -88,7 +88,7 @@ def _confirm(
     **statement: Any,
 ) -> SettledOperation:
     bucket_id = str(runtime.profile_id)
-    ports = build_invoice_evidence_operation_ports(bucket_id=bucket_id)
+    ports = build_invoice_evidence_operation_ports(bucket_id=bucket_id, operation=operation)
     evidence = PurchaseInvoiceEvidenceService(ports=ports.evidence_ports).add(bucket_id=bucket_id, source_path=source)
     with validating_governed_facts(operation):
         draft = extract_invoice_draft_from_evidence(
