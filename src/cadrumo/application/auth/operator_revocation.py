@@ -36,7 +36,6 @@ from typing import TYPE_CHECKING, NamedTuple
 from ...core.config import Settings, load_settings
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.time.clock import now
-from ...domain.calculations.registry.authority import bundled_indexed_authority
 from .certificate_secret_backend import CertificateSecretBackendFactory
 from .models import (
     AuthCleanupIntent,
@@ -72,6 +71,7 @@ from .preferences import clear_profile_auth_preference
 
 if TYPE_CHECKING:
     from ...domain.buckets.event import BucketEvent
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..workflow.persistence import WorkflowStateRepository
     from ..workflow.state_models import WorkflowState
 
@@ -379,6 +379,7 @@ def reset_operator_auth(
     target_bucket_id: str | None = None,
     settings: Settings | None = None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> AuthResetResult:
     """Remove auth custody through one durable, resumable reset operation."""
     if settings is not None:
@@ -394,6 +395,7 @@ def reset_operator_auth(
                 target_bucket_id=target_bucket_id,
                 settings=None,
                 operator_scope_ports=operator_scope_ports,
+                operation=operation,
             )
     with prepared_cleanup_scope(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -427,12 +429,11 @@ def reset_operator_auth(
             intent.session_provider_ids,
             bucket_id=bucket_id,
         )
-        with bundled_indexed_authority().operation() as authority:
-            preference_cleared = clear_profile_auth_preference(
-                profile_id=bucket_id,
-                providers=intent.provider_ids,
-                profile_decode_context=authority.profile_decode_context(),
-            )
+        preference_cleared = clear_profile_auth_preference(
+            profile_id=bucket_id,
+            providers=intent.provider_ids,
+            profile_decode_context=operation.profile_decode_context(),
+        )
         # `auth reset` keeps its existing clearance for now. The ruling that
         # produced the held-lock refusal flagged this caller too -- the
         # profile survives here, so nothing compensates for an aborted

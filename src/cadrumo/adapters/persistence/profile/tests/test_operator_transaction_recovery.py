@@ -359,11 +359,15 @@ def test_certificate_secret_set_event_failure_resumes_original_set_once(
                     operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                     operation=_certificate_authority_operation_for_test,
                 )
-            with pytest.raises(CertificateSecretMutationInProgressError):
+            with (
+                pytest.raises(CertificateSecretMutationInProgressError),
+                bundled_indexed_authority().operation() as operation,
+            ):
                 reset_operator_auth(
                     provider="certificate",
                     certificate_secret_backend_factory=build_certificate_secret_backend,
                     operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    operation=operation,
                 )
             with pytest.raises(CertificateSecretMutationInProgressError):
                 set_operator_certificate_source_secret(
@@ -644,11 +648,16 @@ def test_reset_write_failure_resumes_real_cleanup_and_emits_effects_once(
             _seed_cleanup_intent(operation_kind=AuthCleanupOperationKind.RESET)
             db_path = _workflow_database_path(storage_root, _BUCKET_ID)
 
-            with _blocking_workflow_update_trigger(db_path), pytest.raises(RepositoryError):
+            with (
+                _blocking_workflow_update_trigger(db_path),
+                pytest.raises(RepositoryError),
+                bundled_indexed_authority().operation() as operation,
+            ):
                 reset_operator_auth(
                     provider="certificate",
                     certificate_secret_backend_factory=build_certificate_secret_backend,
                     operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    operation=operation,
                 )
 
             interrupted = workflow_state_repository().load()
@@ -664,16 +673,20 @@ def test_reset_write_failure_resumes_real_cleanup_and_emits_effects_once(
             )
             assert _event_count(BucketEventType.AUTH_PROVIDER_CLEARED) == 0
 
-            resumed = reset_operator_auth(
-                provider="certificate",
-                certificate_secret_backend_factory=build_certificate_secret_backend,
-                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            )
-            rerun = reset_operator_auth(
-                provider="certificate",
-                certificate_secret_backend_factory=build_certificate_secret_backend,
-                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            )
+            with bundled_indexed_authority().operation() as operation:
+                resumed = reset_operator_auth(
+                    provider="certificate",
+                    certificate_secret_backend_factory=build_certificate_secret_backend,
+                    operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    operation=operation,
+                )
+            with bundled_indexed_authority().operation() as operation:
+                rerun = reset_operator_auth(
+                    provider="certificate",
+                    certificate_secret_backend_factory=build_certificate_secret_backend,
+                    operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    operation=operation,
+                )
             final = workflow_state_repository().load()
             durable_event_counts = {
                 event_type: _event_count(event_type)
@@ -754,11 +767,13 @@ def test_pending_cleanup_refuses_new_auth_configuration_source_and_secret_writes
                 bucket_id=_BUCKET_ID,
                 certificate_secret_backend_factory=build_certificate_secret_backend,
             )
-            result = reset_operator_auth(
-                provider="certificate",
-                certificate_secret_backend_factory=build_certificate_secret_backend,
-                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            )
+            with bundled_indexed_authority().operation() as operation:
+                result = reset_operator_auth(
+                    provider="certificate",
+                    certificate_secret_backend_factory=build_certificate_secret_backend,
+                    operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    operation=operation,
+                )
             final = workflow_state_repository().load()
 
         assert result.removed_certificate_sources == 1
@@ -818,11 +833,13 @@ def test_failed_reset_serializes_and_refuses_concurrent_central_session_writer(
                 ):
                     reset_locked.set()
                     assert continue_reset.wait(timeout=10)
-                    reset_operator_auth(
-                        provider="certificate",
-                        certificate_secret_backend_factory=build_certificate_secret_backend,
-                        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-                    )
+                    with bundled_indexed_authority().operation() as operation:
+                        reset_operator_auth(
+                            provider="certificate",
+                            certificate_secret_backend_factory=build_certificate_secret_backend,
+                            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                            operation=operation,
+                        )
 
         def central_session_writer() -> None:
             """The second actor, authenticated to the same profile as the first.

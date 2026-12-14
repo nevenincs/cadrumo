@@ -689,6 +689,7 @@ def _clear_auth_for_target(
     *,
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
+    authority_operation: PinnedAuthorityOperation,
 ) -> ConfigResetAuthClearance:
     """End one target's auth custody by whichever means its key state allows.
 
@@ -739,6 +740,7 @@ def _clear_auth_for_target(
         all_providers=True,
         target_bucket_id=bucket_id,
         operator_scope_ports=operator_scope_ports,
+        operation=authority_operation,
     )
     return ConfigResetAuthClearance(
         mode=ConfigResetAuthClearanceMode.UNLOCKED_REVOCATION,
@@ -774,6 +776,7 @@ def _clear_auth_for_targets(
                         target.bucket_id,
                         certificate_secret_backend_factory=certificate_secret_backend_factory,
                         operator_scope_ports=operator_scope_ports,
+                        authority_operation=authority_operation,
                     ),
                 ),
             )
@@ -786,6 +789,7 @@ def _clear_auth_for_targets(
             target.bucket_id,
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=operator_scope_ports,
+            authority_operation=authority_operation,
         )
         assessment = maintenance_service.assess_deletion(
             AssessBucketDeletionCommand(bucket_id=target.bucket_id),

@@ -17,6 +17,7 @@ from cadrumo.application.tests.operator_scope_fakes import (
     build_inward_operator_scope_ports_for_active_route,
 )
 from cadrumo.application.workflow.persistence import workflow_state_repository
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 _OPERATOR_SCOPE_PORTS = build_inward_operator_scope_ports_for_active_route()
 
@@ -65,11 +66,13 @@ def test_auth_bucket_events_survive_workflow_repository_reload() -> None:
         certificate_secret_backend_factory=build_certificate_secret_backend,
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
     )
-    reset = reset_operator_auth(
-        provider="certificate",
-        certificate_secret_backend_factory=build_certificate_secret_backend,
-        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        reset = reset_operator_auth(
+            provider="certificate",
+            certificate_secret_backend_factory=build_certificate_secret_backend,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            operation=operation,
+        )
 
     reloaded = workflow_state_repository().load()
     events = [(event.action, event.bucket_id, event.object_id) for event in reloaded.bucket_events]

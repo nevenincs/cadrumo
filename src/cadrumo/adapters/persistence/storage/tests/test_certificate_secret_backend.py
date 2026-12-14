@@ -552,11 +552,13 @@ async def test_protected_authentication_password_is_persisted_and_reloaded(
 
     from cadrumo.application.auth.operator_revocation import reset_operator_auth
 
-    reset = reset_operator_auth(
-        provider=provider,
-        certificate_secret_backend_factory=build_certificate_secret_backend,
-        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        reset = reset_operator_auth(
+            provider=provider,
+            certificate_secret_backend_factory=build_certificate_secret_backend,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            operation=operation,
+        )
     assert reset.removed_certificate_secrets == 1
     with active_auth_projection_span(
         requested_provider=provider,

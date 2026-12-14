@@ -87,11 +87,15 @@ def _reset(*, unlock: str | None = None, **kwargs):
     the one unlocked -- revoking B while only A is open is precisely what the
     custody guard refuses.
     """
-    with open_test_profile_session(unlock or kwargs.get("target_bucket_id") or _PROFILE_A):
+    with (
+        open_test_profile_session(unlock or kwargs.get("target_bucket_id") or _PROFILE_A),
+        bundled_indexed_authority().operation() as operation,
+    ):
         return reset_operator_auth(
             **kwargs,
             certificate_secret_backend_factory=build_certificate_secret_backend,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            operation=operation,
         )
 
 

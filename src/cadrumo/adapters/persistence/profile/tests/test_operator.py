@@ -934,11 +934,13 @@ def test_reset_provider_scope_removes_only_the_target_provider_artefacts(tmp_pat
             assert certificate_lock.is_file()
             assert clave_lock.is_file()
 
-            result = reset_operator_auth(
-                provider="certificate",
-                certificate_secret_backend_factory=build_certificate_secret_backend,
-                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            )
+            with bundled_indexed_authority().operation() as operation:
+                result = reset_operator_auth(
+                    provider="certificate",
+                    certificate_secret_backend_factory=build_certificate_secret_backend,
+                    operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                    operation=operation,
+                )
 
             assert certificate_lock.exists() is False
             assert clave_lock.is_file(), "an unrelated provider's acquisition lock must survive a scoped reset"

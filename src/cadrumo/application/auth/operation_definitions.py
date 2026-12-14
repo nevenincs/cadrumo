@@ -453,6 +453,7 @@ class AuthResetOperationExecutor:
                     target_bucket_id=target_bucket_id,
                     certificate_secret_backend_factory=self._ports.certificate_secret_backend_factory,
                     operator_scope_ports=self._ports.operator_scope_ports,
+                    operation=context.authority_operation,
                 )
                 result = AuthResetResult.model_validate_json(result.model_dump_json(), strict=True)
                 if (
