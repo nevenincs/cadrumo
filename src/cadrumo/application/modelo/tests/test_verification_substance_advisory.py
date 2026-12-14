@@ -14,6 +14,7 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import (
     verification_substance_casilla_values,
     workflow_profile,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId
 from ....domain.calculations.registry.schema_verification import (
@@ -125,7 +126,8 @@ def test_art109_profile_advisory_emits_warning_when_profile_flag_is_enabled() ->
         CASILLA_01: Decimal("15000"),
     }
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, profile)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((predicate,), casilla_values, profile, operation=operation)
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -147,7 +149,10 @@ def test_art109_profile_advisory_ignores_high_retention_amount_ratio_when_profil
         CASILLA_01: Decimal("15000"),
     }
 
-    findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, workflow_profile(), operation=operation
+        )
     assert findings == []
 
 

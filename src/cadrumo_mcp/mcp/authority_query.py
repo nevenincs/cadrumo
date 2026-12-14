@@ -139,7 +139,7 @@ def _reference_report(query: str, args: dict[str, Any]) -> PinnedReferenceRead[o
         category = PortalCategory(args["category"]) if "category" in args else None
         modelo = _identifier(Modelo, args["modelo"]) if "modelo" in args else None
         return catalogue.read_pinned_reference(
-            lambda _operation: catalogue.list_portals(category=category, modelo=modelo)
+            lambda operation: catalogue.list_portals(category=category, modelo=modelo, operation=operation)
         )
     if query == "portal":
         return catalogue.read_pinned_reference(lambda _operation: catalogue.view_portal(args["portal"]))

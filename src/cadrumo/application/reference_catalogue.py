@@ -582,7 +582,9 @@ def _portal_payload(metadata: PortalMetadata) -> PortalEntryPayload:
     )
 
 
-def list_portals(*, category: PortalCategory | None = None, modelo: Modelo | None = None) -> PortalsListResult:
+def list_portals(
+    *, category: PortalCategory | None = None, modelo: Modelo | None = None, operation: PinnedAuthorityOperation
+) -> PortalsListResult:
     """List the local AEAT portal catalogue by :class:`PortalCategory` or modelo.
 
     Raises:
@@ -596,7 +598,7 @@ def list_portals(*, category: PortalCategory | None = None, modelo: Modelo | Non
     if category is not None:
         entries = portals_by_category(category)
     elif modelo is not None:
-        entries = portals_for_modelo(modelo)
+        entries = portals_for_modelo(modelo, operation=operation)
     else:
         entries = tuple(PORTAL_REGISTRY.values())
     rows = [_portal_payload(entry) for entry in entries]

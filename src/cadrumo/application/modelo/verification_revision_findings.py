@@ -380,6 +380,7 @@ def append_registry_predicate_findings(
     predicate_profile: TaxpayerProfile,
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Append registry predicates with their exact blocking preconditions.
 
@@ -407,6 +408,7 @@ def append_registry_predicate_findings(
                     provenance=ActionEvidenceProvenance.REGISTRY_RECORD,
                 ),
             ),
+            operation=operation,
         ),
     )
 
@@ -461,6 +463,7 @@ def append_below_filing_grade_advisory_findings(
             predicate_profile,
             target.input_values_by_casilla_id,
             fact_date=calculation_filing_date(work_unit.period),
+            operation=operation,
         )
     )
 
@@ -765,6 +768,7 @@ def collect_revision_verification_findings(
         predicate_profile=predicate_profile,
         findings=findings,
         failures_by_finding_id=failures_by_finding_id,
+        operation=operation,
     )
     append_unresolved_outcome_findings(
         work_unit=work_unit,

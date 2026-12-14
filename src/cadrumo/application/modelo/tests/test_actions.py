@@ -239,7 +239,10 @@ def _predicate_finding(
         expression=expression,
         finding_kind="BLOCKING_RULE",
     )
-    findings = evaluate_verification_predicates((predicate,), casilla_values, _resident_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), casilla_values, _resident_profile(), operation=operation
+        )
     assert len(findings) == 1
     return predicate, findings[0]
 

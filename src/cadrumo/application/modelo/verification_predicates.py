@@ -1045,22 +1045,10 @@ def _selected_revision_verification_predicates(
     filing_year: int,
     period: str,
     query_service: RegistryQueryService | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     as_of: _date | None = None,
 ) -> tuple[VerificationPredicateDefinition, ...]:
     """Read predicate instances from the revision selected by registry query."""
-    if operation is None:
-        from ...domain.calculations.registry.authority import bundled_indexed_authority
-
-        with bundled_indexed_authority().operation() as indexed_operation:
-            return _selected_revision_verification_predicates(
-                modelo=modelo,
-                filing_year=filing_year,
-                period=period,
-                query_service=query_service,
-                operation=indexed_operation,
-                as_of=as_of,
-            )
     if query_service is not None:
         revision = query_service.resolve_revision_for_scope(
             modelo,
@@ -1098,7 +1086,7 @@ def evaluate_verification_predicates(
     filing_year: int | None = None,
     period: str | None = None,
     query_service: RegistryQueryService | None = None,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
     as_of: _date | None = None,
     declared_casilla_ids: Collection[CasillaId] | None = None,
     fact_date: _date | None = None,

@@ -206,14 +206,16 @@ def _verify(
     revision = _revision(exercise, work_unit, result, typed)
     findings: list[ModeloVerificationFinding] = []
     failures: dict[int, ModeloPreconditionFailure] = {}
-    append_registry_predicate_findings(
-        work_unit=work_unit,
-        target=revision,
-        snapshot=snapshot,
-        predicate_profile=profile,
-        findings=findings,
-        failures_by_finding_id=failures,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        append_registry_predicate_findings(
+            work_unit=work_unit,
+            target=revision,
+            snapshot=snapshot,
+            predicate_profile=profile,
+            findings=findings,
+            failures_by_finding_id=failures,
+            operation=operation,
+        )
     with bundled_indexed_authority().operation() as operation:
         append_unresolved_outcome_findings(
             work_unit=work_unit,

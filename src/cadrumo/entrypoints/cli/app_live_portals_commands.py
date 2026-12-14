@@ -14,6 +14,7 @@ from ...core.modelo import Modelo
 from ...domain.portals.categories import PortalCategory
 from ...domain.portals.errors import PortalRegistryError
 from .common import emit_envelope
+from .state_projection_support import authority_operation
 
 
 def project_portal_refusal(error: PortalRegistryError) -> PortalRegistryError:
@@ -44,7 +45,7 @@ def portals_list(
 ) -> None:
     """List local AEAT portals, optionally filtered by :class:`PortalCategory` or modelo."""
     try:
-        result = list_portals(category=category, modelo=modelo)
+        result = list_portals(category=category, modelo=modelo, operation=authority_operation(ctx))
     except PortalFilterConflictError as exc:
         raise typer.BadParameter(str(exc)) from exc
     except PortalRegistryError as exc:

@@ -533,7 +533,10 @@ def test_representante_predicate_emits_blocking_finding_via_evaluator() -> None:
         representante_fiscal_nif=None,
     )
 
-    findings = evaluate_verification_predicates((predicate,), {}, profile, fact_date=_DEVENGO_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            (predicate,), {}, profile, fact_date=_DEVENGO_DATE, operation=operation
+        )
 
     assert len(findings) == 1
     finding = findings[0]

@@ -155,10 +155,12 @@ def _pinned(query: ReferenceQuery, operation: PinnedAuthorityOperation) -> BaseM
 def _unpinned(query: ReferenceQuery) -> BaseModel:
     read = query.read
     if read is ReferenceRead.PORTALS:
-        return catalogue.list_portals(
-            category=PortalCategory(query.category) if (query.category is not None and query.category) else None,
-            modelo=Modelo(query.modelo) if (query.modelo is not None and query.modelo) else None,
-        )
+        with bundled_indexed_authority().operation() as operation:
+            return catalogue.list_portals(
+                category=PortalCategory(query.category) if (query.category is not None and query.category) else None,
+                modelo=Modelo(query.modelo) if (query.modelo is not None and query.modelo) else None,
+                operation=operation,
+            )
     if read is ReferenceRead.PORTAL:
         return catalogue.view_portal(_required(query.portal, "portal"))
     return catalogue.list_auth_providers()

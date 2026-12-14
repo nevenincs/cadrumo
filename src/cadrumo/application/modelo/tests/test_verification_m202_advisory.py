@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.schema_verification import VerificationPredicateDefinition
@@ -51,7 +52,10 @@ def test_m202_advisory_fires_when_resultado_positive_but_base_zero() -> None:
             _CASILLA_13: Decimal("0"),
         }
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
 
         assert len(findings) == 1, revision_id
         assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY, revision_id
@@ -68,7 +72,10 @@ def test_m202_advisory_silent_when_base_imponible_previa_present() -> None:
             _CASILLA_13: Decimal("140000.00"),
         }
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
         assert findings == [], revision_id
 
 
@@ -81,9 +88,19 @@ def test_m202_advisory_silent_when_no_resultado_contable() -> None:
         negative: dict[CasillaId, Decimal] = {_CASILLA_04: Decimal("-5000.00"), _CASILLA_13: Decimal("0")}
         absent: dict[CasillaId, Decimal] = {}
 
-        assert evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile()) == [], revision_id
-        assert evaluate_verification_predicates((predicate,), negative, workflow_profile()) == [], revision_id
-        assert evaluate_verification_predicates((predicate,), absent, workflow_profile()) == [], revision_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile(), operation=operation)
+                == []
+            ), revision_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), negative, workflow_profile(), operation=operation) == []
+            ), revision_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), absent, workflow_profile(), operation=operation) == []
+            ), revision_id
 
 
 # 2025-only B2 casos especificos tipo-3/tipo-4 tramo guards (deferred-items
@@ -125,7 +142,10 @@ def test_m202_b2_tramo_advisory_fires_when_base_positive_but_importe_zero() -> N
         predicate = _m202_2025_predicate(predicate_id)
         casilla_values: dict[CasillaId, Decimal] = {antecedent: Decimal("50000.00"), consequent: Decimal("0")}
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
 
         assert len(findings) == 1, predicate_id
         assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY, predicate_id
@@ -139,7 +159,10 @@ def test_m202_b2_tramo_advisory_holds_when_importe_present() -> None:
         predicate = _m202_2025_predicate(predicate_id)
         casilla_values: dict[CasillaId, Decimal] = {antecedent: Decimal("50000.00"), consequent: Decimal("15000.00")}
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
         assert findings == [], predicate_id
 
 
@@ -151,5 +174,12 @@ def test_m202_b2_tramo_advisory_holds_trivially_when_base_not_used() -> None:
         explicit_zero: dict[CasillaId, Decimal] = {antecedent: Decimal("0"), consequent: Decimal("0")}
         absent: dict[CasillaId, Decimal] = {}
 
-        assert evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile()) == [], predicate_id
-        assert evaluate_verification_predicates((predicate,), absent, workflow_profile()) == [], predicate_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile(), operation=operation)
+                == []
+            ), predicate_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), absent, workflow_profile(), operation=operation) == []
+            ), predicate_id

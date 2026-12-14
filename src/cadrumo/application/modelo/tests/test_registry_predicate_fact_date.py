@@ -95,6 +95,7 @@ def test_the_representative_predicate_reads_residency_at_the_unit_s_period_date(
             predicate_profile=_non_eea_irnr_profile_without_representante(),
             findings=findings,
             failures_by_finding_id=failures,
+            operation=operation,
         )
 
     assert _REPRESENTANTE_PREDICATE_ID in {finding.message_facts.get("predicate_id") for finding in findings}

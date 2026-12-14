@@ -22,6 +22,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import authored_revisions
 from cadrumo.domain.calculations.registry.tests.published_authority import published_legal_reference
 
@@ -84,7 +85,10 @@ def test_vivienda_advisory_fires_when_claimed_without_any_eligibility_signal() -
         predicate = _vivienda_advisory_predicate(year)
         casilla_values: dict[CasillaId, Decimal] = {_DEDUCCION_ESTATAL: Decimal("678.00")}
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
 
         assert len(findings) == 1, year
         assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY, year
@@ -111,7 +115,10 @@ def test_vivienda_advisory_fires_when_acquisition_date_is_after_the_transitional
         after_timeout = date(_TRANSITIONAL_CUTOFF.year + 2, 6, 15)
         text_values: dict[CasillaId, str] = {_FECHA_ADQUISICION: after_timeout.strftime("%d/%m/%Y")}
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), text_values)
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), text_values, operation=operation
+            )
 
         assert len(findings) == 1, year
         assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY, year
@@ -125,7 +132,10 @@ def test_vivienda_advisory_fires_when_acquisition_date_on_timeout() -> None:
         casilla_values: dict[CasillaId, Decimal] = {_DEDUCCION_ESTATAL: Decimal("678.00")}
         text_values: dict[CasillaId, str] = {_FECHA_ADQUISICION: _TRANSITIONAL_CUTOFF.isoformat()}
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), text_values)
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), text_values, operation=operation
+            )
         assert len(findings) == 1, year
 
 
@@ -143,7 +153,10 @@ def test_vivienda_advisory_silent_for_grounded_acquisition_before_the_transition
             last_eligible_day.strftime("%d/%m/%Y"),
         ):
             text_values: dict[CasillaId, str] = {_FECHA_ADQUISICION: before_timeout}
-            findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), text_values)
+            with bundled_indexed_authority().operation() as operation:
+                findings = evaluate_verification_predicates(
+                    (predicate,), casilla_values, workflow_profile(), text_values, operation=operation
+                )
             assert findings == [], (
                 f"{year}: acquisition {before_timeout!r} before the cutoff must not fire the advisory"
             )
@@ -156,7 +169,10 @@ def test_vivienda_advisory_silent_for_construction_transitional_case() -> None:
         casilla_values: dict[CasillaId, Decimal] = {_DEDUCCION_ESTATAL: Decimal("678.00")}
         text_values: dict[CasillaId, str] = {_FECHA_CONSTRUCCION: "20/07/2013"}
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), text_values)
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), text_values, operation=operation
+            )
         assert findings == [], year
 
 
@@ -168,5 +184,12 @@ def test_vivienda_advisory_silent_when_no_deduccion_claimed() -> None:
         explicit_zero: dict[CasillaId, Decimal] = {_DEDUCCION_ESTATAL: Decimal("0")}
         absent: dict[CasillaId, Decimal] = {}
 
-        assert evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile()) == [], year
-        assert evaluate_verification_predicates((predicate,), absent, workflow_profile()) == [], year
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile(), operation=operation)
+                == []
+            ), year
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), absent, workflow_profile(), operation=operation) == []
+            ), year

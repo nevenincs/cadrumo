@@ -34,6 +34,7 @@ from cadrumo.application.modelo.tests.verification_substance_fixtures import wor
 from cadrumo.application.modelo.verification_predicates import evaluate_verification_predicates
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision
@@ -253,7 +254,10 @@ def _calculated_findings(
         date_context={"filing_period": date(filing_year, 3, 31)},
     )
     values = dict(result.values)
-    findings = evaluate_verification_predicates(tuple(revision.verification_predicates), values, workflow_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(
+            tuple(revision.verification_predicates), values, workflow_profile(), operation=operation
+        )
     return revision.id, values, findings
 
 

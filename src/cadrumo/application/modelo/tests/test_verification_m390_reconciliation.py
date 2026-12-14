@@ -9,6 +9,7 @@ from functools import lru_cache
 import pytest
 
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.schema_verification import VerificationPredicateDefinition
@@ -135,7 +136,10 @@ def test_m390_reconciliation_blocks_when_annual_total_diverges_from_303_fold() -
             case.reconciliation_id: Decimal("900.00"),
         }
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
 
         assert len(findings) == 1, case.label
         assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE, case.label
@@ -151,4 +155,8 @@ def test_m390_reconciliation_passes_when_annual_total_matches_303_fold() -> None
             case.reconciliation_id: Decimal("1200.00"),
         }
 
-        assert evaluate_verification_predicates((predicate,), casilla_values, workflow_profile()) == [], case.label
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), operation=operation)
+                == []
+            ), case.label

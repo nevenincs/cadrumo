@@ -156,7 +156,10 @@ def test_advisory_fires_when_volume_declared_but_casilla_44_zero() -> None:
     for revision_id, revision in _m303_revisions():
         predicate = _sole_prorrata_predicate(revision_id, revision)
 
-        findings = evaluate_verification_predicates((predicate,), casilla_values, workflow_profile())
+        with bundled_indexed_authority().operation() as operation:
+            findings = evaluate_verification_predicates(
+                (predicate,), casilla_values, workflow_profile(), operation=operation
+            )
 
         assert len(findings) == 1, revision_id
         assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY, revision_id
@@ -174,7 +177,11 @@ def test_advisory_silent_when_casilla_44_present() -> None:
 
     for revision_id, revision in _m303_revisions():
         predicate = _sole_prorrata_predicate(revision_id, revision)
-        assert evaluate_verification_predicates((predicate,), casilla_values, workflow_profile()) == [], revision_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), casilla_values, workflow_profile(), operation=operation)
+                == []
+            ), revision_id
 
 
 def test_advisory_silent_for_art94_full_deduction_default() -> None:
@@ -184,5 +191,12 @@ def test_advisory_silent_for_art94_full_deduction_default() -> None:
 
     for revision_id, revision in _m303_revisions():
         predicate = _sole_prorrata_predicate(revision_id, revision)
-        assert evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile()) == [], revision_id
-        assert evaluate_verification_predicates((predicate,), absent, workflow_profile()) == [], revision_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), explicit_zero, workflow_profile(), operation=operation)
+                == []
+            ), revision_id
+        with bundled_indexed_authority().operation() as operation:
+            assert (
+                evaluate_verification_predicates((predicate,), absent, workflow_profile(), operation=operation) == []
+            ), revision_id

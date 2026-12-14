@@ -556,12 +556,14 @@ def test_equals_consistency_predicate_blocks_a_drifted_box() -> None:
         value = Decimal(10 + index)  # distinct non-zero per box so a copy cannot mask drift
         consistent[box] = value
         consistent[source] = value
-    assert evaluate_verification_predicates(equals_predicates, consistent, profile) == []
+    with bundled_indexed_authority().operation() as operation:
+        assert evaluate_verification_predicates(equals_predicates, consistent, profile, operation=operation) == []
 
     # Drifted state: box 27 mutated away from its source → exactly one violation.
     drifted = dict(consistent)
     drifted[_OFFICIAL_CUOTA_DEVENGADA_TOTAL] = drifted[_M303_CUOTA_DEVENGADA_TOTAL_CASILLA] + Decimal("1")
-    findings = evaluate_verification_predicates(equals_predicates, drifted, profile)
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(equals_predicates, drifted, profile, operation=operation)
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.BLOCKING_RULE
 

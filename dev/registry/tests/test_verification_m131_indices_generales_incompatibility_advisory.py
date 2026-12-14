@@ -49,6 +49,7 @@ from cadrumo.application.modelo.verification_predicates import (
     evaluate_verification_predicates,
 )
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.modelos.verification_report import ModeloVerificationFindingKind, ModeloVerificationFindingSeverity
 
 from .m131_incompatibility_advisory_support import (
@@ -110,7 +111,8 @@ def test_emits_single_advisory_warning_finding_when_pequena_dimension_ignored() 
     values: dict[CasillaId, Decimal] = {_CASILLA_PEQUENA_DIMENSION_FLAG: Decimal("1")}
     predicate = predicate_by_id(_PEQUENA_DIMENSION_PREDICATE_ID)
 
-    findings = evaluate_verification_predicates((predicate,), values, taxpayer_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((predicate,), values, taxpayer_profile(), operation=operation)
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -128,7 +130,8 @@ def test_emits_single_advisory_warning_finding_when_temporada_inicio_conflict() 
     values: dict[CasillaId, Decimal] = {_CASILLA_TEMPORADA_INICIO_FLAG: Decimal("1")}
     predicate = predicate_by_id(_TEMPORADA_INICIO_PREDICATE_ID)
 
-    findings = evaluate_verification_predicates((predicate,), values, taxpayer_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates((predicate,), values, taxpayer_profile(), operation=operation)
 
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
@@ -150,6 +153,7 @@ def test_no_findings_when_neither_flag_fires() -> None:
         _CASILLA_TEMPORADA_INICIO_FLAG: Decimal("0"),
     }
 
-    findings = evaluate_verification_predicates(predicates, values, taxpayer_profile())
+    with bundled_indexed_authority().operation() as operation:
+        findings = evaluate_verification_predicates(predicates, values, taxpayer_profile(), operation=operation)
 
     assert findings == []
