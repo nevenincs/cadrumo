@@ -150,7 +150,9 @@ class RepairReportExecutor:
         await context.events.effect(OperationEffect.NONE)
 
         def report() -> RepairReportDocument:
-            built = build_config_repair_report(ports=self._factory(profile_id=payload.profile_id))
+            built = build_config_repair_report(
+                ports=self._factory(profile_id=payload.profile_id), operation=context.authority_operation
+            )
             return printed(repair_report_document(built))
 
         return await context.operands.put(await asyncio.to_thread(report), written_at=now())

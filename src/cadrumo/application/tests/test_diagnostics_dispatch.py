@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ...core.config import override_settings
 from ...core.operator_action_enums import (
     ActionArgumentSource,
@@ -190,7 +192,8 @@ def test_overall_status_returns_fail_when_every_check_is_fail() -> None:
 def test_profile_check_no_active_profile_returns_warn_with_setup_action() -> None:
     report = _wizard_status(active_profile=None, profile_ready=False)
 
-    result = build_profile_check(report)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_profile_check(report, operation=operation)
 
     assert result.name == "profile.readiness"
     assert result.status == "warn"
@@ -220,7 +223,8 @@ def test_profile_check_missing_required_keys_returns_warn_with_profile_edit_acti
         missing_required=("tax_id", "ccaa"),
     )
 
-    result = build_profile_check(report)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_profile_check(report, operation=operation)
 
     assert result.name == "profile.readiness"
     assert result.status == "warn"
@@ -256,8 +260,8 @@ def test_profile_check_counts_missing_fields_in_the_singular_or_the_plural(
 ) -> None:
     report = _wizard_status(profile_ready=False, missing_required=missing)
 
-    with override_settings(cadrumo_output_language="es"):
-        result = build_profile_check(report)
+    with override_settings(cadrumo_output_language="es"), bundled_indexed_authority().operation() as operation:
+        result = build_profile_check(report, operation=operation)
 
     assert result.summary.startswith(expected), result.summary
     assert "(s)" not in result.summary
@@ -270,8 +274,8 @@ def test_profile_check_happy_path_returns_ok_with_present_total_summary() -> Non
         profile_total_keys=4,
     )
 
-    with override_settings(cadrumo_output_language="es"):
-        result = build_profile_check(report)
+    with override_settings(cadrumo_output_language="es"), bundled_indexed_authority().operation() as operation:
+        result = build_profile_check(report, operation=operation)
 
     assert result.name == "profile.readiness"
     assert result.status == "ok"
@@ -290,7 +294,8 @@ def test_profile_check_active_profile_set_but_not_ready_does_not_short_circuit_t
         missing_required=("tax_id",),
     )
 
-    result = build_profile_check(report)
+    with bundled_indexed_authority().operation() as operation:
+        result = build_profile_check(report, operation=operation)
 
     assert result.name == "profile.readiness"
 

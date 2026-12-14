@@ -121,8 +121,8 @@ def _explicit_database(db_path: Path) -> Generator[None]:
 @pytest.fixture(scope="module")
 def config_repair_report(tmp_path_factory: pytest.TempPathFactory) -> ConfigRepairReport:
     tmp_path = tmp_path_factory.mktemp("diagnostics-config-repair")
-    with isolated_runtime_profile(tmp_path=tmp_path):
-        return build_config_repair_report(ports=_diagnostics_ports())
+    with isolated_runtime_profile(tmp_path=tmp_path), bundled_indexed_authority().operation() as operation:
+        return build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
 
 
 def _save_probe_row(namespace: str, object_key: str, payload: bytes) -> None:
@@ -249,7 +249,8 @@ def test_diagnostic_models_reject_retired_recovery_transport_fields() -> None:
 def test_config_repair_preserves_the_active_profile_typed_verdict() -> None:
     """Cold-profile repair rows carry the health authority, never command prose."""
 
-    report = build_config_repair_report(ports=_diagnostics_ports())
+    with bundled_indexed_authority().operation() as operation:
+        report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
     profile_check = next(check for check in report.checks if check.name == "profile.readiness")
 
     assert profile_check.status == "warn"
@@ -270,7 +271,8 @@ def test_profile_readiness_reports_no_profile_configured_when_genuinely_absent()
     """
     from .....core.i18n.render import tr
 
-    report = build_config_repair_report(ports=_diagnostics_ports())
+    with bundled_indexed_authority().operation() as operation:
+        report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
     profile_readiness = next(check for check in report.checks if check.name == "profile.readiness")
 
     assert profile_readiness.summary == tr("cli.diagnostics.summary.profile_none", default="No profile configured")
@@ -298,7 +300,8 @@ def test_a_locked_profile_is_not_checked_rather_than_failed(tmp_path: Path) -> N
 
     with isolated_runtime_profile(tmp_path=tmp_path), suspend_active_session():
         assert not has_active_bucket_session()
-        report = build_config_repair_report(ports=_diagnostics_ports())
+        with bundled_indexed_authority().operation() as operation:
+            report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
 
     rows = {check.name: check for check in report.checks}
     closed = tr("cli.diagnostics.summary.profile_closed_to_check")
@@ -331,7 +334,8 @@ def test_a_corrupt_workflow_state_fails_and_offers_the_progress_reset(tmp_path: 
             written_at=datetime.now(UTC),
             payload=b"{not a workflow state envelope",
         )
-        report = build_config_repair_report(ports=_diagnostics_ports())
+        with bundled_indexed_authority().operation() as operation:
+            report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
 
     row = next(check for check in report.checks if check.name == "secure_state.load")
     assert row.status == "fail"
@@ -348,7 +352,8 @@ def test_a_healthy_open_workflow_state_is_ok(tmp_path: Path) -> None:
 
     with isolated_runtime_profile(tmp_path=tmp_path):
         assert has_active_bucket_session()
-        report = build_config_repair_report(ports=_diagnostics_ports())
+        with bundled_indexed_authority().operation() as operation:
+            report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
 
     rows = {check.name: check for check in report.checks}
     assert (rows["secure_state.load"].status, rows["secure_state.load"].summary) == (
@@ -421,7 +426,8 @@ def test_secure_objects_integrity_check_reports_unreadable_rows_from_rotated_mas
         _save_probe_row(namespace, "repair-row-4", b"new-4")
         # The default repair pipeline resolves storage from settings and
         # decrypts through the active K2 provider bound by this context.
-        report = build_config_repair_report(ports=_diagnostics_ports())
+        with bundled_indexed_authority().operation() as operation:
+            report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
         integrity_check = next(c for c in report.checks if c.name == "secure_objects.integrity")
         assert integrity_check.status == "warn"
         assert report.secure_objects is not None
@@ -445,8 +451,8 @@ def test_secure_objects_integrity_check_reports_ok_on_clean_database(
 ) -> None:
     """An empty or fully-decryptable secure-objects table renders ``ok``."""
 
-    with isolated_runtime_profile(tmp_path=tmp_path):
-        report = build_config_repair_report(ports=_diagnostics_ports())
+    with isolated_runtime_profile(tmp_path=tmp_path), bundled_indexed_authority().operation() as operation:
+        report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
     integrity_check = next(c for c in report.checks if c.name == "secure_objects.integrity")
     assert integrity_check.status == "ok"
     assert report.secure_objects is not None
@@ -583,7 +589,8 @@ def test_repair_auth_session_predicate_agrees_with_wizard_status(tmp_path: Path)
             for state in (no_provider, provider_only, fully_authenticated):
                 workflow_state_repository().save(state)
                 setup_report = build_wizard_status(state, operation=_authority_operation_for_test)
-                repair_report = build_config_repair_report(ports=_diagnostics_ports())
+                with bundled_indexed_authority().operation() as operation:
+                    repair_report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
                 auth_check = next(check for check in repair_report.checks if check.name == "auth.readiness")
                 if state is no_provider:
                     assert setup_report.login_ready is False
@@ -901,7 +908,8 @@ def test_profile_check_warn_row_names_every_missing_required_key() -> None:
         login_ready=False,
         next_action=_UNRENDERED_NEXT_ACTION,
     )
-    check = build_profile_check(report)
+    with bundled_indexed_authority().operation() as operation:
+        check = build_profile_check(report, operation=operation)
 
     assert check.status == "warn"
     finding_keys = {finding.summary for finding in check.findings}
@@ -919,8 +927,11 @@ def test_profile_check_warn_row_names_every_missing_required_key() -> None:
 def test_missing_log_parent_has_no_false_read_only_recovery_action(tmp_path: Path) -> None:
     """A log-tail command cannot repair a missing log directory."""
 
-    with override_settings(cadrumo_storage_root=tmp_path / "not-created"):
-        report = build_config_repair_report(ports=_diagnostics_ports())
+    with (
+        override_settings(cadrumo_storage_root=tmp_path / "not-created"),
+        bundled_indexed_authority().operation() as operation,
+    ):
+        report = build_config_repair_report(ports=_diagnostics_ports(), operation=operation)
     check = next(item for item in report.checks if item.name == "logging.file")
     assert check.status == "warn"
     verdict = check.precondition_verdict
@@ -949,7 +960,8 @@ def test_render_config_repair_text_lists_specific_findings() -> None:
         login_ready=False,
         next_action=_UNRENDERED_NEXT_ACTION,
     )
-    check = build_profile_check(report)
+    with bundled_indexed_authority().operation() as operation:
+        check = build_profile_check(report, operation=operation)
     repair_report = ConfigRepairReport(
         overall="warn",
         package_name="cadrumo",
@@ -1142,8 +1154,8 @@ def _integrity_row(
         session_failure_classifier=store_closed_to_process,
         stored_state_corruption_classifier=stored_record_corrupt,
     )
-    with isolated_runtime_profile(tmp_path=tmp_path):
-        report = build_config_repair_report(ports=ports)
+    with isolated_runtime_profile(tmp_path=tmp_path), bundled_indexed_authority().operation() as operation:
+        report = build_config_repair_report(ports=ports, operation=operation)
     return report, next(c for c in report.checks if c.name == "secure_objects.integrity")
 
 

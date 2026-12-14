@@ -73,6 +73,7 @@ from .operator_actions.models import PreconditionVerdict
 # Importing them lazily inside the functions that actually run keeps the
 # version surface off the heavy import graph.
 if TYPE_CHECKING:
+    from ..domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..domain.calculations.registry.authority_artifact import ProfileDecodeContext
     from .wizard.status import WizardStatusReport
     from .workflow.profile_health import ActiveProfileHealth
@@ -148,10 +149,10 @@ def _initial_config_repair_checks() -> list[DiagnosticCheck]:
 
 def _readable_secure_state_repair_checks(
     *,
+    operation: PinnedAuthorityOperation,
     profile_decode_context: ProfileDecodeContext | None = None,
 ) -> tuple[list[DiagnosticCheck], WizardStatusReport]:
     """Read secure workflow state and build its healthy diagnostic rows."""
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
     from .wizard.status import build_wizard_status
     from .workflow.persistence import workflow_state_repository
     from .workflow.profile_health import assess_active_profile_health
@@ -171,20 +172,20 @@ def _readable_secure_state_repair_checks(
             summary=tr("cli.diagnostics.summary.state_backend_readable"),
         ),
     ]
-    with bundled_indexed_authority().operation() as operation:
-        profile_health = assess_active_profile_health(state, operation=operation)
-        setup_report = _repair_safe_wizard_status(
-            build_wizard_status(state, operation=operation),
-            active_profile_label=profile_health.active_profile_label,
-        )
-        # Missing fields are named the way the profile editor names them,
-        # which needs the schema of the generation this report was built on.
-        if profile_decode_context is None:
-            profile_decode_context = operation.profile_decode_context()
+    profile_health = assess_active_profile_health(state, operation=operation)
+    setup_report = _repair_safe_wizard_status(
+        build_wizard_status(state, operation=operation),
+        active_profile_label=profile_health.active_profile_label,
+    )
+    # Missing fields are named the way the profile editor names them,
+    # which needs the schema of the generation this report was built on.
+    if profile_decode_context is None:
+        profile_decode_context = operation.profile_decode_context()
     checks.append(_active_profile_storage_check(profile_health))
     checks.append(
         build_profile_check(
             setup_report,
+            operation=operation,
             profile_health=profile_health,
             state=state,
             profile_decode_context=profile_decode_context,
@@ -238,14 +239,13 @@ def _unreadable_secure_state_repair_checks(
     exc: Exception,
     *,
     ports: DiagnosticsPorts,
+    operation: PinnedAuthorityOperation,
 ) -> list[DiagnosticCheck]:
     """Build the redacted secure-state, profile, and auth fallback rows."""
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
     from .workflow.profile_health import assess_active_profile_health
 
     _log.debug("config repair secure state probe failed", exc_info=True)
-    with bundled_indexed_authority().operation() as operation:
-        profile_health = assess_active_profile_health(operation=operation)
+    profile_health = assess_active_profile_health(operation=operation)
     store_closed = is_missing_active_bucket_session_failure(exc, ports=ports)
     return [
         _secure_state_failure_check(exc, ports=ports),
@@ -258,21 +258,24 @@ def _unreadable_secure_state_repair_checks(
 def _secure_state_repair_checks(
     *,
     ports: DiagnosticsPorts,
+    operation: PinnedAuthorityOperation,
     profile_decode_context: ProfileDecodeContext | None = None,
 ) -> tuple[list[DiagnosticCheck], WizardStatusReport | None]:
     """Read secure workflow state, falling back to redacted health rows."""
     try:
         checks, setup_report = _readable_secure_state_repair_checks(
+            operation=operation,
             profile_decode_context=profile_decode_context,
         )
     except Exception as exc:  # pragma: no cover - concrete failure mode depends on local secure backend.
-        return _unreadable_secure_state_repair_checks(exc, ports=ports), None
+        return _unreadable_secure_state_repair_checks(exc, ports=ports, operation=operation), None
     return checks, setup_report
 
 
 def build_config_repair_report(
     *,
     ports: DiagnosticsPorts,
+    operation: PinnedAuthorityOperation,
     profile_decode_context: ProfileDecodeContext | None = None,
     setup_checks: Iterable[DiagnosticCheck] = (),
 ) -> ConfigRepairReport:
@@ -297,6 +300,7 @@ def build_config_repair_report(
     checks = _initial_config_repair_checks()
     secure_state_checks, setup_report = _secure_state_repair_checks(
         ports=ports,
+        operation=operation,
         profile_decode_context=profile_decode_context,
     )
     checks.extend(secure_state_checks)
@@ -624,6 +628,7 @@ class _UnsetProfileKey:
 def _unset_profile_key_findings(
     state: WorkflowState | None,
     *,
+    operation: PinnedAuthorityOperation,
     profile_decode_context: ProfileDecodeContext | None,
 ) -> tuple[_UnsetProfileKey, ...]:
     """Return one finding per profile key the active profile leaves unset.
@@ -632,7 +637,6 @@ def _unset_profile_key_findings(
     it is required or optional. The parent readiness row owns the single typed
     profile-editor action, avoiding per-finding transport prose.
     """
-    from ..domain.calculations.registry.authority import bundled_indexed_authority
     from .user_profile.profile_keys import profile_keys
 
     if state is None:
@@ -651,8 +655,7 @@ def _unset_profile_key_findings(
 
     values = record_to_path_values(record)
     unset: list[_UnsetProfileKey] = []
-    with bundled_indexed_authority().operation() as operation:
-        entries = profile_keys(operation)
+    entries = profile_keys(operation)
     for entry in entries:
         raw = values.get(entry.key)
         if raw is not None and raw.strip() != "":
@@ -675,6 +678,7 @@ def _unset_profile_key_findings(
 def build_profile_check(
     report: WizardStatusReport,
     *,
+    operation: PinnedAuthorityOperation,
     profile_health: ActiveProfileHealth | None = None,
     state: WorkflowState | None = None,
     profile_decode_context: ProfileDecodeContext | None = None,
@@ -723,7 +727,7 @@ def build_profile_check(
                 )
             ),
         )
-    unset = _unset_profile_key_findings(state, profile_decode_context=profile_decode_context)
+    unset = _unset_profile_key_findings(state, operation=operation, profile_decode_context=profile_decode_context)
     if not report.profile_ready:
         return _profile_not_ready_check(
             report,

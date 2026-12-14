@@ -25,6 +25,7 @@ from cadrumo.application.diagnostics_repair_documents import (
     repair_report_document,
 )
 from cadrumo.core.bucket_pointer import corrupt_pointer_reads_as_unselected
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo_client.contracts.installation_requests import (
     InstallationCompleted,
     RepairLogsReply,
@@ -87,7 +88,8 @@ class _RepairActs:
 
         del request
         with _profile_stores(exchange):
-            report = build_config_repair_report(ports=build_diagnostics_ports())
+            with bundled_indexed_authority().operation() as operation:
+                report = build_config_repair_report(ports=build_diagnostics_ports(), operation=operation)
             document = repair_report_document(report)
         return _reply_with(exchange, RepairReportReply, document)
 
