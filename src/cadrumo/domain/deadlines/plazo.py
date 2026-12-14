@@ -20,6 +20,7 @@ from ...core.period import Period, PeriodKind
 from ...core.result_disposition import ResultDisposition
 from ..calculations.registry.errors import RegistrySnapshotError
 from ..calculations.registry.form_codes import form_for_role
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from .errors import DeadlineValidationError
 from .filing_window_projection import AuthoredFilingWindow
@@ -167,6 +168,7 @@ def resolve_projected_filing_window(
     period: Period,
     resultado: ResultDisposition | None,
     tipo_renta_code: str | None,
+    authority: GovernedFactSource | None = None,
 ) -> DeadlineWindowDefinition | None:
     """Resolve one already-validated authority projection by semantic coordinate."""
     # Registry applicability imports this defining module, so defer the
@@ -183,6 +185,7 @@ def resolve_projected_filing_window(
         period=period,
         resultado=resultado,
         tipo_renta_code=tipo_renta_code,
+        authority=authority,
     )
     matches = _matching_projected_windows(
         windows,
@@ -202,11 +205,13 @@ def _is_qualified_m210_event(
     period: Period,
     resultado: ResultDisposition | None,
     tipo_renta_code: str | None,
+    authority: GovernedFactSource | None = None,
 ) -> bool:
     from ..calculations.registry.period_selector_match import selector_period_matches_request
 
+    resolved_authority = require_governed_fact_authority(authority, subject="resolve projected filing window")
     return (
-        modelo == form_for_role("irnr.income")
+        modelo == form_for_role("irnr.income", authority=resolved_authority)
         and selector_period_matches_request("EVENT-N", period.registry_token)
         and (resultado is not None or tipo_renta_code is not None)
     )

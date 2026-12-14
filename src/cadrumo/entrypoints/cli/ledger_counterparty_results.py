@@ -24,12 +24,19 @@ See Also:
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Self
 
 from ...core.classifier_input_source import ClassifierInputSource
 from ...core.identity.digest import ContentDigest
 from ...core.json_contract import OutputSchema
 from ...core.text_bounds import NonEmptyStr
+from ...core.time.clock import today_madrid
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
+from ...domain.calculations.registry.governed_fact_boundary import require_explicit_authority
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ...domain.filing.declared_party_name import DeclaredPartyKind
+from ...domain.iva.classification import require_iva_territorial_scope
 from ...domain.iva.schema import EUMemberState, IvaTerritorialScope
 
 
@@ -57,6 +64,15 @@ class CounterpartyEstablishmentPayload(OutputSchema):
     asserted_by: NonEmptyStr
     asserted_at: datetime
     note: str = ""
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate governed territorial scope and EU member-state tokens against ``authority``."""
+        selected = require_explicit_authority(authority, subject="CounterpartyEstablishmentPayload")
+        if self.territorial_scope is not None and isinstance(selected, PinnedAuthorityOperation):
+            require_iva_territorial_scope(self.territorial_scope, effective_date=today_madrid(), operation=selected)
+        if self.identification_state is not None:
+            resolve_eu_member_state_catalogue(authority=selected).require(self.identification_state)
+        return self
 
 
 class CounterpartyFilingNameRenderingPayload(OutputSchema):

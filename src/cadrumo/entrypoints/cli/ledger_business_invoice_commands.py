@@ -55,6 +55,7 @@ from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ...domain.invoices.enums import (
     InvoiceClass,
     InvoiceOperationDateRole,
@@ -962,7 +963,14 @@ def invoice_update(
         "operation_date": None if operation_date is None else parse_iso_date(operation_date, label="operation-date"),
         "retention_rate": parse_optional_decimal_amount(retention_rate, label="retention-rate"),
         "retention_amount": parse_optional_decimal_amount(retention_amount, label="retention-amount"),
-        "invoice_class": None if invoice_class is None else require_invoice_class(invoice_class),
+        "invoice_class": (
+            None
+            if invoice_class is None
+            else require_invoice_class(
+                invoice_class,
+                authority=require_governed_fact_authority(None, subject="ledger invoice edit"),
+            )
+        ),
         "series": series,
         "rectifies_invoice_number": rectifies_invoice_number,
         # Passed as the stated token; the corrected record projects each
@@ -1116,7 +1124,13 @@ def _invoice_add_request(
         operation_date=(None if operation_date is None else parse_iso_date(operation_date, label="operation-date")),
         retention_rate=public_amount(retention_rate, label="retention-rate"),
         retention_amount=public_amount(retention_amount, label="retention-amount"),
-        invoice_class=str(default_invoice_class() if invoice_class is None else require_invoice_class(invoice_class)),
+        invoice_class=str(
+            default_invoice_class(authority=require_governed_fact_authority(None, subject="ledger invoice add"))
+            if invoice_class is None
+            else require_invoice_class(
+                invoice_class, authority=require_governed_fact_authority(None, subject="ledger invoice add")
+            )
+        ),
         series=series,
         rectifies_invoice_number=rectifies_invoice_number,
         rectification_method=rectification_method,

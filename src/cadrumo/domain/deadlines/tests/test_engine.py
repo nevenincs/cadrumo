@@ -16,6 +16,7 @@ from ....core.modelo import Modelo
 from ....core.period import Period
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.deadline_coordinate import DeadlineSemanticCoordinate, deadline_semantic_coordinate
+from ...calculations.registry.governed_fact_boundary import load_governed_model_json
 from ...calculations.registry.schedules import applicable_filing_schedules, evaluate_profile_conditions
 from ...calculations.registry.tests.authored_editions import (
     deadline_source_with_sha256,
@@ -797,7 +798,7 @@ class TestComputeFailures:
 class TestScheduleRoundTrip:
     def test_full_round_trip(self, operation: PinnedAuthorityOperation) -> None:
         schedule = _engine(operation).compute(_profile(), _YEAR, today=date(_YEAR, 1, 1))
-        restored = Schedule.model_validate_json(schedule.model_dump_json())
+        restored = load_governed_model_json(Schedule, schedule.model_dump_json(), authority=operation)
         assert restored == schedule
 
 

@@ -29,6 +29,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.i18n.render import tr
 from ...core.unit_proportion import is_unit_proportion
 from ...domain.calculations.registry.errors import RegistryValidationError
+from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ...domain.categories.spending_category_catalogue import require_spending_category, spending_category_tokens
 from ...domain.contribuyente.renta_codes import FiscalResidency
 from ...domain.deadlines.models import IrpfSpecialRegime
@@ -120,7 +121,11 @@ def validate_business_pct_range(value: Decimal | None) -> Decimal | None:
     return value
 
 
-def validate_category_id(category_id: str | None) -> str | None:
+def validate_category_id(
+    category_id: str | None,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> str | None:
     """Reject a `--category-id` value outside the closed spending taxonomy.
 
     The canonical category set is :class:`SpendingCategory` — the
@@ -137,14 +142,15 @@ def validate_category_id(category_id: str | None) -> str | None:
     trimmed = category_id.strip()
     if not trimmed:
         return None
+    selected = require_governed_fact_authority(authority, subject="validate category id")
     try:
-        return require_spending_category(trimmed).value
+        return require_spending_category(trimmed, authority=selected).value
     except RegistryValidationError as exc:
         # Show one concrete valid id inline: operators repeatedly
         # guessed compound keys (`office:material_oficina`,
         # `office_material_oficina`); only the bare enum value is
         # accepted, so the refusal must demonstrate the exact shape.
-        example = spending_category_tokens()[0].value
+        example = spending_category_tokens(authority=selected)[0].value
         raise bad(
             tr(
                 "cli.ledger.errors.unknown_category",

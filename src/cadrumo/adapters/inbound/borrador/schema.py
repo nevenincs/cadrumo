@@ -15,20 +15,27 @@ project a profile into :class:`BorradorExtractionProfile`.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from functools import partial
 from pathlib import Path
-from typing import Annotated, Protocol
+from typing import Protocol, Self
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import BaseModel, Field
 
 from ....core.casilla_id import CasillaId
 from ....core.identity.aeat_csv import AeatCsv
 from ....core.identity.digest import ContentDigest
 from ....core.models import STRICT_FROZEN_CONFIG
-from ....domain.calculations.registry.form_codes import form_for_role, form_role_validator
+from ....domain.calculations.registry.form_codes import form_for_role
+from ....domain.calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from ..pdf.extracted_casilla import ExtractedCasilla
 
 
@@ -134,9 +141,7 @@ class InboundBorradorObservation(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
-    modelo: Annotated[str, AfterValidator(form_role_validator("renta.annual"))] = Field(
-        default_factory=partial(form_for_role, "renta.annual")
-    )
+    modelo: str = Field(default="100", min_length=1)
     ejercicio: str = Field(pattern=r"^(?P<year>\d{4})$")
     tax_id: str = Field(min_length=1, max_length=32)
     artefact_kind: ArtefactKind
@@ -148,3 +153,52 @@ class InboundBorradorObservation(BaseModel):
     parsed_at: datetime
     csv: AeatCsv | None = None
     warnings: tuple[str, ...] = ()
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``modelo`` against the ``renta.annual`` role in ``authority``."""
+        selected = require_explicit_authority(authority, subject="InboundBorradorObservation")
+        expected = form_for_role("renta.annual", authority=selected)
+        if self.modelo != expected:
+            raise ValueError(f"InboundBorradorObservation.modelo must be {expected!r}, got {self.modelo!r}")
+        return self
+
+
+def create_inbound_borrador_observation(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> InboundBorradorObservation:
+    """Create and validate an :class:`InboundBorradorObservation` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="create_inbound_borrador_observation")
+    payload = dict(fields)
+    payload.setdefault("modelo", form_for_role("renta.annual", authority=selected))
+    return load_governed_model(InboundBorradorObservation, payload, authority=selected)
+
+
+def load_inbound_borrador_observation(
+    data: Mapping[str, object],
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> InboundBorradorObservation:
+    """Load and validate an :class:`InboundBorradorObservation` mapping against ``authority``."""
+    return load_governed_model(InboundBorradorObservation, data, authority=authority, strict=strict)
+
+
+def load_inbound_borrador_observation_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> InboundBorradorObservation:
+    """Load and validate an :class:`InboundBorradorObservation` JSON payload against ``authority``."""
+    return load_governed_model_json(InboundBorradorObservation, payload, authority=authority, strict=strict)
+
+
+def validate_inbound_borrador_observation(
+    observation: InboundBorradorObservation,
+    *,
+    authority: GovernedFactSource,
+) -> InboundBorradorObservation:
+    """Validate an existing :class:`InboundBorradorObservation` against ``authority``."""
+    return validate_governed_model(observation, authority=authority)

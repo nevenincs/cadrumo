@@ -26,9 +26,6 @@ from pydantic import (
 )
 from pydantic_core import core_schema
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-from cadrumo.domain.calculations.registry.tax_id_format import SubjectTaxId
-
 from ...core.aggregation import ThirdPartyDeclarationRole
 from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
 from ...core.filing_year import FilingYear, FourDigitYear
@@ -40,12 +37,21 @@ from ...core.registry_token import StrictRegistryToken
 from ...core.time.utc import UtcInstant
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
 from ...core.type_guards import is_object_collection
+from ..calculations.registry.governed_fact_boundary import (
+    authority_from_context,
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.renta_codes_catalogue import (
     EnvelopeMembership,
     fiscal_residency_requires_country,
     is_ue_eea_country_code,
     ue_eea_membership_across_envelope,
 )
+from ..calculations.registry.tax_id_format import SubjectTaxId
 from ..contribuyente.entity_type import EntityType, LegalEntityForm
 from ..contribuyente.renta_codes import FiscalResidency
 from .errors import DeadlineValidationError
@@ -319,38 +325,39 @@ def _project_persisted_token(
     return resolver(value)
 
 
-def _iva_profile_token_resolvers() -> Mapping[str, Callable[[object], StrictRegistryToken]]:
+def _iva_profile_token_resolvers(
+    authority: GovernedFactSource,
+) -> Mapping[str, Callable[[object], StrictRegistryToken]]:
     from ..calculations.registry.m303_schema_vocabulary import (
         require_m303_regime_composition,
         require_m303_tax_territory,
     )
 
     return {
-        "tax_territory": require_m303_tax_territory,
-        "regime_composition": require_m303_regime_composition,
+        "tax_territory": lambda value: require_m303_tax_territory(value, authority=authority),
+        "regime_composition": lambda value: require_m303_regime_composition(value, authority=authority),
     }
 
 
-def _taxpayer_profile_token_resolvers() -> Mapping[str, Callable[[object], StrictRegistryToken]]:
+def _taxpayer_profile_token_resolvers(
+    authority: GovernedFactSource,
+) -> Mapping[str, Callable[[object], StrictRegistryToken]]:
     from ..calculations.registry.activity_kind_catalogue import require_irpf_activity_kind
     from ..calculations.registry.entity_type import require_entity_type, require_legal_entity_form
-    from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
     from ..calculations.registry.irpf_income_categories import require_irpf_income_category
     from ..calculations.registry.irpf_regimes import require_irpf_estimation_regime, require_irpf_special_regime
     from ..calculations.registry.renta_codes_catalogue import require_fiscal_residency
     from ..calculations.registry.third_party_declaration_roles import require_third_party_declaration_role
 
-    authority = require_governed_fact_authority(None, subject="taxpayer profile registry tokens")
-
     return {
         "entity_type": lambda value: require_entity_type(value, authority=authority),
         "declaration_roles": lambda value: require_third_party_declaration_role(value, authority=authority),
         "legal_entity_form": lambda value: require_legal_entity_form(value, authority=authority),
-        "irpf_income_categories": require_irpf_income_category,
+        "irpf_income_categories": lambda value: require_irpf_income_category(value, authority=authority),
         "irpf_estimation_regime": lambda value: require_irpf_estimation_regime(value, authority=authority),
-        "irpf_activity_kind": require_irpf_activity_kind,
+        "irpf_activity_kind": lambda value: require_irpf_activity_kind(value, authority=authority),
         "irpf_special_regime": lambda value: require_irpf_special_regime(value, authority=authority),
-        "fiscal_residency": require_fiscal_residency,
+        "fiscal_residency": lambda value: require_fiscal_residency(value, authority=authority),
     }
 
 
@@ -420,7 +427,33 @@ class ModeloIVAProfile(BaseModel):
     @pydantic_validation_boundary
     def _project_registry_tokens(cls, value: object, info: ValidationInfo) -> object:
         """Admit persisted territory and composition text only through fact 0098."""
-        return _project_persisted_token(value, info, _iva_profile_token_resolvers())
+        authority = authority_from_context(info.context)
+        if authority is None:
+            return value
+        return _project_persisted_token(value, info, _iva_profile_token_resolvers(authority))
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate and canonicalize governed IVA profile tokens against ``authority``."""
+        from ..calculations.registry.m303_schema_vocabulary import (
+            require_m303_regime_composition,
+            require_m303_tax_territory,
+        )
+
+        selected = require_explicit_authority(authority, subject="ModeloIVAProfile")
+        canonical_territory = require_m303_tax_territory(self.tax_territory, authority=selected)
+        canonical_composition = (
+            require_m303_regime_composition(self.regime_composition, authority=selected)
+            if self.regime_composition is not None
+            else None
+        )
+        if canonical_territory == self.tax_territory and canonical_composition == self.regime_composition:
+            return self
+        return self.model_copy(
+            update={
+                "tax_territory": canonical_territory,
+                "regime_composition": canonical_composition,
+            },
+        )
 
 
 @pydantic_validation_boundary
@@ -490,12 +523,21 @@ class CrossPeriodGroupMemberRoster(BaseModel):
         return self
 
 
-def is_ue_eee_country_code(country_code: str | None, *, effective_date: date) -> bool:
+def is_ue_eee_country_code(
+    country_code: str | None,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> bool:
     """Return True when ``country_code`` is in the EU + EEA country set on ``effective_date``."""
-    return is_ue_eea_country_code(country_code, effective_date=effective_date)
+    return is_ue_eea_country_code(country_code, effective_date=effective_date, authority=authority)
 
 
-def irnr_representante_fiscal_required_on_every_date(country_code: str | None) -> bool | None:
+def irnr_representante_fiscal_required_on_every_date(
+    country_code: str | None,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> bool | None:
     """Return the representante fiscal requirement when the registry gives one answer for every date.
 
     A country that is outside the EU/EEA on every date of the support envelope
@@ -504,7 +546,7 @@ def irnr_representante_fiscal_required_on_every_date(country_code: str | None) -
     belongs to the date of the fact being decided, so this returns ``None``
     rather than choosing a date.
     """
-    membership = ue_eea_membership_across_envelope(country_code)
+    membership = ue_eea_membership_across_envelope(country_code, authority=authority)
     if membership is None or membership is EnvelopeMembership.EVERY_EDITION:
         return False
     if membership is EnvelopeMembership.NO_EDITION:
@@ -723,16 +765,10 @@ class TaxpayerProfile(BaseModel):
     @pydantic_validation_boundary
     def _project_registry_tokens(cls, value: object, info: ValidationInfo) -> object:
         """Admit persisted taxpayer-axis text only through its dated registry vocabulary."""
-        return _project_persisted_token(value, info, _taxpayer_profile_token_resolvers())
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_iva_regime_registry_membership(self) -> Self:
-        """Reject IVA regime tokens that are absent from fact 0098."""
-        from ..calculations.registry.iva_regime_vocabulary import require_iva_regime
-
-        require_iva_regime(self.iva_regime)
-        return self
+        authority = authority_from_context(info.context)
+        if authority is None:
+            return value
+        return _project_persisted_token(value, info, _taxpayer_profile_token_resolvers(authority))
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -746,86 +782,101 @@ class TaxpayerProfile(BaseModel):
                 raise DeadlineValidationError(f"the IVA block answers {path}, which the profile names as unanswered")
         return self
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _check_impatriado_requires_start_date(self) -> Self:
-        """Reject the active special-regime token without its start date."""
-        from ..calculations.registry.irpf_regimes import irpf_special_regime_impatriado_token
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate governed-fact vocabularies and cross-field rules against ``authority``."""
+        from ..calculations.registry.activity_kind_catalogue import require_irpf_activity_kind
+        from ..calculations.registry.entity_type import require_entity_type, require_legal_entity_form
+        from ..calculations.registry.irpf_income_categories import require_irpf_income_category
+        from ..calculations.registry.irpf_regimes import (
+            irpf_special_regime_impatriado_token,
+            require_irpf_estimation_regime,
+            require_irpf_special_regime,
+        )
+        from ..calculations.registry.iva_regime_vocabulary import require_iva_regime
+        from ..calculations.registry.renta_codes_catalogue import require_fiscal_residency
+        from ..calculations.registry.third_party_declaration_roles import require_third_party_declaration_role
+
+        selected = require_explicit_authority(authority, subject="TaxpayerProfile")
+        if self.entity_type is not None:
+            require_entity_type(self.entity_type, authority=selected)
+        for role in self.declaration_roles:
+            require_third_party_declaration_role(role, authority=selected)
+        if self.legal_entity_form is not None:
+            require_legal_entity_form(self.legal_entity_form, authority=selected)
+        for category in self.irpf_income_categories:
+            require_irpf_income_category(category, authority=selected)
+        if self.irpf_estimation_regime is not None:
+            require_irpf_estimation_regime(self.irpf_estimation_regime, authority=selected)
+        if self.irpf_activity_kind is not None:
+            require_irpf_activity_kind(self.irpf_activity_kind, authority=selected)
+        if self.irpf_special_regime is not None:
+            require_irpf_special_regime(self.irpf_special_regime, authority=selected)
+        if self.fiscal_residency is not None:
+            require_fiscal_residency(self.fiscal_residency, authority=selected)
+        require_iva_regime(self.iva_regime, authority=selected)
 
         if (
-            self.irpf_special_regime
-            == irpf_special_regime_impatriado_token(
-                authority=require_governed_fact_authority(None, subject="irpf special regime impatriado token")
-            )
+            self.irpf_special_regime == irpf_special_regime_impatriado_token(authority=selected)
             and self.special_regime_start_date is None
         ):
             raise DeadlineValidationError(
                 "special_regime_start_date is required when "
                 "irpf_special_regime is IMPATRIADO (Art. 93 LIRPF / RIRPF Art. 116)",
             )
-        return self
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _check_non_resident_requires_country(self) -> Self:
-        """Reject a NON_RESIDENT_IRNR profile declared without a country code.
-
-        The IRNR regime (TRLIRNR RDLeg 5/2004 Art. 2) is defined by the
-        absence of habitual residence in Spain; the country of actual fiscal
-        residence is therefore mandatory for any meaningful downstream
-        computation (EU/EEA status, convenio lookup, Modelo 210 routing).
-        """
-        if fiscal_residency_requires_country(self.fiscal_residency) and self.country_of_fiscal_residence is None:
-            raise DeadlineValidationError(
-                "country_of_fiscal_residence is required when "
-                "the declared fiscal residency requires a country of residence (TRLIRNR RDLeg 5/2004 Art. 2)",
-            )
-        return self
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _check_representante_fiscal_required(self) -> Self:
-        """Require a fiscal representative for non-EU/EEA non-residents.
-
-        Art. 47 LGT + Art. 10 TRLIRNR RDLeg 5/2004: taxpayers fiscally
-        resident outside the EU/EEA (and outside Spain) must appoint a
-        representative in Spain. Both NIF and name are required together;
-        partial declaration is rejected.
-        """
-        # A profile carries no date, so only a country whose membership is the
-        # same on every date is decided here; one that differs between
-        # editions is decided where the date of the fact is held.
-        if (
-            fiscal_residency_requires_country(self.fiscal_residency)
-            and irnr_representante_fiscal_required_on_every_date(self.country_of_fiscal_residence) is True
-        ):
-            nif_missing = self.representante_fiscal_nif is None
-            nombre_missing = self.representante_fiscal_nombre is None
-            if nif_missing or nombre_missing:
-                missing: list[str] = []
-                if nif_missing:
-                    missing.append("representante_fiscal_nif")
-                if nombre_missing:
-                    missing.append("representante_fiscal_nombre")
+        if fiscal_residency_requires_country(self.fiscal_residency, authority=selected):
+            if self.country_of_fiscal_residence is None:
                 raise DeadlineValidationError(
-                    f"{' and '.join(missing)} required for non-EU/EEA non-resident "
-                    "(Art. 47 LGT + Art. 10 TRLIRNR RDLeg 5/2004)",
+                    "country_of_fiscal_residence is required when "
+                    "the declared fiscal residency requires a country of residence (TRLIRNR RDLeg 5/2004 Art. 2)",
                 )
+            if (
+                irnr_representante_fiscal_required_on_every_date(
+                    self.country_of_fiscal_residence,
+                    authority=selected,
+                )
+                is True
+            ):
+                nif_missing = self.representante_fiscal_nif is None
+                nombre_missing = self.representante_fiscal_nombre is None
+                if nif_missing or nombre_missing:
+                    missing: list[str] = []
+                    if nif_missing:
+                        missing.append("representante_fiscal_nif")
+                    if nombre_missing:
+                        missing.append("representante_fiscal_nombre")
+                    raise DeadlineValidationError(
+                        f"{' and '.join(missing)} required for non-EU/EEA non-resident "
+                        "(Art. 47 LGT + Art. 10 TRLIRNR RDLeg 5/2004)",
+                    )
         return self
 
-    def beckham_window_active(self, today: date) -> bool:
+    def beckham_window_active(
+        self,
+        today: date,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> bool:
         """Return whether the selected special-regime window covers *today*."""
         from ..calculations.registry.irpf_regimes import (
             irpf_special_regime_impatriado_token,
             irpf_special_regime_impatriado_window_years,
         )
 
-        if self.irpf_special_regime != irpf_special_regime_impatriado_token() or self.special_regime_start_date is None:
+        selected = require_governed_fact_authority(authority, subject="beckham_window_active")
+        if (
+            self.irpf_special_regime != irpf_special_regime_impatriado_token(authority=selected)
+            or self.special_regime_start_date is None
+        ):
             return False
-        window_years = irpf_special_regime_impatriado_window_years()
+        window_years = irpf_special_regime_impatriado_window_years(authority=selected)
         return self.special_regime_start_date.year <= today.year < self.special_regime_start_date.year + window_years
 
-    def ue_eee_status_on(self, effective_date: date) -> bool:
+    def ue_eee_status_on(
+        self,
+        effective_date: date,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> bool:
         """True when ``country_of_fiscal_residence`` is in the EU + EEA on ``effective_date``.
 
         The registry's membership edition for that date decides (``GB`` leaves
@@ -835,7 +886,87 @@ class TaxpayerProfile(BaseModel):
         """
         if self.country_of_fiscal_residence is None:
             return False
-        return is_ue_eee_country_code(self.country_of_fiscal_residence, effective_date=effective_date)
+        return is_ue_eee_country_code(
+            self.country_of_fiscal_residence,
+            effective_date=effective_date,
+            authority=authority,
+        )
+
+
+def create_modelo_iva_profile(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> ModeloIVAProfile:
+    """Create and validate a :class:`ModeloIVAProfile` against ``authority``."""
+    return load_governed_model(ModeloIVAProfile, fields, authority=authority)
+
+
+def load_modelo_iva_profile(
+    data: Mapping[str, object],
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ModeloIVAProfile:
+    """Load and validate a :class:`ModeloIVAProfile` mapping against ``authority``."""
+    return load_governed_model(ModeloIVAProfile, data, authority=authority, strict=strict)
+
+
+def load_modelo_iva_profile_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> ModeloIVAProfile:
+    """Load and validate a :class:`ModeloIVAProfile` JSON payload against ``authority``."""
+    return load_governed_model_json(ModeloIVAProfile, payload, authority=authority, strict=strict)
+
+
+def validate_modelo_iva_profile(
+    profile: ModeloIVAProfile,
+    *,
+    authority: GovernedFactSource,
+) -> ModeloIVAProfile:
+    """Validate an existing :class:`ModeloIVAProfile` against ``authority``."""
+    return validate_governed_model(profile, authority=authority)
+
+
+def create_taxpayer_profile(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> TaxpayerProfile:
+    """Create and validate a :class:`TaxpayerProfile` against ``authority``."""
+    return load_governed_model(TaxpayerProfile, fields, authority=authority)
+
+
+def load_taxpayer_profile(
+    data: Mapping[str, object],
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> TaxpayerProfile:
+    """Load and validate a :class:`TaxpayerProfile` mapping against ``authority``."""
+    return load_governed_model(TaxpayerProfile, data, authority=authority, strict=strict)
+
+
+def load_taxpayer_profile_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> TaxpayerProfile:
+    """Load and validate a :class:`TaxpayerProfile` JSON payload against ``authority``."""
+    return load_governed_model_json(TaxpayerProfile, payload, authority=authority, strict=strict)
+
+
+def validate_taxpayer_profile(
+    profile: TaxpayerProfile,
+    *,
+    authority: GovernedFactSource,
+) -> TaxpayerProfile:
+    """Validate an existing :class:`TaxpayerProfile` against ``authority``."""
+    return validate_governed_model(profile, authority=authority)
 
 
 def resolve_multiple_pagadores_reduced_limit(

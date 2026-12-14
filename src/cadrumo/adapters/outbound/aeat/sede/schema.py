@@ -55,12 +55,12 @@ Public surface: :class:`FiledDeclaracionArtefact`,
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
-from functools import partial
-from typing import Annotated, Literal
+from typing import Literal, Self
 
-from pydantic import AfterValidator, AnyHttpUrl, BaseModel, Field, NonNegativeInt, field_validator, model_validator
+from pydantic import AnyHttpUrl, BaseModel, Field, NonNegativeInt, field_validator, model_validator
 
 from .....core.casilla_id import CasillaId
 from .....core.casilla_value_kind import CasillaValueKind
@@ -75,7 +75,14 @@ from .....core.observed_header_fact import ObservedHeaderFact
 from .....core.period import Period
 from .....core.time.utc import UtcInstant
 from .....core.unit_proportion import UnitFraction
-from .....domain.calculations.registry.form_codes import form_for_role, form_role_validator
+from .....domain.calculations.registry.form_codes import form_for_role
+from .....domain.calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from .....domain.modelos.filing_kind_evidence import SubmittedFileFilingKindMarker
 from .errors import SedeValidationError
@@ -224,9 +231,7 @@ class IvaCompensationWalletObservation(BaseModel):
 
     taxpayer_nif: str = Field(min_length=1, max_length=32)
     authenticated_identity: str = Field(min_length=1, max_length=32)
-    target_modelo: Annotated[str, AfterValidator(form_role_validator("iva.periodic"))] = Field(
-        default_factory=partial(form_for_role, "iva.periodic")
-    )
+    target_modelo: str = Field(default="303", min_length=1)
     target_year: FilingYear
     target_period: Period
     rows: tuple[IvaCompensationWalletRow, ...] = ()
@@ -235,6 +240,57 @@ class IvaCompensationWalletObservation(BaseModel):
     captured_at: datetime
     raw_sha256: ContentDigest | None = None
     mode: Literal["read"] = "read"
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate ``target_modelo`` against the ``iva.periodic`` role in ``authority``."""
+        selected = require_explicit_authority(authority, subject="IvaCompensationWalletObservation")
+        expected = form_for_role("iva.periodic", authority=selected)
+        if self.target_modelo != expected:
+            raise SedeValidationError(
+                f"IvaCompensationWalletObservation.target_modelo must be {expected!r}, got {self.target_modelo!r}"
+            )
+        return self
+
+
+def create_iva_compensation_wallet_observation(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> IvaCompensationWalletObservation:
+    """Create and validate an :class:`IvaCompensationWalletObservation` against ``authority``."""
+    selected = require_explicit_authority(authority, subject="create_iva_compensation_wallet_observation")
+    payload = dict(fields)
+    payload.setdefault("target_modelo", form_for_role("iva.periodic", authority=selected))
+    return load_governed_model(IvaCompensationWalletObservation, payload, authority=selected)
+
+
+def load_iva_compensation_wallet_observation(
+    data: Mapping[str, object],
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationWalletObservation:
+    """Load and validate an :class:`IvaCompensationWalletObservation` mapping against ``authority``."""
+    return load_governed_model(IvaCompensationWalletObservation, data, authority=authority, strict=strict)
+
+
+def load_iva_compensation_wallet_observation_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaCompensationWalletObservation:
+    """Load and validate an :class:`IvaCompensationWalletObservation` JSON payload against ``authority``."""
+    return load_governed_model_json(IvaCompensationWalletObservation, payload, authority=authority, strict=strict)
+
+
+def validate_iva_compensation_wallet_observation(
+    observation: IvaCompensationWalletObservation,
+    *,
+    authority: GovernedFactSource,
+) -> IvaCompensationWalletObservation:
+    """Validate an existing :class:`IvaCompensationWalletObservation` against ``authority``."""
+    return validate_governed_model(observation, authority=authority)
 
 
 class FiledDeclarationAvailability(BaseModel):
