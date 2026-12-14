@@ -477,6 +477,7 @@ def test_iva_wallet_blocked_exception_carries_translated_message_key(
             caller_binding_values={},
             backend_binding_values={},
             decision=decision,
+            operation=authority_operation,
         )
 
     exc = raised.value
@@ -515,7 +516,10 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
     """A carry only the taxpayer's override can settle names that override, bound to the refused period."""
     decision = _blocked_wallet_decision(divergence=divergence, reason_identity=reason_identity)
     backend: dict[BindingId, Decimal] = {}
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with (
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             "303",
             _FILING_YEAR,
@@ -526,6 +530,7 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
             caller_binding_values={},
             backend_binding_values=backend,
             decision=decision,
+            operation=operation,
         )
 
     assert backend == {}, "a refused carry writes no binding value"
@@ -538,7 +543,10 @@ def test_iva_wallet_refusal_only_an_override_settles_names_the_override_for_its_
 
 
 def test_iva_wallet_unsupported_decision_type_is_localised() -> None:
-    with pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised:
+    with (
+        pytest.raises(ModeloIvaWalletReconciliationBlocked) as raised,
+        bundled_indexed_authority().operation() as operation,
+    ):
         apply_iva_compensation_decision_binding(
             "303",
             _FILING_YEAR,
@@ -549,6 +557,7 @@ def test_iva_wallet_unsupported_decision_type_is_localised() -> None:
             caller_binding_values={},
             backend_binding_values={},
             decision=object(),
+            operation=operation,
         )
 
     assert raised.value.translated_message == "application.modelo.errors.iva_wallet_unsupported_decision_type"

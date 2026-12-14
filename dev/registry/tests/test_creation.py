@@ -287,17 +287,19 @@ def test_create_catalogue_invoice_intra_community_feeds_modelo_349(tmp_path: Pat
                 operation_type=IntracomOperationType.E,
             ),
         )
-        resolution = InvoiceCatalogueSourceResolver(
-            ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="349",
-                filing_year=_YEAR,
-                period=Period.from_year_and_code(_YEAR, "1T"),
-                revision=_modelo_349_revision(),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = InvoiceCatalogueSourceResolver(
+                ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="349",
+                    filing_year=_YEAR,
+                    period=Period.from_year_and_code(_YEAR, "1T"),
+                    revision=_modelo_349_revision(),
+                    operation=operation,
+                ),
+            )
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("1")
     assert resolution.binding_values["iva-349-declarante-importe-operaciones"] == Decimal("2000.00")
@@ -338,17 +340,19 @@ def test_create_catalogue_invoice_service_keys_feed_modelo_349(tmp_path: Path) -
                 operation_type=IntracomOperationType.ADQUISICION_SERVICIOS,
             ),
         ).invoice
-        resolution = InvoiceCatalogueSourceResolver(
-            ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="349",
-                filing_year=_YEAR,
-                period=Period.from_year_and_code(_YEAR, "1T"),
-                revision=_modelo_349_revision(),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = InvoiceCatalogueSourceResolver(
+                ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="349",
+                    filing_year=_YEAR,
+                    period=Period.from_year_and_code(_YEAR, "1T"),
+                    revision=_modelo_349_revision(),
+                    operation=operation,
+                ),
+            )
 
     assert issued.operation_type is IntracomOperationType.S
     assert received.operation_type is IntracomOperationType.ADQUISICION_SERVICIOS
@@ -529,17 +533,19 @@ def test_m349_excludes_a_self_contradicting_record_but_names_it(tmp_path: Path) 
                 operation_type=IntracomOperationType.E,
             ),
         ).invoice
-        resolution = InvoiceCatalogueSourceResolver(
-            ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="349",
-                filing_year=_YEAR,
-                period=Period.from_year_and_code(_YEAR, "1T"),
-                revision=_modelo_349_revision(),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = InvoiceCatalogueSourceResolver(
+                ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="349",
+                    filing_year=_YEAR,
+                    period=Period.from_year_and_code(_YEAR, "1T"),
+                    revision=_modelo_349_revision(),
+                    operation=operation,
+                ),
+            )
 
     assert contradictory.iva_category == IvaCategory("intra_community_supply")
     assert contradictory.iva_total == Decimal("1050.00")
@@ -577,17 +583,19 @@ def test_m349_declares_a_coherent_exempt_supply_with_no_diagnostic(tmp_path: Pat
                 operation_type=IntracomOperationType.E,
             ),
         )
-        resolution = InvoiceCatalogueSourceResolver(
-            ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="349",
-                filing_year=_YEAR,
-                period=Period.from_year_and_code(_YEAR, "1T"),
-                revision=_modelo_349_revision(),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = InvoiceCatalogueSourceResolver(
+                ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="349",
+                    filing_year=_YEAR,
+                    period=Period.from_year_and_code(_YEAR, "1T"),
+                    revision=_modelo_349_revision(),
+                    operation=operation,
+                ),
+            )
 
     assert resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("1")
     assert resolution.binding_values["iva-349-declarante-importe-operaciones"] == Decimal("5000.00")
@@ -644,17 +652,19 @@ def test_intracommunity_services_now_carry_a_category_and_reach_m349(tmp_path: P
                 operation_type=IntracomOperationType.ADQUISICION_SERVICIOS,
             ),
         ).invoice
-        resolution = InvoiceCatalogueSourceResolver(
-            ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="349",
-                filing_year=_YEAR,
-                period=Period.from_year_and_code(_YEAR, "1T"),
-                revision=_modelo_349_revision(),
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = InvoiceCatalogueSourceResolver(
+                ports=InvoiceSourceResolverPorts(catalogue_reader=repository),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="349",
+                    filing_year=_YEAR,
+                    period=Period.from_year_and_code(_YEAR, "1T"),
+                    revision=_modelo_349_revision(),
+                    operation=operation,
+                ),
+            )
 
     # Grounded now: the decomposition contract can answer for these records,
     # which is what the category being absent previously made impossible.

@@ -129,6 +129,7 @@ def _resolve(
             period=Period.from_year_and_code(year, "0A"),
             revision=snapshot.revision,
             caller_binding_values=caller_binding_values or {},
+            operation=operation,
         ),
     )
 

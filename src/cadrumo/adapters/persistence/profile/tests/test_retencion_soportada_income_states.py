@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.aggregation.retencion_soportada_absence_repository import (
     RetencionSoportadaAbsenceWritePorts,
     attest_retencion_soportada_absence,
@@ -112,14 +114,16 @@ def _resolve(
             absences=RetencionSoportadaAbsenceRepositoryAdapter(objects=objects),
         ),
     )
-    context = CalculationSourceContext(
-        bucket_id="operator",
-        modelo="100",
-        filing_year=_EJERCICIO,
-        period=Period.from_year_and_code(_EJERCICIO, "0A"),
-        revision=_REVISION,
-        profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id="operator",
+            modelo="100",
+            filing_year=_EJERCICIO,
+            period=Period.from_year_and_code(_EJERCICIO, "0A"),
+            revision=_REVISION,
+            profile=profile,
+            operation=operation,
+        )
     return merge_source_resolutions((resolver.resolve(context),))
 
 

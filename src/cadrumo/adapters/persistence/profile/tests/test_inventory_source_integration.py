@@ -9,6 +9,8 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.aggregation.inventory import InventorySourceResolver
 from .....application.aggregation.source_mesh import CalculationSourceContext
 from .....application.aggregation.tests.test_inventory_source import inventory_ledger
@@ -44,14 +46,16 @@ def _revision() -> ModeloRevision:
 
 
 def _context(revision: ModeloRevision, *, activities: int) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="100",
-        filing_year=2025,
-        period=Period.from_year_and_code(2025, "0A"),
-        revision=revision,
-        profile=published_work_profile_declaring_activities(activities),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="100",
+            filing_year=2025,
+            period=Period.from_year_and_code(2025, "0A"),
+            revision=revision,
+            profile=published_work_profile_declaring_activities(activities),
+            operation=operation,
+        )
 
 
 def test_real_encrypted_multi_activity_success_absence_conflict_and_corruption(

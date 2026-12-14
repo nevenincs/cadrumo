@@ -438,6 +438,7 @@ def test_the_source_resolved_directly_and_the_live_calculation_agree(
                 period=Period.from_year_and_code(CAPITAL_YEAR, "0A"),
                 revision=snapshot.revision,
                 profile=withholding_work_profile(authority_operation, profile_id=_BUCKET_ID),
+                operation=authority_operation,
             )
         )
 

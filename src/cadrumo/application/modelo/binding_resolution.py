@@ -145,6 +145,7 @@ def resolve_profile_source_tier(
             period=Period.from_year_and_code(snapshot.filing_year, snapshot.period),
             revision=snapshot.revision,
             profile=profile,
+            operation=operation,
         ),
     )
 
@@ -360,6 +361,7 @@ def _resolve_borrador_bindings_for_calculation(
             filing_year=filing_year,
             period=period,
             revision=registry_snapshot.revision,
+            operation=operation,
         ),
     )
 

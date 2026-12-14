@@ -901,6 +901,7 @@ def _row_17_report_and_calculation(
             filing_year=_PERIOD.filing_year,
             period=_PERIOD,
             revision=snapshot.revision,
+            operation=authority_operation,
         )
     )
     return projection, result.aggregation, calculation

@@ -181,7 +181,10 @@ def test_modelo_390_carry_boxes_resolve_through_fifo_partition_with_carried_pend
             )
 
         snapshot = modelo_390_annual_snapshot()
-        with bundled_indexed_authority().operation() as _authority_operation_for_test:
+        with (
+            bundled_indexed_authority().operation() as _authority_operation_for_test,
+            bundled_indexed_authority().operation() as operation,
+        ):
             resolution = IvaCompensationAnnualPartitionSourceResolver(
                 repository=observation_repo,
                 registry_snapshot=snapshot,
@@ -193,6 +196,7 @@ def test_modelo_390_carry_boxes_resolve_through_fifo_partition_with_carried_pend
                     filing_year=2025,
                     period=Period.from_year_and_code(2025, "0A"),
                     revision=snapshot.revision,
+                    operation=operation,
                 ),
             )
 
@@ -248,6 +252,7 @@ def test_modelo_390_partition_refuses_missing_intermediate_m303_periods(tmp_path
                     filing_year=2025,
                     period=Period.from_year_and_code(2025, "0A"),
                     revision=snapshot.revision,
+                    operation=authority_operation,
                 ),
             )
 
@@ -332,6 +337,7 @@ def test_modelo_390_partition_accepts_explicit_zero_intermediate_m303_periods(tm
                     filing_year=2025,
                     period=Period.from_year_and_code(2025, "0A"),
                     revision=snapshot.revision,
+                    operation=authority_operation,
                 ),
             )
 
@@ -378,6 +384,7 @@ def _resolve_partition_for_quarters(
                     filing_year=2025,
                     period=Period.from_year_and_code(2025, "0A"),
                     revision=snapshot.revision,
+                    operation=authority_operation,
                 ),
             )
 
@@ -632,19 +639,21 @@ def test_modelo_390_compensation_bindings_resolve_from_secure_iva_history(tmp_pa
                 captured_at=datetime(2027, 1, 30, 12, 0, tzinfo=UTC),
                 operation=_authority_operation_for_test,
             )
-            annual_partition = IvaCompensationAnnualPartitionSourceResolver(
-                repository=observation_repo,
-                registry_snapshot=snapshot,
-                operation=_authority_operation_for_test,
-            ).resolve(
-                CalculationSourceContext(
-                    bucket_id=_HISTORY_BUCKET_ID,
-                    modelo="390",
-                    filing_year=2025,
-                    period=Period.from_year_and_code(2025, "0A"),
-                    revision=snapshot.revision,
-                ),
-            )
+            with bundled_indexed_authority().operation() as operation:
+                annual_partition = IvaCompensationAnnualPartitionSourceResolver(
+                    repository=observation_repo,
+                    registry_snapshot=snapshot,
+                    operation=_authority_operation_for_test,
+                ).resolve(
+                    CalculationSourceContext(
+                        bucket_id=_HISTORY_BUCKET_ID,
+                        modelo="390",
+                        filing_year=2025,
+                        period=Period.from_year_and_code(2025, "0A"),
+                        revision=snapshot.revision,
+                        operation=operation,
+                    ),
+                )
 
         relation_values_map = {rv.relation: rv.value for rv in relation_vals.values if rv.value is not None}
         resolved = relation_prefill_values_as_binding_values(snapshot.revision, relation_values_map, period="0A")
@@ -757,6 +766,7 @@ def test_annual_partition_reader_refuses_a_persisted_available_generated_pair_mi
         with (
             bundled_indexed_authority().operation() as _authority_operation_for_test,
             pytest.raises(M303CarryIngressError),
+            bundled_indexed_authority().operation() as operation,
         ):
             IvaCompensationAnnualPartitionSourceResolver(
                 repository=repository,
@@ -769,6 +779,7 @@ def test_annual_partition_reader_refuses_a_persisted_available_generated_pair_mi
                     filing_year=2025,
                     period=Period.from_year_and_code(2025, "0A"),
                     revision=snapshot.revision,
+                    operation=operation,
                 ),
             )
 

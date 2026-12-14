@@ -701,6 +701,7 @@ def test_carry_resolver_excludes_303_iva_compensation_binding(
         filing_year=2026,
         period=Period.from_year_and_code(2026, period_code),
         revision=snapshot.revision,
+        operation=operation,
     )
     raw = PreviousFilingSourceResolver(
         operation=operation,

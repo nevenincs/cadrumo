@@ -476,13 +476,15 @@ class TestHop7WhereTheChainActuallyTerminates:
         """The resolver is reached and declines, rather than silently never running."""
         TestHop5ConfirmAndHop6Invoice._confirm(runtime_profile)
         period = Period.from_year_and_code(2024, "1T")
-        context = CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="303",
-            filing_year=2024,
-            period=period,
-            revision=self._revision(),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            context = CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=2024,
+                period=period,
+                revision=self._revision(),
+                operation=operation,
+            )
 
         resolution = InvoiceCatalogueSourceResolver(
             ports=InvoiceSourceResolverPorts(

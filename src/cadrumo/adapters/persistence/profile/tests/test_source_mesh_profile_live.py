@@ -82,6 +82,7 @@ def test_profile_source_resolver_fingerprints_storage_loaded_profile(
             filing_year=2025,
             period=Period.from_year_and_code(2025, "0A"),
             revision=snapshot.revision,
+            operation=operation,
         ),
     )
 
@@ -93,6 +94,7 @@ def test_profile_source_resolver_fingerprints_storage_loaded_profile(
             filing_year=2025,
             period=Period.from_year_and_code(2025, "0A"),
             revision=snapshot.revision,
+            operation=operation,
         ),
     )
     assert {item.fingerprint for item in resolution.provenance if item.contributor_source_kind == "profile"} == {

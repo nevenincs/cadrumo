@@ -13,6 +13,7 @@ from cadrumo.application.aggregation.source_mesh import CalculationSourceContext
 from cadrumo.application.invoices.source_resolver import M349_CLAVE_INFERRED_REASON
 from cadrumo.core.aggregation import IntracomOperationType
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.temporal import select_revision
 from cadrumo.domain.calculations.registry.tests.registry_tree import bundled_registry_tree
 from cadrumo.domain.currency.service import ECB_RATE_SOURCE_ID
@@ -363,17 +364,19 @@ def test_m349_declarable_facts_are_reachable_on_the_canonical_path(
     forces the tax id to BE that country's NIF-IVA, so there is only ever one
     party identity on the aggregate. Same facts, fewer authorities.
     """
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="349",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "1T"),
-        revision=select_revision(
-            next(candidate for candidate in bundled_registry_tree()[0] if candidate.id == "349"),
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="349",
             filing_year=2026,
-            period="1T",
-        ),
-    )
+            period=Period.from_year_and_code(2026, "1T"),
+            revision=select_revision(
+                next(candidate for candidate in bundled_registry_tree()[0] if candidate.id == "349"),
+                filing_year=2026,
+                period="1T",
+            ),
+            operation=operation,
+        )
 
     # The contract the retired slim store contributed, pinned as literals so
     # the proof outlives the store it conserves. Every value is read straight

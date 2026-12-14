@@ -34,7 +34,7 @@ from ....domain.calculations.registry.schema_references import PeriodSelector
 from ....domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ....domain.user_profile.values import UserProfileFact
 from ...modelo.work_profile import ModeloWorkProfile
-from .. import source_resolution_operations, withholding_source
+from .. import withholding_source
 from ..percepciones_observations_repository import PercepcionObservationPorts
 from ..retencion_observations_repository import RetencionObservationPorts
 from ..retenciones import RetencionObservation
@@ -190,7 +190,7 @@ def _context(
     revision: ModeloRevision,
     profile: ModeloWorkProfile | None,
     *,
-    operation: PinnedAuthorityOperation | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationSourceContext:
     return CalculationSourceContext(
         operation=operation,
@@ -220,7 +220,7 @@ def test_resolver_materialises_distinct_percepcion_count(authority_operation: Pi
         source_kind=AggregationCaptureKind.AGGREGATE_PULL,
     )
     resolution = _resolver(repository).resolve(
-        _context(_revision_with(binding), withholding_work_profile(authority_operation)),
+        _context(_revision_with(binding), withholding_work_profile(authority_operation), operation=authority_operation),
     )
 
     assert resolution.binding_values == {binding.id: Decimal(3)}
@@ -256,7 +256,7 @@ def test_m190_resolver_folds_active_quarterly_m111_detail(authority_operation: P
     binding = _percepcion_binding()
 
     resolution = _resolver(_two_quarter_repository()).resolve(
-        _context(_revision_with(binding), withholding_work_profile(authority_operation))
+        _context(_revision_with(binding), withholding_work_profile(authority_operation), operation=authority_operation)
     )
 
     assert resolution.binding_values == {binding.id: Decimal(2)}
@@ -275,7 +275,11 @@ def test_m190_refuses_a_monthly_m111_filer_instead_of_a_quarterly_only_count(
     """Quarterly windows cannot hold a monthly filer's Modelo 111 detail, so no total is produced."""
     with pytest.raises(WithholdingFilingCadenceError) as raised:
         _resolver(_two_quarter_repository()).resolve(
-            _context(_revision_with(_percepcion_binding()), withholding_work_profile(authority_operation, facts=facts))
+            _context(
+                _revision_with(_percepcion_binding()),
+                withholding_work_profile(authority_operation, facts=facts),
+                operation=authority_operation,
+            )
         )
 
     assert raised.value.refusal_code == "withholding_annual_source_not_quarterly"
@@ -287,10 +291,12 @@ def test_m190_refuses_a_monthly_m111_filer_instead_of_a_quarterly_only_count(
     assert context["unscheduled_quarters"] == "1T|2T|3T|4T"
 
 
-def test_m190_refuses_when_no_filer_profile_was_loaded() -> None:
+def test_m190_refuses_when_no_filer_profile_was_loaded(authority_operation: PinnedAuthorityOperation) -> None:
     """An unknown cadence is refused rather than read as quarterly."""
     with pytest.raises(WithholdingFilingCadenceError) as raised:
-        _resolver(_two_quarter_repository()).resolve(_context(_revision_with(_percepcion_binding()), None))
+        _resolver(_two_quarter_repository()).resolve(
+            _context(_revision_with(_percepcion_binding()), None, operation=authority_operation)
+        )
 
     assert raised.value.refusal_code == "withholding_filer_profile_absent"
 
@@ -299,7 +305,7 @@ def test_resolver_materialises_zero_with_advisory_on_empty_store(authority_opera
     """Empty store -> zero count materialised + a non-blocking advisory (not a refusal)."""
     binding = _percepcion_binding()
     resolution = _resolver(_InMemoryPercepcionObservationRepository()).resolve(
-        _context(_revision_with(binding), withholding_work_profile(authority_operation))
+        _context(_revision_with(binding), withholding_work_profile(authority_operation), operation=authority_operation)
     )
 
     assert resolution.binding_values == {binding.id: Decimal(0)}
@@ -318,7 +324,7 @@ def test_empty_store_advisory_is_routable_and_grounded(authority_operation: Pinn
     """
     binding = _percepcion_binding()
     resolution = _resolver(_InMemoryPercepcionObservationRepository()).resolve(
-        _context(_revision_with(binding), withholding_work_profile(authority_operation))
+        _context(_revision_with(binding), withholding_work_profile(authority_operation), operation=authority_operation)
     )
 
     diagnostic = resolution.diagnostics[0]
@@ -334,7 +340,11 @@ def test_empty_store_advisory_is_routable_and_grounded(authority_operation: Pinn
 def test_a_populated_store_raises_no_absence_advisory(authority_operation: PinnedAuthorityOperation) -> None:
     """The routable absence reason is raised only for a genuinely empty window."""
     resolution = _resolver(_two_quarter_repository()).resolve(
-        _context(_revision_with(_percepcion_binding()), withholding_work_profile(authority_operation))
+        _context(
+            _revision_with(_percepcion_binding()),
+            withholding_work_profile(authority_operation),
+            operation=authority_operation,
+        )
     )
 
     assert not [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "withholding_detail_absent"]
@@ -349,15 +359,17 @@ def test_annual_withholding_periodic_source_reads_the_composition_table() -> Non
 
 def test_resolver_silent_when_revision_declares_no_withholding_binding() -> None:
     """A revision with no withholding binding resolves empty (no false advisory)."""
-    resolution = _resolver(_InMemoryPercepcionObservationRepository()).resolve(
-        CalculationSourceContext(
-            bucket_id="operator",
-            modelo="303",
-            filing_year=2024,
-            period=Period.from_year_and_code(2024, "1T"),
-            revision=_non_withholding_revision(),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = _resolver(_InMemoryPercepcionObservationRepository()).resolve(
+            CalculationSourceContext(
+                bucket_id="operator",
+                modelo="303",
+                filing_year=2024,
+                period=Period.from_year_and_code(2024, "1T"),
+                revision=_non_withholding_revision(),
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values == {}
     assert resolution.diagnostics == ()
@@ -370,7 +382,6 @@ def _forbid_default_authority(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail("a withholding helper opened the bundled default authority instead of the caller's pinned one")
 
     monkeypatch.setattr(registry_authority, "bundled_indexed_authority", refuse)
-    monkeypatch.setattr(source_resolution_operations, "bundled_indexed_authority", refuse)
 
 
 def test_withholding_helpers_do_not_name_the_default_authority() -> None:

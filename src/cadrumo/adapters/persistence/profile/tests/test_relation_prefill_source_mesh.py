@@ -115,20 +115,22 @@ def test_relation_prefill_source_resolver_matches_local_store_prefill(tmp_path: 
         prefill = resolve_relations_from_local_store(
             snapshot, repository=repository, operation=_authority_operation_for_test
         )
-        source_resolution = RelationPrefillSourceResolver(
-            repository=repository,
-            profile_read_ports=empty_profile_read_ports(),
-            operation=_authority_operation_for_test,
-            registry_snapshot=snapshot,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="180",
-                filing_year=2026,
-                period=Period.from_year_and_code(2026, "0A"),
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            source_resolution = RelationPrefillSourceResolver(
+                repository=repository,
+                profile_read_ports=empty_profile_read_ports(),
+                operation=_authority_operation_for_test,
+                registry_snapshot=snapshot,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="180",
+                    filing_year=2026,
+                    period=Period.from_year_and_code(2026, "0A"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
 
         assert source_resolution.relation_values == {
             item.relation: item.value for item in prefill.values if item.value is not None
@@ -295,20 +297,22 @@ def test_unresolved_bound_carry_the_taxpayer_files_is_advised(tmp_path: Path) ->
         # Every M202 non-formula relation materialises a real binding slot.
         assert non_formula <= declared_binding_ids
 
-        source_resolution = RelationPrefillSourceResolver(
-            repository=repository,
-            profile_read_ports=empty_profile_read_ports(),
-            operation=_authority_operation_for_test,
-            registry_snapshot=snapshot,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="202",
-                filing_year=2025,
-                period=Period.from_year_and_code(2025, "2P"),
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            source_resolution = RelationPrefillSourceResolver(
+                repository=repository,
+                profile_read_ports=empty_profile_read_ports(),
+                operation=_authority_operation_for_test,
+                registry_snapshot=snapshot,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="202",
+                    filing_year=2025,
+                    period=Period.from_year_and_code(2025, "2P"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
 
     advised = _diagnosed_relation_ids(source_resolution)
     taxpayer_filed = {
@@ -380,7 +384,10 @@ def test_operator_manual_relation_detail_is_a_debug_breadcrumb_not_a_warning(
     ):
         repository = CalculationObservationRepository()  # empty store — cold-start
         snapshot = _snapshot("202", 2025, "2P")
-        with caplog.at_level(logging.DEBUG, logger=logger_name):
+        with (
+            caplog.at_level(logging.DEBUG, logger=logger_name),
+            bundled_indexed_authority().operation() as operation,
+        ):
             RelationPrefillSourceResolver(
                 repository=repository,
                 profile_read_ports=empty_profile_read_ports(),
@@ -393,6 +400,7 @@ def test_operator_manual_relation_detail_is_a_debug_breadcrumb_not_a_warning(
                     filing_year=2025,
                     period=Period.from_year_and_code(2025, "2P"),
                     revision=snapshot.revision,
+                    operation=operation,
                 ),
             )
 
@@ -422,20 +430,22 @@ def test_m202_1p_previous_payments_materialises_zero_without_prior_relation(tmp_
         repository = CalculationObservationRepository()
         snapshot = _snapshot("202", 2024, "1P")
 
-        source_resolution = RelationPrefillSourceResolver(
-            repository=repository,
-            profile_read_ports=empty_profile_read_ports(),
-            operation=_authority_operation_for_test,
-            registry_snapshot=snapshot,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="202",
-                filing_year=2024,
-                period=Period.from_year_and_code(2024, "1P"),
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            source_resolution = RelationPrefillSourceResolver(
+                repository=repository,
+                profile_read_ports=empty_profile_read_ports(),
+                operation=_authority_operation_for_test,
+                registry_snapshot=snapshot,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="202",
+                    filing_year=2024,
+                    period=Period.from_year_and_code(2024, "1P"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
 
     assert source_resolution.binding_values[_M202_2023_2024_PRIOR_PAYMENTS_BINDING] == Decimal("0")
     assert source_resolution.relation_values == {}
@@ -450,20 +460,22 @@ def test_m202_2p_previous_payments_stays_unresolved_without_prior_filing(tmp_pat
         repository = CalculationObservationRepository()
         snapshot = _snapshot("202", 2024, "2P")
 
-        source_resolution = RelationPrefillSourceResolver(
-            repository=repository,
-            profile_read_ports=empty_profile_read_ports(),
-            operation=_authority_operation_for_test,
-            registry_snapshot=snapshot,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="202",
-                filing_year=2024,
-                period=Period.from_year_and_code(2024, "2P"),
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            source_resolution = RelationPrefillSourceResolver(
+                repository=repository,
+                profile_read_ports=empty_profile_read_ports(),
+                operation=_authority_operation_for_test,
+                registry_snapshot=snapshot,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="202",
+                    filing_year=2024,
+                    period=Period.from_year_and_code(2024, "2P"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
 
     assert _M202_2023_2024_PRIOR_PAYMENTS_BINDING not in source_resolution.binding_values
     assert source_resolution.relation_values == {}
@@ -505,20 +517,22 @@ def test_orphaned_non_formula_binding_surfaces_advisory_diagnostic(tmp_path: Pat
         )
         orphaned_snapshot = snapshot.model_copy(update={"revision": orphaned_revision})
 
-        source_resolution = RelationPrefillSourceResolver(
-            repository=repository,
-            profile_read_ports=empty_profile_read_ports(),
-            operation=_authority_operation_for_test,
-            registry_snapshot=orphaned_snapshot,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo="202",
-                filing_year=2025,
-                period=Period.from_year_and_code(2025, "2P"),
-                revision=orphaned_revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            source_resolution = RelationPrefillSourceResolver(
+                repository=repository,
+                profile_read_ports=empty_profile_read_ports(),
+                operation=_authority_operation_for_test,
+                registry_snapshot=orphaned_snapshot,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo="202",
+                    filing_year=2025,
+                    period=Period.from_year_and_code(2025, "2P"),
+                    revision=orphaned_revision,
+                    operation=operation,
+                ),
+            )
 
     assert orphan_binding_id in _diagnosed_relation_ids(source_resolution), (
         "an unresolved non-formula binding that materialises no binding slot produced no "
@@ -551,20 +565,22 @@ def test_annual_resumen_empty_store_collapses_absent_quarterly_source_to_one_dia
     ):
         repository = CalculationObservationRepository()  # empty store — nothing to resolve
         snapshot = _snapshot(_ANNUAL_RESUMEN, filing_year, "0A")
-        source_resolution = RelationPrefillSourceResolver(
-            repository=repository,
-            profile_read_ports=empty_profile_read_ports(),
-            operation=_authority_operation_for_test,
-            registry_snapshot=snapshot,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id="operator",
-                modelo=_ANNUAL_RESUMEN,
-                filing_year=filing_year,
-                period=Period.from_year_and_code(filing_year, "0A"),
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            source_resolution = RelationPrefillSourceResolver(
+                repository=repository,
+                profile_read_ports=empty_profile_read_ports(),
+                operation=_authority_operation_for_test,
+                registry_snapshot=snapshot,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id="operator",
+                    modelo=_ANNUAL_RESUMEN,
+                    filing_year=filing_year,
+                    period=Period.from_year_and_code(filing_year, "0A"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
 
     declared = {
         binding.id

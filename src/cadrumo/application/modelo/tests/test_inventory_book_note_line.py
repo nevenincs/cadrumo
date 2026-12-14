@@ -18,6 +18,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.aggregation import BindingSourceKind
 from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLanguage
 from ....core.i18n.render import tr
@@ -67,14 +69,16 @@ def _inventory_years() -> tuple[int, ...]:
 
 
 def _context(year: int) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo=_MODELO,
-        filing_year=year,
-        period=Period.from_year_and_code(year, _PERIOD),
-        revision=published_snapshot(_MODELO, filing_year=year, period=_PERIOD).revision,
-        profile=published_work_profile_declaring_activities(1),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo=_MODELO,
+            filing_year=year,
+            period=Period.from_year_and_code(year, _PERIOD),
+            revision=published_snapshot(_MODELO, filing_year=year, period=_PERIOD).revision,
+            profile=published_work_profile_declaring_activities(1),
+            operation=operation,
+        )
 
 
 def _missing_book_note(year: int) -> CalculationSourceDiagnostic:

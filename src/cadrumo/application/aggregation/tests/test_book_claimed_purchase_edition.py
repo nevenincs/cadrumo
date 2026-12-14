@@ -11,6 +11,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.aggregation import BindingSourceKind
 from ....core.period import Period
 from ....domain.calculations.registry.schema import ModeloRevision
@@ -87,25 +89,27 @@ def _resolve(revision: ModeloRevision, year: int) -> CalculationSourceResolution
     row = _purchase_row(year)
     transactions = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     transactions.save(TransactionCatalogue.from_transactions([row]))
-    return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
-        ports=InvoiceCatalogueReadPorts(
-            invoice_reader=InMemoryInvoiceCatalogueRepository(),
-            transaction_reader=transactions,
-        ),
-        prorrata_register_repository=prorrata_repository_holding(ProrrataRegister()),
-        usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
-        activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
-        inventory_repository=_Books(_claiming(inventory_ledger("comercio", year=year), row.transaction_id)),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "0A"),
-            revision=revision,
-            profile=cash_criterion_profile(year),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerRentaGastosEstimacionDirectaAggregationSourceResolver(
+            ports=InvoiceCatalogueReadPorts(
+                invoice_reader=InMemoryInvoiceCatalogueRepository(),
+                transaction_reader=transactions,
+            ),
+            prorrata_register_repository=prorrata_repository_holding(ProrrataRegister()),
+            usage_ratio_profile_loader=lambda *, bucket_id, operation: UsageRatioProfile(),
+            activity_asset_history_repository=EmptyActivityAssetHistoryRepository(),
+            inventory_repository=_Books(_claiming(inventory_ledger("comercio", year=year), row.transaction_id)),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "0A"),
+                revision=revision,
+                profile=cash_criterion_profile(year),
+                operation=operation,
+            ),
+        )
 
 
 def _box_0183(revision: ModeloRevision, resolution: CalculationSourceResolution) -> Decimal:

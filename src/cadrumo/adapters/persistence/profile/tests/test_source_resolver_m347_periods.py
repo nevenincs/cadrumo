@@ -14,6 +14,7 @@ from cadrumo.application.modelo.work_profile import ModeloWorkProfile
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.core.aggregation import ThirdPartyDeclarationRole
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.invoices.enums import invoice_class_rectificativa
 from cadrumo.domain.invoices.models import Invoice
 from cadrumo.domain.iva.schema import IvaCategory
@@ -60,13 +61,15 @@ def _seed_profile(
 
 
 def _m347_context(bucket_id: str, *, filing_year: int) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id=bucket_id,
-        modelo="347",
-        filing_year=filing_year,
-        period=Period.from_year_and_code(filing_year, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes" if filing_year >= 2025 else "2011-2024"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=bucket_id,
+            modelo="347",
+            filing_year=filing_year,
+            period=Period.from_year_and_code(filing_year, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes" if filing_year >= 2025 else "2011-2024"),
+            operation=operation,
+        )
 
 
 def test_m347_clave_d_kept_apart_from_adquisiciones_is_declared_and_disclosed_as_unsettled(

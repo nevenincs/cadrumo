@@ -29,6 +29,7 @@ from cadrumo.application.invoices.catalogue_reads_ports import InvoiceCatalogueR
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.classification.policies import SensitivityClass
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema import ModeloRevision
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
@@ -114,7 +115,10 @@ def test_iva_source_mesh_resolver_degrades_on_unreadable_storage(
             {"namespace": TRANSACTION_CATALOGUE_NAMESPACE.namespace},
         )
 
-    with caplog.at_level(logging.DEBUG, logger="cadrumo.application.aggregation.source_resolution_operations"):
+    with (
+        caplog.at_level(logging.DEBUG, logger="cadrumo.application.aggregation.source_resolution_operations"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         resolution = _resolver(transaction_repository=transaction_repository, objects=objects).resolve(
             CalculationSourceContext(
                 bucket_id=_BUCKET_ID,
@@ -122,6 +126,7 @@ def test_iva_source_mesh_resolver_degrades_on_unreadable_storage(
                 filing_year=2026,
                 period=Period.from_year_and_code(2026, "1T"),
                 revision=_revision(),
+                operation=operation,
             ),
         )
     merged = merge_source_resolutions((resolution,))

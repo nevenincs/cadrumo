@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
@@ -143,21 +145,23 @@ def resolve_carry(
             )
         )
     )
-    return RentaInmuebleSourceResolver(
-        transaction_repository=repository,
-        retencion_soportada_ports=RetencionSoportadaPorts(repository=_NoWithholding()),
-        prior_return_held=None if held is None else (lambda _context: held),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "0A"),
-            revision=m100_revision(year),
-            profile=_profile(year, operation, property_fields, start if lease_start is None else lease_start),
-            caller_row_attestations=statements,
+    with bundled_indexed_authority().operation() as operation:
+        return RentaInmuebleSourceResolver(
+            transaction_repository=repository,
+            retencion_soportada_ports=RetencionSoportadaPorts(repository=_NoWithholding()),
+            prior_return_held=None if held is None else (lambda _context: held),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "0A"),
+                revision=m100_revision(year),
+                profile=_profile(year, operation, property_fields, start if lease_start is None else lease_start),
+                caller_row_attestations=statements,
+                operation=operation,
+            )
         )
-    )
 
 
 def findings(resolution: CalculationSourceResolution, cause: RentaInmuebleCause) -> list[CalculationSourceDiagnostic]:

@@ -14,6 +14,7 @@ from cadrumo.application.aggregation.source_mesh import CalculationSourceContext
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.core.aggregation import ThirdPartyDeclarationRole, TravelAgencyMediationType
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.invoices.models import Invoice
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.schema import IvaCategory
@@ -142,15 +143,17 @@ def test_capability_parity_m347_excludes_the_intracommunity_operations(
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
     repository.save(build_invoice_catalogue(_capability_bucket_invoices(BUCKET_ID)))
 
-    resolution = source_resolver(repository).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="347",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "0A"),
-            revision=modelo_revision("347", "2011-2024"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = source_resolver(repository).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="347",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "0A"),
+                revision=modelo_revision("347", "2011-2024"),
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values["modelo-347-declarante-numero-personas-entidades"] == Decimal("1")
     assert resolution.binding_values["modelo-347-declarante-importe-total-anual-operaciones"] == Decimal("4000.00")
@@ -183,15 +186,17 @@ def test_m347_declares_an_ordinary_operation_with_a_nonresident_counterparty(
     repository = InvoiceCatalogueRepository(objects=secure_profile.repository)
     repository.save(build_invoice_catalogue((service_sale,)))
 
-    resolution = source_resolver(repository).resolve(
-        CalculationSourceContext(
-            bucket_id=secure_profile.bucket_id,
-            modelo="347",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "0A"),
-            revision=modelo_revision("347", "2011-2024"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = source_resolver(repository).resolve(
+            CalculationSourceContext(
+                bucket_id=secure_profile.bucket_id,
+                modelo="347",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "0A"),
+                revision=modelo_revision("347", "2011-2024"),
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values["modelo-347-declarante-numero-personas-entidades"] == Decimal("1")
     assert resolution.binding_values["modelo-347-declarante-importe-total-anual-operaciones"] == Decimal("4000.00")
@@ -332,13 +337,15 @@ def test_m347_clave_f_declares_a_mediated_sale_ordinary_sale_of_the_same_amount_
     mediation fact, nothing else, is what proves the classifier reads the
     fact rather than the amount or direction.
     """
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
     mediated_sale = source_resolver_invoice(
         bucket_id=None,
         kind=InvoiceKind.ISSUED,
@@ -384,13 +391,15 @@ def test_m347_clave_g_declares_only_air_transport_purchases_not_other_mediated_p
     is neither F nor G by the diseño's own text, and must fall through to the
     ordinary clave A rather than being fabricated into G.
     """
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
     air_transport_purchase = source_resolver_invoice(
         bucket_id=None,
         kind=InvoiceKind.RECEIVED,
@@ -450,16 +459,18 @@ def test_m347_filer_declaration_roles_fails_closed_to_empty_for_a_profile_absent
         base_total=Decimal("3500.00"),
         iva_category=IvaCategory("domestic_general"),
     )
-    resolution = public_resolution(
-        (purchase,),
-        context=CalculationSourceContext(
-            bucket_id=secure_profile.bucket_id,
-            modelo="347",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "0A"),
-            revision=modelo_revision("347", "2025-y-siguientes"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = public_resolution(
+            (purchase,),
+            context=CalculationSourceContext(
+                bucket_id=secure_profile.bucket_id,
+                modelo="347",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "0A"),
+                revision=modelo_revision("347", "2025-y-siguientes"),
+                operation=operation,
+            ),
+        )
     # The one advisory left is the record gap every Spanish declarado carries
     # until its provincia is stated, never a role advisory.
     assert [item.reason for item in resolution.diagnostics] == ["m347_declarado_provincia_unrecorded"]
@@ -525,16 +536,18 @@ def test_m347_filer_declaration_roles_reaches_a_role_set_by_the_real_operator_pa
         base_total=Decimal("3500.00"),
         iva_category=IvaCategory("domestic_general"),
     )
-    resolution = public_resolution(
-        (collection, ordinary),
-        context=CalculationSourceContext(
-            bucket_id=secure_profile.bucket_id,
-            modelo="347",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "0A"),
-            revision=modelo_revision("347", "2025-y-siguientes"),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = public_resolution(
+            (collection, ordinary),
+            context=CalculationSourceContext(
+                bucket_id=secure_profile.bucket_id,
+                modelo="347",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "0A"),
+                revision=modelo_revision("347", "2025-y-siguientes"),
+                operation=operation,
+            ),
+        )
     assert resolution.binding_values["modelo-347-declarante-numero-personas-entidades"] == Decimal("2")
     assert resolution.binding_values["modelo-347-declarante-importe-total-anual-operaciones"] == Decimal("7000.00")
 
@@ -573,13 +586,15 @@ def test_m347_clave_c_declares_the_beneficiary_not_the_payer_through_the_real_re
             facts=_third_party_fee_collector_profile_facts(),
         ),
     )
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
 
     collection_invoice = source_resolver_invoice(
         bucket_id=None,
@@ -632,13 +647,15 @@ def test_m347_clave_c_requires_the_filer_role_a_beneficiary_fact_alone_is_not_en
     for a filer who never declared the collecting-entity role -- the role
     must be attested on the PROFILE, not merely implied by the invoice.
     """
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
     collection_shaped_invoice = source_resolver_invoice(
         bucket_id=None,
         kind=InvoiceKind.ISSUED,
@@ -698,13 +715,15 @@ def test_m347_clave_e_declares_a_subvencion_from_a_public_administration_ordinar
             facts=public_administration_profile_facts(),
         ),
     )
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
 
     subvencion_invoice = source_resolver_invoice(
         bucket_id=None,
@@ -748,13 +767,15 @@ def test_m347_clave_e_requires_the_public_administration_role_a_subvencion_fact_
     secure_profile: TestRuntimeProfile,
 ) -> None:
     """The other half of the AND: a subvención fact without the public-administration role does not declare E."""
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
     subvencion_shaped_invoice = source_resolver_invoice(
         bucket_id=None,
         kind=InvoiceKind.ISSUED,
@@ -795,13 +816,15 @@ def test_m347_clave_d_declares_an_acquisition_outside_activity_the_same_activity
             facts=statutory_information_duty_profile_facts(),
         ),
     )
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
 
     outside_activity_purchase = source_resolver_invoice(
         bucket_id=None,
@@ -844,13 +867,15 @@ def test_m347_clave_d_requires_the_filer_role_the_fact_alone_is_not_enough(
     secure_profile: TestRuntimeProfile,
 ) -> None:
     """The other half of the AND: the al-margen fact without any of D's four roles does not declare D."""
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
     outside_activity_shaped_purchase = source_resolver_invoice(
         bucket_id=None,
         kind=InvoiceKind.RECEIVED,
@@ -878,13 +903,15 @@ def test_m347_role_fact_advisories_fires_only_for_a_role_carrying_filer_with_the
     secure_profile: TestRuntimeProfile,
 ) -> None:
     """The advisory is proportionate: it never fires for a filer with no clave D/E role."""
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
     unrelated_purchase = source_resolver_invoice(
         bucket_id=None,
         kind=InvoiceKind.RECEIVED,
@@ -915,13 +942,15 @@ def test_m347_role_fact_advisories_fires_for_an_unset_clave_d_fact_and_not_once_
             facts=statutory_information_duty_profile_facts(),
         ),
     )
-    context = CalculationSourceContext(
-        bucket_id=secure_profile.bucket_id,
-        modelo="347",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "0A"),
-        revision=modelo_revision("347", "2025-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=secure_profile.bucket_id,
+            modelo="347",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "0A"),
+            revision=modelo_revision("347", "2025-y-siguientes"),
+            operation=operation,
+        )
     undeclared_purchase = source_resolver_invoice(
         bucket_id=None,
         kind=InvoiceKind.RECEIVED,

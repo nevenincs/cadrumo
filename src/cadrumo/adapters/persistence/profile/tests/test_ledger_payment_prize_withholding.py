@@ -223,6 +223,7 @@ def _m111_casillas(objects: SecureObjectRepository, *, year: int) -> dict[str, D
                 filing_year=year,
                 period=period,
                 revision=revision,
+                operation=operation,
             )
         )
     targets = {

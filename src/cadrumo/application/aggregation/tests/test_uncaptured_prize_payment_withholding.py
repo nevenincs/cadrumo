@@ -17,6 +17,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
     published_supported_filing_years,
@@ -124,15 +125,17 @@ def _resolve(
         ports=RetencionObservationPorts(repository=_Store(stored) if stored else EmptyRetencionStore()),
         invoice_catalogue=invoice_catalogue_ports(build_invoice_catalogue(()), movements),
     )
-    resolution = resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET,
-            modelo="111",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "2T"),
-            revision=snapshot.revision,
+    with bundled_indexed_authority().operation() as operation:
+        resolution = resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET,
+                modelo="111",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "2T"),
+                revision=snapshot.revision,
+                operation=operation,
+            )
         )
-    )
     targets = {
         str(binding.id): str(binding.provider.target_casilla_id)
         for binding in snapshot.revision.bindings

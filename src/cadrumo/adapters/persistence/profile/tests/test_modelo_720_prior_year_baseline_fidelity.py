@@ -625,22 +625,27 @@ def test_previous_filing_baselines_do_not_cross_taxpayer_buckets(tmp_path: Path)
         primary_repository = CalculationObservationRepository(objects=runtime.primary.repository)
         secondary_repository = CalculationObservationRepository(objects=runtime.secondary.repository)
         save_app_filing_observation(primary_repository, prior_observation, captured_at=_CLOCK_N)
-        primary_resolution = PreviousFilingSourceResolver(
-            repository=primary_repository,
-            registry_snapshot=snapshot,
-            iva_history_repository=IvaCompensationHistoryRepository(),
-            profile_read_ports=empty_profile_read_ports(),
-            operation=_authority_operation_for_test,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=runtime.primary.bucket_id,
-                modelo=_MODELO,
-                filing_year=_YEAR_N_PLUS_1,
-                period=Period.from_year_and_code(_YEAR_N_PLUS_1, "0A"),
-                revision=snapshot.revision,
+        with bundled_indexed_authority().operation() as operation:
+            primary_resolution = PreviousFilingSourceResolver(
+                repository=primary_repository,
+                registry_snapshot=snapshot,
+                iva_history_repository=IvaCompensationHistoryRepository(),
+                profile_read_ports=empty_profile_read_ports(),
+                operation=_authority_operation_for_test,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=runtime.primary.bucket_id,
+                    modelo=_MODELO,
+                    filing_year=_YEAR_N_PLUS_1,
+                    period=Period.from_year_and_code(_YEAR_N_PLUS_1, "0A"),
+                    revision=snapshot.revision,
+                    operation=operation,
+                )
             )
-        )
-        with runtime.switch_to_secondary():
+        with (
+            runtime.switch_to_secondary(),
+            bundled_indexed_authority().operation() as operation,
+        ):
             secondary_resolution = PreviousFilingSourceResolver(
                 repository=secondary_repository,
                 registry_snapshot=snapshot,
@@ -654,6 +659,7 @@ def test_previous_filing_baselines_do_not_cross_taxpayer_buckets(tmp_path: Path)
                     filing_year=_YEAR_N_PLUS_1,
                     period=Period.from_year_and_code(_YEAR_N_PLUS_1, "0A"),
                     revision=snapshot.revision,
+                    operation=operation,
                 )
             )
 
@@ -712,6 +718,7 @@ def _prior_year_baseline_consumer_outcome(
                     filing_year=_YEAR_N_PLUS_1,
                     period=Period.from_year_and_code(_YEAR_N_PLUS_1, "0A"),
                     revision=snapshot.revision,
+                    operation=operation,
                 )
             )
         verdict = evaluate_clean_state(snapshot, observation_repository=repository)

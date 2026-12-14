@@ -9,6 +9,7 @@ from functools import cache
 import pytest
 
 import cadrumo.application.aggregation.modelo_bindings_iva as modelo_bindings
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from .....application.aggregation.source_mesh import CalculationSourceContext
@@ -134,19 +135,21 @@ def test_an_invoice_recargo_is_declared_though_the_ledger_carries_none(
         ),
     )
 
-    resolution = LedgerIvaAggregationSourceResolver(
-        transaction_repository=tx_repo,
-        invoice_repository=invoice_repo,
-        objects=secure_objects,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="303",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "1T"),
-            revision=revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerIvaAggregationSourceResolver(
+            transaction_repository=tx_repo,
+            invoice_repository=invoice_repo,
+            objects=secure_objects,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "1T"),
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values["modelo-303-recargo-equivalencia-general-cuota"] == Decimal("520.00")
 
@@ -201,15 +204,21 @@ def test_an_issued_invoice_with_two_rates_is_one_record_the_resolution_rests_on(
     invoice_repo = InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
     invoice_repo.save(build_invoice_catalogue((invoice,)))
 
-    resolution = LedgerIvaAggregationSourceResolver(
-        transaction_repository=tx_repo,
-        invoice_repository=invoice_repo,
-        objects=secure_objects,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID, modelo="303", filing_year=year, period=period, revision=revision
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = LedgerIvaAggregationSourceResolver(
+            transaction_repository=tx_repo,
+            invoice_repository=invoice_repo,
+            objects=secure_objects,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=year,
+                period=period,
+                revision=revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values["modelo-303-iva-repercutido-general-cuota"] == Decimal("21.00")
     assert resolution.binding_values["modelo-303-iva-repercutido-reducido-cuota"] == Decimal("5.00")

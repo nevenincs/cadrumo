@@ -177,6 +177,7 @@ def _resolve(
             period=Period.from_year_and_code(filing_year, "0A"),
             revision=snapshot.revision,
             profile=withholding_work_profile(operation, facts=facts, profile_id=bucket_id),
+            operation=operation,
         )
     )
 

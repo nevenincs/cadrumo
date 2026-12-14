@@ -109,7 +109,10 @@ def test_live_iva_wallet_capture_persists_reconciles_and_feeds_local_guard() -> 
         .revision
     )
     if decision.blocked:
-        with pytest.raises(ModeloIvaWalletReconciliationBlocked):
+        with (
+            pytest.raises(ModeloIvaWalletReconciliationBlocked),
+            bundled_indexed_authority().operation() as operation,
+        ):
             apply_iva_compensation_decision_binding(
                 "303",
                 target_year,
@@ -122,22 +125,25 @@ def test_live_iva_wallet_capture_persists_reconciles_and_feeds_local_guard() -> 
                 caller_binding_values={},
                 backend_binding_values=backend_bindings,
                 decision=decision,
+                operation=operation,
             )
         return
 
-    apply_iva_compensation_decision_binding(
-        "303",
-        target_year,
-        target_filing_period,
-        bucket_id=bucket_id,
-        revision=revision,
-        taxpayer_nif=taxpayer_nif,
-        casilla_inputs={},
-        backend_casilla_inputs={},
-        caller_binding_values={},
-        backend_binding_values=backend_bindings,
-        decision=decision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        apply_iva_compensation_decision_binding(
+            "303",
+            target_year,
+            target_filing_period,
+            bucket_id=bucket_id,
+            revision=revision,
+            taxpayer_nif=taxpayer_nif,
+            casilla_inputs={},
+            backend_casilla_inputs={},
+            caller_binding_values={},
+            backend_binding_values=backend_bindings,
+            decision=decision,
+            operation=operation,
+        )
     if backend_bindings.get("modelo-303-compensacion-pendiente-anteriores") != decision.selected_amount:
         pytest.fail("live IVA wallet decision did not feed the local Modelo 303 guard")
 

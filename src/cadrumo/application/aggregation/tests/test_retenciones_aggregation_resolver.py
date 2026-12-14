@@ -20,6 +20,7 @@ from functools import cache
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
 from ....core.aggregation import AggregationCaptureKind, BindingSourceKind, RetencionScheme
@@ -168,23 +169,27 @@ def _m180_revision_with_retenciones_source() -> ModeloRevision:
 
 
 def _context(revision: ModeloRevision) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo="180",
-        filing_year=2024,
-        period=Period.from_year_and_code(2024, "0A"),
-        revision=revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo="180",
+            filing_year=2024,
+            period=Period.from_year_and_code(2024, "0A"),
+            revision=revision,
+            operation=operation,
+        )
 
 
 def _context_for(*, modelo: str, filing_year: int, period: str, revision: ModeloRevision) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo=modelo,
-        filing_year=filing_year,
-        period=Period.from_year_and_code(filing_year, period),
-        revision=revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo=modelo,
+            filing_year=filing_year,
+            period=Period.from_year_and_code(filing_year, period),
+            revision=revision,
+            operation=operation,
+        )
 
 
 def test_resolver_materialises_distinct_perceptor_count() -> None:
@@ -445,15 +450,17 @@ def test_resolver_is_silent_when_revision_declares_no_retenciones_binding() -> N
     declare it, so this uses a non-retenciones modelo.)
     """
     snapshot = _authority_snapshot("303", 2024, "1T")
-    resolution = _resolver(_InMemoryRetencionObservationRepository()).resolve(
-        CalculationSourceContext(
-            bucket_id="operator",
-            modelo="303",
-            filing_year=2024,
-            period=Period.from_year_and_code(2024, "1T"),
-            revision=snapshot.revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = _resolver(_InMemoryRetencionObservationRepository()).resolve(
+            CalculationSourceContext(
+                bucket_id="operator",
+                modelo="303",
+                filing_year=2024,
+                period=Period.from_year_and_code(2024, "1T"),
+                revision=snapshot.revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values == {}
     assert resolution.diagnostics == ()

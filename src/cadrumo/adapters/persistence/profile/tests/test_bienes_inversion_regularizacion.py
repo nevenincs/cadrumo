@@ -123,13 +123,15 @@ def _context(
     bucket_id: str = _BUCKET_ID,
 ) -> CalculationSourceContext:
     snapshot = published_authority_operation().snapshot(modelo, filing_year=_FILING_YEAR, period=period)
-    return CalculationSourceContext(
-        bucket_id=bucket_id,
-        modelo=modelo,
-        filing_year=_FILING_YEAR,
-        period=Period.from_year_and_code(_FILING_YEAR, period),
-        revision=snapshot.revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=bucket_id,
+            modelo=modelo,
+            filing_year=_FILING_YEAR,
+            period=Period.from_year_and_code(_FILING_YEAR, period),
+            revision=snapshot.revision,
+            operation=operation,
+        )
 
 
 def _m303_revision() -> ModeloRevision:
@@ -662,6 +664,7 @@ def test_nonempty_early_m303_register_admits_period_figures_and_preserves_defini
             filing_year=2026,
             period=period,
             revision=snapshot.revision,
+            operation=operation,
         )
         record = _register().records[0]
         if not in_window_good:

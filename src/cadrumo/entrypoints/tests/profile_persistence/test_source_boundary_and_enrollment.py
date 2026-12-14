@@ -435,14 +435,16 @@ def test_s09_ledger_renta_income_resolver_enrolled_fires_on_m130(
 
     _wu_repo, _cr_repo, tx_repo, invoice_repo = _repos(secure_objects)
     revision = _revision("130", "2019-y-siguientes")
-    context = CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="130",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "1T"),
-        revision=revision,
-        calculated_at=_T1,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="130",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "1T"),
+            revision=revision,
+            calculated_at=_T1,
+            operation=operation,
+        )
     from cadrumo.application.aggregation.modelo_bindings_iva import LedgerIvaAggregationSourceResolver
     from cadrumo.application.aggregation.modelo_bindings_renta_expenses import (
         LedgerRentaGastosEstimacionDirectaAggregationSourceResolver,

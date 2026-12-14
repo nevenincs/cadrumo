@@ -99,14 +99,16 @@ def test_a_wallet_retrieved_twice_credits_the_prior_compensation_once(tmp_path: 
         assert current is not None
         assert current.wallet_amount == _PENDING
 
-        resolution = IvaWalletDecisionSourceResolver(current).resolve(
-            CalculationSourceContext(
-                bucket_id=_BUCKET_ID,
-                modelo="303",
-                filing_year=2026,
-                period=_PERIOD,
-                revision=snapshot.revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = IvaWalletDecisionSourceResolver(current).resolve(
+                CalculationSourceContext(
+                    bucket_id=_BUCKET_ID,
+                    modelo="303",
+                    filing_year=2026,
+                    period=_PERIOD,
+                    revision=snapshot.revision,
+                    operation=operation,
+                ),
+            )
 
     assert resolution.binding_values == {_BINDING: _PENDING}

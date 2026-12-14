@@ -22,6 +22,7 @@ from cadrumo.core.prorrata_register import (
     ProrrataProvisionalProvenance,
     ProrrataRegisterRegime,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -99,13 +100,15 @@ def _general_entry() -> ProrrataRegisterEntry:
 
 
 def _resolve(register: ProrrataRegister | None) -> CalculationSourceResolution:
-    context = CalculationSourceContext(
-        bucket_id="operator",
-        modelo="390",
-        filing_year=YEAR,
-        period=Period.from_year_and_code(YEAR, "0A"),
-        revision=published_snapshot("390", filing_year=YEAR, period="0A").revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id="operator",
+            modelo="390",
+            filing_year=YEAR,
+            period=Period.from_year_and_code(YEAR, "0A"),
+            revision=published_snapshot("390", filing_year=YEAR, period="0A").revision,
+            operation=operation,
+        )
     repository = None if register is None else _Register(register)
     return ProrrataRegisterActivitySourceResolver(prorrata_register_repository=repository).resolve(context)
 

@@ -109,6 +109,7 @@ def resolve(
             period=Period.from_year_and_code(year, "0A"),
             revision=published_snapshot("100", filing_year=year, period="0A").revision,
             profile=renta_imputation_criterion_profile(operation, facts),
+            operation=operation,
         ),
     )
 

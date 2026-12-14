@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.application.aggregation.tests.unroutable_iva_base_support import domestic_general_sale, domestic_zero_sale
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .....application.aggregation.modelo_bindings_iva import LedgerIvaAggregationSourceResolver
 from .....application.aggregation.source_mesh import CalculationSourceContext
@@ -65,24 +66,26 @@ def _m303_revision() -> ModeloRevision:
 
 def _resolve_q1_2025(repository: TransactionCatalogueRepository):
     """Resolve the first-quarter 2025 IVA ledger sources over ``repository`` with no invoices or investment assets."""
-    return LedgerIvaAggregationSourceResolver(
-        transaction_repository=repository,
-        invoice_catalogue_read_ports=_catalogue_read_ports(
-            invoices=InvoiceCatalogue(),
-            transactions=TransactionCatalogue(),
-        ),
-        prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID),
-        investment_asset_register=BienesInversionIvaRegister(),
-        investment_asset_profile_id=_BUCKET_ID,
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="303",
-            filing_year=2025,
-            period=_Q1_2025,
-            revision=_m303_revision(),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return LedgerIvaAggregationSourceResolver(
+            transaction_repository=repository,
+            invoice_catalogue_read_ports=_catalogue_read_ports(
+                invoices=InvoiceCatalogue(),
+                transactions=TransactionCatalogue(),
+            ),
+            prorrata_register_repository=ProrrataRegisterRepository(bucket_id=_BUCKET_ID),
+            investment_asset_register=BienesInversionIvaRegister(),
+            investment_asset_profile_id=_BUCKET_ID,
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=2025,
+                period=_Q1_2025,
+                revision=_m303_revision(),
+                operation=operation,
+            ),
+        )
 
 
 def test_the_advisory_fires_live_for_a_present_unroutable_category(tmp_path: Path) -> None:

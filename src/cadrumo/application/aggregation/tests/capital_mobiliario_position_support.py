@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.period import Period
 from ....core.retencion_soportada import RetencionSoportadaClase
 from ....domain.calculations.registry.binding_targets import sole_bound_casilla
@@ -151,18 +153,20 @@ def resolve_savings(
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(TransactionCatalogue.from_transactions(rows))
     ports = RetencionSoportadaPorts(repository=_Records(records), absences=_Absences([_absence()] if attested else []))
-    return CapitalMobiliarioPositionSourceResolver(
-        transaction_repository=repository, retencion_soportada_ports=ports
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "0A"),
-            revision=m100_revision(year),
-            profile=cash_criterion_profile(year, extra_facts=position_facts(positions)),
+    with bundled_indexed_authority().operation() as operation:
+        return CapitalMobiliarioPositionSourceResolver(
+            transaction_repository=repository, retencion_soportada_ports=ports
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "0A"),
+                revision=m100_revision(year),
+                profile=cash_criterion_profile(year, extra_facts=position_facts(positions)),
+                operation=operation,
+            )
         )
-    )
 
 
 def savings_boxes(resolution: CalculationSourceResolution, year: int = YEAR) -> dict[str, Decimal | None]:

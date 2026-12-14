@@ -22,6 +22,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.aggregation import BindingSourceKind, BindingValueOutcome
 from ....core.casilla_id import CasillaId
 from ....core.period import Period
@@ -136,16 +138,18 @@ def _resolve(
         transaction_repository=repository,
         ports=catalogue_read_ports(invoices=invoices, transactions=transactions),
     )
-    return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET,
-            modelo="130",
-            filing_year=_YEAR,
-            period=Period.from_year_and_code(_YEAR, _QUARTER),
-            revision=snapshot.revision,
-            profile=cash_criterion_profile(_YEAR),
+    with bundled_indexed_authority().operation() as operation:
+        return resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET,
+                modelo="130",
+                filing_year=_YEAR,
+                period=Period.from_year_and_code(_YEAR, _QUARTER),
+                revision=snapshot.revision,
+                profile=cash_criterion_profile(_YEAR),
+                operation=operation,
+            )
         )
-    )
 
 
 def _receipt(provider_id: str, cash: Decimal) -> TransactionCatalogue:

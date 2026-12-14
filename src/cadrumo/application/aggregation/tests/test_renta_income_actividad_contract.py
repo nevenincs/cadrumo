@@ -7,6 +7,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.aggregation import (
     BindingAggregation,
     BindingAggregationOp,
@@ -402,14 +404,16 @@ def test_income_source_resolver_projects_withheld_amount_to_m130_casilla_06() ->
         iva_amount=Decimal("420.00"),
     )
     transactions = TransactionCatalogue.from_transactions((tx,))
-    context = CalculationSourceContext(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        modelo="130",
-        filing_year=2026,
-        period=renta_income_aggregation_period(2026, "1T"),
-        revision=m130_2026_q1_revision(),
-        profile=cash_criterion_profile(2026),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            modelo="130",
+            filing_year=2026,
+            period=renta_income_aggregation_period(2026, "1T"),
+            revision=m130_2026_q1_revision(),
+            profile=cash_criterion_profile(2026),
+            operation=operation,
+        )
 
     resolution = _income_resolver(transactions).resolve(context)
 
@@ -450,14 +454,16 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
     )
     transactions = TransactionCatalogue.from_transactions((tx,))
     income_only = m130_revision_without_the_retenciones_binding()
-    context = CalculationSourceContext(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        modelo="130",
-        filing_year=2026,
-        period=renta_income_aggregation_period(2026, "1T"),
-        revision=income_only,
-        profile=cash_criterion_profile(2026),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            modelo="130",
+            filing_year=2026,
+            period=renta_income_aggregation_period(2026, "1T"),
+            revision=income_only,
+            profile=cash_criterion_profile(2026),
+            operation=operation,
+        )
 
     resolution = _income_resolver(transactions).resolve(context)
 
@@ -483,16 +489,18 @@ def test_a_revision_without_the_retenciones_binding_surfaces_the_lost_credit() -
 
     # Silence control: with the binding present the retención is drawn and the
     # advisory must not fire, or it would fire on every correct M130 filing.
-    complete = _income_resolver(transactions).resolve(
-        CalculationSourceContext(
-            bucket_id=SECURE_OBJECTS_BUCKET_ID,
-            modelo="130",
-            filing_year=2026,
-            period=renta_income_aggregation_period(2026, "1T"),
-            revision=m130_2026_q1_revision(),
-            profile=cash_criterion_profile(2026),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        complete = _income_resolver(transactions).resolve(
+            CalculationSourceContext(
+                bucket_id=SECURE_OBJECTS_BUCKET_ID,
+                modelo="130",
+                filing_year=2026,
+                period=renta_income_aggregation_period(2026, "1T"),
+                revision=m130_2026_q1_revision(),
+                profile=cash_criterion_profile(2026),
+                operation=operation,
+            ),
+        )
     assert not [
         diagnostic for diagnostic in complete.diagnostics if diagnostic.reason == "unrouted_declarable_quantity"
     ]
@@ -646,14 +654,16 @@ def test_cash_fallback_income_raises_the_ungrounded_substrate_advisory() -> None
         taxable_base=None,
     )
     transactions = TransactionCatalogue.from_transactions((tx,))
-    context = CalculationSourceContext(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        modelo="130",
-        filing_year=2026,
-        period=renta_income_aggregation_period(2026, "1T"),
-        revision=m130_2026_q1_revision(),
-        profile=cash_criterion_profile(2026),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            modelo="130",
+            filing_year=2026,
+            period=renta_income_aggregation_period(2026, "1T"),
+            revision=m130_2026_q1_revision(),
+            profile=cash_criterion_profile(2026),
+            operation=operation,
+        )
 
     resolution = _income_resolver(transactions).resolve(context)
 
@@ -684,14 +694,16 @@ def test_substrate_declared_income_raises_no_ungrounded_advisory() -> None:
         iva_amount=Decimal("420.00"),
     )
     transactions = TransactionCatalogue.from_transactions((tx,))
-    context = CalculationSourceContext(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        modelo="130",
-        filing_year=2026,
-        period=renta_income_aggregation_period(2026, "1T"),
-        revision=m130_2026_q1_revision(),
-        profile=cash_criterion_profile(2026),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            modelo="130",
+            filing_year=2026,
+            period=renta_income_aggregation_period(2026, "1T"),
+            revision=m130_2026_q1_revision(),
+            profile=cash_criterion_profile(2026),
+            operation=operation,
+        )
 
     resolution = _income_resolver(transactions).resolve(context)
 
@@ -719,14 +731,16 @@ def test_many_ungrounded_rows_raise_one_advisory_not_one_each() -> None:
         for index in range(3)
     )
     transactions = TransactionCatalogue.from_transactions(transactions)
-    context = CalculationSourceContext(
-        bucket_id=SECURE_OBJECTS_BUCKET_ID,
-        modelo="130",
-        filing_year=2026,
-        period=renta_income_aggregation_period(2026, "1T"),
-        revision=m130_2026_q1_revision(),
-        profile=cash_criterion_profile(2026),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=SECURE_OBJECTS_BUCKET_ID,
+            modelo="130",
+            filing_year=2026,
+            period=renta_income_aggregation_period(2026, "1T"),
+            revision=m130_2026_q1_revision(),
+            profile=cash_criterion_profile(2026),
+            operation=operation,
+        )
 
     resolution = _income_resolver(transactions).resolve(context)
 

@@ -15,6 +15,7 @@ from cadrumo.application.aggregation.tests.test_inventory_source import inventor
 from cadrumo.application.aggregation.tests.withholding_filer_profile_support import (
     published_work_profile_declaring_activities,
 )
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -40,14 +41,16 @@ class _Books:
 
 
 def _resolve(*activities: str) -> CalculationSourceResolution:
-    context = CalculationSourceContext(
-        bucket_id="operator",
-        modelo="100",
-        filing_year=YEAR,
-        period=Period.from_year_and_code(YEAR, "0A"),
-        revision=published_snapshot("100", filing_year=YEAR, period="0A").revision,
-        profile=published_work_profile_declaring_activities(len(activities)),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id="operator",
+            modelo="100",
+            filing_year=YEAR,
+            period=Period.from_year_and_code(YEAR, "0A"),
+            revision=published_snapshot("100", filing_year=YEAR, period="0A").revision,
+            profile=published_work_profile_declaring_activities(len(activities)),
+            operation=operation,
+        )
     return InventorySourceResolver(inventory_repository=_Books(*activities)).resolve(context)
 
 

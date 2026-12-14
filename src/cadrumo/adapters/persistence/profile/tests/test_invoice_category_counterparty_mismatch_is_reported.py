@@ -126,13 +126,15 @@ def _persist_contradicted_supply(secure_objects: SecureObjectRepository) -> str:
 def _screen(secure_objects: SecureObjectRepository) -> CalculationSourceResolution:
     """Run the public IVA resolver and return its diagnostic-bearing resolution."""
     snapshot = published_authority_operation().snapshot("303", filing_year=_YEAR, period=_PERIOD)
-    context = CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="303",
-        filing_year=_YEAR,
-        period=Period.from_year_and_code(_YEAR, _PERIOD),
-        revision=snapshot.revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="303",
+            filing_year=_YEAR,
+            period=Period.from_year_and_code(_YEAR, _PERIOD),
+            revision=snapshot.revision,
+            operation=operation,
+        )
     return LedgerIvaAggregationSourceResolver(
         transaction_repository=TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects),
         invoice_catalogue_read_ports=InvoiceCatalogueReadPorts(

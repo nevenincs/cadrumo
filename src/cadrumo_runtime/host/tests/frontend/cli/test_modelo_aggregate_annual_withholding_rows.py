@@ -219,6 +219,7 @@ def _context(bucket_id: str, modelo: str, operation: PinnedAuthorityOperation) -
         period=_ANNUAL,
         revision=operation.revision_for_context(modelo, filing_year=_YEAR, period="0A"),
         profile=profile,
+        operation=operation,
     )
 
 

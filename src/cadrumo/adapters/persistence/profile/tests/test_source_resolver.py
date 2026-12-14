@@ -196,6 +196,7 @@ def test_invoice_catalogue_source_resolver_projects_domestic_m347_summary_from_i
                 filing_year=2025,
                 period=Period.from_year_and_code(2025, "0A"),
                 revision=m347_revision,
+                operation=operation,
             ),
         )
 
@@ -216,15 +217,17 @@ def test_invoice_catalogue_source_resolver_projects_domestic_m347_summary_from_i
     }
 
     m349_revision = modelo_revision("349", "2020-y-siguientes")
-    m349_resolution = resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=secure_profile.bucket_id,
-            modelo="349",
-            filing_year=2025,
-            period=Period.from_year_and_code(2025, "1T"),
-            revision=m349_revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        m349_resolution = resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=secure_profile.bucket_id,
+                modelo="349",
+                filing_year=2025,
+                period=Period.from_year_and_code(2025, "1T"),
+                revision=m349_revision,
+                operation=operation,
+            ),
+        )
 
     assert m349_resolution.binding_values["iva-349-declarante-numero-operadores"] == Decimal("0")
     assert m349_resolution.binding_values["iva-349-declarante-importe-operaciones"] == Decimal("0")
@@ -258,7 +261,10 @@ def test_invoice_catalogue_source_resolver_refuses_payable_consignment_transfer_
     _modelo_349 = next(candidate for candidate in _modelos if candidate.id == "349")
     snapshot = SimpleNamespace(revision=select_revision(_modelo_349, filing_year=2026, period="1T"))
 
-    with pytest.raises(RegistryValidationError, match="source kind 'payable_invoice'"):
+    with (
+        pytest.raises(RegistryValidationError, match="source kind 'payable_invoice'"),
+        bundled_indexed_authority().operation() as operation,
+    ):
         source_resolver(repository).resolve(
             CalculationSourceContext(
                 bucket_id=secure_profile.bucket_id,
@@ -266,6 +272,7 @@ def test_invoice_catalogue_source_resolver_refuses_payable_consignment_transfer_
                 filing_year=2026,
                 period=Period.from_year_and_code(2026, "1T"),
                 revision=snapshot.revision,
+                operation=operation,
             ),
         )
 
@@ -309,7 +316,10 @@ def test_invoice_catalogue_source_resolver_rejects_gb_ordinary_goods_for_m349(
     _modelo_349 = next(candidate for candidate in _modelos if candidate.id == "349")
     snapshot = SimpleNamespace(revision=select_revision(_modelo_349, filing_year=2026, period="1T"))
 
-    with pytest.raises(Modelo349CountryPrefixContextError) as exc:
+    with (
+        pytest.raises(Modelo349CountryPrefixContextError) as exc,
+        bundled_indexed_authority().operation() as operation,
+    ):
         source_resolver(repository).resolve(
             CalculationSourceContext(
                 bucket_id=BUCKET_ID,
@@ -317,6 +327,7 @@ def test_invoice_catalogue_source_resolver_rejects_gb_ordinary_goods_for_m349(
                 filing_year=2026,
                 period=Period.from_year_and_code(2026, "1T"),
                 revision=snapshot.revision,
+                operation=operation,
             ),
         )
     assert isinstance(exc.value, CadrumoError)

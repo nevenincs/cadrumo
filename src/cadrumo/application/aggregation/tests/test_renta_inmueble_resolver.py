@@ -12,6 +12,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.period import Period
 from ....core.retencion_soportada import RetencionSoportadaClase
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -79,19 +81,21 @@ def _resolve(
 ) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(TransactionCatalogue.from_transactions(rows))
-    return RentaInmuebleSourceResolver(
-        transaction_repository=repository,
-        retencion_soportada_ports=RetencionSoportadaPorts(repository=_Withholding(withholding)),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="100",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "0A"),
-            revision=m100_revision(year),
-            profile=_profile(facts),
+    with bundled_indexed_authority().operation() as operation:
+        return RentaInmuebleSourceResolver(
+            transaction_repository=repository,
+            retencion_soportada_ports=RetencionSoportadaPorts(repository=_Withholding(withholding)),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="100",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "0A"),
+                revision=m100_revision(year),
+                profile=_profile(facts),
+                operation=operation,
+            )
         )
-    )
 
 
 def _column(revision: ModeloRevision, row_field: str) -> BindingId:

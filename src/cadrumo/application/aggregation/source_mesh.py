@@ -199,8 +199,7 @@ class CalculationSourceContext(BaseModel):
     ``operation`` retains the caller's
     :class:`~cadrumo.domain.calculations.registry.authority.PinnedAuthorityOperation`
     across source admission. It is transient and excluded from serialized
-    context data; standalone resolver boundaries admit a lease only when the
-    caller has supplied none.
+    context data.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -231,7 +230,7 @@ class CalculationSourceContext(BaseModel):
     m210_gross_income_source_mode: M210GrossIncomeSourceMode | None = None
     calculated_at: datetime | None = None
     profile: InstanceOf[ModeloWorkProfile] | None = None
-    operation: InstanceOf[PinnedAuthorityOperation] | None = Field(default=None, exclude=True, repr=False)
+    operation: InstanceOf[PinnedAuthorityOperation] = Field(exclude=True, repr=False)
     """Caller-owned generation lease; transient and excluded from serialization."""
 
     @field_validator("m210_official_tipo_renta_code")

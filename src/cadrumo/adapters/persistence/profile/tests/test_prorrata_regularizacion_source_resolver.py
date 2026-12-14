@@ -143,13 +143,15 @@ def _context(
     period: str,
     bucket_id: str = _BUCKET_ID,
 ) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id=bucket_id,
-        modelo=modelo,
-        filing_year=_FILING_YEAR,
-        period=Period.from_year_and_code(_FILING_YEAR, period),
-        revision=snapshot.revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=bucket_id,
+            modelo=modelo,
+            filing_year=_FILING_YEAR,
+            period=Period.from_year_and_code(_FILING_YEAR, period),
+            revision=snapshot.revision,
+            operation=operation,
+        )
 
 
 def _register_with_carried_prior() -> ProrrataRegister:

@@ -241,18 +241,20 @@ def test_m369_oss_resolver_folds_real_candidates_at_mesh_boundary() -> None:
         candidates = _m369_candidates()
 
         # Resolver path (what the live mesh WOULD fold if it had candidates).
-        resolution = OssIossLedgerSourceResolver(
-            ports=_empty_catalogue_read_ports(),
-            candidates=candidates,
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_M369_BUCKET,
-                modelo="369",
-                filing_year=_M369_YEAR,
-                period=Period.from_year_and_code(_M369_YEAR, "1T"),
-                revision=revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            resolution = OssIossLedgerSourceResolver(
+                ports=_empty_catalogue_read_ports(),
+                candidates=candidates,
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_M369_BUCKET,
+                    modelo="369",
+                    filing_year=_M369_YEAR,
+                    period=Period.from_year_and_code(_M369_YEAR, "1T"),
+                    revision=revision,
+                    operation=operation,
+                ),
+            )
         # Cross-check the registry aggregation wrapper agrees with the resolver.
         with bundled_indexed_authority().operation() as operation:
             aggregated = aggregate_oss_ioss_bindings(revision, candidates, operation=operation)
@@ -888,20 +890,22 @@ def test_m369_oss_projection_follows_the_devengo_date_and_discloses_the_proxy(
     )
 
     def _resolve(code: str) -> Any:
-        return OssIossLedgerSourceResolver(
-            ports=InvoiceCatalogueReadPorts(
-                invoice_reader=InvoiceCatalogueReadAdapter(repository=invoice_repo),
-                transaction_reader=_EmptyTransactionCatalogueReader(),
-            ),
-        ).resolve(
-            CalculationSourceContext(
-                bucket_id=_M369_BUCKET,
-                modelo="369",
-                filing_year=_M369_YEAR,
-                period=Period.from_year_and_code(_M369_YEAR, code),
-                revision=revision,
-            ),
-        )
+        with bundled_indexed_authority().operation() as operation:
+            return OssIossLedgerSourceResolver(
+                ports=InvoiceCatalogueReadPorts(
+                    invoice_reader=InvoiceCatalogueReadAdapter(repository=invoice_repo),
+                    transaction_reader=_EmptyTransactionCatalogueReader(),
+                ),
+            ).resolve(
+                CalculationSourceContext(
+                    bucket_id=_M369_BUCKET,
+                    modelo="369",
+                    filing_year=_M369_YEAR,
+                    period=Period.from_year_and_code(_M369_YEAR, code),
+                    revision=revision,
+                    operation=operation,
+                ),
+            )
 
     q1 = _resolve("1T")
     q2 = _resolve("2T")

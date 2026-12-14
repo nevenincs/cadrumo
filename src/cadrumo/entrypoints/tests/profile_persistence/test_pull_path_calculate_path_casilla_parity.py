@@ -508,6 +508,7 @@ def test_pull_path_and_calculate_path_share_resolver_and_produce_equal_casilla_v
         period=Period.from_year_and_code(_YEAR, "0A"),
         revision=snap_180.revision,
         calculated_at=_T1,
+        operation=operation,
     )
     relay_resolution = RelationPrefillSourceResolver(
         repository=obs_repo,
@@ -659,6 +660,7 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
         period=_PRORRATA_PERIOD,
         revision=snapshot.revision,
         calculated_at=_PRORRATA_T1,
+        operation=operation,
     )
     pull_resolution = LedgerIvaAggregationSourceResolver(
         transaction_repository=transaction_repository,

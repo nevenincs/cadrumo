@@ -205,15 +205,17 @@ def test_iva_wallet_decision_source_resolver_emits_modelo_303_binding_and_proven
     )
     snapshot = published_authority_operation().snapshot("303", filing_year=2026, period="2T")
 
-    resolution = IvaWalletDecisionSourceResolver(decision).resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET_ID,
-            modelo="303",
-            filing_year=2026,
-            period=Period.from_year_and_code(2026, "2T"),
-            revision=snapshot.revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = IvaWalletDecisionSourceResolver(decision).resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET_ID,
+                modelo="303",
+                filing_year=2026,
+                period=Period.from_year_and_code(2026, "2T"),
+                revision=snapshot.revision,
+                operation=operation,
+            ),
+        )
 
     assert resolution.binding_values == {"modelo-303-compensacion-pendiente-anteriores": Decimal("1200")}
     assert resolution.owned_sources == (BindingSourceKind.IVA_WALLET_DECISION,)

@@ -24,7 +24,7 @@ from ...core.external_constants import OutputLanguage
 from ...core.i18n.translatable import Translatable as tr
 from ...core.logging import get_logger
 from ...domain.calculations.record_row_membership import ClosedRecordRowSet
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_provider_registration import registration_for
 from ...domain.calculations.registry.binding_targets import sole_bound_casilla
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -777,13 +777,9 @@ def collect_unhandled_source_diagnostics(
 
 @contextmanager
 def source_context_operation(context: CalculationSourceContext) -> Generator[PinnedAuthorityOperation]:
-    """Reuse a caller's lease; admit one only for a standalone resolver boundary."""
-    if context.operation is not None:
-        with validating_governed_facts(context.operation):
-            yield context.operation
-        return
-    with bundled_indexed_authority().operation() as operation:
-        yield operation
+    """Yield the caller's lease with its governed facts in scope."""
+    with validating_governed_facts(context.operation):
+        yield context.operation
 
 
 def storage_degradation_resolution(

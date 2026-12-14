@@ -283,6 +283,7 @@ def _calculate_390_annual(
                 filing_year=filing_year,
                 period=Period.from_year_and_code(filing_year, "0A"),
                 revision=snapshot.revision,
+                operation=operation,
             ),
         )
     binding_values = {

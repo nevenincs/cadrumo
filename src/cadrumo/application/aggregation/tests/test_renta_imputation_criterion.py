@@ -220,6 +220,7 @@ def resolve(
             period=Period.from_year_and_code(year, period),
             revision=published_snapshot(modelo, filing_year=year, period=period).revision,
             profile=renta_imputation_criterion_profile(operation, facts),
+            operation=operation,
         ),
     )
 

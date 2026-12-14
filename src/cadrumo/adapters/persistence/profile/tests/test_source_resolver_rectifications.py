@@ -26,7 +26,7 @@ from cadrumo.application.invoices.source_resolver_ports import (
     M349FiledDeclaration,
 )
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
 from cadrumo.domain.invoices.enums import invoice_class_rectificativa
 from cadrumo.domain.invoices.models import Invoice
@@ -84,13 +84,15 @@ def _supply(number: str, *, issued_at: date, base: str, operator: str = _DE_OPER
 
 
 def _m349_context(period: str) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id=BUCKET_ID,
-        modelo="349",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, period),
-        revision=modelo_revision("349", "2020-y-siguientes"),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id=BUCKET_ID,
+            modelo="349",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, period),
+            revision=modelo_revision("349", "2020-y-siguientes"),
+            operation=operation,
+        )
 
 
 def _filed_operator(*, importe: str, nif: str = _DE_OPERATOR) -> Modelo349OperadorRow:

@@ -33,6 +33,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.classifier_input_source import ClassifierInputSource
 from ....core.decimal.formatting import format_decimal
 from ....core.iva_category_resolution import IvaCategoryOutcome
@@ -165,19 +167,21 @@ def _resolve(year: int, invoice: Invoice) -> CalculationSourceResolution:
     invoice_repository.save(InvoiceCatalogue(invoices={invoice.invoice_id: invoice}))
     transaction_repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     transaction_repository.save(TransactionCatalogue.from_transactions(()))
-    return ledger_iva_resolver(
-        transaction_repository=transaction_repository,
-        invoice_repository=invoice_repository,
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "2T"),
-            revision=published_snapshot("303", filing_year=year, period="2T").revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ledger_iva_resolver(
+            transaction_repository=transaction_repository,
+            invoice_repository=invoice_repository,
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "2T"),
+                revision=published_snapshot("303", filing_year=year, period="2T").revision,
+                operation=operation,
+            ),
+        )
 
 
 def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:

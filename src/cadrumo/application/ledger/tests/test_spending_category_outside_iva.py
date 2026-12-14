@@ -102,19 +102,21 @@ def _issues(transaction: Transaction, operation: PinnedAuthorityOperation, year:
 def _iva_source_reasons(transaction: Transaction, year: int) -> set[str]:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(TransactionCatalogue.from_transactions((transaction,)))
-    resolution = ledger_iva_resolver(
-        transaction_repository=repository,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=year,
-            period=Period.from_year_and_code(year, "2T"),
-            revision=published_snapshot("303", filing_year=year, period="2T").revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        resolution = ledger_iva_resolver(
+            transaction_repository=repository,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=year,
+                period=Period.from_year_and_code(year, "2T"),
+                revision=published_snapshot("303", filing_year=year, period="2T").revision,
+                operation=operation,
+            ),
+        )
     assert not any(value for value in resolution.binding_values.values()), resolution.binding_values
     return {str(diagnostic.reason) for diagnostic in resolution.diagnostics}
 

@@ -306,14 +306,16 @@ def test_relation_target_collision_refused_by_mesh_guard(secure_objects: SecureO
         period="0A",
         grade=RegistryAuthorityGrade.CALCULATION,
     )
-    context = CalculationSourceContext(
-        bucket_id=_BUCKET_ID,
-        modelo="180",
-        filing_year=_YEAR,
-        period=Period.from_year_and_code(_YEAR, "0A"),
-        revision=snapshot_180.revision,
-        calculated_at=_T1,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=_BUCKET_ID,
+            modelo="180",
+            filing_year=_YEAR,
+            period=Period.from_year_and_code(_YEAR, "0A"),
+            revision=snapshot_180.revision,
+            calculated_at=_T1,
+            operation=operation,
+        )
     with bundled_indexed_authority().operation() as operation:
         relation_resolution = RelationPrefillSourceResolver(
             repository=obs_repo,

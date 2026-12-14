@@ -24,6 +24,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.period import Period
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -93,19 +95,21 @@ def _resolve(year: int, row: Transaction) -> CalculationSourceResolution:
     repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
     repository.save(TransactionCatalogue.from_transactions((row,)))
     period = Period.from_year_and_code(year, "1T")
-    return ledger_iva_resolver(
-        transaction_repository=repository,
-        invoice_repository=empty_invoice_repository(),
-        prorrata_register_repository=empty_prorrata_repository(),
-    ).resolve(
-        CalculationSourceContext(
-            bucket_id=BUCKET_ID,
-            modelo="303",
-            filing_year=year,
-            period=period,
-            revision=published_snapshot("303", filing_year=year, period="1T").revision,
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return ledger_iva_resolver(
+            transaction_repository=repository,
+            invoice_repository=empty_invoice_repository(),
+            prorrata_register_repository=empty_prorrata_repository(),
+        ).resolve(
+            CalculationSourceContext(
+                bucket_id=BUCKET_ID,
+                modelo="303",
+                filing_year=year,
+                period=period,
+                revision=published_snapshot("303", filing_year=year, period="1T").revision,
+                operation=operation,
+            ),
+        )
 
 
 def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:

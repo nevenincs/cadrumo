@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from .....application.aggregation.retencion_soportada_absence_repository import (
     RetencionSoportadaAbsenceRefusedError,
     RetencionSoportadaAbsenceWritePorts,
@@ -102,14 +104,16 @@ def _profile(operation: PinnedAuthorityOperation, *facts: UserProfileFact) -> Mo
 
 
 def _context(revision: ModeloRevision, profile: ModeloWorkProfile | None) -> CalculationSourceContext:
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo="100",
-        filing_year=_EJERCICIO,
-        period=Period.from_year_and_code(_EJERCICIO, "0A"),
-        revision=revision,
-        profile=profile,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo="100",
+            filing_year=_EJERCICIO,
+            period=Period.from_year_and_code(_EJERCICIO, "0A"),
+            revision=revision,
+            profile=profile,
+            operation=operation,
+        )
 
 
 def _ports(operation: PinnedAuthorityOperation) -> RetencionSoportadaAbsenceWritePorts:

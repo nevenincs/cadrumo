@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -186,16 +187,18 @@ def _resolve(
         transaction_repository=repository,
         ports=catalogue_read_ports(invoices=invoices, transactions=transactions),
     )
-    return resolver.resolve(
-        CalculationSourceContext(
-            bucket_id=_BUCKET,
-            modelo=modelo,
-            filing_year=_YEAR,
-            period=renta_income_aggregation_period(_YEAR, period_code),
-            revision=revision,
-            profile=cash_criterion_profile(_YEAR),
-        ),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return resolver.resolve(
+            CalculationSourceContext(
+                bucket_id=_BUCKET,
+                modelo=modelo,
+                filing_year=_YEAR,
+                period=renta_income_aggregation_period(_YEAR, period_code),
+                revision=revision,
+                profile=cash_criterion_profile(_YEAR),
+                operation=operation,
+            ),
+        )
 
 
 def _m100(transactions: TransactionCatalogue, invoices: InvoiceCatalogue) -> CalculationSourceResolution:
@@ -384,14 +387,16 @@ def test_modelo_347_reads_a_cash_accounting_invoice_the_same_with_or_without_a_l
     mention = resolve_invoice_legal_mention("CASH_ACCOUNTING_REGIME", _ON)
     movement = _movement("1060.00", eur="530.00")
     revision = published_snapshot("347", filing_year=_YEAR, period="0A").revision
-    context = CalculationSourceContext(
-        bucket_id=_BUCKET,
-        modelo="347",
-        filing_year=_YEAR,
-        period=renta_income_aggregation_period(_YEAR, "0A"),
-        revision=revision,
-        profile=cash_criterion_profile(_YEAR),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id=_BUCKET,
+            modelo="347",
+            filing_year=_YEAR,
+            period=renta_income_aggregation_period(_YEAR, "0A"),
+            revision=revision,
+            profile=cash_criterion_profile(_YEAR),
+            operation=operation,
+        )
 
     # A withholding would exclude the operation under art. 33.2.i, which is not what this case reads.
     unwithheld = {"retention_rate": None, "retention_amount": None}

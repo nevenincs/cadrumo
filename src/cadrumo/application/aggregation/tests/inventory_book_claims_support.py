@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ....core.aggregation import BindingAggregation, BindingAggregationOp
 from ....core.period import Period
 from ....core.tipos_actividad import TipoActividad
@@ -61,14 +63,16 @@ def inventory_context(*, activities: int = 1) -> CalculationSourceContext:
             )
         }
     )
-    return CalculationSourceContext(
-        bucket_id="operator",
-        modelo="100",
-        filing_year=YEAR,
-        period=Period.from_year_and_code(YEAR, "0A"),
-        revision=revision,
-        profile=published_work_profile_declaring_activities(activities),
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return CalculationSourceContext(
+            bucket_id="operator",
+            modelo="100",
+            filing_year=YEAR,
+            period=Period.from_year_and_code(YEAR, "0A"),
+            revision=revision,
+            profile=published_work_profile_declaring_activities(activities),
+            operation=operation,
+        )
 
 
 def expense_row(*, base: str, activity: TipoActividad | None = None) -> Transaction:

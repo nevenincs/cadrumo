@@ -128,6 +128,7 @@ def _resolve(
             filing_year=_YEAR,
             period=Period.from_year_and_code(_YEAR, period),
             revision=snapshot.revision,
+            operation=operation,
         ),
     )
 

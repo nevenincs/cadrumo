@@ -410,13 +410,15 @@ def _m720_service_and_resolution(observations, operation):
     _modelos, _catalogues = bundled_registry_tree()
     _modelo_720 = next(candidate for candidate in _modelos if candidate.id == "720")
     snapshot = SimpleNamespace(revision=select_revision(_modelo_720, filing_year=2025, period="0A"))
-    context = CalculationSourceContext(
-        bucket_id="operator",
-        modelo="720",
-        filing_year=2025,
-        period=_P_2025_ANNUAL,
-        revision=snapshot.revision,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id="operator",
+            modelo="720",
+            filing_year=2025,
+            period=_P_2025_ANNUAL,
+            revision=snapshot.revision,
+            operation=operation,
+        )
     resolution = ForeignAssetsAggregationSourceResolver(
         observations=observations, register_loader=lambda: _register_for(observations)
     ).resolve(context)

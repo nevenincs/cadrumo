@@ -58,6 +58,7 @@ def test_missing_required_m303_periods_emit_a_typed_annual_source_evidence_failu
                 filing_year=2025,
                 period=Period.from_year_and_code(2025, "0A"),
                 revision=snapshot.revision,
+                operation=authority_operation,
             ),
         )
 
@@ -115,6 +116,7 @@ def test_stale_m303_source_is_refused_during_carry_admission_and_leaves_bindings
                 filing_year=2025,
                 period=Period.from_year_and_code(2025, "0A"),
                 revision=snapshot.revision,
+                operation=authority_operation,
             ),
         )
 

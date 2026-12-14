@@ -231,6 +231,7 @@ class M303RegimenSimplificadoAnnualSummarySourceResolver:
                 filing_year=target_work_unit.filing_year,
                 period=target_work_unit.period,
                 revision=self._registry_snapshot.revision,
+                operation=self._operation,
             ),
         ).m303_regimen_simplificado_annual_summary_handoff
         if resolved is None:

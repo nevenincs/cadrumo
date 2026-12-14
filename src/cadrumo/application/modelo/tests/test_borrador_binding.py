@@ -443,6 +443,7 @@ def test_borrador_source_resolver_matches_application_binding_resolution(
             filing_year=_YEAR,
             period=Period.from_year_and_code(_YEAR, _PERIOD),
             revision=registry_snapshot.revision,
+            operation=authority_operation,
         ),
     )
 

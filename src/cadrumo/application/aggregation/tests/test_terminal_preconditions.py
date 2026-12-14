@@ -287,35 +287,37 @@ def test_unsupported_modelo_has_an_exact_application_state_operator_decision_ver
 
 
 def test_missing_retenciones_observations_has_an_exact_application_state_operator_decision_verdict() -> None:
-    context = CalculationSourceContext(
-        bucket_id="operator",
-        modelo="111",
-        filing_year=2026,
-        period=Period.from_year_and_code(2026, "1T"),
-        revision=ModeloRevision(
-            id="test-111-terminal-preconditions",
-            localization_key="test.schema.revision.test-111-terminal-preconditions.label",
-            valid_from=date(2026, 1, 1),
-            period_selector=PeriodSelector(year_from=2026, periods=("1T",)),
-            legal_refs=("ley-35-2006:art-99",),
-            source_refs=("test-terminal-preconditions",),
-            bindings=(
-                BindingDefinition(
-                    id="test-111-retenciones-binding",
-                    provider={
-                        "kind": "retenciones_aggregation",
-                        **{
-                            "target_casilla_id": "decl.total-perceptores",
-                            "fact": "perceptor_count_distinct",
+    with bundled_indexed_authority().operation() as operation:
+        context = CalculationSourceContext(
+            bucket_id="operator",
+            modelo="111",
+            filing_year=2026,
+            period=Period.from_year_and_code(2026, "1T"),
+            revision=ModeloRevision(
+                id="test-111-terminal-preconditions",
+                localization_key="test.schema.revision.test-111-terminal-preconditions.label",
+                valid_from=date(2026, 1, 1),
+                period_selector=PeriodSelector(year_from=2026, periods=("1T",)),
+                legal_refs=("ley-35-2006:art-99",),
+                source_refs=("test-terminal-preconditions",),
+                bindings=(
+                    BindingDefinition(
+                        id="test-111-retenciones-binding",
+                        provider={
+                            "kind": "retenciones_aggregation",
+                            **{
+                                "target_casilla_id": "decl.total-perceptores",
+                                "fact": "perceptor_count_distinct",
+                            },
                         },
-                    },
-                    value={"data_type": "money", "channel": "decimal"},
-                    legal_refs=("ley-35-2006:art-99",),
-                    source_refs=("test-terminal-preconditions",),
+                        value={"data_type": "money", "channel": "decimal"},
+                        legal_refs=("ley-35-2006:art-99",),
+                        source_refs=("test-terminal-preconditions",),
+                    ),
                 ),
             ),
-        ),
-    )
+            operation=operation,
+        )
 
     with pytest.raises(RetencionesWindowEmptyError) as raised:
         RetencionesAggregationSourceResolver(

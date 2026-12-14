@@ -300,6 +300,7 @@ def test_recorded_certificates_resolve_to_the_hand_summed_class_credit(
                         filing_year=_EJERCICIO,
                         period=Period.from_year_and_code(_EJERCICIO, "0A"),
                         revision=revision,
+                        operation=operation,
                     )
                 ),
             )
