@@ -236,7 +236,9 @@ def test_correction_overwrites_balance_and_emits_audit_event(*, operation: Pinne
     )
 
     assert state.available_end_amount == Decimal("1200.50")
-    persisted = _history_repository().load_period(Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD))
+    persisted = _history_repository().load_period(
+        Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD), operation=operation
+    )
     assert persisted is not None
     assert persisted.available_end_amount == Decimal("1200.50")
     assert persisted.taxpayer_nif == _taxpayer_nif()
@@ -302,7 +304,9 @@ def test_correction_refused_when_sealed_303_consumed_the_seed(
     assert context["blocking_filing_year"] == 2025
     assert context["blocking_period"] == "1T"
     # The stored balance is unchanged: the guard fired before any write.
-    persisted = _history_repository().load_period(Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD))
+    persisted = _history_repository().load_period(
+        Period.from_year_and_code(_SEED_YEAR, _SEED_PERIOD), operation=operation
+    )
     assert persisted is not None
     assert persisted.available_end_amount == Decimal("500.00")
     # No audit event was emitted for the refused correction.
@@ -336,7 +340,7 @@ def test_correction_refused_when_same_period_sealed_303_consumed_the_seed(
         )
 
     assert (excinfo.value.context or {})["blocking_period"] == _SEED_PERIOD
-    persisted = _history_repository().load_period(_SEED_FILING_PERIOD)
+    persisted = _history_repository().load_period(_SEED_FILING_PERIOD, operation=operation)
     assert persisted is not None
     assert persisted.available_end_amount == Decimal("500.00")
 

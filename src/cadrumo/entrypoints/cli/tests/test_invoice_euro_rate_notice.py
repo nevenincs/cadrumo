@@ -95,18 +95,20 @@ def _present_add_result(monkeypatch: pytest.MonkeyPatch, *, currency: str, invoi
     monkeypatch.setattr(handler, "add_invoice_catalogue", lambda *_args, **_kwargs: (completion, added))
     monkeypatch.setattr(handler, "emit_envelope", lambda *_args, **kwargs: captured.update(kwargs))
 
-    handler.invoice_add(
-        cast(typer.Context, cast(object, None)),
-        kind=InvoiceKind.RECEIVED,
-        counterparty_name="Proveedor Exterior SL",
-        invoice_number=invoice_number,
-        invoice_date="2026-03-16",
-        taxable_base="100.00",
-        country_code="ES",
-        iva_rate="21",
-        currency=currency,
-        counterparty_nif="B00010157",
-    )
+    with bundled_indexed_authority().operation() as operation:
+        monkeypatch.setattr(handler, "authority_operation", lambda _ctx: operation)
+        handler.invoice_add(
+            cast(typer.Context, cast(object, None)),
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Proveedor Exterior SL",
+            invoice_number=invoice_number,
+            invoice_date="2026-03-16",
+            taxable_base="100.00",
+            country_code="ES",
+            iva_rate="21",
+            currency=currency,
+            counterparty_nif="B00010157",
+        )
     return captured
 
 

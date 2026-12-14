@@ -116,18 +116,14 @@ def test_a_calendar_does_not_lease_the_authority_per_obligation(operation: Pinne
 def test_the_counter_detects_a_lease_per_applicability_decision(operation: PinnedAuthorityOperation) -> None:
     del operation  # scopes the profile's tax-id vocabulary; the decisions below deliberately take none
     profile = _autonomo()
-    with bundled_indexed_authority().operation() as operation:
-        modelos = tuple(sorted(rule.modelo for rule in iter_modelo_applicability_rules(operation=operation)))[:5]
+    with bundled_indexed_authority().operation() as listing:
+        modelos = tuple(sorted(rule.modelo for rule in iter_modelo_applicability_rules(operation=listing)))[:5]
 
-    with bundled_indexed_authority().operation() as operation:
-        leases = _leases_during(
-            lambda: [
-                derive_modelo_applicability(
-                    profile, modelo, reference_date=date(_TODAY.year, 12, 31), operation=operation
-                )
-                for modelo in modelos
-            ]
-        )
+    def decide_under_its_own_lease(modelo: str) -> None:
+        with bundled_indexed_authority().operation() as fresh:
+            derive_modelo_applicability(profile, modelo, reference_date=date(_TODAY.year, 12, 31), operation=fresh)
+
+    leases = _leases_during(lambda: [decide_under_its_own_lease(modelo) for modelo in modelos])
 
     assert len(modelos) == 5
     assert leases >= len(modelos), "an unpinned decision must show up as its own lease"
@@ -141,15 +137,15 @@ def test_the_held_operation_decides_exactly_as_a_fresh_lease_does(operation: Pin
     assert decided
     for modelo in sorted(decided):
         held = derive_modelo_applicability(profile, modelo, operation=operation, reference_date=latest_period_end())
-        leased = derive_modelo_applicability(profile, modelo, reference_date=latest_period_end(), operation=operation)
+        with bundled_indexed_authority().operation() as fresh:
+            leased = derive_modelo_applicability(profile, modelo, reference_date=latest_period_end(), operation=fresh)
         assert held == leased, modelo
     for row in calendar.suppressed_entries:
-        assert (
-            row.verdict
-            == derive_modelo_applicability(
-                profile, row.modelo, reference_date=latest_period_end(), operation=operation
-            ).verdict
-        )
+        with bundled_indexed_authority().operation() as fresh:
+            decided_alone = derive_modelo_applicability(
+                profile, row.modelo, reference_date=latest_period_end(), operation=fresh
+            )
+        assert row.verdict == decided_alone.verdict
     # A window an unanswered fact leaves undecided is the calendar's input to
     # coverage, not something a fresh lease re-derives; it is passed through so
     # the comparison judges the lease alone.
@@ -168,8 +164,12 @@ def test_the_held_operation_decides_exactly_as_a_fresh_lease_does(operation: Pin
 def test_the_rule_table_is_read_under_one_lease() -> None:
     """TEETH: resolving the applicability table must not lease the authority per modelo."""
     rules: list[object] = []
-    with bundled_indexed_authority().operation() as operation:
-        leases = _leases_during(lambda: rules.extend(iter_modelo_applicability_rules(operation=operation)))
+
+    def read_the_table() -> None:
+        with bundled_indexed_authority().operation() as operation:
+            rules.extend(iter_modelo_applicability_rules(operation=operation))
+
+    leases = _leases_during(read_the_table)
 
     assert len(rules) > 1
     assert leases == 1

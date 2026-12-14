@@ -39,7 +39,6 @@ def _refuse_second_authority() -> None:
 def no_second_authority(monkeypatch: pytest.MonkeyPatch) -> None:
     """Fail any attempt to open the default authority from the explain path."""
     monkeypatch.setattr(authority_module, "bundled_indexed_authority", _refuse_second_authority)
-    monkeypatch.setattr(explain_module, "bundled_indexed_authority", _refuse_second_authority)
 
 
 class _RecordingEngine(DeadlineEngine):
@@ -108,26 +107,6 @@ def test_injected_engine_still_supplies_the_scheduling_rationale(
     )
 
     assert result.scheduling_rationale == f"fixed:{_MODELO}:{_YEAR}"
-
-
-def test_omitted_operation_is_opened_once_for_the_whole_build(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    opened: list[object] = []
-    real = bundled_indexed_authority
-
-    def counting() -> object:
-        opened.append(object())
-        return real()
-
-    monkeypatch.setattr(explain_module, "bundled_indexed_authority", counting)
-    monkeypatch.setattr(authority_module, "bundled_indexed_authority", _refuse_second_authority)
-
-    with bundled_indexed_authority().operation() as operation:
-        result = build_overview_explain(profile(), modelo=_MODELO, year=_YEAR, today=_LATE_TODAY, operation=operation)
-
-    assert result.out_of_plazo_warning is not None
-    assert len(opened) == 1
 
 
 def test_windowless_year_keeps_the_narrow_catch(

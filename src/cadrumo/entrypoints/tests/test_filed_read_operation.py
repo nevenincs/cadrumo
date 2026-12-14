@@ -183,7 +183,9 @@ class _SyntheticFiledDataPort:
         operation: str,
         effect_guard: FiledEffectGuard | None = None,
         on_session_write: SessionWriteReporter | None = None,
+        authority_operation: PinnedAuthorityOperation,
     ) -> FiledDeclarationAvailabilityReportProtocol:
+        del authority_operation
         assert self._resource_is_active()
         assert operation == "live-expedientes-read"
         assert effect_guard is not None and on_session_write is not None

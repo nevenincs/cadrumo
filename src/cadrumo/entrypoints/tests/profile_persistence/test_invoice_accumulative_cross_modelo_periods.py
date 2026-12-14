@@ -130,7 +130,9 @@ _FILE_AT = datetime(_YEAR, 4, 6, 12, 0, tzinfo=UTC)
 
 def _build_catalogue_invoice(**kwargs: Any) -> Any:
     kwargs.setdefault("rate_provider", build_catalogue_creation_ports(bucket_id=_BUCKET_ID).rate_provider)
-    return build_catalogue_invoice(**kwargs)
+    with bundled_indexed_authority().operation() as operation:
+        kwargs.setdefault("operation", operation)
+        return build_catalogue_invoice(**kwargs)
 
 
 def _calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(

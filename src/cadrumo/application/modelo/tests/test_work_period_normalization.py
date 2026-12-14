@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 
 from ....core.period import Period
+from ....domain.calculations.registry import authority as authority_module
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
-from .. import work_addressing
 from ..work_address_errors import ModeloWorkPeriodTokenError
 from ..work_addressing import modelo_work_address_from_operator_target
 
@@ -70,7 +70,7 @@ def test_worker_period_mismatch_uses_supplied_authority_pin_without_opening_anot
     def unexpected_lease() -> object:
         pytest.fail("worker natural-address validation must use its existing authority pin")
 
-    monkeypatch.setattr(work_addressing, "bundled_indexed_authority", unexpected_lease)
+    monkeypatch.setattr(authority_module, "bundled_indexed_authority", unexpected_lease)
 
     with pytest.raises(ModeloWorkPeriodTokenError) as exc_info:
         modelo_work_address_from_operator_target(

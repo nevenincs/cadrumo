@@ -18,6 +18,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, Availabilit
 
 from ....core.operations import OperationEffect, OperationFrontendProjection, profile_operation_subject
 from ....core.period import Period
+from ....domain.calculations.registry import authority as authority_module
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
@@ -41,7 +42,6 @@ from ...operations.owner import OperationExecutorContext
 from ...operations.public_period import PublicPeriod
 from ...operations.registry import OperationRegistry
 from ...user_profile.access_errors import ProfileAccessRefusedError
-from .. import work_addressing
 from ..external_import_actions import build_external_filing_record
 from ..metadata_projection import ModeloWorkMetadataSnapshot
 from ..revision_selection_operation import (
@@ -607,7 +607,7 @@ def test_revision_capture_passes_one_authority_pin_through_every_catalogue_read(
     def unexpected_lease() -> object:
         pytest.fail("revision capture opened an ambient authority lease instead of using its executor pin")
 
-    monkeypatch.setattr(work_addressing, "bundled_indexed_authority", unexpected_lease)
+    monkeypatch.setattr(authority_module, "bundled_indexed_authority", unexpected_lease)
 
     subject_ref = profile_operation_subject(str(_PROFILE))
     if selector == "exact":

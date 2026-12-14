@@ -1027,7 +1027,10 @@ def test_exact_pair_capture_reports_a_refusal_on_each_nominated_pair(
 )
 def test_exact_pair_capture_is_exclusive_with_the_rectangle(tmp_path: Path, scope: dict[str, object]) -> None:
     register = _AccountingRegister({})
-    with pytest.raises(ValueError, match="either exact pairs"):
+    with (
+        bundled_indexed_authority().operation() as operation,
+        pytest.raises(ValueError, match="either exact pairs"),
+    ):
         asyncio.run(
             capture_filed_data_bulk(
                 filed_data_port=cast(FiledDataCapturePort, register),
@@ -1035,6 +1038,7 @@ def test_exact_pair_capture_is_exclusive_with_the_rectangle(tmp_path: Path, scop
                 pairs=_ragged_grid(),
                 output_root=tmp_path,
                 dry_run=True,
+                operation=operation,
                 **cast(dict[str, Any], scope),
             )
         )

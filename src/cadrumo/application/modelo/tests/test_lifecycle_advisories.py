@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from ....core.casilla_id import validated_casilla_id
 from ....core.period import Period
+from ....domain.calculations.registry import authority as authority_module
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -24,7 +25,6 @@ from ....domain.modelos.codes import ModeloCode
 from ....domain.modelos.row_models import Modelo184MemberRow, ModeloDetailRow
 from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...operations.registry_schema_validation import strict_model_json_schema
-from .. import result_disposition_resolution
 from ..lifecycle_advisories import (
     Modelo184SocioHandoffV1,
     ModeloLifecycleAdvisories,
@@ -191,7 +191,7 @@ def test_m210_advisory_uses_supplied_authority_without_second_lease(
     def _no_fallback() -> None:
         raise AssertionError("M210 advisory opened a second authority operation")
 
-    monkeypatch.setattr(result_disposition_resolution, "bundled_indexed_authority", _no_fallback)
+    monkeypatch.setattr(authority_module, "bundled_indexed_authority", _no_fallback)
 
     facts = build_modelo_lifecycle_advisories(
         work_unit=unit, revision=revision, workflow_profile=_profile(), operation=operation

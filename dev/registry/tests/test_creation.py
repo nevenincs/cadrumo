@@ -38,6 +38,7 @@ from cadrumo.application.invoices.source_resolver_ports import InvoiceSourceReso
 from cadrumo.core.aggregation import IntracomOperationType, InvoiceDevengoRank
 from cadrumo.core.period import Period
 from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, open_ended_revision
 from cadrumo.domain.currency.models import EurRateLookup
 from cadrumo.domain.currency.tests.fx_lookup import eur_rate_lookup
@@ -62,7 +63,9 @@ def _build_catalogue_invoice(**kwargs: Any) -> Invoice:
         "rate_provider",
         CatalogueCreationRateProviderAdapter(provider=exchange_rate_provider()),
     )
-    return build_catalogue_invoice(**kwargs)
+    with bundled_indexed_authority().operation() as operation:
+        kwargs.setdefault("operation", operation)
+        return build_catalogue_invoice(**kwargs)
 
 
 pytestmark = [

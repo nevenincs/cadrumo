@@ -117,6 +117,7 @@ def _resolve_modelo_workflow_resume_target(**kwargs: Any) -> WorkflowResumeSelec
         return resolve_modelo_workflow_resume_target(
             ports=build_calculation_action_ports(bucket_id=bucket_id, operation=operation),
             runs=_workflow_runs(bucket_id),
+            operation=operation,
             **kwargs,
         )
 
