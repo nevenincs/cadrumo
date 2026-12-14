@@ -18,6 +18,7 @@ from ...core.hashing import CONTENT_DIGEST_PREFIX
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ...core.time.clock import now
 from ...domain.buckets.errors import BucketDeleteRefusedError
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.retention.floor import RetentionFloorAssessment
 from ..bucket_deletion_contracts import BucketDeletionFingerprint
 from ..filing.retention import FilingRetentionAuthority
@@ -111,7 +112,9 @@ class BucketMaintenanceService:
                 stack.callback(self._bucket_storage.release_lock, paths)
             yield
 
-    def assess_deletion(self, command: AssessBucketDeletionCommand) -> BucketDeletionAssessment:
+    def assess_deletion(
+        self, command: AssessBucketDeletionCommand, *, operation: PinnedAuthorityOperation
+    ) -> BucketDeletionAssessment:
         """Observe one deletion target: existence, label, contents and retention.
 
         Retention is answered WITHOUT a session, and the distinction matters
@@ -166,6 +169,7 @@ class BucketMaintenanceService:
                 root=root,
                 profile_id=profile_id,
                 bucket_id=command.bucket_id,
+                operation=operation,
             ),
         )
 
@@ -206,10 +210,7 @@ def _observed_deletion_fingerprint(
 
 
 def _assessed_filing_retention(
-    *,
-    root: Path,
-    profile_id: UUID,
-    bucket_id: str,
+    *, root: Path, profile_id: UUID, bucket_id: str, operation: PinnedAuthorityOperation
 ) -> RetentionFloorAssessment:
     """Return the target's legal retention position, or refuse to guess it.
 
@@ -237,11 +238,8 @@ def _assessed_filing_retention(
     generic retention requirement, because the two states have different
     remedies and an operator cannot act on "assessment required".
     """
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
-
     try:
-        with bundled_indexed_authority().operation() as operation:
-            return FilingRetentionAuthority(root=root).assess(profile_id, now=now(), authority=operation)
+        return FilingRetentionAuthority(root=root).assess(profile_id, now=now(), authority=operation)
     except FileNotFoundError as exc:
         raise _bucket_delete_refusal(
             BucketDeletionPreconditionCondition.RETENTION_SNAPSHOT_ASSESSABLE,

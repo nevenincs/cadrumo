@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.retention.floor import erase_is_blocked
 from ..user_profile.custody_ports import ProfileBucketStoragePort
 from ..workflow.errors import ProfileLabelAmbiguousError
@@ -51,11 +52,16 @@ class ProfileDeletionPreflight:
 
 
 def assess_named_profile_deletion(
-    name: str, *, bucket_storage: ProfileBucketStoragePort, root: Path | None = None
+    name: str,
+    *,
+    bucket_storage: ProfileBucketStoragePort,
+    root: Path | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ProfileDeletionPreflight:
     """Observe the profile ``name`` resolves to and decide whether it may be deleted.
 
     Args:
+        operation: Generation-pinned authority operation.
         name: The profile's exact id, or its label as the person typed it. A
             frontend that already holds the id names the profile by it, so a
             label the command line would read differently never travels there.
@@ -79,7 +85,8 @@ def assess_named_profile_deletion(
     if pointer is None:
         return ProfileDeletionPreflight(name, ProfileDeletionRefusal.UNKNOWN_PROFILE)
     assessment = BucketMaintenanceService(bucket_storage=bucket_storage, root=root).assess_deletion(
-        AssessBucketDeletionCommand(bucket_id=pointer.bucket_id)
+        AssessBucketDeletionCommand(bucket_id=pointer.bucket_id),
+        operation=operation,
     )
     if not assessment.exists:
         return ProfileDeletionPreflight(

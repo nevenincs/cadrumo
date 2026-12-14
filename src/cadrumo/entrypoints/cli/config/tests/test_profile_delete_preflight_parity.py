@@ -23,6 +23,7 @@ from cadrumo.application.bucket_maintenance.deletion_preflight import (
 )
 from cadrumo.core.config import override_settings
 from cadrumo.core.redaction.rules import CLI_PROFILE_ID_PLACEHOLDER
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.entrypoints.cli.config.profile_delete_commands import result_and_lines
 from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import CliWorldProvider
 from cadrumo.tests.command_line_rendering import (
@@ -58,7 +59,10 @@ def _runtime_delete_owner(isolated_cli_backend: Path, cli_world_provider: CliWor
 
 
 def _preflight(name: str) -> ProfileDeletionPreflight:
-    return assess_named_profile_deletion(name, bucket_storage=build_profile_custody_port().bucket_storage())
+    with bundled_indexed_authority().operation() as authority_operation:
+        return assess_named_profile_deletion(
+            name, bucket_storage=build_profile_custody_port().bucket_storage(), operation=authority_operation
+        )
 
 
 def test_the_command_prints_the_observation_and_gives_the_refusals_the_preflight_decides(

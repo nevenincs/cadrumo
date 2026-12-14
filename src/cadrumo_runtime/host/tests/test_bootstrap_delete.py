@@ -33,6 +33,7 @@ from cadrumo.application.user_profile.custody_transactions import (
 from cadrumo.application.user_profile.lifecycle import ProfileCapsuleLifecycle
 from cadrumo.application.user_profile.profile_pointer import active_profile_pointer_transaction
 from cadrumo.core.operations import OperationFrontendProjection
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.bootstrap_delete import (
     ProfileDelete,
@@ -76,9 +77,13 @@ class _DeleteRun:
 
 
 def _deletion_fingerprint(root: Path, profile: UUID) -> BucketDeletionFingerprint:
-    with composed_profile_persistence_ports() as ports:
+    with (
+        composed_profile_persistence_ports() as ports,
+        bundled_indexed_authority().operation() as authority_operation,
+    ):
         assessment = BucketMaintenanceService(bucket_storage=ports.bucket_storage(), root=root).assess_deletion(
             AssessBucketDeletionCommand(bucket_id=str(profile)),
+            operation=authority_operation,
         )
     assert assessment.fingerprint is not None
     return assessment.fingerprint

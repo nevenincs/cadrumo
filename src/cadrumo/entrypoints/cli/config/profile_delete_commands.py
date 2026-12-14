@@ -162,10 +162,12 @@ def config_profile_delete(
 ) -> None:
     """Destroy one named profile capsule, after a preflight the operator confirms."""
     from ....application.bucket_maintenance.deletion_preflight import assess_named_profile_deletion
-    from ..state_projection_support import bucket_storage
+    from ..state_projection_support import authority_operation, bucket_storage
 
     activate_subcommand_output_language(ctx, output_language)
-    preflight = assess_named_profile_deletion(name, bucket_storage=bucket_storage(ctx))
+    preflight = assess_named_profile_deletion(
+        name, bucket_storage=bucket_storage(ctx), operation=authority_operation(ctx)
+    )
     refused = _refused(preflight)
     if refused is not None:
         raise refused
