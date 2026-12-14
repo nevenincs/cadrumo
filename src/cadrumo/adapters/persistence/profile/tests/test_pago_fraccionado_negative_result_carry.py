@@ -25,6 +25,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -82,6 +83,7 @@ def _calculate(
     binding_values = {key: value for key, value in binding_values.items() if _declares(snapshot, key)}
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
             **{_id(key): value for key, value in inputs.items()},

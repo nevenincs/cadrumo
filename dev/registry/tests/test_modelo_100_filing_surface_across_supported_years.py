@@ -19,6 +19,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
@@ -311,6 +312,7 @@ def _settle(snapshot: RegistrySnapshot, filing_year: int, *, work_certificate: D
     }
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             "0003": Decimal("30000.00"),
             **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, {_WORK_CERTIFICATE: work_certificate}),

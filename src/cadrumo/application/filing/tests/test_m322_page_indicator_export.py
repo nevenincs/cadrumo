@@ -25,6 +25,7 @@ from functools import cache
 from pathlib import Path, PurePosixPath
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -154,6 +155,7 @@ def _exported(year: int, tmp_path: Path, *, complementaria: bool) -> tuple[bytes
     """Export a whole Modelo 322 return for ``year`` and return its bytes with the design that governs them."""
     provider = export_schema_provider(filing_year=year, period=_period(), modelos=(_MODELO,))
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo=_MODELO,
         period=Period.from_year_and_code(year, _period()),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Grupo IVA prueba"),

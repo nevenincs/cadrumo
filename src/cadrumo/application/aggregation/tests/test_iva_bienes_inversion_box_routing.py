@@ -30,6 +30,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
@@ -174,6 +175,7 @@ def _calculate(
     }
     calculation = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, ledger_values),
         date_context={},
         binding_values=others,

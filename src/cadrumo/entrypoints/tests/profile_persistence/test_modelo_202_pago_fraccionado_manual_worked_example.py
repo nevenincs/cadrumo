@@ -82,6 +82,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -391,6 +392,7 @@ def test_m202_calculation_revision_replays_to_draft_on_the_same_sanctioned_filin
 
     replay_inputs = revision_filing_replay_inputs(revision=calculated, work_unit=work_unit, operation=operation)
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo=_M202,
         period=work_unit.period,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Sociedad Limitada M SL"),

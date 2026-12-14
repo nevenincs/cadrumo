@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import BindingSourceKind
 from ....core.authority_grade import RegistryAuthorityGrade
@@ -81,6 +82,7 @@ def _calculate_without(
         booleans.pop(omitted, None)
     calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _SALARY: Decimal("30000.00"),
             **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, decimals),

@@ -38,6 +38,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.calculation_observations import IvaWalletDecisionRepository
@@ -677,6 +678,7 @@ def test_pull_and_calculate_paths_produce_equal_projected_box_values(
             inputs[source] = value
     relay = calculate_registry_snapshot(
         snap,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values={
             "modelo-303-compensacion-pendiente-anteriores": Decimal("0.00"),

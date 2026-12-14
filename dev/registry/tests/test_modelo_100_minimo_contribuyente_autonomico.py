@@ -29,6 +29,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.domain.calculations.registry.errors import RegistryError
@@ -104,6 +105,7 @@ def _computed(year: int, ccaa: str, age: int, *, on: date | None = None) -> Deci
     (formula,) = (formula for formula in revision.formulas if formula.target_casilla_id == _CASILLA)
     return evaluate_expression(
         formula.expression,
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values={},
         parameters={parameter.id: parameter for parameter in revision.parameters},

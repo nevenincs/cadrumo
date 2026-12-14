@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
@@ -206,6 +207,7 @@ def _build(
     inputs: Mapping[CasillaId | BindingId | RelationId, ModeloInputValue],
 ) -> ModeloDraft:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo=_MODELO,
         period=period,
         profile=ModeloOperatorProfile(tax_id=TAXPAYER_TAX_ID, display_name="Tipo box export"),
@@ -422,6 +424,7 @@ def _calculated(
     channels = draft_input_channels(snapshot, inputs)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=channels.casilla_inputs,
         date_context={"filing_period": filing_period_date(period)},
         binding_values=channels.binding_inputs,

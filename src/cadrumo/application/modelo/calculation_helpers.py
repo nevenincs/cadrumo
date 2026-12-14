@@ -398,6 +398,7 @@ def calculate_amendment(
     result, inputs, text_inputs = _recalculate_amendment(
         source_revision=source_revision,
         snapshot=snapshot,
+        operation=operation,
         overrides=overrides,
         prior_paid_values=prior_paid_values,
         authored=authored,
@@ -513,6 +514,7 @@ def _recalculate_amendment(
     *,
     source_revision: CalculationRevision,
     snapshot: RegistrySnapshot,
+    operation: PinnedAuthorityOperation,
     overrides: Mapping[CasillaId, Decimal],
     prior_paid_values: Mapping[CasillaId, Decimal],
     authored: Mapping[CasillaId, str],
@@ -545,6 +547,7 @@ def _recalculate_amendment(
     formula_overrides = _amendment_formula_overrides(source_revision, authored, formulas)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=operation,
         inputs=inputs,
         date_context={},
         binding_values=decimal_bindings,

@@ -50,6 +50,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -172,6 +173,7 @@ def _calculate_322_member(*, member_nif: str, filing_year: int, period: str) -> 
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": date(filing_year, int(period), 28)},
@@ -244,6 +246,7 @@ def _resolve_353_aggregate(
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": date(filing_year, int(period), 28)},

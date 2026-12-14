@@ -19,6 +19,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId
 from ....core.modelo import Modelo
@@ -182,6 +183,7 @@ def _pagina_1(snapshot: FilingProducerSnapshot, *, extra_inputs: dict[str, Model
         **(extra_inputs or {}),
     }
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="360",
         period=Period.from_year_and_code(_YEAR, _PERIOD_CODE),
         profile=ModeloOperatorProfile(tax_id=_TAX_ID, display_name="SOLICITANTE PRUEBA"),
@@ -245,6 +247,7 @@ def test_pagina_2_campo_2_marks_a_continuation_page_never_an_amendment(occurrenc
 
 def _draft_stub(provider):
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="360",
         period=Period.from_year_and_code(_YEAR, _PERIOD_CODE),
         profile=ModeloOperatorProfile(tax_id=_TAX_ID, display_name="SOLICITANTE PRUEBA"),

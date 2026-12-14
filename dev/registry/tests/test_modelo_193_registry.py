@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import BindingAggregationOp, BindingSourceKind, RetencionClave
 from cadrumo.core.period import Period
@@ -282,6 +283,7 @@ def test_modelo_193_quarterly_aggregate_edition_sums_modelo_123_quarterly_observ
     binding_values = {"modelo-193-perceptores-anual": Decimal("2")}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         date_context={"filing_period": date(year, 12, 31)},
         binding_values=binding_values,
@@ -351,6 +353,7 @@ def test_modelo_193_declarant_totals_count_and_sum_the_type_2_records() -> None:
     binding_values = resolve_withholding_binding_values(snapshot.revision, observations)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         date_context={"filing_period": date(year, 12, 31)},
         binding_values=binding_values,

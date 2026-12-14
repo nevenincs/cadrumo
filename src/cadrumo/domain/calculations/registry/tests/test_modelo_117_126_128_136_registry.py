@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -157,6 +158,7 @@ def test_modelo_117_126_128_136_official_form_arithmetic(case: _ModeloArithmetic
     )
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=case.inputs,
         date_context={"filing_period": case.filing_period},
     )

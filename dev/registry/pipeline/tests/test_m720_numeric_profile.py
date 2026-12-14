@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export_producer import filing_producer_values
@@ -73,6 +74,7 @@ def _public_record_context() -> tuple[ModeloDraft, FilingProducerSnapshot]:
     period = Period.from_year_and_code(_filing_year(), "0A")
     with validating_governed_facts(authority):
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="720",
             period=period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="PERSONA PRUEBA"),

@@ -40,6 +40,7 @@ from collections.abc import Iterator
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.money.rounding import round_to_cents
@@ -438,6 +439,7 @@ class TestModulosIndicesGeneralesAdvisoryFlags:
         assert snapshot.filing_period is not None
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={
                 "modulos-2-unidades": Decimal("1"),
                 "modulos-3-unidades": Decimal("900"),
@@ -455,6 +457,7 @@ class TestModulosIndicesGeneralesAdvisoryFlags:
         assert snapshot.filing_period is not None
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={
                 "modulos-1-unidades": Decimal("2"),
                 "modulos-indice-pequena-dimension": Decimal("0.80"),
@@ -471,6 +474,7 @@ class TestModulosIndicesGeneralesAdvisoryFlags:
         assert snapshot.filing_period is not None
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={"modulos-2-unidades": Decimal("1"), "modulos-3-unidades": Decimal("900")},
             text_inputs={"modulos-epigrafe": "721.2"},
             date_context={"filing_period": snapshot.filing_period.end_date},
@@ -484,6 +488,7 @@ class TestModulosIndicesGeneralesAdvisoryFlags:
         assert snapshot.filing_period is not None
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={
                 "modulos-1-unidades": Decimal("1"),
                 "modulos-indice-temporada": Decimal("1.50"),
@@ -501,6 +506,7 @@ class TestModulosIndicesGeneralesAdvisoryFlags:
         assert snapshot.filing_period is not None
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={"modulos-1-unidades": Decimal("1"), "modulos-indice-temporada": Decimal("1.50")},
             text_inputs={"modulos-epigrafe": "673.1"},
             date_context={"filing_period": snapshot.filing_period.end_date},

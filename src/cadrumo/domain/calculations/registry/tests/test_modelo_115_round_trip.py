@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.resources.bundled_data import bundled_path
@@ -40,4 +41,6 @@ def test_modelo_115_rejects_unknown_input_casilla() -> None:
     date_context = {"filing_period": date(filing_year_envelope().horizon, 4, 20)}
 
     with pytest.raises(RegistryValidationError, match="unknown registry input casilla"):
-        calculate_registry_snapshot(snapshot, inputs=inputs, date_context=date_context)
+        calculate_registry_snapshot(
+            snapshot, operation=pinned_operation_for_tests(), inputs=inputs, date_context=date_context
+        )

@@ -34,6 +34,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
@@ -163,6 +164,7 @@ def _calculate(year: str, inputs: dict[str, Decimal]) -> dict[CasillaId, Decimal
     decimals["renta-profile-declaration-type"] = Decimal("1")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={_c(casilla): value for casilla, value in inputs.items()},
         binding_values=decimals,
         boolean_binding_values=booleans,

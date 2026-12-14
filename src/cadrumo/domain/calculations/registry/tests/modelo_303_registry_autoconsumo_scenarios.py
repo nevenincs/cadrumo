@@ -6,6 +6,7 @@ from collections.abc import Callable
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.period import Period
@@ -95,6 +96,7 @@ def calculate(
     filing_period = calculation_filing_date(Period.from_year_and_code(revision.valid_from.year, period))
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": filing_period},

@@ -19,6 +19,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
@@ -291,6 +292,7 @@ def test_modelo_115_box_03_and_the_modelo_180_total_are_the_withholdings_practis
         )
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={
                 **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, resolution.binding_values),
                 validated_casilla_id("04"): Decimal("0"),

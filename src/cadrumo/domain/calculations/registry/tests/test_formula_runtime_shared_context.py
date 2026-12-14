@@ -24,6 +24,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId
 from ..formula_expression import (
@@ -169,6 +170,7 @@ def _evaluate_collecting(case: _TreeCase) -> tuple[Decimal, list[str], list[Casi
     operand_values: list[Decimal] = []
     value = evaluate_expression(
         case.expression,
+        operation=pinned_operation_for_tests(),
         values=case.values,
         binding_values=case.binding_values,
         parameters={},
@@ -233,6 +235,7 @@ def test_recursive_reentry_matches_the_loose_argument_entry_point(
         operand_casilla_refs: list[CasillaId] = []
         operand_values: list[Decimal] = []
         ctx = EvalContext(
+            operation=pinned_operation_for_tests(),
             values=case.values,
             binding_values=case.binding_values,
             parameters={},
@@ -268,6 +271,7 @@ def test_eval_context_is_frozen_and_slotted() -> None:
     recursion. Both are load-bearing claims in the class docstring.
     """
     ctx = EvalContext(
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values={},
         parameters={},

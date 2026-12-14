@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..formula_runtime import calculate_registry_snapshot
 from ..ids import BindingId, RelationId
@@ -179,6 +181,7 @@ def check_0587_cuota_liquida_total_is_computed(m100_second_newest_snapshot: Regi
         m100_second_newest_snapshot,
         # 0003 is the leaf manual trabajo casilla; with all reductions zero the
         # chain produces 0500 = 0505 = 55500 (same technique as contract tests).
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(),
         date_context={"filing_period": date(m100_second_newest_snapshot.filing_year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},
@@ -215,6 +218,7 @@ def check_0609_total_pagos_a_cuenta_computed_from_0598(m100_second_newest_snapsh
     """
     result = calculate_registry_snapshot(
         m100_second_newest_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(),
         date_context={"filing_period": date(m100_second_newest_snapshot.filing_year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},
@@ -247,6 +251,7 @@ def check_0610_cuota_diferencial_computed(m100_second_newest_snapshot: RegistryS
     """
     result = calculate_registry_snapshot(
         m100_second_newest_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(),
         date_context={"filing_period": date(m100_second_newest_snapshot.filing_year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},
@@ -275,6 +280,7 @@ def check_0670_resultado_declaracion_computed(m100_second_newest_snapshot: Regis
     """
     result = calculate_registry_snapshot(
         m100_second_newest_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(),
         date_context={"filing_period": date(m100_second_newest_snapshot.filing_year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},
@@ -301,6 +307,7 @@ def check_settlement_chain_not_zero_for_non_zero_base(m100_second_newest_snapsho
     """
     result = calculate_registry_snapshot(
         m100_second_newest_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(),
         date_context={"filing_period": date(m100_second_newest_snapshot.filing_year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},
@@ -337,6 +344,7 @@ def check_anti_tautology_retenciones_change_affects_chain(m100_second_newest_sna
     """
     result_low = calculate_registry_snapshot(
         m100_second_newest_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(),
         date_context={"filing_period": date(m100_second_newest_snapshot.filing_year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},
@@ -348,6 +356,7 @@ def check_anti_tautology_retenciones_change_affects_chain(m100_second_newest_sna
     _higher_retenciones = Decimal("3000")
     result_high = calculate_registry_snapshot(
         m100_second_newest_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(retenciones=_higher_retenciones),
         date_context={"filing_period": date(m100_second_newest_snapshot.filing_year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},

@@ -16,6 +16,7 @@ from xml.etree.ElementTree import Element
 
 import pytest
 from defusedxml import ElementTree
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.period import Period
@@ -175,6 +176,7 @@ def _draft(provider: RegistrySchemaAccessor, year: int, resolution: CalculationS
     amounts = {key: value for key, value in stated.items() if isinstance(value, Decimal)}
     bound_boxes = resolve_available_bound_inputs_by_casilla_id(provider.get_snapshot("100").revision, amounts)
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="100",
         period=Period.from_year_and_code(year, "0A"),
         profile=ModeloOperatorProfile(tax_id="X0001500M", display_name="DECLARANTE PRUEBA"),

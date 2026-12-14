@@ -22,6 +22,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
@@ -126,6 +127,7 @@ def _calculate(
         unresolved = (PRIOR_TWELVE_MONTHS_TURNOVER,)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         enum_binding_values={_LEGAL_FORM_BINDING: legal_form},
         binding_values={

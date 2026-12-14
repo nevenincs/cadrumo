@@ -40,6 +40,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
@@ -230,6 +231,7 @@ def test_the_derived_boxes_carry_the_same_value_in_every_year(filing_year: int, 
     )
     calculated = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": calculation_filing_date(Period.from_year_and_code(filing_year, "4T"))},

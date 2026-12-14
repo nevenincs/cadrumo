@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.aggregation import BindingAggregationOp, BindingSourceKind
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..binding_aggregation import binding_aggregation_op
@@ -74,6 +76,7 @@ def _calculate_historical_m100(snapshot: RegistrySnapshot, *, year: int) -> Regi
     decimals, booleans, dates, enums = _neutral_binding_inputs(snapshot.revision)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={},
         date_context={"filing_period": date(year, 12, 31)},
         binding_values=decimals,

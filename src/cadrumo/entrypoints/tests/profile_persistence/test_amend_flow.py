@@ -15,6 +15,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 from pydantic import SecretStr
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.operator_action_enums import ActionArgumentStatus
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
@@ -334,6 +335,7 @@ def test_operation_backed_130_successive_confirmed_corrections_recompute_and_gua
     engine_enum_bindings = {"modelo-130-estimacion-directa-modalidad": "directa_simplificada"}
     original_result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=engine_inputs,
         binding_values=engine_bindings,
         enum_binding_values=engine_enum_bindings,

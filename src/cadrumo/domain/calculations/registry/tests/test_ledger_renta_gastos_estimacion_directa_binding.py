@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.resources.bundled_data import bundled_path
@@ -210,6 +211,7 @@ def test_modelo_100_renta_ledger_expense_bindings_resolve_to_bound_casillas(
 
     calculation = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs,
         binding_values={
             **binding_values,

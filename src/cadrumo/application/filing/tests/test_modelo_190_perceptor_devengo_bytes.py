@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.modelo import Modelo
 from ....core.period import Period
@@ -93,6 +94,7 @@ def _export(operation: PinnedAuthorityOperation, tmp_path: Path, rows: list[dict
             row_sets.setdefault(f"{_PREFIX}{field}", {})[str(index)] = value
     inputs.update(row_sets)
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="190",
         period=period,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),

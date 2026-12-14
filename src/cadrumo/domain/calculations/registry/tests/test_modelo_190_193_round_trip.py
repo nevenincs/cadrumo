@@ -32,6 +32,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.resources.bundled_data import bundled_path
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
@@ -100,6 +101,7 @@ def test_modelo_193_copies_monetary_relations_and_binds_perceptor_count() -> Non
     binding_values = {"modelo-193-perceptores-anual": Decimal("2")}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         date_context={"filing_period": last_relation_edition.valid_to + timedelta(days=31)},
         binding_values=binding_values,

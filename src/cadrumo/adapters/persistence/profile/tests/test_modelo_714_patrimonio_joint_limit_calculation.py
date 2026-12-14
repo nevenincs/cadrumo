@@ -28,6 +28,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.calculations.relation_prefill import resolve_relations_from_local_store
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -215,6 +216,7 @@ def _calculate_714_from_local_m100(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_manual_m714_inputs(scenario),
         relation_values=relation_values,
         date_context={"filing_period": date(scenario.filing_year, 12, 31)},

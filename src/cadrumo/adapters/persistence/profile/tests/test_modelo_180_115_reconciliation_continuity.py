@@ -49,6 +49,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.calculations.relation_prefill import resolve_relations_from_local_store
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -188,6 +189,7 @@ def _calculate_115(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": date(filing_year, 12, 31)},
@@ -217,6 +219,7 @@ def _calculate_180(
     }
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         relation_values=relation_values,

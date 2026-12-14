@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import RetencionClave
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
@@ -58,6 +59,7 @@ def test_official_five_box_summary_uses_the_actual_registry_formulas(epoch: str)
         assert f"aeat-dr-194-{epoch}" in formula.source_refs
         actual[str(formula.target_casilla_id)] = evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values={},
             binding_values=bindings,
             parameters={},

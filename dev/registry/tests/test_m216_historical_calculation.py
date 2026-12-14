@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.errors import CasillaConstraintViolationError, RegistryValidationError
@@ -28,7 +29,12 @@ def _calculate(inputs):
         "216", filing_year=_YEAR, period="4T", revision_id=_HISTORICAL_ID, grade=RegistryAuthorityGrade.CALCULATION
     )
     with validating_governed_facts(authority):
-        return calculate_registry_snapshot(snapshot, inputs=inputs, date_context={"filing_period": date(_YEAR, 12, 31)})
+        return calculate_registry_snapshot(
+            snapshot,
+            operation=pinned_operation_for_tests(),
+            inputs=inputs,
+            date_context={"filing_period": date(_YEAR, 12, 31)},
+        )
 
 
 @pytest.mark.parametrize(

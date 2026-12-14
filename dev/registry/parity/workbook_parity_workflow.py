@@ -53,6 +53,8 @@ from .workbook_parity_types import (
 )
 
 if TYPE_CHECKING:
+    from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
     # Annotation-only: ``from __future__ import annotations`` above makes every
     # annotation a string, so these need not exist at runtime. openpyxl is one of
     # the heaviest third-party imports in the tree and this module is imported
@@ -65,6 +67,7 @@ if TYPE_CHECKING:
 
 def run_registry_workbook_parity(
     *,
+    operation: PinnedAuthorityOperation,
     snapshot: RegistrySnapshot,
     synthetic_input: SyntheticInputSet,
     workbook_path: Path,
@@ -80,6 +83,8 @@ def run_registry_workbook_parity(
 
     Args:
         snapshot: The :class:`RegistrySnapshot` providing the registry formulas to compare.
+        operation: The caller-owned authority operation used for governed facts
+            reached while evaluating the snapshot formulas.
         synthetic_input: :class:`SyntheticInputSet` whose values seed both
             sides of the comparison (operator inputs and registry bindings).
         workbook_path: Path to the AEAT calculation workbook to execute.
@@ -113,6 +118,7 @@ def run_registry_workbook_parity(
     )
     registry_result = calculate_registry_snapshot(
         snapshot,
+        operation=operation,
         inputs=registry_inputs,
         date_context=date_context,
         binding_values=registry_binding_values,

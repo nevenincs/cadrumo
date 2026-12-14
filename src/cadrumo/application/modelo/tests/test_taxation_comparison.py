@@ -33,6 +33,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id, validated_casilla_id_map
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
@@ -215,6 +216,7 @@ def _run(
     return dict(
         calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             date_context={"filing_period": date(snapshot.filing_year, 12, 31)},
             binding_values={**_BASE_BINDINGS, _basis(snapshot).declaration_binding: Decimal(declaration_type)},

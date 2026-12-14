@@ -55,6 +55,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.m130_source_support import seed_m130_income_transaction
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -104,6 +105,7 @@ def test_proyecto_casilla_observations_carry_provenance() -> None:
     m130_snapshot = published_snapshot("130", filing_year=2026, period="1T")
     engine_result = calculate_registry_snapshot(
         m130_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M130_INGRESOS_CASILLA: Decimal("10000.00"),
             # Casilla 02 (gastos) is a computed casilla: gastos-deducibles-previos plus the
@@ -672,6 +674,7 @@ def _calculate_m100_oracle() -> RegistryCalculationResult:
     )
     oracle_result = calculate_registry_snapshot(
         m100_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M100_RENDIMIENTO_NETO_PROJECTED_CASILLA: _ANNUAL_RENDIMIENTO_NETO,
             # A bound suffered-withholding box reads its attested zero through the input channel.

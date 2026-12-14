@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 from defusedxml import ElementTree
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
@@ -93,6 +94,7 @@ def _draft(
         rows.setdefault(str(binding_id), {})[str(row_index)] = value
     inputs: dict[str, ModeloInputValue] = {**filer_with_nothing_else(provider), **rows}
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="100",
         period=Period.from_year_and_code(year, "0A"),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),

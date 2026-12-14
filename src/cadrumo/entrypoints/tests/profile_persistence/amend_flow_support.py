@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy.engine import Engine
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.domain.user_profile.tests.profile_creation_authority import (
@@ -391,6 +392,7 @@ def seed_engine_computed_baseline(
     enum_bindings = {"modelo-130-estimacion-directa-modalidad": "directa_simplificada"}
     engine_result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=engine_inputs,
         binding_values=engine_bindings,
         enum_binding_values=enum_bindings,

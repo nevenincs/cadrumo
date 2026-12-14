@@ -4,6 +4,8 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.resources.bundled_data import bundled_path
@@ -36,6 +38,7 @@ def evaluate(
     operand_values: list[Decimal] = []
     return evaluate_expression(
         expression,
+        operation=pinned_operation_for_tests(),
         values=dict(values or {}),
         binding_values={},
         parameters=dict(parameters or {}),

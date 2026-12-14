@@ -42,6 +42,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
@@ -166,6 +167,7 @@ def _calculate(
     casilla_inputs.update(inputs or {})
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs,
         enum_binding_values={_FORM: form},
         binding_values={

@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId
 from ..errors import RegistryValidationError
@@ -34,6 +35,7 @@ def _run(expression: FormulaExpression, *, parameters: dict[str, ParameterDefini
     }
     return evaluate_expression(
         expression,
+        operation=pinned_operation_for_tests(),
         values=values,
         binding_values={},
         parameters=parameters,

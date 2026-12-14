@@ -15,6 +15,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from ..formula_runtime import calculate_registry_snapshot
@@ -66,6 +67,7 @@ def _calculate_activity_value(period: str, epigrafe: str, module_inputs: dict[st
     assert snapshot.filing_period is not None
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={**_ZERO_MODULE_INPUTS, **module_inputs},
         binding_values=_ZERO_PRIOR_NEGATIVE_BINDING,
         text_inputs={"modulos-epigrafe": epigrafe},

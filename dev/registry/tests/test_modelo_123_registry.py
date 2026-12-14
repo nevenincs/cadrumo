@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
@@ -246,6 +247,7 @@ def _calculate_split_base(
     """
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M123_RENTAS_DIVIDENDOS_CASILLA: Decimal(nperceptores_dividendos),
             _M123_RENTAS_RESTO_CASILLA: Decimal(nperceptores_resto),
@@ -376,6 +378,7 @@ def _assert_casilla_06_sums_retenciones(
     assert snapshot.revision.id == _RETENCIONES_SUM_REVISION
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M123_2019_2023_NPERCEPTORES_CASILLA: Decimal("7"),
             _M123_2019_2023_BASE_CASILLA: Decimal("42000.00"),

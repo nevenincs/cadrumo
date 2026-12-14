@@ -18,6 +18,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -174,6 +175,7 @@ def _calculate(
     resolved = {relation: item.value for relation, item in relation_values.items() if item.value is not None}
     result = calculate_registry_snapshot(
         _snapshot(operation),
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(
             {
                 "DP200012:00501": Decimal("8000"),

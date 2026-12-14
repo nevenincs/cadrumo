@@ -33,6 +33,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_minimal_profile
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
@@ -110,6 +111,7 @@ def _edit_profile_activity(activity: str) -> None:
 
 def _ready_draft(schema_provider: CasillaSchemaProvider) -> ModeloDraft:
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=_PERIOD,
         profile=ModeloOperatorProfile(tax_id=_TAX_ID, display_name="Profile activity staleness test"),

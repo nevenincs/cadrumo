@@ -28,6 +28,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
@@ -158,6 +159,7 @@ def test_build_draft_replay_routes_m100_tax_residence_ccaa_string_enum() -> None
     period = Period.from_year_and_code(2024, "0A")
     with bundled_indexed_authority().operation() as operation:
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="100",
             period=period,
             profile=_profile(),

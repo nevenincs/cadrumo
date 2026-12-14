@@ -36,6 +36,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.profile.tests.ready_profile_support import seed_ready_profile
@@ -161,6 +162,7 @@ def _seed_115_quarters(*, obs_repo: CalculationObservationRepository) -> dict[Ca
         }
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             binding_values=binding_values,
             date_context={"filing_period": date(_YEAR, 12, 31)},

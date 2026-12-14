@@ -25,6 +25,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import (
@@ -125,6 +126,7 @@ def _resolve(
 def _casillas(snapshot: RegistrySnapshot, resolution: CalculationSourceResolution) -> dict[str, Decimal]:
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, resolution.binding_values),
         binding_values=resolution.binding_values,
         date_context={"filing_period": date(_YEAR, 3, 31)},
@@ -313,6 +315,7 @@ def test_a_professionals_retencion_fills_modelo_111_in_every_supported_year() ->
         snapshot, resolution = _resolve_professional(year, irpf_category="actividad_economica")
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, resolution.binding_values),
             binding_values=resolution.binding_values,
             date_context={"filing_period": date(year, 3, 31)},

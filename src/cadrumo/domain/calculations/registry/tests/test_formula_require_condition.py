@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ..errors import RegistryValidationError
 from ..formula_expression import evaluate_expression
@@ -21,6 +22,7 @@ def _expression():
 def _evaluate(values, *, booleans=None, expression=None, refs=None):
     return evaluate_expression(
         expression or _expression(),
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values=values,
         parameters={},

@@ -9,6 +9,7 @@ from functools import cache
 from typing import Literal, get_args
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import OBSERVATION_BACKED_BINDING_SOURCE_KINDS
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -250,6 +251,7 @@ def _calculate_m390(
     supplied_bindings = binding_values or {}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=supplied_inputs,
         date_context={},
         binding_values=supplied_bindings or None,

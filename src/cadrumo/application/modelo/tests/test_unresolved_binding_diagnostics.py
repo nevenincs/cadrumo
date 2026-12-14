@@ -28,6 +28,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import BindingSourceKind
 from ....domain.calculations.registry.errors import RegistryValidationError
@@ -135,6 +136,7 @@ def test_merge_carries_unresolved_binding_ids_and_discards_resolved() -> None:
 def _evaluate_binding_leaf(*, unresolved: frozenset[str]) -> Decimal:
     return evaluate_expression(
         FormulaExpression(binding="b1"),
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values={},
         parameters={},

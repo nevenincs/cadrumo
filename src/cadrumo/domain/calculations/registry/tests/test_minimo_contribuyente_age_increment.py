@@ -24,6 +24,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..formula_runtime import calculate_registry_snapshot
@@ -76,6 +77,7 @@ def _calc_prior_edition(birth_date: date) -> Mapping[CasillaId, Decimal]:
     snap = _snapshot(_PRIOR_EDITION)
     result = calculate_registry_snapshot(
         snap,
+        operation=pinned_operation_for_tests(),
         inputs={},
         date_context={"filing_period": date(_PRIOR_EDITION, 12, 31)},
         binding_values={
@@ -130,6 +132,7 @@ def _calc_reviewed_edition(birth_date: date) -> Mapping[CasillaId, Decimal]:
     snap = _snapshot(_REVIEWED_EDITION)
     result = calculate_registry_snapshot(
         snap,
+        operation=pinned_operation_for_tests(),
         inputs={},
         date_context={"filing_period": date(_REVIEWED_EDITION, 12, 31)},
         binding_values={

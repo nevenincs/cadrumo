@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..bindings import CasillaObservation, CasillaObservationValueKind
@@ -66,6 +67,7 @@ def _calculate(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs or {},
         date_context={"filing_period": date(_EXERCISE, 12, 31)},
         binding_values={binding_id: Decimal("100") for binding_id in formula_bindings},
@@ -182,6 +184,7 @@ def test_a_formula_reading_a_text_casilla_as_a_number_is_refused() -> None:
     with pytest.raises(RegistryValidationError, match="cannot be read as a numeric formula operand"):
         evaluate_expression(
             FormulaExpression.model_validate({"casilla_id": _TELEFONO}),
+            operation=pinned_operation_for_tests(),
             values={},
             binding_values={},
             parameters={},

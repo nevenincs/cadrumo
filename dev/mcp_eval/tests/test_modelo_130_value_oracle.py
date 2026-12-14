@@ -28,6 +28,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.formula_runtime import (
     RegistryCalculationResult,
@@ -58,6 +59,7 @@ def _calculate_m130(*, ingresos: Decimal, gastos: Decimal):
     snapshot = compiled_bundled_authority().snapshot("130", filing_year=filing_year_envelope().horizon, period="1T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={"01": ingresos, "gastos-deducibles-previos": gastos},
         date_context={},
         binding_values=_BINDINGS,

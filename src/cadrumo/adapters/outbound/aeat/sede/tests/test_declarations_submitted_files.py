@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import AnyHttpUrl
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -390,6 +391,7 @@ class TestSubmittedFileObservation:
 
             calculated = calculate_registry_snapshot(
                 snapshot,
+                operation=pinned_operation_for_tests(),
                 inputs=input_values,
                 date_context={"filing_period": date(_M130_EJERCICIO, 3, 31)},
                 binding_values=binding_values,
@@ -469,6 +471,7 @@ class TestSubmittedFileObservation:
             observed_values = {item.casilla_id: Decimal(item.value) for item in observed}
             calculated = calculate_registry_snapshot(
                 snapshot,
+                operation=pinned_operation_for_tests(),
                 inputs={
                     casilla_id: value
                     for casilla_id, value in observed_values.items()

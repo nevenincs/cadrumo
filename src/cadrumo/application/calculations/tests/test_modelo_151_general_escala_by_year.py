@@ -25,6 +25,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
@@ -100,6 +101,7 @@ def test_every_supported_year_computes_its_own_top_rate(year: int) -> None:
     snapshot = published_snapshot(_MODELO, filing_year=year, period="0A")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={_BASE_GENERAL: _BASE, _BASE_AHORRO: Decimal("0"), _RETENCIONES: Decimal("0")},
         binding_values={},
         date_context={"filing_period": date(year, 12, 31)},

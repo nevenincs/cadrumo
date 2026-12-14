@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.aggregation import BindingSourceKind
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
 from ..formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
@@ -95,6 +97,7 @@ def calculate_m100_by_role(
     )
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={**inputs, **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, decimals)},
         date_context={"filing_period": date(year, 12, 31)},
         binding_values=decimals,

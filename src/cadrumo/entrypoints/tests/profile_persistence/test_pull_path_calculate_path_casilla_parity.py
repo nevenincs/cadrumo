@@ -64,6 +64,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.calculation_observations import (
@@ -233,6 +234,7 @@ def _seed_115_observations(obs_repo: CalculationObservationRepository) -> dict[C
         full_inputs.update(casilla_inputs)
         result = calculate_registry_snapshot(
             snap,
+            operation=pinned_operation_for_tests(),
             inputs=full_inputs,
             binding_values={},
             date_context={"filing_period": date(_YEAR, 12, 31)},
@@ -532,6 +534,7 @@ def test_pull_path_and_calculate_path_share_resolver_and_produce_equal_casilla_v
     }
     relay_engine_result = calculate_registry_snapshot(
         snap_180,
+        operation=pinned_operation_for_tests(),
         inputs=relay_inputs,
         binding_values=relay_binding_values,
         date_context={"filing_period": date(_YEAR, 12, 31)},
@@ -693,6 +696,7 @@ def test_prorrata_apportioned_deducible_casilla_matches_calculate_and_pull_paths
     }
     pull_result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=pull_inputs,
         binding_values=pull_binding_values,
         date_context={"filing_period": date(_PRORRATA_YEAR, 3, 31)},

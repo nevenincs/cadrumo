@@ -40,6 +40,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
@@ -107,6 +108,7 @@ def _calculate_151(*, filing_year: int) -> tuple[RegistryCalculationResult, int]
     snapshot = published_snapshot(_MODELO, filing_year=filing_year, period="0A")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _BASE_LIQUIDABLE_GENERAL_CASILLA: _BASE_BY_YEAR[filing_year],
             _RETENCIONES_CASILLA: _RETENCIONES_BY_YEAR[filing_year],

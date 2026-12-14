@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.counterparty_establishment import CounterpartyEstablishmentRepository
@@ -243,6 +244,7 @@ def _draft_records(revision: CalculationRevision, work_unit: WorkUnit) -> list[d
     period = Period.from_year_and_code(_FILING_YEAR, "0A")
     with bundled_indexed_authority().operation() as operation:
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="347",
             period=period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),

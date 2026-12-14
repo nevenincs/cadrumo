@@ -8,6 +8,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
@@ -189,6 +190,7 @@ def _draft(
     retenciones: Decimal = Decimal("100"),
 ) -> ModeloDraft:
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=_PERIOD,
         profile=_profile(),
@@ -212,6 +214,7 @@ def _draft(
 
 def test_build_draft_uses_registry_snapshot_for_modelo_130() -> None:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=_PERIOD,
         profile=_profile(),
@@ -274,6 +277,7 @@ def test_binding_provenance_rejects_empty_registry_refs() -> None:
 
 def test_build_draft_uses_registry_snapshot_for_modelo_111() -> None:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="111",
         period=_PERIOD,
         profile=_profile(),
@@ -294,6 +298,7 @@ def test_build_draft_refuses_negative_modelo_111_retenciones() -> None:
     """Registry C06 non-negativity refuses the input before any Modelo 111 draft exists."""
     with pytest.raises(CasillaConstraintViolationError) as refused:
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="111",
             period=_PERIOD,
             profile=_profile(),
@@ -319,6 +324,7 @@ def test_build_draft_refuses_negative_modelo_111_retenciones() -> None:
 
 def test_build_draft_uses_registry_snapshot_for_modelo_115() -> None:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="115",
         period=_PERIOD,
         profile=_profile(),
@@ -343,6 +349,7 @@ def test_build_draft_uses_registry_snapshot_for_modelo_115() -> None:
 def test_build_draft_uses_registry_snapshot_for_modelo_123(operation: PinnedAuthorityOperation) -> None:
     snapshot = operation.snapshot("123", filing_year=2026, period="1T", on=date(2026, 4, 1))
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="123",
         period=_PERIOD,
         profile=_profile(),
@@ -365,6 +372,7 @@ def test_build_draft_uses_registry_snapshot_for_modelo_123(operation: PinnedAuth
 
 def test_build_draft_preserves_modelo_131_structured_binding_values() -> None:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=_PERIOD,
         profile=_profile(),
@@ -396,6 +404,7 @@ def test_build_draft_preserves_modelo_131_structured_binding_values() -> None:
 
 def test_build_draft_preserves_modelo_131_repeating_activity_binding_values() -> None:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=_PERIOD,
         profile=_profile(),
@@ -418,6 +427,7 @@ def test_build_draft_preserves_modelo_131_repeating_activity_binding_values() ->
 
 def test_build_draft_preserves_modelo_131_page_one_structured_binding_values() -> None:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=_PERIOD,
         profile=_profile(),
@@ -517,6 +527,7 @@ def test_compute_draft_id_uses_snapshot_ref_not_schema_version() -> None:
 def test_approve_draft_uses_registry_schema_fingerprint(operation: PinnedAuthorityOperation) -> None:
     schema_provider = _unscoped_schema_provider()
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=_PERIOD,
         profile=_profile(),
@@ -590,6 +601,7 @@ def test_approve_draft_rejects_unready_draft_with_translated_message(operation: 
 def test_approve_modelo_111_draft_uses_registry_schema_fingerprint(operation: PinnedAuthorityOperation) -> None:
     schema_provider = _unscoped_schema_provider()
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="111",
         period=_PERIOD,
         profile=_profile(),
@@ -617,6 +629,7 @@ def test_approve_modelo_111_draft_uses_registry_schema_fingerprint(operation: Pi
 def test_approve_modelo_115_draft_uses_registry_schema_fingerprint(operation: PinnedAuthorityOperation) -> None:
     schema_provider = _unscoped_schema_provider()
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="115",
         period=_PERIOD,
         profile=_profile(),
@@ -652,6 +665,7 @@ def test_approve_modelo_123_draft_uses_registry_schema_fingerprint(operation: Pi
         modelos=("123",), filing_year=_PERIOD.filing_year, period=_PERIOD, operation=operation
     )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="123",
         period=_PERIOD,
         profile=_profile(),

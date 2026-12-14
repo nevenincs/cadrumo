@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.time.clock import frozen_clock
 from ..authority import PinnedAuthorityOperation
@@ -127,6 +128,7 @@ def test_m210_base_imponible_without_a_devengo_date_is_refused() -> None:
         if formula.expression.op == "m210_resolve_base_imponible"
     )
     context = EvalContext(
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values={},
         parameters={},
@@ -187,6 +189,7 @@ def test_irnr_resolve_tipo_gravamen_reports_unresolved_rate_as_typed_outcome() -
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M210_RENDIMIENTOS_INTEGROS_CASILLA: Decimal("12000"),
             _M210_GASTOS_DEDUCIBLES_CASILLA: Decimal("0"),
@@ -231,6 +234,7 @@ def test_irnr_resolve_tipo_gravamen_resolves_dividend_baseline_rate() -> None:
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M210_RENDIMIENTOS_INTEGROS_CASILLA: Decimal("1000"),
             _M210_GASTOS_DEDUCIBLES_CASILLA: Decimal("0"),
@@ -252,6 +256,7 @@ def test_irnr_resolve_tipo_gravamen_retains_selected_treaty_fact_provenance() ->
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M210_RENDIMIENTOS_INTEGROS_CASILLA: Decimal("1000"),
             _M210_GASTOS_DEDUCIBLES_CASILLA: Decimal("0"),

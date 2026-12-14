@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     load_test_profile_record,
@@ -264,6 +265,7 @@ def test_contact_reaches_encrypted_revision_form_and_export_with_caller_preceden
     assert identity is not None
     presenter, taxpayer = identity
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="720",
         period=unit.period,
         profile=ModeloOperatorProfile(tax_id=presenter.tax_id, display_name=presenter.full_name),

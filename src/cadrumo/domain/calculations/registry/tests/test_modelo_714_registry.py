@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.resources.bundled_data import bundled_path
@@ -190,6 +191,7 @@ def test_modelo_714_cuota_integra_escala_matches_boe_table(base_liquidable: str,
     snapshot = build_snapshot(modelo, catalogues, source_root=bundled_path(), filing_year=_YEAR, period="0A")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_zero_art31_inputs(Decimal(base_liquidable)),
         date_context={"filing_period": date(_YEAR, 12, 31)},
         relation_values=_zero_m100_relation_values(),
@@ -358,6 +360,7 @@ def test_modelo_714_art31_joint_limit_calculates_from_same_year_m100_relations()
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _PATRIMONIO_BASE_LIQUIDABLE_CASILLA: Decimal("1000000.00"),
             _PATRIMONIO_DIVIDENDOS_NO_IRPF_CASILLA: Decimal("0.00"),
@@ -457,6 +460,7 @@ def test_modelo_714_reduccion_limite_80_is_80pct_of_cuota_integra(
     snapshot = build_snapshot(modelo, catalogues, source_root=bundled_path(), filing_year=_YEAR, period="0A")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_zero_art31_inputs(Decimal(base_liquidable)),
         date_context={"filing_period": date(_YEAR, 12, 31)},
         relation_values=_zero_m100_relation_values(),

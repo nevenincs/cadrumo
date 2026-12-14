@@ -36,6 +36,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.tests.m130_source_support import (
     seed_m130_expense_transaction,
@@ -333,6 +334,7 @@ def test_compare_delta_rows_carry_provenance() -> None:
     snap = published_snapshot("130", filing_year=2026, period="1T")
     engine_result = calculate_registry_snapshot(
         snap,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M130_INGRESOS_CASILLA: Decimal("10000"),
             _M130_GASTOS_PREVIOS_CASILLA: Decimal("4000"),

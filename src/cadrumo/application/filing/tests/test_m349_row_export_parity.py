@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
@@ -29,6 +30,7 @@ def _m349_draft(*, operation: PinnedAuthorityOperation):
         operation=operation,
     )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="349",
         period=period,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Ana Operadora"),

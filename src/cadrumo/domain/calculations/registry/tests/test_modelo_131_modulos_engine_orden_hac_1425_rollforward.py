@@ -31,6 +31,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.money.rounding import round_to_cents
@@ -124,6 +125,7 @@ def _run_hac_1425_engine(
     text_inputs = {"modulos-epigrafe": epigrafe} if (epigrafe is not None and epigrafe) else {}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             "modulos-1-unidades": modulo_1,
             "modulos-2-unidades": modulo_2,
@@ -231,6 +233,7 @@ class TestHac1425OrdenPartialTableCoverageDoesNotSilentlyMisattribute:
         assert predecessor_snapshot.filing_period is not None
         predecessor_result = calculate_registry_snapshot(
             predecessor_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={
                 "modulos-1-unidades": Decimal("2"),
                 "modulos-2-unidades": Decimal("1"),

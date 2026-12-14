@@ -24,6 +24,7 @@ from contextlib import AbstractContextManager
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -200,6 +201,7 @@ def test_filing_draft_refuses_the_withdrawn_binding(
 
     with pytest.raises(ModeloBuilderError) as refused:
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=str(work_unit.modelo),
             period=work_unit.period,
             profile=filing_profile_from_taxpayer(profile),

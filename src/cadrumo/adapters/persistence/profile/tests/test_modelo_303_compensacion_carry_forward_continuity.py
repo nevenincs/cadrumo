@@ -52,6 +52,7 @@ from typing import Any
 
 import pytest
 from sqlalchemy import select
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from cadrumo.application.calculations.binding_prefill import resolve_bindings_from_local_store
@@ -183,6 +184,7 @@ def _calculate_303(
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         relation_values=dict(relation_values),

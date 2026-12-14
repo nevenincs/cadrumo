@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.aggregation import BindingSourceKind
 from ...record_row_membership import ClosedRecordRowSet, RecordRowMembership
@@ -31,6 +32,7 @@ def _unused(binding: str = _COUNTRY) -> FormulaExpression:
 def _evaluate(expression: FormulaExpression, *, occupancy=None, amounts=None, texts=None, dates=None, booleans=None):
     return evaluate_expression(
         expression,
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values=amounts or {},
         enum_binding_values=texts or {},
@@ -129,20 +131,35 @@ def test_snapshot_runtime_consumes_closed_source_evidence(occupied: bool) -> Non
     values = {_QUOTA: Decimal("190")} if occupied else {}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={},
         date_context={},
         binding_values=values,
         closed_record_row_sets=(evidence,),
     )
     assert result.values[formula.target_casilla_id] == (Decimal("190") if occupied else Decimal(0))
-    unknown = calculate_registry_snapshot(snapshot, inputs={}, date_context={}, binding_values={})
+    unknown = calculate_registry_snapshot(
+        snapshot, operation=pinned_operation_for_tests(), inputs={}, date_context={}, binding_values={}
+    )
     assert formula.target_casilla_id not in unknown.values
 
     other_period = evidence.model_copy(
         update={"registry_snapshot_ref": evidence.registry_snapshot_ref.model_copy(update={"period": "EXT-2T"})}
     )
     with pytest.raises(RegistryValidationError, match="different registry snapshot"):
-        calculate_registry_snapshot(snapshot, inputs={}, date_context={}, closed_record_row_sets=(other_period,))
+        calculate_registry_snapshot(
+            snapshot,
+            operation=pinned_operation_for_tests(),
+            inputs={},
+            date_context={},
+            closed_record_row_sets=(other_period,),
+        )
     wrong_record = evidence.model_copy(update={"record_id": "corrections"})
     with pytest.raises(RegistryValidationError, match="declared fixed record slot"):
-        calculate_registry_snapshot(snapshot, inputs={}, date_context={}, closed_record_row_sets=(wrong_record,))
+        calculate_registry_snapshot(
+            snapshot,
+            operation=pinned_operation_for_tests(),
+            inputs={},
+            date_context={},
+            closed_record_row_sets=(wrong_record,),
+        )

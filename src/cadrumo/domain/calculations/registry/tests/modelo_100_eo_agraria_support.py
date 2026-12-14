@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.casilla_id import CasillaId
 from .....core.resources.bundled_data import bundled_path
 from ..formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
@@ -83,6 +85,7 @@ def calculate_neutral_newest_modelo_100(
     snapshot = build_snapshot(modelo, catalogues, source_root=bundled_path(), filing_year=exercise, period="0A")
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=neutral_binding_values(),
         boolean_binding_values={"renta-maritime-path-rebeca": False},

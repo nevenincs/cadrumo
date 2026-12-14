@@ -12,6 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.filing_producer_key import FilingProducerKey
@@ -48,6 +49,7 @@ def _provider(filing_year: int) -> RegistrySchemaAccessor:
 
 def _draft(filing_year: int) -> ModeloDraft:
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo=_MODELO,
         period=Period.from_year_and_code(filing_year, _ANNUAL),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Rate box export scale"),

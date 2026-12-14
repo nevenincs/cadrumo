@@ -35,6 +35,7 @@ from decimal import Decimal
 from itertools import pairwise
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -114,6 +115,7 @@ def _calculate_tipo_gravamen(
     """
     return calculate_registry_snapshot(
         _snapshot(exercise),
+        operation=pinned_operation_for_tests(),
         inputs={**inputs, **dict.fromkeys(marked, Decimal("1"))},
         enum_binding_values={_DISPATCH_BINDING: dispatch},
         binding_values={
@@ -349,6 +351,7 @@ def test_tipo_gravamen_dispatch_routes_00558_by_legal_entity_form() -> None:
     def _result_for(form: str, marked: tuple[CasillaId, ...] = ()):
         return calculate_registry_snapshot(
             _snapshot(_PERIOD_END_BEFORE_DT44.year),
+            operation=pinned_operation_for_tests(),
             inputs={**base_inputs, **dict.fromkeys(marked, Decimal("1"))},
             enum_binding_values={_DISPATCH_BINDING: form},
             binding_values={
@@ -402,6 +405,7 @@ def test_tipo_gravamen_and_cuota_stay_unresolved_when_legal_entity_form_is_unsup
     """
     result = calculate_registry_snapshot(
         _snapshot(exercise),
+        operation=pinned_operation_for_tests(),
         inputs=_base_inputs(Decimal("1000000")),
         binding_values={
             "modelo-200-profile-new-entity-flag": Decimal("0"),
@@ -499,6 +503,7 @@ def test_tipo_gravamen_dispatch_routes_erd_23_when_incn_below_1m() -> None:
 
     result_sal = calculate_registry_snapshot(
         _snapshot(_PERIOD_END_BEFORE_DT44.year),
+        operation=pinned_operation_for_tests(),
         inputs=base_inputs,
         enum_binding_values={_DISPATCH_BINDING: "sal"},
         binding_values=common_bindings,
@@ -507,6 +512,7 @@ def test_tipo_gravamen_dispatch_routes_erd_23_when_incn_below_1m() -> None:
     )
     result_sl = calculate_registry_snapshot(
         _snapshot(_PERIOD_END_BEFORE_DT44.year),
+        operation=pinned_operation_for_tests(),
         inputs=base_inputs,
         enum_binding_values={_DISPATCH_BINDING: "sl"},
         binding_values=common_bindings,

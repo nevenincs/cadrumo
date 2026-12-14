@@ -17,6 +17,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 
@@ -129,6 +130,7 @@ def test_calculate_registry_snapshot_accepts_enum_binding_via_enum_channel() -> 
     snap = _m200_snapshot()
     result = calculate_registry_snapshot(
         snap,
+        operation=pinned_operation_for_tests(),
         inputs={
             # Base imponible 00552 is now computed from the base-determination
             # chain, so the resultado contable 00501 is the operator input;
@@ -185,6 +187,7 @@ def test_calculate_registry_snapshot_applies_non_zero_bin_pendiente_compensation
     snap = _m200_snapshot()
     result = calculate_registry_snapshot(
         snap,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M200_RESULTADO_CONTABLE_CASILLA: Decimal("100000.00"),
             _M200_CORRECCIONES_AUMENTO_CASILLA: Decimal("0.00"),

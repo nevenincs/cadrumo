@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
@@ -63,6 +64,7 @@ def _schema_provider() -> CasillaSchemaProvider:
 
 def _draft(schema_provider: CasillaSchemaProvider | None = None) -> ModeloDraft:
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=_PERIOD,
         profile=_profile(),

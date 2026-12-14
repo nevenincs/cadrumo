@@ -104,6 +104,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export import export_draft
@@ -331,6 +332,7 @@ def test_modelo_200_last_general_rate_edition_calculates_and_exports_the_manual_
             staged, modelos=(_M200,), filing_year=period.filing_year, period=period
         )
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=_M200,
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 general-rate oracle"),

@@ -369,6 +369,7 @@ def build_revision_export_draft(
         operation=operation,
     )
     draft = build_draft(
+        operation=operation,
         modelo=work_unit.modelo,
         period=period,
         profile=filing_profile_from_taxpayer(workflow_profile),

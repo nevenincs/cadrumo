@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
@@ -78,6 +79,7 @@ def test_build_draft_routes_m210_tipo_renta_as_text_input() -> None:
 
     with bundled_indexed_authority().operation() as operation:
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="210",
             period=period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M210 text casilla routing"),
@@ -109,6 +111,7 @@ def test_build_draft_routes_and_validates_a_nif_typed_m184_casilla() -> None:
 
     with bundled_indexed_authority().operation() as operation:
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="184",
             period=period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M184 NIF routing"),
@@ -126,6 +129,7 @@ def test_build_draft_routes_and_validates_a_nif_typed_m184_casilla() -> None:
         bundled_indexed_authority().operation() as operation,
     ):
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="184",
             period=period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M184 NIF routing"),
@@ -148,6 +152,7 @@ def test_build_draft_routes_and_validates_modelo_369_period_code() -> None:
     profile = ModeloOperatorProfile(tax_id="12345678Z", display_name="M369 period routing")
 
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="369",
         period=period,
         profile=profile,
@@ -160,6 +165,7 @@ def test_build_draft_routes_and_validates_modelo_369_period_code() -> None:
 
     with pytest.raises(ModeloBuilderError) as refusal:
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="369",
             period=period,
             profile=profile,
@@ -208,6 +214,7 @@ def test_build_draft_refuses_ordinal_shaped_modelo_303_period_value() -> None:
 
     with pytest.raises(ModeloBuilderError) as refusal:
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="303",
             period=period,
             profile=profile,
@@ -237,6 +244,7 @@ def _m390_2024_draft(inputs: dict[str, Decimal]):
         for binding_id in expression_binding_refs(formula.expression)
     }
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="390",
         period=period,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="M390 required text absence"),

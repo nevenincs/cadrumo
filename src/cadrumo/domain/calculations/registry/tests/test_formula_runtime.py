@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId
 from ..bindings import CasillaObservation
@@ -113,6 +114,7 @@ def test_registry_formula_runtime_calculates_committed_modelo_in_dependency_orde
 ) -> None:
     result = calculate_registry_snapshot(
         committed_modelo_130_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_ordinary_quarter_inputs(),
         date_context={"filing_period": date(committed_modelo_130_snapshot.filing_year, 3, 31)},
         enum_binding_values=M130_NORMAL_MODALITY,
@@ -154,6 +156,7 @@ def test_registry_formula_runtime_rejects_inputs_for_computed_casillas(
     with pytest.raises(RegistryValidationError, match="computed registry casillas cannot be supplied"):
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={M130_PAGO_FRACCIONADO_CASILLA: Decimal("6000")},
             date_context={"filing_period": date(committed_modelo_130_snapshot.filing_year, 3, 31)},
             enum_binding_values=M130_NORMAL_MODALITY,
@@ -229,6 +232,7 @@ def test_registry_formula_runtime_preserves_signed_intermediate_results_from_off
     # rendimiento neto), forcing casilla 07 = 04 - 05 - 06 strictly negative.
     result = calculate_registry_snapshot(
         committed_modelo_130_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             M130_INGRESOS_CASILLA: Decimal("1000"),
             M130_GASTOS_PREVIOS_CASILLA: Decimal("0"),
@@ -256,6 +260,7 @@ def test_registry_formula_runtime_calculates_income_reduction_from_previous_year
 ) -> None:
     result = calculate_registry_snapshot(
         committed_modelo_130_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_ordinary_quarter_inputs(),
         date_context={"filing_period": date(committed_modelo_130_snapshot.filing_year, 3, 31)},
         enum_binding_values=M130_NORMAL_MODALITY,

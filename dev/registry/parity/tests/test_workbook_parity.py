@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 from openpyxl import Workbook, load_workbook
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
@@ -284,6 +285,7 @@ def test_registry_workbook_parity_rejects_record_design_as_calculation_oracle(tm
 
     with pytest.raises(RegistryValidationError, match="not an executable calculation oracle"):
         run_registry_workbook_parity(
+            operation=pinned_operation_for_tests(),
             snapshot=snapshot,
             synthetic_input=synthetic,
             workbook_path=workbook_path,

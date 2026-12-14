@@ -817,6 +817,7 @@ def _calculate_prepared_registry_snapshot(
     """
     return calculate_registry_snapshot(
         snapshot,
+        operation=operation,
         inputs=resolved_inputs,
         text_inputs=resolved_text_inputs or None,
         date_context={"filing_period": period_date},

@@ -25,6 +25,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
@@ -94,6 +95,7 @@ def _calculate(year: int, inputs: dict[CasillaId, Decimal]):
     snapshot = published_snapshot(_MODELO, filing_year=year, period="0A")
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values={},
         date_context={"filing_period": date(year, 12, 31)},

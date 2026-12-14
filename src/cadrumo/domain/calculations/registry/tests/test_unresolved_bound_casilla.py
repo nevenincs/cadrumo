@@ -21,6 +21,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.aggregation import BindingSourceKind
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -93,6 +94,7 @@ def _calculate_m303(
     others[_STATE_RATIO_BINDING] = Decimal("100")
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={**resolve_available_bound_inputs_by_casilla_id(revision, input_channel), **(operator_inputs or {})},
         binding_values=others,
         unresolved_binding_ids=unresolved,

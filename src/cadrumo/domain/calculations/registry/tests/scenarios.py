@@ -13,6 +13,7 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.aggregation import BindingSourceKind
 from .....core.casilla_id import CasillaId
@@ -312,6 +313,7 @@ def run_registry_calculation_scenario(
     )
     calculation = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=scenario.inputs,
         date_context=scenario.date_context,
         binding_values=scenario.binding_values,

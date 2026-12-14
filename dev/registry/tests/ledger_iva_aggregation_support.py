@@ -8,6 +8,8 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Final
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.application.calculations.iva_compensation_annual_partition import (
     resolve_iva_compensation_annual_partition_binding_values,
 )
@@ -362,6 +364,7 @@ def calculate_303_from_observations(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": observations[-1].transaction_date},
@@ -468,6 +471,7 @@ def calculate_390_from_observations_and_303_filings(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": date(filing_year, 12, 31)},

@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
@@ -284,6 +285,7 @@ def test_modelo_130_requires_external_previous_year_income_binding_for_minoracio
     with pytest.raises(RegistryValidationError, match="previous_year_economic_activity_net_income"):
         calculate_registry_snapshot(
             _snapshot_130(modelo_130_registry),
+            operation=pinned_operation_for_tests(),
             inputs={_M130_INGRESOS_CASILLA: Decimal("12000.00"), _M130_GASTOS_PREVIOS_CASILLA: Decimal("4000.00")},
             date_context={"filing_period": date(_HORIZON, 4, 20)},
             enum_binding_values=_M130_NORMAL_MODALITY,
@@ -296,6 +298,7 @@ def test_modelo_130_first_period_carry_forward_defaults_to_zero_for_capped_formu
 ) -> None:
     result = calculate_registry_snapshot(
         _snapshot_130(modelo_130_registry),
+        operation=pinned_operation_for_tests(),
         inputs={
             _M130_INGRESOS_CASILLA: Decimal("10000"),
             _M130_GASTOS_PREVIOS_CASILLA: Decimal("4000"),
@@ -335,6 +338,7 @@ def test_modelo_130_capped_carry_forward_casilla_input_is_rejected(
     ):
         calculate_registry_snapshot(
             _snapshot_130(modelo_130_registry),
+            operation=pinned_operation_for_tests(),
             inputs={
                 _M130_INGRESOS_CASILLA: Decimal("10000"),
                 _M130_GASTOS_PREVIOS_CASILLA: Decimal("4000"),
@@ -431,6 +435,7 @@ def test_modelo_130_third_and_fourth_quarter_carry_forward_picks_up_prior_quarte
         enum_bindings["modelo-130-rentas-territoriales-art-68-4"] = "no"
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M130_INGRESOS_CASILLA: Decimal("20000"),
             _M130_GASTOS_PREVIOS_CASILLA: Decimal("8000"),
@@ -469,6 +474,7 @@ def test_modelo_130_previous_filing_bound_inputs_must_match_binding_values(model
     ):
         calculate_registry_snapshot(
             _snapshot_130(modelo_130_registry, period="2T"),
+            operation=pinned_operation_for_tests(),
             inputs={
                 _M130_INGRESOS_CASILLA: Decimal("10000"),
                 _M130_GASTOS_PREVIOS_CASILLA: Decimal("4000"),
@@ -526,6 +532,7 @@ def test_modelo_130_carry_forward_caps_prior_negative_seed_at_positive_c14(
 
     result = calculate_registry_snapshot(
         snapshot_2t,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M130_INGRESOS_CASILLA: Decimal("377"),
             _M130_GASTOS_PREVIOS_CASILLA: Decimal("0"),
@@ -607,6 +614,7 @@ def test_modelo_130_second_period_carry_forward_picks_up_first_period_saldo(
 
     result = calculate_registry_snapshot(
         snapshot_2t,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M130_INGRESOS_CASILLA: Decimal("16000"),
             _M130_GASTOS_PREVIOS_CASILLA: Decimal("6000"),
@@ -651,6 +659,7 @@ def _casilla_17_and_standard_subtraction(
     """Calculate the 1T 2026 return; give casilla 17 and the standard subtraction (c14 - c15) - c16."""
     result = calculate_registry_snapshot(
         _snapshot_130(modelo_130_registry),
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         date_context={"filing_period": date(_HORIZON, 4, 20)},
         enum_binding_values=_M130_NORMAL_MODALITY,

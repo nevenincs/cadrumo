@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ..errors import RegistryValidationError
 from ..formula_expression import evaluate_expression
@@ -32,6 +33,7 @@ def _branching(reason: str) -> FormulaExpression:
 def _evaluate(expression: FormulaExpression, *, supported: Decimal) -> Decimal:
     return evaluate_expression(
         expression,
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values={"supported": supported},
         parameters={},

@@ -21,6 +21,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
@@ -101,6 +102,7 @@ def _evaluate_0224(snapshot: RegistrySnapshot, resolution: CalculationSourceReso
     formula = next(item for item in snapshot.revision.formulas if item.target_casilla_id == _TARGET)
     return evaluate_expression(
         formula.expression,
+        operation=pinned_operation_for_tests(),
         values={validated_casilla_id(key): value for key, value in _CASILLA_VALUES.items()},
         binding_values=resolution.binding_values,
         parameters={parameter.id: parameter for parameter in snapshot.revision.parameters},

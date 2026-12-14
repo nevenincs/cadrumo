@@ -958,6 +958,7 @@ def m100_projection_result(
 def _calculate_projection(
     m100_snapshot: RegistrySnapshot,
     *,
+    operation: PinnedAuthorityOperation,
     year: int,
     ccaa: str,
     inputs: Mapping[CasillaId, Decimal],
@@ -972,6 +973,7 @@ def _calculate_projection(
     try:
         return calculate_registry_snapshot(
             m100_snapshot,
+            operation=operation,
             inputs=inputs,
             date_context={"filing_period": date(year, 12, 31)},
             binding_values=bindings,
@@ -1201,6 +1203,7 @@ def project_modelo_100_from_m130(
 
     engine_result = _calculate_projection(
         m100_snapshot,
+        operation=operation,
         year=year,
         ccaa=region,
         inputs=m100_inputs,

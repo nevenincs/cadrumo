@@ -21,6 +21,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.external_constants import OutputLanguage
@@ -318,6 +319,7 @@ def test_a_sociedad_stating_every_page_01_fact_exports_its_1p_instalment(
         field.producer_key for record in layout.records for field in record.fields if field.producer_key is not None
     )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="202",
         period=period,
         profile=ModeloOperatorProfile(tax_id=TAXPAYER_TAX_ID, display_name="Sociedad devengo"),

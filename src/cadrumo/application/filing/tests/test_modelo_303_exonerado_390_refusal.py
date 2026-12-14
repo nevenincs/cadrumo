@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.published_authority import (
@@ -159,6 +160,7 @@ def test_exonerado_complete_revision_evidence_exports_page_four_without_override
         **{endpoint: Decimal("0") for endpoint in _ENDPOINTS if endpoint not in computed_endpoints},
     }
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="303",
         period=period,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Exonerado refusal proof"),

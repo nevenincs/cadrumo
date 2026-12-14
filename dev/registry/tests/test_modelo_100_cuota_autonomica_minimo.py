@@ -22,6 +22,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
@@ -52,6 +53,7 @@ def _evaluate(revision: ModeloRevision, target: CasillaId, values: dict[CasillaI
     (formula,) = (formula for formula in revision.formulas if formula.target_casilla_id == target)
     return evaluate_expression(
         formula.expression,
+        operation=pinned_operation_for_tests(),
         values=values,
         binding_values={},
         parameters={parameter.id: parameter for parameter in revision.parameters},

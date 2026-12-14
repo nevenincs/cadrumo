@@ -31,6 +31,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -131,6 +132,7 @@ def _calculate(
     decimals |= {"renta-profile-declaration-type": Decimal(1), **pending}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={**inputs, **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, decimals)},
         date_context={"filing_period": date(year, 12, 31)},
         binding_values=decimals,

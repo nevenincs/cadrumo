@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export import export_draft
@@ -52,6 +53,7 @@ def test_neutral_m390_scenario_exports_and_missing_election_still_refuses(revisi
         assert scenario.product_software_identity_factory is not None
         software = scenario.product_software_identity_factory()
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="390",
             period=scenario.period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Ejemplo ficticio"),

@@ -49,6 +49,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -124,6 +125,7 @@ def test_pyme_sl_pre_tranche_exercise_cuota_resolves_without_bracket_no_window()
         _snapshot_2024(),
         # 00552 is now computed; feed resultado contable 00501 with zero
         # corrections/reserva/BIN so the chain computes 00552 = 100.000.
+        operation=pinned_operation_for_tests(),
         inputs=_base_inputs(Decimal("100000")),
         enum_binding_values={_DISPATCH_BINDING: "sl"},
         binding_values={
@@ -239,6 +241,7 @@ def test_cuota_integra_is_emitted_by_engine_without_user_input() -> None:
 
     result = calculate_registry_snapshot(
         _snapshot_2024(),
+        operation=pinned_operation_for_tests(),
         inputs=inputs_without_00562,
         enum_binding_values={_DISPATCH_BINDING: "sa"},
         binding_values={

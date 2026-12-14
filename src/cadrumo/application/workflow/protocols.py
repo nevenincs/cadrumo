@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import date
-from typing import Protocol, override, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, override, runtime_checkable
 
 from ...core.auth_provider import AuthProviderDescription
 from ...core.errors.severity import BaseSeverity
@@ -47,6 +47,9 @@ from ...domain.deadlines.models import ModeloDeadline, Schedule, TaxpayerProfile
 # directly from :mod:`cadrumo.domain.filing`.
 from ...domain.filing.protocols import ModeloInputs
 from ...domain.submission.protocols import ModeloDraftLike
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 @runtime_checkable
@@ -134,6 +137,7 @@ class ModeloDraftBuilderProtocol(Protocol):
     def build(
         self,
         *,
+        operation: PinnedAuthorityOperation,
         modelo: str,
         period: Period,
         profile: TaxpayerProfile,
