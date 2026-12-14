@@ -904,16 +904,15 @@ def _authenticate_for_invocation(
     passphrase_callback: Callable[[], str],
 ) -> ProfileLoginOutcome:
     from ...application.user_profile.login_session import authenticate_profile_for_invocation
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
+    from .state_projection_support import authority_operation
 
     # The target named here is scoped to THIS invocation, so it must not
     # become the operator's selection. Only `config login NAME` selects.
-    with bundled_indexed_authority().operation() as operation:
-        outcome = authenticate_profile_for_invocation(
-            name=bucket_id,
-            passphrase_callback=passphrase_callback,
-            profile_decode_context=operation.profile_decode_context(),
-        )
+    outcome = authenticate_profile_for_invocation(
+        name=bucket_id,
+        passphrase_callback=passphrase_callback,
+        profile_decode_context=authority_operation(ctx).profile_decode_context(),
+    )
     if outcome.bucket_id != bucket_id:
         raise InternalInvariantError("profile authentication did not establish the exact requested session")
     from .profile_session_gate import bind_profile_target
