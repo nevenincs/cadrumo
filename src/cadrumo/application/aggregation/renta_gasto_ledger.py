@@ -285,8 +285,7 @@ def aggregate_renta_gasto_ledger_from_repositories(
     profile and canonical register directly. ``usage_ratios`` carries the
     effective per-category ratios (the same mapping the annual pipeline is
     given), which the category rule of a usage-ratio row multiplies by.
-    ``operation`` retains the caller's generation for every registry lookup;
-    a lease is admitted here only for standalone callers.
+    ``operation`` retains the caller's generation for every registry lookup.
 
     Returns a :class:`RentaGastoLedgerAggregation`.
 
