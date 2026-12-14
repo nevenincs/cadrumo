@@ -41,13 +41,15 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
 from ...core.errors.hierarchy import CadrumoError
-from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from .errors import LiveApplicationInputError
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 class SnapshotNotFoundError(CadrumoError):
