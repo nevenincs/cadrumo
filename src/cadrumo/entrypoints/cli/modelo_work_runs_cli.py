@@ -403,8 +403,12 @@ def work_resume(
     """
     activate_subcommand_output_language(ctx, output_language)
     try:
-        typed_period = resolve_optional_cli_period(
-            year=year, period=period, modelo=modelo, operation=authority_operation(ctx)
+        typed_period = (
+            None
+            if period is None
+            else resolve_optional_cli_period(
+                year=year, period=period, modelo=modelo, operation=authority_operation(ctx)
+            )
         )
         completion = read_workflow_resume_context(
             ctx,

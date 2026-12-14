@@ -302,8 +302,10 @@ def work_dependencies(
     activate_subcommand_output_language(ctx, output_language)
     if period is not None and modelo is None:
         raise typer.BadParameter(tr("cli.app.modelo.work.dependencies_period_requires_modelo"))
-    typed_period = resolve_optional_cli_period(
-        year=year, period=period, modelo=modelo, operation=authority_operation(ctx)
+    typed_period = (
+        None
+        if period is None
+        else resolve_optional_cli_period(year=year, period=period, modelo=modelo, operation=authority_operation(ctx))
     )
     completed = read_modelo_dependencies(ctx, filing_year=year, modelo=modelo, period=typed_period)
     snapshot = completed.snapshot

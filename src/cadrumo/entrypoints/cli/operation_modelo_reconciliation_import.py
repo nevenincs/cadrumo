@@ -46,8 +46,10 @@ def import_modelo_reconciliation(
         raise RefusalError(RefusalCode.INVALID_FRAME)
     source_path = str(file.resolve())
     selected_id = validate_work_unit_selector(work_unit_id) if work_unit_id is not None else None
-    resolved_period = resolve_optional_cli_period(
-        year=year, period=period, modelo=modelo, operation=authority_operation(ctx)
+    resolved_period = (
+        None
+        if period is None
+        else resolve_optional_cli_period(year=year, period=period, modelo=modelo, operation=authority_operation(ctx))
     )
     request = ModeloReconciliationImportRequest(
         profile_id=client.profile_id,

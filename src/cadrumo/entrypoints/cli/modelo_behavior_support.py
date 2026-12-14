@@ -116,7 +116,7 @@ def resolve_year_period(
     ``modelo`` is supplied the error instead explains the composition
     and enumerates the registry-declared period tokens for that modelo.
     """
-    admission = _period_admission(modelo, year, period)
+    admission = _period_admission(modelo, year, period, operation=operation)
     if admission is None:
         try:
             return Period.from_year_and_code(year, period.strip())
@@ -133,15 +133,14 @@ def resolve_year_period(
     raise typer.BadParameter(_period_token_error(year, period, modelo, operation=operation))
 
 
-def _period_admission(modelo: str | None, year: int, period: str) -> ModeloPeriodAdmission | None:
+def _period_admission(
+    modelo: str | None, year: int, period: str, *, operation: PinnedAuthorityOperation
+) -> ModeloPeriodAdmission | None:
     """The registry's admission of ``period`` for ``modelo``, or ``None`` without a modelo or a readable registry."""
     if modelo is None or not modelo.strip():
         return None
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
-
     try:
-        with bundled_indexed_authority().operation() as operation:
-            return admit_modelo_period(modelo.strip(), year, period, operation=operation)
+        return admit_modelo_period(modelo.strip(), year, period, operation=operation)
     except CadrumoError:
         return None
 
