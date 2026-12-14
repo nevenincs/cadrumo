@@ -50,10 +50,17 @@ class ClaveScopeToken:
     subclave: str | None
 
     @classmethod
-    def parse(cls, raw: str) -> ClaveScopeToken:
+    def parse(cls, raw: str, *, authority: GovernedFactSource | None = None) -> ClaveScopeToken:
         """Parse ``CLAVE`` or ``CLAVE.SUBCLAVE``; refuse any other shape."""
         clave, separator, subclave = raw.strip().partition(".")
-        if not clave or (separator and not (str(len(subclave)) in _subclave_widths() and subclave.isdigit())):
+        if separator:
+            widths = _subclave_widths(authority=authority)
+            if not (str(len(subclave)) in widths and subclave.isdigit()):
+                raise RegistryValidationError.for_inconsistent_declaration(
+                    f"perceptor clave scope token {raw!r} is not CLAVE or CLAVE.NN",
+                    declaration="perceptor_clave_scope",
+                )
+        if not clave:
             raise RegistryValidationError.for_inconsistent_declaration(
                 f"perceptor clave scope token {raw!r} is not CLAVE or CLAVE.NN", declaration="perceptor_clave_scope"
             )
@@ -64,8 +71,9 @@ class ClaveScopeToken:
         return clave == self.clave and (self.subclave is None or self.subclave == subclave)
 
 
-def _subclave_widths() -> frozenset[str]:
-    return resolve_form_codes("form-row-codes").codes("perceptor.subclave_digits")
+def _subclave_widths(*, authority: GovernedFactSource | None = None) -> frozenset[str]:
+    selected = require_governed_fact_authority(authority, subject="perceptor clave scope")
+    return resolve_form_codes("form-row-codes", authority=selected).codes("perceptor.subclave_digits")
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,7 +127,7 @@ def resolve_perceptor_clave_scope(
             "perceptor clave scope must resolve as a mapping fact", declaration="perceptor_clave_scope"
         )
     entries = _scope_entries(resolved)
-    casillas = _casilla_scopes(entries)
+    casillas = _casilla_scopes(entries, authority=selected_authority)
     return PerceptorClaveScope(
         modelo_id=_required_scope_entry(entries, "modelo"),
         row_clave_binding=_required_scope_entry(entries, "row_clave_binding"),
@@ -153,7 +161,11 @@ def _required_scope_entry(entries: Mapping[str, str], key: str) -> str:
     return value
 
 
-def _casilla_scopes(entries: Mapping[str, str]) -> dict[CasillaId, tuple[ClaveScopeToken, ...]]:
+def _casilla_scopes(
+    entries: Mapping[str, str],
+    *,
+    authority: GovernedFactSource | None = None,
+) -> dict[CasillaId, tuple[ClaveScopeToken, ...]]:
     casillas: dict[CasillaId, tuple[ClaveScopeToken, ...]] = {}
     for key, value in entries.items():
         if key in _RESERVED_KEYS:
@@ -163,7 +175,7 @@ def _casilla_scopes(entries: Mapping[str, str]) -> dict[CasillaId, tuple[ClaveSc
                 f"perceptor clave scope key {key!r} is not a casilla declaration", declaration="perceptor_clave_scope"
             )
         casilla_id = validated_casilla_id(key.removeprefix(_CASILLA_KEY_PREFIX), surface="perceptor clave scope")
-        tokens = tuple(ClaveScopeToken.parse(token) for token in value.split(",") if token.strip())
+        tokens = tuple(ClaveScopeToken.parse(token, authority=authority) for token in value.split(",") if token.strip())
         if not tokens or len(tokens) != len(set(tokens)):
             raise RegistryValidationError.for_inconsistent_declaration(
                 f"perceptor clave scope for {casilla_id!r} has no unique tokens", declaration="perceptor_clave_scope"

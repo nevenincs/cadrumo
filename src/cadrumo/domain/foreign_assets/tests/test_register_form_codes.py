@@ -8,14 +8,17 @@ import pydantic
 import pytest
 
 from ....core.foreign_asset_obligation import M720AssetClassCode
+from ...calculations.registry.authority import PinnedAuthorityOperation
+from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ..register import (
-    ForeignAssetRegisterEntry,
+    ForeignAssetRegisterValidationError,
     M720AssetIdentifier,
     M720DeclarantCondition,
     M720IdentifierScheme,
+    create_foreign_asset_register_entry,
 )
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("operation")]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 #: A holding start long before any ejercicio under test.
 _LONG_HELD = date(1980, 1, 1)
@@ -31,9 +34,10 @@ _IDENTIFIER_BY_CLASS = {
 }
 
 
-def _admitted(asset_class: M720AssetClassCode, subclave: int | None) -> bool:
+def _admitted(asset_class: M720AssetClassCode, subclave: int | None, *, authority: PinnedAuthorityOperation) -> bool:
     try:
-        ForeignAssetRegisterEntry(
+        create_foreign_asset_register_entry(
+            authority=authority,
             asset_ref="m720a_" + "1" * 32,
             asset_class=asset_class,
             subclave=subclave,
@@ -42,12 +46,14 @@ def _admitted(asset_class: M720AssetClassCode, subclave: int | None) -> bool:
             description="synthetic asset",
             held_since=_LONG_HELD,
         )
-    except pydantic.ValidationError:
+    except (pydantic.ValidationError, ForeignAssetRegisterValidationError):
         return False
     return True
 
 
-def test_each_class_admits_the_subclaves_the_published_record_design_lists() -> None:
+def test_each_class_admits_the_subclaves_the_published_record_design_lists(
+    operation: PinnedAuthorityOperation,
+) -> None:
     # Read from the AEAT Modelo 720 type 2 record, position 103: C one to five, V one to
     # three, S one and two, B one to five, and I written as zero.
     expected = {
@@ -58,13 +64,19 @@ def test_each_class_admits_the_subclaves_the_published_record_design_lists() -> 
         M720AssetClassCode.BIEN_INMUEBLE: {1, 2, 3, 4, 5},
     }
 
-    for asset_class, subclaves in expected.items():
-        assert {value for value in range(10) if _admitted(asset_class, value)} == subclaves
-        assert _admitted(asset_class, None) is (not subclaves)
+    with outside_governed_fact_validation():
+        for asset_class, subclaves in expected.items():
+            assert {value for value in range(10) if _admitted(asset_class, value, authority=operation)} == subclaves
+            assert _admitted(asset_class, None, authority=operation) is (not subclaves)
 
 
-def test_conditions_are_the_published_clave_de_condicion_values() -> None:
+def test_conditions_are_the_published_clave_de_condicion_values(
+    operation: PinnedAuthorityOperation,
+) -> None:
     # Read from the same record, position 76.
-    assert M720DeclarantCondition.TITULAR.code == "1"
-    assert M720DeclarantCondition.OTRAS_TITULARIDAD_REAL.code == "8"
-    assert sorted(M720DeclarantCondition.form_codes().values()) == [str(number) for number in range(1, 9)]
+    with outside_governed_fact_validation():
+        assert M720DeclarantCondition.TITULAR.code_for(operation) == "1"
+        assert M720DeclarantCondition.OTRAS_TITULARIDAD_REAL.code_for(operation) == "8"
+        assert sorted(M720DeclarantCondition.form_codes(authority=operation).values()) == [
+            str(number) for number in range(1, 9)
+        ]

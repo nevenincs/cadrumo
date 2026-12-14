@@ -36,7 +36,10 @@ from ....core.prorrata_register import (
     ProrrataRegisterRegime,
     SectorDiferenciadoLetra,
 )
+from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.schema_references import RegistrySnapshotRef
+from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ...calculations.registry.tests.published_authority import published_snapshot
 from ..register import (
     ProrrataActivityRow,
@@ -44,7 +47,11 @@ from ..register import (
     ProrrataOperatorGrossDeclaration,
     ProrrataRegister,
     ProrrataRegisterEntry,
+    ProrrataRegisterValidationError,
     SectorDefinition,
+    create_prorrata_register,
+    create_prorrata_register_entry,
+    load_prorrata_especial_transition_evidence,
     resolve_provisional_percentage,
 )
 
@@ -110,10 +117,12 @@ def test_entry_requires_registry_snapshot_refs() -> None:
         )
 
 
-def test_carried_entry_rejects_explicitly_empty_registry_snapshot_refs() -> None:
+def test_carried_entry_rejects_explicitly_empty_registry_snapshot_refs(
+    operation: GovernedFactSource,
+) -> None:
     """A required field cannot be used as an empty compatibility stamp."""
-    with pytest.raises(pydantic.ValidationError, match="require source_registry_snapshot_refs"):
-        ProrrataRegisterEntry(
+    with pytest.raises(ProrrataRegisterValidationError, match="require source_registry_snapshot_refs"):
+        create_prorrata_register_entry(
             ejercicio=2024,
             regime=ProrrataRegisterRegime.from_registry("general"),
             especial_transition=None,
@@ -121,6 +130,7 @@ def test_carried_entry_rejects_explicitly_empty_registry_snapshot_refs() -> None
             provisional_provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
             source_observation_ref="303:2023:4T",
             source_registry_snapshot_refs=(),
+            authority=operation,
         )
 
 
@@ -227,23 +237,24 @@ def test_entry_provenance_requires_percentage() -> None:
         )
 
 
-def test_entry_authorised_requires_reference() -> None:
+def test_entry_authorised_requires_reference(operation: GovernedFactSource) -> None:
     """An aeat_autorizada provenance without an authorisation reference is rejected."""
-    with pytest.raises(pydantic.ValidationError, match="requires an authorisation_reference"):
-        ProrrataRegisterEntry(
+    with pytest.raises(ProrrataRegisterValidationError, match="requires an authorisation_reference"):
+        create_prorrata_register_entry(
             ejercicio=2024,
             regime=ProrrataRegisterRegime.from_registry("general"),
             especial_transition=None,
             provisional_percentage=Decimal("60"),
             provisional_provenance=ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
             source_registry_snapshot_refs=(),
+            authority=operation,
         )
 
 
-def test_entry_carried_forbids_authorisation_reference() -> None:
+def test_entry_carried_forbids_authorisation_reference(operation: GovernedFactSource) -> None:
     """A carried provenance may not carry an authorisation reference."""
-    with pytest.raises(pydantic.ValidationError, match="permitted only for an AEAT-authorised"):
-        ProrrataRegisterEntry(
+    with pytest.raises(ProrrataRegisterValidationError, match="permitted only for an AEAT-authorised"):
+        create_prorrata_register_entry(
             ejercicio=2024,
             regime=ProrrataRegisterRegime.from_registry("general"),
             especial_transition=None,
@@ -251,6 +262,7 @@ def test_entry_carried_forbids_authorisation_reference() -> None:
             provisional_provenance=ProrrataProvisionalProvenance.from_registry("carried_prior_definitiva"),
             authorisation_reference="should-not-be-here",
             source_registry_snapshot_refs=(),
+            authority=operation,
         )
 
 
@@ -267,10 +279,10 @@ def test_entry_partial_settlement_rejected() -> None:
         )
 
 
-def test_entry_source_observation_only_for_carried() -> None:
+def test_entry_source_observation_only_for_carried(operation: GovernedFactSource) -> None:
     """A source observation reference is permitted only for a carried entry."""
-    with pytest.raises(pydantic.ValidationError, match="carried_prior_definitiva"):
-        ProrrataRegisterEntry(
+    with pytest.raises(ProrrataRegisterValidationError, match="carried_prior_definitiva"):
+        create_prorrata_register_entry(
             ejercicio=2024,
             regime=ProrrataRegisterRegime.from_registry("general"),
             especial_transition=None,
@@ -278,7 +290,8 @@ def test_entry_source_observation_only_for_carried() -> None:
             provisional_provenance=ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
             authorisation_reference="AEAT-AUTH-2024-0007",
             source_observation_ref="303:2023:4T",
-            source_registry_snapshot_refs=(_m303_snapshot_ref(2023),),
+            source_registry_snapshot_refs=(),
+            authority=operation,
         )
 
 
@@ -362,7 +375,9 @@ def test_entry_unsupported_schema_version_rejected() -> None:
         )
 
 
-def test_transition_evidence_is_closed_bounded_and_entry_transition_is_required() -> None:
+def test_transition_evidence_is_closed_bounded_and_entry_transition_is_required(
+    operation: GovernedFactSource,
+) -> None:
     """The register owns a closed, explicit transition fact without aliases."""
     assert ProrrataRegisterEntry.model_fields["especial_transition"].is_required()
     with pytest.raises(pydantic.ValidationError, match="especial_transition"):
@@ -373,9 +388,10 @@ def test_transition_evidence_is_closed_bounded_and_entry_transition_is_required(
         ProrrataEspecialTransitionEvidence.model_validate(
             {"kind": ProrrataEspecialTransitionKind.from_registry("opcion"), "evidence_reference": "   "},
         )
-    with pytest.raises(pydantic.ValidationError):
-        ProrrataEspecialTransitionEvidence.model_validate(
+    with pytest.raises((pydantic.ValidationError, RegistryValidationError)):
+        load_prorrata_especial_transition_evidence(
             {"kind": "option", "evidence_reference": "operator-ref"},
+            authority=operation,
         )
     with pytest.raises(pydantic.ValidationError):
         ProrrataEspecialTransitionEvidence.model_validate(
@@ -402,7 +418,9 @@ def test_v1_register_and_entry_documents_are_refused_without_an_upgrade_path() -
         ProrrataRegister.model_validate({"schema_version": "1", "entries": ()})
 
 
-def test_transition_state_and_prior_year_continuity_are_structural() -> None:
+def test_transition_state_and_prior_year_continuity_are_structural(
+    operation: GovernedFactSource,
+) -> None:
     """Regime state never substitutes for the legal transition evidence."""
     option = ProrrataEspecialTransitionEvidence(
         kind=ProrrataEspecialTransitionKind.from_registry("opcion"),
@@ -412,41 +430,67 @@ def test_transition_state_and_prior_year_continuity_are_structural() -> None:
         kind=ProrrataEspecialTransitionKind.from_registry("revocacion"),
         evidence_reference="operator-revocation-2026",
     )
-    with pytest.raises(pydantic.ValidationError, match="option requires current especial"):
-        ProrrataRegisterEntry(
+    with pytest.raises(ProrrataRegisterValidationError, match="option requires current especial"):
+        create_prorrata_register_entry(
             ejercicio=2026,
             regime=ProrrataRegisterRegime.from_registry("general"),
             especial_transition=option,
             source_registry_snapshot_refs=(),
+            authority=operation,
         )
-    with pytest.raises(pydantic.ValidationError, match="revocation requires current general"):
-        ProrrataRegisterEntry(
+    with pytest.raises(ProrrataRegisterValidationError, match="revocation requires current general"):
+        create_prorrata_register_entry(
             ejercicio=2026,
             regime=ProrrataRegisterRegime.from_registry("especial"),
             especial_transition=revocation,
             source_registry_snapshot_refs=(),
+            authority=operation,
         )
-    continuing = ProrrataRegisterEntry(
+    continuing = create_prorrata_register_entry(
         ejercicio=2025,
         regime=ProrrataRegisterRegime.from_registry("especial"),
         especial_transition=None,
         source_registry_snapshot_refs=(),
+        authority=operation,
     )
-    option_entry = ProrrataRegisterEntry(
+    option_entry = create_prorrata_register_entry(
         ejercicio=2026,
         regime=ProrrataRegisterRegime.from_registry("especial"),
         especial_transition=option,
         source_registry_snapshot_refs=(),
+        authority=operation,
     )
-    with pytest.raises(pydantic.ValidationError, match="cannot repeat an immediately prior especial"):
-        ProrrataRegister(entries=(continuing, option_entry))
-    revocation_entry = ProrrataRegisterEntry(
+    with pytest.raises(ProrrataRegisterValidationError, match="cannot repeat an immediately prior especial"):
+        create_prorrata_register(entries=(continuing, option_entry), authority=operation)
+    revocation_entry = create_prorrata_register_entry(
         ejercicio=2026,
         regime=ProrrataRegisterRegime.from_registry("general"),
         especial_transition=revocation,
         source_registry_snapshot_refs=(),
+        authority=operation,
     )
-    assert ProrrataRegister(entries=(continuing, revocation_entry)).entries[-1] is revocation_entry
+    assert create_prorrata_register(entries=(continuing, revocation_entry), authority=operation).entries[-1] is (
+        revocation_entry
+    )
+
+
+def test_option_b_entry_constructs_without_ambient_scope_and_validates_with_authority(
+    operation: GovernedFactSource,
+) -> None:
+    """Option B: Pydantic construction reads no ambient registry; explicit authority enforces catalogue rules."""
+    with outside_governed_fact_validation():
+        entry = ProrrataRegisterEntry(
+            ejercicio=2026,
+            regime=ProrrataRegisterRegime.from_registry("especial"),
+            especial_transition=None,
+            provisional_percentage=Decimal("75"),
+            provisional_provenance=ProrrataProvisionalProvenance.from_registry("aeat_autorizada"),
+            authorisation_reference="AEAT-AUTH-2026-0001",
+            source_registry_snapshot_refs=(),
+        )
+        register = ProrrataRegister(entries=(entry,))
+        assert register.validate_governed_facts(operation) is register
+        assert resolve_provisional_percentage((entry,), authority=operation).percentage == Decimal("75")
 
 
 def test_entry_fully_settled_carried_is_valid() -> None:

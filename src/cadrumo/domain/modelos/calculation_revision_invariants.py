@@ -20,6 +20,7 @@ from pydantic import TypeAdapter
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ..calculations.record_row_membership import validate_closed_record_row_sets
+from ..calculations.registry.governed_fact_boundary import authority_from_context
 from ..calculations.row_casilla import DirectRowMaterializationProvenance, RowCasillaKey
 from ..calculations.row_source_identity import RowBindingKey
 from .calculation_revision_identity import outputs_for_hash_from_mapping, outputs_for_hash_from_observations
@@ -378,4 +379,5 @@ def validate_rectificativa_aggregate_context(
             translated_message="errors.integrity.calculation_revision_rectificativa_context_missing",
             context={"calculation_revision_id": revision.calculation_revision_id},
         )
-    validate_calculation_revision_aggregate(revision, context=raw_context)
+    authority = authority_from_context(validation_context)
+    validate_calculation_revision_aggregate(revision, context=raw_context, authority=authority)

@@ -7,7 +7,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import pydantic_validation_boundary
@@ -19,7 +19,13 @@ from ...core.operator_action_enums import NoRecoveryOutcome
 from ...core.period import Period
 from ...core.record_design_epoch import RECORD_DESIGN_EPOCH_PATTERN
 from ...core.unit_proportion import UnitProportion
-from ..calculations.registry.form_codes import exceeds_form_bound, form_fit_validator
+from ..calculations.registry.form_codes import exceeds_form_bound_for, require_form_fit_for
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.ids import LegalRefId, RevisionId, SourceRefId
 from ..filing_evidence import FilingEvidenceReference
 from .errors import ModeloValidatedRecord, ModeloValidationError
@@ -54,12 +60,10 @@ class M303Exonerado390EndpointEvidence(BaseModel):
 _M303Exonerado390CodigoActividad = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=64, to_upper=True),
-    AfterValidator(form_fit_validator("m303.exonerado_390.codigo_actividad_max")),
 ]
 _M303Exonerado390EpigrafeIae = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=64, to_upper=True),
-    AfterValidator(form_fit_validator("m303.exonerado_390.epigrafe_max")),
 ]
 
 
@@ -80,13 +84,17 @@ class M303Exonerado390ActivityRowEvidence(BaseModel):
     epigrafe_iae: _M303Exonerado390EpigrafeIae
     evidence_reference: FilingEvidenceReference
 
-    @field_validator("slot")
-    @classmethod
-    @pydantic_validation_boundary
-    def _slot_is_a_declared_row(cls, slot: int) -> int:
-        if exceeds_form_bound(slot, "m303.exonerado_390.activity_slots"):
-            raise ValueError(f"activity row slot {slot} is past the form's declared rows")
-        return slot
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate activity row field lengths and slot bounds against ``authority``."""
+        selected = require_explicit_authority(
+            authority,
+            subject="M303Exonerado390ActivityRowEvidence.validate_governed_facts",
+        )
+        require_form_fit_for(self.codigo_actividad, "m303.exonerado_390.codigo_actividad_max", authority=selected)
+        require_form_fit_for(self.epigrafe_iae, "m303.exonerado_390.epigrafe_max", authority=selected)
+        if exceeds_form_bound_for(self.slot, "m303.exonerado_390.activity_slots", authority=selected):
+            raise ValueError(f"activity row slot {self.slot} is past the form's declared rows")
+        return self
 
 
 class M303Exonerado390FilingEvidence(BaseModel):
@@ -109,6 +117,16 @@ class M303Exonerado390FilingEvidence(BaseModel):
             _validate_applicable_m303_exonerado_evidence(self)
         else:
             _validate_non_applicable_m303_exonerado_evidence(self)
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate nested activity rows against ``authority``."""
+        selected = require_explicit_authority(
+            authority,
+            subject="M303Exonerado390FilingEvidence.validate_governed_facts",
+        )
+        for row in self.activity_rows:
+            row.validate_governed_facts(selected)
         return self
 
 
@@ -234,15 +252,15 @@ class M303RegimenSimplificadoActivityCalculationResult(BaseModel):
     legal_refs: tuple[LegalRefId, ...] = Field(min_length=1)
     source_refs: tuple[SourceRefId, ...] = Field(min_length=1)
 
-    @field_validator("module_results")
-    @classmethod
-    @pydantic_validation_boundary
-    def _modules_fit_the_declared_rows(
-        cls, module_results: tuple[M303RegimenSimplificadoModuleCalculationResult, ...]
-    ) -> tuple[M303RegimenSimplificadoModuleCalculationResult, ...]:
-        if exceeds_form_bound(len(module_results), "m303.orden.modules_per_activity"):
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate module-result count bounds against ``authority``."""
+        selected = require_explicit_authority(
+            authority,
+            subject="M303RegimenSimplificadoActivityCalculationResult.validate_governed_facts",
+        )
+        if exceeds_form_bound_for(len(self.module_results), "m303.orden.modules_per_activity", authority=selected):
             raise ValueError("an activity holds more module results than the record declares")
-        return module_results
+        return self
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -365,6 +383,100 @@ class M303RegimenSimplificadoCalculationResult(BaseModel):
                 record=ModeloValidatedRecord.CALCULATION_REVISION,
             )
         return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate nested simplified activity results against ``authority``."""
+        selected = require_explicit_authority(
+            authority,
+            subject="M303RegimenSimplificadoCalculationResult.validate_governed_facts",
+        )
+        for activity in self.activities:
+            activity.validate_governed_facts(selected)
+        return self
+
+
+def create_m303_exonerado390_activity_row_evidence(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> M303Exonerado390ActivityRowEvidence:
+    """Construct and validate one :class:`M303Exonerado390ActivityRowEvidence` against ``authority``."""
+    return load_governed_model(M303Exonerado390ActivityRowEvidence, fields, authority=authority)
+
+
+def load_m303_exonerado390_activity_row_evidence(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> M303Exonerado390ActivityRowEvidence:
+    """Validate serialized ``data`` into a :class:`M303Exonerado390ActivityRowEvidence` under ``authority``."""
+    return load_governed_model(M303Exonerado390ActivityRowEvidence, data, authority=authority, strict=strict)
+
+
+def validate_m303_exonerado390_activity_row_evidence(
+    evidence: M303Exonerado390ActivityRowEvidence,
+    *,
+    authority: GovernedFactSource,
+) -> M303Exonerado390ActivityRowEvidence:
+    """Validate an existing :class:`M303Exonerado390ActivityRowEvidence` against ``authority``."""
+    return validate_governed_model(evidence, authority=authority)
+
+
+def create_m303_exonerado390_filing_evidence(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> M303Exonerado390FilingEvidence:
+    """Construct and validate one :class:`M303Exonerado390FilingEvidence` against ``authority``."""
+    return load_governed_model(M303Exonerado390FilingEvidence, fields, authority=authority)
+
+
+def load_m303_exonerado390_filing_evidence(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> M303Exonerado390FilingEvidence:
+    """Validate serialized ``data`` into a :class:`M303Exonerado390FilingEvidence` under ``authority``."""
+    return load_governed_model(M303Exonerado390FilingEvidence, data, authority=authority, strict=strict)
+
+
+def validate_m303_exonerado390_filing_evidence(
+    evidence: M303Exonerado390FilingEvidence,
+    *,
+    authority: GovernedFactSource,
+) -> M303Exonerado390FilingEvidence:
+    """Validate an existing :class:`M303Exonerado390FilingEvidence` against ``authority``."""
+    return validate_governed_model(evidence, authority=authority)
+
+
+def create_m303_regimen_simplificado_calculation_result(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> M303RegimenSimplificadoCalculationResult:
+    """Construct and validate one :class:`M303RegimenSimplificadoCalculationResult` against ``authority``."""
+    return load_governed_model(M303RegimenSimplificadoCalculationResult, fields, authority=authority)
+
+
+def load_m303_regimen_simplificado_calculation_result(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> M303RegimenSimplificadoCalculationResult:
+    """Validate serialized ``data`` into a :class:`M303RegimenSimplificadoCalculationResult` under ``authority``."""
+    return load_governed_model(M303RegimenSimplificadoCalculationResult, data, authority=authority, strict=strict)
+
+
+def validate_m303_regimen_simplificado_calculation_result(
+    result: M303RegimenSimplificadoCalculationResult,
+    *,
+    authority: GovernedFactSource,
+) -> M303RegimenSimplificadoCalculationResult:
+    """Validate an existing :class:`M303RegimenSimplificadoCalculationResult` against ``authority``."""
+    return validate_governed_model(result, authority=authority)
 
 
 def _m303_regimen_simplificado_result_digest(result: M303RegimenSimplificadoCalculationResult) -> str:

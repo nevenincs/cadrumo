@@ -14,10 +14,12 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculation_revision import derive_calculation_revision_id
 from ..row_models import (
     Modelo184MemberRow,
     Modelo232VinculadaRow,
+    validate_modelo232_vinculada_row,
 )
 from .row_model_support import (
     BaseRevisionIdKwargs,
@@ -260,11 +262,14 @@ class TestModelo232VinculadaRow:
         for row, field_name, expected in cases:
             assert getattr(row, field_name) == expected, field_name
 
-    def test_invalid_vinculada_rows_rejected(self) -> None:
+    def test_invalid_vinculada_rows_rejected(self, operation: GovernedFactSource) -> None:
         """Invalid M232 vinculada-row inputs are rejected by the real model."""
         for case in _M232_INVALID_CASES:
             try:
-                assert_validation_error(case)
+                with pytest.raises((ValidationError, ValueError), match=case.match):
+                    row = case.build()
+                    if isinstance(row, Modelo232VinculadaRow):
+                        validate_modelo232_vinculada_row(row, authority=operation)
             except AssertionError as exc:
                 raise AssertionError(case.case_id) from exc
 

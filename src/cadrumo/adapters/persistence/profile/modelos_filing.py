@@ -34,18 +34,30 @@ See Also:
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
 from ....core.bucket_pointer import resolve_repository_bucket_id
-from ....core.external_constants import UTF_8_ENCODING
 from ....core.logging import get_logger
-from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
+from ....core.secure_object_write import (
+    ABSENT_SECURE_OBJECT_REVISION_ID,
+    SecureObjectRevisionAssertion,
+    SecureObjectWrite,
+)
+from ....core.time.clock import now
+from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.modelos.errors import raise_catalogue_integrity_error
 from ....domain.modelos.filing_record import ModeloRecordCatalogue
 from ....domain.modelos.filing_repository import ModeloRecordPersistenceError
+from ..storage.envelope.governed_fact_codec import (
+    decode_governed_envelope_payload,
+    encode_governed_envelope_payload,
+)
+from ..storage.namespace_registry import secure_object_logical_path
 from ..storage.runtime_repository import secure_object_repository_for_bucket
 from ..storage.secure_object_namespaces import MODELO_FILING_RECORD_CATALOGUE_NAMESPACE
-from .secure_enveloped_document import ProfileEnvelopedModelSecurePersistence
+from .revision_guarded_singleton_mutation import mutate_revision_guarded_singleton
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     from collections.abc import Callable
@@ -79,13 +91,20 @@ class ModeloRecordCatalogueRepository:
     :class:`~ModeloRecordCatalogueRepositoryProtocol`.
     """
 
-    def __init__(self, *, bucket_id: str | None = None, objects: SecureObjectRepository | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        bucket_id: str | None = None,
+        objects: SecureObjectRepository | None = None,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
         """Bind to a profile bucket's secure-object store, or an injected one.
 
         Args:
             bucket_id: Profile bucket whose encrypted store backs this repository;
                 resolved from the active session when ``None``.
             objects: Optional injected secure-object repository (testing seam).
+            authority: Optional governed-fact authority pinning loads and writes.
         """
         self._bucket_id = bucket_id.strip() if bucket_id is not None else None
         if objects is not None:
@@ -93,12 +112,17 @@ class ModeloRecordCatalogueRepository:
         else:
             self._bucket_id = resolve_repository_bucket_id(bucket_id, error_type=ModeloRecordPersistenceError)
             self._objects = secure_object_repository_for_bucket(self._bucket_id)
-        self._storage = ProfileEnvelopedModelSecurePersistence(
-            objects=self._objects,
-            definition=MODELO_FILING_RECORD_CATALOGUE_NAMESPACE,
-            model_type=ModeloRecordCatalogue,
-            empty_document=ModeloRecordCatalogue,
-        )
+        self._definition = MODELO_FILING_RECORD_CATALOGUE_NAMESPACE
+        self._authority = authority
+
+    def _authority_scope(self, authority: GovernedFactSource | None):
+        selected = authority if authority is not None else self._authority
+        if selected is not None:
+            return nullcontext(selected)
+        scoped = governed_facts_in_scope()
+        if scoped is not None:
+            return nullcontext(scoped)
+        return bundled_indexed_authority().operation()
 
     @property
     def bucket_id(self) -> str | None:
@@ -121,7 +145,12 @@ class ModeloRecordCatalogueRepository:
         check only; it neither decrypts nor validates the stored payload.
         Call ``load`` to retrieve and verify the catalogue contents.
         """
-        return self._storage.exists()
+        return self._objects.exists(_FILING_NAMESPACE, _FILING_OBJECT_KEY)
+
+    @property
+    def envelope_path(self):
+        """Return the logical storage marker for this singleton."""
+        return secure_object_logical_path(_FILING_NAMESPACE, _FILING_OBJECT_KEY)
 
     def _assert_records_belong_to_this_bucket(
         self,
@@ -176,7 +205,7 @@ class ModeloRecordCatalogueRepository:
             },
         )
 
-    def load(self) -> ModeloRecordCatalogue:
+    def load(self, *, authority: GovernedFactSource | None = None) -> ModeloRecordCatalogue:
         """Load and decrypt the filing-record catalogue from storage.
 
         A modelo is an AEAT tax form, and each filing record is the durable
@@ -196,21 +225,26 @@ class ModeloRecordCatalogueRepository:
                 its on-disk classification is not FINANCIAL, or if it was
                 written at a schema version newer than this consumer supports.
         """
-        from ..storage.envelope.contract import Envelope
         from ..storage.errors import ClassificationError, EnvelopeVersionError
-        from ..storage.schema_lineage import (
-            inner_envelope_classification_is_expected,
-            inner_envelope_version_is_current,
-        )
 
         try:
-            record = self._objects.load(
-                _FILING_NAMESPACE,
-                _FILING_OBJECT_KEY,
-                expected_class=_FILING_CATALOGUE_SENSITIVITY,
-                max_supported_version=_FILING_CATALOGUE_VERSION,
-            )
-        except (ClassificationError, EnvelopeVersionError) as exc:
+            catalogue, _revision_id = self.load_revisioned(authority=authority)
+            return catalogue
+        except ClassificationError as exc:
+            error_context = exc.context or {}
+            if error_context.get("reason") == "classification_mismatch":
+                _LOGGER.error(
+                    "filing-record catalogue classification mismatch",
+                    extra={
+                        "expected_classification": error_context.get("expected_classification"),
+                        "actual_classification": error_context.get("actual_classification"),
+                    },
+                )
+                raise ModeloRecordPersistenceError(
+                    "filing-record catalogue classification mismatch",
+                    translated_message=_FILING_PERSISTENCE_MESSAGE,
+                    context=dict(error_context),
+                ) from exc
             raise_catalogue_integrity_error(
                 exc,
                 error_cls=ModeloRecordPersistenceError,
@@ -218,47 +252,35 @@ class ModeloRecordCatalogueRepository:
                 translated_message=_FILING_PERSISTENCE_MESSAGE,
                 logger=_LOGGER,
             )
-        if record is None:
-            return ModeloRecordCatalogue()
-        envelope = Envelope[ModeloRecordCatalogue].model_validate_json(record.payload.decode(UTF_8_ENCODING))
-        if not inner_envelope_classification_is_expected(envelope.classification, _FILING_CATALOGUE_SENSITIVITY):
-            _LOGGER.error(
-                "filing-record catalogue classification mismatch",
-                extra={
-                    "expected_classification": _FILING_CATALOGUE_SENSITIVITY.value,
-                    "actual_classification": envelope.classification.value,
-                },
-            )
-            raise ModeloRecordPersistenceError(
-                "filing-record catalogue classification mismatch",
+        except EnvelopeVersionError as exc:
+            error_context = exc.context or {}
+            if error_context.get("reason") == "unsupported_envelope_version":
+                _LOGGER.error(
+                    "filing-record catalogue envelope version unsupported",
+                    extra={
+                        "stored_schema_version": error_context.get("stored_schema_version"),
+                        "max_supported_version": error_context.get("max_supported_version"),
+                    },
+                )
+                raise ModeloRecordPersistenceError(
+                    "filing-record catalogue envelope version unsupported",
+                    translated_message=_FILING_PERSISTENCE_MESSAGE,
+                    context=dict(error_context),
+                ) from exc
+            raise_catalogue_integrity_error(
+                exc,
+                error_cls=ModeloRecordPersistenceError,
+                label="filing-record",
                 translated_message=_FILING_PERSISTENCE_MESSAGE,
-                context={
-                    "reason": "classification_mismatch",
-                    "expected_classification": _FILING_CATALOGUE_SENSITIVITY.value,
-                    "actual_classification": envelope.classification.value,
-                },
+                logger=_LOGGER,
             )
-        if not inner_envelope_version_is_current(envelope.schema_version, _FILING_CATALOGUE_VERSION):
-            _LOGGER.error(
-                "filing-record catalogue envelope version unsupported",
-                extra={
-                    "stored_schema_version": envelope.schema_version,
-                    "max_supported_version": _FILING_CATALOGUE_VERSION,
-                },
-            )
-            raise ModeloRecordPersistenceError(
-                "filing-record catalogue envelope version unsupported",
-                translated_message=_FILING_PERSISTENCE_MESSAGE,
-                context={
-                    "reason": "unsupported_envelope_version",
-                    "stored_schema_version": envelope.schema_version,
-                    "max_supported_version": _FILING_CATALOGUE_VERSION,
-                },
-            )
-        self._assert_records_belong_to_this_bucket(envelope.payload, boundary="load")
-        return envelope.payload
 
-    def save(self, catalogue: ModeloRecordCatalogue) -> None:
+    def save(
+        self,
+        catalogue: ModeloRecordCatalogue,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
         """Persist the filing-record catalogue as a single encrypted BLOB.
 
         Wraps ``catalogue`` in a ``FINANCIAL``-class
@@ -269,10 +291,17 @@ class ModeloRecordCatalogueRepository:
 
         Args:
             catalogue: The :class:`ModeloRecordCatalogue` to encrypt and store.
+            authority: Optional governed-fact authority pinning validation.
         """
-        self._objects.save_many((self.to_secure_object_write(catalogue),))
+        self._objects.save_many((self.to_secure_object_write(catalogue, authority=authority),))
 
-    def mutate(self, mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue]) -> ModeloRecordCatalogue:
+    def mutate(
+        self,
+        mutation: Callable[[ModeloRecordCatalogue], ModeloRecordCatalogue],
+        *,
+        authority: GovernedFactSource | None = None,
+        attempts: int = 4,
+    ) -> ModeloRecordCatalogue:
         """Apply ``mutation`` to the stored catalogue as one revision-guarded unit of work.
 
         The catalogue is a SINGLETON row, so stamping one filing record rewrites
@@ -293,9 +322,20 @@ class ModeloRecordCatalogueRepository:
             self._assert_records_belong_to_this_bucket(updated, boundary="save")
             return updated
 
-        return self._storage.mutate(_guarded)
+        with self._authority_scope(authority) as active_authority:
+            return mutate_revision_guarded_singleton(
+                _guarded,
+                load_revisioned=lambda: self.load_revisioned(authority=active_authority),
+                write=lambda document, expected_revision_id: self.to_secure_object_write(
+                    document,
+                    expected_revision_id=expected_revision_id,
+                    authority=active_authority,
+                ),
+                save=lambda write: self._objects.save_many((write,)),
+                attempts=attempts,
+            )
 
-    def load_revisioned(self) -> tuple[ModeloRecordCatalogue, str]:
+    def load_revisioned(self, *, authority: GovernedFactSource | None = None) -> tuple[ModeloRecordCatalogue, str]:
         """Return the filing catalogue and the revision id it was read at.
 
         The read a guarded co-commit needs: a caller composing this catalogue
@@ -303,13 +343,33 @@ class ModeloRecordCatalogueRepository:
         the revision its write puts the whole singleton row back over any
         filing record another writer added in between.
         """
-        return self._storage.load_revisioned()
+        record = self._objects.load(
+            _FILING_NAMESPACE,
+            _FILING_OBJECT_KEY,
+            expected_class=_FILING_CATALOGUE_SENSITIVITY,
+            max_supported_version=_FILING_CATALOGUE_VERSION,
+        )
+        if record is None:
+            return ModeloRecordCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
+        with self._authority_scope(authority) as active_authority:
+            catalogue = decode_governed_envelope_payload(
+                record.payload,
+                namespace=_FILING_NAMESPACE,
+                object_key=_FILING_OBJECT_KEY,
+                expected_classification=_FILING_CATALOGUE_SENSITIVITY,
+                expected_schema_version=_FILING_CATALOGUE_VERSION,
+                model_type=ModeloRecordCatalogue,
+                authority=active_authority,
+            )
+        self._assert_records_belong_to_this_bucket(catalogue, boundary="load")
+        return catalogue, record.revision_id
 
     def to_secure_object_write(
         self,
         catalogue: ModeloRecordCatalogue,
         *,
         expected_revision_id: str | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> SecureObjectWrite:
         """Return the secure-object upsert for ``catalogue`` without committing it.
 
@@ -323,7 +383,25 @@ class ModeloRecordCatalogueRepository:
         unconditionally.
         """
         self._assert_records_belong_to_this_bucket(catalogue, boundary="save")
-        return self._storage.to_secure_object_write(catalogue, expected_revision_id=expected_revision_id)
+        written_at = now()
+        with self._authority_scope(authority) as active_authority:
+            payload = encode_governed_envelope_payload(
+                catalogue,
+                classification=_FILING_CATALOGUE_SENSITIVITY,
+                schema_version=_FILING_CATALOGUE_VERSION,
+                authority=active_authority,
+                written_at=written_at,
+                validate_before_encode=True,
+            )
+        return SecureObjectWrite(
+            namespace=_FILING_NAMESPACE,
+            object_key=_FILING_OBJECT_KEY,
+            classification=_FILING_CATALOGUE_SENSITIVITY,
+            schema_version=_FILING_CATALOGUE_VERSION,
+            written_at=written_at,
+            payload=payload,
+            expected_revision_id=expected_revision_id,
+        )
 
     def save_with_secure_object_writes(
         self,
@@ -332,6 +410,7 @@ class ModeloRecordCatalogueRepository:
         *,
         expected_revision_id: str | None = None,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
@@ -347,9 +426,17 @@ class ModeloRecordCatalogueRepository:
                 read and this call.
             assertions: Source revisions a co-emitted write unit requires,
                 checked inside the same transaction.
+            authority: Optional governed-fact authority pinning validation.
         """
         self._objects.apply_batch(
-            (self.to_secure_object_write(catalogue, expected_revision_id=expected_revision_id), *extra_writes),
+            (
+                self.to_secure_object_write(
+                    catalogue,
+                    expected_revision_id=expected_revision_id,
+                    authority=authority,
+                ),
+                *extra_writes,
+            ),
             assertions=assertions,
         )
 

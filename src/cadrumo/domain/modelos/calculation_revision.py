@@ -43,7 +43,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Final, TypedDict, override
+from typing import Final, Self, TypedDict, override
 
 from pydantic import (
     BaseModel,
@@ -64,10 +64,17 @@ from ...core.irnr import M210GrossIncomeSourceMode
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ...core.time.utc import validate_utc_aware
-from ...domain.calculations.registry.form_codes import require_form_width
 from ..calculations.record_row_membership import ClosedRecordRowSet
 from ..calculations.registry.bindings import CasillaObservation
+from ..calculations.registry.form_codes import require_form_width_for
 from ..calculations.registry.formula_runtime import RegistryCalculationUnresolvedOutcome
+from ..calculations.registry.governed_fact_boundary import (
+    authority_context,
+    load_governed_model,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.ids import BindingId, RelationId
 from ..calculations.registry.irnr_tipo_renta import m210_tipo_renta_code_projection
 from ..calculations.registry.schema_references import RegistrySnapshotRef
@@ -733,13 +740,13 @@ class CalculationRevision(BaseModel):
     @field_validator("m210_official_tipo_renta_code")
     @classmethod
     @pydantic_validation_boundary
-    def _validate_m210_official_tipo_renta_code(cls, value: str | None) -> str | None:
+    def _normalize_m210_official_tipo_renta_code(cls, value: str | None) -> str | None:
         if value is None:
             return None
         code = value.strip()
-        if code not in m210_tipo_renta_code_projection():
+        if not code:
             raise ModeloValidationError(
-                f"m210_official_tipo_renta_code must be a registry-projected Modelo 210 code, got {code!r}",
+                "m210_official_tipo_renta_code must not be blank",
                 no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
                 record=ModeloValidatedRecord.CALCULATION_REVISION,
             )
@@ -961,11 +968,27 @@ class CalculationRevision(BaseModel):
         payload["row_casilla_provenance"] = canonical_row_casilla_provenance(self.row_casilla_provenance)
         return payload
 
-    @field_validator("m210_official_tipo_renta_code")
-    @classmethod
-    @pydantic_validation_boundary
-    def _has_the_declared_width(cls, value: str | None) -> str | None:
-        return require_form_width(value, "m210.tipo_renta_digits")
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate governed Modelo 210 codes and nested evidence/detail rows against ``authority``."""
+        selected = require_explicit_authority(authority, subject="CalculationRevision.validate_governed_facts")
+        if self.m210_official_tipo_renta_code is not None:
+            require_form_width_for(self.m210_official_tipo_renta_code, "m210.tipo_renta_digits", authority=selected)
+            if self.m210_official_tipo_renta_code not in m210_tipo_renta_code_projection(authority=selected):
+                raise ModeloValidationError(
+                    "m210_official_tipo_renta_code must be a registry-projected Modelo 210 code, "
+                    f"got {self.m210_official_tipo_renta_code!r}",
+                    no_recovery_outcome=NoRecoveryOutcome.TERMINAL,
+                    record=ModeloValidatedRecord.CALCULATION_REVISION,
+                )
+        if self.filing_instance_evidence is not None:
+            self.filing_instance_evidence.validate_governed_facts(selected)
+        if self.ledger_filing_evidence is not None:
+            self.ledger_filing_evidence.validate_governed_facts(selected)
+        if self.rendering_snapshot is not None:
+            self.rendering_snapshot.validate_governed_facts(selected)
+        for row in self.detail_rows:
+            validate_governed_model(row, authority=selected)
+        return self
 
 
 def calculation_revision_identity_inputs_from_revision(
@@ -1076,6 +1099,81 @@ class CalculationRevisionCatalogue(BaseModel):
         revision_id = key.calculation_revision_id if isinstance(key, CalculationRevision) else key
         return isinstance(revision_id, str) and revision_id in self.revisions
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate every revision in the catalogue against ``authority``."""
+        selected = require_explicit_authority(
+            authority,
+            subject="CalculationRevisionCatalogue.validate_governed_facts",
+        )
+        for revision in self.revisions.values():
+            revision.validate_governed_facts(selected)
+        return self
+
+
+def create_calculation_revision(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> CalculationRevision:
+    """Construct and validate one :class:`CalculationRevision` against ``authority``."""
+    return load_governed_model(CalculationRevision, fields, authority=authority)
+
+
+def load_calculation_revision(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    context: Mapping[str, object] | None = None,
+    strict: bool | None = None,
+) -> CalculationRevision:
+    """Validate serialized ``data`` into a :class:`CalculationRevision` under ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_calculation_revision")
+    if context is None:
+        return load_governed_model(CalculationRevision, data, authority=selected, strict=strict)
+    revision = CalculationRevision.model_validate(
+        data,
+        strict=strict,
+        context=authority_context(selected, extra=context),
+    )
+    return validate_governed_model(revision, authority=selected)
+
+
+def validate_calculation_revision(
+    revision: CalculationRevision,
+    *,
+    authority: GovernedFactSource,
+) -> CalculationRevision:
+    """Validate an existing :class:`CalculationRevision` against ``authority``."""
+    return validate_governed_model(revision, authority=authority)
+
+
+def load_calculation_revision_catalogue(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    context: Mapping[str, object] | None = None,
+    strict: bool | None = None,
+) -> CalculationRevisionCatalogue:
+    """Validate serialized ``data`` into a :class:`CalculationRevisionCatalogue` under ``authority``."""
+    selected = require_explicit_authority(authority, subject="load_calculation_revision_catalogue")
+    if context is None:
+        return load_governed_model(CalculationRevisionCatalogue, data, authority=selected, strict=strict)
+    catalogue = CalculationRevisionCatalogue.model_validate(
+        data,
+        strict=strict,
+        context=authority_context(selected, extra=context),
+    )
+    return validate_governed_model(catalogue, authority=selected)
+
+
+def validate_calculation_revision_catalogue(
+    catalogue: CalculationRevisionCatalogue,
+    *,
+    authority: GovernedFactSource,
+) -> CalculationRevisionCatalogue:
+    """Validate an existing :class:`CalculationRevisionCatalogue` against ``authority``."""
+    return validate_governed_model(catalogue, authority=authority)
+
 
 def assert_revision_snapshot_evidence_coverage(revision: CalculationRevision) -> None:
     """Cross-check a loaded revision's snapshot and evidence contributor coverage.
@@ -1120,6 +1218,11 @@ __all__ = [
     "assert_revision_snapshot_evidence_coverage",
     "calculation_revision_identity_inputs",
     "calculation_revision_identity_inputs_from_revision",
+    "create_calculation_revision",
     "derive_calculation_revision_id",
     "derive_calculation_revision_id_from_revision",
+    "load_calculation_revision",
+    "load_calculation_revision_catalogue",
+    "validate_calculation_revision",
+    "validate_calculation_revision_catalogue",
 ]

@@ -11,6 +11,7 @@ from ....core.aggregation import IntracomOperationType
 from ....core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ....core.errors.hierarchy import CadrumoError
 from ...calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.published_authority import published_supported_filing_years
 from ..row_models import (
     Modelo349CountryPrefixContextError,
@@ -19,6 +20,7 @@ from ..row_models import (
     m349_nif_number_for_export,
     validate_m349_country_prefix_context,
     validate_m349_nif_format,
+    validate_modelo349_rectificacion_row,
 )
 from .row_model_support import (
     BooleanCase,
@@ -366,9 +368,12 @@ class TestModelo349RectificacionRow:
 
             assert row.clave_operacion == operation_type.value, operation_type.value
 
-    def test_invalid_rectification_rows_rejected(self) -> None:
+    def test_invalid_rectification_rows_rejected(self, operation: GovernedFactSource) -> None:
         for case in _M349_INVALID_RECTIFICATION_ROW_CASES:
-            assert_validation_error(case)
+            with pytest.raises((ValidationError, ValueError, CadrumoError), match=case.match):
+                row = case.build()
+                if isinstance(row, Modelo349RectificacionRow):
+                    validate_modelo349_rectificacion_row(row, authority=operation)
 
 
 class TestValidateM349NifFormat:
