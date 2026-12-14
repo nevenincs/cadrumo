@@ -19,6 +19,7 @@ from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.hashing import content_hash_hex
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ...domain.categories.spending_category_catalogue import resolve_spending_category_catalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import IvaCategory
@@ -161,6 +162,9 @@ def _gross_blocker(
     settlement_day = _day(facts.get("value_date")) or _day(facts.get("booked_date"))
     if amount is None or taxable_base is None or iva_amount is None or direction is None or settlement_day is None:
         return None
+    authority = require_governed_fact_authority(operation, subject="staged transaction gross reconstitution check")
+    if not isinstance(authority, PinnedAuthorityOperation):
+        raise TypeError("staged transaction gross reconstitution check requires a pinned authority operation")
     iva_category = facts.get("iva_category")
     finding = gross_reconstitution_finding(
         raw_amount=amount,
@@ -172,7 +176,7 @@ def _gross_blocker(
         category_id=facts.get("category_id"),
         irpf_category=facts.get("irpf_category"),
         effective_date=settlement_day,
-        authority=operation,
+        authority=authority,
     )
     if finding is not GrossReconstitutionFinding.NEEDS_IRPF_CATEGORY:
         return None

@@ -147,6 +147,7 @@ def iva_evidence_flow(
     direction: TransactionDirection,
     iva_category: IvaCategory | None,
     effective_date: date,
+    operation: PinnedAuthorityOperation,
 ) -> IvaFlowDirection | None:
     """Return the IVA settlement flow a ledger row answers for, or ``None``.
 
@@ -166,7 +167,7 @@ def iva_evidence_flow(
     if iva_category is None:
         return flow_direction_for_invoice_kind(invoice_kind, effective_date=effective_date)
     if iva_category in registry_category_projection(
-        "evidence_exempt", effective_date=effective_date, kind=invoice_kind
+        "evidence_exempt", effective_date=effective_date, kind=invoice_kind, authority=operation
     ):
         return None
     return derive_flow_for_classification(
@@ -235,6 +236,7 @@ def _transaction_missing_evidence_flow(
     transaction: Transaction,
     *,
     revision_claims_ledger_iva: bool,
+    operation: PinnedAuthorityOperation,
 ) -> IvaFlowDirection | None:
     """Return the IVA flow requiring evidence, or ``None`` when out of scope.
 
@@ -252,6 +254,7 @@ def _transaction_missing_evidence_flow(
         direction=transaction.direction,
         iva_category=transaction.iva_category,
         effective_date=transaction_operation_date(transaction),
+        operation=operation,
     )
     if flow is None:
         return None
@@ -297,6 +300,7 @@ def missing_evidence_advisory_observations(
     transactions: Iterable[Transaction],
     *,
     revision_claims_ledger_iva: bool,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return missing-evidence diagnostics for IVA-bearing rows.
 
@@ -334,7 +338,11 @@ def missing_evidence_advisory_observations(
     """
     diagnostics: list[CalculationSourceDiagnostic] = []
     for transaction in transactions:
-        flow = _transaction_missing_evidence_flow(transaction, revision_claims_ledger_iva=revision_claims_ledger_iva)
+        flow = _transaction_missing_evidence_flow(
+            transaction,
+            revision_claims_ledger_iva=revision_claims_ledger_iva,
+            operation=operation,
+        )
         if flow is None:
             continue
         operation_date = transaction_operation_date(transaction)

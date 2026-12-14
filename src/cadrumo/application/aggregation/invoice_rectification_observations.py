@@ -180,6 +180,7 @@ def _row_observation(
         iva_rate=row.iva_rate,
         invoice_kind=original.kind,
         on_date=original_devengo,
+        authority=operation,
     )
     if classification.rate_kind is None:
         return None

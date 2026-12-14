@@ -141,6 +141,7 @@ def ledger_evidence_row_missing_deductible_iva_evidence(
     row: LedgerEvidenceRow,
     *,
     revision_claims_ledger_iva: bool,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Return whether an evidence row claims deductible IVA without linked proof.
 
@@ -216,6 +217,7 @@ def ledger_evidence_row_missing_deductible_iva_evidence(
         direction=direction,
         iva_category=_enum_or_none(IvaCategory, row.iva_category),
         effective_date=effective_date,
+        operation=operation,
     )
     return deductible_iva_evidence_gap(
         flow=flow,
@@ -249,7 +251,11 @@ def deductible_iva_evidence_gap_transaction_ids(
         sorted(
             row.transaction_id
             for row in evidence.rows
-            if ledger_evidence_row_missing_deductible_iva_evidence(row, revision_claims_ledger_iva=claims_ledger_iva)
+            if ledger_evidence_row_missing_deductible_iva_evidence(
+                row,
+                revision_claims_ledger_iva=claims_ledger_iva,
+                operation=operation,
+            )
         ),
     )
 

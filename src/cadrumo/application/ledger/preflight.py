@@ -911,7 +911,11 @@ def _non_declarable_iva_issue(transaction: Transaction) -> LedgerPreflightIssue 
     return None
 
 
-def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPreflightIssue, ...]:
+def _currency_preflight_issues(
+    transaction: Transaction,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[LedgerPreflightIssue, ...]:
     if transaction.raw.currency == DEFAULT_CURRENCY:
         return ()
     if transaction.value_in_eur is None:
@@ -925,7 +929,7 @@ def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPrefligh
     # A payment for an operation outside the IVA taxable event reaches no Modelo 303 or 390 box, whatever
     # figures it states (LIVA art. 79.Once converts a base imponible a return declares), so its euro value
     # alone is all it carries, as the IVA ledger reads it.
-    if not lacks_eur_tax_substrate(transaction) or is_received_outside_iva_scope(transaction):
+    if not lacks_eur_tax_substrate(transaction) or is_received_outside_iva_scope(transaction, operation=operation):
         return ()
     return (
         _preflight_issue(
@@ -1011,7 +1015,7 @@ def _iva_preflight_issues(
             preflight_reason_for_iva_issue(reason),
             preflight_detail_for_iva_issue(reason),
         )
-        for reason in iva_ledger_missing_fact_reasons(transaction)
+        for reason in iva_ledger_missing_fact_reasons(transaction, operation=operation)
     ]
     d5_issue = validate_iva_ledger_counterparty_category(transaction, operation=operation)
     if d5_issue is not None:
@@ -1087,7 +1091,7 @@ def issues_for_transaction(
         if anomaly_issue is not None:
             return (anomaly_issue,)
 
-        currency_issues = _currency_preflight_issues(transaction)
+        currency_issues = _currency_preflight_issues(transaction, operation=operation)
         if currency_issues:
             return currency_issues
 

@@ -271,6 +271,7 @@ def collect_bucket_aggregation_advisory_diagnostics(
                 filing_year=filing_year,
                 bucket_id=bucket_id,
                 register_repository=bienes_inversion_repository,
+                operation=authority,
             )
             + collect_rate_box_coverage_diagnostics(revision, casilla_values)
             + collect_prorrata_regularizacion_diagnostics(

@@ -793,7 +793,7 @@ class IvaClassificationInputs:
 def resolve_iva_classification_inputs(
     *,
     effective_date: date,
-    operation: PinnedAuthorityOperation,
+    operation: GovernedFactSource,
 ) -> IvaClassificationInputs:
     """Project the dated classification fact into typed evaluator inputs."""
     from ..calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue

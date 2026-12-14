@@ -147,6 +147,7 @@ def cuota_less_without_base_findings(
     target: CalculationRevision,
     work_unit: WorkUnit,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
     blocking_finding_observer: Callable[[ModeloVerificationFinding, str, str], None] | None = None,
 ) -> list[ModeloVerificationFinding]:
     """Refuse a row whose declared category can only ever contribute a base it lacks.
@@ -190,6 +191,7 @@ def cuota_less_without_base_findings(
             "cuota_less_m303",
             effective_date=transaction_operation_date(transaction),
             kind=invoice_kind_for_direction(transaction.direction),
+            authority=operation,
         ):
             continue
         if transaction.taxable_base is not None:
@@ -253,6 +255,7 @@ def missing_evidence_findings(
     diagnostics: tuple[CalculationSourceDiagnostic, ...] = missing_evidence_advisory_observations(
         transactions,
         revision_claims_ledger_iva=calculation_revision_claims_ledger_iva(target, operation=operation),
+        operation=operation,
     )
     findings: list[ModeloVerificationFinding] = []
     registry_source_refs = optional_observation_refs(target.observations, "source_refs")
@@ -524,6 +527,7 @@ def _append_ledger_evidence_findings(
         work_unit=work_unit,
         transaction_repository=transaction_repository,
         operation=operation,
+        operation=operation,
         blocking_finding_observer=lambda finding, diagnostic: failures_by_finding_id.__setitem__(
             id(finding),
             build_verification_precondition_failure(
@@ -552,6 +556,7 @@ def _append_ledger_evidence_findings(
         target=target,
         work_unit=work_unit,
         transaction_repository=transaction_repository,
+        operation=operation,
         blocking_finding_observer=lambda finding, transaction_id, category_code: failures_by_finding_id.__setitem__(
             id(finding),
             build_verification_precondition_failure(

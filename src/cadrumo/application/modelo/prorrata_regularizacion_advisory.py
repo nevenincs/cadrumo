@@ -185,7 +185,9 @@ def collect_prorrata_regularizacion_diagnostics(
             operation=authority,
             ledger_rollup=rollup,
         )
-        if not is_m303_annual_settlement_period(Period.from_year_and_code(filing_year, period_token)):
+        if not is_m303_annual_settlement_period(
+            Period.from_year_and_code(filing_year, period_token), authority=operation
+        ):
             return missing_carry_diagnostics
 
         volume_diagnostic = (

@@ -36,6 +36,7 @@ from pydantic import BaseModel
 from ....invoices.enums import IvaRate
 from ....iva.invoice_classification import invoice_line_to_iva_observation
 from ....iva.schema import InvoiceKind
+from ..authority import PinnedAuthorityOperation
 from ..binding_selector_utils import selector_as_dict
 from ..ledger_iva_bindings import (
     IvaLedgerObservation,
@@ -127,7 +128,7 @@ def _m390_revision(filing_year: str | int = _YEAR) -> ModeloRevision:
     return published_snapshot("390", filing_year=int(filing_year), period="0A").revision
 
 
-def _rated_rows() -> tuple[IvaLedgerObservation, ...]:
+def _rated_rows(operation: PinnedAuthorityOperation) -> tuple[IvaLedgerObservation, ...]:
     """Rows built the way production builds them, from operator inputs only.
 
     Only a rate slot, a date and three amounts are supplied. The classification
@@ -140,6 +141,7 @@ def _rated_rows() -> tuple[IvaLedgerObservation, ...]:
             issued_at=on,
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=slot,
+            authority=operation,
             base_amount=Decimal(base),
             iva_amount=Decimal(cuota),
             deduction_fact_kind=None,
@@ -150,7 +152,7 @@ def _rated_rows() -> tuple[IvaLedgerObservation, ...]:
     )
 
 
-def _unrated_row() -> IvaLedgerObservation:
+def _unrated_row(operation: PinnedAuthorityOperation) -> IvaLedgerObservation:
     """A reducido row carrying recargo whose ``applied_rate`` is unknown.
 
     Built directly rather than through the bridge on purpose: the bridge derives
@@ -158,7 +160,7 @@ def _unrated_row() -> IvaLedgerObservation:
     shape a pre-classified or historic ledger row has, and the one the whole
     split exists to keep inside the total.
     """
-    rated = _rated_rows()[1]
+    rated = _rated_rows(operation)[1]
     return rated.model_copy(
         update={
             "ledger_id": "inv-m390-recargo-unrated",
@@ -176,20 +178,24 @@ def _resolve(rows: tuple[IvaLedgerObservation, ...]) -> dict[str, Decimal]:
 
 
 @pytest.mark.parametrize(("suffix", "recargo"), tuple((r[0], r[5]) for r in _RUNGS))
-def test_each_recargo_box_draws_only_its_own_rate(suffix: str, recargo: str) -> None:
+def test_each_recargo_box_draws_only_its_own_rate(
+    suffix: str,
+    recargo: str,
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Each official recargo box resolves to its own rate's cuota, not its tier's."""
-    resolved = _resolve(_rated_rows())
+    resolved = _resolve(_rated_rows(operation))
     assert resolved[f"modelo-390-iva-recargo-equivalencia-tipo-{suffix}-cuota"] == Decimal(recargo)
 
 
-def test_the_reducido_tier_merge_is_separated() -> None:
+def test_the_reducido_tier_merge_is_separated(operation: PinnedAuthorityOperation) -> None:
     """The three reducido-tier recargo rates that merged into one box now land in three.
 
     Before the split every reducido row reached ``recargo.reducido`` and, through
     it, box [600] alone -- so a 7,5 % supply's 1 % recargo was declared as 1,4 %
     while [694] and [666] stayed empty.
     """
-    resolved = _resolve(_rated_rows())
+    resolved = _resolve(_rated_rows(operation))
     assert resolved["modelo-390-iva-recargo-equivalencia-tipo-1-4-cuota"] == Decimal("31.00")
     assert resolved["modelo-390-iva-recargo-equivalencia-tipo-1-cuota"] == Decimal("17.00")
     assert resolved["modelo-390-iva-recargo-equivalencia-tipo-0-62-cuota"] == Decimal("11.00")
@@ -197,48 +203,50 @@ def test_the_reducido_tier_merge_is_separated() -> None:
     assert resolved["modelo-390-iva-recargo-equivalencia-reducido-cuota"] == Decimal("59.00")
 
 
-def test_the_super_reducido_tier_merge_is_separated() -> None:
+def test_the_super_reducido_tier_merge_is_separated(operation: PinnedAuthorityOperation) -> None:
     """The second merged tier: 0,5 % and 0,26 % shared one casilla and one box."""
-    resolved = _resolve(_rated_rows())
+    resolved = _resolve(_rated_rows(operation))
     assert resolved["modelo-390-iva-recargo-equivalencia-tipo-0-5-cuota"] == Decimal("7.00")
     assert resolved["modelo-390-iva-recargo-equivalencia-tipo-0-26-cuota"] == Decimal("3.00")
     assert resolved["modelo-390-iva-recargo-equivalencia-super-reducido-cuota"] == Decimal("10.00")
 
 
-def test_a_windowed_recargo_rate_resolves_inside_its_window() -> None:
+def test_a_windowed_recargo_rate_resolves_inside_its_window(operation: PinnedAuthorityOperation) -> None:
     """The transitional rungs must be reachable, not merely declared.
 
     0,62 % applies 1 Jul - 30 Sep 2024 and 1 % and 0,26 % from 1 Oct (RDL 4/2024
     art. 1). A binding that could never resolve non-zero would be dormant
     capacity, and a fixture confined to one quarter would miss it.
     """
-    resolved = _resolve(_rated_rows())
+    resolved = _resolve(_rated_rows(operation))
     for suffix in ("1", "0-62", "0-26"):
         assert resolved[f"modelo-390-iva-recargo-equivalencia-tipo-{suffix}-cuota"] > 0
 
 
-def test_no_recargo_box_claims_the_rate_unrecorded_row() -> None:
+def test_no_recargo_box_claims_the_rate_unrecorded_row(operation: PinnedAuthorityOperation) -> None:
     """A row whose IVA rate is unknown must not be asserted into a rate-specific box.
 
     Its recargo cuota is real money, but nothing in the evidence says which rate
     was charged, and placing it in box [600] would assert a rate the operator
     never stated.
     """
-    resolved = _resolve((*_rated_rows(), _unrated_row()))
+    resolved = _resolve((*_rated_rows(operation), _unrated_row(operation)))
     for suffix, *_ in _RUNGS:
         cuota = resolved[f"modelo-390-iva-recargo-equivalencia-tipo-{suffix}-cuota"]
         assert cuota != _UNRATED_RECARGO, f"tipo-{suffix} absorbed the rate-unrecorded recargo"
     assert resolved["modelo-390-iva-recargo-equivalencia-tipo-1-4-cuota"] == Decimal("31.00")
 
 
-def test_the_rate_blind_total_layer_retains_the_unrated_recargo() -> None:
+def test_the_rate_blind_total_layer_retains_the_unrated_recargo(operation: PinnedAuthorityOperation) -> None:
     """Unrated recargo remains visible in the separate control total.
 
     Rate boxes deliberately exclude it. Narrowing the control would hide that
     amount from the coverage gate and permit an incomplete export.
     """
-    without = _resolve(_rated_rows())["modelo-390-iva-recargo-equivalencia-reducido-cuota"]
-    with_unrated = _resolve((*_rated_rows(), _unrated_row()))["modelo-390-iva-recargo-equivalencia-reducido-cuota"]
+    without = _resolve(_rated_rows(operation))["modelo-390-iva-recargo-equivalencia-reducido-cuota"]
+    with_unrated = _resolve((*_rated_rows(operation), _unrated_row(operation)))[
+        "modelo-390-iva-recargo-equivalencia-reducido-cuota"
+    ]
     assert with_unrated - without == _UNRATED_RECARGO
 
 
@@ -311,7 +319,7 @@ def test_recargo_box_layer_never_double_counts_its_blind_control() -> None:
         assert_partition_is_not_double_counted(revision, partition)
 
 
-def test_unrated_recargo_remains_visible_to_the_coverage_gate() -> None:
+def test_unrated_recargo_remains_visible_to_the_coverage_gate(operation: PinnedAuthorityOperation) -> None:
     """Blind controls retain unrated money for the advisory and export refusal.
 
     The official tax total sums the printed rate boxes. Adding blind controls
@@ -319,7 +327,7 @@ def test_unrated_recargo_remains_visible_to_the_coverage_gate() -> None:
     available to the shared coverage gate instead.
     """
     revision = _m390_revision()
-    resolved = _resolve((*_rated_rows(), _unrated_row()))
+    resolved = _resolve((*_rated_rows(operation), _unrated_row(operation)))
     values = {casilla.id: resolved[casilla.binding] for casilla in revision.casillas if casilla.binding in resolved}
     shortfalls = rate_box_coverage_shortfalls(derive_rate_box_partitions(revision), values)
     recargo = [shortfall for shortfall in shortfalls if shortfall.partition.fact == "recargo_amount_sum"]
@@ -383,7 +391,9 @@ def _with_applied_rates(
     return revision.model_copy(update={"bindings": mutated})
 
 
-def test_mutation_widening_a_recargo_box_binding_re_creates_the_tier_merge() -> None:
+def test_mutation_widening_a_recargo_box_binding_re_creates_the_tier_merge(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Mutation one: clearing a box's rate axis restores the defect being fixed.
 
     Dropping ``applied_rates`` from the 1,4 % box makes it swallow every reducido
@@ -391,7 +401,7 @@ def test_mutation_widening_a_recargo_box_binding_re_creates_the_tier_merge() -> 
     overstates exactly as it did before the split. This reddens
     ``test_each_recargo_box_draws_only_its_own_rate``.
     """
-    rows = (*_rated_rows(), _unrated_row())
+    rows = (*_rated_rows(operation), _unrated_row(operation))
     mutated = _with_applied_rates("modelo-390-iva-recargo-equivalencia-tipo-1-4-cuota", None)
     widened = dict(resolve_ledger_iva_aggregation_binding_values(mutated, rows))[
         "modelo-390-iva-recargo-equivalencia-tipo-1-4-cuota"
@@ -400,7 +410,9 @@ def test_mutation_widening_a_recargo_box_binding_re_creates_the_tier_merge() -> 
     assert widened == Decimal("31.00") + Decimal("17.00") + Decimal("11.00") + _UNRATED_RECARGO
 
 
-def test_mutation_narrowing_the_total_binding_deletes_the_unrecorded_recargo() -> None:
+def test_mutation_narrowing_the_total_binding_deletes_the_unrecorded_recargo(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Mutation two: narrowing the control hides an unallocated amount.
 
     This is why the repair is a split rather than a narrowing. Giving the
@@ -409,7 +421,7 @@ def test_mutation_narrowing_the_total_binding_deletes_the_unrecorded_recargo() -
     casilla, so the coverage gate loses evidence of the shortfall. This reddens
     ``test_the_rate_blind_total_layer_retains_the_unrated_recargo``.
     """
-    rows = (*_rated_rows(), _unrated_row())
+    rows = (*_rated_rows(operation), _unrated_row(operation))
     intact = _resolve(rows)["modelo-390-iva-recargo-equivalencia-reducido-cuota"]
     mutated = _with_applied_rates(
         "modelo-390-iva-recargo-equivalencia-reducido-cuota",

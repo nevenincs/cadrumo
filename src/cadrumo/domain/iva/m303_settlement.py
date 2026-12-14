@@ -10,7 +10,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period, PeriodKind
 from ..calculations.registry.authority import PinnedAuthorityOperation
 from ..calculations.registry.errors import RegistryValidationError
-from ..calculations.registry.governed_fact_scope import governed_facts_in_scope
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 if TYPE_CHECKING:
     from ..calculations.registry.temporal import RevisionSelectionMetadata
@@ -22,13 +22,11 @@ if TYPE_CHECKING:
 M303_LIQUIDATION_CADENCES: tuple[PeriodKind, ...] = (PeriodKind.QUARTERLY, PeriodKind.MONTHLY)
 
 
-def _pinned_selection(authority: PinnedAuthorityOperation | None) -> tuple[Any, Any]:
+def _pinned_selection(*, authority: GovernedFactSource) -> tuple[Any, Any]:
     """Return the pinned revision selector and directory reader, or refuse."""
-    selected_authority = authority or governed_facts_in_scope()
-    if selected_authority is None:
-        raise RegistryValidationError(
-            "Modelo 303 settlement ordering requires an explicit pinned authority operation or scope",
-        )
+    if not isinstance(authority, PinnedAuthorityOperation):
+        raise RegistryValidationError("Modelo 303 settlement ordering requires a generation-pinned authority operation")
+    selected_authority = authority
     revision_for_context = getattr(selected_authority, "revision_for_context", None)
     modelo_directory = getattr(selected_authority, "modelo_directory", None)
     if revision_for_context is None or modelo_directory is None:
@@ -42,7 +40,7 @@ def m303_cadence_liquidation_periods(
     filing_year: int,
     kind: PeriodKind,
     *,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[Period, ...]:
     """Return every Modelo 303 liquidation period one cadence declares for a year.
 
@@ -61,7 +59,7 @@ def m303_cadence_liquidation_periods(
         raise RegistryValidationError(
             f"Modelo 303 liquidation periods are quarterly or monthly; got {kind.value}",
         )
-    _revision_for_context, modelo_directory = _pinned_selection(authority)
+    _revision_for_context, modelo_directory = _pinned_selection(authority=authority)
     same_cadence = _same_cadence_periods(
         modelo_directory(str(Modelo("303"))).revisions,
         year=filing_year,
@@ -73,7 +71,7 @@ def m303_cadence_liquidation_periods(
 def m303_liquidation_periods(
     period: Period,
     *,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[Period, ...]:
     """Return the liquidation periods of the requested period's year and cadence.
 
@@ -94,7 +92,7 @@ def m303_liquidation_periods(
         raise RegistryValidationError(
             f"Modelo 303 settlement ordering requires a quarterly or monthly liquidation period; got {period}",
         )
-    revision_for_context, _modelo_directory = _pinned_selection(authority)
+    revision_for_context, _modelo_directory = _pinned_selection(authority=authority)
     modelo = str(Modelo("303"))
     year = period.filing_year
     revision_for_context(modelo, filing_year=year, period=period.registry_token, on=period.end_date)
@@ -126,7 +124,7 @@ def _same_cadence_periods(
 def m303_annual_settlement_period_order(
     period: Period,
     *,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: GovernedFactSource,
 ) -> int | None:
     """Return the legal annual-settlement order for one Modelo 303 period.
 
@@ -147,7 +145,7 @@ def m303_annual_settlement_period_order(
 def is_m303_annual_settlement_period(
     period: Period,
     *,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: GovernedFactSource,
 ) -> bool:
     """Return whether the typed period is a legal Modelo 303 annual settlement."""
     return m303_annual_settlement_period_order(period, authority=authority) is not None
@@ -157,7 +155,7 @@ def m303_annual_settlement_order_key(
     period: Period,
     captured_at: datetime,
     *,
-    authority: PinnedAuthorityOperation | None = None,
+    authority: GovernedFactSource,
 ) -> tuple[int, datetime] | None:
     """Return the legal settlement precedence key for an observed source period.
 

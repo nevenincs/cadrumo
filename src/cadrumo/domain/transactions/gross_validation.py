@@ -371,7 +371,7 @@ def gross_reconstitution_finding(
     category_id: str | None,
     irpf_category: str | None,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> GrossReconstitutionFinding:
     """Answer what the gross/tax-substrate identity says, without refusing anything.
 
@@ -449,6 +449,7 @@ def validate_gross_reconstitution(
     category_id: str | None,
     irpf_category: str | None,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> None:
     """Validate the transaction's gross/tax-substrate identity.
 
@@ -466,6 +467,7 @@ def validate_gross_reconstitution(
         category_id=category_id,
         irpf_category=irpf_category,
         effective_date=effective_date,
+        authority=authority,
     )
     if finding is GrossReconstitutionFinding.RECONSTITUTES:
         return

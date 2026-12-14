@@ -46,6 +46,7 @@ from ..calculations.registry.eu_member_state_catalogue import (
     resolve_eu_member_state_catalogue,
 )
 from ..calculations.registry.facts.resolution import reading_dated_facts_below_support
+from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ..calculations.registry.gasto_capital_inmobiliario import require_gasto_capital_inmobiliario
 from ..calculations.registry.iva_category_catalogue import require_iva_category
 from ..calculations.registry.iva_deduction_catalogue import require_iva_deduction_fact_kind
@@ -1101,6 +1102,8 @@ class Transaction(BaseModel):
         them is therefore unchecked here too, which is the existing
         deliberate shape of this gate rather than a new hole.
         """
+        if self.taxable_base is None or self.iva_amount is None:
+            return self
         validate_gross_reconstitution(
             raw_amount=self.raw.amount,
             taxable_base=self.taxable_base,
@@ -1113,6 +1116,10 @@ class Transaction(BaseModel):
             effective_date=retencion_effective_date(
                 value_date=self.raw.value_date,
                 booked_date=self.raw.booked_date,
+            ),
+            authority=require_governed_fact_authority(
+                None,
+                subject="transaction gross reconstitution validation",
             ),
         )
         return self

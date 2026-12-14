@@ -21,6 +21,7 @@ from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (
@@ -80,9 +81,16 @@ def rental_expense_concept_words(concept: GastoCapitalInmobiliario | None, langu
     return None if concept is None else tr(f"{_CONCEPT_WORDS_PREFIX}{concept}", locale=language.value)
 
 
-def iva_scope_words(transaction: Transaction, language: OutputLanguage) -> str | None:
+def iva_scope_words(
+    transaction: Transaction,
+    language: OutputLanguage,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> str | None:
     """Why a row stating no IVA category is outside IVA by its spending category, in ``language``; else ``None``."""
-    if iva_category_by_spending_category(transaction) is None or not is_received_outside_iva_scope(transaction):
+    if iva_category_by_spending_category(transaction, operation=operation) is None or not is_received_outside_iva_scope(
+        transaction, operation=operation
+    ):
         return None
     return tr(
         "application.ledger.iva_scope.outside_by_spending_category",
@@ -109,6 +117,7 @@ def ledger_list_row(
     withholding: tuple[MovementWithholding, ...] = (),
     invoices: InvoiceLookup | None = None,
     language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerTransactionReviewProjection:
     """One listed row: the canonical payload plus the list's own facts, its reason's words said in ``language``.
 
@@ -121,7 +130,7 @@ def ledger_list_row(
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)
     concept_words = rental_expense_concept_words(transaction.gasto_capital_inmobiliario, language)
-    scope_words = iva_scope_words(transaction, language)
+    scope_words = iva_scope_words(transaction, language, operation=operation)
     lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
     classification = linked_invoice_classification(transaction, lookup)
     payee_offer = public_payee_classification(transaction)
@@ -197,7 +206,12 @@ def listed_movement_withholding(
         movements = TransactionCatalogue.from_transactions((*listed.values(), *others.values()))
     else:
         movements = repository.load()
-    found = received_invoice_movement_withholding(invoices, movements, bucket_id=bucket_id)
+    found = received_invoice_movement_withholding(
+        invoices,
+        movements,
+        bucket_id=bucket_id,
+        operation=ports.operation,
+    )
     return {transaction_id: rows for transaction_id, rows in found.items() if transaction_id in listed}
 
 
@@ -309,6 +323,7 @@ class LedgerListExecutor:
                         withholding=withholding.get(item.transaction.transaction_id, ()),
                         invoices=invoices,
                         language=payload.output_language,
+                        operation=operation,
                     )
                     for item in page.results
                 ),
