@@ -64,6 +64,7 @@ def test_remove_advises_on_draft_revision_and_still_removes(
         work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     # Removal PROCEEDS for a draft-cited row.
@@ -108,6 +109,7 @@ def test_remove_dry_run_surfaces_draft_advisory_without_mutation(
         bucket_event_repository=event_repository,
         work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
+        operation=operation,
     )
 
     assert report.dry_run is True
@@ -147,6 +149,7 @@ def test_remove_uncited_row_yields_empty_draft_advisory(
         work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert report.removed is True
@@ -181,6 +184,7 @@ def test_remove_discarded_draft_is_not_advised(
         work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert report.removed is True

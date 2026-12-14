@@ -415,6 +415,7 @@ def test_modification_refused_when_row_feeds_finalized_modelo(
         transaction_ids=(tx,),
         work_unit_repository=WorkUnitCatalogueRepository(),
         calculation_repository=CalculationRevisionCatalogueRepository(),
+        operation=operation,
     )
     assert len(blockers) == 1
     assert blockers[0].work_unit_id == work_unit_id
@@ -431,7 +432,7 @@ def test_modification_refused_when_row_feeds_finalized_modelo(
     # The same edit succeeds when the fixture's cited revision is a draft.
     # This proves the finalized guard caused the refusal without exposing an
     # arbitrary exception context through the operation's public result.
-    revisions = CalculationRevisionCatalogueRepository().load()
+    revisions = CalculationRevisionCatalogueRepository().load(operation=operation)
     sealed = revisions.revisions[revision_id]
     draft = CalculationRevision.model_validate(
         {**sealed.model_dump(), "state": CalculationRevisionState.BORRADOR, "verified_at": None, "verified_by": None}

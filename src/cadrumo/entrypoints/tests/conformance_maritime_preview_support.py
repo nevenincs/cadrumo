@@ -153,7 +153,7 @@ def _retained_maritime_quickfile_prepare(context: ConformanceFamilyContext) -> C
     output = context.input_root / "quickfile.fichero-boe"
     units = WorkUnitCatalogueRepository(bucket_id=profile)
     calculations = CalculationRevisionCatalogueRepository(bucket_id=profile)
-    assert not units.load().work_units and (not calculations.load().revisions)
+    assert not units.load().work_units and (not calculations.load(operation=context.operation).revisions)
 
     def verify(outcome: ConformanceOutcome) -> None:
         result = outcome.resolve_result(QuickfileProjection)
@@ -169,7 +169,7 @@ def _retained_maritime_quickfile_prepare(context: ConformanceFamilyContext) -> C
         assert rejected.precondition_verdict is not None
         assert all(row.status is QuickfileStageStatus.SKIPPED for row in result.stages[3:])
         assert result.work_unit_id is not None and units.load().get(result.work_unit_id) is not None
-        assert result.calculation_revision_id is None and (not calculations.load().revisions)
+        assert result.calculation_revision_id is None and (not calculations.load(operation=context.operation).revisions)
         assert result.verification_report is None and (not output.exists())
 
     return ConformancePreparation(

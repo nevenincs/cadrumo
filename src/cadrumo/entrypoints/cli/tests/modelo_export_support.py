@@ -124,7 +124,7 @@ def seed_exportable_modelo_revision(
     work_units = WorkUnitCatalogueRepository()
     work_units.save(upsert_work_unit(work_units.load(), work_unit))
     revisions = CalculationRevisionCatalogueRepository()
-    revisions.save(upsert_calculation_revision(revisions.load(), revision))
+    revisions.save(upsert_calculation_revision(revisions.load(operation=operation), revision))
     # Verification persists a granting report before it marks a revision verified,
     # and the runtime's revision selection refuses a verified revision without one.
     seed_filing_gate_report(revision, VerificationReportCatalogueRepository())

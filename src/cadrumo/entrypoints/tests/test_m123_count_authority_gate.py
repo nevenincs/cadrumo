@@ -112,9 +112,13 @@ def _verify(revision_id: CalculationRevisionId, *, operation: PinnedAuthorityOpe
     ).report
 
 
-def _stored_revision(bucket: _Bucket, revision_id: CalculationRevisionId) -> CalculationRevision:
+def _stored_revision(
+    bucket: _Bucket, revision_id: CalculationRevisionId, operation: PinnedAuthorityOperation
+) -> CalculationRevision:
     revision = (
-        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load().get(revision_id)
+        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects)
+        .load(operation=operation)
+        .get(revision_id)
     )
     assert revision is not None
     return revision
@@ -151,7 +155,7 @@ def test_captured_capital_evidence_refuses_the_123_calculation_and_persists_noth
         with pytest.raises(Modelo123CountAuthorityUnresolvedError) as exc_info:
             _calculate(bucket)
 
-        revisions = CalculationRevisionCatalogueRepository(objects=bucket.objects).load().revisions
+        revisions = CalculationRevisionCatalogueRepository(objects=bucket.objects).load(operation=operation).revisions
         reports = VerificationReportCatalogueRepository(objects=bucket.objects).load().reports
         work_unit = WorkUnitCatalogueRepository(objects=bucket.objects).load().get(bucket.work_unit.work_unit_id)
         evidence = RetencionObservationRepositoryAdapter(objects=bucket.objects).load_observations("123", _ACCRUAL_Q2)
@@ -183,7 +187,7 @@ def test_a_123_period_without_captured_evidence_still_calculates(
     with _m123_bucket(tmp_path, operation=operation) as bucket:
         _calculate(bucket)
 
-        revisions = CalculationRevisionCatalogueRepository(objects=bucket.objects).load().revisions
+        revisions = CalculationRevisionCatalogueRepository(objects=bucket.objects).load(operation=operation).revisions
         work_unit = WorkUnitCatalogueRepository(objects=bucket.objects).load().get(bucket.work_unit.work_unit_id)
 
     assert len(revisions) == 1
@@ -217,7 +221,7 @@ def test_evidence_captured_after_calculation_refuses_verification_and_persists_n
         with pytest.raises(Modelo123CountAuthorityUnresolvedError) as exc_info:
             _verify(revision_id, operation=operation)
 
-        revision = _stored_revision(bucket, revision_id)
+        revision = _stored_revision(bucket, revision_id, operation=operation)
         reports = _stored_reports(bucket)
 
     _assert_unresolved_count_refusal(exc_info.value, leaf="modelo.work.verify")
@@ -260,7 +264,7 @@ def test_evidence_captured_after_verification_refuses_filing_and_export(
                 operation=operation,
             )
 
-        revision = _stored_revision(bucket, revision_id)
+        revision = _stored_revision(bucket, revision_id, operation=operation)
         records = ModeloRecordCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load().records
         work_unit = WorkUnitCatalogueRepository(objects=bucket.objects).load().get(bucket.work_unit.work_unit_id)
 
@@ -283,7 +287,7 @@ def test_a_123_revision_without_captured_evidence_still_reaches_verification(
 
         report = _verify(revision_id, operation=operation)
 
-        revision = _stored_revision(bucket, revision_id)
+        revision = _stored_revision(bucket, revision_id, operation=operation)
         reports = _stored_reports(bucket)
 
     assert report.calculation_revision_id == revision_id

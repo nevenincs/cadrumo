@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -147,7 +149,9 @@ def _no_carry_pending(work: SeededOperatorWork) -> tuple[ModeloBindingEditIntent
 
 
 @pytest.mark.parametrize("year", _renta_years())
-def test_an_edit_refused_for_profile_facts_names_every_one_with_a_door_to_each(tmp_path: Path, year: int) -> None:
+def test_an_edit_refused_for_profile_facts_names_every_one_with_a_door_to_each(
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
+) -> None:
     with (
         profile_adapter_composition(),
         seeded_operator_work(

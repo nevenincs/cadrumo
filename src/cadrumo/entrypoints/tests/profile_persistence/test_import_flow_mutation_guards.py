@@ -149,7 +149,7 @@ def test_external_import_refuses_m303_without_complete_filing_evidence(
             operation=operation,
         )
 
-    assert len(cr_repo.load()) == 0
+    assert len(cr_repo.load(operation=operation)) == 0
     assert len(fr_repo.load()) == 0
 
 
@@ -210,7 +210,7 @@ def test_amend_locally_filed_still_refused_after_import_path_exists(
             "updated_at": T2,
         }
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), verified_revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified_revision))
     locally_filed = seed_local_filing_record(
         work_unit=work_unit,
         revision_id=verified_revision.calculation_revision_id,
@@ -234,7 +234,9 @@ def test_amend_locally_filed_still_refused_after_import_path_exists(
         )
 
 
-def test_import_refuses_a_work_unit_outside_the_repository_bucket(tmp_path: Path) -> None:
+def test_import_refuses_a_work_unit_outside_the_repository_bucket(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """A bucket-B work unit cannot be imported through A-bound repositories.
 
     ``import_external_filing_evidence`` loaded the WorkUnit by id from a
@@ -272,11 +274,13 @@ def test_import_refuses_a_work_unit_outside_the_repository_bucket(tmp_path: Path
 
         # Nothing advanced, nothing filed, nothing recorded for bucket B.
         assert wu_repo.load().get(foreign.work_unit_id) == foreign
-        assert len(cr_repo.load()) == 0
+        assert len(cr_repo.load(operation=operation)) == 0
         assert bv_repo.load().events == events_before
 
 
-def test_calculate_refuses_a_work_unit_outside_the_repository_bucket(tmp_path: Path) -> None:
+def test_calculate_refuses_a_work_unit_outside_the_repository_bucket(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A work-unit repository claiming one bucket cannot calculate against a
     unit that actually belongs to another.
 
@@ -322,7 +326,7 @@ def test_calculate_refuses_a_work_unit_outside_the_repository_bucket(tmp_path: P
             )
 
         assert wu_repo.load().get(foreign.work_unit_id) == foreign
-        assert len(cr_repo.load()) == 0
+        assert len(cr_repo.load(operation=operation)) == 0
 
 
 _GUARD_EXPENSE_CASILLA = validated_casilla_id("02")
@@ -347,7 +351,9 @@ def test_the_foreign_import_target_is_genuinely_present(tmp_path: Path) -> None:
     assert stored.bucket_id == _GUARD_BUCKET_B
 
 
-def test_calculation_revision_actions_refuse_a_foreign_work_unit(tmp_path: Path) -> None:
+def test_calculation_revision_actions_refuse_a_foreign_work_unit(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """A foreign revision already present in A's stores is not addressable by A."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_GUARD_BUCKET_A) as profile:
         wu_repo = WorkUnitCatalogueRepository(bucket_id=_GUARD_BUCKET_A, objects=profile.repository)
@@ -378,7 +384,7 @@ def test_calculation_revision_actions_refuse_a_foreign_work_unit(tmp_path: Path)
             filing_instance_evidence=None,
             source_provenance=(),
         )
-        cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+        cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
 
         with pytest.raises(CalculationRevisionNotFoundError), bundled_indexed_authority().operation() as operation:
             get_calculation_revision(
@@ -386,7 +392,7 @@ def test_calculation_revision_actions_refuse_a_foreign_work_unit(tmp_path: Path)
                 ports=build_calculation_action_ports(bucket_id=_GUARD_BUCKET_A, operation=operation),
             )
 
-        assert cr_repo.load().get(revision.calculation_revision_id) == revision
+        assert cr_repo.load(operation=operation).get(revision.calculation_revision_id) == revision
 
 
 _GUARD_BUCKET_A = "6aa00000-0000-4000-8000-0000000000aa"

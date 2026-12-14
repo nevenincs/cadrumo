@@ -196,7 +196,7 @@ def test_attach_leaves_the_finalized_revision_untouched(
     # byte-for-byte: casilla values, cited ids, and state are frozen snapshots.
     transaction_id = _deductible_expense_row(profile, idempotency_key="attach-revision-frozen")
     revision_id = _finalize_revision_citing(profile, transaction_id, operation=operation)
-    before = _revisions(profile).load().revisions[revision_id]
+    before = _revisions(profile).load(operation=operation).revisions[revision_id]
     evidence_id = _mint_evidence_id(profile, pdf_file)
 
     with _ledger_ports(profile) as ports:
@@ -209,7 +209,7 @@ def test_attach_leaves_the_finalized_revision_untouched(
             occurred_at=datetime(2026, 5, 2, 10, 0, tzinfo=UTC),
         )
 
-    assert _revisions(profile).load().revisions[revision_id] == before
+    assert _revisions(profile).load(operation=operation).revisions[revision_id] == before
 
 
 def test_value_affecting_update_still_refuses_under_finalized_revision(

@@ -131,7 +131,7 @@ def test_evidence_roundtrips_through_encrypted_revision(
     repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
     repo.save(CalculationRevisionCatalogue(revisions={original.calculation_revision_id: original}))
 
-    loaded = CalculationRevisionCatalogueRepository(objects=secure_objects).load()
+    loaded = CalculationRevisionCatalogueRepository(objects=secure_objects).load(operation=operation)
     loaded_revision = loaded.revisions[original.calculation_revision_id]
     # Strict equality across the encrypted boundary: the bundled evidence survives.
     assert loaded_revision == original

@@ -18,7 +18,7 @@ from cadrumo.application.modelo.work_lifecycle import get_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.entrypoints.adapter_composition_work_ports import build_filing_action_ports
@@ -423,7 +423,7 @@ def test_draft_calculation_commits_revision_pointer_and_event_together(
 
 
 def test_split_draft_write_shape_commits_between_catalogues(
-    file_flow_runtime: FileFlowRuntime,
+    file_flow_runtime: FileFlowRuntime, operation: PinnedAuthorityOperation
 ) -> None:
     """Anti-tautology: the recorder does report a seam when one exists."""
     wu_repo, cr_repo, _, _, bv_repo = file_flow_runtime.repos
@@ -442,7 +442,7 @@ def test_split_draft_write_shape_commits_between_catalogues(
             ports=_calculation_ports_372,
             clock=T1,
         )
-    revisions = cr_repo.load()
+    revisions = cr_repo.load(operation=operation)
     work_units = wu_repo.load()
     events = bv_repo.load()
     recorder = WriteUnitRecorder(file_flow_runtime.engine)
@@ -492,7 +492,7 @@ def test_draft_calculation_records_its_created_event(
 
 
 def test_local_filing_commits_state_pointer_and_filed_event_together(
-    file_flow_runtime: FileFlowRuntime,
+    file_flow_runtime: FileFlowRuntime, *, operation: PinnedAuthorityOperation
 ) -> None:
     """The filed revision, filing record, pointer, and MODELO_FILED share one transaction.
 
@@ -586,7 +586,12 @@ def test_local_filing_commits_state_pointer_and_filed_event_together(
     # catalogue in its own transaction, so no group can reach four. Without this
     # the `>= 4` bound could be a threshold every shape happens to clear.
     split_recorder = WriteUnitRecorder(file_flow_runtime.engine)
-    filings, revisions, work_units, events = fr_repo.load(), cr_repo.load(), wu_repo.load(), bv_repo.load()
+    filings, revisions, work_units, events = (
+        fr_repo.load(),
+        cr_repo.load(operation=operation),
+        wu_repo.load(),
+        bv_repo.load(),
+    )
     with split_recorder.recording():
         fr_repo.save(filings)
         cr_repo.save(revisions)

@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
 from ....application.modelo.absence_statement_submission import (
@@ -154,7 +156,7 @@ def _attestable(work: SeededOperatorWork) -> frozenset[str]:
 
 @pytest.mark.parametrize("year", _renta_years())
 def test_a_filer_states_no_carry_is_pending_and_the_revision_keeps_it_apart_from_a_typed_zero(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, *, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),
@@ -357,7 +359,7 @@ def test_a_declaration_whose_registry_declares_no_statement_of_absence_offers_no
 
 @pytest.mark.parametrize("year", _renta_years())
 def test_an_unstated_carry_with_no_earlier_return_is_refused_naming_every_open_carry_then_the_statement_settles_it(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),
@@ -418,7 +420,7 @@ def _apply_as_submitted(work: SeededOperatorWork, *, offered: ModeloWorkForm) ->
     review = preflight_modelo_edit(
         submission,
         work_catalogue=work.ports.work_unit_repository.load(),
-        calculation_catalogue=work.ports.calculation_repository.load(),
+        calculation_catalogue=work.ports.calculation_repository.load(operation=work.operation),
         tax_id_format=runtime_tax_id_format(authority=work.operation),
         prior_carry_bindings=prior_carry_binding_ids(work.operation, submission),
     )
@@ -438,7 +440,7 @@ def _apply_as_submitted(work: SeededOperatorWork, *, offered: ModeloWorkForm) ->
 
 @pytest.mark.parametrize("year", _renta_years())
 def test_the_command_line_statement_stages_what_the_form_names_and_lets_the_refused_declaration_calculate(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),

@@ -571,7 +571,7 @@ def test_first_register_entry_is_appended_as_confirmed_original(
     assert record.status is ModeloRecordStatus.VIGENTE
     assert record.aeat_register is not None and record.aeat_register.expediente_id == "EXP-1"
     assert record.amends_filing_record_id is None
-    revision = profile.revisions.load().get(record.calculation_revision_id)
+    revision = profile.revisions.load(operation=operation).get(record.calculation_revision_id)
     assert revision is not None and revision.state is CalculationRevisionState.PRESENTADO
     assert dict(revision.casilla_values) == {_C01: Decimal("1500"), _C02: Decimal("300")}
     advanced = profile.work_units.load().get(work_unit.work_unit_id)
@@ -624,7 +624,7 @@ def test_declared_correction_after_confirmed_entry_amends_it(
     assert old.external_evidence is not None and old.external_evidence.reference_id == "EXP-1"
     assert catalogue.current_for(bucket_id=_BUCKET_ID, modelo="130", filing_year=_YEAR, period=_PERIOD) == new
     assert catalogue.latest_confirmed_for(bucket_id=_BUCKET_ID, modelo="130", filing_year=_YEAR, period=_PERIOD) == new
-    old_revision = profile.revisions.load().get(old.calculation_revision_id)
+    old_revision = profile.revisions.load(operation=operation).get(old.calculation_revision_id)
     assert old_revision is not None and old_revision.state is CalculationRevisionState.PRESENTADO_SUPERSEDIDO
 
 
@@ -734,7 +734,7 @@ def test_different_casillas_contradict_the_pending_correction(
         catalogue.latest_confirmed_for(bucket_id=_BUCKET_ID, modelo="130", filing_year=_YEAR, period=_PERIOD)
         == appended
     )
-    pending_revision = profile.revisions.load().get(pending.calculation_revision_id)
+    pending_revision = profile.revisions.load(operation=operation).get(pending.calculation_revision_id)
     assert pending_revision is not None
     assert pending_revision.state is CalculationRevisionState.PRESENTADO_SUPERSEDIDO
     layers = profile.observations.load_observation_layers("130", _PERIOD)

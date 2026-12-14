@@ -550,7 +550,7 @@ def test_a_stored_total_amount_asks_for_each_origin_year_and_its_withdrawal_stay
         assert _named_columns(head, RentaInmuebleCause.PENDING_EXPENSES_UNSTATED) == _boxes(renta, openings[1:])
         assert not _carry_notes(head, RentaInmuebleCause.PENDING_EXPENSES_TOTAL_UNSPLIT)
         # The revision that held the total is kept as it was, and the edit that cleared it is an event.
-        earlier = renta.ports.calculation_repository.load().get(stored.calculation_revision_id)
+        earlier = renta.ports.calculation_repository.load(operation=renta.operation).get(stored.calculation_revision_id)
         assert earlier is not None and earlier.operator_layer is not None
         assert legacy in earlier.operator_layer.row_attestations
         events = renta.ports.bucket_event_repository.load().events

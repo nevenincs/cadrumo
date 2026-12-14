@@ -172,7 +172,7 @@ def test_real_missing_input_attempt_persists_encrypted_needs_input_without_revis
         assert result.profile_id == UUID(PROFILE_ID)
         assert result.output_language is OutputLanguage.CA
         assert events.effects == [OperationEffect.UNKNOWN]
-        assert revision_repo.load().revisions == {}
+        assert revision_repo.load(operation=operation).revisions == {}
         stored = work_repo.load().get(unit.work_unit_id)
         assert stored is not None and stored.current_calculation_revision_id is None
 
@@ -203,7 +203,7 @@ def test_real_calculated_attempt_keeps_ordinary_public_result_and_updated_effect
         assert result.outcome.result.revision_published
         assert result.outcome.result.work_unit_id == unit.work_unit_id
         assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
-        revisions = revision_repo.load().revisions
+        revisions = revision_repo.load(operation=operation).revisions
         assert result.outcome.result.calculation_revision_id in revisions
 
 
@@ -242,6 +242,6 @@ def test_a_same_tag_failure_building_the_result_is_no_needs_input_and_writes_no_
         assert type(refused.value) is RegistryValidationError
         assert events.effects == [OperationEffect.UNKNOWN]
         # The result is built before the revision is written, so its failure leaves none.
-        assert revision_repo.load().revisions == {}
+        assert revision_repo.load(operation=operation).revisions == {}
         stored = work_repo.load().get(unit.work_unit_id)
         assert stored is not None and stored.current_calculation_revision_id is None

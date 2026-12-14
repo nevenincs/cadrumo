@@ -327,8 +327,8 @@ def m347(tmp_path: Path) -> Iterator[_M347]:
         )
 
 
-def _stored(fixture: _M347, revision_id: str) -> CalculationRevision:
-    stored = fixture.calculations.load().get(revision_id)
+def _stored(fixture: _M347, revision_id: str, operation: PinnedAuthorityOperation) -> CalculationRevision:
+    stored = fixture.calculations.load(operation=operation).get(revision_id)
     assert stored is not None
     return stored
 
@@ -337,23 +337,25 @@ def _verify_m347(fixture: _M347, revision: CalculationRevision) -> VerificationR
     return _verify(revision.calculation_revision_id, bucket_id=_BUCKET, objects=fixture.objects)
 
 
-def _rekey_invoice(m347: _M347) -> Invoice:
+def _rekey_invoice(m347: _M347, operation: PinnedAuthorityOperation) -> Invoice:
     return update_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=m347.first.invoice_id,
         patch=CatalogueInvoicePatch(taxable_base=Decimal("2000.00")),
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_later(),
     ).invoice
 
 
-def test_invoice_rekey_after_workflow_publishes_only_a_refusal(m347: _M347, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_invoice_rekey_after_workflow_publishes_only_a_refusal(
+    m347: _M347, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     original_gate = verification_module.run_revision_workflow_gate
 
     def gate_then_rekey(**kwargs) -> WorkflowResult:
         result = original_gate(**kwargs)
-        assert _rekey_invoice(m347).invoice_id != m347.first.invoice_id
+        assert _rekey_invoice(m347, operation=operation).invoice_id != m347.first.invoice_id
         return result
 
     monkeypatch.setattr(verification_module, "run_revision_workflow_gate", gate_then_rekey)
@@ -361,7 +363,7 @@ def test_invoice_rekey_after_workflow_publishes_only_a_refusal(m347: _M347, monk
 
     assert _drift_counts(report) == (0, 1, 1)
     assert not report.granted_verificado_completo
-    stored = m347.calculations.load().revisions[revision.calculation_revision_id]
+    stored = m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id]
     assert stored == revision
     reports = VerificationReportCatalogueRepository(bucket_id=_BUCKET, objects=m347.objects)
     assert list(reports.load().reports.values()) == [report]
@@ -371,26 +373,30 @@ def test_invoice_rekey_after_workflow_publishes_only_a_refusal(m347: _M347, monk
     ]
 
 
-def test_verification_first_protects_the_sealed_invoice_and_replays_its_report(m347: _M347) -> None:
+def test_verification_first_protects_the_sealed_invoice_and_replays_its_report(
+    m347: _M347, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     report = _verify_m347(m347, revision)
     assert report.granted_verificado_completo, report.findings
-    sealed = m347.calculations.load().revisions[revision.calculation_revision_id]
+    sealed = m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id]
     assert sealed.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert sealed.ledger_filing_evidence is not None
 
     with pytest.raises(InvoiceValidationError) as refused:
-        _rekey_invoice(m347)
+        _rekey_invoice(m347, operation=operation)
     assert refused.value.translated_message == "application.invoices.lifecycle.errors.sealed_invoice_refused"
     assert m347.invoices.load().invoices == {m347.first.invoice_id: m347.first, m347.second.invoice_id: m347.second}
     assert _verify_m347(m347, revision) == report
-    assert m347.calculations.load().revisions[revision.calculation_revision_id] == sealed
+    assert m347.calculations.load(operation=operation).revisions[revision.calculation_revision_id] == sealed
 
 
-def test_direct_refusal_after_a_competing_seal_replays_the_grant(m347: _M347, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_direct_refusal_after_a_competing_seal_replays_the_grant(
+    m347: _M347, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     original_invoices = m347.invoices.load()
-    _rekey_invoice(m347)
+    _rekey_invoice(m347, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         repos = build_verification_repository_bundle(_BUCKET, operation=operation)
         read_reports = repos.verification.load_revisioned
@@ -425,11 +431,16 @@ def test_direct_refusal_after_a_competing_seal_replays_the_grant(m347: _M347, mo
         assert not outcome.published
         assert outcome.report == winner
         assert list(repos.verification.load(operation=operation).reports.values()) == [winner]
-        assert _stored(m347, revision.calculation_revision_id).state is CalculationRevisionState.VERIFICADO_COMPLETO
+        assert (
+            _stored(m347, revision.calculation_revision_id, operation=operation).state
+            is CalculationRevisionState.VERIFICADO_COMPLETO
+        )
         assert _verification_events(m347) == [BucketEventType.MODELO_VERIFICATION_PASSED]
 
 
-def test_a_grant_whose_workflow_inputs_moved_refuses_as_a_replayable_race_with_the_verify_door(m347: _M347) -> None:
+def test_a_grant_whose_workflow_inputs_moved_refuses_as_a_replayable_race_with_the_verify_door(
+    m347: _M347, *, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     with bundled_indexed_authority().operation() as operation:
         repos = build_verification_repository_bundle(_BUCKET, operation=operation)
@@ -452,12 +463,15 @@ def test_a_grant_whose_workflow_inputs_moved_refuses_as_a_replayable_race_with_t
         assert isinstance(step, OperationVerifyWorkStepV1)
         assert step.work_unit_id == m347.work_unit.work_unit_id
         assert not repos.verification.load(operation=operation).reports
-        assert _stored(m347, revision.calculation_revision_id) == revision
+        assert _stored(m347, revision.calculation_revision_id, operation=operation) == revision
         assert _verification_events(m347) == []
 
     replayed = _verify_m347(m347, revision)
     assert replayed.granted_verificado_completo, replayed.findings
-    assert _stored(m347, revision.calculation_revision_id).state is CalculationRevisionState.VERIFICADO_COMPLETO
+    assert (
+        _stored(m347, revision.calculation_revision_id, operation=operation).state
+        is CalculationRevisionState.VERIFICADO_COMPLETO
+    )
 
 
 def _verification_events(m347: _M347) -> list[BucketEventType]:
@@ -474,7 +488,7 @@ def test_direct_grant_checks_sources_in_the_batch_after_revalidation(m347: _M347
         repos = build_verification_repository_bundle(_BUCKET, operation=operation)
 
         def rekey_then_commit(unit: SecureObjectWriteUnit, draft_revision_id: str, epoch: str) -> None:
-            assert _rekey_invoice(m347).invoice_id != m347.first.invoice_id
+            assert _rekey_invoice(m347, operation=operation).invoice_id != m347.first.invoice_id
             repos.commit_publication(unit, draft_revision_id, epoch)
 
         with pytest.raises(SecureObjectRevisionConflictError):
@@ -482,7 +496,7 @@ def test_direct_grant_checks_sources_in_the_batch_after_revalidation(m347: _M347
                 revision.calculation_revision_id, replace(repos, commit_publication=rekey_then_commit), operation
             )
         assert not repos.verification.load(operation=operation).reports
-        assert _stored(m347, revision.calculation_revision_id) == revision
+        assert _stored(m347, revision.calculation_revision_id, operation=operation) == revision
         assert _verification_events(m347) == []
 
 
@@ -515,16 +529,18 @@ def test_publication_refuses_a_profile_that_requires_migration(m347: _M347, monk
         with pytest.raises(ProfileRecordMigrationRequiredError):
             _verify_with_bundle(revision.calculation_revision_id, repos, operation)
         assert not repos.verification.load(operation=operation).reports
-        assert _stored(m347, revision.calculation_revision_id) == revision
+        assert _stored(m347, revision.calculation_revision_id, operation=operation) == revision
         assert _verification_events(m347) == []
 
 
 @pytest.mark.parametrize("earlier_draft_write", [False, True], ids=["refusal-only", "approved-draft-retained"])
-def test_standalone_cas_conflict_settles_the_confirmed_effect(m347: _M347, *, earlier_draft_write: bool) -> None:
+def test_standalone_cas_conflict_settles_the_confirmed_effect(
+    m347: _M347, *, earlier_draft_write: bool, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     original_invoices = m347.invoices.load()
     if not earlier_draft_write:
-        _rekey_invoice(m347)
+        _rekey_invoice(m347, operation=operation)
 
     def factory(
         bucket_id: str,
@@ -536,7 +552,7 @@ def test_standalone_cas_conflict_settles_the_confirmed_effect(m347: _M347, *, ea
 
         def mutate_then_commit(unit: SecureObjectWriteUnit, draft_revision_id: str, epoch: str) -> None:
             if earlier_draft_write:
-                _rekey_invoice(m347)
+                _rekey_invoice(m347, operation=operation)
             else:
                 m347.invoices.save(original_invoices)
             repos.commit_publication(unit, draft_revision_id, epoch)
@@ -587,12 +603,12 @@ def test_standalone_cas_conflict_settles_the_confirmed_effect(m347: _M347, *, ea
     assert (
         bool(tuple(ModeloDraftRepository(bucket_id=_BUCKET, objects=m347.objects).iter_drafts())) is earlier_draft_write
     )
-    assert _stored(m347, revision.calculation_revision_id) == revision
+    assert _stored(m347, revision.calculation_revision_id, operation=operation) == revision
     assert _verification_events(m347) == []
 
 
 def test_quickfile_rechecks_the_rekey_inside_publication_authority(
-    m347: _M347, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    m347: _M347, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
 ) -> None:
     fence = CommitFence()
     original_gate = verification_module.run_revision_workflow_gate
@@ -602,7 +618,7 @@ def test_quickfile_rechecks_the_rekey_inside_publication_authority(
         nonlocal workflow_finished
         assert not fence.active
         result = original_gate(**kwargs)
-        assert _rekey_invoice(m347).invoice_id != m347.first.invoice_id
+        assert _rekey_invoice(m347, operation=operation).invoice_id != m347.first.invoice_id
         workflow_finished = True
         return result
 
@@ -639,7 +655,10 @@ def test_quickfile_rechecks_the_rekey_inside_publication_authority(
     (report,) = reports.load().reports.values()
     assert _drift_counts(report) == (0, 1, 1)
     assert not report.granted_verificado_completo
-    assert m347.calculations.load().revisions[report.calculation_revision_id].state is CalculationRevisionState.BORRADOR
+    assert (
+        m347.calculations.load(operation=operation).revisions[report.calculation_revision_id].state
+        is CalculationRevisionState.BORRADOR
+    )
 
 
 def test_quickfile_verifies_the_profile_edited_after_ports_are_built(
@@ -724,29 +743,35 @@ def _quickfile(
     return result
 
 
-def test_m347_removal_is_reported_and_recalculating_gives_the_worked_figure(m347: _M347) -> None:
+def test_m347_removal_is_reported_and_recalculating_gives_the_worked_figure(
+    m347: _M347, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     assert _supplier_importe(revision) == Decimal("6050.00")
 
     remove_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=m347.second.invoice_id,
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
     )
 
     report = _verify_m347(m347, revision)
     assert _drift_counts(report) == (0, 1, 0)
     assert report.granted_verificado_completo is False
-    assert _stored(m347, revision.calculation_revision_id).state is CalculationRevisionState.BORRADOR
+    assert (
+        _stored(m347, revision.calculation_revision_id, operation=operation).state is CalculationRevisionState.BORRADOR
+    )
     # A finding only: the stored figure stands until the operator recalculates.
-    assert _supplier_importe(_stored(m347, revision.calculation_revision_id)) == Decimal("6050.00")
+    assert _supplier_importe(_stored(m347, revision.calculation_revision_id, operation=operation)) == Decimal("6050.00")
 
     recalculated = _calculate(m347.work_unit, clock=_later())
     assert _supplier_importe(recalculated) == Decimal("3025.00")
     assert _verify_m347(m347, recalculated).granted_verificado_completo is True
 
 
-def test_m347_untouched_draft_is_granted_and_a_sealed_revision_refuses_the_write(m347: _M347) -> None:
+def test_m347_untouched_draft_is_granted_and_a_sealed_revision_refuses_the_write(
+    m347: _M347, operation: PinnedAuthorityOperation
+) -> None:
     """The control for every refusal here, and the limit of the gate.
 
     A grant seals the revision and verify then returns its report unchanged, so the
@@ -761,18 +786,20 @@ def test_m347_untouched_draft_is_granted_and_a_sealed_revision_refuses_the_write
         remove_catalogue_invoice(
             bucket_id=_BUCKET,
             invoice_id=m347.second.invoice_id,
-            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         )
     assert "sealed_invoice_refused" in str(refused.value.translated_message)
     assert _verify_m347(m347, revision).verification_report_id == granted.verification_report_id
 
 
-def test_m347_blocked_draft_cannot_be_exported_or_filed(m347: _M347, tmp_path: Path) -> None:
+def test_m347_blocked_draft_cannot_be_exported_or_filed(
+    m347: _M347, tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     remove_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=m347.second.invoice_id,
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
     )
     report = _verify_m347(m347, revision)
     assert report.granted_verificado_completo is False
@@ -818,13 +845,15 @@ def test_m347_invoice_of_another_year_is_out_of_scope(m347: _M347) -> None:
     ],
     ids=["counterparty", "retention", "payment_status"],
 )
-def test_m347_material_edit_is_reported(m347: _M347, patch: CatalogueInvoicePatch) -> None:
+def test_m347_material_edit_is_reported(
+    m347: _M347, patch: CatalogueInvoicePatch, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     update_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=m347.first.invoice_id,
         patch=patch,
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
     )
     assert _drift_counts(_verify_m347(m347, revision)) == (1, 0, 0)
@@ -839,26 +868,28 @@ def test_m347_material_edit_is_reported(m347: _M347, patch: CatalogueInvoicePatc
     ],
     ids=["notes", "series", "payment_id"],
 )
-def test_m347_display_only_edit_is_not_drift(m347: _M347, patch: CatalogueInvoicePatch) -> None:
+def test_m347_display_only_edit_is_not_drift(
+    m347: _M347, patch: CatalogueInvoicePatch, operation: PinnedAuthorityOperation
+) -> None:
     revision = _calculate(m347.work_unit)
     update_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=m347.first.invoice_id,
         patch=patch,
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
     )
     assert not _with_key(_verify_m347(m347, revision), _DRIFT_KEY)
 
 
-def test_an_edit_that_moves_no_figure_clears_on_recalculation(m347: _M347) -> None:
+def test_an_edit_that_moves_no_figure_clears_on_recalculation(m347: _M347, operation: PinnedAuthorityOperation) -> None:
     """Payment status moves no Modelo 347 figure, so the id repeats and the pin must follow."""
     revision = _calculate(m347.work_unit)
     update_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=m347.first.invoice_id,
         patch=CatalogueInvoicePatch(payment_status=PaymentStatus.PENDING),
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
         occurred_at=_T1,
     )
     assert _with_key(_verify_m347(m347, revision), _DRIFT_KEY)
@@ -869,7 +900,9 @@ def test_an_edit_that_moves_no_figure_clears_on_recalculation(m347: _M347) -> No
     assert not _with_key(_verify_m347(m347, recalculated), _DRIFT_KEY)
 
 
-def test_old_revision_reports_no_fingerprint_and_keeps_its_identity_and_digests(m347: _M347) -> None:
+def test_old_revision_reports_no_fingerprint_and_keeps_its_identity_and_digests(
+    m347: _M347, operation: PinnedAuthorityOperation
+) -> None:
     fingerprinted = _calculate(m347.work_unit)
     assert fingerprinted.invoice_fingerprint is not None
     identity = derive_calculation_revision_id_from_revision(fingerprinted)
@@ -886,14 +919,14 @@ def test_old_revision_reports_no_fingerprint_and_keeps_its_identity_and_digests(
     del with_key_dropped["invoice_fingerprint"]
     assert with_key_dropped == dumped
 
-    m347.calculations.save(upsert_calculation_revision(m347.calculations.load(), old))
-    stored = _stored(m347, old.calculation_revision_id)
+    m347.calculations.save(upsert_calculation_revision(m347.calculations.load(operation=operation), old))
+    stored = _stored(m347, old.calculation_revision_id, operation=operation)
     assert stored.invoice_fingerprint is None
 
     remove_catalogue_invoice(
         bucket_id=_BUCKET,
         invoice_id=m347.second.invoice_id,
-        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET, operation=operation),
     )
     report = _verify_m347(m347, stored)
     (finding,) = _with_key(report, _ABSENT_KEY)
@@ -901,9 +934,9 @@ def test_old_revision_reports_no_fingerprint_and_keeps_its_identity_and_digests(
     assert not _with_key(report, _DRIFT_KEY)
 
 
-def test_fingerprint_round_trips_through_the_encrypted_store(m347: _M347) -> None:
+def test_fingerprint_round_trips_through_the_encrypted_store(m347: _M347, operation: PinnedAuthorityOperation) -> None:
     revision = _calculate(m347.work_unit)
-    stored = _stored(m347, revision.calculation_revision_id)
+    stored = _stored(m347, revision.calculation_revision_id, operation=operation)
     fingerprint = stored.invoice_fingerprint
     assert fingerprint is not None
     assert fingerprint == revision.invoice_fingerprint
@@ -918,7 +951,9 @@ def test_fingerprint_round_trips_through_the_encrypted_store(m347: _M347) -> Non
     assert "2500" not in dumped
 
 
-def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_path: Path) -> None:
+def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=IRENE_BUCKET) as profile:
         objects = profile.repository
         invoices = InvoiceCatalogueRepository(bucket_id=IRENE_BUCKET, objects=objects)
@@ -943,7 +978,7 @@ def test_m303_invoice_moved_out_of_the_period_registers_and_back_in_clears(tmp_p
 
         assert not _with_key(verify(), _DRIFT_KEY)
 
-        ports = build_catalogue_lifecycle_ports(bucket_id=IRENE_BUCKET)
+        ports = build_catalogue_lifecycle_ports(bucket_id=IRENE_BUCKET, operation=operation)
         update_catalogue_invoice(
             bucket_id=IRENE_BUCKET,
             invoice_id=sale_invoice.invoice_id,

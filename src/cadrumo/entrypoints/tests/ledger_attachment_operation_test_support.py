@@ -244,6 +244,7 @@ def assert_ledger_attachment_operation_conformance_result(
         transaction_ids=(case.transaction_id,),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=case.operation,
     )
     assert tuple(blocker.calculation_revision_id for blocker in blockers) == (case.finalized_revision_id,)
     stale_projection = tuple(LedgerAttachmentStaleRevisionProjection.from_blocker(blocker) for blocker in blockers)

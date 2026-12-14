@@ -155,7 +155,7 @@ def _calculate_130(
 
 
 def _verified_130(
-    repos: Repos, *, inputs: dict[CasillaId, Decimal] | None = None
+    repos: Repos, *, inputs: dict[CasillaId, Decimal] | None = None, operation: PinnedAuthorityOperation
 ) -> tuple[WorkUnit, CalculationRevision]:
     """Calculate and verify the Modelo 130 1T baseline, returning the sealed revision."""
     work_repo, calculation_repo, filing_repo, verification_repo, event_repo = repos
@@ -172,20 +172,22 @@ def _verified_130(
         clock=T1,
     )
     assert report.granted_verificado_completo is True
-    sealed = calculation_repo.load().revisions[revision.calculation_revision_id]
+    sealed = calculation_repo.load(operation=operation).revisions[revision.calculation_revision_id]
     assert sealed.state is CalculationRevisionState.VERIFICADO_COMPLETO
     return work_unit, sealed
 
 
-def _stored_unstamped(repos: Repos, revision: CalculationRevision) -> CalculationRevision:
+def _stored_unstamped(
+    repos: Repos, revision: CalculationRevision, operation: PinnedAuthorityOperation
+) -> CalculationRevision:
     """Store a copy of ``revision`` that was never screened, as one verified before the cap is."""
     _, calculation_repo, _, _, _ = repos
     unstamped = revision.model_copy(update={"screen_stamp": None})
     unstamped = unstamped.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(unstamped)}
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), unstamped))
-    return calculation_repo.load().revisions[unstamped.calculation_revision_id]
+    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), unstamped))
+    return calculation_repo.load(operation=operation).revisions[unstamped.calculation_revision_id]
 
 
 def _export_ports(repos: Repos, work_unit: WorkUnit) -> ModeloExportPorts:
@@ -265,9 +267,9 @@ def _origin_words(language: OutputLanguage) -> set[str]:
     }
 
 
-def test_report_header_carries_every_traceability_coordinate(repos: Repos) -> None:
+def test_report_header_carries_every_traceability_coordinate(repos: Repos, operation: PinnedAuthorityOperation) -> None:
     """The header names the revision, its verification and the authority behind it."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     _, _, _, verification_repo, _ = repos
     header = _report(repos, work_unit, revision).header
 
@@ -291,10 +293,12 @@ def test_report_header_carries_every_traceability_coordinate(repos: Repos) -> No
     assert header.verification_outcome is verified[-1].completeness_status
 
 
-def test_a_sealed_revision_screened_by_an_earlier_calculation_is_refused_as_export_refuses_it(repos: Repos) -> None:
+def test_a_sealed_revision_screened_by_an_earlier_calculation_is_refused_as_export_refuses_it(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A sealed revision with no screen stamp is stale, so no signed report is built from it."""
-    work_unit, revision = _verified_130(repos)
-    stale = _stored_unstamped(repos, revision)
+    work_unit, revision = _verified_130(repos, operation=operation)
+    stale = _stored_unstamped(repos, revision, operation=operation)
 
     with pytest.raises(ModeloCalculationBlockedError) as refused:
         _report(repos, work_unit, stale)
@@ -304,9 +308,11 @@ def test_a_sealed_revision_screened_by_an_earlier_calculation_is_refused_as_expo
     assert _report(repos, work_unit, revision).header.calculation_revision_id == revision.calculation_revision_id
 
 
-def test_a_filed_revision_without_a_screen_stamp_keeps_its_report(repos: Repos) -> None:
+def test_a_filed_revision_without_a_screen_stamp_keeps_its_report(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A revision already recorded as filed is never stale, whatever it was screened against."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     work_repo, calculation_repo, filing_repo, _, event_repo = repos
     file_revision(
         revision.calculation_revision_id,
@@ -318,9 +324,9 @@ def test_a_filed_revision_without_a_screen_stamp_keeps_its_report(repos: Repos) 
         bucket_event_repository=event_repo,
         clock=T2,
     )
-    filed = calculation_repo.load().revisions[revision.calculation_revision_id]
+    filed = calculation_repo.load(operation=operation).revisions[revision.calculation_revision_id]
     assert filed.state is CalculationRevisionState.PRESENTADO
-    unstamped = _stored_unstamped(repos, filed)
+    unstamped = _stored_unstamped(repos, filed, operation=operation)
 
     report = _report(repos, work_unit, unstamped)
 
@@ -341,10 +347,12 @@ def _capping_operation() -> PinnedAuthorityOperation:
     return recapped_operation(published_authority_operation(), "130", _CAPPED_BINDING)
 
 
-def _filed_with_box(repos: Repos, *, value: Decimal, stamped: bool) -> tuple[WorkUnit, CalculationRevision]:
+def _filed_with_box(
+    repos: Repos, *, value: Decimal, stamped: bool, operation: PinnedAuthorityOperation
+) -> tuple[WorkUnit, CalculationRevision]:
     """File the verified baseline, then store it as recorded before screens with ``value`` in casilla 06."""
     work_repo, calculation_repo, filing_repo, _, event_repo = repos
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     file_revision(
         revision.calculation_revision_id,
         revision=revision,
@@ -355,7 +363,7 @@ def _filed_with_box(repos: Repos, *, value: Decimal, stamped: bool) -> tuple[Wor
         bucket_event_repository=event_repo,
         clock=T2,
     )
-    filed = calculation_repo.load().revisions[revision.calculation_revision_id]
+    filed = calculation_repo.load(operation=operation).revisions[revision.calculation_revision_id]
     assert filed.state is CalculationRevisionState.PRESENTADO and filed.screen_stamp is not None
     changed = filed.model_copy(
         update={
@@ -370,8 +378,8 @@ def _filed_with_box(repos: Repos, *, value: Decimal, stamped: bool) -> tuple[Wor
     changed = changed.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(changed)}
     )
-    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), changed))
-    return work_unit, calculation_repo.load().revisions[changed.calculation_revision_id]
+    calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), changed))
+    return work_unit, calculation_repo.load(operation=operation).revisions[changed.calculation_revision_id]
 
 
 def _review_finding_reasons(
@@ -389,9 +397,11 @@ def _review_finding_reasons(
     }
 
 
-def test_a_revision_filed_before_screens_with_a_capped_figure_gets_no_signed_report(repos: Repos) -> None:
+def test_a_revision_filed_before_screens_with_a_capped_figure_gets_no_signed_report(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """Export refuses such a revision, so a signed report must not certify the figure either."""
-    work_unit, revision = _filed_with_box(repos, value=_FILED_CAPPED_FIGURE, stamped=False)
+    work_unit, revision = _filed_with_box(repos, value=_FILED_CAPPED_FIGURE, stamped=False, operation=operation)
 
     with pytest.raises(ModeloCalculationBlockedError) as refused:
         _report(repos, work_unit, revision, operation=_capping_operation())
@@ -409,33 +419,37 @@ _ALLOWED_FILED = pytest.mark.parametrize(
 
 @_ALLOWED_FILED
 def test_a_revision_filed_before_screens_with_a_proven_zero_or_a_stamp_keeps_its_report(
-    repos: Repos, value: Decimal, stamped: bool
+    repos: Repos, value: Decimal, stamped: bool, operation: PinnedAuthorityOperation
 ) -> None:
-    work_unit, revision = _filed_with_box(repos, value=value, stamped=stamped)
+    work_unit, revision = _filed_with_box(repos, value=value, stamped=stamped, operation=operation)
 
     report = _report(repos, work_unit, revision, operation=_capping_operation())
 
     assert report.header.calculation_revision_id == revision.calculation_revision_id
 
 
-def test_the_review_workbook_flags_a_revision_filed_before_screens_with_a_capped_figure(repos: Repos) -> None:
-    work_unit, revision = _filed_with_box(repos, value=_FILED_CAPPED_FIGURE, stamped=False)
+def test_the_review_workbook_flags_a_revision_filed_before_screens_with_a_capped_figure(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
+    work_unit, revision = _filed_with_box(repos, value=_FILED_CAPPED_FIGURE, stamped=False, operation=operation)
 
     assert FILED_BEFORE_GRADE_CAP_REASON in _review_finding_reasons(work_unit, revision, _capping_operation())
 
 
 @_ALLOWED_FILED
 def test_the_review_workbook_does_not_flag_a_proven_zero_or_a_stamped_filed_revision(
-    repos: Repos, value: Decimal, stamped: bool
+    repos: Repos, value: Decimal, stamped: bool, operation: PinnedAuthorityOperation
 ) -> None:
-    work_unit, revision = _filed_with_box(repos, value=value, stamped=stamped)
+    work_unit, revision = _filed_with_box(repos, value=value, stamped=stamped, operation=operation)
 
     assert FILED_BEFORE_GRADE_CAP_REASON not in _review_finding_reasons(work_unit, revision, _capping_operation())
 
 
-def test_report_rows_follow_the_printed_order_of_the_pinned_snapshot(repos: Repos) -> None:
+def test_report_rows_follow_the_printed_order_of_the_pinned_snapshot(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """Every casilla appears once, the printed ones first in the official form's order."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     report = _report(repos, work_unit, revision)
 
     operation = published_authority_operation()
@@ -473,9 +487,11 @@ _TYPED_MEASURED = {
 }
 
 
-def test_measured_zero_absent_and_not_applicable_stay_three_states(repos: Repos) -> None:
+def test_measured_zero_absent_and_not_applicable_stay_three_states(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A proven zero, an unrealised casilla and a non-applicable one never merge."""
-    work_unit, revision = _verified_130(repos, inputs={_HOME_DEDUCTION_CASILLA: Decimal("40.00")})
+    work_unit, revision = _verified_130(repos, inputs={_HOME_DEDUCTION_CASILLA: Decimal("40.00")}, operation=operation)
     report = _report(repos, work_unit, revision)
 
     measured = {row.casilla_id: row for row in report.rows if row.casilla_id in _TYPED_MEASURED}
@@ -505,9 +521,9 @@ def test_measured_zero_absent_and_not_applicable_stay_three_states(repos: Repos)
     assert [row for row in report.rows if row.value_state is CalculationReportValueState.ABSENT] == []
 
 
-def test_report_digest_describes_its_own_canonical_form(repos: Repos) -> None:
+def test_report_digest_describes_its_own_canonical_form(repos: Repos, operation: PinnedAuthorityOperation) -> None:
     """The digest is recomputable from the canonical bytes the report defines."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     report = _report(repos, work_unit, revision)
 
     assert report.report_sha256 == hashlib.sha256(report.canonical_bytes()).hexdigest()
@@ -516,9 +532,9 @@ def test_report_digest_describes_its_own_canonical_form(repos: Repos) -> None:
         ModeloCalculationReport(header=report.header, rows=report.rows[:-1])
 
 
-def test_csv_rows_parse_back_to_the_builder_rows(repos: Repos) -> None:
+def test_csv_rows_parse_back_to_the_builder_rows(repos: Repos, operation: PinnedAuthorityOperation) -> None:
     """Every published CSV data row reads back as the row the builder produced."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     report = _report(repos, work_unit, revision)
     document = serialize_calculation_report(report, document_format=CalculationReportDocumentFormat.CSV)
 
@@ -544,9 +560,11 @@ def test_csv_rows_parse_back_to_the_builder_rows(repos: Repos) -> None:
         assert token not in text
 
 
-def test_csv_distinguishes_absent_from_zero_in_the_published_bytes(repos: Repos, tmp_path: Path) -> None:
+def test_csv_distinguishes_absent_from_zero_in_the_published_bytes(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The published table spells a zero and an absence differently."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     output_path = tmp_path / "modelo-130-report.csv"
     result = _publish_csv(repos, work_unit, revision, output_path)
 
@@ -561,9 +579,11 @@ def test_csv_distinguishes_absent_from_zero_in_the_published_bytes(repos: Repos,
     assert result.row_count == len(parsed)
 
 
-def test_publication_reports_the_landed_file_and_the_report_identity(repos: Repos, tmp_path: Path) -> None:
+def test_publication_reports_the_landed_file_and_the_report_identity(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The receipt measures the file on disk and carries the report's own digest."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     output_path = tmp_path / "modelo-130-report.csv"
     result = _publish_csv(repos, work_unit, revision, output_path)
 
@@ -577,9 +597,11 @@ def test_publication_reports_the_landed_file_and_the_report_identity(repos: Repo
     assert result.software_identity_grade in (None, *tuple(AeatSoftwareIdentityGrade))
 
 
-def test_existing_file_is_refused_until_the_operator_chooses_to_replace(repos: Repos, tmp_path: Path) -> None:
+def test_existing_file_is_refused_until_the_operator_chooses_to_replace(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """A path already holding a file is a refusal, and the replace choice is the way past."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     output_path = tmp_path / "modelo-130-report.csv"
     first = _publish_csv(repos, work_unit, revision, output_path)
 
@@ -607,7 +629,9 @@ def test_every_declared_document_format_has_a_serialiser() -> None:
     assert set(DOCUMENT_SERIALIZERS) == set(CalculationReportDocumentFormat)
 
 
-def test_report_rows_ground_every_casilla_without_inventing_a_source_trace(repos: Repos) -> None:
+def test_report_rows_ground_every_casilla_without_inventing_a_source_trace(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """Grounding is the registry's own, and the only trace is one the registry justifies.
 
     The Modelo 130 baseline resolves its figures from operator inputs and a
@@ -619,7 +643,7 @@ def test_report_rows_ground_every_casilla_without_inventing_a_source_trace(repos
     and the keyed-provenance path is exercised where casilla-linked traces exist,
     on the Modelo 303 case below.
     """
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     report = _report(repos, work_unit, revision)
     registry_revision = published_authority_operation().revision(
         str(work_unit.modelo), revision.registry_snapshot_ref.revision_id
@@ -662,9 +686,11 @@ def test_report_rows_ground_every_casilla_without_inventing_a_source_trace(repos
     assert all(row.label and row.section_path and row.number for row in report.rows)
 
 
-def test_every_report_row_names_its_role_and_the_result_row_is_named_once(repos: Repos) -> None:
+def test_every_report_row_names_its_role_and_the_result_row_is_named_once(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A reader separates inputs from derived figures without reading the registry."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     report = _report(repos, work_unit, revision)
 
     roles = {row.casilla_id: row.row_role for row in report.rows}
@@ -744,9 +770,9 @@ def test_verified_modelo_303_reports_its_own_casillas_and_publishes_them(
 
 
 def test_a_report_of_a_revision_with_no_disagreement_lists_no_acceptance_and_keeps_its_legacy_payload(
-    repos: Repos,
+    repos: Repos, operation: PinnedAuthorityOperation
 ) -> None:
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
 
     report = _report(repos, work_unit, revision)
 
@@ -757,9 +783,11 @@ def test_a_report_of_a_revision_with_no_disagreement_lists_no_acceptance_and_kee
     assert set(unentered.canonical_payload()) == {"content_version", "header", "rows"}
 
 
-def test_a_signed_summary_listing_an_acceptance_stays_verified_whatever_the_store_holds_now(repos: Repos) -> None:
+def test_a_signed_summary_listing_an_acceptance_stays_verified_whatever_the_store_holds_now(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """Verification checks the document: the acceptance listed here is in no store, as a revoked one would not be."""
-    work_unit, revision = _verified_130(repos)
+    work_unit, revision = _verified_130(repos, operation=operation)
     listed = ModeloCalculationReportResolution(
         finding_id="0123456789abcdef",
         box="27",

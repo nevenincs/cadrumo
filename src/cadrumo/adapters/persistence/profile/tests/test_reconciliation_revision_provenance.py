@@ -46,10 +46,10 @@ def _receipt_exercise() -> int:
 def test_exact_revision_selection_and_historical_provenance(operation: PinnedAuthorityOperation) -> None:
     exercise = _receipt_exercise()
     unit = seed_work_unit(modelo="131", filing_year=exercise, period="1T")
-    reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("500"))
+    reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("500"), operation=operation)
     repository = CalculationRevisionCatalogueRepository()
     filed = repository.load(operation=operation).for_work_unit(unit.work_unit_id)[0]
-    reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("600"))
+    reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("600"), operation=operation)
     catalogue = repository.load(operation=operation)
     draft = next(row for row in catalogue.for_work_unit(unit.work_unit_id) if row != filed)
     draft = draft.model_copy(
@@ -96,7 +96,7 @@ def test_exact_revision_selection_and_historical_provenance(operation: PinnedAut
     assert ModeloReconciliationRecord.model_validate_json(json.dumps(legacy)).calculation_revision_id is None
 
     other = seed_work_unit(modelo="131", filing_year=exercise, period="2T")
-    reconcile_value_comparison_persist_filed_revision(other, total_ingresar=Decimal("600"))
+    reconcile_value_comparison_persist_filed_revision(other, total_ingresar=Decimal("600"), operation=operation)
     other_revision = repository.load(operation=operation).for_work_unit(other.work_unit_id)[0]
     for target in ["a" * 64, other_revision.calculation_revision_id]:
         with pytest.raises(CalculationRevisionNotFoundError):
@@ -132,7 +132,7 @@ def test_optional_only_scope_discloses_zero_compared_fields(
 
     exercise = _receipt_exercise()
     unit = seed_work_unit(modelo="131", filing_year=exercise, period="1T")
-    reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("600"))
+    reconcile_value_comparison_persist_filed_revision(unit, total_ingresar=Decimal("600"), operation=operation)
     revision = CalculationRevisionCatalogueRepository().load(operation=operation).for_work_unit(unit.work_unit_id)[0]
     snapshot = operation.snapshot("131", filing_year=exercise, period="1T")
     policy = replace(

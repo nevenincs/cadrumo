@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....application.aggregation.income_family_not_computed import income_family_casilla_ids
 from ....application.modelo.edit_models import (
     ModeloEditScalarAddressV1,
@@ -128,7 +130,9 @@ def _entries(head: CalculationRevision) -> dict[str, str]:
     return dict(head.operator_layer.income_family_entry_digests)
 
 
-def test_an_entry_clears_the_finding_until_the_rows_change_and_a_full_clear_drops_it(tmp_path: Path) -> None:
+def test_an_entry_clears_the_finding_until_the_rows_change_and_a_full_clear_drops_it(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     year = max(_renta_years())
     with (
         profile_adapter_composition(),

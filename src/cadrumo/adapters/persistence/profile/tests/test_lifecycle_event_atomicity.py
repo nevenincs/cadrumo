@@ -176,7 +176,7 @@ def test_split_import_write_shape_commits_between_catalogues(
     """
     work_unit = _seed_work_unit(fixture, operation=operation)
     _import(fixture, work_unit)
-    revisions = fixture.calculations.load()
+    revisions = fixture.calculations.load(operation=operation)
     filings = fixture.filings.load()
     work_units = fixture.work_units.load()
     events = fixture.events.load()
@@ -202,7 +202,7 @@ def test_external_import_persists_its_filing_reconciled_event(
     work_unit = _seed_work_unit(fixture, operation=operation)
     filing = _import(fixture, work_unit)
 
-    revision = fixture.calculations.load().get(filing.calculation_revision_id)
+    revision = fixture.calculations.load(operation=operation).get(filing.calculation_revision_id)
     assert revision is not None
     assert revision.state is CalculationRevisionState.PRESENTADO
     refreshed = get_work_unit(
@@ -240,7 +240,7 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
     """
     work_unit = _seed_work_unit(fixture, operation=operation)
     _import(fixture, work_unit)
-    baseline_revisions = fixture.calculations.load()
+    baseline_revisions = fixture.calculations.load(operation=operation)
     baseline_filings = fixture.filings.load()
     baseline_work_units = fixture.work_units.load()
     baseline_events = fixture.events.load()
@@ -262,7 +262,7 @@ def test_event_write_failure_rolls_back_every_import_catalogue(
             assertions=revisions_unit.assertions,
         )
 
-    assert fixture.calculations.load() == baseline_revisions
+    assert fixture.calculations.load(operation=operation) == baseline_revisions
     assert fixture.filings.load() == baseline_filings
     assert fixture.work_units.load() == baseline_work_units
     assert fixture.events.load() == baseline_events

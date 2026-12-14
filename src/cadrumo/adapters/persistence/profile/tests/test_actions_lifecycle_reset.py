@@ -15,6 +15,7 @@ from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObject
 from cadrumo.application.ledger.actions_lifecycle import reset_ledger_catalogue
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
@@ -31,7 +32,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     invoice_repository = InvoiceCatalogueRepository(objects=secure_objects)
@@ -91,6 +92,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
         work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert report.reset is True
@@ -123,7 +125,7 @@ def test_reset_ledger_catalogue_clears_bucket_when_unblocked_and_emits_event(
 
 
 def test_reset_ledger_catalogue_clears_a_large_ledger_without_payload_overflow(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     """A reset on a realistic (10+ row) ledger must succeed and clear every row."""
     transaction_repository, event_repository = repositories(secure_objects)
@@ -161,6 +163,7 @@ def test_reset_ledger_catalogue_clears_a_large_ledger_without_payload_overflow(
         work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
         occurred_at=datetime(2026, 5, 5, 10, 0, tzinfo=UTC),
+        operation=operation,
     )
 
     assert report.reset is True
@@ -182,7 +185,7 @@ def test_reset_ledger_catalogue_clears_a_large_ledger_without_payload_overflow(
 
 
 def test_reset_receipt_limit_refuses_before_catalogue_or_event_write(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     with ledger_ports_for_test(
@@ -215,6 +218,7 @@ def test_reset_receipt_limit_refuses_before_catalogue_or_event_write(
             work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
             calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
             max_receipt_items=1,
+            operation=operation,
         )
 
     assert transaction_repository.load() == before_transactions

@@ -104,6 +104,7 @@ def test_an_unchanged_declaration_exports_again_after_its_archive_and_over_its_e
             input_values_by_casilla_id=dict(_INPUTS),
             binding_overrides=dict(_BINDINGS),
             casilla_values=dict(_RESULT),
+            operation=operation,
         )
         archived = _ArchivedPayload()
         _export(

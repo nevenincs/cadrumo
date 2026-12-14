@@ -99,13 +99,13 @@ def test_a_settled_prior_accrual_row_refuses_export_and_writes_nothing(
     export_path = tmp_path / f"modelo-193-{CAPITAL_YEAR + 1}-0A.txt"
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=operation) as bucket:
         capture_coupon_collected_next_year(bucket.objects)
-        revision = calculate_m193_revision(bucket)
+        revision = calculate_m193_revision(bucket, operation=operation)
         assert _phase_contributors(revision) == 1
 
         with pytest.raises(Modelo193SettledRowAmountAuthorityUnresolvedError) as exc_info:
             _export(bucket, revision.calculation_revision_id, export_path, operation=operation)
 
-        after = stored_revision(bucket, revision.calculation_revision_id)
+        after = stored_revision(bucket, revision.calculation_revision_id, operation=operation)
         exported = _exported_events(bucket)
 
     error = exc_info.value
@@ -134,7 +134,7 @@ def test_a_pending_row_in_its_accrual_year_is_not_refused_by_the_settled_row_gat
     """The same coupon is a pending row in its accrual year, so export proceeds past the gate to its later checks."""
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR, operation=operation) as bucket:
         capture_coupon_collected_next_year(bucket.objects)
-        revision = calculate_m193_revision(bucket)
+        revision = calculate_m193_revision(bucket, operation=operation)
         assert _phase_contributors(revision) == 1
 
         # The draft is unverified, so the lifecycle check that follows the gate refuses it.
@@ -153,7 +153,7 @@ def test_ordinary_rows_in_a_payment_year_are_not_refused_by_the_settled_row_gate
     """A collection-year revision of hand-declared rows carries no phase contributor, so the gate passes it."""
     with m193_bucket(tmp_path, filing_year=CAPITAL_YEAR + 1, operation=operation) as bucket:
         persist_manual_row(bucket.objects, filing_year=CAPITAL_YEAR + 1)
-        revision = calculate_m193_revision(bucket)
+        revision = calculate_m193_revision(bucket, operation=operation)
         assert _phase_contributors(revision) == 0
 
         # The draft is unverified, so the lifecycle check that follows the gate refuses it.
@@ -183,7 +183,7 @@ def test_a_hand_declared_prior_accrual_row_refuses_export_like_a_derived_one(
                 manual_capital_row(filing_year=CAPITAL_YEAR + 1).model_copy(update={"accrual_year": CAPITAL_YEAR})
             ],
         )
-        revision = calculate_m193_revision(bucket)
+        revision = calculate_m193_revision(bucket, operation=operation)
         assert _phase_contributors(revision) == 0
 
         with pytest.raises(Modelo193SettledRowAmountAuthorityUnresolvedError) as exc_info:
@@ -213,7 +213,7 @@ def test_a_hand_declared_row_beside_a_derived_one_is_counted_beside_it(
                 manual_capital_row(filing_year=CAPITAL_YEAR + 1).model_copy(update={"accrual_year": CAPITAL_YEAR})
             ],
         )
-        revision = calculate_m193_revision(bucket)
+        revision = calculate_m193_revision(bucket, operation=operation)
         assert _phase_contributors(revision) == 1
 
         with pytest.raises(Modelo193SettledRowAmountAuthorityUnresolvedError) as exc_info:

@@ -140,7 +140,7 @@ def _seed_operation_backed_original(repos: Repos, *, operation: PinnedAuthorityO
         filed_at=T1,
         filed_by="aeat-import",
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
     record_id = derive_filing_record_id(
         work_unit_id=work_unit.work_unit_id,
         calculation_revision_id=revision_id,
@@ -249,7 +249,7 @@ def test_a_saved_correction_chain_projects_in_the_declarations_workspace(
     _amend(work_unit.bucket_id, first.filing_record_id, "1700", operation=operation, clock=T3)
 
     catalogue = fr_repo.load()
-    revisions = cr_repo.load()
+    revisions = cr_repo.load(operation=operation)
     for superseded in (imported, first):
         revision = revisions.get(catalogue.records[superseded.filing_record_id].calculation_revision_id)
         assert revision is not None

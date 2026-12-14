@@ -202,12 +202,14 @@ def _assert_stale_notice_and_blocker(
     transaction_id: str,
     finalized_revision_id: str,
     ports: LedgerActionPorts,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     blockers = blocking_modelo_references(
         bucket_id=bucket_id,
         transaction_ids=(transaction_id,),
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=operation,
     )
     assert tuple(blocker.calculation_revision_id for blocker in blockers) == (finalized_revision_id,)
     stale_projection = tuple(LedgerAttachmentStaleRevisionProjection.from_blocker(item) for item in blockers)
@@ -326,6 +328,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             transaction_id=transaction_id,
             finalized_revision_id=finalized_revision_id,
             ports=ports,
+            operation=authority_operation,
         )
         assert linked_manifest != manifest_before
 
@@ -382,6 +385,7 @@ def test_native_attach_detach_preserve_full_results_history_and_historical_manif
             transaction_id=transaction_id,
             finalized_revision_id=finalized_revision_id,
             ports=ports,
+            operation=authority_operation,
         )
 
         returned_definitions = {

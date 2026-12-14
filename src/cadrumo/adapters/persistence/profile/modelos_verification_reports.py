@@ -147,6 +147,8 @@ class VerificationReportCatalogueRepository:
         """
         if not len(catalogue):
             return
+        if operation is None:
+            return
         from .modelos_calculation import CalculationRevisionCatalogueRepository
 
         revisions = CalculationRevisionCatalogueRepository(

@@ -15,7 +15,7 @@ from .diagnostics_run_health_composition import (
 
 def build_diagnostics_read_ports(*, profile_id: UUID, operation: PinnedAuthorityOperation) -> DiagnosticsReadPorts:
     """Reuse encrypted run records and the canonical local auth probe."""
-    auth = compose_auth_read_ports(profile_id)
+    auth = compose_auth_read_ports(profile_id, operation=operation)
     return DiagnosticsReadPorts(
         profile_id=profile_id,
         operation=operation,

@@ -281,6 +281,8 @@ def _resolve_period(
 def capture(
     payload: ModeloFilingRecordViewRequest,
     bundle: VerificationRepositoryBundle,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloFilingRecordViewProjection:
     """Capture one receipt and both canonical observation layers together."""
     record, _unit = load_profile_filing_record(
@@ -289,7 +291,7 @@ def capture(
     layers = bundle.observation.load_observation_layers(str(record.modelo), record.period, member_nif=record.member_nif)
     if bundle.calculation.bucket_id != str(payload.profile_id):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-    revisions = bundle.calculation.load()
+    revisions = bundle.calculation.load(operation=operation)
     revision = revisions.get(record.calculation_revision_id)
     historical_content = project_historical_filing_content(record, revision)
     catalogue = bundle.filing.load()
@@ -344,7 +346,7 @@ class ModeloFilingRecordViewExecutor:
 
         def read() -> ModeloFilingRecordViewProjection:
             bundle = self._factory(str(payload.profile_id), operation=context.authority_operation)
-            return capture(payload, bundle)
+            return capture(payload, bundle, operation=context.authority_operation)
 
         return await capture_read_result(context, read, task_name="modelo-filing-record-view")
 

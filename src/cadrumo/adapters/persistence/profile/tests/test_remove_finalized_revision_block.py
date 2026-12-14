@@ -49,6 +49,7 @@ def test_remove_finalized_revision_still_blocks_and_not_advised(
         bucket_event_repository=event_repository,
         work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
         calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
+        operation=operation,
     )
     assert dry_run.blocking_modelo_references[0].calculation_revision_id == finalized_revision_id
     assert dry_run.stale_draft_revision_references == ()
@@ -62,5 +63,6 @@ def test_remove_finalized_revision_still_blocks_and_not_advised(
             bucket_event_repository=event_repository,
             work_unit_repository=WorkUnitCatalogueRepository(objects=secure_objects),
             calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
+            operation=operation,
         )
     assert transaction_repository.load().get(transaction_id) is not None

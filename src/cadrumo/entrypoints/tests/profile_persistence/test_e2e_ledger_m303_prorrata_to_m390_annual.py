@@ -275,7 +275,11 @@ def test_settlement_quarter_without_filed_earlier_quarter_leaves_casilla_44_unre
         render_tr("application.calculations.prorrata_regularizacion.unresolved.source_periods_missing", periods="1T"),
     )
 
-    stored = CalculationRevisionCatalogueRepository(objects=secure_objects).load().get(revision.calculation_revision_id)
+    stored = (
+        CalculationRevisionCatalogueRepository(objects=secure_objects)
+        .load(operation=operation)
+        .get(revision.calculation_revision_id)
+    )
     assert stored is not None
     observed = {observation.casilla_id for observation in stored.observations}
     for casilla_id in (CASILLA_44, CASILLA_45, DEDUCIBLE_TOTAL, RESULTADO):
@@ -334,7 +338,7 @@ def test_a_revision_saved_with_the_unresolved_44_as_zero_still_loads_unchanged(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(stored_zero)}
     )
     cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    catalogue = cr_repo.load()
+    catalogue = cr_repo.load(operation=operation)
     cr_repo.save(
         catalogue.model_copy(update={"revisions": {**catalogue.revisions, legacy.calculation_revision_id: legacy}})
     )
@@ -348,7 +352,11 @@ def test_a_revision_saved_with_the_unresolved_44_as_zero_still_loads_unchanged(
         )
     )
 
-    reloaded = CalculationRevisionCatalogueRepository(objects=secure_objects).load().get(legacy.calculation_revision_id)
+    reloaded = (
+        CalculationRevisionCatalogueRepository(objects=secure_objects)
+        .load(operation=operation)
+        .get(legacy.calculation_revision_id)
+    )
     assert reloaded is not None
     assert reloaded.casilla_values[CASILLA_44] == Decimal("0.00")
     assert reloaded.source_issues == current.source_issues

@@ -117,7 +117,7 @@ def _list(
         subject_ref=identity.subject_ref,
         payload=AuthReadRequest(profile_id=_PROFILE, kind="diagnostics_list", output_language=language),
     )
-    asyncio.run(AuthReadExecutor(lambda _profile: ports).execute(request, context))
+    asyncio.run(AuthReadExecutor(lambda _profile, _operation: ports).execute(request, context))
     assert recorder.result is not None
     receipt = OperationTerminalReceipt(
         identity=identity,

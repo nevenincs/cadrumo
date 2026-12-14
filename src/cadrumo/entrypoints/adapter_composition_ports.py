@@ -145,7 +145,10 @@ def build_invoice_lifecycle_ports(
         operation=operation,
     )
     return build_catalogue_lifecycle_ports(
-        bucket_id=normalized_bucket_id, taxpayer_tax_id=binding.taxpayer_tax_id, mutation_writer=mutation_writer
+        bucket_id=normalized_bucket_id,
+        taxpayer_tax_id=binding.taxpayer_tax_id,
+        mutation_writer=mutation_writer,
+        operation=operation,
     )
 
 

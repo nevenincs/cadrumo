@@ -431,7 +431,9 @@ def test_values_a_replayed_aeat_draft_supplied_read_as_aeat_data(tmp_path: Path)
     assert other_source.family is SourceFamily.RECORDS
 
 
-def test_an_unrecorded_modality_refuses_the_calculation_naming_the_profile_fact(tmp_path: Path) -> None:
+def test_an_unrecorded_modality_refuses_the_calculation_naming_the_profile_fact(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Box 02 under the simplified modality adds a provision, so an unrecorded modality cannot be guessed.
 
     The Modelo 130 revision reads the estimation method, so a profile that dropped it after the

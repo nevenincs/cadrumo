@@ -43,16 +43,14 @@ class StateProjectionPersistenceAdapter:
         self,
         *,
         diagnostics_ports: DiagnosticsPorts,
-        operation: PinnedAuthorityOperation | None = None,
+        operation: PinnedAuthorityOperation,
         objects: SecureObjectRepository | None = None,
         bucket_id: str | None = None,
         m303_rectificativa_taxpayer_tax_id: SubjectTaxId | None = None,
     ) -> None:
         """Bind the required secure-object diagnostic capability."""
-        if (operation is not None or objects is not None or bucket_id is not None) and (
-            operation is None or objects is None or bucket_id is None
-        ):
-            raise ValueError("a bound projection needs its profile, repository and retained authority together")
+        if (objects is None) != (bucket_id is None):
+            raise ValueError("a bound projection needs its profile repository and bucket together")
         self._diagnostics_ports = diagnostics_ports
         self._operation = operation
         self._objects = objects
@@ -106,19 +104,10 @@ class StateProjectionPersistenceAdapter:
             if pointer is None:
                 return None
             self._require_bucket(pointer.bucket_id)
-            from ....domain.calculations.registry.authority import bundled_indexed_authority
-
-            if self._operation is not None:
-                record = ProfileRecordRepository.for_current_session(
-                    pointer.bucket_id,
-                    profile_decode_context=self._operation.profile_decode_context(),
-                ).load(pointer.bucket_id)
-            else:
-                with bundled_indexed_authority().operation() as operation:
-                    record = ProfileRecordRepository.for_current_session(
-                        pointer.bucket_id,
-                        profile_decode_context=operation.profile_decode_context(),
-                    ).load(pointer.bucket_id)
+            record = ProfileRecordRepository.for_current_session(
+                pointer.bucket_id,
+                profile_decode_context=self._operation.profile_decode_context(),
+            ).load(pointer.bucket_id)
             return StateProjectionProfileRead(bucket_id=pointer.bucket_id, record=record)
         except ProfileAccessRefusedError:
             raise

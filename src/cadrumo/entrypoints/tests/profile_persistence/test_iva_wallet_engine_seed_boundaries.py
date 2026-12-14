@@ -352,4 +352,4 @@ def test_explicit_nonzero_binding_conflicts_with_prior_zero_seed(
             )
 
         assert exc_info.value.translated_message == "application.modelo.errors.iva_wallet_caller_binding_conflict"
-        assert len(calc_repo.load()) == 0
+        assert len(calc_repo.load(operation=operation)) == 0

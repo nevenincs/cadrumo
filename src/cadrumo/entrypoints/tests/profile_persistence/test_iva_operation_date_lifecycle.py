@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.catalogue_creation import build_catalogue_lifecycle_ports
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ....adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
@@ -338,7 +340,9 @@ def test_money_collected_before_a_later_stated_date_is_flagged_as_a_possible_adv
         assert _AFTER_MOVEMENT in _reasons(_work_unit_of(profile.repository, revision))
 
 
-def test_a_row_dated_in_the_quarter_verifies_and_exports_with_its_worked_cuota(tmp_path: Path) -> None:
+def test_a_row_dated_in_the_quarter_verifies_and_exports_with_its_worked_cuota(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
         sale = _sale(operation_date=date(2026, 3, 30))
@@ -347,7 +351,11 @@ def test_a_row_dated_in_the_quarter_verifies_and_exports_with_its_worked_cuota(t
 
         report = _verify(objects, revision.calculation_revision_id)
         assert report.granted_verificado_completo is True
-        stored = CalculationRevisionCatalogueRepository(objects=objects).load().get(revision.calculation_revision_id)
+        stored = (
+            CalculationRevisionCatalogueRepository(objects=objects)
+            .load(operation=operation)
+            .get(revision.calculation_revision_id)
+        )
         assert stored is not None
         assert stored.ledger_filing_evidence is not None
         (row,) = stored.ledger_filing_evidence.rows
@@ -404,11 +412,15 @@ def test_detaching_evidence_drifts_where_the_field_set_before_it_stayed_quiet(tm
 
 
 def _anchor_under_field_set(
-    objects: SecureObjectRepository, revision: CalculationRevision, sale: Transaction, version: int
+    objects: SecureObjectRepository,
+    revision: CalculationRevision,
+    sale: Transaction,
+    version: int,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Re-seal the stored revision's ledger snapshot as an older fingerprint field-set version would have."""
     repository = CalculationRevisionCatalogueRepository(objects=objects)
-    current = repository.load().get(revision.calculation_revision_id)
+    current = repository.load(operation=operation).get(revision.calculation_revision_id)
     assert current is not None
     assert current.ledger_filing_snapshot is not None
     older = current.ledger_filing_snapshot.model_copy(
@@ -421,32 +433,38 @@ def _anchor_under_field_set(
         }
     )
     repository.save(
-        upsert_calculation_revision(repository.load(), current.model_copy(update={"ledger_filing_snapshot": older}))
+        upsert_calculation_revision(
+            repository.load(operation=operation), current.model_copy(update={"ledger_filing_snapshot": older})
+        )
     )
 
 
 @pytest.mark.parametrize("version", [1, 2, 3])
-def test_a_revision_anchored_under_an_older_field_set_does_not_drift_spuriously(tmp_path: Path, version: int) -> None:
+def test_a_revision_anchored_under_an_older_field_set_does_not_drift_spuriously(
+    tmp_path: Path, version: int, *, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
         sale = _sale(booked=date(2026, 2, 15))
         with bundled_indexed_authority().operation() as operation:
             revision, *_ = calculate_irene_revision(objects, operation=operation, rows=(sale,))
-        _anchor_under_field_set(objects, revision, sale, version)
+        _anchor_under_field_set(objects, revision, sale, version, operation=operation)
 
         report = _verify(objects, revision.calculation_revision_id)
 
         assert not any("ledger_snapshot_drift" in finding.message_locale_key for finding in report.findings)
 
 
-def test_an_operation_date_written_after_an_older_anchor_is_still_seen(tmp_path: Path) -> None:
+def test_an_operation_date_written_after_an_older_anchor_is_still_seen(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """A V3 hash cannot see the date, yet it can move the row out of the quarter."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
         sale = _sale(booked=date(2026, 2, 15))
         with bundled_indexed_authority().operation() as operation:
             revision, *_ = calculate_irene_revision(objects, operation=operation, rows=(sale,))
-        _anchor_under_field_set(objects, revision, sale, 3)
+        _anchor_under_field_set(objects, revision, sale, 3, operation=operation)
         _set_operation_date(objects, sale, date(2026, 4, 2))
 
         report = _verify(objects, revision.calculation_revision_id)
@@ -466,59 +484,65 @@ def _sealed_with_invoice(objects: SecureObjectRepository) -> tuple[CalculationRe
     return revision, invoice, report
 
 
-def _refused_edit(invoice: Invoice, patch: CatalogueInvoicePatch) -> None:
+def _refused_edit(invoice: Invoice, patch: CatalogueInvoicePatch, operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(CadrumoError) as refused:
         update_catalogue_invoice(
             bucket_id=BUCKET_ID,
             invoice_id=invoice.invoice_id,
             patch=patch,
-            ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID),
+            ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
             occurred_at=_AT,
         )
     assert "sealed_invoice_refused" in str(refused.value.translated_message)
 
 
-def test_a_verified_revision_refuses_the_invoice_edit_and_exports_its_figures(tmp_path: Path) -> None:
+def test_a_verified_revision_refuses_the_invoice_edit_and_exports_its_figures(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         revision, invoice, _report = _sealed_with_invoice(profile.repository)
         first = _export(revision.calculation_revision_id, tmp_path / "before.txt")
 
-        _refused_edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)))
+        _refused_edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
 
         stored = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=profile.repository).load()
         assert stored.get(invoice.invoice_id) == invoice
         assert _export(revision.calculation_revision_id, tmp_path / "after.txt") == first
 
 
-def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(tmp_path: Path) -> None:
+def test_a_filed_revision_keeps_its_history_and_refuses_edit_and_removal(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         objects = profile.repository
         revision, invoice, report = _sealed_with_invoice(objects)
         _file(revision.calculation_revision_id, report)
         repository = CalculationRevisionCatalogueRepository(objects=objects)
-        filed = repository.load().get(revision.calculation_revision_id)
+        filed = repository.load(operation=operation).get(revision.calculation_revision_id)
         assert filed is not None
         assert filed.state is CalculationRevisionState.PRESENTADO
 
-        _refused_edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)))
+        _refused_edit(invoice, CatalogueInvoicePatch(operation_date=date(2026, 4, 2)), operation=operation)
         with pytest.raises(CadrumoError) as removal:
             remove_catalogue_invoice(
                 bucket_id=BUCKET_ID,
                 invoice_id=invoice.invoice_id,
-                ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID),
+                ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
             )
         assert "sealed_invoice_refused" in str(removal.value.translated_message)
-        assert repository.load().get(revision.calculation_revision_id) == filed
+        assert repository.load(operation=operation).get(revision.calculation_revision_id) == filed
 
 
-def test_a_sealed_revision_passes_an_edit_that_moves_nothing_it_read_and_a_later_collection(tmp_path: Path) -> None:
+def test_a_sealed_revision_passes_an_edit_that_moves_nothing_it_read_and_a_later_collection(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
         _revision, invoice, _report = _sealed_with_invoice(profile.repository)
         updated = update_catalogue_invoice(
             bucket_id=BUCKET_ID,
             invoice_id=invoice.invoice_id,
             patch=CatalogueInvoicePatch(notes="revisada", payment_status=PaymentStatus.PAID),
-            ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID),
+            ports=build_catalogue_lifecycle_ports(bucket_id=BUCKET_ID, operation=operation),
             occurred_at=_AT,
         )
         assert updated.invoice.payment_status is PaymentStatus.PAID

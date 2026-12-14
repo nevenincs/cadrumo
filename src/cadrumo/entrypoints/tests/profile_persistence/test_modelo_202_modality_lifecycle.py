@@ -333,6 +333,7 @@ def _seed_legacy_zero_m202_revision(
     work_unit_repository: WorkUnitCatalogueRepository,
     calculation_repository: CalculationRevisionCatalogueRepository,
     state: CalculationRevisionState,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     calculation_revision_id = derive_calculation_revision_id(
         work_unit_id=work_unit.work_unit_id,
@@ -373,7 +374,7 @@ def _seed_legacy_zero_m202_revision(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(), revision))
+    calculation_repository.save(upsert_calculation_revision(calculation_repository.load(operation=operation), revision))
     return revision
 
 
@@ -409,7 +410,7 @@ def test_m202_missing_required_bindings_refuses_before_persisting_zero_draft(
             _M202_INCN_BINDING,
             _M202_RELATION_BINDING,
         }
-        assert calc_repo.load().revisions == {}
+        assert calc_repo.load(operation=operation).revisions == {}
         stored_work_unit = work_repo.load().get(work_unit.work_unit_id)
         assert stored_work_unit is not None
         assert stored_work_unit.current_calculation_revision_id is None
@@ -430,6 +431,7 @@ def test_m202_legacy_zero_revision_cannot_verify_file_or_export(
             work_unit_repository=work_repo,
             calculation_repository=calc_repo,
             state=CalculationRevisionState.BORRADOR,
+            operation=operation,
         )
         profile = workflow_profile(Decimal("500000"))
 
@@ -461,7 +463,7 @@ def test_m202_legacy_zero_revision_cannot_verify_file_or_export(
         verify_missing_bindings = verify_context["missing_bindings"]
         assert isinstance(verify_missing_bindings, tuple)
         assert _M202_INCN_BINDING in verify_missing_bindings
-        stored = calc_repo.load().get(draft.calculation_revision_id)
+        stored = calc_repo.load(operation=operation).get(draft.calculation_revision_id)
         assert stored is not None
         assert stored.state is CalculationRevisionState.BORRADOR
 
@@ -470,6 +472,7 @@ def test_m202_legacy_zero_revision_cannot_verify_file_or_export(
             work_unit_repository=work_repo,
             calculation_repository=calc_repo,
             state=CalculationRevisionState.VERIFICADO_COMPLETO,
+            operation=operation,
         )
         report_id = seed_filing_gate_report(verified, verification_repo)
         with (
@@ -640,6 +643,6 @@ def test_m202_declared_incn_below_or_above_threshold_can_verify(
             ).report
 
         assert report.granted_verificado_completo is True
-        stored = calc_repo.load().get(revision.calculation_revision_id)
+        stored = calc_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert stored is not None
         assert stored.state is CalculationRevisionState.VERIFICADO_COMPLETO

@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -68,7 +70,7 @@ def _save_unrelated_prior_m100(year: int) -> None:
 
 
 def test_box_13_without_its_source_boxes_opens_the_override_and_stating_it_lets_the_130_calculate(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     year = filing_year_envelope().horizon
     with (
@@ -133,7 +135,9 @@ def test_box_13_without_its_source_boxes_opens_the_override_and_stating_it_lets_
         assert Decimal(layer.binding_overrides[_PRIOR_NET_INCOME]) == Decimal("8000.00")
 
 
-def test_an_edit_of_another_input_settles_under_the_worded_unobserved_source_refusal(tmp_path: Path) -> None:
+def test_an_edit_of_another_input_settles_under_the_worded_unobserved_source_refusal(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The edit's value is admitted; the recalculation's refusal names box 13's source boxes and opens its override."""
     year = filing_year_envelope().horizon
     with (

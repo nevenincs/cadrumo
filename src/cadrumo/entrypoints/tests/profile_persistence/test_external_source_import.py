@@ -348,7 +348,9 @@ def test_csv_filing_refuses_tampered_observation_evidence_binding(repos: Repos) 
     assert blockers == [CrossPeriodCleanStateBlocker.MISMATCHED_EXTERNAL_EVIDENCE_RECORD]
 
 
-def test_observation_write_failure_rolls_back_entire_external_import_batch(repos: Repos) -> None:
+def test_observation_write_failure_rolls_back_entire_external_import_batch(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     wu_repo, cr_repo, fr_repo, _, bv_repo = repos
     with bundled_indexed_authority().operation() as operation:
         work_unit = create_work_unit(
@@ -382,7 +384,7 @@ def test_observation_write_failure_rolls_back_entire_external_import_batch(repos
         clock=T1,
     )
     baseline_work_units = wu_repo.load()
-    baseline_revisions = cr_repo.load()
+    baseline_revisions = cr_repo.load(operation=operation)
     baseline_filings = fr_repo.load()
     baseline_events = bv_repo.load()
     observations = _ConflictingObservationRepository()
@@ -414,7 +416,7 @@ def test_observation_write_failure_rolls_back_entire_external_import_batch(repos
         )
 
     assert wu_repo.load() == baseline_work_units
-    assert cr_repo.load() == baseline_revisions
+    assert cr_repo.load(operation=operation) == baseline_revisions
     assert fr_repo.load() == baseline_filings
     assert bv_repo.load() == baseline_events
     assert observations.load_observation("130", work_unit.period) == baseline_observation

@@ -34,6 +34,7 @@ from cadrumo.core.casilla_value_kind import CasillaValueKind
 from cadrumo.core.external_constants import load_external_constants
 from cadrumo.core.observed_header_fact import ObservedHeaderFact
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import (
@@ -328,12 +329,14 @@ def seed_current_130_filing(
     bucket_id: str,
     aeat_accepted: bool = False,
     external_evidence: ExternalEvidence | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloRecord:
     return _seed_current_filing(
         bucket_id=bucket_id,
         modelo="130",
         aeat_accepted=aeat_accepted,
         external_evidence=external_evidence,
+        operation=operation,
     )
 
 
@@ -342,12 +345,14 @@ def seed_current_303_filing(
     bucket_id: str,
     aeat_accepted: bool = False,
     external_evidence: ExternalEvidence | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloRecord:
     return _seed_current_filing(
         bucket_id=bucket_id,
         modelo="303",
         aeat_accepted=aeat_accepted,
         external_evidence=external_evidence,
+        operation=operation,
     )
 
 
@@ -357,6 +362,7 @@ def _seed_current_filing(
     modelo: str,
     aeat_accepted: bool = False,
     external_evidence: ExternalEvidence | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloRecord:
     period = Period.from_year_and_code(2026, "1T")
     snapshot = published_snapshot(modelo, filing_year=2026, period="1T")
@@ -404,7 +410,7 @@ def _seed_current_filing(
         filed_by="operator",
     )
     calculations = CalculationRevisionCatalogueRepository()
-    calculations.save(upsert_calculation_revision(calculations.load(), revision))
+    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), revision))
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit_id,
         calculation_revision_id=calculation_revision_id,

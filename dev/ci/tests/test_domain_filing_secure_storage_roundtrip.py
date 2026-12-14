@@ -28,6 +28,7 @@ from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.core.storage_taxonomy_locations import storage_path
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.filing.schema import (
     ModeloDraft,
     ModeloValue,
@@ -170,7 +171,7 @@ def test_modelo_value_rejects_legacy_formula_trace_key() -> None:
 
 
 def test_calculation_revision_observations_survive_encrypted_storage(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     """Typed ``CasillaObservation`` provenance survives the encrypted catalogue path.
 
@@ -269,7 +270,7 @@ def test_calculation_revision_observations_survive_encrypted_storage(
 
         repo = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID)
         repo.save(catalogue)
-        loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load()
+        loaded = CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID).load(operation=operation)
 
     assert loaded == catalogue
     loaded_revision = loaded.get(revision.calculation_revision_id)

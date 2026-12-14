@@ -151,6 +151,7 @@ def _seed_revision(
     state: CalculationRevisionState,
     created_at: datetime,
     output: Decimal,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     calculation_revision_id = derive_calculation_revision_id(
         work_unit_id=work_unit_id,
@@ -187,7 +188,7 @@ def _seed_revision(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
     return revision
 
 
@@ -204,6 +205,7 @@ def test_revision_selector_refuses_a_persisted_divergent_registry_coordinate(
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0,
         output=Decimal("1.00"),
+        operation=operation,
     )
     stale = revision.model_copy(
         update={
@@ -213,10 +215,10 @@ def test_revision_selector_refuses_a_persisted_divergent_registry_coordinate(
         },
     )
     with pytest.raises(CalculationRevisionPersistenceError, match="disagrees with its parent WorkUnit"):
-        calculation_repo.save(upsert_calculation_revision(calculation_repo.load(), stale))
+        calculation_repo.save(upsert_calculation_revision(calculation_repo.load(operation=operation), stale))
 
     # The divergent coordinate never reaches storage, so the selector still resolves the original stamp.
-    assert calculation_repo.load().get(revision.calculation_revision_id) == revision
+    assert calculation_repo.load(operation=operation).get(revision.calculation_revision_id) == revision
     assert (
         select_modelo_calculation_revision(
             work_unit,
@@ -530,6 +532,7 @@ def test_revision_selectors_cover_current_latest_filed_and_explicit(
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("10"),
+        operation=operation,
     )
     latest_draft = _seed_revision(
         cr_repo,
@@ -537,6 +540,7 @@ def test_revision_selectors_cover_current_latest_filed_and_explicit(
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0 + timedelta(minutes=2),
         output=Decimal("20"),
+        operation=operation,
     )
     verified = _seed_revision(
         cr_repo,
@@ -544,6 +548,7 @@ def test_revision_selectors_cover_current_latest_filed_and_explicit(
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
         created_at=_T0 + timedelta(minutes=3),
         output=Decimal("30"),
+        operation=operation,
     )
     filed = _seed_revision(
         cr_repo,
@@ -551,6 +556,7 @@ def test_revision_selectors_cover_current_latest_filed_and_explicit(
         state=CalculationRevisionState.PRESENTADO,
         created_at=_T0 + timedelta(minutes=4),
         output=Decimal("40"),
+        operation=operation,
     )
     work_unit = work_unit.model_copy(
         update={
@@ -621,6 +627,7 @@ def test_current_command_specific_revision_selectors_enforce_state(
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("10"),
+        operation=operation,
     )
     verified = _seed_revision(
         cr_repo,
@@ -628,6 +635,7 @@ def test_current_command_specific_revision_selectors_enforce_state(
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
         created_at=_T0 + timedelta(minutes=2),
         output=Decimal("20"),
+        operation=operation,
     )
     draft_current = work_unit.model_copy(update={"current_calculation_revision_id": draft.calculation_revision_id})
     verified_current = work_unit.model_copy(
@@ -678,6 +686,7 @@ def test_exportable_revision_prefers_filed_then_current_verified(
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("20"),
+        operation=operation,
     )
     filed = _seed_revision(
         cr_repo,
@@ -685,6 +694,7 @@ def test_exportable_revision_prefers_filed_then_current_verified(
         state=CalculationRevisionState.PRESENTADO,
         created_at=_T0 + timedelta(minutes=2),
         output=Decimal("30"),
+        operation=operation,
     )
     current_verified = work_unit.model_copy(
         update={"current_calculation_revision_id": verified.calculation_revision_id},
@@ -715,6 +725,7 @@ def test_exportable_revision_refuses_draft_current_no_current_and_ambiguous_veri
         state=CalculationRevisionState.PRESENTADO,
         created_at=_T0,
         output=Decimal("5"),
+        operation=operation,
     )
     draft = _seed_revision(
         cr_repo,
@@ -722,6 +733,7 @@ def test_exportable_revision_refuses_draft_current_no_current_and_ambiguous_veri
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("10"),
+        operation=operation,
     )
     verified_a = _seed_revision(
         cr_repo,
@@ -729,6 +741,7 @@ def test_exportable_revision_refuses_draft_current_no_current_and_ambiguous_veri
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
         created_at=_T0 + timedelta(minutes=2),
         output=Decimal("20"),
+        operation=operation,
     )
     verified_b = _seed_revision(
         cr_repo,
@@ -736,6 +749,7 @@ def test_exportable_revision_refuses_draft_current_no_current_and_ambiguous_veri
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
         created_at=_T0 + timedelta(minutes=3),
         output=Decimal("30"),
+        operation=operation,
     )
     draft_current = work_unit.model_copy(update={"current_calculation_revision_id": draft.calculation_revision_id})
 
@@ -776,6 +790,7 @@ def test_addressed_revision_policy_resolvers_enforce_command_specific_state(
         state=CalculationRevisionState.BORRADOR,
         created_at=_T0 + timedelta(minutes=1),
         output=Decimal("10"),
+        operation=operation,
     )
     verified = _seed_revision(
         cr_repo,
@@ -783,6 +798,7 @@ def test_addressed_revision_policy_resolvers_enforce_command_specific_state(
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
         created_at=_T0 + timedelta(minutes=2),
         output=Decimal("20"),
+        operation=operation,
     )
     filed = _seed_revision(
         cr_repo,
@@ -790,6 +806,7 @@ def test_addressed_revision_policy_resolvers_enforce_command_specific_state(
         state=CalculationRevisionState.PRESENTADO,
         created_at=_T0 + timedelta(minutes=3),
         output=Decimal("30"),
+        operation=operation,
     )
     current_draft = work_unit.model_copy(
         update={

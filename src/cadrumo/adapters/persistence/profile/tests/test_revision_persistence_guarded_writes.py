@@ -185,10 +185,10 @@ def test_publisher_preserves_closed_rows_only_in_the_admitted_scope(
             with pytest.raises(ModeloValidationError, match="admitted calculation scope"):
                 publish()
             assert work_units_repository.load_revisioned() == before
-            assert not calculations.load().revisions
+            assert not calculations.load(operation=operation).revisions
         else:
             result = publish()
-            saved = calculations.load().get(result.revision.calculation_revision_id)
+            saved = calculations.load(operation=operation).get(result.revision.calculation_revision_id)
             assert saved is not None
             assert saved.closed_record_row_sets == (closed,)
 

@@ -84,6 +84,7 @@ from cadrumo.core.aggregation import BindingSourceKind, CalculationSourceLineage
 from cadrumo.core.calculation_report_format import CalculationReportDocumentFormat
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.tipos_actividad import TipoActividad
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.modelos.filing_record import ModeloRecordCatalogue
@@ -120,7 +121,7 @@ _AGRARIAN_VOLUME = Decimal("70000")
 _EXPECTED_SPANISH_FIGURES = ("70.000", "1.400")
 
 
-def _verified_130(repos: Repos) -> tuple[WorkUnit, CalculationRevision]:
+def _verified_130(repos: Repos, operation: PinnedAuthorityOperation) -> tuple[WorkUnit, CalculationRevision]:
     work_repo, calculation_repo, filing_repo, verification_repo, event_repo = repos
     work_unit = seed_work_unit(work_repo)
     seed_m130_income_transaction(
@@ -156,7 +157,7 @@ def _verified_130(repos: Repos) -> tuple[WorkUnit, CalculationRevision]:
         clock=T1,
     )
     assert report.granted_verificado_completo is True
-    return work_unit, calculation_repo.load().revisions[revision.calculation_revision_id]
+    return work_unit, calculation_repo.load(operation=operation).revisions[revision.calculation_revision_id]
 
 
 def _export_ports(repos: Repos, work_unit: WorkUnit) -> ModeloExportPorts:
@@ -258,15 +259,19 @@ def _resigned(
 
 
 @pytest.fixture
-def published(repos: Repos, tmp_path: Path) -> tuple[WorkUnit, CalculationRevision, bytes]:
-    work_unit, revision = _verified_130(repos)
+def published(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> tuple[WorkUnit, CalculationRevision, bytes]:
+    work_unit, revision = _verified_130(repos, operation=operation)
     output = tmp_path / "modelo-130-summary.pdf"
     _publish(repos, work_unit, revision, output)
     return work_unit, revision, output.read_bytes()
 
 
-def test_a_real_calculation_publishes_a_summary_embedding_its_report_and_csv(repos: Repos, tmp_path: Path) -> None:
-    work_unit, revision = _verified_130(repos)
+def test_a_real_calculation_publishes_a_summary_embedding_its_report_and_csv(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    work_unit, revision = _verified_130(repos, operation=operation)
     pdf_path = tmp_path / "modelo-130-summary.pdf"
     csv_path = tmp_path / "modelo-130-report.csv"
 
@@ -329,8 +334,10 @@ def test_the_page_shows_the_figures_and_the_taxpayer_and_the_metadata_shows_neit
     assert header.taxpayer_name not in packet
 
 
-def test_two_publications_of_one_revision_are_byte_identical(repos: Repos, tmp_path: Path) -> None:
-    work_unit, revision = _verified_130(repos)
+def test_two_publications_of_one_revision_are_byte_identical(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    work_unit, revision = _verified_130(repos, operation=operation)
     first = tmp_path / "first.pdf"
     second = tmp_path / "second.pdf"
 
@@ -340,8 +347,10 @@ def test_two_publications_of_one_revision_are_byte_identical(repos: Repos, tmp_p
     assert first.read_bytes() == second.read_bytes()
 
 
-def test_the_sink_refuses_to_overwrite_a_summary_unless_asked(repos: Repos, tmp_path: Path) -> None:
-    work_unit, revision = _verified_130(repos)
+def test_the_sink_refuses_to_overwrite_a_summary_unless_asked(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    work_unit, revision = _verified_130(repos, operation=operation)
     output = tmp_path / "summary.pdf"
     output.write_bytes(b"an earlier file")
 
@@ -389,8 +398,10 @@ def test_filing_after_export_is_reported_without_refusing_the_summary(
     assert set(verification.reasons) == {Reason.REVISION_STATE_CHANGED, Reason.FILED_SINCE_EXPORT}
 
 
-def test_a_filing_record_the_store_no_longer_holds_is_refused(repos: Repos, tmp_path: Path) -> None:
-    work_unit, revision = _verified_130(repos)
+def test_a_filing_record_the_store_no_longer_holds_is_refused(
+    repos: Repos, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    work_unit, revision = _verified_130(repos, operation=operation)
     work_repo, calculation_repo, filing_repo, _verification_repo, event_repo = repos
     file_revision(
         revision.calculation_revision_id,
@@ -403,7 +414,9 @@ def test_a_filing_record_the_store_no_longer_holds_is_refused(repos: Repos, tmp_
         clock=T2,
     )
     output = tmp_path / "filed-summary.pdf"
-    _publish(repos, work_unit, calculation_repo.load().revisions[revision.calculation_revision_id], output)
+    _publish(
+        repos, work_unit, calculation_repo.load(operation=operation).revisions[revision.calculation_revision_id], output
+    )
     assert _verify(output.read_bytes(), repos, work_unit).outcome is Outcome.VERIFIED
     filing_repo.save(ModeloRecordCatalogue())
 
@@ -470,12 +483,11 @@ def test_a_source_trace_the_store_never_recorded_is_named_as_a_provenance_mismat
 
 
 def test_a_revision_the_store_no_longer_holds_is_refused(
-    repos: Repos,
-    published: tuple[WorkUnit, CalculationRevision, bytes],
+    repos: Repos, published: tuple[WorkUnit, CalculationRevision, bytes], operation: PinnedAuthorityOperation
 ) -> None:
     work_unit, revision, payload = published
     calculation_repo = repos[1]
-    catalogue = calculation_repo.load()
+    catalogue = calculation_repo.load(operation=operation)
     remaining = {key: value for key, value in catalogue.revisions.items() if key != revision.calculation_revision_id}
     calculation_repo.save(catalogue.model_copy(update={"revisions": remaining}))
 

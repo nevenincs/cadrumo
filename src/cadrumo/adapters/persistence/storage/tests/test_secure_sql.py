@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from .....application.workflow.persistence import workflow_state_repository
 from .....application.workflow.state_models import WorkflowState
 from .....core.classification.policies import SensitivityClass
@@ -141,7 +143,7 @@ def test_profile_bootstrap_storage_uses_shared_dev_database_password(tmp_path: P
 
 
 def test_isolated_cli_runtime_profile_routes_workflow_and_modelo_repositories_to_active_bucket(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_cli_runtime_profile(tmp_path=tmp_path, bucket_id=_CONTROL_BUCKET_ID) as profile:
         # The fixture brings its bucket into existence by publishing a capsule,
@@ -155,7 +157,7 @@ def test_isolated_cli_runtime_profile_routes_workflow_and_modelo_repositories_to
         revisions = CalculationRevisionCatalogueRepository()
 
         work_units.save(work_units.load())
-        revisions.save(revisions.load())
+        revisions.save(revisions.load(operation=operation))
 
         active_bucket = workflow_repository.load().active_profile_bucket_id()
         database_path = profile.paths.database_file

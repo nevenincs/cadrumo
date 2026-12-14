@@ -10,6 +10,7 @@ from typing import Never
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SEEDED_AT, SeededOperatorWork, seeded_operator_work
 
 from ....application.modelo.action_errors import WorkUnitMutationRefusedError
@@ -72,15 +73,15 @@ def two_persisted(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SeededOp
                 },
             )
         assert len(persisted.ports.work_unit_repository.load().work_units) == 2
-        assert len(persisted.ports.calculation_repository.load().revisions) == 2
+        assert len(persisted.ports.calculation_repository.load(operation=persisted.operation).revisions) == 2
         yield persisted
 
 
 def _catalogues(
-    persisted: SeededOperatorWork, *, stale: bool
+    persisted: SeededOperatorWork, *, stale: bool, operation: PinnedAuthorityOperation
 ) -> tuple[WorkUnitCatalogue, CalculationRevisionCatalogue]:
     work = persisted.ports.work_unit_repository.load()
-    revisions = persisted.ports.calculation_repository.load()
+    revisions = persisted.ports.calculation_repository.load(operation=operation)
     if stale:
         second = next(unit for unit in work.values() if unit.period == _SECOND)
         assert second.current_calculation_revision_id is not None
@@ -129,7 +130,7 @@ def test_two_real_rows_survive_one_stale_coordinate_without_its_amount_or_histor
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("cadrumo.application.modelo.work_form.build_modelo_work_form", _no_form)
-    work, revisions = _catalogues(two_persisted, stale=True)
+    work, revisions = _catalogues(two_persisted, stale=True, operation=two_persisted.operation)
     read_periods: list[Period] = []
 
     def result_box(modelo: str, year: int, period: Period) -> str:
@@ -168,7 +169,7 @@ def test_two_real_rows_survive_one_stale_coordinate_without_its_amount_or_histor
 def test_orphan_history_is_an_explicit_partial_source_without_erasing_valid_work(
     two_persisted: SeededOperatorWork,
 ) -> None:
-    work, revisions = _catalogues(two_persisted, stale=False)
+    work, revisions = _catalogues(two_persisted, stale=False, operation=two_persisted.operation)
     orphan = DeclarationsSanitizedLifecycleFactV1(
         fact_id="portfolio-orphan",
         work_unit_id="f" * 64,
@@ -193,7 +194,7 @@ def test_orphan_history_is_an_explicit_partial_source_without_erasing_valid_work
 
 
 def test_unavailable_declaration_source_never_exposes_even_a_refused_row(two_persisted: SeededOperatorWork) -> None:
-    work, revisions = _catalogues(two_persisted, stale=True)
+    work, revisions = _catalogues(two_persisted, stale=True, operation=two_persisted.operation)
     projection = project_declarations_portfolio(
         operation=two_persisted.operation,
         bucket_id=two_persisted.work_unit.bucket_id,
@@ -239,7 +240,7 @@ def test_real_discard_remains_readable_and_the_same_target_refuses_recreation(tm
             operation=persisted.operation,
             bucket_id=discarded.bucket_id,
             work_units=ports.work_unit_repository.load(),
-            calculation_revisions=persisted.ports.calculation_repository.load(),
+            calculation_revisions=persisted.ports.calculation_repository.load(operation=persisted.operation),
             filing_records=ModeloRecordCatalogue(),
             lifecycle_facts=(),
             zone_observations=_observations(),

@@ -189,7 +189,7 @@ def _released_setup(
         payload=AuthReadRequest(profile_id=_PROFILE, kind="setup"),
     )
 
-    asyncio.run(AuthReadExecutor(lambda _profile: ports).execute(request, context))
+    asyncio.run(AuthReadExecutor(lambda _profile, _operation: ports).execute(request, context))
 
     # The session fact is the local on-disk probe of the saved method, and the read changes nothing.
     assert probed == [readiness.provider]

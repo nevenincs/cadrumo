@@ -88,7 +88,7 @@ def _filed(repos: Repos) -> tuple[WorkUnit, CalculationRevision]:
         bucket_event_repository=bv_repo,
         clock=T3,
     )
-    filed = cr_repo.load().get(revision.calculation_revision_id)
+    filed = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
     assert filed is not None
     assert filed.state is CalculationRevisionState.PRESENTADO
     return work_unit, filed

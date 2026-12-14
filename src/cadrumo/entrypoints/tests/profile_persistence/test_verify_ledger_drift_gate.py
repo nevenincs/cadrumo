@@ -255,7 +255,9 @@ def _verify(
         ).report
 
 
-def test_reclassifying_then_verifying_the_stale_draft_is_refused(tmp_path: Path) -> None:
+def test_reclassifying_then_verifying_the_stale_draft_is_refused(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """The exact operator path the defect made reachable.
 
     Hit the blocking deductible-evidence finding, reclassify the row to drop
@@ -316,7 +318,7 @@ def test_reclassifying_then_verifying_the_stale_draft_is_refused(tmp_path: Path)
         assert "ley-37-1992:art-164" in drift.legal_refs
 
         # Nothing was frozen: the draft is still a draft, with no evidence bundle.
-        settled = cr_repo.load().get(revision.calculation_revision_id)
+        settled = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert settled is not None
         assert settled.state is CalculationRevisionState.BORRADOR
         assert settled.ledger_filing_evidence is None
@@ -467,9 +469,7 @@ def _add_transaction(
 @pytest.mark.parametrize("empty", [False, True])
 @pytest.mark.parametrize("held_back", [False, True])
 def test_added_declarable_sale_or_held_back_purchase_refuses_saved_calculation(
-    tmp_path: Path,
-    empty: bool,
-    held_back: bool,
+    tmp_path: Path, empty: bool, held_back: bool, *, operation: PinnedAuthorityOperation
 ) -> None:
     """New admitted and unclassified-deduction rows cannot disappear into old values."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID) as profile:
@@ -497,7 +497,7 @@ def test_added_declarable_sale_or_held_back_purchase_refuses_saved_calculation(
         assert drift.message_facts["changed_count"] == drift.message_facts["removed_count"] == 0
         assert drift.message_facts["anchored"] is (not empty)
         assert added.transaction_id not in revision.source_transaction_ids
-        saved = repos[1].load().get(revision.calculation_revision_id)
+        saved = repos[1].load(operation=operation).get(revision.calculation_revision_id)
         assert saved is not None
         assert saved.model_dump(mode="json") == original
         assert _form(repos).calculation_out_of_date is True

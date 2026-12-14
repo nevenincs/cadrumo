@@ -172,6 +172,7 @@ def seed_revision(
     binding_overrides: dict[BindingId, str] | None = None,
     casilla_values: dict[CasillaId, Decimal] | None = None,
     filing_instance_evidence: FilingInstanceEvidence | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[str, str]:
     input_values_by_casilla_id = dict(input_values_by_casilla_id or dict[CasillaId, str]())
     binding_overrides = dict(binding_overrides or dict[BindingId, str]())
@@ -249,7 +250,7 @@ def seed_revision(
         screen_stamp=screen_stamp,
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
     # Persisting a calculation points its work unit at the revision it saved;
     # export, verification and filing read the work unit's current revision.
     WorkUnitCatalogueRepository().save(
@@ -262,11 +263,10 @@ def seed_revision(
 
 
 def _load_seeded_work_unit_and_revision(
-    work_unit_id: str,
-    calculation_revision_id: str,
+    work_unit_id: str, calculation_revision_id: str, operation: PinnedAuthorityOperation
 ) -> tuple[WorkUnit, CalculationRevision]:
     work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
-    revision = CalculationRevisionCatalogueRepository().load().get(calculation_revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(calculation_revision_id)
     assert work_unit is not None
     assert revision is not None
     return work_unit, revision

@@ -244,6 +244,7 @@ def _seed_member_322_filing(
     source_casilla_ids: tuple[CasillaId, ...],
     justificante_tax_id: str | None = None,
     source_metadata: dict[str, str] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     if source_metadata is None:
         source_metadata = {
@@ -313,7 +314,7 @@ def _seed_member_322_filing(
         source_provenance=(),
     )
     calculation_repository = CalculationRevisionCatalogueRepository()
-    calculation_catalogue = calculation_repository.load()
+    calculation_catalogue = calculation_repository.load(operation=operation)
     calculation_repository.save(
         CalculationRevisionCatalogue(revisions={**dict(calculation_catalogue.revisions), revision_id: revision}),
     )
@@ -509,6 +510,7 @@ def _seed_source_period_filing(
             casilla_values=values,
             evidence_kind=evidence_kind,
             evidence_reference_id=evidence_reference_id,
+            operation=operation,
         )
         return
     values, source_headers = modelo_303_filed_disposition(values, source_locator=evidence_reference_id)
@@ -673,6 +675,7 @@ def _seed_source_filing_record_without_import_flow(
     casilla_values: dict[CasillaId, Decimal],
     evidence_kind: ExternalEvidenceKind,
     evidence_reference_id: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     revision_id = derive_calculation_revision_id(
         work_unit_id=work_unit.work_unit_id,
@@ -708,7 +711,7 @@ def _seed_source_filing_record_without_import_flow(
         source_provenance=(),
     )
     calculation_repository = CalculationRevisionCatalogueRepository()
-    calculation_catalogue = calculation_repository.load()
+    calculation_catalogue = calculation_repository.load(operation=operation)
     calculation_repository.save(
         CalculationRevisionCatalogue(revisions={**dict(calculation_catalogue.revisions), revision_id: revision}),
     )

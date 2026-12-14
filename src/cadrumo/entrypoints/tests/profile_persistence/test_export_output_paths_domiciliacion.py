@@ -195,7 +195,7 @@ def testprior_domiciliation_export_and_filing_events_keep_the_safe_baseline_u_pr
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         calc_repo.save(
             upsert_calculation_revision(
-                calc_repo.load(),
+                calc_repo.load(operation=_authority_operation_for_test),
                 rectificativa,
                 aggregate_context=CalculationRevisionAggregateContext(
                     work_units=work_repo.load(),

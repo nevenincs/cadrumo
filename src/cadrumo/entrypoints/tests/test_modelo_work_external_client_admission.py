@@ -100,7 +100,7 @@ def _context(
 def _seeded_unit(profile_id: UUID, *, operation: PinnedAuthorityOperation) -> tuple[WorkUnit, str]:
     """One stored work unit and the id of its real calculation head."""
     revision_id = seeded_modelo_calculation_revision(profile_id, operation=operation)
-    revision = CalculationRevisionCatalogueRepository().load().get(revision_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(revision_id)
     assert revision is not None
     unit = WorkUnitCatalogueRepository().load().get(revision.work_unit_id)
     assert unit is not None

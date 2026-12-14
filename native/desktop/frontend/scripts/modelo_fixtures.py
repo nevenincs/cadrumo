@@ -981,7 +981,7 @@ def _name_calculations(value: Any) -> None:
         return
     with bundled_indexed_authority().operation() as operation:
         ports = build_calculation_action_ports(bucket_id=str(active.bucket_id), operation=operation)
-        revisions = ports.calculation_repository.load().revisions
+        revisions = ports.calculation_repository.load(operation=operation).revisions
         work_units = ports.work_unit_repository.load().work_units
     for found in unnamed:
         revision = revisions.get(found)
@@ -3315,7 +3315,7 @@ def _confirm_correction_receipt(work: Any, filing_record_id: str) -> None:
     record = ports.filing_repository.load().get(filing_record_id)
     if record is None:
         raise SystemExit("the pending correction has no saved filing")
-    revision = ports.calculation_repository.load().get(record.calculation_revision_id)
+    revision = ports.calculation_repository.load(operation=work.operation).get(record.calculation_revision_id)
     if revision is None:
         raise SystemExit("the pending correction has no saved calculation")
     received = now()
@@ -3528,8 +3528,8 @@ def _paths_in(path: Path) -> list[str]:
 
     def walk(node: Any) -> None:
         if isinstance(node, dict):
-            for field in node.values():
-                walk(field)
+            for value in node.values():
+                walk(value)
         elif isinstance(node, list):
             for item in node:
                 walk(item)

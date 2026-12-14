@@ -31,6 +31,7 @@ from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.core.config import override_settings
 from cadrumo.core.i18n.render import tr
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevisionState,
@@ -120,7 +121,12 @@ def _recalculate(work_unit_id: str, box_16: str) -> str:
     return revision_id
 
 
-def _plant_current(work_unit_id: str, base_revision_id: str, issues: tuple[CalculationSourceIssue, ...]) -> str:
+def _plant_current(
+    work_unit_id: str,
+    base_revision_id: str,
+    issues: tuple[CalculationSourceIssue, ...],
+    operation: PinnedAuthorityOperation,
+) -> str:
     """Persist ``base_revision_id`` carrying exactly ``issues`` and make it the declaration's current calculation.
 
     The planted calculation differs from the base only in its notes; its id is
@@ -131,7 +137,7 @@ def _plant_current(work_unit_id: str, base_revision_id: str, issues: tuple[Calcu
     assert bucket_id is not None
     with open_test_profile_session(bucket_id):
         calculations = CalculationRevisionCatalogueRepository()
-        base = calculations.load().get(base_revision_id)
+        base = calculations.load(operation=operation).get(base_revision_id)
         assert base is not None
         assert base.state is CalculationRevisionState.VERIFICADO_COMPLETO
         assert base.source_issues == ()
@@ -145,7 +151,7 @@ def _plant_current(work_unit_id: str, base_revision_id: str, issues: tuple[Calcu
         planted = with_issues.model_copy(
             update={"calculation_revision_id": derive_calculation_revision_id_from_revision(with_issues)}
         )
-        calculations.save(upsert_calculation_revision(calculations.load(), planted))
+        calculations.save(upsert_calculation_revision(calculations.load(operation=operation), planted))
 
         def advance(catalogue: WorkUnitCatalogue) -> WorkUnitCatalogue:
             unit = catalogue.get(work_unit_id)
@@ -159,7 +165,7 @@ def _plant_current(work_unit_id: str, base_revision_id: str, issues: tuple[Calcu
         unit = work_units.load().get(work_unit_id)
         assert unit is not None
         assert unit.current_calculation_revision_id == planted.calculation_revision_id
-        stored = calculations.load().get(planted.calculation_revision_id)
+        stored = calculations.load(operation=operation).get(planted.calculation_revision_id)
         assert stored is not None
         assert tuple(stored.source_issues) == issues
         assert stored.casilla_values == base.casilla_values
@@ -213,11 +219,11 @@ def _assert_unverified(exit_code: int, output: str, *, revision_id: str, code: s
 
 
 def test_a_blocking_note_refuses_export_and_filing_until_a_recalculation_clears_it(
-    seed_profile: ProfileSeeder, tmp_path: Path
+    seed_profile: ProfileSeeder, tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     seed_profile(label="operator", facts=operator_profile_facts(activity_start_date="2025-10-01"))
     work_unit_id, clean_revision_id = _calculate_and_verify()
-    blocked_revision_id = _plant_current(work_unit_id, clean_revision_id, (_BLOCKING_ISSUE,))
+    blocked_revision_id = _plant_current(work_unit_id, clean_revision_id, (_BLOCKING_ISSUE,), operation=operation)
     assert blocked_revision_id != clean_revision_id
 
     verification = invoke_cached_cli(
@@ -281,11 +287,13 @@ def test_a_blocking_note_refuses_export_and_filing_until_a_recalculation_clears_
     assert cleared_output.stat().st_size > 0
 
 
-def test_the_identical_calculation_without_the_note_exports(seed_profile: ProfileSeeder, tmp_path: Path) -> None:
+def test_the_identical_calculation_without_the_note_exports(
+    seed_profile: ProfileSeeder, tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Teeth for the refusal above: the same planted calculation minus only its note is exported."""
     seed_profile(label="operator", facts=operator_profile_facts(activity_start_date="2025-10-01"))
     work_unit_id, clean_revision_id = _calculate_and_verify()
-    planted_revision_id = _plant_current(work_unit_id, clean_revision_id, ())
+    planted_revision_id = _plant_current(work_unit_id, clean_revision_id, (), operation=operation)
     assert planted_revision_id == clean_revision_id
 
     output_path = tmp_path / "modelo-130-control.txt"

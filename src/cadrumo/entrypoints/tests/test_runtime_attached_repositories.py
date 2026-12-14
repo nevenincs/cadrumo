@@ -15,7 +15,7 @@ from cadrumo.adapters.persistence.profile.calculation_observations import (
     IvaWalletDecisionRepository,
 )
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
@@ -226,7 +226,10 @@ with bundled_indexed_authority().operation() as operation:
             ).list_modelos(),
         ),
         ("modelo_work_units", lambda: WorkUnitCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
-        ("modelo_calculation_revisions", lambda: CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
+        (
+            "modelo_calculation_revisions",
+            lambda: CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation),
+        ),
         ("modelo_filing_records", lambda: ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
         ("modelo_verification_reports", lambda: VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).load()),
         (
@@ -492,7 +495,7 @@ def test_domain_repository_defaults_isolate_active_profile_writes(tmp_path: Path
     assert csvs == (justificante_a.csv,)
 
 
-def test_modelo_catalogue_defaults_isolate_bucket_writes(tmp_path: Path) -> None:
+def test_modelo_catalogue_defaults_isolate_bucket_writes(tmp_path: Path, operation: PinnedAuthorityOperation) -> None:
     work_a = work_unit(BUCKET_A_ID, BUCKET_A_ID)
     work_b = work_unit(BUCKET_B_ID, BUCKET_B_ID)
     calc_a = calculation_catalogue(BUCKET_A_ID)
@@ -512,7 +515,7 @@ def test_modelo_catalogue_defaults_isolate_bucket_writes(tmp_path: Path) -> None
 
     with active_runtime(tmp_path, BUCKET_B_ID):
         assert WorkUnitCatalogueRepository(bucket_id=BUCKET_B_ID).load().work_units == {}
-        assert CalculationRevisionCatalogueRepository(bucket_id=BUCKET_B_ID).load().revisions == {}
+        assert CalculationRevisionCatalogueRepository(bucket_id=BUCKET_B_ID).load(operation=operation).revisions == {}
         assert ModeloRecordCatalogueRepository(bucket_id=BUCKET_B_ID).load().records == {}
         assert VerificationReportCatalogueRepository(bucket_id=BUCKET_B_ID).load().reports == {}
         WorkUnitCatalogueRepository(bucket_id=BUCKET_B_ID).save(
@@ -524,7 +527,7 @@ def test_modelo_catalogue_defaults_isolate_bucket_writes(tmp_path: Path) -> None
 
     with active_runtime(tmp_path, BUCKET_A_ID):
         work_loaded = WorkUnitCatalogueRepository(bucket_id=BUCKET_A_ID).load().work_units
-        calc_loaded = CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load().revisions
+        calc_loaded = CalculationRevisionCatalogueRepository(bucket_id=BUCKET_A_ID).load(operation=operation).revisions
         filing_loaded = ModeloRecordCatalogueRepository(bucket_id=BUCKET_A_ID).load().records
         verification_loaded = VerificationReportCatalogueRepository(bucket_id=BUCKET_A_ID).load().reports
 

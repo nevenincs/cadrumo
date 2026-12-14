@@ -159,7 +159,7 @@ def test_select_one_source_activates_it_and_leaves_the_other_inactive(tmp_path: 
             certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
             operator_probe_ports=_OPERATOR_PROBE_PORTS,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            read_ports=state_projection_read_ports(),
+            read_ports=state_projection_read_ports(operation=_certificate_authority_operation_for_test),
         )
         assert status.certificate_path == str(apoderado)
 

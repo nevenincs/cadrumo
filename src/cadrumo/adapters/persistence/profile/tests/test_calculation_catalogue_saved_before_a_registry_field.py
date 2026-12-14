@@ -110,7 +110,11 @@ def test_a_catalogue_saved_before_a_registry_field_existed_loads_with_its_saved_
         _seed_parent_work_unit(profile)
         _store_saved_payload(profile, payload)
         reader = CalculationRevisionCatalogueRepository(objects=profile.repository)
-        loaded = reader.load_revisioned(operation=authority_operation)[0] if revisioned else reader.load()
+        loaded = (
+            reader.load_revisioned(operation=authority_operation)[0]
+            if revisioned
+            else reader.load(operation=authority_operation)
+        )
 
     assert set(loaded.revisions) == set(saved)
     for revision_id, revision in loaded.revisions.items():
@@ -129,7 +133,7 @@ def test_a_catalogue_saved_before_a_registry_field_existed_loads_with_its_saved_
 
 
 def test_a_catalogue_saved_before_a_registry_field_existed_is_written_again_unchanged_in_meaning(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     payload = _saved_payload()
     saved = _saved_renderings(payload)
@@ -137,11 +141,11 @@ def test_a_catalogue_saved_before_a_registry_field_existed_is_written_again_unch
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         _seed_parent_work_unit(profile)
         _store_saved_payload(profile, payload)
-        legacy = CalculationRevisionCatalogueRepository(objects=profile.repository).load()
+        legacy = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
         # The next ordinary write re-serializes every saved snapshot with the
         # current models; the digests it was saved under must still hold.
         CalculationRevisionCatalogueRepository(objects=profile.repository).save(legacy)
-        reread = CalculationRevisionCatalogueRepository(objects=profile.repository).load()
+        reread = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
         record = profile.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.require_default_object_key(),
@@ -162,7 +166,7 @@ def _absent_as_null_payload() -> bytes:
 
 
 def test_a_catalogue_saved_while_absent_fields_were_written_as_null_loads_and_is_written_again(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     payload = _absent_as_null_payload()
     assert b'"absence_attestation":null' in payload, "the fixture was saved by a build that wrote the null"
@@ -171,9 +175,9 @@ def test_a_catalogue_saved_while_absent_fields_were_written_as_null_loads_and_is
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=EMBEDDED_RENDERING_FIXTURE_BUCKET_ID) as profile:
         install_embedded_rendering_fixture(profile)
-        loaded = CalculationRevisionCatalogueRepository(objects=profile.repository).load()
+        loaded = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
         CalculationRevisionCatalogueRepository(objects=profile.repository).save(loaded)
-        reread = CalculationRevisionCatalogueRepository(objects=profile.repository).load()
+        reread = CalculationRevisionCatalogueRepository(objects=profile.repository).load(operation=operation)
         record = profile.repository.load(
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.namespace,
             MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE.require_default_object_key(),

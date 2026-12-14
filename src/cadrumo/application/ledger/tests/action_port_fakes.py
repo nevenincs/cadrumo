@@ -263,7 +263,7 @@ class EmptyCalculationRepository(CalculationRevisionCatalogueRepositoryProtocol)
         return False
 
     @override
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         return self._catalogue
 
     @override

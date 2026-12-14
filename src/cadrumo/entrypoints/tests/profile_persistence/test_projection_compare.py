@@ -103,6 +103,7 @@ def _seed_revision(
     work_unit: WorkUnit,
     value: Decimal,
     clock: datetime,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     values = {_M130_INGRESOS_CASILLA: value}
     revision_id = derive_calculation_revision_id(
@@ -139,7 +140,7 @@ def _seed_revision(
         filing_instance_evidence=None,
         source_provenance=(),
     )
-    repository.save(upsert_calculation_revision(repository.load(), revision))
+    repository.save(upsert_calculation_revision(repository.load(operation=operation), revision))
     return revision
 
 
@@ -155,12 +156,14 @@ def test_compare_uses_revision_observation_rowsfrom_registry_snapshot(
             work_unit=work_2025,
             value=Decimal("1000.00"),
             clock=_T0 + timedelta(minutes=2),
+            operation=operation,
         )
         revision_2026 = _seed_revision(
             calculation_repository,
             work_unit=work_2026,
             value=Decimal("1500.00"),
             clock=_T0 + timedelta(minutes=3),
+            operation=operation,
         )
 
         assert revision_2025.observations
@@ -216,12 +219,14 @@ def test_compare_reports_a_one_cent_delta_exactly_with_no_tolerance_absorption(
             work_unit=work_2025,
             value=Decimal("1000.00"),
             clock=_T0 + timedelta(minutes=2),
+            operation=operation,
         )
         _seed_revision(
             calculation_repository,
             work_unit=work_2026,
             value=Decimal("1000.00") + published_tolerance,
             clock=_T0 + timedelta(minutes=3),
+            operation=operation,
         )
 
         with bundled_indexed_authority().operation() as operation:

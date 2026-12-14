@@ -89,7 +89,7 @@ def test_an_unseeded_wallet_refusal_names_the_opening_balance_command_to_every_c
             ports=build_work_lifecycle_ports(bucket_id=str(profile_id)),
             operation=operation,
         )
-        revisions_before = CalculationRevisionCatalogueRepository().load()
+        revisions_before = CalculationRevisionCatalogueRepository().load(operation=operation)
         definition = registry.lookup(_CALCULATE)
         payload = definition.request_type.model_validate(
             {
@@ -103,7 +103,7 @@ def test_an_unseeded_wallet_refusal_names_the_opening_balance_command_to_every_c
         _submitted, observed = asyncio.run(
             driver.run(definition_id=_CALCULATE, subject_ref=unit.work_unit_id, payload=payload)
         )
-        revisions_after = CalculationRevisionCatalogueRepository().load()
+        revisions_after = CalculationRevisionCatalogueRepository().load(operation=operation)
         contract = registry.lookup_public_contract(_CALCULATE)
         resolved = asyncio.run(
             driver.services.result.resolve(

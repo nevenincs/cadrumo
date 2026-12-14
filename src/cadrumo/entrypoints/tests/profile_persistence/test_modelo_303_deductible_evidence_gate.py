@@ -419,6 +419,7 @@ def _persist_legacy_verified_revision(
     *,
     cr_repo: CalculationRevisionCatalogueRepository,
     tx_repo: TransactionCatalogueRepository,
+    operation: PinnedAuthorityOperation,
 ) -> CalculationRevision:
     catalogue = tx_repo.load()
     snapshot = compute_ledger_filing_snapshot(
@@ -444,7 +445,7 @@ def _persist_legacy_verified_revision(
             "updated_at": _VERIFIED_AT,
         },
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), legacy))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), legacy))
     return legacy
 
 
@@ -564,7 +565,7 @@ def test_modelo_303_verify_blocks_on_deductible_gap_and_only_warns_on_the_output
     # still-open draft. If either moved, the operator would be locked out of the
     # target exactly as before, and the promotion would have changed the message
     # rather than the outcome.
-    stored = cr_repo.load().get(revision.calculation_revision_id)
+    stored = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
     assert stored is not None
     assert stored.state is CalculationRevisionState.BORRADOR
     assert stored.ledger_filing_evidence is None
@@ -629,7 +630,7 @@ def test_modelo_303_verify_uses_attached_purchase_invoice_evidence(
             finding.message_locale_key == "application.modelo.findings.transaction_evidence_missing_deductible"
             for finding in report.findings
         )
-        stored = cr_repo.load().get(revision.calculation_revision_id)
+        stored = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert stored is not None
         assert stored.ledger_filing_evidence is not None
         purchase_rows = [
@@ -773,7 +774,7 @@ def test_a_linked_invoice_blocks_until_its_factura_is_stored_then_verifies_and_f
         # The invoice, not its payment, is what the revision declared: the paying
         # movement is no calculation source, so the frozen ledger evidence holds no
         # row for it that filing could find unsupported.
-        stored = cr_repo.load().get(revision.calculation_revision_id)
+        stored = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert stored is not None
         assert stored.ledger_filing_evidence is not None
         assert purchase.transaction_id not in {row.transaction_id for row in stored.ledger_filing_evidence.rows}
@@ -960,7 +961,7 @@ def test_a_blocked_verify_is_recoverable_by_attaching_recalculating_and_verifyin
         blocked = _verify()
         assert blocked.granted_verificado_completo is False
         assert blocked.completeness_status is VerificationCompletenessStatus.BLOCKED
-        after_block = cr_repo.load().get(revision.calculation_revision_id)
+        after_block = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert after_block is not None
         assert after_block.state is CalculationRevisionState.BORRADOR
         assert after_block.ledger_filing_evidence is None
@@ -991,7 +992,7 @@ def test_a_blocked_verify_is_recoverable_by_attaching_recalculating_and_verifyin
         assert granted.completeness_status is VerificationCompletenessStatus.COMPLETE
         assert granted.verification_report_id != blocked.verification_report_id
 
-        settled = cr_repo.load().get(revision.calculation_revision_id)
+        settled = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert settled is not None
         assert settled.state is CalculationRevisionState.VERIFICADO_COMPLETO
         assert settled.ledger_filing_evidence is not None
@@ -1175,7 +1176,7 @@ def test_modelo_303_export_refuses_legacy_verified_deductible_iva_missing_eviden
     revision, _sale, _purchase, wu_repo, cr_repo, filing_repo, vr_repo, event_repo, tx_repo = _calculate_irene_revision(
         secure_objects, operation=operation
     )
-    legacy = _persist_legacy_verified_revision(revision, cr_repo=cr_repo, tx_repo=tx_repo)
+    legacy = _persist_legacy_verified_revision(revision, cr_repo=cr_repo, tx_repo=tx_repo, operation=operation)
     output_path = tmp_path / "modelo-303.txt"
 
     with (
@@ -1222,7 +1223,7 @@ def test_modelo_303_internal_file_refuses_legacy_verified_deductible_iva_missing
         secure_objects,
         operation=operation,
     )
-    legacy = _persist_legacy_verified_revision(revision, cr_repo=cr_repo, tx_repo=tx_repo)
+    legacy = _persist_legacy_verified_revision(revision, cr_repo=cr_repo, tx_repo=tx_repo, operation=operation)
     # Supply this isolated filing-gate fixture's matching approval without
     # claiming that a fresh verifier would grant its intentionally stale facts.
     report_id = seed_filing_gate_report(legacy, vr_repo)

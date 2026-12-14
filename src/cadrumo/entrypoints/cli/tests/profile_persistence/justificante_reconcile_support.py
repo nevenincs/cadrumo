@@ -18,6 +18,7 @@ from cadrumo.application.modelo.calculation_helpers import external_filing_obser
 from cadrumo.application.workflow.persistence import workflow_state_repository
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.modelos.calculation_repository import upsert_calculation_revision
 from cadrumo.domain.modelos.calculation_revision import (
@@ -148,6 +149,7 @@ def seed_unverified_filing(
     aeat_accepted: bool = False,
     external_evidence: ExternalEvidence | None = None,
     casilla_values: Mapping[str, Decimal] | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> ModeloRecord:
     """Persist a coherent local filing chain with optional official confirmation.
 
@@ -194,7 +196,7 @@ def seed_unverified_filing(
         filed_by="operator",
     )
     calculations = CalculationRevisionCatalogueRepository()
-    calculations.save(upsert_calculation_revision(calculations.load(), revision))
+    calculations.save(upsert_calculation_revision(calculations.load(operation=operation), revision))
     filing_id = derive_filing_record_id(
         work_unit_id=work_unit_id,
         calculation_revision_id=revision_id,

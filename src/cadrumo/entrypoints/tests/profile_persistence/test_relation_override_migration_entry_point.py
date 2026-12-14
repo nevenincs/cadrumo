@@ -31,7 +31,7 @@ from pathlib import Path
 import pytest
 
 from cadrumo.adapters.persistence.profile.tests.override_migration_support import override_migration_catalogue
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_unit_catalogue
 
 from ....adapters.persistence.profile.calculation_revision_override_migration import (
@@ -195,7 +195,9 @@ def test_post_cut_binding_override_is_preserved_unchanged() -> None:
         assert dict(carried.relation_overrides) == {binding_id: _OVERRIDE_VALUE}
 
 
-def test_calculation_read_path_migrates_the_stored_catalogue(tmp_path: Path) -> None:
+def test_calculation_read_path_migrates_the_stored_catalogue(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """The production calculation path rekeys a pre-cut store it finds on disk.
 
     The entry point is the real calculation read path, not the migration
@@ -217,7 +219,7 @@ def test_calculation_read_path_migrates_the_stored_catalogue(tmp_path: Path) -> 
         with calculation_ports_for_test(bucket_id=work_unit.bucket_id) as ports:
             list_calculation_revisions(ports=ports, work_unit_id=work_unit.work_unit_id)
 
-        reloaded = repository.load()
+        reloaded = repository.load(operation=operation)
         assert stored.calculation_revision_id not in reloaded
         (migrated,) = tuple(reloaded.values())
         assert dict(migrated.relation_overrides) == {

@@ -48,7 +48,7 @@ def test_two_hundred_sealed_movements_are_answered_in_one_read_as_the_batch_guar
     asked = (*open_ids[:2], *sealed_ids, *open_ids[2:], missing)
 
     with _ports(secure_objects) as ports:
-        answered = read_sealed_rows(asked, bucket_id=BUCKET_ID, ports=ports)
+        answered = read_sealed_rows(asked, bucket_id=BUCKET_ID, ports=ports, operation=operation)
 
     assert [row.transaction_id for row in answered] == list(asked)
     states = {row.transaction_id: row.state for row in answered}

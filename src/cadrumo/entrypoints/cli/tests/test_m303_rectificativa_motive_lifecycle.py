@@ -473,20 +473,20 @@ def test_encrypted_persistence_reloads_and_revalidates_joined_authority(
                 context={CALCULATION_REVISION_AGGREGATE_CONTEXT_KEY: context},
             )
         )
-        loaded = calculation_repo.load().get(revision.calculation_revision_id)
+        loaded = calculation_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert loaded is not None
         assert loaded.amendment_identity == revision.amendment_identity
 
         wrong_target = target.model_copy(update={"period": Period.from_year_and_code(2025, "2T")})
         filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: wrong_target}))
         with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid") as crossed:
-            calculation_repo.load()
+            calculation_repo.load(operation=operation)
         assert crossed.value.context == {"reason": "invalid_payload"}
 
         filing_repo.save(ModeloRecordCatalogue(records={target.filing_record_id: target}))
         without_taxpayer_authority = CalculationRevisionCatalogueRepository(objects=objects)
         with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid"):
-            without_taxpayer_authority.load()
+            without_taxpayer_authority.load(operation=operation)
 
 
 def _taxpayer_profile_record(*, operation: PinnedAuthorityOperation, tax_id: str) -> UserProfileRecord:
@@ -573,7 +573,7 @@ def test_invoice_lifecycle_scan_reads_a_sealed_rectificativa_only_with_the_profi
         )
 
         with open_test_profile_session(_BUCKET_ID):
-            without_identity = build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID)
+            without_identity = build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation)
             with pytest.raises(CalculationRevisionPersistenceError, match="payload is invalid"):
                 without_identity.sealed_revisions.sealed_revisions()
 

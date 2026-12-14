@@ -992,7 +992,7 @@ def test_m369_unresolved_oss_source_refuses_verification_and_export(
     assert finding.severity.value == "blocking"
     assert finding.legal_refs
     assert finding.source_refs
-    persisted = cr_repo.load().get(result.revision.calculation_revision_id)
+    persisted = cr_repo.load(operation=operation).get(result.revision.calculation_revision_id)
     assert persisted is not None
     assert persisted.state is CalculationRevisionState.BORRADOR
     output_path = tmp_path / "modelo-369.txt"
@@ -1097,7 +1097,7 @@ def test_m369_unrouted_observation_refuses_verification_and_export(
             ports=_calculation_ports_772,
             **retired_keyword,
         )
-    assert cr_repo.load().get(result.revision.calculation_revision_id) == result.revision
+    assert cr_repo.load(operation=operation).get(result.revision.calculation_revision_id) == result.revision
     assert (
         wu_repo.load().work_units[work_unit.work_unit_id].current_calculation_revision_id
         == result.revision.calculation_revision_id
@@ -1131,7 +1131,7 @@ def test_m369_unrouted_observation_refuses_verification_and_export(
     assert finding.source_refs
     source_ref = next(issue.source_ref for issue in result.revision.source_issues if issue.source_ref is not None)
     assert source_ref in str(finding.message_facts["source_ref_ids"]).split("|")
-    persisted = cr_repo.load().get(result.revision.calculation_revision_id)
+    persisted = cr_repo.load(operation=operation).get(result.revision.calculation_revision_id)
     assert persisted is not None
     assert persisted.state is CalculationRevisionState.BORRADOR
     output_path = tmp_path / "modelo-369-unrouted.txt"

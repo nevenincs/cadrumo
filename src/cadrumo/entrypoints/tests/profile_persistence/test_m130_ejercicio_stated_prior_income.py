@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....application.calculations.tests.local_filing_records import presented_locally
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -84,7 +86,7 @@ def _stated(revision: CalculationRevision) -> tuple[Decimal, tuple[tuple[str, in
 
 @pytest.mark.parametrize("year", _years())
 def test_one_statement_of_the_previous_income_serves_every_quarter_and_stays_editable(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, *, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),

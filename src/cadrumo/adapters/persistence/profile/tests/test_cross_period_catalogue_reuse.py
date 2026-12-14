@@ -40,7 +40,7 @@ def test_reused_catalogue_preserves_complete_verdict_and_standalone_reads(
         load_reports = reports.load
         reads = [0, 0, 0]
 
-        def counted_load(*, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+        def counted_load(*, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
             reads[0] += 1
             return load(operation=operation)
 

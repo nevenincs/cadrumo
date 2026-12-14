@@ -53,7 +53,9 @@ _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
-def test_file_refuses_persisted_registry_revision_divergence(repos: Repos) -> None:
+def test_file_refuses_persisted_registry_revision_divergence(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     """The filing decision boundary cannot consume values under a drifted schema."""
     wu_repo, cr_repo, _filing_repo, _vr_repo, _bv_repo = repos
     work_unit = seed_work_unit(wu_repo)
@@ -73,7 +75,7 @@ def test_file_refuses_persisted_registry_revision_divergence(repos: Repos) -> No
     # refusal, so an unrelated persistence failure cannot satisfy this test.
     with pytest.raises(ValidationError, match="saved rendering snapshot belongs to another calculation coordinate"):
         type(stale).model_validate(stale.model_dump(mode="python", context={"secure_calculation_revision": True}))
-    plant_calculation_revision_unchecked(cr_repo.load(), stale)
+    plant_calculation_revision_unchecked(cr_repo.load(operation=operation), stale)
 
     # The repository read refuses the planted row before the action reaches its
     # own divergence check.

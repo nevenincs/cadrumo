@@ -14,6 +14,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -110,7 +111,7 @@ def sealed_rows(
 
 
 def read_sealed_rows(
-    transaction_ids: tuple[str, ...], *, bucket_id: str, ports: LedgerActionPorts
+    transaction_ids: tuple[str, ...], *, bucket_id: str, ports: LedgerActionPorts, operation: PinnedAuthorityOperation
 ) -> tuple[LedgerSealedRow, ...]:
     """Load the catalogue and the finalized declarations once and answer every asked movement."""
     catalogue = ports.transaction_repository.load()
@@ -124,6 +125,7 @@ def read_sealed_rows(
         bucket_id=bucket_id,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        operation=operation,
     )
     return sealed_rows(transaction_ids, current=current, blockers_by_txid=blockers)
 
@@ -152,7 +154,9 @@ class LedgerSealedReadExecutor:
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
             return LedgerSealedReadResult(
                 profile_id=payload.profile_id,
-                rows=read_sealed_rows(payload.transaction_ids, bucket_id=bucket_id, ports=ports),
+                rows=read_sealed_rows(
+                    payload.transaction_ids, bucket_id=bucket_id, ports=ports, operation=context.authority_operation
+                ),
             )
 
         return await capture_read_result(context, read, task_name="ledger-sealed-read")

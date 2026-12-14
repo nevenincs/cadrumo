@@ -173,10 +173,12 @@ def _stated(work: SeededOperatorWork) -> str:
     return applied.calculation_revision_id
 
 
-def _assert_returned_to_no_calculation(work: SeededOperatorWork, withdrawn_id: str) -> None:
+def _assert_returned_to_no_calculation(
+    work: SeededOperatorWork, withdrawn_id: str, operation: PinnedAuthorityOperation
+) -> None:
     """The work unit holds no calculation, the withdrawn one is kept, and the declaration is as before the statement."""
     assert work.head() is None
-    assert work.ports.calculation_repository.load().get(withdrawn_id) is not None
+    assert work.ports.calculation_repository.load(operation=operation).get(withdrawn_id) is not None
     with pytest.raises(ModeloPriorCarryAbsenceUnstatedError) as refused:
         work.recalculate()
     verdict = refused.value.terminal_precondition_verdict
@@ -190,7 +192,9 @@ def _assert_returned_to_no_calculation(work: SeededOperatorWork, withdrawn_id: s
 
 
 @pytest.mark.parametrize("year", _renta_years())
-def test_withdrawing_one_carry_withdraws_the_statement_and_the_calculation(tmp_path: Path, year: int) -> None:
+def test_withdrawing_one_carry_withdraws_the_statement_and_the_calculation(
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
+) -> None:
     with (
         profile_adapter_composition(),
         seeded_operator_work(tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_FACTS) as renta,
@@ -202,14 +206,16 @@ def test_withdrawing_one_carry_withdraws_the_statement_and_the_calculation(tmp_p
         assert withdrawn.refusal is None
         assert withdrawn.effects[-1] is OperationEffect.UPDATED
         assert withdrawn.calculation_revision_id is None
-        _assert_returned_to_no_calculation(renta, stated)
+        _assert_returned_to_no_calculation(renta, stated, operation=operation)
 
         # Stating the carries again calculates the declaration again.
         assert _stated(renta) == stated
 
 
 @pytest.mark.parametrize("year", _renta_years())
-def test_withdrawing_every_carry_returns_the_declaration_to_no_calculation(tmp_path: Path, year: int) -> None:
+def test_withdrawing_every_carry_returns_the_declaration_to_no_calculation(
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
+) -> None:
     with (
         profile_adapter_composition(),
         seeded_operator_work(tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_FACTS) as renta,
@@ -220,11 +226,13 @@ def test_withdrawing_every_carry_returns_the_declaration_to_no_calculation(tmp_p
 
         assert withdrawn.refusal is None
         assert withdrawn.effects[-1] is OperationEffect.UPDATED
-        _assert_returned_to_no_calculation(renta, stated)
+        _assert_returned_to_no_calculation(renta, stated, operation=operation)
 
 
 @pytest.mark.parametrize("year", _renta_years())
-def test_a_withdrawal_that_would_discard_a_typed_value_is_refused_and_keeps_it(tmp_path: Path, year: int) -> None:
+def test_a_withdrawal_that_would_discard_a_typed_value_is_refused_and_keeps_it(
+    tmp_path: Path, year: int, *, operation: PinnedAuthorityOperation
+) -> None:
     with (
         profile_adapter_composition(),
         seeded_operator_work(tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_FACTS) as renta,
@@ -258,7 +266,7 @@ def test_a_withdrawal_that_would_discard_a_typed_value_is_refused_and_keeps_it(t
 
 @pytest.mark.parametrize("year", _renta_years())
 def test_a_withdrawal_from_a_declaration_recorded_as_filed_is_refused_with_the_amendment(
-    tmp_path: Path, year: int
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
 ) -> None:
     with (
         profile_adapter_composition(),
@@ -266,7 +274,7 @@ def test_a_withdrawal_from_a_declaration_recorded_as_filed_is_refused_with_the_a
     ):
         _stated(renta)
         # Recorded as filed: the head's lifecycle moves in place, as verification and a local filing move it.
-        catalogue = renta.ports.calculation_repository.load()
+        catalogue = renta.ports.calculation_repository.load(operation=operation)
         head = renta.require_head()
         moved_at = head.updated_at
         filed = head.model_copy(
@@ -313,7 +321,7 @@ def test_the_preview_of_a_carry_withdrawal_says_the_calculation_is_withdrawn(tmp
         outcome = preflight_modelo_edit(
             submission,
             work_catalogue=renta.ports.work_unit_repository.load(),
-            calculation_catalogue=renta.ports.calculation_repository.load(),
+            calculation_catalogue=renta.ports.calculation_repository.load(operation=renta.operation),
             tax_id_format=runtime_tax_id_format(authority=renta.operation),
             prior_carry_bindings=prior_carry_binding_ids(renta.operation, submission),
             carry_bindings=calculation_refusing_carry_bindings(revision),
@@ -333,7 +341,9 @@ def test_the_preview_of_a_carry_withdrawal_says_the_calculation_is_withdrawn(tmp
 
 
 @pytest.mark.parametrize("year", _renta_years())
-def test_an_edit_that_leaves_the_carries_unstated_names_their_refusal_and_statement(tmp_path: Path, year: int) -> None:
+def test_an_edit_that_leaves_the_carries_unstated_names_their_refusal_and_statement(
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
+) -> None:
     with (
         profile_adapter_composition(),
         seeded_operator_work(tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_FACTS) as renta,
@@ -436,7 +446,7 @@ def _assert_names_calculating(error: CadrumoError) -> None:
     assert verdict.action.action_id == "operator.modelo.work.calculate"
 
 
-def _verified_then_withdrawn(renta: SeededOperatorWork) -> CalculationRevision:
+def _verified_then_withdrawn(renta: SeededOperatorWork, operation: PinnedAuthorityOperation) -> CalculationRevision:
     """State the carries, record the calculation as verified, withdraw it, and return it as stored."""
     _stated(renta)
     head = renta.require_head()
@@ -448,11 +458,13 @@ def _verified_then_withdrawn(renta: SeededOperatorWork) -> CalculationRevision:
         }
     )
     renta.ports.calculation_repository.save(
-        upsert_calculation_revision(renta.ports.calculation_repository.load(), verified)
+        upsert_calculation_revision(renta.ports.calculation_repository.load(operation=operation), verified)
     )
     assert renta.apply(binding=(_withdraw(_PENDING_CARRIES[0]),)).refusal is None
     # Nothing is deleted: the withdrawn calculation keeps its verified state.
-    assert renta.ports.calculation_repository.load().get(verified.calculation_revision_id) == verified
+    assert (
+        renta.ports.calculation_repository.load(operation=operation).get(verified.calculation_revision_id) == verified
+    )
     return verified
 
 
@@ -464,7 +476,7 @@ def test_no_lifecycle_step_takes_a_withdrawn_verified_calculation_as_the_declara
         profile_adapter_composition(),
         seeded_operator_work(tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_FACTS) as renta,
     ):
-        withdrawn = _verified_then_withdrawn(renta)
+        withdrawn = _verified_then_withdrawn(renta, operation=renta.operation)
         withdrawn_id = withdrawn.calculation_revision_id
         unit = renta.ports.work_unit_repository.load().get(renta.work_unit_id)
         assert unit is not None
@@ -494,7 +506,7 @@ def test_no_lifecycle_step_takes_a_withdrawn_verified_calculation_as_the_declara
                 operation=renta.operation,
             )
         _assert_names_calculating(export_refused.value)
-        assert renta.ports.calculation_repository.load().get(withdrawn_id) == withdrawn
+        assert renta.ports.calculation_repository.load(operation=renta.operation).get(withdrawn_id) == withdrawn
 
 
 def _empty_ledger(bucket_id: str, period: Period) -> LedgerStatusReport:
@@ -523,7 +535,7 @@ def test_the_declaration_lists_and_overview_show_no_current_calculation_after_a_
         profile_adapter_composition(),
         seeded_operator_work(tmp_path, modelo="100", filing_year=year, period_code="0A", extra_facts=_FACTS) as renta,
     ):
-        withdrawn = _verified_then_withdrawn(renta)
+        withdrawn = _verified_then_withdrawn(renta, operation=renta.operation)
         units = renta.ports.work_unit_repository.load()
         (unit,) = units.values()
 
@@ -531,7 +543,7 @@ def test_the_declaration_lists_and_overview_show_no_current_calculation_after_a_
             operation=renta.operation,
             bucket_id=unit.bucket_id,
             work_units=units,
-            calculation_revisions=renta.ports.calculation_repository.load(),
+            calculation_revisions=renta.ports.calculation_repository.load(operation=renta.operation),
             filing_records=ModeloRecordCatalogue(),
             lifecycle_facts=(),
             zone_observations=tuple(

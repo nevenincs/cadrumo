@@ -53,7 +53,7 @@ from cadrumo.core.casilla_value_kind import CasillaValueKind
 from cadrumo.core.config import Settings
 from cadrumo.core.json_contract import NoticeSeverity
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import RegistryModeloObservation
 from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.domain.calculations.registry.tests.registry_observations import (
@@ -261,7 +261,7 @@ def test_the_request_type_signal_survives_a_strict_persistence_roundtrip(tmp_pat
 
 
 def test_a_receipt_reaches_its_filing_even_though_its_identifier_is_not_the_register_expediente_id(
-    tmp_path: Path,
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     """A receipt that belongs to the filing is enrolled and reconciled; its own identifier is not consulted.
 
@@ -298,7 +298,7 @@ def test_a_receipt_reaches_its_filing_even_though_its_identifier_is_not_the_regi
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
         observation = stored_130_justificante_observation(store, expediente_id=register_expediente_id)
-        filing = seed_current_130_filing(bucket_id=bucket_id)
+        filing = seed_current_130_filing(bucket_id=bucket_id, operation=operation)
 
         with bundled_indexed_authority().operation() as operation:
             result = enroll_filed_justificante_evidence(
@@ -328,7 +328,7 @@ def test_a_receipt_reaches_its_filing_even_though_its_identifier_is_not_the_regi
 
 
 def test_a_receipt_is_refused_when_its_csv_is_not_the_csv_its_bytes_were_fetched_under(
-    tmp_path: Path,
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     """The csv check is what refuses a mis-paired artefact, now that the identifier axis is gone.
 
@@ -345,7 +345,7 @@ def test_a_receipt_is_refused_when_its_csv_is_not_the_csv_its_bytes_were_fetched
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
         observation = stored_130_justificante_observation(store, captured_csv="QQQQ7777WWWW3333")
-        seed_current_130_filing(bucket_id=bucket_id)
+        seed_current_130_filing(bucket_id=bucket_id, operation=operation)
 
         with bundled_indexed_authority().operation() as operation:
             result = enroll_filed_justificante_evidence(
@@ -374,7 +374,7 @@ def test_a_receipt_is_refused_when_its_csv_is_not_the_csv_its_bytes_were_fetched
 
 
 def test_a_receipt_is_refused_when_no_csv_can_be_recovered_from_the_artefact_url(
-    tmp_path: Path,
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     """A source URL carrying no csv is reported as a non-match, never an exception.
 
@@ -396,7 +396,7 @@ def test_a_receipt_is_refused_when_no_csv_can_be_recovered_from_the_artefact_url
                 ),
             },
         )
-        seed_current_130_filing(bucket_id=bucket_id)
+        seed_current_130_filing(bucket_id=bucket_id, operation=operation)
 
         with bundled_indexed_authority().operation() as operation:
             result = enroll_filed_justificante_evidence(
@@ -411,7 +411,7 @@ def test_a_receipt_is_refused_when_no_csv_can_be_recovered_from_the_artefact_url
 
 
 def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_cannot(
-    tmp_path: Path,
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
 ) -> None:
     """Two Modelo 303 filings for one period are discriminated by csv alone.
 
@@ -444,7 +444,7 @@ def test_the_csv_check_tells_two_same_period_filings_apart_where_the_other_axes_
 
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
-        filing = seed_current_303_filing(bucket_id=bucket_id)
+        filing = seed_current_303_filing(bucket_id=bucket_id, operation=operation)
 
         wrong_filing = stored_303_justificante_observation(
             store,
@@ -556,7 +556,9 @@ _UNREACHED_JUSTIFICANTE_CASES = (
 )
 
 
-def test_each_unreached_justificante_outcome_reports_its_own_reason(tmp_path: Path) -> None:
+def test_each_unreached_justificante_outcome_reports_its_own_reason(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """Five dead ends that used to share one shape now name themselves.
 
     A capture that extracted casillas while enrolling nothing reported an
@@ -571,7 +573,7 @@ def test_each_unreached_justificante_outcome_reports_its_own_reason(tmp_path: Pa
         for case_id, mutate in _UNREACHED_JUSTIFICANTE_CASES:
             store = FiledDeclaracionObservationStore(tmp_path / f"unreached-{case_id}")
             observation = mutate(store)
-            seed_current_130_filing(bucket_id=bucket_id)
+            seed_current_130_filing(bucket_id=bucket_id, operation=operation)
 
             with bundled_indexed_authority().operation() as operation:
                 result = enroll_filed_justificante_evidence(
@@ -606,7 +608,9 @@ def test_each_unreached_justificante_outcome_reports_its_own_reason(tmp_path: Pa
     )
 
 
-def test_an_enrollment_that_saves_evidence_raises_no_unreached_notice(tmp_path: Path) -> None:
+def test_an_enrollment_that_saves_evidence_raises_no_unreached_notice(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     """The notice channel stays empty on the success path.
 
     Without this, a change emitting the notice unconditionally would still pass
@@ -616,7 +620,7 @@ def test_an_enrollment_that_saves_evidence_raises_no_unreached_notice(tmp_path: 
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")
         observation = stored_130_justificante_observation(store)
-        seed_current_130_filing(bucket_id=bucket_id)
+        seed_current_130_filing(bucket_id=bucket_id, operation=operation)
 
         with bundled_indexed_authority().operation() as operation:
             result = enroll_filed_justificante_evidence(

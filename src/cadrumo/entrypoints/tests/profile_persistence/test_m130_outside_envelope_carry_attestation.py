@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from ....application.calculations.cross_period_clean_state import cross_period_dependency_requirements
@@ -168,7 +170,9 @@ def test_the_statement_is_refused_once_a_source_is_held(tmp_path: Path) -> None:
     assert applied.calculation_revision_id is None
 
 
-def test_a_stated_figure_clears_the_dependency_as_stated_and_verification_reports_it(tmp_path: Path) -> None:
+def test_a_stated_figure_clears_the_dependency_as_stated_and_verification_reports_it(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     floor = _support_floor()
     with (
         profile_adapter_composition(),
@@ -219,7 +223,9 @@ def test_a_stated_zero_is_one_statement_and_is_not_counted_again_as_a_zero_exemp
     ]
 
 
-def test_a_figure_merely_typed_does_not_clear_the_dependency(tmp_path: Path) -> None:
+def test_a_figure_merely_typed_does_not_clear_the_dependency(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     floor = _support_floor()
     with (
         profile_adapter_composition(),
@@ -238,7 +244,9 @@ def test_a_figure_merely_typed_does_not_clear_the_dependency(tmp_path: Path) -> 
     assert not [finding for finding in findings if finding.message_locale_key == _ATTESTED_KEY]
 
 
-def test_a_typed_figure_over_the_statement_withdraws_it_and_the_dependency_blocks_again(tmp_path: Path) -> None:
+def test_a_typed_figure_over_the_statement_withdraws_it_and_the_dependency_blocks_again(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     floor = _support_floor()
     with (
         profile_adapter_composition(),
@@ -256,7 +264,9 @@ def test_a_typed_figure_over_the_statement_withdraws_it_and_the_dependency_block
     assert not [finding for finding in findings if finding.message_locale_key == _ATTESTED_KEY]
 
 
-def test_removing_the_override_withdraws_the_statement_with_the_figure(tmp_path: Path) -> None:
+def test_removing_the_override_withdraws_the_statement_with_the_figure(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     floor = _support_floor()
     with (
         profile_adapter_composition(),

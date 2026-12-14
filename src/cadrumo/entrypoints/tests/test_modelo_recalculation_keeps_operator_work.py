@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SEEDED_AT, seeded_operator_work
 
 from ...application.modelo.calculation_bucket_actions import (
@@ -40,7 +41,7 @@ def _intent(
     return ModeloScalarEditIntentV1(address=ModeloEditScalarAddressV1(casilla_id=casilla_id), kind=kind, value=value)
 
 
-def test_recalculating_keeps_manual_values_and_clears(tmp_path: Path) -> None:
+def test_recalculating_keeps_manual_values_and_clears(tmp_path: Path, *, operation: PinnedAuthorityOperation) -> None:
     with seeded_operator_work(tmp_path) as work:
         applied = work.apply(
             scalar=(

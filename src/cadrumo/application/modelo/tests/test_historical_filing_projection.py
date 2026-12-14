@@ -9,6 +9,8 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.formula_runtime import RegistryCalculationUnresolvedOutcome
@@ -87,7 +89,9 @@ def _revision() -> CalculationRevision:
     )
 
 
-def test_real_filing_view_selects_historical_content_and_keeps_current_layers_separate() -> None:
+def test_real_filing_view_selects_historical_content_and_keeps_current_layers_separate(
+    operation: PinnedAuthorityOperation,
+) -> None:
     revision = _revision()
     unit, source_record = source()
     record = source_record.model_copy(
@@ -112,7 +116,9 @@ def test_real_filing_view_selects_historical_content_and_keeps_current_layers_se
         ),
     )
     result = capture(
-        ModeloFilingRecordViewRequest(profile_id=PROFILE, filing_record_id=record.filing_record_id), bundle
+        ModeloFilingRecordViewRequest(profile_id=PROFILE, filing_record_id=record.filing_record_id),
+        bundle,
+        operation=operation,
     )
     historical = result.historical_content
     assert historical.availability == "available"
@@ -126,11 +132,12 @@ def test_real_filing_view_selects_historical_content_and_keeps_current_layers_se
     assert ModeloHistoricalFilingContentProjection.model_validate_json(historical.model_dump_json()) == historical
 
 
-def test_missing_saved_revision_cannot_substitute_current_values() -> None:
+def test_missing_saved_revision_cannot_substitute_current_values(operation: PinnedAuthorityOperation) -> None:
     _unit, record = source()
     result = capture(
         ModeloFilingRecordViewRequest(profile_id=PROFILE, filing_record_id=record.filing_record_id),
         filing_record_view_operation_bundle(),
+        operation=operation,
     )
     assert result.historical_content.availability == "missing"
     assert result.historical_content.observations == ()

@@ -17,6 +17,7 @@ from cadrumo.application.ledger.manual_read import (
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
 from cadrumo.application.ledger.review_projection import ledger_transaction_review_status
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionNotFoundError
 
@@ -180,7 +181,7 @@ def test_summarize_manual_transactions_reports_bucket_status_and_readiness(
 
 
 def test_summarize_manual_transactions_counts_an_excluded_row_without_failing(
-    secure_objects: SecureObjectRepository,
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects, bucket_id=BUCKET_ID)
     with ledger_ports_for_test(
@@ -223,6 +224,7 @@ def test_summarize_manual_transactions_counts_an_excluded_row_without_failing(
             work_unit_repository=ports.work_unit_repository,
             calculation_repository=ports.calculation_repository,
             occurred_at=datetime(2026, 5, 6, 8, 0, tzinfo=UTC),
+            operation=operation,
         )
 
     with ledger_ports_for_test(

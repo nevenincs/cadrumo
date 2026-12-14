@@ -295,7 +295,9 @@ def _profile_amend_catalogue_state(
         return (
             work_unit_catalogue_repository(bucket_id=bucket_id).load(),
             modelo_record_catalogue_repository(bucket_id=bucket_id).load(),
-            calculation_revision_catalogue_repository(bucket_id=bucket_id, operation=operation).load(),
+            calculation_revision_catalogue_repository(bucket_id=bucket_id, operation=operation).load(
+                operation=operation
+            ),
         )
 
 

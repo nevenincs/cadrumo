@@ -15,7 +15,7 @@ from cadrumo.application.modelo.filing_actions import file_modelo_revision
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from cadrumo.application.modelo.work_lifecycle import discard_work_unit
 from cadrumo.core.operator_action_enums import NoRecoveryOutcome
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
 from cadrumo.entrypoints.adapter_composition_work_ports import (
     build_calculation_action_ports,
@@ -143,7 +143,7 @@ def _calculated_target(repos: Repos):
     return work_unit, revision
 
 
-def _verified_target(repos: Repos):
+def _verified_target(repos: Repos, operation: PinnedAuthorityOperation):
     """Create a real granting report with the shared clean-source fixture."""
     work_unit, revision = _calculated_target(repos)
     (
@@ -166,7 +166,7 @@ def _verified_target(repos: Repos):
         clock=T2,
     )
     assert report.granted_verificado_completo is True
-    stored = calculation_repository.load().get(revision.calculation_revision_id)
+    stored = calculation_repository.load(operation=operation).get(revision.calculation_revision_id)
     assert stored is not None
     assert stored.state is CalculationRevisionState.VERIFICADO_COMPLETO
     return work_unit, revision
@@ -183,7 +183,9 @@ def _discard_target(*, work_unit, repos: Repos) -> None:
     )
 
 
-def _catalogue_snapshot(repos: Repos) -> tuple[object, object, object, object, object]:
+def _catalogue_snapshot(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> tuple[object, object, object, object, object]:
     (
         work_unit_repository,
         calculation_repository,
@@ -193,7 +195,7 @@ def _catalogue_snapshot(repos: Repos) -> tuple[object, object, object, object, o
     ) = repos
     return (
         work_unit_repository.load(),
-        calculation_repository.load(),
+        calculation_repository.load(operation=operation),
         filing_repository.load(),
         verification_repository.load(),
         bucket_event_repository.load(),
@@ -224,11 +226,13 @@ def _assert_terminal_parent_refusal(
     assert failure.verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
 
 
-def test_direct_verify_rejects_discarded_draft_without_creating_a_report_or_event(repos: Repos) -> None:
+def test_direct_verify_rejects_discarded_draft_without_creating_a_report_or_event(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """The application service refuses before draft verification can persist anything."""
     work_unit, revision = _calculated_target(repos)
     _discard_target(work_unit=work_unit, repos=repos)
-    before = _catalogue_snapshot(repos)
+    before = _catalogue_snapshot(repos, operation=operation)
 
     with pytest.raises(CalculationRevisionNotFoundError) as raised:
         _verify_with_repositories(revision.calculation_revision_id, repos)
@@ -239,14 +243,16 @@ def test_direct_verify_rejects_discarded_draft_without_creating_a_report_or_even
         calculation_revision_id=revision.calculation_revision_id,
         work_unit_id=work_unit.work_unit_id,
     )
-    assert _catalogue_snapshot(repos) == before
+    assert _catalogue_snapshot(repos, operation=operation) == before
 
 
-def test_direct_verify_rejects_discarded_verified_revision_before_idempotent_return(repos: Repos) -> None:
+def test_direct_verify_rejects_discarded_verified_revision_before_idempotent_return(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """A discarded parent beats the verified-revision no-op and leaves its report untouched."""
-    work_unit, revision = _verified_target(repos)
+    work_unit, revision = _verified_target(repos, operation=operation)
     _discard_target(work_unit=work_unit, repos=repos)
-    before = _catalogue_snapshot(repos)
+    before = _catalogue_snapshot(repos, operation=operation)
 
     with pytest.raises(CalculationRevisionNotFoundError) as raised:
         _verify_with_repositories(revision.calculation_revision_id, repos)
@@ -257,12 +263,14 @@ def test_direct_verify_rejects_discarded_verified_revision_before_idempotent_ret
         calculation_revision_id=revision.calculation_revision_id,
         work_unit_id=work_unit.work_unit_id,
     )
-    assert _catalogue_snapshot(repos) == before
+    assert _catalogue_snapshot(repos, operation=operation) == before
 
 
-def test_direct_file_rejects_discarded_verified_revision_without_a_filing(repos: Repos) -> None:
+def test_direct_file_rejects_discarded_verified_revision_without_a_filing(
+    repos: Repos, operation: PinnedAuthorityOperation
+) -> None:
     """The file service reads the same lifecycle authority before creating a record."""
-    work_unit, revision = _verified_target(repos)
+    work_unit, revision = _verified_target(repos, operation=operation)
     (
         work_unit_repository,
         calculation_repository,
@@ -277,7 +285,7 @@ def test_direct_file_rejects_discarded_verified_revision_without_a_filing(repos:
     )
     assert len(granting) == 1
     _discard_target(work_unit=work_unit, repos=repos)
-    before = _catalogue_snapshot(repos)
+    before = _catalogue_snapshot(repos, operation=operation)
 
     with pytest.raises(CalculationRevisionNotFoundError) as raised:
         _file_modelo_revision(
@@ -300,4 +308,4 @@ def test_direct_file_rejects_discarded_verified_revision_without_a_filing(repos:
         calculation_revision_id=revision.calculation_revision_id,
         work_unit_id=work_unit.work_unit_id,
     )
-    assert _catalogue_snapshot(repos) == before
+    assert _catalogue_snapshot(repos, operation=operation) == before

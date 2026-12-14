@@ -77,7 +77,7 @@ from ....core.secure_object_write import (
     SecureObjectWriteUnit,
 )
 from ....core.time.clock import now, today_madrid
-from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.form_codes import form_for_role
 from ....domain.calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ....domain.calculations.registry.schema import RegistrySnapshot
@@ -548,7 +548,7 @@ class CalculationRevisionCatalogueRepository:
         """
         return self._storage.exists()
 
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         """Load and decrypt the persisted calculation-revision catalogue.
 
         A calculation revision is a dated, computed version of a modelo's casilla
@@ -570,9 +570,6 @@ class CalculationRevisionCatalogueRepository:
                 supports, or an integrity error surfaces while decrypting and
                 decoding the record.
         """
-        if operation is None:
-            with bundled_indexed_authority().operation() as indexed_operation:
-                return self.load(operation=indexed_operation)
         catalogue, _revision_id = self._load_revisioned(operation=operation)
         return catalogue
 

@@ -359,7 +359,7 @@ def seeded_modelo_edit_submission(
         )
     objects = secure_object_repository_for_active_bucket()
     work_catalogue = WorkUnitCatalogueRepository(objects=objects).load()
-    calculation_catalogue = CalculationRevisionCatalogueRepository(objects=objects).load()
+    calculation_catalogue = CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation)
     current_unit = work_catalogue.get(unit.work_unit_id)
     if current_unit is None:
         raise AssertionError("the edit conformance fixture lost its seeded work unit")

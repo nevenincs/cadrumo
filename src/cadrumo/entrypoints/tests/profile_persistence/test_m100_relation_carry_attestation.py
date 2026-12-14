@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.profile.inventory import InventoryLedgerRepository
 from ....adapters.persistence.storage.operator_scope import build_operator_scope_ports
@@ -192,7 +194,9 @@ def test_the_statement_is_refused_once_any_one_quarter_is_held(tmp_path: Path, h
     assert applied.calculation_revision_id is None
 
 
-def test_a_statement_names_every_quarter_and_clears_each_as_stated(tmp_path: Path) -> None:
+def test_a_statement_names_every_quarter_and_clears_each_as_stated(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     year = _year()
     with (
         profile_adapter_composition(),
@@ -227,7 +231,9 @@ def test_a_statement_names_every_quarter_and_clears_each_as_stated(tmp_path: Pat
         assert finding.message_facts["target_modelo"] == "100"
 
 
-def test_a_figure_merely_typed_over_the_relation_does_not_clear_the_quarters(tmp_path: Path) -> None:
+def test_a_figure_merely_typed_over_the_relation_does_not_clear_the_quarters(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with (
         profile_adapter_composition(),
         _annual_work(tmp_path) as work,
@@ -244,7 +250,9 @@ def test_a_figure_merely_typed_over_the_relation_does_not_clear_the_quarters(tmp
     assert not [finding for finding in findings if finding.message_locale_key == _ATTESTED_KEY]
 
 
-def test_a_statement_for_one_relation_leaves_the_sibling_relation_to_its_own_sources(tmp_path: Path) -> None:
+def test_a_statement_for_one_relation_leaves_the_sibling_relation_to_its_own_sources(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with (
         profile_adapter_composition(),
         _annual_work(tmp_path) as work,

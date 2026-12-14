@@ -160,7 +160,7 @@ def test_export_refuses_an_amendment_carrying_contributors(
     with_contributors = contributed.model_copy(
         update={"calculation_revision_id": derive_calculation_revision_id_from_revision(contributed)}
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), with_contributors))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), with_contributors))
 
     # Exercise the public export boundary: the persisted revision has no ledger
     # snapshot/evidence for its contributor, so export must refuse before bytes
@@ -245,7 +245,7 @@ def test_split_amendment_write_shape_commits_between_catalogues(
             clock=T4,
             operation=operation,
         )
-    revisions = cr_repo.load()
+    revisions = cr_repo.load(operation=operation)
     filings = fr_repo.load()
     work_units = wu_repo.load()
     events = bv_repo.load()

@@ -58,12 +58,14 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 _EDIT_APPLY = "modelo.edit.apply"
 
 
-def _catalogue_digests() -> tuple[str, str]:
+def _catalogue_digests(operation: PinnedAuthorityOperation) -> tuple[str, str]:
     """Fingerprint the active bucket's work and calculation catalogues."""
     objects = secure_object_repository_for_active_bucket()
     return (
         content_hash_hex(WorkUnitCatalogueRepository(objects=objects).load().model_dump(mode="json")),
-        content_hash_hex(CalculationRevisionCatalogueRepository(objects=objects).load().model_dump(mode="json")),
+        content_hash_hex(
+            CalculationRevisionCatalogueRepository(objects=objects).load(operation=operation).model_dump(mode="json")
+        ),
     )
 
 
@@ -141,12 +143,12 @@ def test_a_refused_edit_settles_refused_with_its_family_code_and_writes_nothing(
         typed = {str(intent.value) for intent in submission.scalar_intents if intent.value is not None}
         refused = ModeloEditApplySubmissionV1.from_submission(submission)
         payload = ModeloEditOperatorInputV2(submission=refused, output_language=OutputLanguage.EN)
-        catalogues_before = _catalogue_digests()
+        catalogues_before = _catalogue_digests(operation=operation)
 
         _submitted, observed = asyncio.run(
             driver.run(definition_id=_EDIT_APPLY, subject_ref=work_unit_id, payload=payload)
         )
-        catalogues_after = _catalogue_digests()
+        catalogues_after = _catalogue_digests(operation=operation)
         contract = registry.lookup_public_contract(_EDIT_APPLY)
         resolved = asyncio.run(
             driver.services.result.resolve(

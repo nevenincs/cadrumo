@@ -231,7 +231,7 @@ class _Executor(Protocol):
 
 
 class _OperationLoadRepository(Protocol):
-    def load(self, *, operation: PinnedAuthorityOperation | None = None) -> Any: ...
+    def load(self, *, operation: PinnedAuthorityOperation) -> Any: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -325,7 +325,7 @@ def _observe_repository_load(
 ) -> None:
     original_load = repository.load
 
-    def observe(*, operation: PinnedAuthorityOperation | None = None) -> Any:
+    def observe(*, operation: PinnedAuthorityOperation) -> Any:
         observed_operations.append(operation)
         return original_load(operation=operation)
 
@@ -474,9 +474,7 @@ def test_the_form_keeps_its_final_encrypted_parent_validation(tmp_path: Path, mo
         original_load = ports.calculations.load
         reads = 0
 
-        def read_with_parent_removed(
-            *, operation: PinnedAuthorityOperation | None = None
-        ) -> CalculationRevisionCatalogue:
+        def read_with_parent_removed(*, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
             nonlocal reads
             reads += 1
             if reads == 2:

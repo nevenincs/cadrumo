@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....application.modelo.action_errors import ModeloEditPriorValueSourceHeldError
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -105,7 +107,9 @@ def _present_locally(first: SeededOperatorWork) -> None:
     )
 
 
-def test_a_figure_stated_where_no_earlier_quarter_is_held_is_carried(tmp_path: Path) -> None:
+def test_a_figure_stated_where_no_earlier_quarter_is_held_is_carried(
+    tmp_path: Path, *, operation: PinnedAuthorityOperation
+) -> None:
     with _second_quarter(tmp_path) as work:
         work.sibling("1T").recalculate()
         refusal = _attest(work, _STATED)
@@ -116,7 +120,7 @@ def test_a_figure_stated_where_no_earlier_quarter_is_held_is_carried(tmp_path: P
 
 
 def test_a_figure_stated_over_a_locally_presented_quarter_names_it_and_binds_its_declaration_to_the_door(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with _second_quarter(tmp_path) as work:
         first = work.sibling("1T")

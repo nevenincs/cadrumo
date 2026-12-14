@@ -128,7 +128,9 @@ def _verification_repositories_for_test(repos: Repos):
     )
 
 
-def test_verify_refuses_persisted_registry_revision_divergence(repos: Repos) -> None:
+def test_verify_refuses_persisted_registry_revision_divergence(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     """Verification cannot interpret a stored calculation under a different schema."""
     wu_repo, cr_repo, _, _vr_repo, _bv_repo = repos
     work_unit = seed_work_unit(wu_repo)
@@ -145,7 +147,7 @@ def test_verify_refuses_persisted_registry_revision_divergence(repos: Repos) -> 
     # refusal, so an unrelated persistence failure cannot satisfy this test.
     with pytest.raises(ValidationError, match="saved rendering snapshot belongs to another calculation coordinate"):
         type(stale).model_validate(stale.model_dump(mode="python", context={"secure_calculation_revision": True}))
-    plant_calculation_revision_unchecked(cr_repo.load(), stale)
+    plant_calculation_revision_unchecked(cr_repo.load(operation=operation), stale)
 
     # The repository read refuses the planted row before the action reaches its
     # own divergence check.
@@ -189,7 +191,7 @@ def test_verify_rechecks_sources_for_a_closed_past_period_real_registry(
     load = cr_repo.load
     load_revisioned = cr_repo.load_revisioned
 
-    def counted_load(*, operation: PinnedAuthorityOperation | None = None) -> CalculationRevisionCatalogue:
+    def counted_load(*, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
         reads.append("load")
         return load(operation=operation)
 
@@ -671,7 +673,9 @@ def test_verify_reverify_collapses_to_existing_report_real_registry(
     assert refreshed_state is CalculationRevisionState.VERIFICADO_COMPLETO
 
 
-def test_verify_refuses_non_draft_revision_with_no_granting_report(repos: Repos) -> None:
+def test_verify_refuses_non_draft_revision_with_no_granting_report(
+    repos: Repos, *, operation: PinnedAuthorityOperation
+) -> None:
     """The idempotent collapse stays guarded: a non-draft revision with NO granting
     report is an inconsistent state that still refuses.
 
@@ -700,7 +704,7 @@ def test_verify_refuses_non_draft_revision_with_no_granting_report(repos: Repos)
             "updated_at": T2,
         }
     )
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), verified))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), verified))
     assert verified.state is CalculationRevisionState.VERIFICADO_COMPLETO
 
     with (
@@ -926,8 +930,11 @@ def _grant_without_lock(repos: Repos) -> _GrantWithoutLock:
 
     first = verify(T2, "operator-A")
     assert first.granted_verificado_completo is True
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
-    assert cr_repo.load().revisions[revision.calculation_revision_id].state is CalculationRevisionState.BORRADOR
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
+    assert (
+        cr_repo.load(operation=operation).revisions[revision.calculation_revision_id].state
+        is CalculationRevisionState.BORRADOR
+    )
     return _GrantWithoutLock(work_unit.bucket_id, revision.calculation_revision_id, first, verify)
 
 

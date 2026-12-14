@@ -132,6 +132,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
         bucket_event_repository=event_repository,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     assert dry_run_removal.blocking_modelo_references[0].modelo == "303"
     with pytest.raises(TransactionValidationError, match="finalized modelo"):
@@ -143,6 +144,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
             bucket_event_repository=event_repository,
             work_unit_repository=work_unit_repository,
             calculation_repository=calculation_repository,
+            operation=operation,
         )
     with (
         pytest.raises(TransactionValidationError, match="finalized modelo"),
@@ -171,6 +173,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
             bucket_event_repository=event_repository,
             work_unit_repository=work_unit_repository,
             calculation_repository=calculation_repository,
+            operation=operation,
         )
     dry_run_reset = reset_ledger_catalogue(
         bucket_id=BUCKET_ID,
@@ -180,6 +183,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
         bucket_event_repository=event_repository,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+        operation=operation,
     )
     assert dry_run_reset.blocking_modelo_references[0].modelo == "303"
     with pytest.raises(TransactionValidationError, match="finalized modelo"):
@@ -190,6 +194,7 @@ def test_finalized_modelo_reference_blocks_lifecycle_removal_prior_id_and_reset(
             bucket_event_repository=event_repository,
             work_unit_repository=work_unit_repository,
             calculation_repository=calculation_repository,
+            operation=operation,
         )
 
     persisted = transaction_repository.load()

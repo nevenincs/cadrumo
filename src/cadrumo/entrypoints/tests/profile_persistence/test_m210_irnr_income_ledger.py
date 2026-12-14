@@ -708,7 +708,7 @@ def test_m210_ledger_mode_evidence_bundle_records_no_manual_gross_income(
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 operation=operation,
             ).report
-        verified_ledger = calculation_repository.load().get(ledger.calculation_revision_id)
+        verified_ledger = calculation_repository.load(operation=operation).get(ledger.calculation_revision_id)
 
     assert verification.granted_verificado_completo is True
     assert verified_ledger is not None

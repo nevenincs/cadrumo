@@ -17,6 +17,8 @@ import pytest
 from textual.pilot import Pilot
 from textual.widgets import OptionList, Static
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ......adapters.persistence.profile.counterparty_establishment import CounterpartyEstablishmentRepository
 from ......adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
 from ......adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
@@ -170,13 +172,14 @@ def _installed(work: SeededOperatorWork) -> InstalledModeloWorkbench:
 @pytest.mark.parametrize("language", tuple(OutputLanguage))
 @pytest.mark.unit
 def test_real_encrypted_calculation_rows_reach_the_installed_form(
-    shared_m349_work: SeededOperatorWork,
-    language: OutputLanguage,
+    shared_m349_work: SeededOperatorWork, language: OutputLanguage, operation: PinnedAuthorityOperation
 ) -> None:
     m349_work = shared_m349_work
     unit, calculated = m349_work.work_unit, m349_work.require_head()
     stored = (
-        CalculationRevisionCatalogueRepository(bucket_id=unit.bucket_id).load().get(calculated.calculation_revision_id)
+        CalculationRevisionCatalogueRepository(bucket_id=unit.bucket_id)
+        .load(operation=operation)
+        .get(calculated.calculation_revision_id)
     )
     assert stored is not None and stored.detail_rows == calculated.detail_rows
     assert "detail_rows" in stored.model_fields_set
@@ -197,7 +200,7 @@ def test_real_encrypted_calculation_rows_reach_the_installed_form(
 
 @pytest.mark.unit
 def test_explicit_empty_and_omitted_legacy_detail_channels_survive_real_encrypted_reload(
-    m349_work: SeededOperatorWork,
+    m349_work: SeededOperatorWork, operation: PinnedAuthorityOperation
 ) -> None:
     unit = m349_work.work_unit
     m349_work.ports.invoice_repository.save(build_invoice_catalogue(()))
@@ -208,7 +211,7 @@ def test_explicit_empty_and_omitted_legacy_detail_channels_survive_real_encrypte
     )
     assert result.revision.detail_rows == ()
     repository = CalculationRevisionCatalogueRepository(bucket_id=unit.bucket_id)
-    catalogue = repository.load()
+    catalogue = repository.load(operation=operation)
     head = catalogue.get(result.revision.calculation_revision_id)
     assert head is not None and "detail_rows" in head.model_fields_set
     before = _installed(m349_work).load(OutputLanguage.EN).form
@@ -227,7 +230,7 @@ def test_explicit_empty_and_omitted_legacy_detail_channels_survive_real_encrypte
     secure_object_repository_for_bucket(unit.bucket_id).save_many(
         (write.model_copy(update={"payload": json.dumps(payload).encode("utf-8")}),)
     )
-    legacy = repository.load().get(head.calculation_revision_id)
+    legacy = repository.load(operation=operation).get(head.calculation_revision_id)
     assert legacy is not None and "detail_rows" not in legacy.model_fields_set
     assert legacy.calculation_revision_id == head.calculation_revision_id
     after = _installed(m349_work).load(OutputLanguage.EN).form
@@ -337,6 +340,8 @@ async def test_installed_saved_records_are_read_only_visible_content_in_each_ter
     language: OutputLanguage,
     size: tuple[int, int],
     appearance: str,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     m349_work = shared_m349_work
     unit, calculated = m349_work.work_unit, m349_work.require_head()

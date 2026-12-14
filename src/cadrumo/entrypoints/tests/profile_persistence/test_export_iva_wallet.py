@@ -78,6 +78,7 @@ def test_export_refuses_modelo_303_when_persisted_wallet_decision_is_blocked(
         filing_instance_evidence=export_m303_filing_evidence(
             Period.from_year_and_code(2026, "2T"), operation=operation
         ),
+        operation=operation,
     )
     seed_modelo_303_1t_clean_state(bucket_id=bucket_id, taxpayer_tax_id=taxpayer_nif, operation=operation)
     IvaWalletDecisionRepository(operation=operation).save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
@@ -113,6 +114,7 @@ def test_export_refuses_modelo_303_when_persisted_wallet_decision_is_filed_histo
         filing_instance_evidence=export_m303_filing_evidence(
             Period.from_year_and_code(2026, "2T"), operation=operation
         ),
+        operation=operation,
     )
     seed_modelo_303_1t_clean_state(bucket_id=bucket_id, taxpayer_tax_id=taxpayer_nif, operation=operation)
     IvaWalletDecisionRepository(operation=operation).save_decision(
@@ -150,6 +152,7 @@ def test_export_modelo_303_uses_injected_wallet_decision_repository(
         filing_instance_evidence=export_m303_filing_evidence(
             Period.from_year_and_code(2026, "2T"), operation=operation
         ),
+        operation=operation,
     )
     seed_modelo_303_1t_clean_state(bucket_id=bucket_id, taxpayer_tax_id=taxpayer_nif, operation=operation)
     decision_repo, decision_settings = _wallet_decision_repository_at(tmp_path / "wallet-decisions-export.db")
@@ -201,6 +204,7 @@ def test_verify_modelo_303_surfaces_filed_history_only_wallet_decision_as_blocki
         filing_instance_evidence=export_m303_filing_evidence(
             Period.from_year_and_code(2026, "2T"), operation=operation
         ),
+        operation=operation,
     )
     IvaWalletDecisionRepository(operation=operation).save_decision(
         filed_history_only_wallet_decision(taxpayer_nif=taxpayer_nif)
@@ -223,7 +227,7 @@ def test_verify_modelo_303_surfaces_filed_history_only_wallet_decision_as_blocki
         and str(finding.message_facts.get("scenario_id", "")).endswith("no_usable_authority")
         for finding in report.findings
     )
-    revision = CalculationRevisionCatalogueRepository().load().get(calc_rev_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(calc_rev_id)
     assert revision is not None
     assert revision.state is CalculationRevisionState.BORRADOR
 
@@ -242,6 +246,7 @@ def test_verify_modelo_303_uses_injected_wallet_decision_repository(
         filing_instance_evidence=export_m303_filing_evidence(
             Period.from_year_and_code(2026, "2T"), operation=operation
         ),
+        operation=operation,
     )
     decision_repo, decision_settings = _wallet_decision_repository_at(tmp_path / "wallet-decisions.db")
     decision_repo.save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
@@ -275,7 +280,7 @@ def test_verify_modelo_303_uses_injected_wallet_decision_repository(
         and str(finding.message_facts.get("scenario_id", "")).endswith("stale_wallet_no_local_recurrence")
         for finding in report.findings
     )
-    revision = CalculationRevisionCatalogueRepository().load().get(calc_rev_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(calc_rev_id)
     assert revision is not None
     assert revision.state is CalculationRevisionState.BORRADOR
 
@@ -294,6 +299,7 @@ def test_file_modelo_303_uses_injected_wallet_decision_repository_before_mutatio
         filing_instance_evidence=export_m303_filing_evidence(
             Period.from_year_and_code(2026, "2T"), operation=operation
         ),
+        operation=operation,
     )
     decision_repo, decision_settings = _wallet_decision_repository_at(tmp_path / "wallet-decisions-file.db")
     decision_repo.save_decision(blocked_wallet_decision(taxpayer_nif=taxpayer_nif))
@@ -303,7 +309,7 @@ def test_file_modelo_303_uses_injected_wallet_decision_repository_before_mutatio
         )
         is None
     )
-    revision_for_approval = CalculationRevisionCatalogueRepository().load().get(calc_rev_id)
+    revision_for_approval = CalculationRevisionCatalogueRepository().load(operation=operation).get(calc_rev_id)
     assert revision_for_approval is not None
     verification_repo = VerificationReportCatalogueRepository(bucket_id=bucket_id)
     report_id = seed_filing_gate_report(revision_for_approval, verification_repo)
@@ -333,7 +339,7 @@ def test_file_modelo_303_uses_injected_wallet_decision_repository_before_mutatio
     finally:
         dispose_engine(decision_settings)
 
-    revision = CalculationRevisionCatalogueRepository().load().get(calc_rev_id)
+    revision = CalculationRevisionCatalogueRepository().load(operation=operation).get(calc_rev_id)
     assert revision is not None
     assert revision.state is CalculationRevisionState.VERIFICADO_COMPLETO
     assert (

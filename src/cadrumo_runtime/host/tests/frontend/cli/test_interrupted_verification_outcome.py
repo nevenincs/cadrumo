@@ -48,7 +48,7 @@ def _interrupted_verification(operation: PinnedAuthorityOperation) -> tuple[str,
         input_values_by_casilla_id=_INPUTS, operation=operation
     )
     revisions = CalculationRevisionCatalogueRepository()
-    catalogue = revisions.load()
+    catalogue = revisions.load(operation=operation)
     verified = catalogue.get(calculation_revision_id)
     assert verified is not None
     draft = CalculationRevision.model_validate(

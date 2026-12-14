@@ -84,7 +84,7 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
         if modelo == receipt.modelo:
             persist_receipt_matching_revision(work_unit, receipt, operation=operation, clock=_WORK_UNIT_TIMESTAMP)
         else:
-            persist_filed_revision(work_unit, casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
+            persist_filed_revision(work_unit, casilla_values={}, clock=_WORK_UNIT_TIMESTAMP, operation=operation)
     return work_unit_id
 
 

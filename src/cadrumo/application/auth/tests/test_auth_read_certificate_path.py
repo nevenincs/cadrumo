@@ -108,7 +108,7 @@ def _run(
         payload=AuthReadRequest(profile_id=_PROFILE, kind=kind),
     )
 
-    asyncio.run(AuthReadExecutor(lambda _profile: ports).execute(request, context))
+    asyncio.run(AuthReadExecutor(lambda _profile, _operation: ports).execute(request, context))
 
     assert recorder.effects == [OperationEffect.NONE]
     assert isinstance(recorder.result, AuthReadResult)

@@ -176,7 +176,7 @@ def test_wallet_only_modelo_303_can_be_locally_filed_with_real_clave_provider_pr
         assert filing.status is ModeloRecordStatus.VIGENTE
         assert filing.aeat_accepted is False
         assert filing.external_evidence is None
-        stored_revision = calc_repo.load().get(revision.calculation_revision_id)
+        stored_revision = calc_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert stored_revision is not None
         assert stored_revision.state is CalculationRevisionState.PRESENTADO
         stored_work_unit = work_repo.load().get(work_unit.work_unit_id)
@@ -297,7 +297,7 @@ def _calculate_verify_and_file_303_with_wallet_credit(
 
 
 def _assert_refiling_settlements(
-    *, first_filing, second_filing, revisions, filing_repo, calc_repo, filing_times
+    *, first_filing, second_filing, revisions, filing_repo, calc_repo, filing_times, operation: PinnedAuthorityOperation
 ) -> None:
     first_snapshot = first_filing.settlement
     second_snapshot = second_filing.settlement
@@ -336,7 +336,7 @@ def _assert_refiling_settlements(
     assert current.settlement.credit_snapshot.applied_amount == Decimal("600.00")
     assert current.settlement.credit_snapshot.remaining_amount == Decimal("0")
     assert current.settlement != retired.settlement
-    calculations = calc_repo.load()
+    calculations = calc_repo.load(operation=operation)
     superseded_revision = calculations.get(revisions[0].calculation_revision_id)
     presented_revision = calculations.get(revisions[1].calculation_revision_id)
     assert superseded_revision is not None
@@ -399,6 +399,7 @@ def test_refiling_local_modelo_303_preserves_each_settlement_credit_snapshot_and
             filing_repo=filing_repo,
             calc_repo=calc_repo,
             filing_times=filing_times,
+            operation=operation,
         )
 
 

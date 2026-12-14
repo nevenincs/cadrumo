@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.profile.justificante import JustificanteRepository
 from ....adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
@@ -230,7 +232,9 @@ def test_unmarked_the_held_return_supplies_the_turnover_and_a_statement_over_it_
 
 
 @pytest.mark.parametrize("year", _YEARS)
-def test_marked_without_a_statement_the_calculation_refuses(tmp_path: Path, year: int) -> None:
+def test_marked_without_a_statement_the_calculation_refuses(
+    tmp_path: Path, year: int, operation: PinnedAuthorityOperation
+) -> None:
     with _held_work(tmp_path, year) as work:
         refused = work.apply(scalar=_marked(year), binding=_statements(work, turnover=None))
         head = work.head()

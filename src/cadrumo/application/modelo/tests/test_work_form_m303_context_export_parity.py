@@ -141,6 +141,14 @@ class _ReadCatalogue[Catalogue]:
         return self.catalogue
 
 
+class _ReadCalculationCatalogue:
+    def __init__(self, catalogue: CalculationRevisionCatalogue) -> None:
+        self.catalogue = catalogue
+
+    def load(self, *, operation: PinnedAuthorityOperation) -> CalculationRevisionCatalogue:
+        return self.catalogue
+
+
 class _Register:
     """The bucket's prorrata register, held in memory; the arrival fold only reads it."""
 
@@ -417,7 +425,7 @@ def _load_form(
         CalculationRevisionCatalogueRepositoryProtocol,
         cast(
             object,
-            _ReadCatalogue(
+            _ReadCalculationCatalogue(
                 CalculationRevisionCatalogue(
                     revisions={} if revision is None else {revision.calculation_revision_id: revision}
                 )

@@ -256,7 +256,9 @@ def _collected_findings(
     owns this finding is run directly over the real stored revision and repositories.
     """
     target = (
-        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects).load().get(revision_id)
+        CalculationRevisionCatalogueRepository(bucket_id=_BUCKET_ID, objects=bucket.objects)
+        .load(operation=operation)
+        .get(revision_id)
     )
     assert target is not None
     findings: list[ModeloVerificationFinding] = []

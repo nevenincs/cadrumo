@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from ....application.calculations.cross_period_clean_state import declared_attestable_carry_requirements
 from ....application.calculations.tests.local_filing_records import presented_locally
 from ....application.modelo.action_errors import ModeloEditCarryWithdrawalKeepsEntriesError
@@ -366,7 +368,7 @@ def test_one_family_is_withdrawn_alone_and_the_others_stay_stated(tmp_path: Path
 
 
 def test_withdrawing_the_figures_of_carries_the_calculation_needs_returns_the_declaration_to_no_calculation(
-    tmp_path: Path,
+    tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:
     with _declaration(tmp_path, _DECLARATIONS[1]) as work:
         applied = work.apply(binding=_state(_PENDING_BASES, "0"))

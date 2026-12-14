@@ -442,7 +442,7 @@ def test_verify_grants_when_required_casillas_supplied_m130(
         assert report.completeness_status is VerificationCompletenessStatus.COMPLETE
         assert report.missing_required_casilla_ids == ()
         assert set(report.resolved_casilla_ids) >= set(required)
-        verified = cr_repo.load().get(revision.calculation_revision_id)
+        verified = cr_repo.load(operation=operation).get(revision.calculation_revision_id)
         assert verified is not None
         assert verified.ledger_filing_snapshot is not None
         assert verified.ledger_filing_evidence is not None
@@ -502,7 +502,7 @@ def test_tampered_revision_raises_drift_error(repos: _Repos, *, operation: Pinne
                 clock=_T1,
             ).revision
 
-        catalogue = cr_repo.load()
+        catalogue = cr_repo.load(operation=operation)
         original = catalogue.get(revision.calculation_revision_id)
         assert original is not None
 
@@ -526,7 +526,7 @@ def test_tampered_revision_raises_drift_error(repos: _Repos, *, operation: Pinne
             },
         )
 
-        plant_calculation_revision_unchecked(cr_repo.load(), tampered)
+        plant_calculation_revision_unchecked(cr_repo.load(operation=operation), tampered)
 
         # The public verify action is refused before any grant: the stored
         # catalogue no longer decodes, because its content address is checked

@@ -30,7 +30,7 @@ from .....application.calculations.cross_period_models import (
 )
 from .....core.period import Period
 from .....domain.calculations.registry.applicability_modelo202 import Modelo202Modality
-from .....domain.calculations.registry.authority import bundled_indexed_authority
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.calculations.registry.schema import RegistrySnapshot
 from .....domain.calculations.registry.tests.modelo_100_registry_support import M100_NO_PENDING_SAVINGS_BALANCES
 from .....domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
@@ -417,6 +417,7 @@ def test_cross_period_clean_state_blocks_unexpected_group_member_fan_in(
 
 def test_cross_period_clean_state_accepts_member_scoped_group_filing_records(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         observation_repository = CalculationObservationRepository()
@@ -426,6 +427,7 @@ def test_cross_period_clean_state_accepts_member_scoped_group_filing_records(
                 observation_repository,
                 member_nif=member_nif,
                 source_casilla_ids=requirement.source_casilla_ids,
+                operation=operation,
             )
 
         verdict = _evaluate_expected_member_fan_in(observation_repository)
@@ -442,6 +444,7 @@ def test_cross_period_clean_state_accepts_member_scoped_group_filing_records(
 
 def test_cross_period_clean_state_blocks_member_filing_with_wrong_tax_id_justificante(
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=BUCKET_ID):
         observation_repository = CalculationObservationRepository()
@@ -451,6 +454,7 @@ def test_cross_period_clean_state_blocks_member_filing_with_wrong_tax_id_justifi
             member_nif=GROUP_MEMBER_A,
             justificante_tax_id=GROUP_MEMBER_B,
             source_casilla_ids=requirement.source_casilla_ids,
+            operation=operation,
         )
 
         verdict = evaluate_clean_state(

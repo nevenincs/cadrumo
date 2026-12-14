@@ -14,6 +14,8 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+
 from .....application.ledger import actions_manual
 from .....application.ledger.actions_lifecycle import remove_manual_transaction
 from .....application.ledger.id_resolution import resolve_stored_transaction_id
@@ -80,6 +82,7 @@ def _remove(
     transaction_id: str,
     *,
     dry_run: bool = False,
+    operation: PinnedAuthorityOperation,
 ) -> LedgerTransactionRemovalReport:
     return remove_manual_transaction(
         bucket_id=BUCKET_ID,
@@ -92,11 +95,14 @@ def _remove(
         work_unit_repository=WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
         calculation_repository=CalculationRevisionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
         occurred_at=_occurred(),
+        operation=operation,
     )
 
 
 def test_a_removal_deletes_its_row_index_entry_and_records_its_event_without_reading_the_ledger(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
     rows = _seed(transactions)
@@ -104,12 +110,12 @@ def test_a_removal_deletes_its_row_index_entry_and_records_its_event_without_rea
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
     resolved = resolve_stored_transaction_id(target.transaction_id[:12], transactions)
-    preview = _remove(secure_objects, transactions, events, resolved, dry_run=True)
+    preview = _remove(secure_objects, transactions, events, resolved, dry_run=True, operation=authority_operation)
     assert preview.removed is False
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     assert len(all_date_index_rows(reader)) == _SEEDED
 
-    report = _remove(secure_objects, transactions, events, resolved)
+    report = _remove(secure_objects, transactions, events, resolved, operation=authority_operation)
 
     assert report.removed is True
     assert resolved == target.transaction_id
@@ -122,17 +128,19 @@ def test_a_removal_deletes_its_row_index_entry_and_records_its_event_without_rea
 
 
 def test_a_removed_or_unknown_transaction_is_not_found_and_nothing_is_written(
-    secure_objects: SecureObjectRepository, monkeypatch: pytest.MonkeyPatch
+    secure_objects: SecureObjectRepository,
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     transactions, events = repositories(secure_objects)
     rows = _seed(transactions)
-    _remove(secure_objects, transactions, events, rows[3].transaction_id)
+    _remove(secure_objects, transactions, events, rows[3].transaction_id, operation=authority_operation)
     revision = transactions.load_revision()
     events_before = set(events.load().events)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
     with pytest.raises(TransactionNotFoundError):
-        _remove(secure_objects, transactions, events, rows[3].transaction_id)
+        _remove(secure_objects, transactions, events, rows[3].transaction_id, operation=authority_operation)
     with pytest.raises(TransactionIdPrefixError) as unknown:
         resolve_stored_transaction_id(rows[3].transaction_id, transactions)
 

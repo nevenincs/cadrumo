@@ -129,7 +129,7 @@ def seed_work_unit_with_draft_revision(*, operation: PinnedAuthorityOperation) -
         source_provenance=(),
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
     if revision.verified_at is not None:
         seed_filing_gate_report(revision, VerificationReportCatalogueRepository())
     return work_unit_id, calculation_revision_id
@@ -196,7 +196,7 @@ def seed_verified_revision_without_inputs(
         screen_stamp=screen_stamp,
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
     if revision.verified_at is not None:
         seed_filing_gate_report(revision, VerificationReportCatalogueRepository())
     return work_unit_id, calculation_revision_id
@@ -386,7 +386,7 @@ def seed_modelo_111_revisions(
     wu_repo = WorkUnitCatalogueRepository()
     wu_repo.save(upsert_work_unit(wu_repo.load(), work_unit))
     cr_repo = CalculationRevisionCatalogueRepository()
-    catalogue = cr_repo.load()
+    catalogue = cr_repo.load(operation=operation)
     for revision in revisions:
         catalogue = upsert_calculation_revision(catalogue, revision)
     cr_repo.save(catalogue)
@@ -477,7 +477,7 @@ def seed_exportable_modelo_202_pre_b2_revision(*, operation: PinnedAuthorityOper
         screen_stamp=screen_stamp,
     )
     cr_repo = CalculationRevisionCatalogueRepository()
-    cr_repo.save(upsert_calculation_revision(cr_repo.load(), revision))
+    cr_repo.save(upsert_calculation_revision(cr_repo.load(operation=operation), revision))
     if revision.verified_at is not None:
         seed_filing_gate_report(revision, VerificationReportCatalogueRepository())
     return work_unit_id, calculation_revision_id

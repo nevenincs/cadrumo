@@ -28,7 +28,7 @@ from cadrumo.application.invoices.catalogue_creation_ports import (
 from cadrumo.application.invoices.catalogue_lifecycle import CatalogueInvoicePatch, update_catalogue_invoice
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
 from cadrumo.domain.buckets.event_repository import emit_bucket_event
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from .....domain.iva.schema import InvoiceKind
 
@@ -45,7 +45,9 @@ def _authority_operation():
         yield
 
 
-def test_create_and_update_reopen_with_their_durable_audit_events(tmp_path: Path) -> None:
+def test_create_and_update_reopen_with_their_durable_audit_events(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Both lifecycle writes survive a fresh encrypted repository opening with events."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         invoice = _invoice()
@@ -59,7 +61,7 @@ def test_create_and_update_reopen_with_their_durable_audit_events(tmp_path: Path
             bucket_id=_BUCKET_ID,
             invoice_id=invoice.invoice_id,
             patch=CatalogueInvoicePatch(notes="Corrected local reference."),
-            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID),
+            ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET_ID, operation=operation),
             occurred_at=_OCCURRED_AT,
             actor="operator",
         )

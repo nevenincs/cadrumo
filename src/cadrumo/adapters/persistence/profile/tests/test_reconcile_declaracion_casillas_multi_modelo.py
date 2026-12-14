@@ -97,7 +97,7 @@ def test_modelo_100_pagos_fraccionados_mismatch_is_caught_as_typed_casilla_diff(
     an identity-only reconcile success.
     """
     work_unit = seed_active_work_unit(modelo="100", filing_year=2024, period="0A", operation=authority_operation)
-    _persist_filed_revision(work_unit, casilla_values={"0604": Decimal("1520.00")})
+    _persist_filed_revision(work_unit, casilla_values={"0604": Decimal("1520.00")}, operation=authority_operation)
 
     report = _reconcile(
         work_unit,
@@ -173,7 +173,7 @@ def test_matching_declaracion_reconciles_clean(
         period=period,
         operation=authority_operation,
     )
-    _persist_filed_revision(work_unit, casilla_values=casilla_values)
+    _persist_filed_revision(work_unit, casilla_values=casilla_values, operation=authority_operation)
 
     report = _reconcile(
         work_unit,
@@ -203,6 +203,7 @@ def test_modelo_303_value_mismatch_is_caught_as_typed_casilla_diff(
     _persist_filed_revision(
         work_unit,
         casilla_values={"27": Decimal("1000.00"), "45": Decimal("400.00"), "iva.resultado": Decimal("600.00")},
+        operation=authority_operation,
     )
 
     report = _reconcile(
@@ -248,6 +249,7 @@ def test_modelo_390_missing_casilla_is_caught_as_typed_casilla_diff(
             "iva.anual.cuota-deducible-total": Decimal("68202.00"),
             "iva.anual.resultado-regimen-general": Decimal("20214.00"),
         },
+        operation=authority_operation,
     )
 
     report = _reconcile(
@@ -283,7 +285,9 @@ def test_modelo_111_matching_declaracion_reconciles_clean(
         period="1T",
         operation=authority_operation,
     )
-    _persist_filed_revision(work_unit, casilla_values={"28": Decimal("3200.00"), "30": Decimal("3200.00")})
+    _persist_filed_revision(
+        work_unit, casilla_values={"28": Decimal("3200.00"), "30": Decimal("3200.00")}, operation=authority_operation
+    )
 
     report = _reconcile(
         work_unit,
@@ -308,7 +312,9 @@ def test_modelo_111_value_mismatch_is_caught_as_typed_casilla_diff(
         period="1T",
         operation=authority_operation,
     )
-    _persist_filed_revision(work_unit, casilla_values={"28": Decimal("3200.00"), "30": Decimal("3200.00")})
+    _persist_filed_revision(
+        work_unit, casilla_values={"28": Decimal("3200.00"), "30": Decimal("3200.00")}, operation=authority_operation
+    )
 
     report = _reconcile(
         work_unit,
@@ -351,6 +357,7 @@ def test_modelo_190_value_mismatch_is_caught_as_typed_casilla_diff(
             "decl.percepciones-total": Decimal("48000.00"),
             "decl.retenciones-total": Decimal("7200.00"),
         },
+        operation=authority_operation,
     )
 
     report = _reconcile(
