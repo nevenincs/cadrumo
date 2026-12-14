@@ -41,6 +41,7 @@ from .modelo_query_results import (
 )
 from .operation_modelo_aggregate import run_modelo_aggregate
 from .operation_modelo_invoice_withholding import aggregate_modelo_with_received_invoice_retencion
+from .state_projection_support import authority_operation
 
 
 def _invoice_capture_period(year: int, token: str) -> Period:
@@ -338,7 +339,7 @@ def aggregate_modelo(
             _invoice_capture_period(year, period)
             if (received_invoice_retencion is not None and received_invoice_retencion)
             and not (ledger_payment_withholding is not None and ledger_payment_withholding)
-            else resolve_year_period(year, period, modelo=modelo)
+            else resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
         ),
         counterpart_observations=parse_typed_cli_observations(
             counterpart_observation, model=CounterpartObservation, flag="--counterpart-observation"

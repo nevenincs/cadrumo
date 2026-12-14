@@ -63,6 +63,7 @@ from .modelo_cli_support import (
 from .modelo_query_results import WorkResumeResult
 from .operation_workflow_resume import read_workflow_resume_context
 from .operation_workflow_runs import WorkflowRunsReadCompletion, read_workflow_run, read_workflow_runs
+from .state_projection_support import authority_operation
 
 
 def render_workflow_step_summary(summary_locale_key: str, details: WorkflowStepDetails | None) -> str:
@@ -402,7 +403,9 @@ def work_resume(
     """
     activate_subcommand_output_language(ctx, output_language)
     try:
-        typed_period = resolve_optional_cli_period(year=year, period=period, modelo=modelo)
+        typed_period = resolve_optional_cli_period(
+            year=year, period=period, modelo=modelo, operation=authority_operation(ctx)
+        )
         completion = read_workflow_resume_context(
             ctx,
             target=target,

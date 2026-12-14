@@ -67,6 +67,7 @@ from .operation_modelo_verification import (
     run_modelo_work_verification,
     select_modelo_work_revision_for_cli,
 )
+from .state_projection_support import authority_operation
 
 
 def _dependency_inventory_item_payload(
@@ -301,7 +302,9 @@ def work_dependencies(
     activate_subcommand_output_language(ctx, output_language)
     if period is not None and modelo is None:
         raise typer.BadParameter(tr("cli.app.modelo.work.dependencies_period_requires_modelo"))
-    typed_period = resolve_optional_cli_period(year=year, period=period, modelo=modelo)
+    typed_period = resolve_optional_cli_period(
+        year=year, period=period, modelo=modelo, operation=authority_operation(ctx)
+    )
     completed = read_modelo_dependencies(ctx, filing_year=year, modelo=modelo, period=typed_period)
     snapshot = completed.snapshot
     try:

@@ -169,7 +169,7 @@ def work_create(
     requested_revision = revision.strip() if revision is not None else None
     causante_ccaa = parse_tax_region(causante_ccaa_raw) if causante_ccaa_raw is not None else None
     guard_unsupported_work_modelo(modelo)
-    resolved_period = resolve_year_period(year, period, modelo=modelo)
+    resolved_period = resolve_year_period(year, period, modelo=modelo, operation=authority_operation(ctx))
     resolved_year = resolved_period.filing_year
     operation = authority_operation(ctx)
     _validate_registry_target_before_profile_if_needed(

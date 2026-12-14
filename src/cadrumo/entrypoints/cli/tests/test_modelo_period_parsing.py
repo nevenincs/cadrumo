@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 import typer
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 
@@ -24,7 +26,8 @@ def test_work_create_accepts_core_period_tokens(period: str, expected_normalized
 
     from cadrumo.entrypoints.cli.modelo_behavior_support import resolve_year_period
 
-    normalized = resolve_year_period(2026, period)
+    with bundled_indexed_authority().operation() as operation:
+        normalized = resolve_year_period(2026, period, operation=operation)
     assert normalized.filing_year == 2026
     assert normalized.registry_token == expected_normalized, (
         f"period {period!r} normalized to {normalized.registry_token!r}, expected {expected_normalized!r}"
@@ -36,8 +39,8 @@ def test_optional_cli_period_requires_year() -> None:
 
     from cadrumo.entrypoints.cli.modelo_behavior_support import resolve_optional_cli_period
 
-    with pytest.raises(typer.BadParameter) as raised:
-        resolve_optional_cli_period(year=None, period="1T", modelo="130")
+    with pytest.raises(typer.BadParameter) as raised, bundled_indexed_authority().operation() as operation:
+        resolve_optional_cli_period(year=None, period="1T", modelo="130", operation=operation)
 
     assert "--year" in str(raised.value)
     assert "1T" in str(raised.value)
@@ -53,15 +56,19 @@ def test_period_token_error_enumerates_modelo_specific_tokens() -> None:
 
     from cadrumo.entrypoints.cli.modelo_behavior_support import declared_period_tokens
 
-    annual = declared_period_tokens("100")
+    with bundled_indexed_authority().operation() as operation:
+        annual = declared_period_tokens("100", operation=operation)
     assert annual == ("0A",), f"M100 declared periods: {annual!r}"
 
-    quarterly = declared_period_tokens("303")
+    with bundled_indexed_authority().operation() as operation:
+        quarterly = declared_period_tokens("303", operation=operation)
     # M303 now also declares monthly periods alongside quarterly tokens; assert
     # that the quarterly markers are present rather than asserting an exact tuple.
     assert "1T" in quarterly and "2T" in quarterly, f"M303 declared periods: {quarterly!r}"
 
     # Unknown / unspecified modelo yields an empty tuple so the caller
     # falls back to the generic period-shape hint.
-    assert declared_period_tokens(None) == ()
-    assert declared_period_tokens("999") == ()
+    with bundled_indexed_authority().operation() as operation:
+        assert declared_period_tokens(None, operation=operation) == ()
+    with bundled_indexed_authority().operation() as operation:
+        assert declared_period_tokens("999", operation=operation) == ()
