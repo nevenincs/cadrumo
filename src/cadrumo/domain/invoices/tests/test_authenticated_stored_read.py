@@ -21,21 +21,27 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...iva.schema import InvoiceKind
-from ..catalogue import InvoiceCatalogue, StoredInvoiceCatalogue, decode_authenticated_invoice_catalogue
+from ..catalogue import (
+    InvoiceCatalogue,
+    StoredInvoiceCatalogue,
+    decode_authenticated_invoice_catalogue,
+    load_invoice_catalogue_json,
+)
 from ..errors import InvoiceValidationError
-from ..models import Invoice
+from ..models import Invoice, load_invoice, load_invoice_json
 from .invoice_catalogue_seed import SeedCase, fields_set, seed_payload, seed_payloads
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 _BUCKET: Final = "00000000-0000-4000-8000-0000000000aa"
@@ -104,9 +110,9 @@ def _rich_payloads() -> list[dict[str, object]]:
     return payloads
 
 
-def _stored_json(payloads: list[dict[str, object]]) -> str:
+def _stored_json(payloads: list[dict[str, object]], *, authority: GovernedFactSource) -> str:
     """Return the bytes the repository would store for ``payloads``: validated, then dumped."""
-    invoices = [Invoice.model_validate_json(json.dumps(payload)) for payload in payloads]
+    invoices = [load_invoice_json(json.dumps(payload), authority=authority) for payload in payloads]
     catalogue = InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
     assert len(catalogue) == len(payloads), "seeded invoices must not collide on identity"
     return catalogue.model_dump_json()
@@ -129,11 +135,13 @@ def _seeds() -> list[list[dict[str, object]]]:
 
 
 @pytest.mark.parametrize("seed_index", range(5))
-def test_an_authenticated_read_equals_full_validation_of_the_same_bytes(seed_index: int) -> None:
+def test_an_authenticated_read_equals_full_validation_of_the_same_bytes(
+    seed_index: int, operation: GovernedFactSource
+) -> None:
     """Values, JSON, set fields and order agree with full validation for every invoice."""
-    stored = _stored_json(_seeds()[seed_index])
-    full = InvoiceCatalogue.model_validate_json(stored)
-    trusted = decode_authenticated_invoice_catalogue(_stored_records(stored))
+    stored = _stored_json(_seeds()[seed_index], authority=operation)
+    full = load_invoice_catalogue_json(stored, authority=operation)
+    trusted = decode_authenticated_invoice_catalogue(_stored_records(stored), authority=operation)
 
     assert trusted.invoice_ids() == tuple(full.invoices)
     assert len(trusted) == len(full)
@@ -149,9 +157,11 @@ def test_an_authenticated_read_equals_full_validation_of_the_same_bytes(seed_ind
         assert trusted.values(kind=kind) == tuple(invoice for invoice in full.values() if invoice.kind is kind)
 
 
-def test_the_rich_seed_reaches_the_facts_the_statute_seed_does_not() -> None:
+def test_the_rich_seed_reaches_the_facts_the_statute_seed_does_not(operation: GovernedFactSource) -> None:
     """The parity above means nothing for a field no seeded invoice sets."""
-    invoices = list(InvoiceCatalogue.model_validate_json(_stored_json(_rich_payloads())).values())
+    invoices = list(
+        load_invoice_catalogue_json(_stored_json(_rich_payloads(), authority=operation), authority=operation).values()
+    )
     assert any(invoice.counterparty_identification_state is not None for invoice in invoices)
     assert any(invoice.legal_mentions for invoice in invoices)
     assert any(invoice.iva_category is not None for invoice in invoices)
@@ -160,30 +170,30 @@ def test_the_rich_seed_reaches_the_facts_the_statute_seed_does_not() -> None:
     assert any(invoice.bucket_id == _BUCKET for invoice in invoices)
 
 
-def _one_stored_record(case: SeedCase) -> tuple[str, dict[str, object]]:
-    records = _stored_records(_stored_json([seed_payload(case)]))
+def _one_stored_record(case: SeedCase, *, authority: GovernedFactSource) -> tuple[str, dict[str, object]]:
+    records = _stored_records(_stored_json([seed_payload(case)], authority=authority))
     ((invoice_id, record),) = records.items()
     return invoice_id, record
 
 
-def test_the_stored_id_is_not_re_derived_but_every_other_path_derives_it() -> None:
+def test_the_stored_id_is_not_re_derived_but_every_other_path_derives_it(operation: GovernedFactSource) -> None:
     """The one skipped check: an id no longer derived from its fields reads only through the entry point."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     record["invoice_number"] = "PASS-9999"
 
-    read = decode_authenticated_invoice_catalogue({invoice_id: record}).require(invoice_id)
+    read = decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation).require(invoice_id)
     assert read.invoice_id == invoice_id
     assert read.invoice_number == "PASS-9999"
 
     derived = "invoice_id must match the stable hash derived from identity fields"
     with pytest.raises(ValidationError, match=derived):
-        Invoice.model_validate(record)
+        load_invoice(record, authority=operation)
     with pytest.raises(ValidationError, match=derived):
         Invoice.model_validate(record, context={"authenticated": True})
     with pytest.raises(ValidationError, match=derived):
-        Invoice.model_validate_json(json.dumps(record))
+        load_invoice_json(json.dumps(record), authority=operation)
     with pytest.raises(ValidationError, match=derived):
-        InvoiceCatalogue.model_validate_json(json.dumps({"invoices": {invoice_id: record}}))
+        load_invoice_catalogue_json(json.dumps({"invoices": {invoice_id: record}}), authority=operation)
 
 
 def test_a_stored_view_cannot_be_built_outside_the_entry_point() -> None:
@@ -194,36 +204,36 @@ def test_a_stored_view_cannot_be_built_outside_the_entry_point() -> None:
         StoredInvoiceCatalogue({}, _authenticated=object())
 
 
-def _refusal_of(invoice_id: str, record: dict[str, object]) -> str:
+def _refusal_of(invoice_id: str, record: dict[str, object], *, authority: GovernedFactSource) -> str:
     with pytest.raises((ValidationError, InvoiceValidationError)) as caught:
-        decode_authenticated_invoice_catalogue({invoice_id: record}).require(invoice_id)
+        decode_authenticated_invoice_catalogue({invoice_id: record}, authority=authority).require(invoice_id)
     return str(caught.value)
 
 
-def test_a_rate_not_in_force_on_the_devengo_date_is_still_refused() -> None:
+def test_a_rate_not_in_force_on_the_devengo_date_is_still_refused(operation: GovernedFactSource) -> None:
     """Dated registry rules are kept: a 2 % line on a 2025 devengo date refuses."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2024, 11, 15), ("RATE_2",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2024, 11, 15), ("RATE_2",)), authority=operation)
     record["issued_at"] = "2025-02-03"
 
-    assert "line rate RATE_2 was not in force on 2025-02-03" in _refusal_of(invoice_id, record)
+    assert "line rate RATE_2 was not in force on 2025-02-03" in _refusal_of(invoice_id, record, authority=operation)
 
 
-def test_totals_that_do_not_reconstitute_are_still_refused() -> None:
+def test_totals_that_do_not_reconstitute_are_still_refused(operation: GovernedFactSource) -> None:
     """The totals reconstitution is kept."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     record["grand_total"] = str(Decimal(str(record["grand_total"])) + Decimal("1.00"))
 
-    assert "grand_total must equal base_total + iva_total" in _refusal_of(invoice_id, record)
+    assert "grand_total must equal base_total + iva_total" in _refusal_of(invoice_id, record, authority=operation)
 
 
-def test_registry_vocabulary_and_identifier_rules_are_still_refused() -> None:
+def test_registry_vocabulary_and_identifier_rules_are_still_refused(operation: GovernedFactSource) -> None:
     """An undeclared category and a failed NIF checksum refuse on the authenticated read too."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     unknown_category = {**record, "iva_category": "not_a_registry_category"}
-    assert "iva_category must be an IvaCategory" in _refusal_of(invoice_id, unknown_category)
+    assert "iva_category must be an IvaCategory" in _refusal_of(invoice_id, unknown_category, authority=operation)
 
     bad_checksum = {**record, "counterparty_tax_id": "B12345670"}
-    assert "counterparty_tax_id" in _refusal_of(invoice_id, bad_checksum)
+    assert "counterparty_tax_id" in _refusal_of(invoice_id, bad_checksum, authority=operation)
 
 
 @pytest.mark.parametrize(
@@ -238,46 +248,52 @@ def test_registry_vocabulary_and_identifier_rules_are_still_refused() -> None:
         ("unexpected_field", "x", "Extra inputs are not permitted"),
     ],
 )
-def test_structural_refusals_still_fire_on_an_authenticated_read(field: str, value: object, expected: str) -> None:
+def test_structural_refusals_still_fire_on_an_authenticated_read(
+    field: str, value: object, expected: str, operation: GovernedFactSource
+) -> None:
     """Types, enum membership and field constraints are unaffected by the skipped re-derivation."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     record[field] = value
 
-    assert expected in _refusal_of(invoice_id, record)
+    assert expected in _refusal_of(invoice_id, record, authority=operation)
 
 
-def test_a_missing_required_field_and_a_missing_id_are_refused() -> None:
+def test_a_missing_required_field_and_a_missing_id_are_refused(operation: GovernedFactSource) -> None:
     """A record the store returns incomplete is refused rather than completed by derivation."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     without_name = {key: value for key, value in record.items() if key != "counterparty_name"}
-    assert "counterparty_name" in _refusal_of(invoice_id, without_name)
+    assert "counterparty_name" in _refusal_of(invoice_id, without_name, authority=operation)
 
     without_id = {key: value for key, value in record.items() if key != "invoice_id"}
-    assert "invoice_id" in _refusal_of(invoice_id, without_id)
+    assert "invoice_id" in _refusal_of(invoice_id, without_id, authority=operation)
 
 
-def test_a_record_keyed_by_another_id_is_refused() -> None:
+def test_a_record_keyed_by_another_id_is_refused(operation: GovernedFactSource) -> None:
     """The catalogue key must be the invoice's own id."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     wrong_key = "0" * 64
 
     with pytest.raises(InvoiceValidationError, match=f"does not match invoice_id '{invoice_id}'"):
-        decode_authenticated_invoice_catalogue({wrong_key: record}).require(wrong_key)
+        decode_authenticated_invoice_catalogue({wrong_key: record}, authority=operation).require(wrong_key)
 
 
-def test_a_read_validates_only_the_invoices_it_returns() -> None:
+def test_a_read_validates_only_the_invoices_it_returns(operation: GovernedFactSource) -> None:
     """One malformed record refuses a read that returns it and no read that does not."""
     stored = _stored_records(
         _stored_json(
             [
                 seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",))),
                 seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",), kind="received")),
-            ]
+            ],
+            authority=operation,
         )
     )
     (issued_id, issued), (received_id, received) = stored.items()
     received["lines"] = []
-    catalogue = decode_authenticated_invoice_catalogue({issued_id: issued, received_id: received})
+    catalogue = decode_authenticated_invoice_catalogue(
+        {issued_id: issued, received_id: received},
+        authority=operation,
+    )
 
     assert catalogue.require(issued_id).invoice_id == issued_id
     assert [invoice.invoice_id for invoice in catalogue.values(kind=InvoiceKind.ISSUED)] == [issued_id]
@@ -290,37 +306,41 @@ def test_a_read_validates_only_the_invoices_it_returns() -> None:
     assert catalogue.get("f" * 64) is None
 
 
-def test_a_malformed_kind_refuses_a_filtered_list_instead_of_dropping_out() -> None:
+def test_a_malformed_kind_refuses_a_filtered_list_instead_of_dropping_out(operation: GovernedFactSource) -> None:
     """Only a record of another valid kind is passed over unvalidated."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     record["kind"] = "ISSUED"
-    catalogue = decode_authenticated_invoice_catalogue({invoice_id: record})
+    catalogue = decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation)
 
     with pytest.raises(ValidationError, match="kind must be an InvoiceKind"):
         catalogue.values(kind=InvoiceKind.RECEIVED)
 
 
-def test_attributed_buckets_are_read_from_every_record_without_validation() -> None:
+def test_attributed_buckets_are_read_from_every_record_without_validation(operation: GovernedFactSource) -> None:
     """The ownership guard sees a record no read returns, and refuses a non-text bucket id."""
-    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))
-    other_id, other = _one_stored_record(SeedCase(2, date(2025, 7, 7), ("RATE_21",)))
+    invoice_id, record = _one_stored_record(SeedCase(1, date(2025, 7, 7), ("RATE_21",)), authority=operation)
+    other_id, other = _one_stored_record(SeedCase(2, date(2025, 7, 7), ("RATE_21",)), authority=operation)
     record["bucket_id"] = f"  {_BUCKET} "
     other["lines"] = []
-    catalogue = decode_authenticated_invoice_catalogue({invoice_id: record, other_id: other})
+    catalogue = decode_authenticated_invoice_catalogue(
+        {invoice_id: record, other_id: other},
+        authority=operation,
+    )
     assert catalogue.attributed_bucket_ids() == frozenset({_BUCKET})
 
     other["bucket_id"] = 7
     with pytest.raises(InvoiceValidationError, match="bucket_id must be a string"):
-        decode_authenticated_invoice_catalogue({other_id: other}).attributed_bucket_ids()
+        decode_authenticated_invoice_catalogue({other_id: other}, authority=operation).attributed_bucket_ids()
 
 
-def test_lifecycle_stamps_keep_their_utc_typing() -> None:
+def test_lifecycle_stamps_keep_their_utc_typing(operation: GovernedFactSource) -> None:
     """A naive stamp is refused; an aware one reads back as the same instant."""
     invoice_id, record = _one_stored_record(
-        SeedCase(1, date(2025, 7, 7), ("RATE_21",), extra={"created_at": "2025-07-07T10:00:00+00:00"})
+        SeedCase(1, date(2025, 7, 7), ("RATE_21",), extra={"created_at": "2025-07-07T10:00:00+00:00"}),
+        authority=operation,
     )
-    assert decode_authenticated_invoice_catalogue({invoice_id: record}).require(invoice_id).created_at == datetime(
-        2025, 7, 7, 10, tzinfo=UTC
-    )
+    assert decode_authenticated_invoice_catalogue({invoice_id: record}, authority=operation).require(
+        invoice_id
+    ).created_at == datetime(2025, 7, 7, 10, tzinfo=UTC)
     record["created_at"] = "2025-07-07T10:00:00"
-    assert "created_at" in _refusal_of(invoice_id, record)
+    assert "created_at" in _refusal_of(invoice_id, record, authority=operation)

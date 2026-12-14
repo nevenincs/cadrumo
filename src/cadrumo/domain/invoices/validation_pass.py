@@ -40,41 +40,48 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass, field
-from datetime import date
 from inspect import Parameter, signature
 from typing import cast
+from weakref import WeakKeyDictionary
 
-from ...core.time.clock import today_madrid
+from ...core.errors.hierarchy import InternalInvariantError
 from ..calculations.registry.facts.resolution import reading_dated_facts_below_support
-from ..calculations.registry.governed_fact_editions import governed_fact_edition_span
+from ..calculations.registry.governed_fact_boundary import (
+    GovernedValidationMemo,
+    require_explicit_authority,
+)
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
-
-@dataclass(slots=True)
-class _ValidationPass:
-    """The authorities seen by one pass and the answers given under each."""
-
-    authorities: dict[int, GovernedFactSource] = field(default_factory=dict)
-    answers: dict[tuple[object, ...], object] = field(default_factory=dict)
+_DISPATCHERS: WeakKeyDictionary[GovernedValidationMemo, Callable[..., object]] = WeakKeyDictionary()
 
 
-_ACTIVE_PASS: ContextVar[_ValidationPass | None] = ContextVar("invoice_validation_pass", default=None)
+def _dispatcher_for(memo: GovernedValidationMemo) -> Callable[..., object]:
+    """Return the stable authority-bound dispatcher for ``memo``."""
+    dispatcher = _DISPATCHERS.get(memo)
+    if dispatcher is None:
+        authority = memo.authority
+
+        def _dispatch(projection: Callable[..., object], /, *args: object, **kwargs: object) -> object:
+            return _invoke_projection(projection, authority, *args, **kwargs)
+
+        _DISPATCHERS[memo] = _dispatch
+        dispatcher = _dispatch
+    return dispatcher
 
 
 @contextmanager
-def invoice_validation_pass() -> Generator[None]:
-    """Open a pass unless one is already open; nested validations share it."""
-    if _ACTIVE_PASS.get() is not None:
-        yield
-        return
-    token = _ACTIVE_PASS.set(_ValidationPass())
-    try:
-        with reading_dated_facts_below_support():
-            yield
-    finally:
-        _ACTIVE_PASS.reset(token)
+def invoice_validation_pass(
+    authority: GovernedFactSource,
+    *,
+    memo: GovernedValidationMemo | None = None,
+) -> Generator[GovernedValidationMemo]:
+    """Open an explicit-authority validation memo and below-support read scope."""
+    selected = require_explicit_authority(authority, subject="invoice_validation_pass")
+    if memo is not None and memo.authority is not selected:
+        raise InternalInvariantError("invoice_validation_pass memo authority does not match supplied authority")
+    active_memo = memo if memo is not None else GovernedValidationMemo(selected)
+    with reading_dated_facts_below_support():
+        yield active_memo
 
 
 def _invoke_projection[R](
@@ -100,9 +107,14 @@ def _invoke_projection[R](
 
 
 def answer_once[R](
-    projection: Callable[..., R], /, *args: object, authority: GovernedFactSource, **kwargs: object
+    projection: Callable[..., R],
+    /,
+    *args: object,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+    **kwargs: object,
 ) -> R:
-    """Return ``projection(*args, **kwargs)``, computed once per pass and authority.
+    """Return ``projection(*args, **kwargs)``, computed once per memo and authority.
 
     ``projection`` must be deterministic for its arguments, ``authority`` and
     the current civil date, and must return an immutable value. When the
@@ -110,25 +122,24 @@ def answer_once[R](
     the same source explicitly.
     Arguments must be hashable; an unhashable argument raises ``TypeError``
     when the memo key is looked up, rather than being answered unmemoised.
+
+    Args:
+        projection: Projection callable to invoke.
+        *args: Positional arguments forwarded to ``projection``.
+        authority: Explicit governed-fact source.
+        memo: Optional per-pass :class:`GovernedValidationMemo`.
+        **kwargs: Keyword arguments forwarded to ``projection``.
+
+    Returns:
+        The projection's answer, memoised when ``memo`` matches ``authority``.
     """
-    active = _ACTIVE_PASS.get()
-    if active is None:
-        return _invoke_projection(projection, authority, *args, **kwargs)
-    authority_key = id(authority)
-    active.authorities.setdefault(authority_key, authority)
-    key: tuple[object, ...] = (
-        authority_key,
-        projection,
-        today_madrid(),
-        args,
-        tuple(sorted(kwargs.items())),
-    )
-    if key in active.answers:
-        # Cast rationale: memo key includes the exact projection and arguments, preserving its result type.
-        return cast("R", active.answers[key])  # nosemgrep: no-cast-in-domain-application
-    answer = _invoke_projection(projection, authority, *args, **kwargs)
-    active.answers[key] = answer
-    return answer
+    selected = require_explicit_authority(authority, subject="answer_once")
+    if memo is None or memo.authority is not selected:
+        return _invoke_projection(projection, selected, *args, **kwargs)
+    # Cast rationale: memo key includes the exact projection and arguments, preserving its result type.
+    return cast(
+        "R", memo.answer_once(_dispatcher_for(memo), projection, *args, **kwargs)
+    )  # nosemgrep: no-cast-in-domain-application
 
 
 def answer_once_per_edition[R](
@@ -137,9 +148,10 @@ def answer_once_per_edition[R](
     /,
     *args: object,
     authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
     **kwargs: object,
 ) -> R:
-    """Return ``projection(*args, **kwargs)``, computed once per pass, authority and edition of ``facts``.
+    """Return ``projection(*args, **kwargs)``, computed once per memo, authority and edition of ``facts``.
 
     Exactly one argument is a :class:`~datetime.date`, and ``projection`` reads it
     only to resolve the governed facts named by ``facts``. Its answer is then the
@@ -147,31 +159,28 @@ def answer_once_per_edition[R](
     day stands for the date in the memo key; the projection itself still runs on
     the real date. Any other shape is memoised by the exact day, as
     :func:`answer_once` does.
+
+    Args:
+        facts: Governed fact identifiers whose edition span bounds the answer.
+        projection: Projection callable to invoke.
+        *args: Positional arguments forwarded to ``projection``.
+        authority: Explicit governed-fact source.
+        memo: Optional per-pass :class:`GovernedValidationMemo`.
+        **kwargs: Keyword arguments forwarded to ``projection``.
+
+    Returns:
+        The projection's answer, memoised per edition span when ``memo`` matches ``authority``.
     """
-    active = _ACTIVE_PASS.get()
-    if active is None:
-        return _invoke_projection(projection, authority, *args, **kwargs)
-    dated = [value for value in (*args, *kwargs.values()) if isinstance(value, date)]
-    span = governed_fact_edition_span(authority, facts, dated[0]) if len(dated) == 1 else None
-    if span is None:
-        return answer_once(projection, *args, authority=authority, **kwargs)
-    authority_key = id(authority)
-    active.authorities.setdefault(authority_key, authority)
-    key: tuple[object, ...] = (
-        authority_key,
-        projection,
-        today_madrid(),
-        facts,
-        span.first,
-        tuple(span.first if isinstance(value, date) else value for value in args),
-        tuple(sorted((name, span.first if isinstance(value, date) else value) for name, value in kwargs.items())),
+    selected = require_explicit_authority(authority, subject="answer_once_per_edition")
+    if memo is None or memo.authority is not selected:
+        return _invoke_projection(projection, selected, *args, **kwargs)
+    # Cast rationale: memo key includes the exact projection, its non-date arguments and the edition span.
+    return cast(
+        "R",
+        memo.answer_once_per_edition(
+            facts, _dispatcher_for(memo), projection, *args, **kwargs
+        ),  # nosemgrep: no-cast-in-domain-application
     )
-    if key in active.answers:
-        # Cast rationale: memo key includes the exact projection, its non-date arguments and the edition span.
-        return cast("R", active.answers[key])  # nosemgrep: no-cast-in-domain-application
-    answer = _invoke_projection(projection, authority, *args, **kwargs)
-    active.answers[key] = answer
-    return answer
 
 
-__all__ = ["answer_once", "answer_once_per_edition", "invoice_validation_pass"]
+__all__ = ["GovernedValidationMemo", "answer_once", "answer_once_per_edition", "invoice_validation_pass"]

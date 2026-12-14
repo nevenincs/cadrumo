@@ -8,12 +8,14 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any, Final
 
+from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.schema import InvoiceKind
 from ...transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
-from ...transactions.models import Transaction
+from ...transactions.models import Transaction, load_transaction
 from ...transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..enums import IvaRate, PaymentStatus
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 from ..payment_matching import invoice_choices, link_differences, movement_choices, suggest_payments
 from ..service import invoice_settlement
 
@@ -36,40 +38,43 @@ def build_invoice(
     retention: str | None = None,
     currency: str = "EUR",
     linked: tuple[str, ...] = (),
+    authority: GovernedFactSource | None = None,
 ) -> Invoice:
     """An invoice at 21 % IVA over ``base``, so its total is ``base`` plus a cuota rounded to the cent."""
     amount = Decimal(base)
     cuota = (amount * Decimal("0.21")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    return Invoice.model_validate(
-        {
-            "kind": InvoiceKind(kind),
-            "invoice_number": number,
-            "issued_at": date.fromisoformat(issued),
-            "counterparty_name": party,
-            "counterparty_tax_id": tax_id,
-            "counterparty_country": "ES",
-            "base_total": amount,
-            "iva_total": cuota,
-            "grand_total": amount + cuota,
-            "currency": currency,
-            "lines": (
-                InvoiceLine.model_validate(
-                    {
-                        "description": "Servicios",
-                        "quantity": Decimal(1),
-                        "unit_price": amount,
-                        "subtotal": amount,
-                        "iva_rate": IvaRate.from_registry("RATE_21"),
-                        "iva_amount": cuota,
-                    },
-                ),
+    payload: dict[str, object] = {
+        "kind": InvoiceKind(kind),
+        "invoice_number": number,
+        "issued_at": date.fromisoformat(issued),
+        "counterparty_name": party,
+        "counterparty_tax_id": tax_id,
+        "counterparty_country": "ES",
+        "base_total": amount,
+        "iva_total": cuota,
+        "grand_total": amount + cuota,
+        "currency": currency,
+        "lines": (
+            InvoiceLine.model_validate(
+                {
+                    "description": "Servicios",
+                    "quantity": Decimal(1),
+                    "unit_price": amount,
+                    "subtotal": amount,
+                    "iva_rate": IvaRate.from_registry("RATE_21"),
+                    "iva_amount": cuota,
+                },
             ),
-            "payment_status": PaymentStatus.PENDING,
-            "retention_rate": None if retention is None else Decimal("0.15"),
-            "retention_amount": None if retention is None else Decimal(retention),
-            "linked_transaction_ids": linked,
-        },
-    )
+        ),
+        "payment_status": PaymentStatus.PENDING,
+        "retention_rate": None if retention is None else Decimal("0.15"),
+        "retention_amount": None if retention is None else Decimal(retention),
+        "linked_transaction_ids": linked,
+    }
+    if authority is not None:
+        return load_invoice(payload, authority=authority)
+    with bundled_indexed_authority().operation() as active:
+        return load_invoice(payload, authority=active)
 
 
 def build_movement(
@@ -83,6 +88,7 @@ def build_movement(
     currency: str = "EUR",
     state: TransactionLifecycleState = TransactionLifecycleState.ACTIVE,
     invoice_id: str | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> Transaction:
     moment = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)
     raw = RawTransaction(
@@ -103,17 +109,20 @@ def build_movement(
         ),
         raw_fields={},
     )
-    stored = Transaction.model_validate(
-        {
-            "raw": raw,
-            "direction": TransactionDirection(direction),
-            "business_classification": BusinessClassification.NOT_YET_PROCESSED,
-            "source_jurisdiction": "ES",
-            "group_label": None,
-            "created_at": moment,
-            "modified_at": moment,
-        }
-    )
+    payload: dict[str, object] = {
+        "raw": raw,
+        "direction": TransactionDirection(direction),
+        "business_classification": BusinessClassification.NOT_YET_PROCESSED,
+        "source_jurisdiction": "ES",
+        "group_label": None,
+        "created_at": moment,
+        "modified_at": moment,
+    }
+    if authority is not None:
+        stored = load_transaction(payload, authority=authority)
+    else:
+        with bundled_indexed_authority().operation() as active:
+            stored = load_transaction(payload, authority=active)
     return stored.model_copy(update={"lifecycle_state": state, "invoice_id": invoice_id})
 
 

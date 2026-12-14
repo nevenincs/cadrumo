@@ -32,13 +32,14 @@ from typing import TypeVar
 import pytest
 
 from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.schema import InvoiceKind
 from ...transactions.enums import BusinessClassification, TransactionDirection
-from ...transactions.models import Transaction, TransactionCatalogue
+from ...transactions.models import Transaction, TransactionCatalogue, load_transaction
 from ...transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
-from ..catalogue import InvoiceCatalogue
+from ..catalogue import InvoiceCatalogue, load_invoice_catalogue
 from ..enums import IvaRate, PaymentStatus
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 from ..service import ReconciliationSuggestion, suggest_reconciliations
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -98,10 +99,10 @@ class _Picker:
         return options[self._next() % len(options)]
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
-    with bundled_indexed_authority().operation():
-        yield
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 def _all_pairs_oracle(
@@ -162,9 +163,10 @@ def _invoice(
     currency: str,
     issued_at: date,
     linked: tuple[str, ...],
+    authority: GovernedFactSource,
 ) -> Invoice:
     iva = (base * Decimal("0.21")).quantize(_CENT, rounding=ROUND_HALF_UP)
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": kind,
             "invoice_number": number,
@@ -192,6 +194,7 @@ def _invoice(
             "retention_amount": retention,
             "linked_transaction_ids": linked,
         },
+        authority=authority,
     )
 
 
@@ -204,6 +207,7 @@ def _transaction(
     currency: str,
     booked: date,
     invoice_id: str | None,
+    authority: GovernedFactSource,
 ) -> Transaction:
     payload: dict[str, object] = {
         "raw": RawTransaction(
@@ -231,7 +235,7 @@ def _transaction(
     }
     if invoice_id is not None:
         payload["invoice_id"] = invoice_id
-    return Transaction.model_validate(payload)
+    return load_transaction(payload, authority=authority)
 
 
 def _edge_date(rng: _Picker) -> date:
@@ -240,7 +244,7 @@ def _edge_date(rng: _Picker) -> date:
     return anchor + timedelta(days=rng.choice((-1, 0, 1, rng.randint(-200, 200))))
 
 
-def _world(seed: int) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
+def _world(seed: int, *, authority: GovernedFactSource) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
     rng = _Picker(seed)
     # A small base pool makes many invoices share one settlement figure.
     bases = [Decimal(rng.randint(500, 40_000)).scaleb(-2) for _ in range(rng.randint(1, 4))]
@@ -259,6 +263,7 @@ def _world(seed: int) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
                 currency=rng.choice(_CURRENCIES),
                 issued_at=_edge_date(rng),
                 linked=linked,
+                authority=authority,
             ),
         )
     transactions: list[Transaction] = []
@@ -282,11 +287,14 @@ def _world(seed: int) -> tuple[InvoiceCatalogue, TransactionCatalogue]:
                 currency=currency,
                 booked=_edge_date(rng),
                 invoice_id=(rng.choice(invoices).invoice_id if rng.chance(15, 100) else None),
+                authority=authority,
             ),
         )
     return (
-        InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice for invoice in invoices}}),
-        TransactionCatalogue.from_transactions(transactions),
+        load_invoice_catalogue(
+            {"invoices": {invoice.invoice_id: invoice for invoice in invoices}}, authority=authority
+        ),
+        TransactionCatalogue.from_transactions(transactions, authority=authority),
     )
 
 
@@ -326,10 +334,10 @@ class _Exercised:
             self.boundary_distances.add(abs(transactions.transactions[s.transaction_id].raw.amount - settlement))
 
 
-def test_indexed_suggestions_equal_the_all_pairs_oracle_over_seeds() -> None:
+def test_indexed_suggestions_equal_the_all_pairs_oracle_over_seeds(operation: GovernedFactSource) -> None:
     exercised = _Exercised()
     for seed in _SEEDS:
-        invoices, transactions = _world(seed)
+        invoices, transactions = _world(seed, authority=operation)
 
         default = suggest_reconciliations(invoices, transactions)
         expected_default = _all_pairs_oracle(invoices, transactions)
@@ -354,7 +362,7 @@ def test_indexed_suggestions_equal_the_all_pairs_oracle_over_seeds() -> None:
     assert {Decimal("0"), Decimal("0.005"), Decimal("0.01")} <= exercised.boundary_distances
 
 
-def test_a_pair_just_past_the_tolerance_is_refused_on_both_sides() -> None:
+def test_a_pair_just_past_the_tolerance_is_refused_on_both_sides(operation: GovernedFactSource) -> None:
     invoice = _invoice(
         number="EDGE-1",
         kind=InvoiceKind.RECEIVED,
@@ -364,6 +372,7 @@ def test_a_pair_just_past_the_tolerance_is_refused_on_both_sides() -> None:
         currency="EUR",
         issued_at=date(2025, 12, 31),
         linked=(),
+        authority=operation,
     )
     amounts = ("120.99", "120.9899999", "121.00", "121.01", "121.0100001", "121.000")
     transactions = TransactionCatalogue.from_transactions(
@@ -376,11 +385,13 @@ def test_a_pair_just_past_the_tolerance_is_refused_on_both_sides() -> None:
                 currency="EUR",
                 booked=date(2026, 1, 1),
                 invoice_id=None,
+                authority=operation,
             )
             for text in amounts
         ],
+        authority=operation,
     )
-    invoices = InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}})
+    invoices = load_invoice_catalogue({"invoices": {invoice.invoice_id: invoice}}, authority=operation)
 
     suggestions = suggest_reconciliations(invoices, transactions)
 
@@ -393,10 +404,13 @@ def test_a_pair_just_past_the_tolerance_is_refused_on_both_sides() -> None:
     "rounding",
     [ROUND_HALF_EVEN, ROUND_HALF_UP, ROUND_FLOOR, ROUND_CEILING, ROUND_DOWN, ROUND_UP, ROUND_05UP],
 )
-def test_parity_holds_when_the_decimal_context_rounds_the_difference(rounding: str) -> None:
+def test_parity_holds_when_the_decimal_context_rounds_the_difference(
+    rounding: str,
+    operation: GovernedFactSource,
+) -> None:
     """A three-digit context rounds ``amount - settlement``; the index must still agree."""
     for seed in _SEEDS[:8]:
-        invoices, transactions = _world(seed)
+        invoices, transactions = _world(seed, authority=operation)
         with localcontext() as context:
             context.prec = 3
             context.rounding = rounding
@@ -406,23 +420,25 @@ def test_parity_holds_when_the_decimal_context_rounds_the_difference(rounding: s
                 assert _exact(indexed) == _exact(expected), f"seed {seed}, {rounding}, tolerance {tolerance}"
 
 
-def test_empty_and_fully_linked_sides_suggest_nothing() -> None:
-    invoices, transactions = _world(3)
-    empty_invoices = InvoiceCatalogue.model_validate({"invoices": {}})
-    empty_transactions = TransactionCatalogue.from_transactions([])
+def test_empty_and_fully_linked_sides_suggest_nothing(operation: GovernedFactSource) -> None:
+    invoices, transactions = _world(3, authority=operation)
+    empty_invoices = load_invoice_catalogue({"invoices": {}}, authority=operation)
+    empty_transactions = TransactionCatalogue.from_transactions([], authority=operation)
 
     assert suggest_reconciliations(empty_invoices, transactions) == ()
     assert suggest_reconciliations(invoices, empty_transactions) == ()
     assert suggest_reconciliations(empty_invoices, empty_transactions) == ()
 
-    linked_invoices = InvoiceCatalogue.model_validate(
+    linked_invoices = load_invoice_catalogue(
         {
             "invoices": {
-                invoice.invoice_id: Invoice.model_validate(
+                invoice.invoice_id: load_invoice(
                     {**invoice.model_dump(mode="python"), "linked_transaction_ids": ("e" * 64,)},
+                    authority=operation,
                 )
                 for invoice in invoices.values()
             },
         },
+        authority=operation,
     )
     assert suggest_reconciliations(linked_invoices, transactions) == ()

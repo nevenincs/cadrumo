@@ -20,8 +20,10 @@ from typing import Any, Final
 import pytest
 from pydantic import ValidationError
 
+from .....domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from .....domain.invoices.catalogue import InvoiceCatalogue
-from .....domain.invoices.models import Invoice
+from .....domain.invoices.errors import InvoiceValidationError
+from .....domain.invoices.models import load_invoice_json
 from .....domain.invoices.tests.invoice_catalogue_seed import SeedCase, fields_set, seed_payload, seed_payloads
 from .....tests.inventory import production_python_files, repo_relative
 from ...storage.errors import EnvelopeVersionError
@@ -38,8 +40,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 _DERIVED_ID_REFUSAL: Final = "invoice_id must match the stable hash derived from identity fields"
 
 
-def _catalogue(payloads: list[dict[str, object]], *, bucket_id: str | None = None) -> InvoiceCatalogue:
-    invoices = [Invoice.model_validate_json(json.dumps(payload)) for payload in payloads]
+def _catalogue(
+    payloads: list[dict[str, object]],
+    *,
+    authority: GovernedFactSource,
+    bucket_id: str | None = None,
+) -> InvoiceCatalogue:
+    invoices = [load_invoice_json(json.dumps(payload), authority=authority) for payload in payloads]
     if bucket_id is not None:
         invoices = [invoice.model_copy(update={"bucket_id": bucket_id}) for invoice in invoices]
     return InvoiceCatalogue(invoices={invoice.invoice_id: invoice for invoice in invoices})
@@ -61,13 +68,12 @@ def _mutate_stored(profile: TestRuntimeProfile, invoice_id: str, mutate: Callabl
 
 
 def test_an_authenticated_read_returns_what_full_validation_returns(
-    tmp_path: Path, authority_operation: object
+    tmp_path: Path, operation: GovernedFactSource
 ) -> None:
     """Values, JSON, set fields and order agree with ``load`` for every stored invoice."""
-    del authority_operation
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        repo.save(_catalogue(seed_payloads(), bucket_id=profile.bucket_id))
+        repo.save(_catalogue(seed_payloads(), authority=operation, bucket_id=profile.bucket_id))
 
         full = repo.load()
         trusted = repo.load_authenticated()
@@ -91,17 +97,16 @@ def test_an_absent_catalogue_reads_empty(tmp_path: Path) -> None:
 
 
 def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
-    tmp_path: Path, authority_operation: object
+    tmp_path: Path, operation: GovernedFactSource
 ) -> None:
     """A stored id no longer derived from its fields refuses ``load``, ``load_revisioned`` and ``mutate``.
 
     Only the read-only authenticated read accepts it. Routing any write path
     through the trusted decode makes one of these refusals disappear.
     """
-    del authority_operation
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))])
+        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
         repo.save(original)
         (invoice_id,) = original.invoices
 
@@ -120,15 +125,14 @@ def test_every_write_path_reads_the_stored_catalogue_through_full_validation(
 
 
 def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_returns(
-    tmp_path: Path, authority_operation: object
+    tmp_path: Path, operation: GovernedFactSource
 ) -> None:
     """Dated registry rules stay on the authenticated read; only the returned invoice is checked."""
-    del authority_operation
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
         stale = seed_payload(SeedCase(1, date(2024, 11, 15), ("RATE_2",)))
         fine = seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",)))
-        catalogue = _catalogue([stale, fine])
+        catalogue = _catalogue([stale, fine], authority=operation)
         repo.save(catalogue)
         stale_id, fine_id = catalogue.invoices
 
@@ -139,20 +143,23 @@ def test_a_rate_not_in_force_still_refuses_the_invoice_an_authenticated_read_ret
         trusted = repo.load_authenticated()
 
         assert trusted.require(fine_id).invoice_id == fine_id
-        with pytest.raises(ValidationError, match="line rate RATE_2 was not in force on 2025-02-03"):
+        with pytest.raises(
+            (ValidationError, InvoiceValidationError), match="line rate RATE_2 was not in force on 2025-02-03"
+        ):
             trusted.require(stale_id)
-        with pytest.raises(ValidationError, match="line rate RATE_2 was not in force on 2025-02-03"):
+        with pytest.raises(
+            (ValidationError, InvoiceValidationError), match="line rate RATE_2 was not in force on 2025-02-03"
+        ):
             trusted.values()
 
 
 def test_an_inner_schema_stamp_other_than_current_is_refused_before_anything_is_trusted(
-    tmp_path: Path, authority_operation: object
+    tmp_path: Path, operation: GovernedFactSource
 ) -> None:
     """A catalogue not written under the current schema is never handed to the trusted decode."""
-    del authority_operation
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
-        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))])
+        original = _catalogue([seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",)))], authority=operation)
         repo.save(original)
         (invoice_id,) = original.invoices
 
@@ -167,12 +174,11 @@ def test_an_inner_schema_stamp_other_than_current_is_refused_before_anything_is_
 
 
 def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
-    tmp_path: Path, authority_operation: object
+    tmp_path: Path, operation: GovernedFactSource
 ) -> None:
     """The ownership guard reads every stored record's bucket, validated or not."""
     from .....domain.invoices.errors import InvoicePersistenceError
 
-    del authority_operation
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         repo = InvoiceCatalogueRepository()
         catalogue = _catalogue(
@@ -180,6 +186,7 @@ def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
                 seed_payload(SeedCase(1, date(2025, 7, 7), ("RATE_21",))),
                 seed_payload(SeedCase(2, date(2025, 7, 7), ("RATE_21",))),
             ],
+            authority=operation,
             bucket_id=profile.bucket_id,
         )
         repo.save(catalogue)

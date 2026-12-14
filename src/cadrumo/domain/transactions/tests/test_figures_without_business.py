@@ -20,17 +20,18 @@ from ....core.errors.error_codes import get_registered_error_code, resolve_error
 from ....core.external_constants import OutputLanguage
 from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from ...calculations.registry.authority import PinnedAuthorityOperation
-from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.vehicle_use import IvaVehicleUse
 from ..classification_effects import fields_refused_by_classification
 from ..classification_origin import ClassificationOrigin
 from ..enums import BusinessClassification, TransactionDirection
 from ..errors import TransactionFiguresWithoutBusinessError, TransactionValidationError
-from ..m210_income_classification import M210IncomeClassification
+from ..m210_income_classification import create_m210_income_classification
 from ..models import (
     Transaction,
     TransactionCatalogue,
+    load_transaction,
+    load_transaction_json,
     require_no_figures_without_business,
     validate_authenticated_stored_transaction_json,
     validate_stored_transaction_json,
@@ -39,7 +40,7 @@ from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..service import set_classification
 from ..withheld_figures import withhold_figures_without_business
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_domain, pytest.mark.usefixtures("authority_operation")]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _PERSONAL = BusinessClassification.PERSONAL
 _BOOKED = date(filing_year_envelope().horizon, 4, 10)
@@ -65,8 +66,13 @@ _PERSONAL_REFUSES = frozenset(
 )
 
 
-def _row(classification: BusinessClassification, **fields: object) -> Transaction:
-    return Transaction.model_validate(
+def _row(
+    classification: BusinessClassification,
+    *,
+    authority: PinnedAuthorityOperation,
+    **fields: object,
+) -> Transaction:
+    return load_transaction(
         {
             "raw": RawTransaction(
                 provider_transaction_id="synthetic-personal-row",
@@ -92,18 +98,19 @@ def _row(classification: BusinessClassification, **fields: object) -> Transactio
             "classification_origin": ClassificationOrigin.PERSON,
             **fields,
         },
+        authority=authority,
     )
 
 
 def _figure(name: str, operation: PinnedAuthorityOperation) -> object:
     """A value each refused field validly takes on a business row."""
     if name == "m210_income_classification":
-        with validating_governed_facts(operation):
-            return M210IncomeClassification(
-                official_tipo_renta_code="01",
-                gross_income_amount=Decimal("1000.00"),
-                applicable_rate=Decimal("0.19"),
-            )
+        return create_m210_income_classification(
+            authority=operation,
+            official_tipo_renta_code="01",
+            gross_income_amount=Decimal("1000.00"),
+            applicable_rate=Decimal("0.19"),
+        )
     return {
         "category_id": "material_oficina",
         "taxable_base": Decimal("100.00"),
@@ -133,7 +140,7 @@ def test_building_a_personal_row_with_a_business_figure_is_refused_by_name(
     name: str, authority_operation: PinnedAuthorityOperation
 ) -> None:
     with pytest.raises(ValidationError) as caught:
-        _row(_PERSONAL, **{name: _figure(name, authority_operation)})
+        _row(_PERSONAL, authority=authority_operation, **{name: _figure(name, authority_operation)})
 
     refusal = _refusal(caught.value)
     assert isinstance(refusal, TransactionFiguresWithoutBusinessError)
@@ -142,9 +149,9 @@ def test_building_a_personal_row_with_a_business_figure_is_refused_by_name(
     assert get_registered_error_code(refusal).code == "REFUSED_TRANSACTION_FIGURES_WITHOUT_BUSINESS"
 
 
-def test_a_business_share_on_a_personal_row_stays_refused() -> None:
+def test_a_business_share_on_a_personal_row_stays_refused(authority_operation: PinnedAuthorityOperation) -> None:
     with pytest.raises(ValidationError) as caught:
-        _row(_PERSONAL, business_pct=Decimal("0.5"))
+        _row(_PERSONAL, authority=authority_operation, business_pct=Decimal("0.5"))
 
     assert isinstance(_refusal(caught.value), TransactionValidationError)
 
@@ -155,10 +162,12 @@ def test_a_business_share_on_a_personal_row_stays_refused() -> None:
 )
 def test_a_business_row_and_a_row_nobody_decided_keep_their_figures(
     classification: BusinessClassification,
+    authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """Only a decision that the row has no business part refuses figures; staged figures await it."""
     row = _row(
         classification,
+        authority=authority_operation,
         category_id="material_oficina",
         taxable_base=Decimal("100.00"),
         iva_rate=Decimal("0.21"),
@@ -183,10 +192,15 @@ def test_the_refusal_is_worded_in_every_language_the_backend_serves() -> None:
     assert all("category_id" not in sentence for sentence in sentences.values())
 
 
-def _legacy_payload(classification: BusinessClassification = _PERSONAL) -> tuple[Transaction, bytes]:
+def _legacy_payload(
+    *,
+    authority: PinnedAuthorityOperation,
+    classification: BusinessClassification = _PERSONAL,
+) -> tuple[Transaction, bytes]:
     """A business row's stored bytes relabelled as personal, as rows written before the refusal were."""
     business = _row(
         BusinessClassification.BUSINESS,
+        authority=authority,
         category_id="material_oficina",
         taxable_base=Decimal("100.00"),
         iva_rate=Decimal("0.21"),
@@ -198,22 +212,26 @@ def _legacy_payload(classification: BusinessClassification = _PERSONAL) -> tuple
     return business, payload
 
 
-def test_a_stored_personal_row_with_business_figures_still_decodes() -> None:
-    business, payload = _legacy_payload()
+def test_a_stored_personal_row_with_business_figures_still_decodes(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    business, payload = _legacy_payload(authority=authority_operation)
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate_json(payload)
-    stored = validate_stored_transaction_json(Transaction, payload)
-    authenticated = validate_authenticated_stored_transaction_json(Transaction, payload)
+        load_transaction_json(payload, authority=authority_operation)
+    stored = validate_stored_transaction_json(Transaction, payload, authority=authority_operation)
+    authenticated = validate_authenticated_stored_transaction_json(Transaction, payload, authority=authority_operation)
 
     assert stored == authenticated
     assert stored.business_classification is _PERSONAL
     assert stored.category_id == business.category_id
 
 
-def test_a_reader_sees_a_stored_personal_row_without_its_business_figures() -> None:
-    business, payload = _legacy_payload()
-    stored = validate_stored_transaction_json(Transaction, payload)
+def test_a_reader_sees_a_stored_personal_row_without_its_business_figures(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    business, payload = _legacy_payload(authority=authority_operation)
+    stored = validate_stored_transaction_json(Transaction, payload, authority=authority_operation)
 
     read = withhold_figures_without_business(stored)
 
@@ -223,32 +241,39 @@ def test_a_reader_sees_a_stored_personal_row_without_its_business_figures() -> N
     assert read.notes == "kept"
     assert read.direction is business.direction
     # What remains is a row any write of its classification would accept.
-    assert Transaction.model_validate(read.model_dump(mode="python")) == read
+    assert load_transaction(read.model_dump(mode="python"), authority=authority_operation) == read
     require_no_figures_without_business(read)
 
 
-def test_a_row_with_nothing_withheld_is_read_as_the_same_instance() -> None:
-    row = _row(BusinessClassification.BUSINESS, category_id="material_oficina")
+def test_a_row_with_nothing_withheld_is_read_as_the_same_instance(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    row = _row(BusinessClassification.BUSINESS, authority=authority_operation, category_id="material_oficina")
 
     assert withhold_figures_without_business(row) is row
 
 
-def test_the_write_boundary_refuses_a_copied_personal_row_with_a_figure() -> None:
-    copied = _row(_PERSONAL).model_copy(update={"category_id": "material_oficina"})
+def test_the_write_boundary_refuses_a_copied_personal_row_with_a_figure(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    copied = _row(_PERSONAL, authority=authority_operation).model_copy(update={"category_id": "material_oficina"})
 
     with pytest.raises(TransactionFiguresWithoutBusinessError):
         require_no_figures_without_business(copied)
 
 
-def test_classifying_a_business_row_as_personal_drops_its_figures_and_keeps_the_history() -> None:
+def test_classifying_a_business_row_as_personal_drops_its_figures_and_keeps_the_history(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
     business = _row(
         BusinessClassification.BUSINESS,
+        authority=authority_operation,
         category_id="material_oficina",
         taxable_base=Decimal("100.00"),
         iva_rate=Decimal("0.21"),
         iva_amount=Decimal("21.00"),
     )
-    catalogue = TransactionCatalogue.from_transactions([business])
+    catalogue = TransactionCatalogue.from_transactions([business], authority=authority_operation)
 
     updated = set_classification(
         catalogue,
@@ -264,8 +289,13 @@ def test_classifying_a_business_row_as_personal_drops_its_figures_and_keeps_the_
     assert personal.classification_history[-1].category_id == "material_oficina"
 
 
-def test_naming_a_category_with_a_personal_classification_is_refused_not_dropped() -> None:
-    catalogue = TransactionCatalogue.from_transactions([_row(BusinessClassification.NOT_YET_PROCESSED)])
+def test_naming_a_category_with_a_personal_classification_is_refused_not_dropped(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    catalogue = TransactionCatalogue.from_transactions(
+        [_row(BusinessClassification.NOT_YET_PROCESSED, authority=authority_operation)],
+        authority=authority_operation,
+    )
     transaction_id = next(iter(catalogue.transactions))
 
     with pytest.raises(TransactionFiguresWithoutBusinessError):

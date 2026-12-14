@@ -69,7 +69,7 @@ def validated_migrated_transactions(
     transactions: list[Transaction] = []
     for transaction_id in index.transaction_ids:
         payload = payloads[transaction_object_key(bucket_id, transaction_id)]
-        envelope = validate_stored_transaction_json(Envelope[Transaction], payload)
+        envelope = validate_stored_transaction_json(Envelope[Transaction], payload, authority=operation)
         assert_transaction_row_identity(envelope.payload, bucket_id=bucket_id, expected_transaction_id=transaction_id)
         validate_migrated_deduction_fact(envelope.payload, operation=operation)
         transactions.append(envelope.payload)
@@ -118,13 +118,19 @@ def validate_migrated_deduction_fact(transaction: Transaction, *, operation: Pin
 
 def migration_investment_links(
     transactions: Iterable[Transaction],
+    *,
+    authority: PinnedAuthorityOperation | None = None,
 ) -> dict[int, list[InvestmentAssetAcquisitionLink]]:
     """Group migrated investment deductions by filing year."""
     links_by_year: dict[int, list[InvestmentAssetAcquisitionLink]] = {}
     for transaction in transactions:
         if not (
             transaction.deduction_fact_kind is not None
-            and is_iva_deduction_kind(transaction.deduction_fact_kind, "kind.investment_acquisition")
+            and is_iva_deduction_kind(
+                transaction.deduction_fact_kind,
+                "kind.investment_acquisition",
+                authority=authority,
+            )
         ):
             continue
         investment_asset_id = transaction.investment_asset_id
@@ -165,7 +171,7 @@ def validate_iva_authority_migration(
     if register_payload is None:
         raise LedgerStorageError("bienes-inversion register is absent during IVA authority migration")
     register = BienesInversionIvaRegister.model_validate_json(register_payload)
-    links_by_year = migration_investment_links(transactions)
+    links_by_year = migration_investment_links(transactions, authority=operation)
     years = sorted(set(links_by_year) | {record.acquisition_year for record in register.records})
     for filing_year in years:
         validate_investment_asset_reciprocity(

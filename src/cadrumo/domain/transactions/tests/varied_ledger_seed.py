@@ -20,6 +20,8 @@ from ....core.concepto_ingreso import ConceptoIngreso
 from ....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
 from ....core.prorrata_exclusions import Art104TresExclusion
 from ....core.tipos_actividad import TipoActividad
+from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.deduction_facts import IvaDeductionClassificationProvenance
 from ...iva.prorrata import InputClassification
@@ -32,7 +34,7 @@ from ...iva.schema import (
 from ..classification_origin import ClassificationOrigin
 from ..enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ..lineage_models import ClassificationHistoryEntry
-from ..models import Transaction
+from ..models import Transaction, load_transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 _YEAR = filing_year_envelope().horizon
@@ -226,8 +228,15 @@ def _foreign_currency_row(index: int, variant: int, booked: date) -> dict[str, o
 _SHAPES = (_ordinary_row, _registry_token_row, _cash_accounting_row, _foreign_currency_row)
 
 
-def varied_transactions(count: int = 96) -> tuple[Transaction, ...]:
+def varied_transactions(
+    count: int = 96,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> tuple[Transaction, ...]:
     """Return ``count`` deterministic rows that rotate through every row shape."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as active:
+            return varied_transactions(count, authority=active)
     rows: list[Transaction] = []
     for index in range(count):
         booked = date(_YEAR, 1, 1) - timedelta(days=365) + timedelta(days=(index * 7) % 540)
@@ -235,5 +244,5 @@ def varied_transactions(count: int = 96) -> tuple[Transaction, ...]:
         # Fixed lifecycle stamps keep the rows identical from one build to the next.
         payload["created_at"] = datetime(_YEAR, 1, 1, 0, 0, tzinfo=UTC) + timedelta(minutes=index)
         payload["modified_at"] = datetime(_YEAR, 1, 1, 0, 0, tzinfo=UTC) + timedelta(minutes=index, seconds=1)
-        rows.append(Transaction.model_validate(payload))
+        rows.append(load_transaction(payload, authority=authority))
     return tuple(rows)

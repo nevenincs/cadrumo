@@ -27,6 +27,7 @@ from .validators import validate_counterparty_tax_id, validate_country_code
 
 if TYPE_CHECKING:
     from ..calculations.registry.authority import PinnedAuthorityOperation
+    from ..calculations.registry.governed_fact_boundary import GovernedValidationMemo
     from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
@@ -148,17 +149,32 @@ def _judging[T](field: str, judge: Callable[[], T]) -> T:
         raise
 
 
+def normalise_invoice_counterparty_structural(payload: dict[str, object]) -> dict[str, object]:
+    """Normalise counterparty country shape and tax-id identity token structurally."""
+    country_raw = payload.get("counterparty_country")
+    if isinstance(country_raw, str):
+        payload["counterparty_country"] = _judging(
+            "counterparty_country",
+            lambda: validate_country_code(country_raw),
+        )
+    tax_id = payload.get("counterparty_tax_id")
+    if isinstance(tax_id, str):
+        payload["counterparty_tax_id"] = tax_id_identity_token(tax_id)
+    return payload
+
+
 def normalise_invoice_counterparty(
     payload: dict[str, object],
     *,
     authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
 ) -> dict[str, object]:
     """Validate and normalise the counterparty country, tax id, and identification state in place."""
     country_raw = payload.get("counterparty_country")
     if isinstance(country_raw, str):
         payload["counterparty_country"] = _judging(
             "counterparty_country",
-            lambda: answer_once(validate_country_code, country_raw, authority=authority),
+            lambda: answer_once(validate_country_code, country_raw, authority=authority, memo=memo),
         )
     tax_id = payload.get("counterparty_tax_id")
     if isinstance(tax_id, str):
@@ -167,7 +183,13 @@ def normalise_invoice_counterparty(
         country_key = country if isinstance(country, str) else None
         payload["counterparty_tax_id"] = _judging(
             "counterparty_tax_id",
-            lambda: answer_once(validate_counterparty_tax_id, tax_id_raw, country=country_key, authority=authority),
+            lambda: answer_once(
+                validate_counterparty_tax_id,
+                tax_id_raw,
+                country=country_key,
+                authority=authority,
+                memo=memo,
+            ),
         )
     # Every structured creation path -- bulk import, the wizard, the CLI, the
     # ingestion mapper -- reaches this one normaliser, so reading the
@@ -183,9 +205,41 @@ def normalise_invoice_counterparty(
     if payload.get("counterparty_identification_state") is None:
         printed = payload.get("counterparty_tax_id")
         payload["counterparty_identification_state"] = (
-            answer_once(_printed_identification_state, printed, authority=authority) if isinstance(printed, str) else None
+            answer_once(_printed_identification_state, printed, authority=authority, memo=memo)
+            if isinstance(printed, str)
+            else None
         )
     return payload
+
+
+def validate_counterparty_tax_id_field(
+    tax_id: str,
+    *,
+    country: str | None,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> str:
+    """Validate ``tax_id`` under ``country``'s regime with field-prefixed error reporting."""
+    return _judging(
+        "counterparty_tax_id",
+        lambda: answer_once(
+            validate_counterparty_tax_id,
+            tax_id,
+            country=country,
+            authority=authority,
+            memo=memo,
+        ),
+    )
+
+
+def printed_identification_state(
+    printed: str,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> EUMemberState | None:
+    """Read the identification a printed tax identifier states, memoised against ``authority``."""
+    return answer_once(_printed_identification_state, printed, authority=authority, memo=memo)
 
 
 def _printed_identification_state(printed: str, *, operation: GovernedFactSource) -> EUMemberState | None:

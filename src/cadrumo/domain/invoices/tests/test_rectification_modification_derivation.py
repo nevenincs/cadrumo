@@ -26,7 +26,6 @@ fact 0141 vocabulary. No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -34,6 +33,8 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.invoice_legal_classification import (
@@ -138,7 +139,9 @@ def test_a_difference_minoracion_is_the_documents_own_lines_made_negative(operat
     diferencia, _ = _methods()
     minoracion, _ = _directions()
 
-    derived = derive_rectification_modification(_rectificativa(method=diferencia, direction=minoracion), authority=operation)
+    derived = derive_rectification_modification(
+        _rectificativa(method=diferencia, direction=minoracion), authority=operation
+    )
 
     assert derived.refusal is None
     modification = derived.modification
@@ -156,7 +159,9 @@ def test_a_difference_aumento_is_the_same_lines_made_positive(operation: Governe
     diferencia, _ = _methods()
     _, aumento = _directions()
 
-    derived = derive_rectification_modification(_rectificativa(method=diferencia, direction=aumento), authority=operation)
+    derived = derive_rectification_modification(
+        _rectificativa(method=diferencia, direction=aumento), authority=operation
+    )
 
     modification = derived.modification
     assert modification is not None
@@ -164,7 +169,9 @@ def test_a_difference_aumento_is_the_same_lines_made_positive(operation: Governe
     assert modification.cuota == Decimal("21.00")
 
 
-def test_the_record_keeps_its_non_negative_magnitudes_whatever_the_derivation_signs(operation: GovernedFactSource) -> None:
+def test_the_record_keeps_its_non_negative_magnitudes_whatever_the_derivation_signs(
+    operation: GovernedFactSource,
+) -> None:
     """The sign exists only in the derived modification, never on the stored invoice."""
     diferencia, _ = _methods()
     minoracion, _ = _directions()
@@ -226,13 +233,17 @@ def test_a_substitution_with_no_original_in_the_catalogue_refuses(operation: Gov
     _, sustitucion = _methods()
     minoracion, _ = _directions()
 
-    derived = derive_rectification_modification(_rectificativa(method=sustitucion, direction=minoracion), authority=operation)
+    derived = derive_rectification_modification(
+        _rectificativa(method=sustitucion, direction=minoracion), authority=operation
+    )
 
     assert derived.modification is None
     assert derived.refusal is RectificationModificationRefusal.ORIGINAL_NOT_FOUND
 
 
-def test_a_substitution_whose_original_is_ambiguous_refuses_and_counts_the_candidates(operation: GovernedFactSource) -> None:
+def test_a_substitution_whose_original_is_ambiguous_refuses_and_counts_the_candidates(
+    operation: GovernedFactSource,
+) -> None:
     """Two catalogue invoices answer to the named number, so which figures it replaces is unresolved."""
     _, sustitucion = _methods()
     minoracion, _ = _directions()
@@ -251,7 +262,9 @@ def test_a_substitution_whose_original_is_ambiguous_refuses_and_counts_the_candi
     assert derived.original_candidates == 2
 
 
-def test_a_substitution_whose_difference_runs_against_the_recorded_direction_refuses(operation: GovernedFactSource) -> None:
+def test_a_substitution_whose_difference_runs_against_the_recorded_direction_refuses(
+    operation: GovernedFactSource,
+) -> None:
     """Both describe the same document, so a contradiction is reported rather than resolved."""
     _, sustitucion = _methods()
     minoracion, _ = _directions()

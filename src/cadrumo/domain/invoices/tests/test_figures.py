@@ -5,7 +5,6 @@ rate slot names, never from a run of the code under test.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator, Mapping
 from datetime import date, timedelta
@@ -13,6 +12,8 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...iva.schema import InvoiceKind
@@ -34,15 +35,15 @@ from ..figures import (
     retention_findings,
     settlement_amount,
 )
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[PinnedAuthorityOperation]:
-    with bundled_indexed_authority().operation() as operation:
-        yield operation
+@pytest.fixture
+def operation() -> Iterator[PinnedAuthorityOperation]:
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 def _slot(token: str, fraction: str | None) -> DatedRateSlot:
@@ -53,11 +54,14 @@ def _codes(findings: tuple[FigureFinding, ...]) -> list[FigureFindingCode]:
     return [finding.code for finding in findings]
 
 
-def _refusal_context(error: ValidationError) -> Mapping[str, object]:
-    for detail in error.errors():
-        cause = getattr(detail.get("ctx", {}).get("error"), "__cause__", None)
-        if isinstance(cause, InvoiceValidationError) and cause.context is not None:
-            return cause.context
+def _refusal_context(error: ValidationError | InvoiceValidationError) -> Mapping[str, object]:
+    if isinstance(error, InvoiceValidationError) and error.context is not None:
+        return error.context
+    if isinstance(error, ValidationError):
+        for detail in error.errors():
+            cause = getattr(detail.get("ctx", {}).get("error"), "__cause__", None)
+            if isinstance(cause, InvoiceValidationError) and cause.context is not None:
+                return cause.context
     raise AssertionError("the refusal carries no registered invoice failure")
 
 
@@ -79,7 +83,7 @@ def _line(
     )
 
 
-def _invoice(lines: tuple[InvoiceLine, ...], **overrides: object) -> Invoice:
+def _invoice(lines: tuple[InvoiceLine, ...], *, authority: GovernedFactSource, **overrides: object) -> Invoice:
     base = sum((line.subtotal for line in lines), Decimal("0"))
     iva = sum((line.iva_amount for line in lines), Decimal("0"))
     recargo = overrides.get("recargo_amount")
@@ -99,7 +103,7 @@ def _invoice(lines: tuple[InvoiceLine, ...], **overrides: object) -> Invoice:
         "lines": [line.model_dump(mode="json") for line in lines],
     }
     payload.update(overrides)
-    return Invoice.model_validate(payload)
+    return load_invoice(payload, authority=authority)
 
 
 @pytest.mark.parametrize(
@@ -137,15 +141,19 @@ def test_line_subtotal_boundary_at_one_cent(subtotal: str, accepted: bool) -> No
         ("20.98", False),
     ),
 )
-def test_line_iva_boundary_at_one_cent_on_a_real_invoice(iva_amount: str, accepted: bool) -> None:
+def test_line_iva_boundary_at_one_cent_on_a_real_invoice(
+    iva_amount: str,
+    accepted: bool,
+    operation: GovernedFactSource,
+) -> None:
     rule = line_iva_finding(Decimal("100.00"), Decimal(iva_amount), Decimal("0.21"))
     assert (rule is None) is accepted
     line = _line(iva_amount=iva_amount)
     if accepted:
-        assert _invoice((line,)).lines[0].iva_amount == Decimal(iva_amount)
+        assert _invoice((line,), authority=operation).lines[0].iva_amount == Decimal(iva_amount)
         return
-    with pytest.raises(ValidationError) as refused:
-        _invoice((line,))
+    with pytest.raises((ValidationError, InvoiceValidationError)) as refused:
+        _invoice((line,), authority=operation)
     assert _refusal_context(refused.value)["finding_code"] == FigureFindingCode.LINE_IVA_MISMATCH.value
 
 
@@ -160,17 +168,23 @@ def test_line_iva_boundary_at_one_cent_on_a_real_invoice(iva_amount: str, accept
         ("15.56", False),  # 0.0175 away
     ),
 )
-def test_retention_is_compared_with_the_unrounded_product(amount: str, accepted: bool) -> None:
+def test_retention_is_compared_with_the_unrounded_product(
+    amount: str,
+    accepted: bool,
+    operation: GovernedFactSource,
+) -> None:
     findings = retention_findings(Decimal("0.155"), Decimal(amount), Decimal("100.50"))
     assert (not findings) is accepted
     # 1 x 100.50 at 21 %: 21.105, which a stated 21.11 keeps within its cent.
     line = _line(subtotal="100.50", unit_price="100.50", iva_amount="21.11")
     if accepted:
-        assert _invoice((line,), retention_rate="0.155", retention_amount=amount).retention_amount == Decimal(amount)
+        assert _invoice(
+            (line,), authority=operation, retention_rate="0.155", retention_amount=amount
+        ).retention_amount == Decimal(amount)
         return
     assert _codes(findings) == [FigureFindingCode.RETENTION_AMOUNT_MISMATCH]
     with pytest.raises(ValidationError) as refused:
-        _invoice((line,), retention_rate="0.155", retention_amount=amount)
+        _invoice((line,), authority=operation, retention_rate="0.155", retention_amount=amount)
     assert _refusal_context(refused.value)["fields"] == ("retention_rate", "retention_amount", "base_total")
 
 
@@ -227,7 +241,10 @@ def test_an_unknown_base_leaves_only_the_checks_that_need_no_base() -> None:
     ),
 )
 def test_recargo_ceiling_and_sign_through_the_model(
-    recargo: str, accepted: bool, code: FigureFindingCode | None
+    recargo: str,
+    accepted: bool,
+    code: FigureFindingCode | None,
+    operation: GovernedFactSource,
 ) -> None:
     figures = compute_invoice_figures(
         lines=(
@@ -244,16 +261,16 @@ def test_recargo_ceiling_and_sign_through_the_model(
     if accepted:
         assert figures.findings == ()
         assert figures.total == Decimal("121.00") + Decimal(recargo)
-        assert _invoice((_line(),), recargo_amount=recargo).grand_total == figures.total
+        assert _invoice((_line(),), authority=operation, recargo_amount=recargo).grand_total == figures.total
         return
     assert _codes(figures.findings) == [code]
     assert code is not None
     with pytest.raises(ValidationError) as refused:
-        _invoice((_line(),), recargo_amount=recargo)
+        _invoice((_line(),), authority=operation, recargo_amount=recargo)
     assert _refusal_context(refused.value)["finding_code"] == code.value
 
 
-def test_a_nonnumeric_invoice_bears_no_cuota_and_no_recargo() -> None:
+def test_a_nonnumeric_invoice_bears_no_cuota_and_no_recargo(operation: GovernedFactSource) -> None:
     line = compute_line_figures(
         quantity=Decimal("2"),
         unit_price=Decimal("50.00"),
@@ -270,8 +287,8 @@ def test_a_nonnumeric_invoice_bears_no_cuota_and_no_recargo() -> None:
     refused = compute_invoice_figures(lines=(line,), recargo_amount=Decimal("1"))
     assert FigureFindingCode.NONNUMERIC_RECARGO_NOT_ZERO in _codes(refused.findings)
     exempt = _line(slot="EXEMPT", iva_amount="0")
-    with pytest.raises(ValidationError):
-        _invoice((exempt,), recargo_amount="1")
+    with pytest.raises((ValidationError, InvoiceValidationError)):
+        _invoice((exempt,), authority=operation, recargo_amount="1")
     assert _codes(
         compute_line_figures(
             quantity=Decimal("1"),
@@ -435,7 +452,8 @@ def test_each_rate_slot_in_and_out_of_force_through_the_real_authority(
     on_date: date,
     transitional_in_force: dict[str, str],
     transitional_out: set[str],
- operation: GovernedFactSource) -> None:
+    operation: PinnedAuthorityOperation,
+) -> None:
     slots = {str(slot.slot): slot for slot in dated_rate_slots(on_date, authority=operation)}
 
     assert set(slots) == set(_STANDING) | _NONNUMERIC | set(transitional_in_force) | transitional_out
@@ -452,19 +470,19 @@ def test_each_rate_slot_in_and_out_of_force_through_the_real_authority(
 
     for token in transitional_out:
         line = _line(slot=token, iva_amount="0")
-        with pytest.raises(ValidationError) as refused:
-            _invoice((line,), issued_at=on_date.isoformat())
+        with pytest.raises((ValidationError, InvoiceValidationError)) as refused:
+            _invoice((line,), authority=operation, issued_at=on_date.isoformat())
         assert _refusal_context(refused.value)["finding_code"] == FigureFindingCode.LINE_RATE_NOT_IN_FORCE.value
     for token, fraction in {**_STANDING, **transitional_in_force}.items():
         cuota = str(Decimal("100.00") * Decimal(fraction))
-        accepted = _invoice((_line(slot=token, iva_amount=cuota),), issued_at=on_date.isoformat())
+        accepted = _invoice((_line(slot=token, iva_amount=cuota),), authority=operation, issued_at=on_date.isoformat())
         assert accepted.iva_total == Decimal(cuota)
 
 
 def test_a_date_before_the_filing_years_still_has_its_ordinary_rates_and_no_temporary_ones(
-    _authority_operation: PinnedAuthorityOperation,
- operation: GovernedFactSource) -> None:
-    envelope = _authority_operation.supported_filing_years().date_envelope()
+    operation: PinnedAuthorityOperation,
+) -> None:
+    envelope = operation.supported_filing_years().date_envelope()
     before_floor = envelope.floor - timedelta(days=1)
     assert not envelope.admits_coordinate(before_floor)
     slots = {str(slot.slot): slot for slot in dated_rate_slots(before_floor, authority=operation)}
@@ -483,13 +501,13 @@ def test_a_finding_becomes_a_refusal_with_its_message_code_and_fields() -> None:
     }
 
 
-def test_the_totals_identity_is_exact_on_the_model() -> None:
+def test_the_totals_identity_is_exact_on_the_model(operation: GovernedFactSource) -> None:
     with pytest.raises(ValidationError) as refused:
-        _invoice((_line(),), grand_total="121.01")
+        _invoice((_line(),), authority=operation, grand_total="121.01")
     assert _refusal_context(refused.value)["finding_code"] == FigureFindingCode.GRAND_TOTAL_IDENTITY.value
     with pytest.raises(ValidationError) as refused:
-        _invoice((_line(),), base_total="100.01", grand_total="121.01")
+        _invoice((_line(),), authority=operation, base_total="100.01", grand_total="121.01")
     assert _refusal_context(refused.value)["finding_code"] == FigureFindingCode.BASE_TOTAL_NOT_LINE_SUM.value
     with pytest.raises(ValidationError) as refused:
-        _invoice((_line(),), iva_total="21.01", grand_total="121.01")
+        _invoice((_line(),), authority=operation, iva_total="21.01", grand_total="121.01")
     assert _refusal_context(refused.value)["finding_code"] == FigureFindingCode.IVA_TOTAL_NOT_LINE_SUM.value

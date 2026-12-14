@@ -19,39 +19,40 @@ from pydantic_core import ErrorDetails
 from ....core.errors.hierarchy import CoreValidationError
 from ....core.time.clock import frozen_clock, today_madrid
 from ....core.type_adapters import STRICT_STR_KEYED_MAPPING_ADAPTER
-from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ..enums import TransactionDirection
 from ..errors import TransactionValidationError
-from ..models import Transaction
+from ..models import Transaction, load_transaction_json
 from ..raw_transaction import RawProvenance
 from .varied_ledger_seed import MADRID_MIDNIGHT_INSTANTS, varied_transactions
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def authority_operation() -> Iterator[PinnedAuthorityOperation]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate every row inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation() as operation:
-        yield operation
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 def _payload(transaction: Transaction) -> dict[str, object]:
     return STRICT_STR_KEYED_MAPPING_ADAPTER.validate_python(json.loads(transaction.model_dump_json()))
 
 
-def _first_payload(*, treatment: str) -> dict[str, object]:
-    for transaction in varied_transactions():
+def _first_payload(*, treatment: str, authority: GovernedFactSource) -> dict[str, object]:
+    for transaction in varied_transactions(authority=authority):
         if transaction.cash_accounting_treatment == treatment:
             return _payload(transaction)
     raise AssertionError(f"the varied seed carries no {treatment!r} row")
 
 
-def _single_refusal(payload: dict[str, object]) -> ErrorDetails:
+def _single_refusal(payload: dict[str, object], *, authority: GovernedFactSource) -> ErrorDetails:
     with pytest.raises(ValidationError) as caught:
-        Transaction.model_validate_json(json.dumps(payload))
+        load_transaction_json(json.dumps(payload), authority=authority)
     errors = caught.value.errors()
     assert len(errors) == 1
     return errors[0]
@@ -64,26 +65,26 @@ def _registered_cause(error: ErrorDetails) -> BaseException | None:
     return raised.__cause__
 
 
-def test_reloading_a_stored_row_reproduces_it_exactly() -> None:
+def test_reloading_a_stored_row_reproduces_it_exactly(operation: GovernedFactSource) -> None:
     """Every varied row reloads to an equal record with an equal JSON form."""
-    rows = varied_transactions()
+    rows = varied_transactions(authority=operation)
 
     for row in rows:
         stored = row.model_dump_json()
-        reloaded = Transaction.model_validate_json(stored)
+        reloaded = load_transaction_json(stored, authority=operation)
 
         assert reloaded == row
         assert reloaded.model_dump(mode="json") == row.model_dump(mode="json")
         assert reloaded.model_dump_json() == stored
         assert reloaded.model_fields_set == set(Transaction.model_fields)
-        assert Transaction.model_validate_json(reloaded.model_dump_json()).model_fields_set == (
+        assert load_transaction_json(reloaded.model_dump_json(), authority=operation).model_fields_set == (
             reloaded.model_fields_set
         )
 
 
-def test_the_seed_reaches_every_load_branch() -> None:
+def test_the_seed_reaches_every_load_branch(operation: GovernedFactSource) -> None:
     """The identity proof above is only as wide as the shapes the seed carries."""
-    rows = varied_transactions()
+    rows = varied_transactions(authority=operation)
 
     assert {str(row.cash_accounting_treatment) for row in rows} == {"none", "taxpayer_regime", "supplier_regime"}
     assert any(row.attachment_ids for row in rows)
@@ -105,13 +106,16 @@ def test_the_seed_reaches_every_load_branch() -> None:
 
 
 @pytest.mark.parametrize("instant", MADRID_MIDNIGHT_INSTANTS)
-def test_rows_reload_unchanged_on_either_side_of_madrid_midnight(instant: datetime) -> None:
+def test_rows_reload_unchanged_on_either_side_of_madrid_midnight(
+    instant: datetime,
+    operation: GovernedFactSource,
+) -> None:
     """The dated vocabularies a row is checked against follow the Madrid date of each validation."""
-    payloads = [row.model_dump_json() for row in varied_transactions()]
+    payloads = [row.model_dump_json() for row in varied_transactions(authority=operation)]
     expected = [json.loads(payload) for payload in payloads]
 
     with frozen_clock(instant):
-        reloaded = [Transaction.model_validate_json(payload) for payload in payloads]
+        reloaded = [load_transaction_json(payload, authority=operation) for payload in payloads]
 
     assert [row.model_dump(mode="json") for row in reloaded] == expected
 
@@ -136,98 +140,92 @@ def test_the_midnight_instants_straddle_a_madrid_civil_date() -> None:
     assert (after_summer - before_summer).total_seconds() == pytest.approx(1e-6)
 
 
-def test_an_undeclared_cash_accounting_treatment_is_refused_by_the_registry() -> None:
-    payload = _first_payload(treatment="none")
+def test_an_undeclared_cash_accounting_treatment_is_refused_by_the_registry(
+    operation: GovernedFactSource,
+) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     payload["cash_accounting_treatment"] = "deferred"
 
-    error = _single_refusal(payload)
+    with pytest.raises(RegistryValidationError) as caught:
+        load_transaction_json(json.dumps(payload), authority=operation)
 
-    assert error["loc"] == ()
-    assert error["msg"] == "Value error, cash-accounting treatment 'deferred' is not declared by the facts registry"
-    assert isinstance(_registered_cause(error), RegistryValidationError)
+    assert str(caught.value) == "cash-accounting treatment 'deferred' is not declared by the facts registry"
 
 
-def test_settlement_evidence_on_the_ordinary_treatment_is_refused() -> None:
-    payload = _first_payload(treatment="taxpayer_regime")
+def test_settlement_evidence_on_the_ordinary_treatment_is_refused(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="taxpayer_regime", authority=operation)
     payload["cash_accounting_treatment"] = "none"
 
-    error = _single_refusal(payload)
+    with pytest.raises(TransactionValidationError) as caught:
+        load_transaction_json(json.dumps(payload), authority=operation)
 
-    assert error["loc"] == ()
-    assert error["msg"] == (
-        "Value error, cash_accounting_payment_evidence requires a non-NONE cash_accounting_treatment"
-    )
-    assert isinstance(_registered_cause(error), TransactionValidationError)
+    assert str(caught.value) == "cash_accounting_payment_evidence requires a non-NONE cash_accounting_treatment"
 
 
-def test_the_supplier_regime_is_refused_on_an_incoming_row() -> None:
-    payload = _first_payload(treatment="supplier_regime")
+def test_the_supplier_regime_is_refused_on_an_incoming_row(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="supplier_regime", authority=operation)
     assert payload["direction"] == TransactionDirection.OUTGOING.value
     payload["direction"] = TransactionDirection.INCOMING.value
 
-    error = _single_refusal(payload)
+    with pytest.raises(TransactionValidationError) as caught:
+        load_transaction_json(json.dumps(payload), authority=operation)
 
-    assert error["loc"] == ()
-    assert error["msg"] == (
-        "Value error, supplier-regime cash-accounting treatment is only valid on received/purchase rows"
-    )
-    assert isinstance(_registered_cause(error), TransactionValidationError)
+    assert str(caught.value) == "supplier-regime cash-accounting treatment is only valid on received/purchase rows"
 
 
-def test_a_cash_accounting_row_without_its_operation_date_is_refused() -> None:
-    payload = _first_payload(treatment="taxpayer_regime")
+def test_a_cash_accounting_row_without_its_operation_date_is_refused(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="taxpayer_regime", authority=operation)
     payload["operation_date"] = None
 
-    error = _single_refusal(payload)
+    with pytest.raises(TransactionValidationError) as caught:
+        load_transaction_json(json.dumps(payload), authority=operation)
 
-    assert error["loc"] == ()
-    assert error["msg"] == "Value error, operation_date is required when cash_accounting_treatment is not NONE"
-    assert isinstance(_registered_cause(error), TransactionValidationError)
+    assert str(caught.value) == "operation_date is required when cash_accounting_treatment is not NONE"
 
 
-def test_the_supplier_regime_stays_valid_on_an_outgoing_row() -> None:
-    payload = _first_payload(treatment="supplier_regime")
+def test_the_supplier_regime_stays_valid_on_an_outgoing_row(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="supplier_regime", authority=operation)
 
-    restored = Transaction.model_validate_json(json.dumps(payload))
+    restored = load_transaction_json(json.dumps(payload), authority=operation)
 
     assert restored.cash_accounting_treatment == "supplier_regime"
     assert restored.direction is TransactionDirection.OUTGOING
 
 
-def test_an_unknown_plain_enum_token_is_refused_on_its_field() -> None:
-    payload = _first_payload(treatment="none")
+def test_an_unknown_plain_enum_token_is_refused_on_its_field(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     payload["direction"] = "sideways"
 
-    error = _single_refusal(payload)
+    error = _single_refusal(payload, authority=operation)
 
     assert error["loc"] == ("direction",)
     assert error["type"] == "enum"
     assert error["input"] == "sideways"
 
 
-def test_an_absent_required_enum_is_refused_rather_than_defaulted() -> None:
-    payload = _first_payload(treatment="none")
+def test_an_absent_required_enum_is_refused_rather_than_defaulted(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     payload["direction"] = None
 
-    error = _single_refusal(payload)
+    error = _single_refusal(payload, authority=operation)
 
     assert error["loc"] == ("direction",)
     assert error["type"] == "enum"
 
 
-def test_an_undeclared_registry_token_is_refused_on_its_field() -> None:
-    payload = _first_payload(treatment="none")
+def test_an_undeclared_registry_token_is_refused_on_its_field(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     payload["concepto_ingreso"] = "bogus_concepto"
 
-    error = _single_refusal(payload)
+    error = _single_refusal(payload, authority=operation)
 
     assert error["loc"] == ("concepto_ingreso",)
     assert "bogus_concepto" in error["msg"]
     assert isinstance(_registered_cause(error), TransactionValidationError)
 
 
-def test_absent_optional_tokens_stay_absent() -> None:
-    payload = _first_payload(treatment="none")
+def test_absent_optional_tokens_stay_absent(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     for field in (
         "concepto_ingreso",
         "deduction_fact_kind",
@@ -246,7 +244,7 @@ def test_absent_optional_tokens_stay_absent() -> None:
     payload["iva_rate"] = None
     payload["iva_amount"] = None
 
-    restored = Transaction.model_validate_json(json.dumps(payload))
+    restored = load_transaction_json(json.dumps(payload), authority=operation)
 
     assert restored.concepto_ingreso is None
     assert restored.deduction_fact_kind is None
@@ -259,15 +257,15 @@ def test_absent_optional_tokens_stay_absent() -> None:
     assert restored.classification_origin is None
 
 
-def test_collections_freeze_to_tuples_whether_empty_absent_or_populated() -> None:
-    payload = _first_payload(treatment="none")
+def test_collections_freeze_to_tuples_whether_empty_absent_or_populated(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     payload["attachment_ids"] = []
     del payload["edit_lineage"]
     payload["classification_history"] = []
 
-    empty = Transaction.model_validate_json(json.dumps(payload))
+    empty = load_transaction_json(json.dumps(payload), authority=operation)
     payload["attachment_ids"] = [" attachment-a ", "attachment-b"]
-    populated = Transaction.model_validate_json(json.dumps(payload))
+    populated = load_transaction_json(json.dumps(payload), authority=operation)
 
     assert empty.attachment_ids == ()
     assert empty.edit_lineage == ()
@@ -275,32 +273,32 @@ def test_collections_freeze_to_tuples_whether_empty_absent_or_populated() -> Non
     assert populated.attachment_ids == ("attachment-a", "attachment-b")
 
 
-def test_a_null_collection_is_refused_rather_than_emptied() -> None:
+def test_a_null_collection_is_refused_rather_than_emptied(operation: GovernedFactSource) -> None:
     """A stored row always writes its collections as arrays, so ``null`` is not one of them."""
-    payload = _first_payload(treatment="none")
+    payload = _first_payload(treatment="none", authority=operation)
     payload["edit_lineage"] = None
 
-    error = _single_refusal(payload)
+    error = _single_refusal(payload, authority=operation)
 
     assert error["loc"] == ("edit_lineage",)
     assert error["type"] == "tuple_type"
 
 
-def test_a_collection_that_is_not_an_array_is_refused() -> None:
-    payload = _first_payload(treatment="none")
+def test_a_collection_that_is_not_an_array_is_refused(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     payload["attachment_ids"] = "attachment-a"
 
-    error = _single_refusal(payload)
+    error = _single_refusal(payload, authority=operation)
 
     assert error["loc"] == ("attachment_ids",)
     assert error["type"] == "tuple_type"
 
 
-def test_duplicate_collection_members_are_refused() -> None:
-    payload = _first_payload(treatment="none")
+def test_duplicate_collection_members_are_refused(operation: GovernedFactSource) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     payload["attachment_ids"] = ["attachment-a", " attachment-a"]
 
-    error = _single_refusal(payload)
+    error = _single_refusal(payload, authority=operation)
 
     assert error["loc"] == ("attachment_ids",)
     assert error["msg"] == "Value error, identifier fields must not contain duplicates"
@@ -314,15 +312,19 @@ def test_duplicate_collection_members_are_refused() -> None:
         (_OFFSET_INSTANT, "datetime must be in UTC"),
     ],
 )
-def test_a_raw_ingest_instant_outside_utc_is_refused(ingested_at: str, message: str) -> None:
-    payload = _first_payload(treatment="none")
+def test_a_raw_ingest_instant_outside_utc_is_refused(
+    ingested_at: str,
+    message: str,
+    operation: GovernedFactSource,
+) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     raw = payload["raw"]
     assert isinstance(raw, dict)
     provenance = raw["provenance"]
     assert isinstance(provenance, dict)
     provenance["ingested_at"] = ingested_at
 
-    error = _single_refusal(payload)
+    error = _single_refusal(payload, authority=operation)
 
     assert error["loc"] == ("raw", "provenance", "ingested_at")
     assert error["msg"] == f"Value error, {message}"
@@ -335,8 +337,12 @@ def test_a_raw_ingest_instant_outside_utc_is_refused(ingested_at: str, message: 
         (_OFFSET_INSTANT, "datetime must be in UTC"),
     ],
 )
-def test_a_raw_provenance_instant_outside_utc_names_the_core_utc_rule(ingested_at: str, message: str) -> None:
-    payload = _first_payload(treatment="none")
+def test_a_raw_provenance_instant_outside_utc_names_the_core_utc_rule(
+    ingested_at: str,
+    message: str,
+    operation: GovernedFactSource,
+) -> None:
+    payload = _first_payload(treatment="none", authority=operation)
     raw = payload["raw"]
     assert isinstance(raw, dict)
     provenance = raw["provenance"]

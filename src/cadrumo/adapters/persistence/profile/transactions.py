@@ -8,23 +8,24 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
+from pydantic_core import InitErrorDetails
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from ....application.ledger.business_money import MonthTotals
 from ....core.config import load_settings
-from ....core.errors.hierarchy import InternalInvariantError
-from ....core.external_constants import UTF_8_ENCODING
+from ....core.errors.hierarchy import CoreValidationError, InternalInvariantError
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
 from ....core.time.clock import now
 from ....domain.bienes_inversion.register import (
     BienesInversionIvaRegister,
 )
+from ....domain.calculations.registry.errors import RegistryValidationError
+from ....domain.calculations.registry.governed_fact_boundary import require_explicit_authority
 from ....domain.calculations.registry.governed_fact_scope import (
     GovernedFactSource,
     require_governed_fact_authority,
-    validating_governed_facts,
 )
 from ....domain.transactions.date_partition import (
     LedgerDatePartition,
@@ -49,6 +50,7 @@ from ....domain.transactions.models import (
 from ....domain.transactions.repository import transaction_index_object_key, transaction_object_key
 from ....domain.transactions.state_tally import TransactionStateTally
 from ....domain.transactions.withheld_figures import figures_held_without_business, withhold_figures_without_business
+from ..storage.envelope.governed_fact_codec import encode_governed_envelope_payload
 from ..storage.errors import (
     ClassificationError,
     EnvelopeVersionError,
@@ -212,7 +214,13 @@ class TransactionCatalogueRepository:
     an external writer or legacy payload.
     """
 
-    def __init__(self, *, bucket_id: str, objects: SecureObjectRepository | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        bucket_id: str,
+        objects: SecureObjectRepository | None = None,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
         """Bind the repository to ``bucket_id``, resolving the bucket store when ``objects`` is omitted."""
         self._bucket_id = bucket_id.strip()
         if not self._bucket_id:
@@ -220,6 +228,7 @@ class TransactionCatalogueRepository:
                 "bucket_id must not be blank",
                 context={"repository": "transaction_catalogue", "operation": "object_key"},
             )
+        self._authority = authority
         self._objects = objects or _secure_objects_for_bucket(self._bucket_id)
         self._month_totals = LedgerMonthTotalsStore(self._objects, self._bucket_id)
         self._serialized_hash_cache: dict[int, str] = {}
@@ -227,6 +236,12 @@ class TransactionCatalogueRepository:
         self._row_layout_ready = False
         self._row_layout_required = False
         self._seen_unindexed = False
+
+    def _resolve_authority(self, authority: GovernedFactSource | None = None) -> GovernedFactSource:
+        selected = authority if authority is not None else self._authority
+        if selected is not None:
+            return require_explicit_authority(selected, subject="TransactionCatalogueRepository")
+        return require_governed_fact_authority(None, subject="TransactionCatalogueRepository")
 
     @property
     def bucket_id(self) -> str:
@@ -290,7 +305,7 @@ class TransactionCatalogueRepository:
         raise LedgerPersistenceConflictError("transaction catalogue changed while loading its snapshot")
 
     @translating_transaction_storage_failures
-    def load(self) -> TransactionCatalogue:
+    def load(self, *, authority: GovernedFactSource | None = None) -> TransactionCatalogue:
         """Return the persisted catalogue, assembled from this bucket's rows.
 
         Each row is decoded as an authenticated stored row: the store decrypted
@@ -316,19 +331,24 @@ class TransactionCatalogueRepository:
             StoredTransactionDriftError: If a row payload fails pydantic schema
                 validation on deserialization.
         """
-        return self._load_catalogue(authenticated=True)
+        return self._load_catalogue(authenticated=True, authority=authority)
 
     @translating_transaction_storage_failures
-    def load_fully_validated(self) -> TransactionCatalogue:
+    def load_fully_validated(self, *, authority: GovernedFactSource | None = None) -> TransactionCatalogue:
         """Return the persisted catalogue with every admission check re-run on every row.
 
         The explicit re-validation read: unlike :meth:`load`, it also re-derives
         each row's id from its raw record, so a stored row that no longer
         satisfies admission is refused here as schema drift.
         """
-        return self._load_catalogue(authenticated=False)
+        return self._load_catalogue(authenticated=False, authority=authority)
 
-    def _load_catalogue(self, *, authenticated: bool) -> TransactionCatalogue:
+    def _load_catalogue(
+        self,
+        *,
+        authenticated: bool,
+        authority: GovernedFactSource | None = None,
+    ) -> TransactionCatalogue:
         """Assemble this bucket's catalogue, decoding rows as authenticated or in full."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
@@ -354,7 +374,7 @@ class TransactionCatalogueRepository:
                 refuse_legacy=self._refuse_targeted_implicit_migration,
             )
         }
-        authority = require_governed_fact_authority(None, subject="stored transaction catalogue row validation")
+        selected_authority = self._resolve_authority(authority)
         transactions: list[Transaction] = []
         for transaction_id, object_key in transaction_keys.items():
             record = records_by_digest.get(secure_object_key_digest(object_key))
@@ -364,7 +384,7 @@ class TransactionCatalogueRepository:
                 record.payload,
                 transaction_id,
                 authenticated=authenticated,
-                authority=authority,
+                authority=selected_authority,
             )
             self._assert_transaction_row_identity(transaction, expected_transaction_id=transaction_id)
             # Write-path cache: memoize the stored envelope's payload hash against this exact
@@ -455,21 +475,33 @@ class TransactionCatalogueRepository:
         from ..storage.envelope.contract import Envelope
 
         try:
-            with validating_governed_facts(authority):
-                if authenticated:
-                    envelope = validate_authenticated_stored_transaction_json(Envelope[Transaction], payload)
-                else:
-                    envelope = validate_stored_transaction_json(Envelope[Transaction], payload)
-                # A row that lost its D6 lifecycle timestamps is refused rather than
-                # returned with the defaults the decode stamped on it.
-                require_persisted_transaction_timestamps(envelope.payload)
-        except ValidationError as exc:
+            if authenticated:
+                envelope = validate_authenticated_stored_transaction_json(
+                    Envelope[Transaction],
+                    payload,
+                    authority=authority,
+                )
+            else:
+                envelope = validate_stored_transaction_json(
+                    Envelope[Transaction],
+                    payload,
+                    authority=authority,
+                )
+            # A row that lost its D6 lifecycle timestamps is refused rather than
+            # returned with the defaults the decode stamped on it.
+            require_persisted_transaction_timestamps(envelope.payload)
+        except (
+            ValidationError,
+            TransactionValidationError,
+            RegistryValidationError,
+            CoreValidationError,
+        ) as exc:
             _log.error(
                 "transaction row schema drift bucket_id=%s",
                 self._bucket_id,
                 exc_info=True,
             )
-            raise StoredTransactionDriftError(self._bucket_id, exc) from exc
+            raise StoredTransactionDriftError(self._bucket_id, _wrap_drift_validation_error(exc)) from exc
         return envelope
 
     def migrate_iva_deduction_authority(
@@ -527,7 +559,12 @@ class TransactionCatalogueRepository:
         )
         return BienesInversionIvaRegisterRepository(bucket_id=asset_profile_id).load()
 
-    def save(self, catalogue: TransactionCatalogue) -> None:
+    def save(
+        self,
+        catalogue: TransactionCatalogue,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
         """Persist ``catalogue`` as per-transaction encrypted rows.
 
         Only rows whose content changed are rewritten; transactions removed from
@@ -535,13 +572,16 @@ class TransactionCatalogueRepository:
 
         Args:
             catalogue: The :class:`TransactionCatalogue` to persist.
+            authority: Optional explicit governed-fact source.
         """
-        self._commit_catalogue(catalogue, (), expected_revision_id=None)
+        self._commit_catalogue(catalogue, (), expected_revision_id=None, authority=authority)
 
     def save_with_secure_object_writes(
         self,
         catalogue: TransactionCatalogue,
         extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
@@ -553,8 +593,9 @@ class TransactionCatalogueRepository:
         Args:
             catalogue: The :class:`TransactionCatalogue` to persist.
             extra_writes: Additional secure object writes to commit atomically.
+            authority: Optional explicit governed-fact source.
         """
-        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=None)
+        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=None, authority=authority)
 
     @translating_transaction_storage_failures
     def save_if_revision_with_secure_object_writes(
@@ -563,6 +604,7 @@ class TransactionCatalogueRepository:
         *,
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Persist a full catalogue only while no transaction row changed since it was loaded.
 
@@ -577,7 +619,12 @@ class TransactionCatalogueRepository:
 
         if self.load_revision() != expected_revision_id:
             raise LedgerPersistenceConflictError("transaction catalogue changed since the snapshot was loaded")
-        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=expected_revision_id)
+        self._commit_catalogue(
+            catalogue,
+            extra_writes,
+            expected_revision_id=expected_revision_id,
+            authority=authority,
+        )
 
     def _commit_catalogue(
         self,
@@ -585,10 +632,14 @@ class TransactionCatalogueRepository:
         extra_writes: tuple[SecureObjectWrite, ...],
         *,
         expected_revision_id: str | None,
+        authority: GovernedFactSource | None = None,
     ) -> None:
         """Commit the catalogue diff, its index rows and ``extra_writes`` in one transaction."""
         self._ensure_row_layout()
-        writes, deletions, drops, update_index, written, removed_ids = self._reconcile(catalogue)
+        writes, deletions, drops, update_index, written, removed_ids = self._reconcile(
+            catalogue,
+            authority=authority,
+        )
         assertions = () if expected_revision_id is None else (self._catalogue_revision_assertion(expected_revision_id),)
         self._apply_keeping_month_totals(
             (*writes, *self._with_withheld_figure_trace(extra_writes, drops)),
@@ -991,11 +1042,17 @@ class TransactionCatalogueRepository:
             len(extra_writes),
         )
 
-    def _opened_stored_rows(self, opened: Mapping[str, Transaction]) -> dict[str, tuple[Transaction, str]]:
+    def _opened_stored_rows(
+        self,
+        opened: Mapping[str, Transaction],
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> dict[str, tuple[Transaction, str]]:
         """Return, by id, the stored row and revision of each opened row, refusing any changed or absent."""
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ..storage.envelope.contract import Envelope
 
+        selected = self._resolve_authority(authority)
         stored: dict[str, tuple[Transaction, str]] = {}
         transaction_ids = sorted(opened)
         for start in range(0, len(transaction_ids), OBJECT_KEY_SELECT_CHUNK):
@@ -1009,7 +1066,11 @@ class TransactionCatalogueRepository:
                 current_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
                 refuse_legacy=self._refuse_targeted_implicit_migration,
             ):
-                stored_row = validate_stored_transaction_json(Envelope[Transaction], record.payload).payload
+                stored_row = validate_stored_transaction_json(
+                    Envelope[Transaction],
+                    record.payload,
+                    authority=selected,
+                ).payload
                 stored[stored_row.transaction_id] = (stored_row, str(record.revision_id))
         for transaction_id, row in opened.items():
             held = stored.get(transaction_id)
@@ -1019,11 +1080,17 @@ class TransactionCatalogueRepository:
                 raise LedgerPersistenceConflictError("transaction changed since it was opened")
         return stored
 
-    def _opened_stored_row(self, current: Transaction) -> tuple[Transaction, str]:
+    def _opened_stored_row(
+        self,
+        current: Transaction,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> tuple[Transaction, str]:
         """Return the stored row ``current`` was opened from and its revision, refusing a changed or absent row."""
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ..storage.envelope.contract import Envelope
 
+        selected = self._resolve_authority(authority)
         records = tuple(
             self._objects.load_many_current(
                 TRANSACTION_CATALOGUE_NAMESPACE.namespace,
@@ -1035,7 +1102,11 @@ class TransactionCatalogueRepository:
         )
         if len(records) != 1:
             raise LedgerPersistenceConflictError("opened transaction no longer exists")
-        stored_row = validate_stored_transaction_json(Envelope[Transaction], records[0].payload).payload
+        stored_row = validate_stored_transaction_json(
+            Envelope[Transaction],
+            records[0].payload,
+            authority=selected,
+        ).payload
         stored = withhold_figures_without_business(stored_row)
         if stored != current:
             raise LedgerPersistenceConflictError("transaction changed since it was opened")
@@ -1376,25 +1447,45 @@ class TransactionCatalogueRepository:
             if transaction_id in transactions_by_id
         ]
 
-    def _decode_targeted_row(self, payload: bytes, *, read_context: str) -> Envelope[Transaction]:
+    def _decode_targeted_row(
+        self,
+        payload: bytes,
+        *,
+        read_context: str,
+        authority: GovernedFactSource | None = None,
+    ) -> Envelope[Transaction]:
         from ..storage.envelope.contract import Envelope
         from ..storage.schema_lineage import inner_envelope_version_is_current
 
+        selected = self._resolve_authority(authority)
         try:
             # Validate in full when the authenticated inner envelope names another schema version.
-            envelope = validate_authenticated_stored_transaction_json(Envelope[Transaction], payload)
+            envelope = validate_authenticated_stored_transaction_json(
+                Envelope[Transaction],
+                payload,
+                authority=selected,
+            )
             if not inner_envelope_version_is_current(
                 envelope.schema_version, TRANSACTION_CATALOGUE_NAMESPACE.schema_version
             ):
-                envelope = validate_stored_transaction_json(Envelope[Transaction], payload)
-        except ValidationError as exc:
+                envelope = validate_stored_transaction_json(
+                    Envelope[Transaction],
+                    payload,
+                    authority=selected,
+                )
+        except (
+            ValidationError,
+            TransactionValidationError,
+            RegistryValidationError,
+            CoreValidationError,
+        ) as exc:
             _log.error(
                 "transaction row schema drift bucket_id=%s (%s)",
                 self._bucket_id,
                 read_context,
                 exc_info=True,
             )
-            raise StoredTransactionDriftError(self._bucket_id, exc) from exc
+            raise StoredTransactionDriftError(self._bucket_id, _wrap_drift_validation_error(exc)) from exc
         return envelope
 
     def _cached_targeted_transactions(
@@ -1457,6 +1548,8 @@ class TransactionCatalogueRepository:
     def _reconcile(
         self,
         catalogue: TransactionCatalogue,
+        *,
+        authority: GovernedFactSource | None = None,
     ) -> tuple[
         tuple[SecureObjectWrite, ...],
         tuple[SecureObjectDeletion, ...],
@@ -1494,7 +1587,7 @@ class TransactionCatalogueRepository:
         """
         current_ids = self._load_index_ids()
         removed_ids = current_ids - set(catalogue.transactions)
-        writes, drops, written = self._changed_row_writes(catalogue, current_ids)
+        writes, drops, written = self._changed_row_writes(catalogue, current_ids, authority=authority)
         deletions = tuple(
             transaction_row_deletion(bucket_id=self._bucket_id, transaction_id=transaction_id)
             for transaction_id in sorted(removed_ids)
@@ -1509,7 +1602,11 @@ class TransactionCatalogueRepository:
         return tuple(writes), deletions, drops, update_index, tuple(written), frozenset(removed_ids)
 
     def _changed_rows(
-        self, catalogue: TransactionCatalogue, current_ids: set[str]
+        self,
+        catalogue: TransactionCatalogue,
+        current_ids: set[str],
+        *,
+        authority: GovernedFactSource | None = None,
     ) -> list[tuple[str, Transaction, bytes, bool]]:
         """Return each row new to the bucket or whose serialised payload differs, and whether it is stored."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
@@ -1528,17 +1625,22 @@ class TransactionCatalogueRepository:
             cached_hash = self._serialized_hash_cache.get(id(transaction))
             if member and cached_hash is not None and stored_hashes.get(digest) == cached_hash:
                 continue
-            payload = self._serialise_transaction(transaction)
+            payload = self._serialise_transaction(transaction, authority=authority)
             if member and cached_hash is None and stored_hashes.get(digest) == sha256_hex(payload):
                 continue
             changed.append((transaction_id, transaction, payload, digest in stored_hashes))
         return changed
 
     def _changed_row_writes(
-        self, catalogue: TransactionCatalogue, current_ids: set[str]
+        self,
+        catalogue: TransactionCatalogue,
+        current_ids: set[str],
+        *,
+        authority: GovernedFactSource | None = None,
     ) -> tuple[list[SecureObjectWrite], dict[str, FigureDrop], list[Transaction]]:
         """Return the row writes of the changed rows, the figures they stop storing, and the rows written."""
-        changed = self._changed_rows(catalogue, current_ids)
+        selected = self._resolve_authority(authority)
+        changed = self._changed_rows(catalogue, current_ids, authority=selected)
         holding = stored_rows_holding_figures(
             self._objects,
             bucket_id=self._bucket_id,
@@ -1546,6 +1648,7 @@ class TransactionCatalogueRepository:
                 transaction_id for transaction_id, _transaction, _payload, is_stored in changed if is_stored
             ),
             refuse_legacy=self._refuse_targeted_implicit_migration,
+            authority=selected,
         )
         writes: list[SecureObjectWrite] = []
         drops: dict[str, FigureDrop] = {}
@@ -2038,22 +2141,39 @@ class TransactionCatalogueRepository:
             raise LedgerStorageError("transaction catalogue requires explicit IVA authority migration before read")
         return set(envelope.payload.transaction_ids)
 
-    def _serialise_transaction(self, transaction: Transaction) -> bytes:
+    def _serialise_transaction(
+        self,
+        transaction: Transaction,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> bytes:
         """Serialise one transaction into stable encrypted-row envelope bytes.
 
         The envelope ``written_at`` is the transaction's own ``modified_at`` (not
         ``now()``), so an unchanged transaction serialises to identical bytes —
         and an identical ``payload_hash`` — letting the diff skip rewriting it.
         """
-        from ..storage.envelope.contract import Envelope
-
         # The write boundary: a row built through its constructor was refused
         # already, and a copied row is refused here before any byte is written.
         require_no_figures_without_business(transaction)
-        envelope = Envelope[Transaction](
-            schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
-            written_at=transaction.modified_at,
+        selected = self._resolve_authority(authority)
+        return encode_governed_envelope_payload(
+            transaction,
             classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
-            payload=transaction,
+            schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
+            authority=selected,
+            written_at=transaction.modified_at,
         )
-        return envelope.model_dump_json().encode(UTF_8_ENCODING)
+
+
+def _wrap_drift_validation_error(exc: Exception) -> ValidationError:
+    """Wrap governed-fact validation drift exceptions into a Pydantic ValidationError."""
+    if isinstance(exc, ValidationError):
+        return exc
+    detail: InitErrorDetails = {
+        "type": "value_error",
+        "loc": ("payload",),
+        "input": None,
+        "ctx": {"error": exc},
+    }
+    return ValidationError.from_exception_data("Envelope[Transaction]", [detail])

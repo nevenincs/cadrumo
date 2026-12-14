@@ -1,7 +1,6 @@
 """Unit tests for invoice and invoice-line models."""
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -11,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.identity.documents import IdentityError
@@ -27,17 +27,18 @@ from ..models import (
     Invoice,
     InvoiceLine,
     derive_invoice_id,
+    load_invoice,
 )
 from ..normalization import normalise_invoice_monetary_fields
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 _DEFAULT_RATE_21 = IvaRate.from_registry("RATE_21")
@@ -50,7 +51,8 @@ def _valid_line(
     unit_price: str = "100.00",
     iva_rate: IvaRate = _DEFAULT_RATE_21,
     on_date: date = date(2026, 4, 1),
- authority: GovernedFactSource) -> InvoiceLine:
+    authority: GovernedFactSource,
+) -> InvoiceLine:
     quantity_dec = Decimal(quantity)
     unit_price_dec = Decimal(unit_price)
     subtotal = quantity_dec * unit_price_dec
@@ -78,12 +80,13 @@ def _valid_invoice(
     lines: tuple[InvoiceLine, ...] | None = None,
     payment_status: PaymentStatus = PaymentStatus.PAID,
     linked_transaction_ids: tuple[str, ...] = (),
- authority: GovernedFactSource) -> Invoice:
+    authority: GovernedFactSource,
+) -> Invoice:
     chosen_lines = lines if lines is not None else (_valid_line(authority=authority),)
     base = sum((line.subtotal for line in chosen_lines), start=Decimal("0"))
     iva = sum((line.iva_amount for line in chosen_lines), start=Decimal("0"))
     grand = base + iva
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": kind,
             "invoice_number": invoice_number,
@@ -99,6 +102,7 @@ def _valid_invoice(
             "payment_status": payment_status,
             "linked_transaction_ids": linked_transaction_ids,
         },
+        authority=authority,
     )
 
 
@@ -113,7 +117,8 @@ def test_invoice_accepts_a_transitional_food_rate_inside_its_window(operation: G
     invoice = _valid_invoice(
         issued_at=date(2024, 11, 15),
         lines=(_valid_line(iva_rate=IvaRate.from_registry("RATE_2"), on_date=date(2024, 11, 15), authority=operation),),
-    , authority=operation)
+        authority=operation,
+    )
 
     assert invoice.lines[0].iva_rate == IvaRate.from_registry("RATE_2")
     assert invoice.iva_total == Decimal("2.00")
@@ -128,11 +133,18 @@ def test_invoice_refuses_a_transitional_food_rate_outside_its_window(operation: 
     was worse still, silently returning the tier's ordinary 4 % for a line the
     operator marked 2 %.
     """
-    with pytest.raises(ValidationError, match=r"was not in force"):
+    with pytest.raises(InvoiceValidationError, match=r"was not in force"):
         _valid_invoice(
             issued_at=date(2025, 6, 1),
-            lines=(_valid_line(iva_rate=IvaRate.from_registry("RATE_2"), on_date=date(2024, 11, 15), authority=operation),),
-        , authority=operation)
+            lines=(
+                _valid_line(
+                    iva_rate=IvaRate.from_registry("RATE_2"),
+                    on_date=date(2024, 11, 15),
+                    authority=operation,
+                ),
+            ),
+            authority=operation,
+        )
 
 
 def test_invoice_id_is_64_char_lowercase_hex_and_stable(operation: GovernedFactSource) -> None:
@@ -209,16 +221,17 @@ def test_invoice_iva_category_rejects_unknown_string(operation: GovernedFactSour
     field is typed against the closed IvaCategory enum."""
     invoice = _valid_invoice(authority=operation)
 
-    with pytest.raises(ValidationError, match=r"iva_category must be an IvaCategory"):
-        Invoice.model_validate(
+    with pytest.raises((ValidationError, InvoiceValidationError), match=r"iva_category must be an IvaCategory"):
+        load_invoice(
             {
                 **invoice.model_dump(mode="python"),
                 "iva_category": "bogus-category",
             },
+            authority=operation,
         )
 
 
-def test_invoice_accepts_oss_axes_and_destination_rate_line() -> None:
+def test_invoice_accepts_oss_axes_and_destination_rate_line(operation: GovernedFactSource) -> None:
     """OSS invoice lines carry destination-rate IVA through the explicit OSS rate tier."""
     line = InvoiceLine(
         description="OSS service to Germany",
@@ -229,7 +242,7 @@ def test_invoice_accepts_oss_axes_and_destination_rate_line() -> None:
         oss_rate_kind=IvaRateKind("general"),
         iva_amount=Decimal("19"),
     )
-    invoice = Invoice.model_validate(
+    invoice = load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": "OSS-DE-001",
@@ -246,6 +259,7 @@ def test_invoice_accepts_oss_axes_and_destination_rate_line() -> None:
             "oss_ioss_regime": OssIossRegime("union_scheme"),
             "oss_transaction_kind": TransactionKind("oss_union_services"),
         },
+        authority=operation,
     )
 
     assert invoice.oss_ioss_regime == OssIossRegime("union_scheme")
@@ -254,7 +268,9 @@ def test_invoice_accepts_oss_axes_and_destination_rate_line() -> None:
     assert invoice.iva_total == Decimal("19")
 
 
-def test_invoice_refuses_explicit_oss_axes_for_northern_ireland_goods_destination() -> None:
+def test_invoice_refuses_explicit_oss_axes_for_northern_ireland_goods_destination(
+    operation: GovernedFactSource,
+) -> None:
     """Published OSS axes cannot turn an XI goods destination into an EU OSS destination."""
     line = InvoiceLine(
         description="XI goods destination with unsupported OSS projection",
@@ -266,8 +282,11 @@ def test_invoice_refuses_explicit_oss_axes_for_northern_ireland_goods_destinatio
         iva_amount=Decimal("19"),
     )
 
-    with pytest.raises(ValidationError, match="OSS/IOSS invoice projection requires an EU destination member state"):
-        Invoice.model_validate(
+    with pytest.raises(
+        (ValidationError, InvoiceValidationError),
+        match="OSS/IOSS invoice projection requires an EU destination member state",
+    ):
+        load_invoice(
             {
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "OSS-XI-GOODS-001",
@@ -284,6 +303,7 @@ def test_invoice_refuses_explicit_oss_axes_for_northern_ireland_goods_destinatio
                 "oss_ioss_regime": OssIossRegime("union_scheme"),
                 "oss_transaction_kind": TransactionKind("oss_union_goods_distance_sale"),
             },
+            authority=operation,
         )
 
 
@@ -295,7 +315,8 @@ def test_invoice_rejects_incomplete_oss_axes(operation: GovernedFactSource) -> N
                 **_valid_invoice(
                     counterparty_country="DE",
                     counterparty_tax_id="DE123456789",
-                , authority=operation).model_dump(mode="python"),
+                    authority=operation,
+                ).model_dump(mode="python"),
                 "oss_ioss_regime": OssIossRegime("union_scheme"),
             },
         )
@@ -319,7 +340,8 @@ def test_invoice_rejects_oss_line_rate_without_invoice_oss_axes(operation: Gover
             counterparty_country="DE",
             counterparty_tax_id="DE123456789",
             lines=(line,),
-        , authority=operation)
+            authority=operation,
+        )
 
 
 def test_invoice_rejects_invalid_core_fields(operation: GovernedFactSource) -> None:
@@ -346,7 +368,7 @@ def test_invoice_rejects_invalid_core_fields(operation: GovernedFactSource) -> N
         payload[field] = value
 
         with pytest.raises(ValidationError, match=match):
-            Invoice.model_validate(payload)
+            load_invoice(payload, authority=operation)
 
 
 def test_iva_rate_percentage_is_resolved_against_centralized_iva_substrate(operation: GovernedFactSource) -> None:
@@ -362,9 +384,13 @@ def test_iva_rate_percentage_is_resolved_against_centralized_iva_substrate(opera
 
         sample_date = date(2025, 6, 15)
 
-        assert iva_rate_percentage(IvaRate.from_registry("RATE_0"), on_date=sample_date, authority=operation) == Decimal("0")
+        assert iva_rate_percentage(
+            IvaRate.from_registry("RATE_0"), on_date=sample_date, authority=operation
+        ) == Decimal("0")
         assert iva_rate_percentage(IvaRate.from_registry("EXEMPT"), on_date=sample_date, authority=operation) is None
-        assert iva_rate_percentage(IvaRate.from_registry("NOT_SUBJECT"), on_date=sample_date, authority=operation) is None
+        assert (
+            iva_rate_percentage(IvaRate.from_registry("NOT_SUBJECT"), on_date=sample_date, authority=operation) is None
+        )
 
         for slot, kind in [
             (IvaRate.from_registry("RATE_4"), IvaRateKind("super_reduced")),
@@ -380,7 +406,9 @@ def test_iva_rate_percentage_is_resolved_against_centralized_iva_substrate(opera
 
 def test_invoice_exempt_lines_require_zero_iva(operation: GovernedFactSource) -> None:
     """EXEMPT and NOT_SUBJECT lines must carry iva_amount == 0 exactly."""
-    with pytest.raises(ValidationError, match=r"iva_amount must be zero for nonnumeric IVA lines"):
+    with pytest.raises(
+        (ValidationError, InvoiceValidationError), match=r"iva_amount must be zero for nonnumeric IVA lines"
+    ):
         _valid_invoice(
             lines=(
                 InvoiceLine(
@@ -392,14 +420,15 @@ def test_invoice_exempt_lines_require_zero_iva(operation: GovernedFactSource) ->
                     iva_amount=Decimal("0.01"),
                 ),
             ),
-        , authority=operation)
+            authority=operation,
+        )
 
 
 def test_invoice_requires_exact_invoice_level_totals(operation: GovernedFactSource) -> None:
     """Invoice-level totals must equal the line sums exactly (no tolerance)."""
     line = _valid_line(quantity="1", unit_price="100.00", authority=operation)
     with pytest.raises(ValidationError, match=r"base_total must equal the exact sum of line subtotals"):
-        Invoice.model_validate(
+        load_invoice(
             {
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "INV-001",
@@ -414,10 +443,11 @@ def test_invoice_requires_exact_invoice_level_totals(operation: GovernedFactSour
                 "lines": (line,),
                 "payment_status": PaymentStatus.PAID,
             },
+            authority=operation,
         )
 
 
-def test_invoice_rejects_accumulated_line_drift() -> None:
+def test_invoice_rejects_accumulated_line_drift(operation: GovernedFactSource) -> None:
     """Per-line 1-cent drift that accumulates at the invoice level is rejected."""
     line_a = InvoiceLine.model_validate(
         {
@@ -441,7 +471,7 @@ def test_invoice_rejects_accumulated_line_drift() -> None:
     )
     # line subtotal sum is 200.02 but we declare base_total as 200.00 → >1-cent drift.
     with pytest.raises(ValidationError, match=r"base_total must equal the exact sum of line subtotals"):
-        Invoice.model_validate(
+        load_invoice(
             {
                 "kind": InvoiceKind.ISSUED,
                 "invoice_number": "INV-001",
@@ -456,6 +486,7 @@ def test_invoice_rejects_accumulated_line_drift() -> None:
                 "lines": (line_a, line_b),
                 "payment_status": PaymentStatus.PAID,
             },
+            authority=operation,
         )
 
 

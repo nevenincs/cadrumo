@@ -14,7 +14,8 @@ from pydantic import ValidationError
 from ....core.concepto_ingreso import ConceptoIngreso
 from ....core.prorrata_exclusions import Art104TresExclusion
 from ....core.tipos_actividad import TipoActividad
-from ...calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.prorrata import InputClassification
 from ...iva.schema import IvaCategory, IvaExemptionArticle
 from ..date_partition import OutOfWindowTransactionIndexEntry, OutOfWindowTransactionSummary
@@ -27,18 +28,24 @@ from ..import_fingerprints import (
     normalise_movement_reference,
 )
 from ..lineage_models import ClassificationHistoryEntry, DecisionProvenance
-from ..models import Transaction, derive_transaction_id
+from ..models import (
+    Transaction,
+    create_transaction,
+    derive_transaction_id,
+    load_transaction,
+    load_transaction_json,
+)
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ..volumen_ingresos import counts_toward_volumen_de_ingresos
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def authority_operation() -> Iterator[PinnedAuthorityOperation]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Build every ledger row inside one generation-pinned authority operation."""
-    with bundled_indexed_authority().operation() as operation:
-        yield operation
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 def _sample_raw(
@@ -107,42 +114,46 @@ def test_provenance_basename_survives_rehydration_unchanged() -> None:
     assert rehydrated.source_path == Path("movements.csv")
 
 
-def test_transaction_id_hash_is_stable_for_same_identity_tuple() -> None:
+def test_transaction_id_hash_is_stable_for_same_identity_tuple(operation: GovernedFactSource) -> None:
     """Equal identity tuples must derive the same transaction ID."""
     raw_a = _sample_raw(source_row_index=1, counterparty="First counterparty")
     raw_b = _sample_raw(source_row_index=99, counterparty="Second counterparty")
 
-    tx_a = Transaction.model_validate(
+    tx_a = load_transaction(
         {"raw": raw_a, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
+        authority=operation,
     )
-    tx_b = Transaction.model_validate(
+    tx_b = load_transaction(
         {"raw": raw_b, "direction": TransactionDirection.OUTGOING, "group_label": None, "source_jurisdiction": "ES"},
+        authority=operation,
     )
 
     assert tx_a.transaction_id == tx_b.transaction_id
 
 
-def test_direction_enum_round_trips_through_json() -> None:
+def test_direction_enum_round_trips_through_json(operation: GovernedFactSource) -> None:
     """TransactionDirection must survive a JSON round-trip."""
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(),
             "direction": TransactionDirection.INTERNAL_TRANSFER,
             "group_label": None,
             "source_jurisdiction": "ES",
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.direction is TransactionDirection.INTERNAL_TRANSFER
 
 
-def test_business_pct_is_only_allowed_for_mixed_transactions() -> None:
+def test_business_pct_is_only_allowed_for_mixed_transactions(operation: GovernedFactSource) -> None:
     """business_pct must be constrained to MIXED transactions in the 0..1 range."""
     with pytest.raises(ValidationError):
-        Transaction(
+        create_transaction(
+            authority=operation,
             transaction_id="x" * 64,
             raw=_sample_raw(),
             direction=TransactionDirection.OUTGOING,
@@ -153,7 +164,8 @@ def test_business_pct_is_only_allowed_for_mixed_transactions() -> None:
         )
 
     with pytest.raises(ValidationError):
-        Transaction(
+        create_transaction(
+            authority=operation,
             transaction_id="x" * 64,
             raw=_sample_raw(),
             direction=TransactionDirection.OUTGOING,
@@ -163,7 +175,7 @@ def test_business_pct_is_only_allowed_for_mixed_transactions() -> None:
             business_pct=Decimal("1.2"),
         )
 
-    mixed = Transaction.model_validate(
+    mixed = load_transaction(
         {
             "raw": _sample_raw(),
             "direction": TransactionDirection.OUTGOING,
@@ -172,15 +184,16 @@ def test_business_pct_is_only_allowed_for_mixed_transactions() -> None:
             "business_classification": BusinessClassification.MIXED,
             "business_pct": Decimal("0.5"),
         },
+        authority=operation,
     )
 
     assert mixed.business_pct == Decimal("0.5")
 
 
-def test_transaction_tax_fields_are_typed_and_round_trip_through_json() -> None:
+def test_transaction_tax_fields_are_typed_and_round_trip_through_json(operation: GovernedFactSource) -> None:
     """Manual ledger tax fields must be first-class transaction attributes."""
 
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             # Gross 121.00 reconstitutes the 100.00 base + 21.00 IVA triple
             # (the gross == base + iva consistency invariant on Transaction).
@@ -199,9 +212,10 @@ def test_transaction_tax_fields_are_typed_and_round_trip_through_json() -> None:
             "purchase_invoice_evidence_id": "purchase-evidence-1",
             "attachment_ids": ("attachment-1",),
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored.taxable_base == Decimal("100.00")
     assert restored.iva_rate == Decimal("0.21")
@@ -213,9 +227,11 @@ def test_transaction_tax_fields_are_typed_and_round_trip_through_json() -> None:
     assert restored.attachment_ids == ("attachment-1",)
 
 
-def test_transaction_json_roundtrip_preserves_non_default_fields_and_derived_id() -> None:
+def test_transaction_json_roundtrip_preserves_non_default_fields_and_derived_id(
+    operation: GovernedFactSource,
+) -> None:
     raw = _sample_raw(amount=Decimal("121.00"), description="Consulting invoice")
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": raw,
             "direction": TransactionDirection.OUTGOING,
@@ -239,9 +255,10 @@ def test_transaction_json_roundtrip_preserves_non_default_fields_and_derived_id(
             "source_command": "aeat ledger add",
             "created_event_id": "c" * 64,
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert original.transaction_id == derive_transaction_id(raw)
     assert restored == original
@@ -253,8 +270,8 @@ def test_transaction_json_roundtrip_preserves_non_default_fields_and_derived_id(
     assert restored.attachment_ids == ("attachment-1",)
 
 
-def test_transaction_json_rejects_tampered_derived_id_in_storage_payload() -> None:
-    original = Transaction.model_validate(
+def test_transaction_json_rejects_tampered_derived_id_in_storage_payload(operation: GovernedFactSource) -> None:
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("121.00"), description="Consulting invoice"),
             "direction": TransactionDirection.OUTGOING,
@@ -264,15 +281,16 @@ def test_transaction_json_rejects_tampered_derived_id_in_storage_payload() -> No
             "iva_rate": Decimal("0.21"),
             "iva_amount": Decimal("21.00"),
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     storage_payload["transaction_id"] = "0" * 64
 
     with pytest.raises(ValidationError, match="transaction_id must match"):
-        Transaction.model_validate_json(json.dumps(storage_payload))
+        load_transaction_json(json.dumps(storage_payload), authority=operation)
 
 
-def test_art_104_tres_exclusion_roundtrips_for_judgment_exclusion() -> None:
+def test_art_104_tres_exclusion_roundtrips_for_judgment_exclusion(operation: GovernedFactSource) -> None:
     """A judgment art. 104.Tres exclusion tag survives a strict JSON save/load cycle.
 
     The field is populated with a NON-default judgment member so a
@@ -280,7 +298,7 @@ def test_art_104_tres_exclusion_roundtrips_for_judgment_exclusion() -> None:
     ``None`` default.
     """
     raw = _sample_raw(amount=Decimal("5000.00"), description="Venta inmueble no habitual")
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": raw,
             "direction": TransactionDirection.INCOMING,
@@ -288,22 +306,23 @@ def test_art_104_tres_exclusion_roundtrips_for_judgment_exclusion() -> None:
             "source_jurisdiction": "ES",
             "art_104_tres_exclusion": Art104TresExclusion("non_habitual_real_estate_or_financial"),
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.art_104_tres_exclusion == Art104TresExclusion("non_habitual_real_estate_or_financial")
 
 
-def test_concepto_ingreso_roundtrips_for_an_excluded_concept() -> None:
+def test_concepto_ingreso_roundtrips_for_an_excluded_concept(operation: GovernedFactSource) -> None:
     """A declared income concept survives a strict JSON save/load cycle.
 
     Populated with the member that CHANGES the calculation -- a subvención de capital,
     which art. 110.1.c) removes from the volume base -- rather than with ``ORDINARIO``,
     which behaves like the ``None`` default and would prove nothing about persistence.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("9000.00"), description="Subvencion PAC de capital"),
             "direction": TransactionDirection.INCOMING,
@@ -312,15 +331,16 @@ def test_concepto_ingreso_roundtrips_for_an_excluded_concept() -> None:
             "tipo_actividad": TipoActividad.B01_AGRICOLA,
             "concepto_ingreso": ConceptoIngreso.from_registry("subvencion_capital"),
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.concepto_ingreso == ConceptoIngreso.from_registry("subvencion_capital")
 
 
-def test_concepto_ingreso_dropped_from_the_payload_surfaces_as_inequality() -> None:
+def test_concepto_ingreso_dropped_from_the_payload_surfaces_as_inequality(operation: GovernedFactSource) -> None:
     """Anti-tautology proof, and the one where the default is dangerous.
 
     Losing this field does not merely lose a label: ``None`` means INCLUDED, so a
@@ -329,7 +349,7 @@ def test_concepto_ingreso_dropped_from_the_payload_surfaces_as_inequality() -> N
     exactly why the deletion has to be caught as inequality rather than trusted to fail
     loudly on its own.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("9000.00"), description="Subvencion PAC de capital"),
             "direction": TransactionDirection.INCOMING,
@@ -337,21 +357,30 @@ def test_concepto_ingreso_dropped_from_the_payload_surfaces_as_inequality() -> N
             "source_jurisdiction": "ES",
             "concepto_ingreso": ConceptoIngreso.from_registry("subvencion_capital"),
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     del storage_payload["concepto_ingreso"]
 
-    restored = Transaction.model_validate_json(json.dumps(storage_payload))
+    restored = load_transaction_json(json.dumps(storage_payload), authority=operation)
 
     assert restored != original
     assert restored.concepto_ingreso is None
-    assert counts_toward_volumen_de_ingresos(restored.concepto_ingreso, effective_date=date(2026, 4, 1))
-    assert not counts_toward_volumen_de_ingresos(original.concepto_ingreso, effective_date=date(2026, 4, 1))
+    assert counts_toward_volumen_de_ingresos(
+        restored.concepto_ingreso,
+        effective_date=date(2026, 4, 1),
+        authority=operation,
+    )
+    assert not counts_toward_volumen_de_ingresos(
+        original.concepto_ingreso,
+        effective_date=date(2026, 4, 1),
+        authority=operation,
+    )
 
 
-def test_concepto_ingreso_rejects_a_token_outside_the_closed_set() -> None:
+def test_concepto_ingreso_rejects_a_token_outside_the_closed_set(operation: GovernedFactSource) -> None:
     """A persisted payload carrying an unknown income concept is refused at load."""
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("9000.00"), description="Subvencion PAC de capital"),
             "direction": TransactionDirection.INCOMING,
@@ -359,21 +388,22 @@ def test_concepto_ingreso_rejects_a_token_outside_the_closed_set() -> None:
             "source_jurisdiction": "ES",
             "concepto_ingreso": ConceptoIngreso.from_registry("subvencion_capital"),
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     storage_payload["concepto_ingreso"] = "subvencion_qualquiera"
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate_json(json.dumps(storage_payload))
+        load_transaction_json(json.dumps(storage_payload), authority=operation)
 
 
-def test_tipo_actividad_roundtrips_for_a_declared_activity() -> None:
+def test_tipo_actividad_roundtrips_for_a_declared_activity(operation: GovernedFactSource) -> None:
     """A declared Modelo 036 activity code survives a strict JSON save/load cycle.
 
     Populated with a NON-default member so a save-drops-field /
     load-re-defaults-field regression cannot hide behind the ``None`` default.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("1800.00"), description="Venta de cosecha"),
             "direction": TransactionDirection.INCOMING,
@@ -381,15 +411,16 @@ def test_tipo_actividad_roundtrips_for_a_declared_activity() -> None:
             "source_jurisdiction": "ES",
             "tipo_actividad": TipoActividad.B01_AGRICOLA,
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.tipo_actividad is TipoActividad.B01_AGRICOLA
 
 
-def test_tipo_actividad_dropped_from_the_payload_surfaces_as_inequality() -> None:
+def test_tipo_actividad_dropped_from_the_payload_surfaces_as_inequality(operation: GovernedFactSource) -> None:
     """Anti-tautology proof: deleting the persisted code is DETECTED, not defaulted away.
 
     The field is optional, so a dropped value re-defaults to ``None`` rather than
@@ -398,7 +429,7 @@ def test_tipo_actividad_dropped_from_the_payload_surfaces_as_inequality() -> Non
     if this assertion ever held with the field silently restored, the roundtrip
     above would be proving nothing.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("1800.00"), description="Venta de cosecha"),
             "direction": TransactionDirection.INCOMING,
@@ -406,19 +437,20 @@ def test_tipo_actividad_dropped_from_the_payload_surfaces_as_inequality() -> Non
             "source_jurisdiction": "ES",
             "tipo_actividad": TipoActividad.B01_AGRICOLA,
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     del storage_payload["tipo_actividad"]
 
-    restored = Transaction.model_validate_json(json.dumps(storage_payload))
+    restored = load_transaction_json(json.dumps(storage_payload), authority=operation)
 
     assert restored != original
     assert restored.tipo_actividad is None
 
 
-def test_tipo_actividad_rejects_a_token_outside_the_modelo_036_table() -> None:
+def test_tipo_actividad_rejects_a_token_outside_the_modelo_036_table(operation: GovernedFactSource) -> None:
     """A persisted payload carrying an unknown activity code is refused at load."""
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("1800.00"), description="Venta de cosecha"),
             "direction": TransactionDirection.INCOMING,
@@ -426,18 +458,22 @@ def test_tipo_actividad_rejects_a_token_outside_the_modelo_036_table() -> None:
             "source_jurisdiction": "ES",
             "tipo_actividad": TipoActividad.B01_AGRICOLA,
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     storage_payload["tipo_actividad"] = "Z99"
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate_json(json.dumps(storage_payload))
+        load_transaction_json(json.dumps(storage_payload), authority=operation)
 
 
-def test_art_104_tres_exclusion_rejects_auto_derived_operator_tag() -> None:
+def test_art_104_tres_exclusion_rejects_auto_derived_operator_tag(operation: GovernedFactSource) -> None:
     """An auto-derived art. 104.Tres member is refused as an operator transaction tag."""
-    with pytest.raises(ValidationError, match="art_104_tres_exclusion is operator-declared only"):
-        Transaction.model_validate(
+    with pytest.raises(
+        (ValidationError, TransactionValidationError),
+        match="art_104_tres_exclusion is operator-declared only",
+    ):
+        load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.INCOMING,
@@ -445,17 +481,18 @@ def test_art_104_tres_exclusion_rejects_auto_derived_operator_tag() -> None:
                 "source_jurisdiction": "ES",
                 "art_104_tres_exclusion": Art104TresExclusion("non_subject_art_7"),
             },
+            authority=operation,
         )
 
 
-def test_art_104_tres_exclusion_rejects_tampered_auto_derived_value_on_load() -> None:
+def test_art_104_tres_exclusion_rejects_tampered_auto_derived_value_on_load(operation: GovernedFactSource) -> None:
     """A persisted payload mutated to an auto-derived member is refused at load.
 
     Anti-tautology proof: the operator-declared-only invariant fires on the
     load path, not only at construction, so a corrupted on-disk value cannot
     silently mis-scope the prorrata denominator.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("5000.00"), description="Venta inmueble no habitual"),
             "direction": TransactionDirection.INCOMING,
@@ -463,21 +500,25 @@ def test_art_104_tres_exclusion_rejects_tampered_auto_derived_value_on_load() ->
             "source_jurisdiction": "ES",
             "art_104_tres_exclusion": Art104TresExclusion("foreign_permanent_establishment"),
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     storage_payload["art_104_tres_exclusion"] = Art104TresExclusion("direct_iva_cuotas").value
 
-    with pytest.raises(ValidationError, match="art_104_tres_exclusion is operator-declared only"):
-        Transaction.model_validate_json(json.dumps(storage_payload))
+    with pytest.raises(
+        (ValidationError, TransactionValidationError),
+        match="art_104_tres_exclusion is operator-declared only",
+    ):
+        load_transaction_json(json.dumps(storage_payload), authority=operation)
 
 
-def test_input_classification_roundtrips_for_especial_common_use() -> None:
+def test_input_classification_roundtrips_for_especial_common_use(operation: GovernedFactSource) -> None:
     """The operator-declared LIVA art. 106 input_classification survives a strict JSON cycle.
 
     The field is populated with a NON-default member so a save-drops / load-re-defaults
     regression cannot hide behind the ``None`` default.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("121.00"), description="Compra de uso comun"),
             "direction": TransactionDirection.OUTGOING,
@@ -485,17 +526,18 @@ def test_input_classification_roundtrips_for_especial_common_use() -> None:
             "source_jurisdiction": "ES",
             "input_classification": InputClassification.from_registry("common"),
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.input_classification == InputClassification.from_registry("common")
 
 
-def test_input_classification_rejects_unknown_member_on_load() -> None:
+def test_input_classification_rejects_unknown_member_on_load(operation: GovernedFactSource) -> None:
     """A persisted payload mutated to a non-member input_classification is refused at load."""
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("121.00"), description="Compra exclusiva deducible"),
             "direction": TransactionDirection.OUTGOING,
@@ -503,21 +545,22 @@ def test_input_classification_rejects_unknown_member_on_load() -> None:
             "source_jurisdiction": "ES",
             "input_classification": InputClassification.from_registry("exclusively_deductible"),
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     storage_payload["input_classification"] = "not_a_real_classification"
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate_json(json.dumps(storage_payload))
+        load_transaction_json(json.dumps(storage_payload), authority=operation)
 
 
-def test_prorrata_sector_id_roundtrips_for_declared_sector() -> None:
+def test_prorrata_sector_id_roundtrips_for_declared_sector(operation: GovernedFactSource) -> None:
     """The operator-declared LIVA arts. 9.1.c/101 sector reference survives a strict JSON cycle.
 
     The field is populated with a NON-default sector id so a save-drops / load-re-defaults
     regression cannot hide behind the ``None`` (common-use / whole-entity) default.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("242.00"), description="Compra sector arrendamiento"),
             "direction": TransactionDirection.OUTGOING,
@@ -525,22 +568,23 @@ def test_prorrata_sector_id_roundtrips_for_declared_sector() -> None:
             "source_jurisdiction": "ES",
             "prorrata_sector_id": "arrendamiento",
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.prorrata_sector_id == "arrendamiento"
 
 
-def test_prorrata_sector_id_rejects_blank_value_on_load() -> None:
+def test_prorrata_sector_id_rejects_blank_value_on_load(operation: GovernedFactSource) -> None:
     """A persisted payload mutated to an empty prorrata_sector_id is refused at load.
 
     Anti-tautology: the ``min_length=1`` constraint fires on the load path, not
     only at construction, so a corrupted on-disk empty string cannot silently
     masquerade as a declared sector (which would mis-route the deducible cuota).
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("242.00"), description="Compra sector arrendamiento"),
             "direction": TransactionDirection.OUTGOING,
@@ -548,16 +592,19 @@ def test_prorrata_sector_id_rejects_blank_value_on_load() -> None:
             "source_jurisdiction": "ES",
             "prorrata_sector_id": "arrendamiento",
         },
+        authority=operation,
     )
     storage_payload = json.loads(original.model_dump_json())
     storage_payload["prorrata_sector_id"] = ""
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate_json(json.dumps(storage_payload))
+        load_transaction_json(json.dumps(storage_payload), authority=operation)
 
 
-def test_transaction_exemption_article_round_trips_for_domestic_exempt_category() -> None:
-    original = Transaction.model_validate(
+def test_transaction_exemption_article_round_trips_for_domestic_exempt_category(
+    operation: GovernedFactSource,
+) -> None:
+    original = load_transaction(
         {
             "raw": _sample_raw(),
             "direction": TransactionDirection.INCOMING,
@@ -566,16 +613,19 @@ def test_transaction_exemption_article_round_trips_for_domestic_exempt_category(
             "iva_category": IvaCategory("domestic_exempt"),
             "exemption_article": IvaExemptionArticle("art_20_uno_8"),
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.iva_category == IvaCategory("domestic_exempt")
     assert restored.exemption_article == IvaExemptionArticle("art_20_uno_8")
 
 
-def test_transaction_rejects_exemption_article_without_domestic_exempt_category() -> None:
+def test_transaction_rejects_exemption_article_without_domestic_exempt_category(
+    operation: GovernedFactSource,
+) -> None:
     for iva_category in (None, IvaCategory("domestic_general")):
         payload: dict[str, object] = {
             "raw": _sample_raw(),
@@ -587,14 +637,14 @@ def test_transaction_rejects_exemption_article_without_domestic_exempt_category(
         if iva_category is not None:
             payload["iva_category"] = iva_category
 
-        with pytest.raises(ValidationError, match="exemption_article"):
-            Transaction.model_validate(payload)
+        with pytest.raises((ValidationError, TransactionValidationError), match="exemption_article"):
+            load_transaction(payload, authority=operation)
 
 
-def test_transaction_lineage_fields_are_typed_and_round_trip_through_json() -> None:
+def test_transaction_lineage_fields_are_typed_and_round_trip_through_json(operation: GovernedFactSource) -> None:
     """Evidence provenance and edit lineage must stay on the transaction payload."""
 
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(),
             "direction": TransactionDirection.OUTGOING,
@@ -625,9 +675,10 @@ def test_transaction_lineage_fields_are_typed_and_round_trip_through_json() -> N
                 },
             ),
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored.created_by == "operator-A"
     assert restored.source_command == "aeat app ledger add"
@@ -638,8 +689,8 @@ def test_transaction_lineage_fields_are_typed_and_round_trip_through_json() -> N
     assert restored.edit_lineage[0].actor == "operator-B"
 
 
-def test_transaction_lifecycle_lineage_round_trips_through_json() -> None:
-    original = Transaction.model_validate(
+def test_transaction_lifecycle_lineage_round_trips_through_json(operation: GovernedFactSource) -> None:
+    original = load_transaction(
         {
             "raw": _sample_raw(),
             "direction": TransactionDirection.OUTGOING,
@@ -658,9 +709,10 @@ def test_transaction_lifecycle_lineage_round_trips_through_json() -> None:
                 },
             ),
         },
+        authority=operation,
     )
 
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored.lifecycle_state is TransactionLifecycleState.ARCHIVED
     assert restored.lifecycle_lineage[0].previous_state is TransactionLifecycleState.ACTIVE
@@ -669,9 +721,9 @@ def test_transaction_lifecycle_lineage_round_trips_through_json() -> None:
     assert restored.lifecycle_lineage[0].bucket_event_id == "e" * 64
 
 
-def test_transaction_lifecycle_lineage_rejects_noop_transition() -> None:
+def test_transaction_lifecycle_lineage_rejects_noop_transition(operation: GovernedFactSource) -> None:
     with pytest.raises(ValidationError, match="lifecycle transition must change state"):
-        Transaction.model_validate(
+        load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.OUTGOING,
@@ -688,14 +740,17 @@ def test_transaction_lifecycle_lineage_rejects_noop_transition() -> None:
                     },
                 ),
             },
+            authority=operation,
         )
 
 
-def test_transaction_tax_fields_reject_negative_values_and_legacy_multi_purchase_evidence() -> None:
+def test_transaction_tax_fields_reject_negative_values_and_legacy_multi_purchase_evidence(
+    operation: GovernedFactSource,
+) -> None:
     """Tax substrate values and evidence refs must fail at the domain boundary."""
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate(
+        load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.OUTGOING,
@@ -703,10 +758,11 @@ def test_transaction_tax_fields_reject_negative_values_and_legacy_multi_purchase
                 "source_jurisdiction": "ES",
                 "taxable_base": Decimal("-1.00"),
             },
+            authority=operation,
         )
 
     with pytest.raises(ValidationError):
-        Transaction.model_validate(
+        load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.OUTGOING,
@@ -714,13 +770,14 @@ def test_transaction_tax_fields_reject_negative_values_and_legacy_multi_purchase
                 "source_jurisdiction": "ES",
                 "purchase_invoice_evidence_id": ("evidence-1", "evidence-2"),
             },
+            authority=operation,
         )
 
 
-def test_classified_by_accepts_only_whitelisted_shapes() -> None:
+def test_classified_by_accepts_only_whitelisted_shapes(operation: GovernedFactSource) -> None:
     """classified_by must be auto, manual, or rule:<rule-id>."""
     for classified_by in ("auto", "manual", "rule:vendor-map", "derived:iva-category"):
-        transaction = Transaction.model_validate(
+        transaction = load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.INCOMING,
@@ -728,12 +785,13 @@ def test_classified_by_accepts_only_whitelisted_shapes() -> None:
                 "source_jurisdiction": "ES",
                 "classified_by": classified_by,
             },
+            authority=operation,
         )
         assert transaction.classified_by == classified_by
 
     for classified_by in ("rule:", "derived:", "bot"):
         with pytest.raises(ValidationError):
-            Transaction.model_validate(
+            load_transaction(
                 {
                     "raw": _sample_raw(),
                     "direction": TransactionDirection.INCOMING,
@@ -741,6 +799,7 @@ def test_classified_by_accepts_only_whitelisted_shapes() -> None:
                     "source_jurisdiction": "ES",
                     "classified_by": classified_by,
                 },
+                authority=operation,
             )
 
 
@@ -917,68 +976,73 @@ def test_normalise_movement_reference_strips_accents_case_and_noise() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_source_jurisdiction_validation_and_json_roundtrip() -> None:
+def test_source_jurisdiction_validation_and_json_roundtrip(operation: GovernedFactSource) -> None:
     """Rows must carry a nullable ISO alpha-2 source-jurisdiction axis."""
     for raw_value, expected in (("ES", "ES"), (None, None), (" FR ", "FR")):
-        original = Transaction.model_validate(
+        original = load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.INCOMING,
                 "group_label": None,
                 "source_jurisdiction": raw_value,
             },
+            authority=operation,
         )
-        restored = Transaction.model_validate_json(original.model_dump_json())
+        restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
         assert restored == original
         assert restored.source_jurisdiction == expected
 
     with pytest.raises(ValidationError, match="Field required"):
-        Transaction.model_validate(
+        load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.INCOMING,
                 "group_label": None,
             },
+            authority=operation,
         )
 
     for invalid in ("INVALID", "es", "E1", "E", "ESP", "  "):
         with pytest.raises(ValidationError):
-            Transaction.model_validate(
+            load_transaction(
                 {
                     "raw": _sample_raw(),
                     "direction": TransactionDirection.INCOMING,
                     "group_label": None,
                     "source_jurisdiction": invalid,
                 },
+                authority=operation,
             )
 
 
-def test_group_label_is_required_but_nullable() -> None:
+def test_group_label_is_required_but_nullable(operation: GovernedFactSource) -> None:
     """Rows must carry the grouping key, while explicit ungrouped remains valid."""
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(),
             "direction": TransactionDirection.INCOMING,
             "group_label": None,
             "source_jurisdiction": "ES",
         },
+        authority=operation,
     )
-    restored = Transaction.model_validate_json(original.model_dump_json())
+    restored = load_transaction_json(original.model_dump_json(), authority=operation)
 
     assert restored == original
     assert restored.group_label is None
     with pytest.raises(ValidationError, match="Field required"):
-        Transaction.model_validate(
+        load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": TransactionDirection.INCOMING,
                 "source_jurisdiction": "ES",
             },
+            authority=operation,
         )
 
 
-def test_json_text_coerces_natively_and_python_mode_takes_typed_values() -> None:
+def test_json_text_coerces_natively_and_python_mode_takes_typed_values(operation: GovernedFactSource) -> None:
     """JSON text validates through pydantic's own coercion; a Python-mode dict carries typed values.
 
     ``Transaction`` is strict. Text stand-ins for its enums, decimals, dates
@@ -988,7 +1052,7 @@ def test_json_text_coerces_natively_and_python_mode_takes_typed_values() -> None
     produces; the JSON-shaped dict ``model_dump(mode="json")`` produces is
     validated as JSON text, not as Python input.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(amount=Decimal("121.00")),
             "direction": TransactionDirection.INCOMING,
@@ -999,6 +1063,7 @@ def test_json_text_coerces_natively_and_python_mode_takes_typed_values() -> None
             "iva_rate": Decimal("0.21"),
             "iva_amount": Decimal("21.00"),
         },
+        authority=operation,
     )
 
     json_shaped_dict = original.model_dump(mode="json")
@@ -1006,23 +1071,23 @@ def test_json_text_coerces_natively_and_python_mode_takes_typed_values() -> None
     assert isinstance(json_shaped_dict["taxable_base"], str)
     assert isinstance(json_shaped_dict["raw"]["booked_date"], str)
 
-    restored_via_json = Transaction.model_validate_json(json.dumps(json_shaped_dict))
+    restored_via_json = load_transaction_json(json.dumps(json_shaped_dict), authority=operation)
     assert restored_via_json == original
     assert restored_via_json.direction is TransactionDirection.INCOMING
     assert restored_via_json.taxable_base == Decimal("100.00")
-    assert Transaction.model_validate(original.model_dump()) == original
+    assert load_transaction(original.model_dump(), authority=operation) == original
 
     with pytest.raises(ValidationError) as caught:
-        Transaction.model_validate(json_shaped_dict)
+        load_transaction(json_shaped_dict, authority=operation)
     refused = {error["loc"] for error in caught.value.errors()}
     assert ("direction",) in refused
     assert ("taxable_base",) in refused
 
 
-def test_dict_mode_model_validate_still_rejects_genuinely_malformed_payload() -> None:
+def test_dict_mode_model_validate_still_rejects_genuinely_malformed_payload(operation: GovernedFactSource) -> None:
     """The JSON-shaped-dict coercion must not launder a truly invalid payload."""
     with pytest.raises(ValidationError):
-        Transaction.model_validate(
+        load_transaction(
             {
                 "raw": _sample_raw(),
                 "direction": "NOT_A_REAL_DIRECTION",
@@ -1030,10 +1095,11 @@ def test_dict_mode_model_validate_still_rejects_genuinely_malformed_payload() ->
                 "source_jurisdiction": "ES",
                 "created_at": "not-a-real-timestamp",
             },
+            authority=operation,
         )
 
 
-def test_python_mode_dict_with_real_instances_round_trips() -> None:
+def test_python_mode_dict_with_real_instances_round_trips(operation: GovernedFactSource) -> None:
     """A genuine python-mode dict (as ``model_dump(mode="python")`` produces) validates directly.
 
     ``model_dump(mode="python")`` always flattens a nested ``BaseModel`` field
@@ -1042,20 +1108,21 @@ def test_python_mode_dict_with_real_instances_round_trips() -> None:
     rather than JSON-string stand-ins, which is what strict-mode
     ``model_validate`` accepts for a nested model field.
     """
-    original = Transaction.model_validate(
+    original = load_transaction(
         {
             "raw": _sample_raw(),
             "direction": TransactionDirection.OUTGOING,
             "group_label": None,
             "source_jurisdiction": "ES",
         },
+        authority=operation,
     )
     python_mode_dict = original.model_dump(mode="python")
     assert isinstance(python_mode_dict["direction"], TransactionDirection)
     assert isinstance(python_mode_dict["raw"]["booked_date"], date)
     assert isinstance(python_mode_dict["raw"]["amount"], Decimal)
 
-    restored = Transaction.model_validate(python_mode_dict)
+    restored = load_transaction(python_mode_dict, authority=operation)
 
     assert restored == original
 
@@ -1104,8 +1171,13 @@ _UNBOUND_SAMPLE_TRANSACTION_ID = "e87c90c8f342c96af23b0fa5ff61fe49a904ff036f3e29
 _UNBOUND_SAMPLE_OUTGOING_FINGERPRINT = "19332863f39747be3c2de06f64c8f5a5667da77c90568f6da6288371fe7b6cc3"
 
 
-def _outgoing(raw: RawTransaction, *, own_account_id: str | None = None) -> Transaction:
-    return Transaction.model_validate(
+def _outgoing(
+    raw: RawTransaction,
+    *,
+    own_account_id: str | None = None,
+    authority: GovernedFactSource,
+) -> Transaction:
+    return load_transaction(
         {
             "raw": raw,
             "own_account_id": own_account_id,
@@ -1113,13 +1185,14 @@ def _outgoing(raw: RawTransaction, *, own_account_id: str | None = None) -> Tran
             "group_label": None,
             "source_jurisdiction": "ES",
         },
+        authority=authority,
     )
 
 
-def test_an_unbound_row_keeps_its_stored_transaction_id_and_fingerprint() -> None:
+def test_an_unbound_row_keeps_its_stored_transaction_id_and_fingerprint(operation: GovernedFactSource) -> None:
     """Without an own account the id and the dedup fingerprint are unchanged."""
     raw = _sample_raw()
-    transaction = _outgoing(raw)
+    transaction = _outgoing(raw, authority=operation)
 
     assert transaction.own_account_id is None
     assert transaction.transaction_id == _UNBOUND_SAMPLE_TRANSACTION_ID
@@ -1130,11 +1203,11 @@ def test_an_unbound_row_keeps_its_stored_transaction_id_and_fingerprint() -> Non
     assert existing_transaction_import_fingerprints(transaction) == {_UNBOUND_SAMPLE_OUTGOING_FINGERPRINT}
 
 
-def test_the_same_movement_on_two_own_accounts_is_two_transactions() -> None:
+def test_the_same_movement_on_two_own_accounts_is_two_transactions(operation: GovernedFactSource) -> None:
     """A bound own account enters both the id and the fingerprint."""
     raw = _sample_raw()
-    first = _outgoing(raw, own_account_id="acc-01")
-    second = _outgoing(raw, own_account_id="acc-02")
+    first = _outgoing(raw, own_account_id="acc-01", authority=operation)
+    second = _outgoing(raw, own_account_id="acc-02", authority=operation)
 
     assert len({first.transaction_id, second.transaction_id, _UNBOUND_SAMPLE_TRANSACTION_ID}) == 3
     assert first.transaction_id == derive_transaction_id(raw, own_account_id="acc-01")
@@ -1146,21 +1219,23 @@ def test_the_same_movement_on_two_own_accounts_is_two_transactions() -> None:
     assert existing_transaction_import_fingerprints(first).isdisjoint(existing_transaction_import_fingerprints(second))
 
 
-def test_a_bound_row_round_trips_and_refuses_an_id_derived_without_its_account() -> None:
+def test_a_bound_row_round_trips_and_refuses_an_id_derived_without_its_account(
+    operation: GovernedFactSource,
+) -> None:
     """Storage keeps the account, and an id that ignores it is tampering."""
-    bound = _outgoing(_sample_raw(), own_account_id="acc-03")
+    bound = _outgoing(_sample_raw(), own_account_id="acc-03", authority=operation)
 
-    restored = Transaction.model_validate_json(bound.model_dump_json())
+    restored = load_transaction_json(bound.model_dump_json(), authority=operation)
     assert restored == bound
     assert restored.own_account_id == "acc-03"
 
     payload = json.loads(bound.model_dump_json())
     payload["transaction_id"] = _UNBOUND_SAMPLE_TRANSACTION_ID
     with pytest.raises(ValidationError):
-        Transaction.model_validate_json(json.dumps(payload))
+        load_transaction_json(json.dumps(payload), authority=operation)
 
 
-def test_an_own_account_id_outside_the_register_shape_is_refused() -> None:
+def test_an_own_account_id_outside_the_register_shape_is_refused(operation: GovernedFactSource) -> None:
     """Only a register ordinal can bind a row; account material never can."""
     with pytest.raises(ValidationError):
-        _outgoing(_sample_raw(), own_account_id="ES9121000418450200051332")
+        _outgoing(_sample_raw(), own_account_id="ES9121000418450200051332", authority=operation)

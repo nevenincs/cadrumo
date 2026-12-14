@@ -23,22 +23,23 @@ import pytest
 from pydantic import ValidationError
 
 from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
 from ...iva.schema import InvoiceKind, IvaCategory
 from ..decomposition import decompose_invoice
 from ..enums import IvaRate, PaymentStatus
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _YEAR = filing_year_envelope().horizon
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 _FX_RATE_SOURCE_ID = "test_reference"
@@ -71,7 +72,7 @@ def _exempt_line() -> InvoiceLine:
     )
 
 
-def _invoice(**overrides: Any) -> Invoice:
+def _invoice(*, authority: GovernedFactSource, **overrides: Any) -> Invoice:
     payload: dict[str, Any] = {
         "kind": InvoiceKind.ISSUED,
         "invoice_number": "2026/SU-1",
@@ -88,19 +89,19 @@ def _invoice(**overrides: Any) -> Invoice:
         "suplido_amount": _SUPLIDO,
     }
     payload.update(overrides)
-    return Invoice(**payload)  # type: ignore[arg-type]
+    return load_invoice(payload, authority=authority)
 
 
-def test_a_gestor_can_record_a_disbursement_paid_on_the_clients_behalf() -> None:
+def test_a_gestor_can_record_a_disbursement_paid_on_the_clients_behalf(operation: GovernedFactSource) -> None:
     """The truthful suplido invoice is representable, and its total carries the disbursement."""
-    invoice = _invoice()
+    invoice = _invoice(authority=operation)
 
     assert invoice.suplido_amount == _SUPLIDO
     assert invoice.grand_total == Decimal("1270.00")
     assert invoice.grand_total == invoice.base_total + invoice.iva_total + _SUPLIDO
 
 
-def test_dropping_the_suplido_from_the_total_is_refused() -> None:
+def test_dropping_the_suplido_from_the_total_is_refused(operation: GovernedFactSource) -> None:
     """The falsified document -- disbursed but not totalled -- must not pass.
 
     Mirrors the recargo defect this identity was extended for: an invoice
@@ -111,13 +112,15 @@ def test_dropping_the_suplido_from_the_total_is_refused() -> None:
         ValidationError,
         match=r"grand_total must equal base_total \+ iva_total \+ recargo_amount \+ suplido_amount",
     ):
-        _invoice(grand_total=_BASE + _CUOTA)
+        _invoice(authority=operation, grand_total=_BASE + _CUOTA)
 
 
-def test_an_ordinary_invoice_declares_no_suplido_and_an_explicit_zero_is_a_different_statement() -> None:
+def test_an_ordinary_invoice_declares_no_suplido_and_an_explicit_zero_is_a_different_statement(
+    operation: GovernedFactSource,
+) -> None:
     """Unrecorded and none-arose stay distinguishable, for the same reason recargo keeps them apart."""
-    silent = _invoice(suplido_amount=None, grand_total=_BASE + _CUOTA)
-    declared_zero = _invoice(suplido_amount=Decimal("0"), grand_total=_BASE + _CUOTA)
+    silent = _invoice(authority=operation, suplido_amount=None, grand_total=_BASE + _CUOTA)
+    declared_zero = _invoice(authority=operation, suplido_amount=Decimal("0"), grand_total=_BASE + _CUOTA)
 
     assert silent.suplido_amount is None
     assert declared_zero.suplido_amount == Decimal("0")
@@ -125,23 +128,24 @@ def test_an_ordinary_invoice_declares_no_suplido_and_an_explicit_zero_is_a_diffe
     assert silent.grand_total == declared_zero.grand_total
 
 
-def test_a_negative_suplido_is_refused() -> None:
+def test_a_negative_suplido_is_refused(operation: GovernedFactSource) -> None:
     """A disbursement that reduces the total is not a disbursement."""
     with pytest.raises(ValidationError, match="suplido_amount must be non-negative"):
-        _invoice(suplido_amount=Decimal("-60.00"), grand_total=_BASE + _CUOTA - _SUPLIDO)
+        _invoice(authority=operation, suplido_amount=Decimal("-60.00"), grand_total=_BASE + _CUOTA - _SUPLIDO)
 
 
-def test_a_suplido_may_exceed_the_cuota_unlike_recargo() -> None:
+def test_a_suplido_may_exceed_the_cuota_unlike_recargo(operation: GovernedFactSource) -> None:
     """No statutory rate bounds a suplido: it is an arbitrary third-party disbursement."""
     large = Decimal("5000.00")
-    invoice = _invoice(suplido_amount=large, grand_total=_BASE + _CUOTA + large)
+    invoice = _invoice(authority=operation, suplido_amount=large, grand_total=_BASE + _CUOTA + large)
 
     assert invoice.suplido_amount == large
 
 
-def test_a_suplido_may_accompany_an_exempt_supply() -> None:
+def test_a_suplido_may_accompany_an_exempt_supply(operation: GovernedFactSource) -> None:
     """Unlike recargo, a suplido is not restricted to a taxable supply."""
     invoice = _invoice(
+        authority=operation,
         lines=(_exempt_line(),),
         iva_total=Decimal("0"),
         grand_total=_BASE + _SUPLIDO,
@@ -151,9 +155,11 @@ def test_a_suplido_may_accompany_an_exempt_supply() -> None:
     assert invoice.grand_total == _BASE + _SUPLIDO
 
 
-def test_the_decomposition_carries_the_suplido_into_the_contraprestacion() -> None:
+def test_the_decomposition_carries_the_suplido_into_the_contraprestacion(operation: GovernedFactSource) -> None:
     """A grounded suplido invoice decomposes with the disbursement inside ``total``."""
-    verdict = decompose_invoice(_invoice(iva_category=IvaCategory("domestic_general")))
+    verdict = decompose_invoice(
+        _invoice(authority=operation, iva_category=IvaCategory("domestic_general")), authority=operation
+    )
 
     assert verdict.is_grounded
     components = verdict.components
@@ -163,11 +169,12 @@ def test_the_decomposition_carries_the_suplido_into_the_contraprestacion() -> No
     assert components.cash == Decimal("1270.00")
 
 
-def test_suplido_and_retencion_sit_on_opposite_sides_like_recargo_does() -> None:
+def test_suplido_and_retencion_sit_on_opposite_sides_like_recargo_does(operation: GovernedFactSource) -> None:
     """The suplido joins ``total`` and, through it, ``cash``; retención comes off ``cash`` only."""
     retencion = Decimal("150.00")
     verdict = decompose_invoice(
-        _invoice(iva_category=IvaCategory("domestic_general"), retention_amount=retencion),
+        _invoice(authority=operation, iva_category=IvaCategory("domestic_general"), retention_amount=retencion),
+        authority=operation,
     )
 
     components = verdict.components
@@ -177,15 +184,17 @@ def test_suplido_and_retencion_sit_on_opposite_sides_like_recargo_does() -> None
     assert components.cash == Decimal("1120.00")
 
 
-def test_recargo_and_suplido_both_join_the_total_independently() -> None:
+def test_recargo_and_suplido_both_join_the_total_independently(operation: GovernedFactSource) -> None:
     """Both third-position terms accumulate rather than colliding on one slot."""
     recargo = Decimal("52.00")
     verdict = decompose_invoice(
         _invoice(
+            authority=operation,
             iva_category=IvaCategory("domestic_general"),
             recargo_amount=recargo,
             grand_total=_BASE + _CUOTA + recargo + _SUPLIDO,
         ),
+        authority=operation,
     )
 
     components = verdict.components
@@ -195,9 +204,10 @@ def test_recargo_and_suplido_both_join_the_total_independently() -> None:
     assert components.total == _BASE + _CUOTA + recargo + _SUPLIDO
 
 
-def test_the_suplido_converts_to_euro_with_the_rest_of_the_invoice() -> None:
+def test_the_suplido_converts_to_euro_with_the_rest_of_the_invoice(operation: GovernedFactSource) -> None:
     """A foreign-currency suplido is converted, not passed through as face value."""
     invoice = _invoice(
+        authority=operation,
         currency="USD",
         fx_rate=Decimal("0.90"),
         fx_rate_date=date(_YEAR, 3, 15),
@@ -207,9 +217,9 @@ def test_the_suplido_converts_to_euro_with_the_rest_of_the_invoice() -> None:
     assert invoice.suplido_amount_eur == Decimal("54.00")
 
 
-def test_an_unconverted_foreign_suplido_reports_no_euro_figure() -> None:
+def test_an_unconverted_foreign_suplido_reports_no_euro_figure(operation: GovernedFactSource) -> None:
     """Without a resolved rate the euro value is unknown rather than the face value."""
-    invoice = _invoice(currency="USD")
+    invoice = _invoice(authority=operation, currency="USD")
 
     assert invoice.suplido_amount is not None
     assert invoice.suplido_amount_eur is None

@@ -14,7 +14,7 @@ import pytest
 
 from ....core.time.clock import frozen_clock
 from ...calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
-from ...calculations.registry.governed_fact_scope import validating_governed_facts
+from ...calculations.registry.governed_fact_boundary import GovernedValidationMemo
 from ...calculations.registry.schema_references import TemporalSupportEnvelope
 from ..validation_pass import answer_once, invoice_validation_pass
 
@@ -48,19 +48,18 @@ _ON: Final = date(2024, 12, 31)
 def test_outside_a_pass_every_question_is_asked() -> None:
     counter = _Counter()
     authority = _Authority()
-    with validating_governed_facts(authority):
-        answer_once(counter, "RATE_2", _ON, authority=authority)
-        answer_once(counter, "RATE_2", _ON, authority=authority)
+    answer_once(counter, "RATE_2", _ON, authority=authority)
+    answer_once(counter, "RATE_2", _ON, authority=authority)
 
     assert len(counter.calls) == 2
 
 
-def test_without_an_authority_in_scope_every_question_is_asked() -> None:
+def test_with_a_memo_for_another_authority_every_question_is_asked() -> None:
     counter = _Counter()
     authority = _Authority()
-    with invoice_validation_pass():
-        answer_once(counter, "RATE_2", _ON, authority=authority)
-        answer_once(counter, "RATE_2", _ON, authority=authority)
+    other_memo = GovernedValidationMemo(_Authority())
+    answer_once(counter, "RATE_2", _ON, authority=authority, memo=other_memo)
+    answer_once(counter, "RATE_2", _ON, authority=authority, memo=other_memo)
 
     assert len(counter.calls) == 2
 
@@ -68,9 +67,9 @@ def test_without_an_authority_in_scope_every_question_is_asked() -> None:
 def test_inside_a_pass_an_identical_question_is_answered_once() -> None:
     counter = _Counter()
     authority = _Authority()
-    with validating_governed_facts(authority), invoice_validation_pass():
-        first = answer_once(counter, "RATE_2", _ON, authority=authority)
-        second = answer_once(counter, "RATE_2", _ON, authority=authority)
+    with invoice_validation_pass(authority) as memo:
+        first = answer_once(counter, "RATE_2", _ON, authority=authority, memo=memo)
+        second = answer_once(counter, "RATE_2", _ON, authority=authority, memo=memo)
 
     assert first == second == ("RATE_2", _ON)
     assert counter.calls == [("RATE_2", _ON)]
@@ -79,11 +78,11 @@ def test_inside_a_pass_an_identical_question_is_answered_once() -> None:
 def test_a_different_date_or_argument_is_a_different_question() -> None:
     counter = _Counter()
     authority = _Authority()
-    with validating_governed_facts(authority), invoice_validation_pass():
-        answer_once(counter, "RATE_2", _ON, authority=authority)
-        answer_once(counter, "RATE_2", date(2025, 1, 1), authority=authority)
-        answer_once(counter, "RATE_7.5", _ON, authority=authority)
-        answer_once(counter, slot="RATE_2", on=_ON, authority=authority)
+    with invoice_validation_pass(authority) as memo:
+        answer_once(counter, "RATE_2", _ON, authority=authority, memo=memo)
+        answer_once(counter, "RATE_2", date(2025, 1, 1), authority=authority, memo=memo)
+        answer_once(counter, "RATE_7.5", _ON, authority=authority, memo=memo)
+        answer_once(counter, slot="RATE_2", on=_ON, authority=authority, memo=memo)
 
     assert counter.calls == [("RATE_2", _ON), ("RATE_2", date(2025, 1, 1)), ("RATE_7.5", _ON), ("RATE_2", _ON)]
 
@@ -91,27 +90,24 @@ def test_a_different_date_or_argument_is_a_different_question() -> None:
 def test_an_answer_is_never_served_under_another_authority() -> None:
     counter = _Counter()
     first, second = _Authority(), _Authority()
-    with invoice_validation_pass():
-        with validating_governed_facts(first):
-            answer_once(counter, "RATE_2", _ON, authority=first)
-        with validating_governed_facts(second):
-            answer_once(counter, "RATE_2", _ON, authority=second)
-        with validating_governed_facts(first):
-            answer_once(counter, "RATE_2", _ON, authority=first)
+    with invoice_validation_pass(first) as memo:
+        answer_once(counter, "RATE_2", _ON, authority=first, memo=memo)
+        answer_once(counter, "RATE_2", _ON, authority=second, memo=memo)
+        answer_once(counter, "RATE_2", _ON, authority=first, memo=memo)
 
     assert len(counter.calls) == 2
 
 
-def test_nothing_is_kept_once_the_outermost_pass_ends() -> None:
+def test_nothing_is_kept_across_separate_passes_while_an_inherited_memo_reuses() -> None:
     counter = _Counter()
     authority = _Authority()
-    with validating_governed_facts(authority):
-        with invoice_validation_pass():
-            with invoice_validation_pass():
-                answer_once(counter, "RATE_2", _ON, authority=authority)
-            answer_once(counter, "RATE_2", _ON, authority=authority)
-        with invoice_validation_pass():
-            answer_once(counter, "RATE_2", _ON, authority=authority)
+    with invoice_validation_pass(authority) as first_memo:
+        with invoice_validation_pass(authority, memo=first_memo) as inner_memo:
+            assert inner_memo is first_memo
+            answer_once(counter, "RATE_2", _ON, authority=authority, memo=inner_memo)
+        answer_once(counter, "RATE_2", _ON, authority=authority, memo=first_memo)
+    with invoice_validation_pass(authority) as second_memo:
+        answer_once(counter, "RATE_2", _ON, authority=authority, memo=second_memo)
 
     assert len(counter.calls) == 2
 
@@ -120,11 +116,11 @@ def test_a_pass_straddling_midnight_asks_again() -> None:
     """Projections defaulting to today must not reuse yesterday's answer."""
     counter = _Counter()
     authority = _Authority()
-    with validating_governed_facts(authority), invoice_validation_pass():
+    with invoice_validation_pass(authority) as memo:
         with frozen_clock(datetime(2026, 3, 1, 22, 30, tzinfo=UTC)):
-            answer_once(counter, "RATE_21", _ON, authority=authority)
+            answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
         with frozen_clock(datetime(2026, 3, 1, 23, 30, tzinfo=UTC)):
-            answer_once(counter, "RATE_21", _ON, authority=authority)
+            answer_once(counter, "RATE_21", _ON, authority=authority, memo=memo)
 
     assert len(counter.calls) == 2
 
@@ -136,10 +132,11 @@ def test_a_refusal_is_raised_afresh_every_time() -> None:
         attempts.append(slot)
         raise ValueError(f"{slot} refused attempt {len(attempts)}")
 
-    with validating_governed_facts(_Authority()), invoice_validation_pass():
+    authority = _Authority()
+    with invoice_validation_pass(authority) as memo:
         with pytest.raises(ValueError, match="attempt 1"):
-            answer_once(refuse, "RATE_2", authority=_Authority())
+            answer_once(refuse, "RATE_2", authority=authority, memo=memo)
         with pytest.raises(ValueError, match="attempt 2"):
-            answer_once(refuse, "RATE_2", authority=_Authority())
+            answer_once(refuse, "RATE_2", authority=authority, memo=memo)
 
     assert attempts == ["RATE_2", "RATE_2"]

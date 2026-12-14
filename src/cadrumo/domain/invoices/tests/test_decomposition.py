@@ -14,7 +14,6 @@ grounding changed.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date
@@ -22,6 +21,8 @@ from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
+
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -35,18 +36,18 @@ from ..decomposition import (
     decompose_invoice,
 )
 from ..enums import IvaRate, PaymentStatus, iva_rate_percentage
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _YEAR = filing_year_envelope().horizon
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 _FX_RATE_SOURCE_ID = "test_reference"
@@ -54,7 +55,9 @@ _INVOICE_DATE = date(_YEAR, 4, 1)
 _DEFAULT_RATE_21 = IvaRate.from_registry("RATE_21")
 
 
-def _line(*, unit_price: str = "1000.00", iva_rate: IvaRate = _DEFAULT_RATE_21,  authority: GovernedFactSource, **extra: object) -> InvoiceLine:
+def _line(
+    *, unit_price: str = "1000.00", iva_rate: IvaRate = _DEFAULT_RATE_21, authority: GovernedFactSource, **extra: object
+) -> InvoiceLine:
     subtotal = Decimal(unit_price)
     rate = iva_rate_percentage(iva_rate, _INVOICE_DATE, authority=authority)
     iva_amount = Decimal("0") if rate is None else subtotal * rate
@@ -78,12 +81,13 @@ def _invoice(
     counterparty_country: str = "ES",
     counterparty_tax_id: str = "B00015016",
     currency: str = "EUR",
-     authority: GovernedFactSource, **extra: object,
+    authority: GovernedFactSource,
+    **extra: object,
 ) -> Invoice:
     resolved_lines = lines if lines is not None else (_line(authority=authority),)
     base_total = sum((line.subtotal for line in resolved_lines), start=Decimal("0"))
     iva_total = sum((line.iva_amount for line in resolved_lines), start=Decimal("0"))
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_number": invoice_number,
@@ -99,6 +103,7 @@ def _invoice(
             "payment_status": PaymentStatus.PAID,
             **extra,
         },
+        authority=authority,
     )
 
 
@@ -108,9 +113,10 @@ def test_domestic_rated_invoice_decomposes_into_the_canonical_identity(operation
         iva_category=IvaCategory("domestic_general"),
         retention_rate=Decimal("0.15"),
         retention_amount=Decimal("150.00"),
-    , authority=operation)
+        authority=operation,
+    )
 
-    verdict = decompose_invoice(invoice)
+    verdict = decompose_invoice(invoice, authority=operation)
 
     assert verdict.is_grounded
     assert verdict.defects == ()
@@ -125,13 +131,18 @@ def test_domestic_rated_invoice_decomposes_into_the_canonical_identity(operation
 
 def test_retencion_leaves_the_total_untouched_and_reduces_only_the_cash(operation: GovernedFactSource) -> None:
     """The same operation costs the same whether or not it is withheld from."""
-    without = decompose_invoice(_invoice(iva_category=IvaCategory("domestic_general"), authority=operation))
+    without = decompose_invoice(
+        _invoice(iva_category=IvaCategory("domestic_general"), authority=operation),
+        authority=operation,
+    )
     with_retencion = decompose_invoice(
         _invoice(
             iva_category=IvaCategory("domestic_general"),
             retention_rate=Decimal("0.15"),
             retention_amount=Decimal("150.00"),
-        , authority=operation),
+            authority=operation,
+        ),
+        authority=operation,
     )
 
     assert without.components is not None
@@ -145,9 +156,10 @@ def test_exempt_invoice_is_grounded_with_a_real_base_and_zero_cuota(operation: G
     invoice = _invoice(
         lines=(_line(iva_rate=IvaRate.from_registry("EXEMPT"), authority=operation),),
         iva_category=IvaCategory("domestic_exempt"),
-    , authority=operation)
+        authority=operation,
+    )
 
-    verdict = decompose_invoice(invoice)
+    verdict = decompose_invoice(invoice, authority=operation)
 
     assert verdict.is_grounded
     assert verdict.components is not None
@@ -157,7 +169,7 @@ def test_exempt_invoice_is_grounded_with_a_real_base_and_zero_cuota(operation: G
 
 def test_invoice_without_a_declared_iva_treatment_is_excluded(operation: GovernedFactSource) -> None:
     """Amounts alone cannot say whether the operation was exempt or untagged."""
-    verdict = decompose_invoice(_invoice(authority=operation))
+    verdict = decompose_invoice(_invoice(authority=operation), authority=operation)
 
     assert not verdict.is_grounded
     assert verdict.components is None
@@ -166,9 +178,11 @@ def test_invoice_without_a_declared_iva_treatment_is_excluded(operation: Governe
 
 
 @pytest.mark.parametrize("category", [IvaCategory("unknown"), IvaCategory("erroneous_invoice")])
-def test_placeholder_categories_are_excluded_via_their_axis_a_row(category: IvaCategory, operation: GovernedFactSource) -> None:
+def test_placeholder_categories_are_excluded_via_their_axis_a_row(
+    category: IvaCategory, operation: GovernedFactSource
+) -> None:
     """A category whose own components are unknown grounds nothing."""
-    verdict = decompose_invoice(_invoice(iva_category=category, authority=operation))
+    verdict = decompose_invoice(_invoice(iva_category=category, authority=operation), authority=operation)
 
     assert verdict.defects == (InvoiceDecompositionDefect.IVA_TREATMENT_UNDECLARED,)
     assert verdict.category == category
@@ -176,18 +190,24 @@ def test_placeholder_categories_are_excluded_via_their_axis_a_row(category: IvaC
 
 def test_cuota_recorded_against_a_zero_by_law_category_is_excluded(operation: GovernedFactSource) -> None:
     """A cuota on an exempt supply means one of the two declarations is wrong."""
-    verdict = decompose_invoice(_invoice(iva_category=IvaCategory("domestic_exempt"), authority=operation))
+    verdict = decompose_invoice(
+        _invoice(iva_category=IvaCategory("domestic_exempt"), authority=operation), authority=operation
+    )
 
     assert verdict.defects == (InvoiceDecompositionDefect.CUOTA_CONTRADICTS_CATEGORY,)
 
 
-def test_invoice_with_no_taxable_base_is_excluded_where_the_category_requires_one(operation: GovernedFactSource) -> None:
+def test_invoice_with_no_taxable_base_is_excluded_where_the_category_requires_one(
+    operation: GovernedFactSource,
+) -> None:
     """A category that carries a base grounds nothing without one recorded."""
     verdict = decompose_invoice(
         _invoice(
             lines=(_line(unit_price="0.00", iva_rate=IvaRate.from_registry("EXEMPT"), authority=operation),),
             iva_category=IvaCategory("domestic_exempt"),
-        , authority=operation),
+            authority=operation,
+        ),
+        authority=operation,
     )
 
     assert verdict.defects == (InvoiceDecompositionDefect.TAXABLE_BASE_ABSENT,)
@@ -201,7 +221,9 @@ def test_defects_accumulate_so_one_pass_shows_everything_wrong(operation: Govern
             counterparty_tax_id="US-TAX-1",
             currency="USD",
             lines=(_line(iva_rate=IvaRate.from_registry("RATE_0"), authority=operation),),
-        , authority=operation),
+            authority=operation,
+        ),
+        authority=operation,
     )
 
     assert verdict.defects == (
@@ -219,9 +241,10 @@ def test_oss_projected_invoice_keeps_its_destination_state_cuota(operation: Gove
         iva_category=IvaCategory("intra_community_supply"),
         oss_ioss_regime=OssIossRegime("union_scheme"),
         oss_transaction_kind=TransactionKind("oss_union_services"),
-    , authority=operation)
+        authority=operation,
+    )
 
-    verdict = decompose_invoice(invoice)
+    verdict = decompose_invoice(invoice, authority=operation)
 
     assert verdict.is_grounded
     assert verdict.components is not None
@@ -236,9 +259,10 @@ def test_unconverted_foreign_invoice_is_excluded_rather_than_approximated(operat
         currency="USD",
         iva_category=IvaCategory("export_third_country_zero_rated"),
         lines=(_line(iva_rate=IvaRate.from_registry("RATE_0"), authority=operation),),
-    , authority=operation)
+        authority=operation,
+    )
 
-    verdict = decompose_invoice(invoice)
+    verdict = decompose_invoice(invoice, authority=operation)
 
     assert verdict.defects == (InvoiceDecompositionDefect.FX_UNRESOLVED,)
 
@@ -254,9 +278,10 @@ def test_converted_foreign_invoice_decomposes_in_euro(operation: GovernedFactSou
         fx_rate=Decimal("0.90"),
         fx_rate_date=date(_YEAR, 4, 1),
         fx_rate_source=_FX_RATE_SOURCE_ID,
-    , authority=operation)
+        authority=operation,
+    )
 
-    verdict = decompose_invoice(invoice)
+    verdict = decompose_invoice(invoice, authority=operation)
 
     assert verdict.is_grounded
     assert verdict.components is not None
@@ -274,7 +299,7 @@ def test_a_partial_record_is_still_a_valid_invoice(operation: GovernedFactSource
     invoice = _invoice(authority=operation)
 
     assert invoice.invoice_id
-    assert not decompose_invoice(invoice).is_grounded
+    assert not decompose_invoice(invoice, authority=operation).is_grounded
 
 
 def test_a_verdict_carrying_both_components_and_defects_is_refused() -> None:
@@ -342,10 +367,11 @@ def test_eu_member_state_substrate_still_resolves_for_a_partitioned_invoice(oper
         counterparty_tax_id="DE123456789",
         iva_category=IvaCategory("intra_community_supply"),
         lines=(_line(iva_rate=IvaRate.from_registry("EXEMPT"), authority=operation),),
-    , authority=operation)
+        authority=operation,
+    )
 
-    assert invoice.counterparty_eu_member_state == EUMemberState.from_registry("de")
-    assert decompose_invoice(invoice).is_grounded
+    assert invoice.counterparty_eu_member_state_for(operation) == EUMemberState.from_registry("de")
+    assert decompose_invoice(invoice, authority=operation).is_grounded
 
 
 def test_a_one_directional_category_on_its_impossible_side_is_its_own_defect(operation: GovernedFactSource) -> None:
@@ -359,7 +385,7 @@ def test_a_one_directional_category_on_its_impossible_side_is_its_own_defect(ope
     """
     invoice = _invoice(kind=InvoiceKind.ISSUED, iva_category=IvaCategory("import_third_country"), authority=operation)
 
-    defects = decompose_invoice(invoice).defects
+    defects = decompose_invoice(invoice, authority=operation).defects
 
     assert InvoiceDecompositionDefect.CATEGORY_IMPOSSIBLE_ON_THIS_KIND in defects
     assert InvoiceDecompositionDefect.IVA_TREATMENT_UNDECLARED not in defects
@@ -374,6 +400,6 @@ def test_the_same_category_on_its_real_side_is_not_flagged(operation: GovernedFa
     """
     invoice = _invoice(kind=InvoiceKind.RECEIVED, iva_category=IvaCategory("import_third_country"), authority=operation)
 
-    defects = decompose_invoice(invoice).defects
+    defects = decompose_invoice(invoice, authority=operation).defects
 
     assert InvoiceDecompositionDefect.CATEGORY_IMPOSSIBLE_ON_THIS_KIND not in defects

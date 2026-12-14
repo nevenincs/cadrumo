@@ -25,8 +25,10 @@ from types import MappingProxyType
 from typing import Final, NamedTuple
 
 from ...core.aggregation import IntracomOperationType, TravelAgencyMediationType
+from ...core.registry_token import RegistryToken
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.eu_member_state_catalogue import require_eu_member_state
+from ..calculations.registry.governed_fact_boundary import GovernedValidationMemo
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from ..calculations.registry.iva_category_catalogue import require_iva_category
 from ..calculations.registry.travel_agency_mediation import require_travel_agency_mediation
@@ -60,7 +62,9 @@ __all__ = [
     "LEGAL_MENTION_FACTS",
     "canonical_invoice_number",
     "normalise_invoice_enum_fields",
+    "normalise_invoice_enum_fields_structural",
     "normalise_invoice_string_fields",
+    "validate_invoice_enum_fields",
 ]
 
 
@@ -68,7 +72,7 @@ class _EnumFieldRule(NamedTuple):
     """How one raw payload string becomes its typed enum member."""
 
     field: str
-    enum: type
+    enum: type[str]
     message: str
     absent_when_blank: bool = False
     normalise: Callable[[str], str] | None = None
@@ -202,7 +206,61 @@ _STRING_FIELD_RULES: Final[tuple[_StringFieldRule, ...]] = (
 )
 
 
-def _coerce_enum_field(payload: dict[str, object], rule: _EnumFieldRule, *, authority: GovernedFactSource) -> None:
+def _coerce_enum_field_structural(payload: dict[str, object], rule: _EnumFieldRule) -> None:
+    """Coerce one enum-typed payload field structurally without reading governed facts."""
+    raw = payload.get(rule.field)
+    if not isinstance(raw, str):
+        return
+    text = rule.normalise(raw) if rule.normalise is not None else raw
+    if rule.absent_when_blank and not text:
+        payload[rule.field] = None
+        return
+    try:
+        enum_cls = rule.enum
+        if issubclass(enum_cls, RegistryToken):
+            if not text:
+                raise InvoiceValidationError(rule.message)
+            payload[rule.field] = enum_cls.from_registry(text)
+            return
+        payload[rule.field] = enum_cls(text)
+    except (TypeError, ValueError) as exc:
+        raise InvoiceValidationError(rule.message) from exc
+
+
+def _resolve_enum_field_value(
+    rule: _EnumFieldRule,
+    text: str,
+    *,
+    effective_date: date | None,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> object:
+    try:
+        facts = _DATED_ENUM_FACTS.get(rule.enum)
+        return (
+            answer_once(_coerce_enum_value, rule, text, effective_date=effective_date, authority=authority, memo=memo)
+            if facts is None or effective_date is None
+            else answer_once_per_edition(
+                facts,
+                _coerce_enum_value,
+                rule,
+                text,
+                effective_date=effective_date,
+                authority=authority,
+                memo=memo,
+            )
+        )
+    except (RegistryValidationError, TypeError, ValueError) as exc:
+        raise InvoiceValidationError(rule.message) from exc
+
+
+def _coerce_enum_field(
+    payload: dict[str, object],
+    rule: _EnumFieldRule,
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> None:
     """Coerce one enum-typed payload field in place, per its rule."""
     raw = payload.get(rule.field)
     if not isinstance(raw, str):
@@ -213,22 +271,13 @@ def _coerce_enum_field(payload: dict[str, object], rule: _EnumFieldRule, *, auth
         return
     issued_at = payload.get("issued_at")
     effective_date = issued_at if isinstance(issued_at, date) else None
-    try:
-        facts = _DATED_ENUM_FACTS.get(rule.enum)
-        payload[rule.field] = (
-            answer_once(_coerce_enum_value, rule, text, effective_date=effective_date, authority=authority)
-            if facts is None or effective_date is None
-            else answer_once_per_edition(
-                facts,
-                _coerce_enum_value,
-                rule,
-                text,
-                effective_date=effective_date,
-                authority=authority,
-            )
-        )
-    except (RegistryValidationError, TypeError, ValueError) as exc:
-        raise InvoiceValidationError(rule.message) from exc
+    payload[rule.field] = _resolve_enum_field_value(
+        rule,
+        text,
+        effective_date=effective_date,
+        authority=authority,
+        memo=memo,
+    )
 
 
 def _coerce_enum_value(
@@ -303,7 +352,34 @@ DATED_FIELD_FACTS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
 )
 
 
-def _coerce_legal_mentions(payload: dict[str, object], *, authority: GovernedFactSource) -> None:
+def _coerce_legal_mentions_structural(payload: dict[str, object]) -> None:
+    """Coerce the legal-mention sequence structurally without reading governed facts."""
+    if "legal_mentions" not in payload:
+        return
+    raw_mentions = payload["legal_mentions"]
+    if not isinstance(raw_mentions, Sequence) or isinstance(raw_mentions, str | bytes):
+        return
+    coerced: list[InvoiceLegalMention] = []
+    # Deserialisation boundary: the payload is a raw mapping, so the narrowed
+    # sequence carries no element type. Each entry is inspected by isinstance
+    # below before anything is read off it.
+    entries: Sequence[object] = raw_mentions  # pyright: ignore[reportUnknownVariableType]  # reason: deserialisation boundary, the payload sequence carries no element type and every entry is isinstance-checked below
+    for entry in entries:
+        if isinstance(entry, InvoiceLegalMention):
+            coerced.append(entry)
+            continue
+        if not isinstance(entry, str) or not entry:
+            raise InvoiceValidationError("legal_mentions entries must be an InvoiceLegalMention or its value")
+        coerced.append(InvoiceLegalMention.from_registry(entry))
+    payload["legal_mentions"] = tuple(coerced)
+
+
+def _coerce_legal_mentions(
+    payload: dict[str, object],
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> None:
     """Coerce the legal-mention sequence in place.
 
     Kept as its own branch rather than folded into the rule table: this field is
@@ -335,6 +411,7 @@ def _coerce_legal_mentions(payload: dict[str, object], *, authority: GovernedFac
                     value,
                     effective_date,
                     authority=authority,
+                    memo=memo,
                 )
             )
         except (RegistryValidationError, TypeError, ValueError) as exc:
@@ -342,7 +419,27 @@ def _coerce_legal_mentions(payload: dict[str, object], *, authority: GovernedFac
     payload["legal_mentions"] = tuple(coerced)
 
 
-def _coerce_travel_agency_mediation(payload: dict[str, object], *, authority: GovernedFactSource) -> None:
+def _coerce_travel_agency_mediation_structural(payload: dict[str, object]) -> None:
+    """Coerce ``travel_agency_mediation`` structurally without reading governed facts."""
+    if "travel_agency_mediation" not in payload:
+        return
+    raw = payload["travel_agency_mediation"]
+    if raw is None or isinstance(raw, TravelAgencyMediationType):
+        return
+    if not isinstance(raw, str):
+        raise InvoiceValidationError("travel_agency_mediation must be a TravelAgencyMediationType or its value")
+    stripped = raw.strip()
+    if not stripped:
+        raise InvoiceValidationError("travel_agency_mediation must be declared by the facts registry")
+    payload["travel_agency_mediation"] = TravelAgencyMediationType.from_registry(stripped)
+
+
+def _coerce_travel_agency_mediation(
+    payload: dict[str, object],
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> None:
     """Project the optional travel-agency mediation token through fact 0133."""
     if "travel_agency_mediation" not in payload:
         return
@@ -361,18 +458,73 @@ def _coerce_travel_agency_mediation(payload: dict[str, object], *, authority: Go
             raw,
             effective_date=effective_date,
             authority=authority,
+            memo=memo,
         )
     except (RegistryValidationError, TypeError, ValueError) as exc:
         raise InvoiceValidationError("travel_agency_mediation must be declared by the facts registry") from exc
 
 
-def normalise_invoice_enum_fields(payload: dict[str, object], *, authority: GovernedFactSource) -> dict[str, object]:
+def normalise_invoice_enum_fields_structural(payload: dict[str, object]) -> dict[str, object]:
+    """Coerce raw string enum/token fields structurally without reading governed facts."""
+    for rule in _ENUM_FIELD_RULES:
+        _coerce_enum_field_structural(payload, rule)
+    _coerce_legal_mentions_structural(payload)
+    _coerce_travel_agency_mediation_structural(payload)
+    return payload
+
+
+def normalise_invoice_enum_fields(
+    payload: dict[str, object],
+    *,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> dict[str, object]:
     """Coerce every enum-typed invoice payload field, refusing off-catalogue values."""
     for rule in _ENUM_FIELD_RULES:
-        _coerce_enum_field(payload, rule, authority=authority)
-    _coerce_legal_mentions(payload, authority=authority)
-    _coerce_travel_agency_mediation(payload, authority=authority)
+        _coerce_enum_field(payload, rule, authority=authority, memo=memo)
+    _coerce_legal_mentions(payload, authority=authority, memo=memo)
+    _coerce_travel_agency_mediation(payload, authority=authority, memo=memo)
     return payload
+
+
+def validate_invoice_enum_fields(
+    values: Mapping[str, object],
+    *,
+    issued_at: date,
+    authority: GovernedFactSource,
+    memo: GovernedValidationMemo | None = None,
+) -> dict[str, object]:
+    """Validate already-constructed invoice enum/token fields against ``authority``."""
+    updates: dict[str, object] = {}
+    for rule in _ENUM_FIELD_RULES:
+        current = values.get(rule.field)
+        if current is None:
+            continue
+        text = str(current)
+        if rule.normalise is not None:
+            text = rule.normalise(text)
+        resolved = _resolve_enum_field_value(
+            rule,
+            text,
+            effective_date=issued_at,
+            authority=authority,
+            memo=memo,
+        )
+        if resolved != current:
+            updates[rule.field] = resolved
+    mentions = values.get("legal_mentions")
+    if isinstance(mentions, Sequence) and not isinstance(mentions, str | bytes) and mentions:
+        mention_payload: dict[str, object] = {"issued_at": issued_at, "legal_mentions": mentions}
+        _coerce_legal_mentions(mention_payload, authority=authority, memo=memo)
+        if mention_payload["legal_mentions"] != mentions:
+            updates["legal_mentions"] = mention_payload["legal_mentions"]
+    mediation = values.get("travel_agency_mediation")
+    if mediation is not None:
+        mediation_payload: dict[str, object] = {"issued_at": issued_at, "travel_agency_mediation": mediation}
+        _coerce_travel_agency_mediation(mediation_payload, authority=authority, memo=memo)
+        if mediation_payload["travel_agency_mediation"] != mediation:
+            updates["travel_agency_mediation"] = mediation_payload["travel_agency_mediation"]
+    return updates
 
 
 def _canonical_text(raw: str, rule: _StringFieldRule) -> str:

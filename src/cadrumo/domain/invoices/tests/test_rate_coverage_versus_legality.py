@@ -27,7 +27,6 @@ and the positive-tier scoping -- are kept below.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -36,6 +35,7 @@ from decimal import Decimal
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from ...iva.errors import IvaRateNotFoundError
 from ...iva.lookup import rate_table_covers, rate_table_covers_any_positive_tier
@@ -190,7 +190,9 @@ def test_a_coverage_gap_finding_makes_no_claim_about_the_law() -> None:
 def test_a_covered_date_resolves_normally(operation: GovernedFactSource) -> None:
     """Guards against a refusal that fires for every date and looks like a fix."""
     assert iva_rate_percentage(IvaRate.from_registry("RATE_21"), _COVERED, authority=operation) == Decimal("0.21")
-    assert iva_rate_percentage(IvaRate.from_registry("RATE_2"), date(2024, 11, 1), authority=operation) == Decimal("0.02")
+    assert iva_rate_percentage(IvaRate.from_registry("RATE_2"), date(2024, 11, 1), authority=operation) == Decimal(
+        "0.02"
+    )
 
 
 def test_the_positive_tier_reading_is_exactly_the_three_positive_tiers() -> None:

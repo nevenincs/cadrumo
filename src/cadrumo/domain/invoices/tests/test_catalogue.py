@@ -13,10 +13,11 @@ from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalo
 
 from ....core.aggregation import IntracomOperationType
 from ...calculations.registry.authority import bundled_indexed_authority
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.classification import TransactionKind
 from ...iva.oss import OssIossRegime
 from ...iva.schema import EUMemberState, InvoiceKind, IvaCategory, IvaRateKind
-from ..catalogue import InvoiceCatalogue
+from ..catalogue import InvoiceCatalogue, load_invoice_catalogue, load_invoice_catalogue_json
 from ..enums import (
     InvoiceClass,
     InvoiceLegalMention,
@@ -29,8 +30,9 @@ from ..errors import (
     InvoiceLinkError,
     InvoiceNotFoundError,
     InvoicePersistenceError,
+    InvoiceValidationError,
 )
-from ..models import Invoice, InvoiceLine
+from ..models import Invoice, InvoiceLine, load_invoice
 from ..service import (
     link_transaction,
 )
@@ -38,11 +40,11 @@ from ..service import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 
-@pytest.fixture(autouse=True)
-def _authority_operation() -> Iterator[None]:
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
     """Validate invoices under the generation-pinned authority production uses."""
-    with bundled_indexed_authority().operation():
-        yield
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 _HEX64_A = "a" * 64
@@ -58,6 +60,7 @@ def _valid_invoice(
     counterparty_tax_id: str = "B00015016",
     counterparty_country: str = "ES",
     linked_transaction_ids: tuple[str, ...] = (),
+    authority: GovernedFactSource,
 ) -> Invoice:
     line = InvoiceLine.model_validate(
         {
@@ -69,7 +72,7 @@ def _valid_invoice(
             "iva_amount": Decimal("21.00"),
         },
     )
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": kind,
             "invoice_number": invoice_number,
@@ -85,10 +88,11 @@ def _valid_invoice(
             "payment_status": PaymentStatus.PAID,
             "linked_transaction_ids": linked_transaction_ids,
         },
+        authority=authority,
     )
 
 
-def _maximally_populated_invoice() -> Invoice:
+def _maximally_populated_invoice(*, authority: GovernedFactSource) -> Invoice:
     """Return an invoice carrying a non-default value in every defaultable field.
 
     A JSON round-trip re-parses each optional field from a string, so a
@@ -110,7 +114,7 @@ def _maximally_populated_invoice() -> Invoice:
             "oss_rate_kind": IvaRateKind("general"),
         },
     )
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.ISSUED,
             "invoice_class": InvoiceClass.from_registry("RECTIFICATIVA"),
@@ -149,10 +153,11 @@ def _maximally_populated_invoice() -> Invoice:
             "created_at": datetime(2026, 5, 5, 9, 30, 0, tzinfo=UTC),
             "updated_at": datetime(2026, 6, 11, 16, 45, 30, tzinfo=UTC),
         },
+        authority=authority,
     )
 
 
-def _foreign_currency_invoice() -> Invoice:
+def _foreign_currency_invoice(*, authority: GovernedFactSource) -> Invoice:
     """Return a non-EUR invoice carrying the all-or-nothing fx conversion stamp."""
     line = InvoiceLine.model_validate(
         {
@@ -164,7 +169,7 @@ def _foreign_currency_invoice() -> Invoice:
             "iva_amount": Decimal("42.00"),
         },
     )
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.RECEIVED,
             "invoice_number": "F-2026-300",
@@ -182,10 +187,11 @@ def _foreign_currency_invoice() -> Invoice:
             "fx_rate_date": date(2026, 3, 14),
             "fx_rate_source": "ECB",
         },
+        authority=authority,
     )
 
 
-def test_persistence_round_trip_preserves_catalogue() -> None:
+def test_persistence_round_trip_preserves_catalogue(operation: GovernedFactSource) -> None:
     """Serialising then deserialising should round-trip the full catalogue.
 
     Carries the maximally-populated and the fx-stamped records alongside the
@@ -193,13 +199,14 @@ def test_persistence_round_trip_preserves_catalogue() -> None:
     """
     catalogue = build_invoice_catalogue(
         [
-            _valid_invoice(invoice_number="INV-001"),
-            _valid_invoice(invoice_number="INV-002", kind=InvoiceKind.RECEIVED),
-            _maximally_populated_invoice(),
-            _foreign_currency_invoice(),
+            _valid_invoice(invoice_number="INV-001", authority=operation),
+            _valid_invoice(invoice_number="INV-002", kind=InvoiceKind.RECEIVED, authority=operation),
+            _maximally_populated_invoice(authority=operation),
+            _foreign_currency_invoice(authority=operation),
         ],
+        authority=operation,
     )
-    restored = InvoiceCatalogue.model_validate_json(catalogue.model_dump_json())
+    restored = load_invoice_catalogue_json(catalogue.model_dump_json(), authority=operation)
     assert restored == catalogue
 
     populated = next(invoice for invoice in restored if invoice.invoice_number == "F-2026-100")
@@ -233,16 +240,16 @@ def test_load_raises_typed_error_for_invalid_json() -> None:
         InvoiceCatalogue.model_validate_json("{not-valid")
 
 
-def test_catalogue_get_returns_none_for_missing_id() -> None:
+def test_catalogue_get_returns_none_for_missing_id(operation: GovernedFactSource) -> None:
     """Missing IDs return None rather than raising."""
-    catalogue = build_invoice_catalogue([_valid_invoice()])
+    catalogue = build_invoice_catalogue([_valid_invoice(authority=operation)], authority=operation)
     assert catalogue.get("missing") is None
 
 
-def test_link_transaction_appends_id_and_returns_new_catalogue() -> None:
+def test_link_transaction_appends_id_and_returns_new_catalogue(operation: GovernedFactSource) -> None:
     """link_transaction must return a fresh catalogue with the transaction appended."""
-    invoice = _valid_invoice()
-    catalogue = build_invoice_catalogue([invoice])
+    invoice = _valid_invoice(authority=operation)
+    catalogue = build_invoice_catalogue([invoice], authority=operation)
     hex_a = "a" * 64
 
     updated = link_transaction(catalogue, invoice.invoice_id, hex_a)
@@ -253,16 +260,16 @@ def test_link_transaction_appends_id_and_returns_new_catalogue() -> None:
     assert after is not None and after.linked_transaction_ids == (hex_a,)
 
 
-def test_link_transaction_is_idempotent_on_duplicate() -> None:
+def test_link_transaction_is_idempotent_on_duplicate(operation: GovernedFactSource) -> None:
     """Re-linking an already-present transaction returns a value-equal catalogue."""
     hex_a = "a" * 64
-    invoice = _valid_invoice(linked_transaction_ids=(hex_a,))
-    catalogue = build_invoice_catalogue([invoice])
+    invoice = _valid_invoice(linked_transaction_ids=(hex_a,), authority=operation)
+    catalogue = build_invoice_catalogue([invoice], authority=operation)
     updated = link_transaction(catalogue, invoice.invoice_id, hex_a)
     assert updated == catalogue
 
 
-def test_link_transaction_rejects_invalid_request() -> None:
+def test_link_transaction_rejects_invalid_request(operation: GovernedFactSource) -> None:
     """Invalid link requests must raise the typed service error."""
     # The error type is what distinguishes the two cases; the sentences that
     # used to carry that distinction are catalogue-rendered now.
@@ -270,8 +277,8 @@ def test_link_transaction_rejects_invalid_request() -> None:
         (None, "not-hex", InvoiceLinkError),
         ("nonexistent", "a" * 64, InvoiceNotFoundError),
     )
-    invoice = _valid_invoice()
-    catalogue = build_invoice_catalogue([invoice])
+    invoice = _valid_invoice(authority=operation)
+    catalogue = build_invoice_catalogue([invoice], authority=operation)
 
     for invoice_id_override, transaction_id, expected_error in cases:
         invoice_id = invoice.invoice_id if invoice_id_override is None else invoice_id_override
@@ -279,15 +286,15 @@ def test_link_transaction_rejects_invalid_request() -> None:
             link_transaction(catalogue, invoice_id, transaction_id)
 
 
-def test_catalogue_rejects_mapping_with_mismatched_keys() -> None:
+def test_catalogue_rejects_mapping_with_mismatched_keys(operation: GovernedFactSource) -> None:
     """Mapping keys must match each nested invoice's ``invoice_id``."""
-    invoice = _valid_invoice()
+    invoice = _valid_invoice(authority=operation)
     payload = {"invoices": {"wrong-key": invoice}}
     with pytest.raises(ValidationError, match=r"invoice_id|key|mismatch"):
-        InvoiceCatalogue.model_validate(payload)
+        load_invoice_catalogue(payload, authority=operation)
 
 
-def test_catalogue_refuses_a_payload_without_the_invoices_wrapper() -> None:
+def test_catalogue_refuses_a_payload_without_the_invoices_wrapper(operation: GovernedFactSource) -> None:
     """A catalogue serialized without its canonical wrapper must refuse.
 
     The bare ``{invoice_id: invoice}`` shape is not something this codebase
@@ -295,22 +302,22 @@ def test_catalogue_refuses_a_payload_without_the_invoices_wrapper() -> None:
     so accepting it would read a mapping whose keys no writer established to
     be invoice ids as though it were a catalogue.
     """
-    invoice = _valid_invoice()
+    invoice = _valid_invoice(authority=operation)
 
     with pytest.raises(ValidationError, match=r"must carry its entries under the 'invoices' key"):
-        InvoiceCatalogue.model_validate({invoice.invoice_id: invoice})
+        load_invoice_catalogue({invoice.invoice_id: invoice}, authority=operation)
 
 
-def test_catalogue_accepts_the_canonical_wrapper() -> None:
+def test_catalogue_accepts_the_canonical_wrapper(operation: GovernedFactSource) -> None:
     """The wrapped payload the catalogue itself emits must hydrate."""
-    invoice = _valid_invoice()
+    invoice = _valid_invoice(authority=operation)
 
-    catalogue = InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}})
+    catalogue = load_invoice_catalogue({"invoices": {invoice.invoice_id: invoice}}, authority=operation)
 
     assert catalogue.invoices == {invoice.invoice_id: invoice}
 
 
-def test_catalogue_accepts_construction_with_no_entries() -> None:
+def test_catalogue_accepts_construction_with_no_entries(operation: GovernedFactSource) -> None:
     """An empty mapping is the no-field construction, not a wrapper-less payload.
 
     Pydantic hands the before-validator the field kwargs, which for
@@ -319,27 +326,27 @@ def test_catalogue_accepts_construction_with_no_entries() -> None:
     empty catalogue the canonical wrapper would.
     """
     assert len(InvoiceCatalogue()) == 0
-    assert len(InvoiceCatalogue.model_validate({})) == 0
-    assert InvoiceCatalogue() == InvoiceCatalogue.model_validate({"invoices": {}})
+    assert len(load_invoice_catalogue({}, authority=operation)) == 0
+    assert InvoiceCatalogue() == load_invoice_catalogue({"invoices": {}}, authority=operation)
 
 
-def test_from_invoices_keys_the_catalogue_by_invoice_id() -> None:
+def test_from_invoices_keys_the_catalogue_by_invoice_id(operation: GovernedFactSource) -> None:
     """The explicit construction API builds the keyed mapping from an iterable."""
-    first = _valid_invoice(invoice_number="INV-001")
-    second = _valid_invoice(invoice_number="INV-002", kind=InvoiceKind.RECEIVED)
+    first = _valid_invoice(invoice_number="INV-001", authority=operation)
+    second = _valid_invoice(invoice_number="INV-002", kind=InvoiceKind.RECEIVED, authority=operation)
 
-    catalogue = build_invoice_catalogue([first, second])
+    catalogue = build_invoice_catalogue([first, second], authority=operation)
 
     assert set(catalogue.invoices) == {first.invoice_id, second.invoice_id}
     assert catalogue.get(first.invoice_id) == first
 
 
-def test_from_invoices_refuses_a_duplicate_invoice_id() -> None:
+def test_from_invoices_refuses_a_duplicate_invoice_id(operation: GovernedFactSource) -> None:
     """The iterable arm's duplicate refusal is live behaviour, not incidental."""
-    invoice = _valid_invoice()
+    invoice = _valid_invoice(authority=operation)
 
     with pytest.raises(ValidationError, match=r"duplicate invoice_id"):
-        build_invoice_catalogue([invoice, invoice])
+        build_invoice_catalogue([invoice, invoice], authority=operation)
 
 
 def test_catalogue_error_hierarchy_reachable() -> None:
@@ -348,12 +355,14 @@ def test_catalogue_error_hierarchy_reachable() -> None:
         raise InvoicePersistenceError("surface test")
 
 
-def test_a_catalogue_admits_a_validated_invoice_as_it_stands_and_checks_a_copied_one() -> None:
-    invoice = _valid_invoice()
-    catalogue = InvoiceCatalogue.model_validate({"invoices": {invoice.invoice_id: invoice}})
+def test_a_catalogue_admits_a_validated_invoice_as_it_stands_and_checks_a_copied_one(
+    operation: GovernedFactSource,
+) -> None:
+    invoice = _valid_invoice(authority=operation)
+    catalogue = load_invoice_catalogue({"invoices": {invoice.invoice_id: invoice}}, authority=operation)
     assert catalogue.get(invoice.invoice_id) is invoice
     broken = invoice.model_copy(update={"grand_total": Decimal("999.00")})
-    with pytest.raises(ValidationError):
-        InvoiceCatalogue.model_validate({"invoices": {broken.invoice_id: broken}})
-    with pytest.raises(ValidationError):
-        InvoiceCatalogue.model_validate((broken,))
+    with pytest.raises((ValidationError, InvoiceValidationError)):
+        load_invoice_catalogue({"invoices": {broken.invoice_id: broken}}, authority=operation)
+    with pytest.raises((ValidationError, InvoiceValidationError)):
+        load_invoice_catalogue((broken,), authority=operation)

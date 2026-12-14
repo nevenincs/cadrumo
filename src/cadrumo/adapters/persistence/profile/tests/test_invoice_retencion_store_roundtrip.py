@@ -30,7 +30,6 @@ formula is under test.
 """
 
 from __future__ import annotations
-from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 import json
 from datetime import date
@@ -46,8 +45,9 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runti
 from cadrumo.application.aggregation.retenciones import RetencionObservation
 from cadrumo.core.aggregation import AggregationCaptureKind, BindingSourceKind, RetencionScheme
 from cadrumo.core.period import Period
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, iva_rate_percentage
-from cadrumo.domain.invoices.models import Invoice, InvoiceLine
+from cadrumo.domain.invoices.models import Invoice, InvoiceLine, load_invoice
 from cadrumo.domain.iva.schema import IvaCategory
 
 from .....domain.iva.schema import InvoiceKind
@@ -81,7 +81,7 @@ def _received_invoice(authority: GovernedFactSource) -> Invoice:
         iva_rate=IvaRate.from_registry("RATE_21"),
         iva_amount=_BASE * rate,
     )
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "kind": InvoiceKind.RECEIVED,
             "invoice_number": "F-PROV-778",
@@ -99,6 +99,7 @@ def _received_invoice(authority: GovernedFactSource) -> Invoice:
             "currency": "EUR",
             "payment_status": PaymentStatus.PAID,
         },
+        authority=authority,
     )
 
 
@@ -135,7 +136,9 @@ def test_the_projected_observation_carries_its_defaultable_field_non_default(ope
     assert observation.source_object_id == _received_invoice(authority=operation).invoice_id
 
 
-def test_an_invoice_sourced_observation_survives_the_encrypted_boundary_intact(tmp_path: Path, operation: GovernedFactSource) -> None:
+def test_an_invoice_sourced_observation_survives_the_encrypted_boundary_intact(
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """Strict equality across save and load, not a spot check of four fields.
 
     The routing gate asserts the amount, base, source kind and scheme come
@@ -226,8 +229,8 @@ def test_a_dropped_field_on_disk_refuses_on_load(tmp_path: Path, operation: Gove
 
 
 def test_a_dropped_perceptor_name_reloads_unequal_rather_than_silently_defaulting(
-    tmp_path: Path,
- operation: GovernedFactSource) -> None:
+    tmp_path: Path, operation: GovernedFactSource
+) -> None:
     """The defaultable field's own proof: dropping it must be detectable.
 
     ``perceptor_name`` has a default, so a strict model cannot refuse its

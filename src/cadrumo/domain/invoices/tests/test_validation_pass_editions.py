@@ -19,7 +19,6 @@ import pytest
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.facts.resolution import GovernedFactQuery, ResolvedGovernedFact
 from cadrumo.domain.calculations.registry.governed_fact_editions import governed_fact_edition_span
-from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
@@ -97,8 +96,19 @@ def _cases() -> tuple[tuple[str, tuple[str, ...], Callable[..., object], tuple[o
     )
 
 
-def _call(projection: Callable[..., object], leading: tuple[object, ...], on: date, *, keyword: bool) -> object:
-    return projection(*leading, effective_date=on) if keyword else projection(*leading, on)
+def _call(
+    projection: Callable[..., object],
+    leading: tuple[object, ...],
+    on: date,
+    *,
+    keyword: bool,
+    authority: PinnedAuthorityOperation,
+) -> object:
+    return (
+        projection(*leading, effective_date=on, authority=authority)
+        if keyword
+        else projection(*leading, on, authority=authority)
+    )
 
 
 def _outcome(answer: Callable[[], object]) -> object:
@@ -111,9 +121,7 @@ def _outcome(answer: Callable[[], object]) -> object:
 
 @pytest.fixture
 def recording(operation: PinnedAuthorityOperation) -> Iterator[PinnedAuthorityOperation]:
-    recorder = _RecordingOperation(reader=operation.reader, generation=operation.generation)
-    with validating_governed_facts(recorder):
-        yield recorder
+    yield _RecordingOperation(reader=operation.reader, generation=operation.generation)
 
 
 def _checked_days(operation: PinnedAuthorityOperation, facts: tuple[str, ...]) -> tuple[date, ...]:
@@ -138,10 +146,10 @@ def test_a_projection_resolves_only_the_facts_it_names(
 ) -> None:
     _name, facts, projection, leading, keyword = case
     envelope = recording.supported_filing_years()
-    with invoice_validation_pass():
+    with invoice_validation_pass(recording):
         for year in (envelope.floor - 1, envelope.floor, envelope.horizon):
             _RECORDED.clear()
-            _call(projection, leading, date(year, 6, 30), keyword=keyword)
+            _call(projection, leading, date(year, 6, 30), keyword=keyword, authority=recording)
             assert {query.fact_id for query in _RECORDED} <= set(facts)
 
 
@@ -152,15 +160,20 @@ def test_the_pass_answers_every_day_as_the_projection_does(
 ) -> None:
     _name, facts, projection, leading, keyword = case
     days = _checked_days(operation, facts)
-    with invoice_validation_pass():
-        expected = {on: _outcome(lambda on=on: _call(projection, leading, on, keyword=keyword)) for on in days}
-    with invoice_validation_pass():
+    with invoice_validation_pass(operation):
+        expected = {
+            on: _outcome(lambda on=on: _call(projection, leading, on, keyword=keyword, authority=operation))
+            for on in days
+        }
+    with invoice_validation_pass(operation) as memo:
         for on in days:
             answered = _outcome(
                 lambda on=on: (
-                    answer_once_per_edition(facts, projection, *leading, effective_date=on)
+                    answer_once_per_edition(
+                        facts, projection, *leading, effective_date=on, authority=operation, memo=memo
+                    )
                     if keyword
-                    else answer_once_per_edition(facts, projection, *leading, on)
+                    else answer_once_per_edition(facts, projection, *leading, on, authority=operation, memo=memo)
                 )
             )
             assert answered == expected[on], on
@@ -182,12 +195,14 @@ def test_a_dated_field_coercion_resolves_only_the_facts_it_names(
 ) -> None:
     envelope = recording.supported_filing_years()
     facts = payload_normalisation.DATED_FIELD_FACTS[field]
-    with invoice_validation_pass():
+    with invoice_validation_pass(recording) as memo:
         for year in (envelope.floor - 1, envelope.horizon):
             _RECORDED.clear()
             _outcome(
                 lambda year=year: payload_normalisation.normalise_invoice_enum_fields(
-                    {"issued_at": date(year, 6, 30), field: "not-a-registry-token"}
+                    {"issued_at": date(year, 6, 30), field: "not-a-registry-token"},
+                    authority=recording,
+                    memo=memo,
                 )
             )
             # The IVA category catalogue is kept per edition and generation, so once an earlier read of
@@ -216,8 +231,10 @@ def test_a_classification_word_kept_per_edition_is_the_registry_answer_of_each_d
     kept = getattr(enums, name)
     resolved = getattr(invoice_legal_classification, name)
     # Undated, the word is every edition's inside the support envelope.
-    assert _outcome(lambda: kept(effective_date=None)) == _outcome(lambda: resolved(effective_date=None))
+    assert _outcome(lambda: kept(effective_date=None, authority=operation)) == _outcome(
+        lambda: resolved(effective_date=None, authority=operation)
+    )
     for on in _checked_days(operation, enums.INVOICE_LEGAL_CLASSIFICATION_FACTS):
-        assert _outcome(lambda on=on: kept(effective_date=on)) == _outcome(lambda on=on: resolved(effective_date=on)), (
-            on
-        )
+        assert _outcome(lambda on=on: kept(effective_date=on, authority=operation)) == _outcome(
+            lambda on=on: resolved(effective_date=on, authority=operation)
+        ), on

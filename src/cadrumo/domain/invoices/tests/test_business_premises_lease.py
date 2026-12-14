@@ -9,40 +9,51 @@ issued invoice, the situación codes are the record design's four, and codes 3
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
 
+from ....core.errors.hierarchy import CoreValidationError
+from ...calculations.registry.authority import bundled_indexed_authority
 from ...calculations.registry.form_codes import resolve_form_codes
+from ...calculations.registry.governed_fact_scope import GovernedFactSource
 from ...iva.schema import InvoiceKind
 from ..business_premises import (
     BusinessPremisesLease,
     SituacionInmueble,
     business_premises_lease_from_inputs,
+    load_business_premises_lease,
     require_situacion_inmueble,
 )
 from ..enums import IvaRate, PaymentStatus
 from ..errors import InvoiceValidationError
-from ..models import Invoice, InvoiceLine, derive_invoice_id
+from ..models import Invoice, InvoiceLine, derive_invoice_id, load_invoice
 
 pytestmark = [
     pytest.mark.unit,
     pytest.mark.hex_domain,
-    pytest.mark.usefixtures("operation"),
-    pytest.mark.usefixtures("operation"),
 ]
+
+
+@pytest.fixture
+def operation() -> Iterator[GovernedFactSource]:
+    with bundled_indexed_authority().operation() as active:
+        yield active
 
 
 def _lease_invoice(
     kind: InvoiceKind = InvoiceKind.ISSUED,
     business_premises_lease: BusinessPremisesLease | None = None,
+    *,
+    authority: GovernedFactSource,
 ) -> Invoice:
     base = Decimal("1000.00")
     iva = Decimal("210.00")
     issued_at = date(2025, 3, 1)
-    return Invoice.model_validate(
+    return load_invoice(
         {
             "invoice_id": derive_invoice_id(
                 kind=kind,
@@ -75,15 +86,19 @@ def _lease_invoice(
             "payment_status": PaymentStatus.PAID,
             "business_premises_lease": business_premises_lease,
         },
+        authority=authority,
     )
 
 
-def test_an_issued_lease_keeps_its_premises_facts_and_canonicalises_the_referencia() -> None:
+def test_an_issued_lease_keeps_its_premises_facts_and_canonicalises_the_referencia(
+    operation: GovernedFactSource,
+) -> None:
     invoice = _lease_invoice(
         business_premises_lease=BusinessPremisesLease(
             situacion_inmueble=SituacionInmueble.SPAIN_OTHER_THAN_BASQUE_NAVARRE,
             referencia_catastral=" 9872023vh5797s0001wx ",
         ),
+        authority=operation,
     )
 
     assert invoice.business_premises_lease is not None
@@ -99,8 +114,8 @@ def test_an_issued_lease_keeps_its_premises_facts_and_canonicalises_the_referenc
     )
 
 
-def test_a_lease_may_be_recorded_before_its_premises_are_known() -> None:
-    invoice = _lease_invoice(business_premises_lease=BusinessPremisesLease())
+def test_a_lease_may_be_recorded_before_its_premises_are_known(operation: GovernedFactSource) -> None:
+    invoice = _lease_invoice(business_premises_lease=BusinessPremisesLease(), authority=operation)
 
     assert invoice.business_premises_lease == BusinessPremisesLease()
 
@@ -112,8 +127,8 @@ def test_a_captured_reference_does_not_invent_a_missing_situation() -> None:
     assert lease.referencia_catastral == "9872023VH5797S0001WX"
 
 
-def test_an_invoice_without_a_lease_carries_no_premises_facts() -> None:
-    assert _lease_invoice().business_premises_lease is None
+def test_an_invoice_without_a_lease_carries_no_premises_facts(operation: GovernedFactSource) -> None:
+    assert _lease_invoice(authority=operation).business_premises_lease is None
     with pytest.raises(ValidationError):
         BusinessPremisesLease.model_validate({"arrendamiento_local_negocio": True})
 
@@ -122,58 +137,70 @@ def test_an_invoice_without_a_lease_carries_no_premises_facts() -> None:
             lease_selected=False,
             situacion_inmueble="1",
             referencia_catastral="9872023VH5797S0001WX",
+            authority=operation,
         )
 
 
-def test_the_lease_is_the_lessors_fact_and_refuses_a_received_invoice() -> None:
+def test_the_lease_is_the_lessors_fact_and_refuses_a_received_invoice(operation: GovernedFactSource) -> None:
     with pytest.raises(ValidationError, match="issued invoice"):
         _lease_invoice(
             InvoiceKind.RECEIVED,
             business_premises_lease=BusinessPremisesLease(
                 situacion_inmueble=SituacionInmueble.SPAIN_WITHOUT_CATASTRAL_REFERENCE,
             ),
+            authority=operation,
         )
 
 
 @pytest.mark.parametrize("situacion", ["3", "4"])
-def test_a_situacion_without_a_spanish_referencia_refuses_one(situacion: str) -> None:
+def test_a_situacion_without_a_spanish_referencia_refuses_one(situacion: str, operation: GovernedFactSource) -> None:
     with pytest.raises(ValidationError, match="cannot carry one"):
-        BusinessPremisesLease.model_validate(
+        load_business_premises_lease(
             {
                 "situacion_inmueble": situacion,
                 "referencia_catastral": "9872023VH5797S0001WX",
-            }
+            },
+            authority=operation,
         )
 
 
-def test_the_referencia_is_bounded_by_the_record_designs_positions() -> None:
-    limit = resolve_form_codes("form-row-codes").integer("m347.inmueble.referencia_catastral_max")
-    accepted = BusinessPremisesLease.model_validate(
+def test_the_referencia_is_bounded_by_the_record_designs_positions(operation: GovernedFactSource) -> None:
+    limit = resolve_form_codes("form-row-codes", authority=operation).integer("m347.inmueble.referencia_catastral_max")
+    accepted = load_business_premises_lease(
         {
             "situacion_inmueble": SituacionInmueble.BASQUE_COUNTRY_OR_NAVARRE,
             "referencia_catastral": "X" * limit,
-        }
+        },
+        authority=operation,
     )
     assert accepted.referencia_catastral == "X" * limit
-    with pytest.raises(ValidationError, match=r"m347\.inmueble\.referencia_catastral_max"):
-        BusinessPremisesLease.model_validate(
+    with pytest.raises(CoreValidationError, match=r"m347\.inmueble\.referencia_catastral_max"):
+        load_business_premises_lease(
             {
                 "situacion_inmueble": SituacionInmueble.BASQUE_COUNTRY_OR_NAVARRE,
                 "referencia_catastral": "X" * (limit + 1),
-            }
+            },
+            authority=operation,
         )
 
 
-def test_only_the_four_record_design_codes_are_a_situacion() -> None:
-    assert [require_situacion_inmueble(code).code for code in (" 1", "2", "3", "4 ")] == ["1", "2", "3", "4"]
+def test_only_the_four_record_design_codes_are_a_situacion(operation: GovernedFactSource) -> None:
+    assert [
+        resolve_form_codes("modelo-347-premises-form-codes", authority=operation).code(
+            f"situacion_inmueble.{require_situacion_inmueble(code, authority=operation).value}"
+        )
+        for code in (" 1", "2", "3", "4 ")
+    ] == ["1", "2", "3", "4"]
     for typed in ("0", "5", "uno", ""):
         with pytest.raises(InvoiceValidationError, match="declared Modelo 347 situation"):
-            require_situacion_inmueble(typed)
+            require_situacion_inmueble(typed, authority=operation)
 
 
 @pytest.mark.parametrize("selected", [False, True])
-def test_historical_flat_invoice_facts_hydrate_only_the_nested_family(selected: bool) -> None:
-    payload = _lease_invoice().model_dump(mode="python")
+def test_historical_flat_invoice_facts_hydrate_only_the_nested_family(
+    selected: bool, operation: GovernedFactSource
+) -> None:
+    payload = _lease_invoice(authority=operation).model_dump(mode="python")
     payload.pop("business_premises_lease")
     payload.update(
         arrendamiento_local_negocio=selected,
@@ -181,7 +208,7 @@ def test_historical_flat_invoice_facts_hydrate_only_the_nested_family(selected: 
         referencia_catastral=" 9872023vh5797s0001wx " if selected else None,
     )
 
-    loaded = Invoice.model_validate(payload)
+    loaded = load_invoice(payload, authority=operation)
 
     expected = (
         BusinessPremisesLease(
@@ -198,12 +225,14 @@ def test_historical_flat_invoice_facts_hydrate_only_the_nested_family(selected: 
     )
 
 
-def test_historical_and_nested_invoice_lease_facts_cannot_disagree() -> None:
-    payload = _lease_invoice(business_premises_lease=BusinessPremisesLease()).model_dump(mode="python")
+def test_historical_and_nested_invoice_lease_facts_cannot_disagree(operation: GovernedFactSource) -> None:
+    payload = _lease_invoice(business_premises_lease=BusinessPremisesLease(), authority=operation).model_dump(
+        mode="python"
+    )
     payload["arrendamiento_local_negocio"] = False
 
     with pytest.raises(ValidationError, match="facts disagree"):
-        Invoice.model_validate(payload)
+        load_invoice(payload, authority=operation)
 
 
 @pytest.mark.parametrize(
@@ -215,10 +244,13 @@ def test_historical_and_nested_invoice_lease_facts_cannot_disagree() -> None:
         {"arrendamiento_local_negocio": True, "situacion_inmueble": "3", "referencia_catastral": "REF"},
     ],
 )
-def test_historical_invoice_lease_hydration_preserves_validation(legacy: dict[str, object]) -> None:
-    payload = _lease_invoice().model_dump(mode="python")
+def test_historical_invoice_lease_hydration_preserves_validation(
+    legacy: dict[str, object],
+    operation: GovernedFactSource,
+) -> None:
+    payload = _lease_invoice(authority=operation).model_dump(mode="python")
     payload.pop("business_premises_lease")
     payload.update(legacy)
 
     with pytest.raises(ValidationError):
-        Invoice.model_validate(payload)
+        load_invoice(payload, authority=operation)
