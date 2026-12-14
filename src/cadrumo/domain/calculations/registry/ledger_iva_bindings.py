@@ -1008,6 +1008,8 @@ def resolve_ledger_iva_aggregation_binding_values(
 def unsupported_ledger_iva_observations(
     revision: ModeloRevision,
     observations: Iterable[IvaLedgerObservation],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[IvaLedgerObservation, ...]:
     """Return IVA observations no binding on ``revision`` can consume.
 
@@ -1057,6 +1059,7 @@ def unsupported_ledger_iva_observations(
                 "cuota_less_m303",
                 effective_date=observation.transaction_date,
                 kind=_settlement_invoice_side(observation),
+                authority=authority,
             )
         ),
     )
@@ -1132,6 +1135,8 @@ def ledger_iva_quantity(fact: str, observation: IvaLedgerObservation) -> Decimal
 
 def declarable_ledger_iva_observations(
     observations: Iterable[IvaLedgerObservation],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[IvaLedgerObservation, ...]:
     """Return the observations whose base an IVA self-assessment return can declare.
 
@@ -1149,7 +1154,7 @@ def declarable_ledger_iva_observations(
         # Keyed by the date alone, so a supply read first cannot decide the date for a received row beside it.
         if _is_received_observation(observation) and on_date not in outside_by_date:
             outside_by_date[on_date] = registry_category_projection(
-                "received_outside_iva_scope", effective_date=on_date
+                "received_outside_iva_scope", effective_date=on_date, authority=authority
             )
     return tuple(
         observation
@@ -1167,6 +1172,8 @@ def _is_received_observation(observation: IvaLedgerObservation) -> bool:
 def unrouted_ledger_iva_quantities(
     revision: ModeloRevision,
     observations: Iterable[IvaLedgerObservation],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[UnroutedLedgerQuantity[IvaLedgerObservation], ...]:
     """Return IVA quantities the rows carry that no binding on ``revision`` draws.
 
@@ -1205,7 +1212,7 @@ def unrouted_ledger_iva_quantities(
     """
     return unrouted_ledger_family_quantities(
         revision,
-        declarable_ledger_iva_observations(observations),
+        declarable_ledger_iva_observations(observations, authority=authority),
         source_kind=BindingSourceKind.LEDGER_IVA_AGGREGATION,
         provider_model=LedgerIvaProvider,
         build_matcher=iva_build_matcher,
@@ -1265,6 +1272,7 @@ def _iva_category_is_reachable(
 def structurally_unroutable_iva_base_categories(
     revision: ModeloRevision,
     *,
+    authority: GovernedFactSource,
     out_of_scope: frozenset[IvaCategory] | None = None,
 ) -> tuple[IvaCategory, ...]:
     """Return :class:`IvaCategory` members no ``base_amount_sum`` binding on ``revision`` could ever reach.
@@ -1338,12 +1346,16 @@ def structurally_unroutable_iva_base_categories(
         observation of that category, in enum declaration order.
     """
     if out_of_scope is None:
-        out_of_scope = registry_category_projection("m303_base_out_of_scope", effective_date=revision.valid_from)
+        out_of_scope = registry_category_projection(
+            "m303_base_out_of_scope", effective_date=revision.valid_from, authority=authority
+        )
     base_selectors = _base_iva_selectors(revision)
     matchers = tuple((selector, iva_build_matcher(selector)) for selector in base_selectors)
     return tuple(
         category
-        for category in resolve_iva_category_catalogue(effective_date=revision.valid_from).all_categories
+        for category in resolve_iva_category_catalogue(
+            effective_date=revision.valid_from, authority=authority
+        ).all_categories
         if category not in out_of_scope and not _iva_category_is_reachable(category, matchers)
     )
 

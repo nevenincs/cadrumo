@@ -334,7 +334,9 @@ def _prorrata_only_exempt_output(
     if context.modelo != form_for_role("iva.periodic", authority=operation):
         return None
     sin_derecho = resolve_prorrata_volume_catalogue(effective_date=period.end_date, authority=operation).sin_derecho
-    categories = sin_derecho & frozenset(structurally_unroutable_iva_base_categories(context.revision))
+    categories = sin_derecho & frozenset(
+        structurally_unroutable_iva_base_categories(context.revision, authority=operation)
+    )
     if not categories:
         return None
     flows = resolve_iva_flow_direction_catalogue(effective_date=period.end_date, authority=operation)
@@ -492,10 +494,15 @@ class LedgerIvaAggregationSourceResolver:
         exempt_output: _ProrrataOnlyExemptOutput | None,
     ) -> CalculationSourceResolution:
         # Report declarable observations that no binding consumes.
-        unconsumed = unsupported_ledger_iva_observations(context.revision, aggregation.observations)
+        unconsumed = unsupported_ledger_iva_observations(
+            context.revision, aggregation.observations, authority=context.operation
+        )
         # A consumed row can still carry an unrouted quantity, except a base the prorrata accounts for.
         unrouted_quantities = _without_prorrata_only_exempt_bases(
-            unrouted_ledger_iva_quantities(context.revision, aggregation.observations), exempt_output
+            unrouted_ledger_iva_quantities(
+                context.revision, aggregation.observations, authority=context.operation
+            ),
+            exempt_output,
         )
         # Check taxpayer-relevant categories that cannot route a base.
         unroutable_categories = _present_unroutable_iva_categories(context, aggregation.observations)
@@ -707,10 +714,15 @@ def _present_unroutable_iva_categories(
 ) -> tuple[IvaCategory, ...]:
     if context.modelo != form_for_role("iva.periodic", authority=context.operation):
         return ()
-    present_categories = {observation.category for observation in declarable_ledger_iva_observations(observations)}
+    present_categories = {
+        observation.category
+        for observation in declarable_ledger_iva_observations(observations, authority=context.operation)
+    }
     return tuple(
         category
-        for category in structurally_unroutable_iva_base_categories(context.revision)
+        for category in structurally_unroutable_iva_base_categories(
+            context.revision, authority=context.operation
+        )
         if category in present_categories
     )
 

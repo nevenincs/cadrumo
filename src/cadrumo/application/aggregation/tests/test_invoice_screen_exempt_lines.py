@@ -66,8 +66,10 @@ def test_a_zero_cuota_category_still_requires_its_base(category: IvaCategory) ->
     ``base=required, cuota=zero_by_law`` for is a category whose line MUST reach
     the declaration despite carrying no cuota.
     """
-    with bundled_indexed_authority().operation():
-        components = category_components(category, InvoiceKind.ISSUED, effective_date=_ON_DATE)
+    with bundled_indexed_authority().operation() as operation:
+        components = category_components(
+            category, InvoiceKind.ISSUED, effective_date=_ON_DATE, authority=operation
+        )
 
     assert components.base.value == "required", f"{category.value} should require a base"
     assert components.cuota.value == "zero_by_law", f"{category.value} should carry no cuota by law"
@@ -81,13 +83,14 @@ def test_an_exempt_line_builds_a_declarable_observation() -> None:
     classifier hands back exactly the record Modelo 303 wants for an exempt
     operation. The screen simply never asked for it.
     """
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as operation:
         iva_rate = resolve_iva_rate_token("EXEMPT", date.today())
         observation = invoice_line_to_iva_observation(
             invoice_id="invoice:exempt-line-proof:0",
             issued_at=date(_YEAR, 2, 10),
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=iva_rate,
+            authority=operation,
             base_amount=Decimal("1000.00"),
             iva_amount=Decimal("0"),
             deduction_fact_kind=None,

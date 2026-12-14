@@ -17,6 +17,7 @@ from typing import NoReturn
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...domain.calculations.registry.form_codes import form_for_role
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.iva_category_catalogue import registry_category_projection
 from ...domain.iva.schema import IvaCategory
 from ...domain.modelos.row_models import Modelo349OperadorRow, ModeloDetailRow
@@ -28,11 +29,19 @@ from .action_errors import ModeloAggregationInputConflictError
 from .preconditions import build_modelo_precondition_failure
 
 
-def _guarded_ledger_categories(work_unit: WorkUnit) -> frozenset[IvaCategory]:
+def _guarded_ledger_categories(
+    work_unit: WorkUnit,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> frozenset[IvaCategory]:
     """Return the intra-community IVA categories guarded for a Modelo 349 work unit."""
     if str(work_unit.modelo) != form_for_role("iva.intracommunity_summary"):
         return frozenset[IvaCategory]()
-    return registry_category_projection("m349_raw_ledger_guard", effective_date=work_unit.period.end_date)
+    return registry_category_projection(
+        "m349_raw_ledger_guard",
+        effective_date=work_unit.period.end_date,
+        authority=operation,
+    )
 
 
 def is_active_guarded_transaction_in_period(
@@ -89,11 +98,12 @@ def raise_if_m349_intracom_ledger_rows_need_operator_rows(
     work_unit: WorkUnit,
     transaction_repository: TransactionCatalogueRepositoryProtocol,
     detail_rows: tuple[ModeloDetailRow, ...],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Refuse M349 calculation when raw ledger rows lack declarable operator rows."""
     if any(isinstance(row, Modelo349OperadorRow) for row in detail_rows):
         return
-    categories = _guarded_ledger_categories(work_unit)
+    categories = _guarded_ledger_categories(work_unit, operation=operation)
     if not categories:
         return
     transaction_ids = tuple(

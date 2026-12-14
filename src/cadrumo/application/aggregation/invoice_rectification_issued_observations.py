@@ -35,6 +35,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from ...core.decimal.constants import ZERO
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ledger_iva_bindings import (
     IvaLedgerObservation,
     LedgerIvaProvider,
@@ -106,6 +107,7 @@ def issued_rectification_observations(
     period: Period,
     declared_on: date,
     binding_selectors: Sequence[LedgerIvaProvider],
+    operation: PinnedAuthorityOperation,
 ) -> IssuedRectificationDeclaration:
     """Project one issued modification into its casilla 14/15 observations.
 
@@ -140,6 +142,7 @@ def issued_rectification_observations(
             period=period,
             binding_selectors=binding_selectors,
             recargo=recargo if recargo is not None else ZERO,
+            operation=operation,
         )
         if isinstance(projected, IssuedRectificationDeclarationRefusal):
             return IssuedRectificationDeclaration(refusal=projected)
@@ -158,6 +161,7 @@ def _row_observation(
     period: Period,
     binding_selectors: Sequence[LedgerIvaProvider],
     recargo: Decimal,
+    operation: PinnedAuthorityOperation,
 ) -> IvaLedgerObservation | IssuedRectificationDeclarationRefusal:
     """One rate's signed modification as a repercutido figure, or the refusal in its way.
 
@@ -169,6 +173,7 @@ def _row_observation(
         iva_rate=row.iva_rate,
         invoice_kind=InvoiceKind.ISSUED,
         on_date=priced_on,
+        authority=operation,
     )
     if classification.rate_kind is None:
         return IssuedRectificationDeclarationRefusal.ROW_UNDECLARABLE

@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from datetime import date
 
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
     from .models import Invoice
 
 
@@ -234,7 +235,7 @@ class InvoiceDecomposition(BaseModel):
         return self.is_grounded or self.defects == (InvoiceDecompositionDefect.IVA_TREATMENT_UNDECLARED,)
 
 
-def decompose_invoice(invoice: Invoice) -> InvoiceDecomposition:
+def decompose_invoice(invoice: Invoice, *, authority: GovernedFactSource) -> InvoiceDecomposition:
     """Return the decomposition verdict for one invoice record.
 
     Never raises for a partial record: an invoice the contract cannot ground
@@ -247,7 +248,7 @@ def decompose_invoice(invoice: Invoice) -> InvoiceDecomposition:
         The verdict, carrying either euro components or the defects that
         excluded the record.
     """
-    defects = tuple(_defects_for(invoice))
+    defects = tuple(_defects_for(invoice, authority=authority))
     if defects:
         return InvoiceDecomposition(
             invoice_id=invoice.invoice_id,
@@ -281,7 +282,7 @@ def decompose_invoice(invoice: Invoice) -> InvoiceDecomposition:
     )
 
 
-def _defects_for(invoice: Invoice) -> Iterable[InvoiceDecompositionDefect]:
+def _defects_for(invoice: Invoice, *, authority: GovernedFactSource) -> Iterable[InvoiceDecompositionDefect]:
     """Yield every decomposition defect the record carries.
 
     Accumulating rather than short-circuiting: an operator fixing a record
@@ -299,8 +300,10 @@ def _defects_for(invoice: Invoice) -> Iterable[InvoiceDecompositionDefect]:
     # side of the operation. The invoice carries its kind, so the caller never
     # has to guess.
     devengo_date = invoice.operation_date or invoice.issued_at
-    row = category_components(category, invoice.kind, effective_date=devengo_date)
-    if row.applicability == registry_kind_applicability_token("does_not_arise", effective_date=devengo_date):
+    row = category_components(category, invoice.kind, effective_date=devengo_date, authority=authority)
+    if row.applicability == registry_kind_applicability_token(
+        "does_not_arise", effective_date=devengo_date, authority=authority
+    ):
         # The category is one-directional and this invoice claims the other
         # side (an "import" the taxpayer issued, say). Its own defect rather
         # than the undeclared one: the operator DID declare a treatment, so
@@ -311,15 +314,20 @@ def _defects_for(invoice: Invoice) -> Iterable[InvoiceDecompositionDefect]:
     # already declare their own components UNKNOWN, so reading that column is
     # both the same test and one that keeps working if the enum grows another
     # placeholder member.
-    unknown_presence = registry_component_presence_token("unknown", effective_date=devengo_date)
+    unknown_presence = registry_component_presence_token("unknown", effective_date=devengo_date, authority=authority)
     if row.base == unknown_presence or row.cuota == unknown_presence:
         yield InvoiceDecompositionDefect.IVA_TREATMENT_UNDECLARED
         return
     if category_bears_taxable_base(
-        category, invoice.kind, effective_date=devengo_date
+        category, invoice.kind, effective_date=devengo_date, authority=authority
     ) and invoice.base_total == Decimal("0"):
         yield InvoiceDecompositionDefect.TAXABLE_BASE_ABSENT
-    if _carries_a_cuota_its_category_forbids(invoice, row.cuota, effective_date=devengo_date):
+    if _carries_a_cuota_its_category_forbids(
+        invoice,
+        row.cuota,
+        effective_date=devengo_date,
+        authority=authority,
+    ):
         yield InvoiceDecompositionDefect.CUOTA_CONTRADICTS_CATEGORY
 
 
@@ -328,6 +336,7 @@ def _carries_a_cuota_its_category_forbids(
     cuota: IvaComponentPresence,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
 ) -> bool:
     """Whether a recorded cuota contradicts a category that has none by law.
 
@@ -343,7 +352,7 @@ def _carries_a_cuota_its_category_forbids(
     member state's, settled through the special regime rather than through the
     Spanish general cuota that the Axis-A row describes.
     """
-    if cuota != registry_component_presence_token("zero_by_law", effective_date=effective_date):
+    if cuota != registry_component_presence_token("zero_by_law", effective_date=effective_date, authority=authority):
         return False
     if invoice.oss_ioss_regime is not None:
         return False

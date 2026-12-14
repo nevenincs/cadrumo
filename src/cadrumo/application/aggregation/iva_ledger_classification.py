@@ -608,9 +608,13 @@ def bien_inversion_threshold(*, operation_date: date, operation: PinnedAuthority
     return resolved.payload.value
 
 
-def missing_tax_fact_reason(transaction: Transaction) -> IvaLedgerAggregationIssueReason | None:
+def missing_tax_fact_reason(
+    transaction: Transaction,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> IvaLedgerAggregationIssueReason | None:
     """Return the first missing tax fact, if any."""
-    reasons = iva_ledger_missing_fact_reasons(transaction)
+    reasons = iva_ledger_missing_fact_reasons(transaction, operation=operation)
     return reasons[0] if reasons else None
 
 
@@ -667,7 +671,11 @@ IVA_LEDGER_DEDUCTION_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueReas
 )
 
 
-def iva_category_by_spending_category(transaction: Transaction) -> IvaCategory | None:
+def iva_category_by_spending_category(
+    transaction: Transaction,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> IvaCategory | None:
     """The IVA category a received row takes from its spending category, when it states none of its own.
 
     The registry relates some spending categories to the IVA category their
@@ -685,11 +693,14 @@ def iva_category_by_spending_category(transaction: Transaction) -> IvaCategory |
         return None
     if any(figure is not None and figure != 0 for figure in (transaction.iva_amount, transaction.recargo_amount)):
         return None
-    catalogue = resolve_iva_category_catalogue(effective_date=transaction_operation_date(transaction))
+    catalogue = resolve_iva_category_catalogue(
+        effective_date=transaction_operation_date(transaction),
+        authority=operation,
+    )
     return catalogue.category_for_spending_category(transaction.category_id)
 
 
-def is_received_outside_iva_scope(transaction: Transaction) -> bool:
+def is_received_outside_iva_scope(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> bool:
     """Whether the row pays for an operation its IVA category places outside the IVA taxable event.
 
     The category is the row's own or, when it states none, the one its spending
@@ -703,16 +714,18 @@ def is_received_outside_iva_scope(transaction: Transaction) -> bool:
     """
     if transaction.direction is not TransactionDirection.OUTGOING:
         return False
-    category = transaction.iva_category or iva_category_by_spending_category(transaction)
+    category = transaction.iva_category or iva_category_by_spending_category(transaction, operation=operation)
     if category is None:
         return False
     outside = registry_category_projection(
-        "received_outside_iva_scope", effective_date=transaction_operation_date(transaction)
+        "received_outside_iva_scope",
+        effective_date=transaction_operation_date(transaction),
+        authority=operation,
     )
     return category in outside
 
 
-def is_payment_outside_iva_scope(transaction: Transaction) -> bool:
+def is_payment_outside_iva_scope(transaction: Transaction, *, operation: PinnedAuthorityOperation) -> bool:
     """Whether the row pays for an operation outside the IVA taxable event and states no IVA figure.
 
     A RETA cuota is the plain case: the Seguridad Social contribution of an
@@ -727,10 +740,14 @@ def is_payment_outside_iva_scope(transaction: Transaction) -> bool:
     stated = (transaction.taxable_base, transaction.iva_rate, transaction.iva_amount, transaction.recargo_amount)
     if any(figure is not None for figure in stated):
         return False
-    return is_received_outside_iva_scope(transaction)
+    return is_received_outside_iva_scope(transaction, operation=operation)
 
 
-def iva_ledger_missing_fact_reasons(transaction: Transaction) -> tuple[IvaLedgerAggregationIssueReason, ...]:
+def iva_ledger_missing_fact_reasons(
+    transaction: Transaction,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[IvaLedgerAggregationIssueReason, ...]:
     """Return missing IVA fact reasons for a transaction without projecting it.
 
     Each element is an :class:`IvaLedgerAggregationIssueReason` describing
@@ -738,7 +755,7 @@ def iva_ledger_missing_fact_reasons(transaction: Transaction) -> tuple[IvaLedger
     (:func:`is_received_outside_iva_scope`) owes none: its base reaches no
     box of Modelo 303 or 390, whatever it states.
     """
-    if is_received_outside_iva_scope(transaction):
+    if is_received_outside_iva_scope(transaction, operation=operation):
         return ()
     return _absent_tax_fact_reasons(transaction)
 
@@ -749,14 +766,18 @@ def _absent_tax_fact_reasons(transaction: Transaction) -> tuple[IvaLedgerAggrega
     )
 
 
-def received_outside_iva_scope_without_declarable_figures(transaction: Transaction) -> bool:
+def received_outside_iva_scope_without_declarable_figures(
+    transaction: Transaction,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> bool:
     """Whether a received row outside the IVA taxable event lacks a figure an observation would be measured by.
 
     Such a row reaches no box (:func:`is_received_outside_iva_scope`), so it is
     asked for no base, tipo, cuota or euro figure, and with one of them absent
     there is nothing to observe.
     """
-    if not is_received_outside_iva_scope(transaction):
+    if not is_received_outside_iva_scope(transaction, operation=operation):
         return False
     if transaction.iva_category is None:
         # Outside by its spending category: it states no category an observation could carry.

@@ -585,7 +585,7 @@ def _resolved_iva_transaction_amounts(
 ) -> _IvaTransactionAmounts | _IvaTransactionOutcome:
     """Validate measured tax facts, then scale them for the business share."""
     transaction_id = transaction.transaction_id
-    missing_reason = missing_tax_fact_reason(transaction)
+    missing_reason = missing_tax_fact_reason(transaction, operation=operation)
     if missing_reason is not None:
         return _IvaTransactionOutcome(
             gate_issue=IvaLedgerAggregationIssue(
@@ -708,6 +708,7 @@ def _compensation_rate_kind(
         category,
         invoice_kind,
         effective_date=operation_date,
+        authority=operation,
         component_catalogue=registry_component_catalogue(effective_date=operation_date, authority=operation),
     )
     compensation = registry_cuota_settlement_token(
@@ -834,6 +835,7 @@ def _declared_category_issue(
         explicit_category,
         invoice_kind,
         effective_date=effective_date,
+        authority=operation,
         component_catalogue=catalogue,
     )
     does_not_arise = registry_kind_applicability_token(
@@ -1224,7 +1226,9 @@ def _admit_iva_transaction(
 ) -> _IvaTransactionAdmission | _IvaTransactionOutcome:
     """Run every pre-observation gate, yielding the facts projection needs."""
     _resolve_iva_registry_declarations(effective_date=resolved_period.end_date, operation=operation)
-    if is_payment_outside_iva_scope(transaction) or received_outside_iva_scope_without_declarable_figures(transaction):
+    if is_payment_outside_iva_scope(transaction, operation=operation) or received_outside_iva_scope_without_declarable_figures(
+        transaction, operation=operation
+    ):
         # No IVA soportado arises and no box takes the payment: nothing to observe or report, and no
         # base, tipo, cuota or euro figure is owed for it.
         return _IvaTransactionOutcome()

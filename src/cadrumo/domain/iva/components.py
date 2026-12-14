@@ -21,7 +21,6 @@ from ...core.registry_token import StrictRegistryToken
 from ...core.type_guards import is_object_mapping
 from ..calculations.registry.governed_fact_scope import (
     GovernedFactSource,
-    governed_facts_in_scope,
 )
 from ..calculations.registry.iva_category_catalogue import (
     resolve_iva_category_catalogue,
@@ -495,14 +494,9 @@ def component_axis_membership[IvaRegistryTokenT: StrictRegistryToken](
 def registry_component_vocabulary(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaComponentVocabulary:
     """Resolve the four typed component-axis memberships from fact 0084."""
-    authority = authority or governed_facts_in_scope()
-    if authority is None:
-        raise IvaValidationError(
-            "IVA component vocabulary requires an explicit authority operation or scope",
-        )
     entries = resolve_component_catalogue_entries(
         effective_date=effective_date,
         authority=authority,
@@ -514,7 +508,7 @@ def registry_component_presence_token(
     value: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaComponentPresence:
     """Resolve one component-presence token through the governed registry."""
     return registry_component_vocabulary(
@@ -527,14 +521,9 @@ def registry_cuota_settlement_token(
     value: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaCuotaSettlement:
     """Resolve one cuota-settlement token through the governed registry."""
-    authority = authority or governed_facts_in_scope()
-    if authority is None:
-        raise IvaValidationError(
-            "IVA cuota settlement requires an explicit authority operation or scope",
-        )
     entries = resolve_component_catalogue_entries(effective_date=effective_date, authority=authority)
     return cuota_settlement_catalogue_from_entries(entries).require(value)
 
@@ -543,7 +532,7 @@ def registry_retencion_role_token(
     value: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaRetencionRole:
     """Resolve one retencion-role token through the governed registry."""
     return registry_component_vocabulary(
@@ -556,7 +545,7 @@ def registry_kind_applicability_token(
     value: str,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> IvaKindApplicability:
     """Resolve one kind-applicability token through the governed registry."""
     return registry_component_vocabulary(
@@ -569,7 +558,7 @@ def registry_category_projection(
     projection: CategoryProjectionName,
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
     kind: InvoiceKind | None = None,
 ) -> frozenset[IvaCategory]:
     """Resolve an explicit category membership projection from published 0084.
@@ -583,11 +572,6 @@ def registry_category_projection(
     malformed, duplicate, or stale projection entries fail through
     :class:`IvaValidationError`.
     """
-    authority = authority or governed_facts_in_scope()
-    if authority is None:
-        raise IvaValidationError(
-            "IVA category projection requires an explicit authority operation or scope",
-        )
     entries = resolve_component_catalogue_entries(
         effective_date=effective_date,
         authority=authority,
@@ -603,19 +587,14 @@ def registry_category_projection(
 def registry_component_catalogue(
     *,
     effective_date: date,
-    authority: GovernedFactSource | None = None,
+    authority: GovernedFactSource,
 ) -> ComponentCatalogue:
     """Return the Axis-A catalogue projected by the validated registry authority.
 
-    Callers must provide an operation or run inside its governed-fact scope;
-    tests and review tooling can pass an isolated generation to inspect another
-    governed projection without introducing a second source of row data.
+    Callers provide the governed authority explicitly; tests and review tooling
+    can pass an isolated generation to inspect another projection without
+    introducing a second source of row data.
     """
-    authority = authority or governed_facts_in_scope()
-    if authority is None:
-        raise IvaValidationError(
-            "IVA component catalogue requires an explicit authority operation or scope",
-        )
     return project_component_catalogue(effective_date=effective_date, authority=authority)
 
 
@@ -624,6 +603,7 @@ def category_components(
     kind: InvoiceKind,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
     component_catalogue: ComponentCatalogue | None = None,
 ) -> IvaCategoryComponents:
     """Return a registry-projected Axis-A row for ``category`` on ``kind``.
@@ -639,6 +619,7 @@ def category_components(
         kind: Whether the taxpayer issued or received the invoice.
         effective_date: The date the law selects the catalogue on: the
             operation's devengo date.
+        authority: The governed authority that supplies the catalogue.
         component_catalogue: Optional already-projected Axis-A catalogue.
 
     Returns:
@@ -652,7 +633,7 @@ def category_components(
             no row for the pair.
     """
     if component_catalogue is None:
-        component_catalogue = registry_component_catalogue(effective_date=effective_date)
+        component_catalogue = registry_component_catalogue(effective_date=effective_date, authority=authority)
     try:
         return component_catalogue[(category, kind)]
     except KeyError as exc:  # pragma: no cover - guarded by the completeness gate
@@ -666,6 +647,7 @@ def retencion_role_of_kind(
     kind: InvoiceKind,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
     component_catalogue: ComponentCatalogue | None = None,
 ) -> IvaRetencionRole | None:
     """Return the one retención role every arising ``kind`` row that admits a retención declares.
@@ -677,8 +659,8 @@ def retencion_role_of_kind(
     a retención, so the caller cannot read a role the table does not settle.
     """
     if component_catalogue is None:
-        component_catalogue = registry_component_catalogue(effective_date=effective_date)
-    vocabulary = registry_component_vocabulary(effective_date=effective_date)
+        component_catalogue = registry_component_catalogue(effective_date=effective_date, authority=authority)
+    vocabulary = registry_component_vocabulary(effective_date=effective_date, authority=authority)
     does_not_arise = vocabulary.require_kind_applicability("does_not_arise")
     admitting = {
         vocabulary.require_retencion_expectation("expected"),
@@ -699,6 +681,7 @@ def category_bears_taxable_base(
     kind: InvoiceKind,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
     component_catalogue: ComponentCatalogue | None = None,
 ) -> bool:
     """Return ``True`` when a declared taxable base is legally required.
@@ -726,9 +709,10 @@ def category_bears_taxable_base(
         category,
         kind,
         effective_date=effective_date,
+        authority=authority,
         component_catalogue=component_catalogue,
     )
-    return row.base == registry_component_presence_token("required", effective_date=effective_date)
+    return row.base == registry_component_presence_token("required", effective_date=effective_date, authority=authority)
 
 
 def category_cuota_is_zero_by_law(
@@ -736,6 +720,7 @@ def category_cuota_is_zero_by_law(
     kind: InvoiceKind,
     *,
     effective_date: date,
+    authority: GovernedFactSource,
     component_catalogue: ComponentCatalogue | None = None,
 ) -> bool:
     """Return ``True`` when the pair's IVA cuota is structurally zero.
@@ -763,9 +748,12 @@ def category_cuota_is_zero_by_law(
         category,
         kind,
         effective_date=effective_date,
+        authority=authority,
         component_catalogue=component_catalogue,
     )
-    return row.cuota == registry_component_presence_token("zero_by_law", effective_date=effective_date)
+    return row.cuota == registry_component_presence_token(
+        "zero_by_law", effective_date=effective_date, authority=authority
+    )
 
 
 __all__ = [

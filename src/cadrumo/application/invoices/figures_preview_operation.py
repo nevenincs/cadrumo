@@ -214,7 +214,11 @@ def _with_rate_line(
     percentage = _decimal(request.iva_rate)
     try:
         with validating_governed_facts(operation):
-            if percentage is None and not category_settles_no_cuota(request.iva_category, on_date):
+            if percentage is None and not category_settles_no_cuota(
+                request.iva_category,
+                on_date,
+                operation=operation,
+            ):
                 return request
             token = str(resolve_iva_rate_slot(percentage, on_date))
     except (IvaRateNotFoundError, RegistryValidationError):

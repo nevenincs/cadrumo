@@ -64,6 +64,7 @@ from .prorrata import InputClassification
 from .schema import InvoiceKind, IvaCategory, IvaLedgerObservationRole, IvaRateKind
 
 if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
     from ..calculations.registry.ledger_iva_bindings import IvaLedgerObservation
     from ..invoices.enums import IvaRate
 else:
@@ -77,18 +78,15 @@ def _invoice_validation_error(message: str) -> Exception:
     return InvoiceValidationError(message)
 
 
-def _scoped_rate_categories(on_date: date) -> Mapping[IvaRateKind, IvaCategory]:
+def _scoped_rate_categories(
+    on_date: date,
+    *,
+    authority: GovernedFactSource,
+) -> Mapping[IvaRateKind, IvaCategory]:
     """Project the dated rate-tier to domestic-category table from the leased authority."""
-    from ..calculations.registry.authority import PinnedAuthorityOperation
-    from ..calculations.registry.governed_fact_scope import governed_facts_in_scope
     from .classification import resolve_iva_classification_inputs
 
-    operation = governed_facts_in_scope()
-    if not isinstance(operation, PinnedAuthorityOperation):
-        raise _invoice_validation_error(
-            "invoice IVA classification requires a generation-pinned authority operation in scope",
-        )
-    return resolve_iva_classification_inputs(effective_date=on_date, operation=operation).rate_categories
+    return resolve_iva_classification_inputs(effective_date=on_date, operation=authority).rate_categories
 
 
 class IvaInvoiceClassification(BaseModel):
@@ -138,6 +136,7 @@ def classify_invoice_line_for_iva(
     iva_rate: IvaRate,
     invoice_kind: InvoiceKind,
     on_date: date,
+    authority: GovernedFactSource,
 ) -> IvaInvoiceClassification:
     """Build a classification record for the standard domestic-IVA case.
 
@@ -195,7 +194,7 @@ def classify_invoice_line_for_iva(
 
     # One canonical rate-kind to domestic-category table, composed with the
     # public rate-kind accessor.
-    category = domestic_categories_by_rate_kind(_scoped_rate_categories(on_date))[rate_kind]
+    category = domestic_categories_by_rate_kind(_scoped_rate_categories(on_date, authority=authority))[rate_kind]
     flow_direction = flow_direction_for_invoice_kind(invoice_kind, effective_date=on_date)
     return IvaInvoiceClassification(
         category=category,
@@ -212,6 +211,7 @@ def invoice_line_to_iva_observation(
     issued_at: date,
     invoice_kind: InvoiceKind,
     iva_rate: IvaRate,
+    authority: GovernedFactSource,
     base_amount: Decimal,
     iva_amount: Decimal,
     deduction_fact_kind: IvaDeductionFactKind | None,
@@ -284,7 +284,12 @@ def invoice_line_to_iva_observation(
     from ..calculations.registry.ledger_iva_bindings import IvaLedgerObservation
     from ..invoices.enums import iva_rate_percentage
 
-    classification = classify_invoice_line_for_iva(iva_rate=iva_rate, invoice_kind=invoice_kind, on_date=issued_at)
+    classification = classify_invoice_line_for_iva(
+        iva_rate=iva_rate,
+        invoice_kind=invoice_kind,
+        on_date=issued_at,
+        authority=authority,
+    )
     if classification.rate_kind is None:
         raise _invoice_validation_error("standard IVA invoice observations require a rate_kind")
     return IvaLedgerObservation(

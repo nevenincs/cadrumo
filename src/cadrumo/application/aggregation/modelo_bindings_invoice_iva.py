@@ -304,6 +304,7 @@ def invoice_line_iva_observation(
             base_amount_eur=base_amount_eur,
             iva_amount_eur=iva_amount_eur,
             deduction_authority=deduction_authority,
+            operation=operation,
         )
     return _invoice_line_iva_observation_by_declaration(
         ledger_id=ledger_id,
@@ -424,6 +425,7 @@ def _invoice_line_iva_observation_by_declaration(
         base_amount_eur=base_amount_eur,
         iva_amount_eur=iva_amount_eur,
         deduction_authority=deduction_authority,
+        operation=operation,
     )
 
 
@@ -438,6 +440,7 @@ def _declared_category_line_observation(
     base_amount_eur: Decimal,
     iva_amount_eur: Decimal,
     deduction_authority: DeductionAuthority | None,
+    operation: PinnedAuthorityOperation,
 ) -> IvaLedgerObservation | None:
     # The rate slot still supplies the rate kind and the applied rate; only the
     # category, and the flow it implies, come from the invoice's declaration --
@@ -446,6 +449,7 @@ def _declared_category_line_observation(
         iva_rate=line.iva_rate,
         invoice_kind=invoice.kind,
         on_date=devengo_date,
+        authority=operation,
     )
     if classification.rate_kind is None:
         return None
@@ -551,6 +555,7 @@ def _standard_invoice_line_iva_observation(
     base_amount_eur: Decimal,
     iva_amount_eur: Decimal,
     deduction_authority: DeductionAuthority | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> IvaLedgerObservation:
     """Project a rate-classified line, preserving linked ledger deduction facts."""
     return invoice_line_to_iva_observation(
@@ -558,6 +563,7 @@ def _standard_invoice_line_iva_observation(
         issued_at=devengo_date,
         invoice_kind=invoice.kind,
         iva_rate=line.iva_rate,
+        authority=operation,
         base_amount=base_amount_eur,
         iva_amount=iva_amount_eur,
         recargo_amount=recargo_amount,
@@ -1338,6 +1344,7 @@ def _issued_rectification_declaration(
         period=period,
         declared_on=_issued_declaration_date(decided=decided, period=period),
         binding_selectors=_modification_binding_selectors(period=period, operation=operation),
+        operation=operation,
     )
     return declaration.observations, declaration.refusal
 
@@ -1760,6 +1767,7 @@ def _cuota_line_frame(
         iva_rate=line.iva_rate,
         invoice_kind=invoice.kind,
         on_date=devengo_date,
+        authority=operation,
     )
     if classification.rate_kind is None:
         return None

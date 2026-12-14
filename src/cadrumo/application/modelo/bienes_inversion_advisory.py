@@ -54,6 +54,7 @@ from __future__ import annotations
 from datetime import date
 
 from ...core.period import Period
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.bienes_inversion.register import BienInversionRecordError
 from ...domain.bienes_inversion.regularizacion_parameters import (
     BienesInversionParameterResolutionError,
@@ -87,6 +88,7 @@ def collect_bienes_inversion_regularizacion_diagnostics(
     filing_year: int,
     bucket_id: str,
     register_repository: BienesInversionIvaRegisterRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Return the bienes-de-inversión regularización advisories for one calculation.
 
@@ -123,7 +125,9 @@ def collect_bienes_inversion_regularizacion_diagnostics(
     """
     if modelo != form_for_role("iva.periodic"):
         return ()
-    if not is_m303_annual_settlement_period(Period.from_year_and_code(filing_year, period_token)):
+    if not is_m303_annual_settlement_period(
+        Period.from_year_and_code(filing_year, period_token), authority=operation
+    ):
         return ()
 
     try:

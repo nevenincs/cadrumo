@@ -41,6 +41,7 @@ from ....invoices.enums import IvaRate
 from ....iva.errors import IvaRateNotFoundError
 from ....iva.invoice_classification import invoice_line_to_iva_observation
 from ....iva.schema import InvoiceKind, IvaCategory, IvaRateKind
+from ..authority import PinnedAuthorityOperation
 from ..ledger_iva_bindings import (
     IvaLedgerObservation,
     resolve_ledger_iva_aggregation_binding_values,
@@ -112,7 +113,7 @@ def _m390_revision() -> ModeloRevision:
     return published_snapshot("390", filing_year=_YEAR, period="0A").revision
 
 
-def _issued_lines() -> tuple[IvaLedgerObservation, ...]:
+def _issued_lines(operation: PinnedAuthorityOperation) -> tuple[IvaLedgerObservation, ...]:
     """Observations built the way production builds them, from operator inputs only."""
     return tuple(
         invoice_line_to_iva_observation(
@@ -120,6 +121,7 @@ def _issued_lines() -> tuple[IvaLedgerObservation, ...]:
             issued_at=on,
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=slot,
+            authority=operation,
             base_amount=Decimal(base),
             iva_amount=Decimal(cuota),
             deduction_fact_kind=None,
@@ -129,8 +131,8 @@ def _issued_lines() -> tuple[IvaLedgerObservation, ...]:
     )
 
 
-def _resolved() -> dict[str, Decimal]:
-    return dict(resolve_ledger_iva_aggregation_binding_values(_m390_revision(), _issued_lines()))
+def _resolved(operation: PinnedAuthorityOperation) -> dict[str, Decimal]:
+    return dict(resolve_ledger_iva_aggregation_binding_values(_m390_revision(), _issued_lines(operation)))
 
 
 @pytest.mark.parametrize(("suffix", "base", "cuota"), tuple((t[2], t[3], t[4]) for t in _LINES))
@@ -138,6 +140,7 @@ def test_a_production_built_line_reaches_its_official_rate_box(
     suffix: str,
     base: str,
     cuota: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Each rate box is reachable from an invoice line, not merely from a fixture.
 
@@ -145,7 +148,7 @@ def test_a_production_built_line_reaches_its_official_rate_box(
     that the selectors match on is derived by the production bridge. A box that
     only a hand-built observation could reach would fail here.
     """
-    resolved = _resolved()
+    resolved = _resolved(operation)
     assert resolved[f"modelo-390-iva-repercutido-tipo-{suffix}-base"] == Decimal(base)
     assert resolved[f"modelo-390-iva-repercutido-tipo-{suffix}-cuota"] == Decimal(cuota)
 
@@ -155,6 +158,7 @@ def test_the_bridge_decides_the_classification_the_selectors_match_on(
     slot: IvaRate,
     on: date,
     suffix: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The rate, tier and category are derived from the slot, never supplied here.
 
@@ -169,6 +173,7 @@ def test_the_bridge_decides_the_classification_the_selectors_match_on(
         issued_at=on,
         invoice_kind=InvoiceKind.ISSUED,
         iva_rate=slot,
+        authority=operation,
         base_amount=Decimal("100.00"),
         iva_amount=Decimal("1.00"),
         deduction_fact_kind=None,
@@ -180,7 +185,11 @@ def test_the_bridge_decides_the_classification_the_selectors_match_on(
 
 
 @pytest.mark.parametrize(("slot", "on"), _OUT_OF_WINDOW)
-def test_a_transitional_slot_outside_its_window_is_refused(slot: IvaRate, on: date) -> None:
+def test_a_transitional_slot_outside_its_window_is_refused(
+    slot: IvaRate,
+    on: date,
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The positive control for every in-window assertion in this module.
 
     A line claiming 7,5 % in March asserts a rate the statute did not offer that
@@ -195,6 +204,7 @@ def test_a_transitional_slot_outside_its_window_is_refused(slot: IvaRate, on: da
             issued_at=on,
             invoice_kind=InvoiceKind.ISSUED,
             iva_rate=slot,
+            authority=operation,
             base_amount=Decimal("100.00"),
             iva_amount=Decimal("7.50"),
             deduction_fact_kind=None,
@@ -202,14 +212,14 @@ def test_a_transitional_slot_outside_its_window_is_refused(slot: IvaRate, on: da
         )
 
 
-def test_the_transitional_boxes_are_not_reachable_only_in_theory() -> None:
+def test_the_transitional_boxes_are_not_reachable_only_in_theory(operation: PinnedAuthorityOperation) -> None:
     """Each transitional box draws a non-zero amount from a real line.
 
     A binding that can only ever resolve zero is dormant capacity. The three
     transitional rates are the ones at risk, because each is in force for only
     part of the year and a fixture confined to one quarter would miss them.
     """
-    resolved = _resolved()
+    resolved = _resolved(operation)
     for suffix in ("7-5", "5", "2"):
         assert resolved[f"modelo-390-iva-repercutido-tipo-{suffix}-cuota"] > 0
         assert resolved[f"modelo-390-iva-repercutido-tipo-{suffix}-base"] > 0

@@ -238,7 +238,12 @@ def _require_operation_type_where_the_category_cannot_settle_it(
     )
 
 
-def category_settles_no_cuota(iva_category: str | None, on_date: date) -> bool:
+def category_settles_no_cuota(
+    iva_category: str | None,
+    on_date: date,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> bool:
     """Whether the stated IVA category itself establishes that the operation bears no IVA cuota.
 
     Exemption and non-subjection are classifications: they come from the category the
@@ -246,13 +251,19 @@ def category_settles_no_cuota(iva_category: str | None, on_date: date) -> bool:
     """
     if iva_category is None:
         return False
-    settled = registry_category_projection("cuota_less_m303", effective_date=on_date)
+    settled = registry_category_projection("cuota_less_m303", effective_date=on_date, authority=operation)
     return iva_category.strip() in {category.value for category in settled}
 
 
-def require_stated_iva_rate(*, iva_rate: Decimal | None, iva_category: str | None, on_date: date) -> None:
+def require_stated_iva_rate(
+    *,
+    iva_rate: Decimal | None,
+    iva_category: str | None,
+    on_date: date,
+    operation: PinnedAuthorityOperation,
+) -> None:
     """Refuse a base stated without its rate unless the stated category settles that no cuota applies."""
-    if iva_rate is None and not category_settles_no_cuota(iva_category, on_date):
+    if iva_rate is None and not category_settles_no_cuota(iva_category, on_date, operation=operation):
         raise InvoiceValidationError(
             "an invoice stated as a base states its IVA rate unless its IVA category bears no cuota",
             context={"fields": ("iva_rate",)},

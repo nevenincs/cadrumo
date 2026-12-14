@@ -517,6 +517,7 @@ def _classified_gasto_rows(
             rules=rules,
             criteria=criteria,
             invoices=invoices,
+            operation=operation,
         )
         if outcome is None:
             continue
@@ -541,6 +542,7 @@ def classify_gasto_transaction(
     rules: RentaCategoryDeductionRules,
     criteria: ImputationCriteria | None = None,
     invoices: InvoiceCatalogue | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> RentaGastoObservation | RentaGastoLedgerAggregationIssue | None:
     """Filter one ledger transaction against the selected expense pipeline.
 
@@ -590,7 +592,9 @@ def classify_gasto_transaction(
     # Especial de Trabajadores Autónomos (RETA)"), with no base imponible.
     # A regularisation refund returns part of a contribution that bore no IVA either.
     outside_iva = (
-        refund is None and linked_base is None and (regularization_refund or is_payment_outside_iva_scope(transaction))
+        refund is None
+        and linked_base is None
+        and (regularization_refund or is_payment_outside_iva_scope(transaction, operation=operation))
     )
     gate_issue = _gasto_gate_issue(
         transaction,

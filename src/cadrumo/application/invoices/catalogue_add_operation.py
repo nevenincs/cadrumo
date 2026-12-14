@@ -477,6 +477,7 @@ def prepare_invoice_add(
                     iva_rate=None if payload.iva_rate is None else Decimal(payload.iva_rate.decimal),
                     iva_category=payload.iva_category,
                     on_date=payload.operation_date or payload.issued_at,
+                    operation=authority_operation,
                 )
         invoice, advisory_required = build_invoice_from_add_request(
             payload=payload,

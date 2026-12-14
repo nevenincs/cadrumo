@@ -620,6 +620,7 @@ def _bucket_aggregation_channels(
         work_unit=preparation.work_unit,
         transaction_repository=transaction_repository,
         detail_rows=all_detail_rows,
+        operation=operation,
     )
     detail_row_binding_values = detail_row_binding_values_for_calculation(
         resolver_rows=source_resolution.detail_rows,
