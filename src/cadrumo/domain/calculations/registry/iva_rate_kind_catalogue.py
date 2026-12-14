@@ -14,12 +14,8 @@ from .facts.string_mapping import (
     StringMappingFact,
     StringMappingPolicy,
 )
-from .governed_fact_scope import (
-    GovernedFactSource,
-    cache_governed_projection,
-    require_governed_fact_authority,
-    validating_governed_facts,
-)
+from .governed_fact_boundary import cache_for_authority
+from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .schema_base import DateAxis
 
 _ENTRY_SUBJECT: Final = "IVA rate-kind catalogue"
@@ -92,9 +88,9 @@ _ENTRIES_POLICY = StringMappingPolicy(subject=_ENTRY_SUBJECT, value_whitespace=M
 _ENTRIES_FACT = StringMappingFact(fact_id=_FACT_ID, date_axis=DateAxis.DEVENGO_DATE, policy=_ENTRIES_POLICY)
 
 
-@cache_governed_projection(maxsize=512)
-def _scoped_catalogue(effective_date: date) -> IvaRateKindCatalogue:
-    entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=None)
+@cache_for_authority(maxsize=512)
+def _scoped_catalogue(authority: GovernedFactSource, effective_date: date) -> IvaRateKindCatalogue:
+    entries = _ENTRIES_FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
     definitions: list[IvaRateKindDefinition] = []
     for raw_token in unique_mapping_tokens(entries, _ORDER_KEY, subject=_ENTRY_SUBJECT):
         prefix = f"{_PREFIX}{raw_token}"
@@ -133,10 +129,8 @@ def resolve_iva_rate_kind_catalogue(
     authority: GovernedFactSource | None = None,
 ) -> IvaRateKindCatalogue:
     """Resolve the complete IVA rate-kind vocabulary through fact 0094."""
-    coordinate = effective_date
     selected = require_governed_fact_authority(authority, subject=_ENTRY_SUBJECT)
-    with validating_governed_facts(selected):
-        return _scoped_catalogue(coordinate)
+    return _scoped_catalogue(selected, effective_date)
 
 
 def require_iva_rate_kind(

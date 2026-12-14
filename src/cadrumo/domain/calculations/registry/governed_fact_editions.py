@@ -37,6 +37,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Final, cast
 from weakref import ReferenceType, ref
 
+from ....core.errors.hierarchy import InternalInvariantError
 from .governed_fact_scope import CandidateFactAuthority, GovernedFactSource
 
 if TYPE_CHECKING:
@@ -207,11 +208,15 @@ def answer_per_edition[T](
     from .facts.resolution import dated_facts_read_below_support
 
     selected = authority
+    if not callable(getattr(selected, "resolve_governed_fact", None)) or not callable(
+        getattr(selected, "supported_filing_years", None)
+    ):
+        raise InternalInvariantError("answer_per_edition requires an explicit GovernedFactSource")
     if not isinstance(selected, PinnedAuthorityOperation):
-        return projection(*args, effective_date=effective_date, authority=authority)
+        return projection(*args, effective_date=effective_date, authority=selected)
     span = None if effective_date is None else governed_fact_edition_span(selected, fact_ids, effective_date)
     if effective_date is not None and span is None:
-        return projection(*args, effective_date=effective_date, authority=authority)
+        return projection(*args, effective_date=effective_date, authority=selected)
     key = (
         selected.generation.logical_generation,
         dated_facts_read_below_support(),
@@ -223,7 +228,7 @@ def answer_per_edition[T](
     with _ANSWERS_LOCK:
         if key in _ANSWERS:
             return cast("T", _ANSWERS[key])
-    answer = projection(*args, effective_date=None if span is None else span.first, authority=authority)
+    answer = projection(*args, effective_date=None if span is None else span.first, authority=selected)
     with _ANSWERS_LOCK:
         if len(_ANSWERS) >= _ANSWERS_LIMIT:
             _ANSWERS.pop(next(iter(_ANSWERS)))

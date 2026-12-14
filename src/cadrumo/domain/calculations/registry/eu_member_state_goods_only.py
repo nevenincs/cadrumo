@@ -6,18 +6,12 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
 from ...iva.schema import EUMemberState
 from .eu_member_state_catalogue import resolve_eu_member_state_catalogue
 from .facts.resolution import unique_mapping_tokens
 from .facts.string_mapping import MappingValueWhitespace, StringMappingFact, StringMappingPolicy
-from .governed_fact_scope import (
-    GovernedFactSource,
-    cache_governed_projection,
-    require_governed_fact_authority,
-    validating_governed_facts,
-)
+from .governed_fact_boundary import cache_for_authority
+from .governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from .schema_base import DateAxis
 
 _SUBJECT: Final = "goods-only member-state identification"
@@ -43,12 +37,12 @@ class GoodsOnlyIdentification:
         return identification not in self.member_states or clave not in self.service_claves
 
 
-@cache_governed_projection(maxsize=512)
-def _scoped(effective_date: date) -> GoodsOnlyIdentification:
-    entries = _FACT.resolve_scoped_entries(effective_date=effective_date, authority=None)
+@cache_for_authority(maxsize=512)
+def _scoped(authority: GovernedFactSource, effective_date: date) -> GoodsOnlyIdentification:
+    entries = _FACT.resolve_scoped_entries(effective_date=effective_date, authority=authority)
     catalogue = resolve_eu_member_state_catalogue(
         effective_date=effective_date,
-        authority=require_governed_fact_authority(None, subject="resolve eu member state catalogue"),
+        authority=authority,
     )
     return GoodsOnlyIdentification(
         member_states=frozenset(
@@ -65,8 +59,7 @@ def resolve_goods_only_identification(
 ) -> GoodsOnlyIdentification:
     """Resolve, on the supply's date, which identifications reach the intra-community rules for goods only."""
     selected = require_governed_fact_authority(authority, subject=_SUBJECT)
-    with validating_governed_facts(selected):
-        return _scoped(effective_date)
+    return _scoped(selected, effective_date)
 
 
 __all__ = ["GoodsOnlyIdentification", "resolve_goods_only_identification"]
