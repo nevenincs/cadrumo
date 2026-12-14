@@ -41,8 +41,12 @@ _SUPPLIER_CIF = "B00015016"
 _ASSERTED_AT = datetime(2026, 4, 17, 11, 5, tzinfo=UTC)
 
 
-def _stored(repository: CounterpartyEstablishmentRepositoryProtocol) -> ConfirmedCounterpartyFacts | None:
-    key = confirmed_counterparty_facts_key(_SUPPLIER_CIF)
+def _stored(
+    repository: CounterpartyEstablishmentRepositoryProtocol,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> ConfirmedCounterpartyFacts | None:
+    key = confirmed_counterparty_facts_key(_SUPPLIER_CIF, operation=operation)
     assert key is not None
     return repository.load(key)
 
@@ -75,7 +79,7 @@ def test_a_provincia_is_remembered_for_the_counterparty_without_any_territory(
         )
 
     assert recorded.provincia_code == "08"
-    assert _stored(repository) == recorded
+    assert _stored(repository, operation=operation) == recorded
     # Stating where the domicilio fiscal is answers no establishment question.
     assert recorded.declared_fact is None
     assert recorded.declared_identification is None
@@ -99,21 +103,23 @@ def test_a_code_the_catalogue_does_not_declare_is_refused(
         )
 
     assert refused.value.translated_message == "errors.refused.refused_ledger_counterparty_provincia_input"
-    assert _stored(repository) is None
+    assert _stored(repository, operation=operation) is None
 
 
 def test_a_provincia_keeps_the_confirmed_territory_and_a_new_one_corrects_it(
     repository: CounterpartyEstablishmentRepositoryProtocol,
 ) -> None:
     canarias = IvaTerritorialScope.from_registry("es_canarias")
-    record_confirmed_counterparty_facts(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        asserted_by="operator",
-        territorial_scope=canarias,
-        asserted_at=_ASSERTED_AT,
-        repository=repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        record_confirmed_counterparty_facts(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            asserted_by="operator",
+            territorial_scope=canarias,
+            asserted_at=_ASSERTED_AT,
+            repository=repository,
+            operation=operation,
+        )
 
     with bundled_indexed_authority().operation() as operation:
         first = record_counterparty_provincia(
@@ -139,7 +145,7 @@ def test_a_provincia_keeps_the_confirmed_territory_and_a_new_one_corrects_it(
     assert corrected.territorial_scope == canarias
     assert corrected.provincia_code == "38"
     assert corrected.asserted_at == _ASSERTED_AT
-    assert _stored(repository) == corrected
+    assert _stored(repository, operation=operation) == corrected
 
 
 def test_an_establishment_confirmation_keeps_a_stated_provincia(
@@ -155,13 +161,14 @@ def test_an_establishment_confirmation_keeps_a_stated_provincia(
             operation=operation,
         )
 
-    confirmed = record_confirmed_counterparty_facts(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_SUPPLIER_CIF,
-        asserted_by="operator",
-        territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
-        repository=repository,
-    )
+        confirmed = record_confirmed_counterparty_facts(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_SUPPLIER_CIF,
+            asserted_by="operator",
+            territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
+            repository=repository,
+            operation=operation,
+        )
 
     assert confirmed.provincia_code == "28"
     assert confirmed.territorial_scope == IvaTerritorialScope.from_registry("es_mainland")

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from ...core.aggregation import (
     BindingSourceKind,
@@ -36,7 +36,7 @@ from ..aggregation.source_mesh import (
     CalculationSourceProvenance,
     CalculationSourceResolution,
 )
-from ..aggregation.source_resolution_operations import storage_degradation_resolution
+from ..aggregation.source_resolution_operations import source_context_operation, storage_degradation_resolution
 from .source_advisories import (
     m347_declaration_advisories,
     m347_exclusion_reading_advisories,
@@ -68,6 +68,9 @@ from .source_resolver_ports import (
     InvoiceSourcePersistenceError,
     InvoiceSourceResolverPorts,
 )
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 _IncoherentInvoice = tuple[Invoice, InvoiceDecomposition]
 
@@ -111,6 +114,8 @@ def _observe_invoice_sources(
 def _with_stated_provincias(
     observed_items: tuple[ObservedInvoice, ...],
     provincias: CounterpartyProvinciaReader | None,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ObservedInvoice, ...]:
     """Give each Spanish Modelo 347 declarado the provincia the person stated for it.
 
@@ -127,7 +132,7 @@ def _with_stated_provincias(
             continue
         party = str(observation.party_tax_id)
         if party not in stated:
-            stated[party] = provincias.provincia_of(party)
+            stated[party] = provincias.provincia_of(party, operation=operation)
         code = stated[party]
         placed.append(
             (invoice, observation if code is None else observation.model_copy(update={"party_provincia_code": code}))
@@ -314,10 +319,13 @@ class InvoiceCatalogueSourceResolver:
             m347_filer=m347_filer,
         )
         try:
-            observed_items = _with_stated_provincias(observed_items, self._ports.counterparty_provincias)
-            filing_names = self._ports.counterparty_filing_names
-            if filing_names is not None:
-                observed_items = with_declared_filing_names(observed_items, filing_names)
+            with source_context_operation(context) as operation:
+                observed_items = _with_stated_provincias(
+                    observed_items, self._ports.counterparty_provincias, operation=operation
+                )
+                filing_names = self._ports.counterparty_filing_names
+                if filing_names is not None:
+                    observed_items = with_declared_filing_names(observed_items, filing_names, operation=operation)
             placed_items, rectification_refusals = place_rectifications(
                 observed_items,
                 catalogue=catalogue,

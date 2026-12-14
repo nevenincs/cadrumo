@@ -140,6 +140,8 @@ class RetencionesAggregationSourceResolver:
         self,
         context: CalculationSourceContext,
         aggregation: RetencionesAggregation,
+        *,
+        operation: PinnedAuthorityOperation,
     ) -> tuple[dict[tuple[BindingId, int], Decimal | str | int | bool], tuple[CalculationSourceDiagnostic, ...]]:
         """Return the type-2 row values and the diagnostics for each perceptor name left unfiled.
 
@@ -156,6 +158,7 @@ class RetencionesAggregationSourceResolver:
                 for row in aggregation.type2_rows
             ),
             self._filing_names,
+            operation=operation,
         )
         refusals = PartyNameRefusals(modelo=str(context.modelo))
         values = resolve_retenciones_aggregation_binding_row_values(
@@ -347,12 +350,12 @@ class RetencionesAggregationSourceResolver:
             if self._m115_attested(context):
                 with source_context_operation(context) as operation:
                     aggregation = self.aggregate(context.modelo, (), period=context.period, operation=operation)
-                try:
-                    attested_rows, attested_name_diagnostics = self._row_values_and_name_diagnostics(
-                        context, aggregation
-                    )
-                except InvoiceSourcePersistenceError as exc:
-                    return self._degraded(exc)
+                    try:
+                        attested_rows, attested_name_diagnostics = self._row_values_and_name_diagnostics(
+                            context, aggregation, operation=operation
+                        )
+                    except InvoiceSourcePersistenceError as exc:
+                        return self._degraded(exc)
                 return CalculationSourceResolution(
                     resolver_id=self.resolver_id,
                     owned_sources=self.owned_sources,
@@ -380,10 +383,12 @@ class RetencionesAggregationSourceResolver:
                 period=context.period,
                 operation=operation,
             )
-        try:
-            row_values, name_diagnostics = self._row_values_and_name_diagnostics(context, aggregation)
-        except InvoiceSourcePersistenceError as exc:
-            return self._degraded(exc)
+            try:
+                row_values, name_diagnostics = self._row_values_and_name_diagnostics(
+                    context, aggregation, operation=operation
+                )
+            except InvoiceSourcePersistenceError as exc:
+                return self._degraded(exc)
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
             owned_sources=self.owned_sources,

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Final, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 from ...domain.calculations.registry.withholding_party_rows import DeclaredWithholdingParty
 from ...domain.filing.errors import FilingExportDeclaredPartyNameError
@@ -20,6 +20,9 @@ from ..invoices.source_party_names import RefusedParty, refused_party_diagnostic
 from ..invoices.source_resolver_ports import CounterpartyFilingNameReader
 from ..ledger.counterparty_establishment import confirmed_counterparty_facts_key
 from .source_mesh import CalculationSourceContext, CalculationSourceDiagnostic
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 #: How many characters of a party's stated-facts key name it in a refusal.
 _PARTY_HANDLE_LENGTH: Final = 12
@@ -48,6 +51,8 @@ class DeclaredPerceptors:
 def declare_perceptors(
     references: Iterable[PerceptorReference],
     filing_names: CounterpartyFilingNameReader,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> DeclaredPerceptors:
     """Look up the filing name declared for each distinct perceptor.
 
@@ -64,8 +69,12 @@ def declare_perceptors(
         if party in parties:
             continue
         country = reference.country_code or None
-        key = confirmed_counterparty_facts_key(reference.tax_id, country_code=country)
-        name = None if key is None else filing_names.filing_name_of(reference.tax_id, country_code=country)
+        key = confirmed_counterparty_facts_key(reference.tax_id, country_code=country, operation=operation)
+        name = (
+            None
+            if key is None
+            else filing_names.filing_name_of(reference.tax_id, country_code=country, operation=operation)
+        )
         handle = None if key is None else key[:_PARTY_HANDLE_LENGTH]
         parties[party] = DeclaredWithholdingParty(
             country_code=reference.country_code,

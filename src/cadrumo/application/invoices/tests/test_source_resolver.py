@@ -14,7 +14,7 @@ from decimal import Decimal
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....core.aggregation import BindingSourceKind, IntracomOperationType
@@ -78,8 +78,14 @@ class _StatedFilingNames:
             if invoice.counterparty_tax_id is not None
         }
 
-    def filing_name_of(self, tax_identifier: str, *, country_code: str | None) -> DeclaredPartyFilingName | None:
-        del country_code
+    def filing_name_of(
+        self,
+        tax_identifier: str,
+        *,
+        country_code: str | None,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPartyFilingName | None:
+        del country_code, operation
         return self._names.get(tax_identifier)
 
 
@@ -887,8 +893,14 @@ def test_m349_raises_no_unclassified_note_for_an_invoice_that_is_no_intra_commun
 class _NoStatedFilingNames:
     """A profile in which the person has stated no counterparty's filing name."""
 
-    def filing_name_of(self, tax_identifier: str, *, country_code: str | None) -> DeclaredPartyFilingName | None:
-        del tax_identifier, country_code
+    def filing_name_of(
+        self,
+        tax_identifier: str,
+        *,
+        country_code: str | None,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPartyFilingName | None:
+        del tax_identifier, country_code, operation
 
 
 def test_m347_party_without_a_declared_filing_name_files_no_name_and_is_named_with_its_door() -> None:

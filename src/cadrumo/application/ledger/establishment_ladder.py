@@ -829,6 +829,7 @@ def resolve_counterparty_establishment_scope(
         country_code=country_code,
         evidenced_scope=evidenced,
         repository=repository,
+        operation=operation,
     )
     # The printed prefix is terminal where it reads, and the remembered
     # assertion fills the gap where it does not. That precedence is the same one

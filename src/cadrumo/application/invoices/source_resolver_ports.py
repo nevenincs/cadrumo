@@ -12,13 +12,16 @@ Core types:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from ...core.errors.hierarchy import CadrumoError
 from ...core.period import Period
 from ...domain.filing.declared_party_name import DeclaredPartyFilingName
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.modelos.row_models import Modelo349OperadorRow, Modelo349RectificacionRow
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 class InvoiceSourcePersistenceError(CadrumoError):
@@ -57,7 +60,7 @@ class M349FiledDeclarationReader(Protocol):
 class CounterpartyProvinciaReader(Protocol):
     """Read the provincia a person stated for a Spanish counterparty."""
 
-    def provincia_of(self, tax_identifier: str) -> str | None:
+    def provincia_of(self, tax_identifier: str, *, operation: PinnedAuthorityOperation) -> str | None:
         """Return the counterparty's stated INE provincia code, or ``None`` when none is stated.
 
         Raise :class:`InvoiceSourcePersistenceError` when the stated facts cannot be read.
@@ -68,7 +71,13 @@ class CounterpartyProvinciaReader(Protocol):
 class CounterpartyFilingNameReader(Protocol):
     """Read the filing name a person declared for a counterparty."""
 
-    def filing_name_of(self, tax_identifier: str, *, country_code: str | None) -> DeclaredPartyFilingName | None:
+    def filing_name_of(
+        self,
+        tax_identifier: str,
+        *,
+        country_code: str | None,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPartyFilingName | None:
         """Return the counterparty's declared filing name, or ``None`` when none is stated.
 
         ``country_code`` is ``None`` when the source stated none; the identifier's own prefix then decides.

@@ -97,7 +97,12 @@ __all__ = [
 ]
 
 
-def _canonical_identity_token(value: str, *, country_code: str | None) -> str | None:
+def _canonical_identity_token(
+    value: str,
+    *,
+    country_code: str | None,
+    operation: PinnedAuthorityOperation,
+) -> str | None:
     """Return the canonical identifier, deferring the import to call time.
 
     ``_identity_roles`` reaches the draft and grounding modules, which import
@@ -106,10 +111,10 @@ def _canonical_identity_token(value: str, *, country_code: str | None) -> str | 
     break and changes only WHEN the owning module executes: the symbol keeps its
     one home and one import path.
     """
-    from ...domain.calculations.registry.authority import bundled_indexed_authority
+    from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
     from .identity_roles import canonical_identity_token
 
-    with bundled_indexed_authority().operation() as operation:
+    with validating_governed_facts(operation):
         return canonical_identity_token(value, country_code=country_code, operation=operation)
 
 
@@ -129,6 +134,7 @@ def confirmed_counterparty_facts_key(
     tax_identifier: str,
     *,
     country_code: str | None = None,
+    operation: PinnedAuthorityOperation,
 ) -> str | None:
     """Return the record key for a counterparty, or ``None`` when it has no identity.
 
@@ -159,11 +165,13 @@ def confirmed_counterparty_facts_key(
             for them and none could be retrieved, disabling the ladder's
             remembered-fact rung for exactly the population the
             intra-community and export treatment exists for.
+        operation: The caller's pinned authority operation used to verify the
+            identifier.
 
     Returns:
         The 64-character key, or ``None`` when the identifier does not verify.
     """
-    token = _canonical_identity_token(tax_identifier, country_code=country_code)
+    token = _canonical_identity_token(tax_identifier, country_code=country_code, operation=operation)
     if token is None:
         return None
     return sha256_hex(token.encode())
@@ -309,6 +317,7 @@ class ConfirmedCounterpartyFacts(BaseModel):
         asserted_at: datetime | None = None,
         provincia_code: str | None = None,
         declared_filing_name: DeclaredPartyFilingName | None = None,
+        operation: PinnedAuthorityOperation,
     ) -> Self:
         """Build a fact for one counterparty, refusing an identifier with no identity.
 
@@ -316,7 +325,7 @@ class ConfirmedCounterpartyFacts(BaseModel):
             ConfirmedCounterpartyFactsInputError: When the identifier does not
                 verify, so there is nothing stable to key the fact to.
         """
-        token = _canonical_identity_token(tax_identifier, country_code=country_code)
+        token = _canonical_identity_token(tax_identifier, country_code=country_code, operation=operation)
         if token is None:
             raise ConfirmedCounterpartyFactsInputError(
                 translated_message="errors.refused.refused_ledger_counterparty_establishment_input",
@@ -541,6 +550,7 @@ def record_confirmed_counterparty_facts(
     note: str = "",
     asserted_at: datetime | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> ConfirmedCounterpartyFacts:
     """Confirm where a counterparty is established, once, for every later document.
 
@@ -576,6 +586,8 @@ def record_confirmed_counterparty_facts(
         note: What the operator relied on. Free prose, never consulted.
         asserted_at: Override clock, for deterministic tests.
         repository: Injected store.
+        operation: The caller's pinned authority operation used to verify the
+            identifier.
 
     Returns:
         The persisted fact, or the pre-existing one on an idempotent retry.
@@ -594,6 +606,7 @@ def record_confirmed_counterparty_facts(
         country_code=country_code,
         note=note,
         asserted_at=asserted_at,
+        operation=operation,
     )
     existing = repository.load(fact.counterparty_key)
     if existing is not None:
@@ -640,6 +653,7 @@ def record_counterparty_provincia(
         country_code=country_code,
         asserted_at=asserted_at,
         provincia_code=provincia_code,
+        operation=operation,
     )
     existing = repository.load(stated.counterparty_key)
     if existing is None:
@@ -708,6 +722,7 @@ def record_counterparty_filing_name(
     country_code: str | None = None,
     asserted_at: datetime | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> ConfirmedCounterpartyFacts:
     """State the name a counterparty is filed under, keeping every other answer.
 
@@ -727,6 +742,7 @@ def record_counterparty_filing_name(
         country_code=country_code,
         asserted_at=asserted_at,
         declared_filing_name=filing_name,
+        operation=operation,
     )
     existing = repository.load(stated.counterparty_key)
     if existing is None:
@@ -750,13 +766,14 @@ def stated_counterparty_filing_name(
     *,
     country_code: str | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> ConfirmedCounterpartyFacts | None:
     """Return the record holding the filing name stated for a counterparty, or ``None`` when none is stated.
 
     The record rather than the bare name, so the attribution of the statement
     travels with it.
     """
-    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code)
+    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=operation)
     if key is None:
         return None
     stored = repository.load(key)
@@ -769,6 +786,7 @@ def withdraw_counterparty_filing_name(
     tax_identifier: str,
     country_code: str | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[bool, ConfirmedCounterpartyFacts | None]:
     """Withdraw only the filing name stated for a counterparty, keeping every other answer.
 
@@ -778,7 +796,7 @@ def withdraw_counterparty_filing_name(
     attribution, stays exactly as stated. Withdrawing where no name is stated,
     or for an identifier that does not verify, writes nothing.
     """
-    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code)
+    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=operation)
     if key is None:
         return False, None
     existing = repository.load(key)
@@ -804,9 +822,10 @@ def stated_counterparty_provincia(
     *,
     country_code: str | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> str | None:
     """Return the provincia the person stated for a counterparty, or ``None`` when none is stated."""
-    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code)
+    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=operation)
     if key is None:
         return None
     stored = repository.load(key)
@@ -819,6 +838,7 @@ def forget_confirmed_counterparty_facts(
     tax_identifier: str,
     country_code: str | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> bool:
     """Withdraw a confirmed establishment fact, returning whether one was held.
 
@@ -826,7 +846,7 @@ def forget_confirmed_counterparty_facts(
     from making one: withdrawing states that the earlier answer was wrong, which
     an overwrite would have performed silently.
     """
-    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code)
+    key = confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=operation)
     if key is None:
         return False
     return repository.delete(key)
@@ -839,6 +859,7 @@ def resolve_confirmed_counterparty_facts(
     country_code: str | None = None,
     evidenced_scope: IvaTerritorialScope | None = None,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> ConfirmedCounterpartyResolution:
     """Ask the store what is confirmed about this counterparty, and never guess.
 
@@ -862,13 +883,15 @@ def resolve_confirmed_counterparty_facts(
             resolved. Supplied so agreement can be recorded and disagreement
             surfaced; never used to write.
         repository: Injected store.
+        operation: The caller's pinned authority operation used to verify the
+            identifier.
 
     Returns:
         The fact, a contradiction, or neither.
     """
     if not (tax_identifier or "").strip():
         return ConfirmedCounterpartyResolution()
-    key = confirmed_counterparty_facts_key(tax_identifier or "", country_code=country_code)
+    key = confirmed_counterparty_facts_key(tax_identifier or "", country_code=country_code, operation=operation)
     if key is None:
         return ConfirmedCounterpartyResolution()
 
@@ -928,6 +951,7 @@ def confirm_counterparty_establishment(
     country_code: str | None = None,
     note: str = "",
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> CounterpartyConfirmationOutcomeV1:
     """Confirm a counterparty's establishment and say whether this call wrote it.
 
@@ -950,6 +974,8 @@ def confirm_counterparty_establishment(
         country_code: Country context for canonicalising the identifier.
         note: Free prose; carries no classification weight.
         repository: Required remembered-counterparty store capability.
+        operation: The caller's pinned authority operation used to verify the
+            identifier.
 
     Returns:
         The stored facts and whether this call recorded them.
@@ -975,5 +1001,6 @@ def confirm_counterparty_establishment(
         note=note,
         asserted_at=stamped_at,
         repository=repository,
+        operation=operation,
     )
     return CounterpartyConfirmationOutcomeV1(facts=facts, recorded=facts.asserted_at == stamped_at)

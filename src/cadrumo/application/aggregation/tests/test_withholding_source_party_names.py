@@ -51,7 +51,14 @@ class _FilingNames:
         self._unreadable = unreadable
         self.asked: list[tuple[str, str | None]] = []
 
-    def filing_name_of(self, tax_identifier: str, *, country_code: str | None) -> DeclaredPartyFilingName | None:
+    def filing_name_of(
+        self,
+        tax_identifier: str,
+        *,
+        country_code: str | None,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPartyFilingName | None:
+        del operation
         if self._unreadable:
             raise InvoiceSourcePersistenceError("counterparty_filing_name_load")
         self.asked.append((tax_identifier, country_code))

@@ -197,7 +197,10 @@ def counterparty_withdraw(
     )
 
     bucket_id = active_bucket_id_or_refuse()
-    if confirmed_counterparty_facts_key(tax_identifier, country_code=country_code) is None:
+    if (
+        confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=authority_operation(ctx))
+        is None
+    ):
         raise bad(
             tr("cli.ledger.counterparty.errors.unverifiable_identifier", identifier=tax_identifier),
         )

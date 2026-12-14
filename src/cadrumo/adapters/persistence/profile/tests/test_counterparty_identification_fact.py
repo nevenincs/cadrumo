@@ -22,6 +22,7 @@ from cadrumo.application.ledger.counterparty_establishment import (
 )
 from cadrumo.application.ledger.counterparty_establishment_ports import CounterpartyEstablishmentRepositoryProtocol
 from cadrumo.core.classification.policies import SensitivityClass
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.iva.schema import EUMemberState
 
 from .....domain.iva.schema import IvaTerritorialScope
@@ -34,16 +35,18 @@ _CIF = "B00015016"
 
 
 def _confirm(repository: CounterpartyEstablishmentRepositoryProtocol) -> ConfirmedCounterpartyFacts:
-    return record_confirmed_counterparty_facts(
-        bucket_id=_BUCKET_ID,
-        tax_identifier=_CIF,
-        territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
-        asserted_by="operator@example.test",
-        identification_state=EUMemberState.from_registry("de"),
-        note="",
-        asserted_at=_ASSERTED_AT,
-        repository=repository,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        return record_confirmed_counterparty_facts(
+            bucket_id=_BUCKET_ID,
+            tax_identifier=_CIF,
+            territorial_scope=IvaTerritorialScope.from_registry("es_mainland"),
+            asserted_by="operator@example.test",
+            identification_state=EUMemberState.from_registry("de"),
+            note="",
+            asserted_at=_ASSERTED_AT,
+            repository=repository,
+            operation=operation,
+        )
 
 
 def test_a_dropped_identification_on_disk_does_not_reload_as_an_answer(tmp_path: Path) -> None:

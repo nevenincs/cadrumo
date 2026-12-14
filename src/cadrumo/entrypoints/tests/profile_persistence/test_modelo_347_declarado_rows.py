@@ -283,16 +283,20 @@ def test_bucket_calculation_persists_and_replays_one_declarado_record_per_counte
     ledger = _ledger()
     invoice_repository.save(build_invoice_catalogue(ledger.invoices))
     counterparties = CounterpartyEstablishmentRepository(bucket_id=_BUCKET_ID, objects=secure_objects)
-    for invoice in ledger.invoices:
-        assert invoice.counterparty_tax_id is not None
-        record_counterparty_filing_name(
-            bucket_id=_BUCKET_ID,
-            tax_identifier=invoice.counterparty_tax_id,
-            filing_name=DeclaredPartyFilingName(kind=DeclaredPartyKind.ENTITY, razon_social=invoice.counterparty_name),
-            asserted_by="test-operator",
-            asserted_at=_T0,
-            repository=counterparties,
-        )
+    with bundled_indexed_authority().operation() as operation:
+        for invoice in ledger.invoices:
+            assert invoice.counterparty_tax_id is not None
+            record_counterparty_filing_name(
+                bucket_id=_BUCKET_ID,
+                tax_identifier=invoice.counterparty_tax_id,
+                filing_name=DeclaredPartyFilingName(
+                    kind=DeclaredPartyKind.ENTITY, razon_social=invoice.counterparty_name
+                ),
+                asserted_by="test-operator",
+                asserted_at=_T0,
+                repository=counterparties,
+                operation=operation,
+            )
     work_unit_repository = WorkUnitCatalogueRepository(objects=secure_objects)
     work_unit = _work_unit(work_unit_repository)
 

@@ -40,6 +40,7 @@ from .ledger_counterparty_results import (
     CounterpartyWithdrawFilingNameResult,
 )
 from .operation_counterparty import run_counterparty
+from .state_projection_support import authority_operation
 
 
 def filing_name_payload(stated: CounterpartyFilingNameProjection) -> CounterpartyFilingNamePayload:
@@ -180,7 +181,10 @@ def counterparty_withdraw_filing_name(
 ) -> None:
     """Withdraw only the stated filing name, keeping every other answer about the counterparty."""
     bucket_id = active_bucket_id_or_refuse()
-    if confirmed_counterparty_facts_key(tax_identifier, country_code=country_code) is None:
+    if (
+        confirmed_counterparty_facts_key(tax_identifier, country_code=country_code, operation=authority_operation(ctx))
+        is None
+    ):
         raise bad(tr("cli.ledger.counterparty.errors.unverifiable_identifier", identifier=tax_identifier))
     completed = run_counterparty(
         ctx,

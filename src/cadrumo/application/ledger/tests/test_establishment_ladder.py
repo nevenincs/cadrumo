@@ -424,6 +424,7 @@ def test_a_confirmed_fact_answers_only_once_the_paper_has_settled_nothing(
         asserted_by="operator",
         asserted_at=_ASSERTED_AT,
         repository=repository,
+        operation=operation,
     )
 
     resolved = _resolve(repository, tax_identifier=_SPANISH_CIF, operation=operation)
@@ -449,6 +450,7 @@ def test_decisive_paper_disagreeing_with_a_confirmed_fact_settles_nothing(
         asserted_by="operator",
         asserted_at=_ASSERTED_AT,
         repository=repository,
+        operation=operation,
     )
 
     resolved = _resolve(
@@ -476,6 +478,7 @@ def test_agreeing_paper_leaves_the_evidence_rung_as_the_answer(
         asserted_by="operator",
         asserted_at=_ASSERTED_AT,
         repository=repository,
+        operation=operation,
     )
 
     resolved = _resolve(

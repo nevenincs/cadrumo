@@ -28,6 +28,7 @@ from ...application.ledger.counterparty_operation import (
 )
 from ...core.errors.error_codes import get_registered_error_code
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.filing.declared_party_name import DeclaredPartyKind
 from . import registered_executor_case_support as conformance
 
@@ -35,6 +36,13 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _SUPPLIER_CIF = "B00015016"
 _DEFINITION = LEDGER_COUNTERPARTY_OPERATION_DEFINITION_ID
+
+
+def _counterparty_key() -> str:
+    with bundled_indexed_authority().operation() as operation:
+        key = confirmed_counterparty_facts_key(_SUPPLIER_CIF, operation=operation)
+    assert key is not None
+    return key
 
 
 def _statement(profile_id: UUID, **parts: object) -> LedgerCounterpartyRequest:
@@ -88,8 +96,7 @@ def test_a_statement_stores_the_name_a_view_shows_it_and_a_retry_changes_nothing
         assert stated.filing_name.razon_social == "Suministros Ficticios del Norte Sociedad Limitada"
         assert stated.filing_name.renderings == statement.renderings
         assert stated.filing_name.asserted_by == "operator"
-        key = confirmed_counterparty_facts_key(_SUPPLIER_CIF)
-        assert key is not None
+        key = _counterparty_key()
         persisted = build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key)
         assert persisted is not None
         assert persisted.declared_filing_name is not None
@@ -181,8 +188,7 @@ def test_parts_that_form_no_filing_name_are_refused_and_nothing_is_written(tmp_p
         assert observed.projection.terminal_condition is OperationTerminalCondition.REFUSED
         assert observed.projection.effect is OperationEffect.NONE
         assert observed.projection.refusal_ref == get_registered_error_code(CounterpartyFilingNameInputError).code
-        key = confirmed_counterparty_facts_key(_SUPPLIER_CIF)
-        assert key is not None
+        key = _counterparty_key()
         assert build_counterparty_establishment_repository(bucket_id=str(profile_id)).load(key) is None
 
 

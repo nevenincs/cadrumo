@@ -72,6 +72,7 @@ _DEFAULT_SCOPE = IvaTerritorialScope.from_registry("es_canarias")
 def _confirm(
     repository: CounterpartyEstablishmentRepositoryProtocol,
     *,
+    operation: PinnedAuthorityOperation,
     tax_identifier: str = _SUPPLIER_CIF,
     scope: IvaTerritorialScope = _DEFAULT_SCOPE,
     note: str = "",
@@ -84,6 +85,7 @@ def _confirm(
         note=note,
         asserted_at=_ASSERTED_AT,
         repository=repository,
+        operation=operation,
     )
 
 
@@ -107,6 +109,7 @@ def test_an_empty_store_never_answers_with_any_territory(
         bucket_id=_BUCKET_ID,
         tax_identifier=_SUPPLIER_CIF,
         repository=repository,
+        operation=operation,
     )
 
     assert resolution.fact is None
@@ -117,6 +120,7 @@ def test_an_empty_store_never_answers_with_any_territory(
 
 def test_the_bare_cif_domestic_invoice_resolves_to_nothing(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The commonest ingested document, and it must produce no territory at all.
 
@@ -130,6 +134,7 @@ def test_the_bare_cif_domestic_invoice_resolves_to_nothing(
         country_code=None,
         evidenced_scope=None,
         repository=repository,
+        operation=operation,
     )
 
     assert resolution.fact is None
@@ -139,15 +144,17 @@ def test_the_bare_cif_domestic_invoice_resolves_to_nothing(
 
 def test_a_document_printing_no_identifier_resolves_to_nothing(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """No identifier means no entity to have remembered anything about."""
-    _confirm(repository)
+    _confirm(repository, operation=operation)
 
     for absent in (None, "", "   "):
         resolution = resolve_confirmed_counterparty_facts(
             bucket_id=_BUCKET_ID,
             tax_identifier=absent,
             repository=repository,
+            operation=operation,
         )
         assert resolution.fact is None, absent
         assert resolution.contradiction is None, absent
@@ -155,6 +162,7 @@ def test_a_document_printing_no_identifier_resolves_to_nothing(
 
 def test_an_unverifiable_identifier_has_no_key_and_finds_nothing(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A reading that does not verify addresses no record, in either direction.
 
@@ -162,22 +170,25 @@ def test_an_unverifiable_identifier_has_no_key_and_finds_nothing(
     one page would collide under it and share one entity's territory with
     another.
     """
-    assert confirmed_counterparty_facts_key("B99999999") is None
+    assert confirmed_counterparty_facts_key("B99999999", operation=operation) is None
     # The bare body, genuinely without its prefix. This assertion previously
     # named that property while passing `DE123456789`, which CARRIES its prefix
     # -- so it locked in the absent-country-means-Spain default it was written
     # to describe, and read as protection while doing the opposite.
-    assert confirmed_counterparty_facts_key("123456789") is None, "a foreign number without its prefix is not one"
+    assert confirmed_counterparty_facts_key("123456789", operation=operation) is None, (
+        "a foreign number without its prefix is not one"
+    )
 
     resolution = resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier="B99999999",
         repository=repository,
+        operation=operation,
     )
     assert resolution.fact is None
 
     with pytest.raises(ConfirmedCounterpartyFactsInputError) as raised:
-        _confirm(repository, tax_identifier="B99999999")
+        _confirm(repository, tax_identifier="B99999999", operation=operation)
     verdict = raised.value.terminal_precondition_verdict
     assert verdict is not None
     assert verdict.failed_condition_id == "ledger.counterparty.identifier_valid"
@@ -187,6 +198,7 @@ def test_an_unverifiable_identifier_has_no_key_and_finds_nothing(
 
 def test_a_prefixed_foreign_identifier_addresses_a_record_without_a_stated_country(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """An intra-community IVA number states its own country, so it has an identity.
 
@@ -201,16 +213,24 @@ def test_a_prefixed_foreign_identifier_addresses_a_record_without_a_stated_count
     Spanish control below is what keeps this from being read as "any string now
     verifies".
     """
-    key = confirmed_counterparty_facts_key("SE556677889901")
+    key = confirmed_counterparty_facts_key("SE556677889901", operation=operation)
     assert key is not None
-    assert key == confirmed_counterparty_facts_key("SE 556677889901"), "separators are not identity"
+    assert key == confirmed_counterparty_facts_key("SE 556677889901", operation=operation), (
+        "separators are not identity"
+    )
 
-    stored = _confirm(repository, tax_identifier="SE556677889901", scope=IvaTerritorialScope.from_registry("eu_member"))
+    stored = _confirm(
+        repository,
+        tax_identifier="SE556677889901",
+        scope=IvaTerritorialScope.from_registry("eu_member"),
+        operation=operation,
+    )
     assert stored.counterparty_key == key
     resolution = resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier="SE556677889901",
         repository=repository,
+        operation=operation,
     )
     assert resolution.fact is not None
     assert resolution.fact.value == IvaTerritorialScope.from_registry("eu_member")
@@ -218,7 +238,7 @@ def test_a_prefixed_foreign_identifier_addresses_a_record_without_a_stated_count
     # A country the caller SUPPLIES still decides, so a stated country that
     # disagrees with the printed prefix stays a refusal rather than being
     # silently resolved in the prefix's favour.
-    assert confirmed_counterparty_facts_key("SE556677889901", country_code="ES") is None
+    assert confirmed_counterparty_facts_key("SE556677889901", country_code="ES", operation=operation) is None
 
 
 # --------------------------------------------------------------------------
@@ -230,6 +250,7 @@ def test_a_prefixed_foreign_identifier_addresses_a_record_without_a_stated_count
 def test_every_printed_spelling_of_one_identifier_finds_the_one_record(
     repository: CounterpartyEstablishmentRepositoryProtocol,
     printed: str,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The confirmation is remembered against the entity, not against a string.
 
@@ -237,12 +258,13 @@ def test_every_printed_spelling_of_one_identifier_finds_the_one_record(
     supplier whose next invoice prints the prefixed or hyphenated form must be
     answered from the store rather than asked again.
     """
-    _confirm(repository)
+    _confirm(repository, operation=operation)
 
     resolution = resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=printed,
         repository=repository,
+        operation=operation,
     )
 
     assert resolution.fact is not None
@@ -251,14 +273,16 @@ def test_every_printed_spelling_of_one_identifier_finds_the_one_record(
 
 def test_a_different_counterparty_is_not_answered_by_this_one(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A fact confirmed about one entity must not leak onto another."""
-    _confirm(repository)
+    _confirm(repository, operation=operation)
 
     resolution = resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_OTHER_CIF,
         repository=repository,
+        operation=operation,
     )
 
     assert resolution.fact is None
@@ -266,6 +290,7 @@ def test_a_different_counterparty_is_not_answered_by_this_one(
 
 def test_the_remembered_fact_is_attributed_to_the_operator(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A classification standing on this must record that a person said so.
 
@@ -273,13 +298,14 @@ def test_the_remembered_fact_is_attributed_to_the_operator(
     state it, and an envelope claiming otherwise would send an auditor to a page
     that never carried the answer.
     """
-    stored = _confirm(repository)
+    stored = _confirm(repository, operation=operation)
 
     assert stored.source is ClassifierInputSource.OPERATOR_ASSERTION
     resolution = resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_SUPPLIER_CIF,
         repository=repository,
+        operation=operation,
     )
     assert resolution.fact is not None
     assert resolution.fact.source is ClassifierInputSource.OPERATOR_ASSERTION
@@ -310,15 +336,17 @@ def test_a_document_sourced_fact_is_refused_by_the_model() -> None:
 
 def test_agreeing_printed_evidence_corroborates_rather_than_contradicts(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Evidence matching the confirmed fact leaves the fact usable."""
-    _confirm(repository)
+    _confirm(repository, operation=operation)
 
     resolution = resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_SUPPLIER_CIF,
         evidenced_scope=IvaTerritorialScope.from_registry("es_canarias"),
         repository=repository,
+        operation=operation,
     )
 
     assert resolution.contradiction is None
@@ -328,6 +356,7 @@ def test_agreeing_printed_evidence_corroborates_rather_than_contradicts(
 
 def test_disagreeing_printed_evidence_yields_a_contradiction_and_no_fact(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Neither side wins, and the caller is left nothing to proceed on.
 
@@ -336,13 +365,14 @@ def test_disagreeing_printed_evidence_yields_a_contradiction_and_no_fact(
     Both figures are carried and the fact is withheld, so a consumer reading
     ``fact`` cannot act on a value the evidence disputes.
     """
-    _confirm(repository)
+    _confirm(repository, operation=operation)
 
     resolution = resolve_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_SUPPLIER_CIF,
         evidenced_scope=IvaTerritorialScope.from_registry("eu_member"),
         repository=repository,
+        operation=operation,
     )
 
     assert resolution.contradicted
@@ -358,6 +388,7 @@ def test_disagreeing_printed_evidence_yields_a_contradiction_and_no_fact(
 
 def test_reconfirming_the_same_territory_is_a_no_op(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A retry returns the stored record, unre-stamped.
 
@@ -365,7 +396,7 @@ def test_reconfirming_the_same_territory_is_a_no_op(
     confirmation, which is exactly what an audit of "when did we decide this"
     must not be told.
     """
-    first = _confirm(repository, note="confirmed by telephone")
+    first = _confirm(repository, note="confirmed by telephone", operation=operation)
     again = record_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier="ESB-0001501-6",
@@ -374,6 +405,7 @@ def test_reconfirming_the_same_territory_is_a_no_op(
         note="confirmed by telephone",
         asserted_at=datetime(2026, 9, 1, tzinfo=UTC),
         repository=repository,
+        operation=operation,
     )
 
     assert again == first
@@ -383,12 +415,13 @@ def test_reconfirming_the_same_territory_is_a_no_op(
 
 def test_asserting_a_different_territory_refuses_rather_than_overwriting(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A silent overwrite would reclassify every invoice already derived under the old answer."""
-    _confirm(repository)
+    _confirm(repository, operation=operation)
 
     with pytest.raises(CounterpartyEstablishmentConflictError) as raised:
-        _confirm(repository, scope=IvaTerritorialScope.from_registry("es_mainland"))
+        _confirm(repository, scope=IvaTerritorialScope.from_registry("es_mainland"), operation=operation)
 
     context = raised.value.context
     assert context is not None
@@ -399,6 +432,7 @@ def test_asserting_a_different_territory_refuses_rather_than_overwriting(
         bucket_id=_BUCKET_ID,
         tax_identifier=_SUPPLIER_CIF,
         repository=repository,
+        operation=operation,
     )
     assert resolution.fact is not None
     assert resolution.fact.value == IvaTerritorialScope.from_registry("es_canarias")
@@ -406,31 +440,35 @@ def test_asserting_a_different_territory_refuses_rather_than_overwriting(
 
 def test_withdrawing_a_fact_is_the_route_to_correcting_one(
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Correction is a deliberate two-step, so retracting an answer is visible."""
-    _confirm(repository)
+    _confirm(repository, operation=operation)
 
     assert forget_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_SUPPLIER_CIF,
         repository=repository,
+        operation=operation,
     )
     assert (
         resolve_confirmed_counterparty_facts(
             bucket_id=_BUCKET_ID,
             tax_identifier=_SUPPLIER_CIF,
             repository=repository,
+            operation=operation,
         ).fact
         is None
     )
 
-    corrected = _confirm(repository, scope=IvaTerritorialScope.from_registry("es_mainland"))
+    corrected = _confirm(repository, scope=IvaTerritorialScope.from_registry("es_mainland"), operation=operation)
     assert corrected.territorial_scope == IvaTerritorialScope.from_registry("es_mainland")
 
     assert not forget_confirmed_counterparty_facts(
         bucket_id=_BUCKET_ID,
         tax_identifier=_OTHER_CIF,
         repository=repository,
+        operation=operation,
     )
 
 
@@ -487,6 +525,7 @@ def test_the_remembered_fact_unblocks_the_criteria_assembly(
                     bucket_id=_BUCKET_ID,
                     tax_identifier=_SUPPLIER_CIF,
                     repository=repository,
+                    operation=_authority_operation_for_test,
                 ).fact,
             ),
             operation=_authority_operation_for_test,
@@ -494,12 +533,13 @@ def test_the_remembered_fact_unblocks_the_criteria_assembly(
         assert not blocked.assembled
         assert "issuer_residency" in {gap.field for gap in blocked.missing}
 
-        _confirm(repository)
+        _confirm(repository, operation=_authority_operation_for_test)
 
         remembered = resolve_confirmed_counterparty_facts(
             bucket_id=_BUCKET_ID,
             tax_identifier=_SUPPLIER_CIF,
             repository=repository,
+            operation=_authority_operation_for_test,
         ).fact
         assert remembered is not None
 

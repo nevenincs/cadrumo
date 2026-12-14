@@ -442,7 +442,12 @@ class WithholdingSourceResolver:
             phase_source_modelo=composition.capital_disclosure_retenciones,
         )
 
-    def _declared_perceptors(self, observations: tuple[WithholdingObservation, ...]) -> DeclaredPerceptors | None:
+    def _declared_perceptors(
+        self,
+        observations: tuple[WithholdingObservation, ...],
+        *,
+        operation: PinnedAuthorityOperation,
+    ) -> DeclaredPerceptors | None:
         """Return each perceptor with its declared filing name, or ``None`` where names are not read."""
         if self._filing_names is None:
             return None
@@ -457,6 +462,7 @@ class WithholdingSourceResolver:
                 for observation in observations
             ),
             self._filing_names,
+            operation=operation,
         )
 
     def resolve(self, context: CalculationSourceContext) -> CalculationSourceResolution:
@@ -486,7 +492,8 @@ class WithholdingSourceResolver:
         # makes the zero loud (no-silent-under-declaration), never a hard refusal.
         binding_values = resolve_withholding_binding_values(context.revision, observations)
         try:
-            perceptors = self._declared_perceptors(observations)
+            with source_context_operation(context) as operation:
+                perceptors = self._declared_perceptors(observations, operation=operation)
         except InvoiceSourcePersistenceError as exc:
             return storage_degradation_resolution(
                 resolver_id=self.resolver_id,
