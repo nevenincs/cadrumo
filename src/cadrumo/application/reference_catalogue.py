@@ -26,7 +26,7 @@ from ..core.modelo import Modelo
 from ..core.period import Period, PeriodError, is_filing_period_token
 from ..core.tax_domain import TaxDomain
 from ..domain.auth.apoderamientos.catalogue import load_default_catalogue
-from ..domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.calculations.registry.authority_artifact import AuthorityGenerationPin
 from ..domain.calculations.registry.query_reports import ModeloBindingsReport, ModeloCasillasReport, ModeloListRow
 from ..domain.calculations.registry.schema_input_kind import InputKind
@@ -200,15 +200,15 @@ class PinnedReferenceRead[ReportT]:
     generation: AuthorityGenerationPin
 
 
-def read_pinned_reference[ReportT](read: Callable[[PinnedAuthorityOperation], ReportT]) -> PinnedReferenceRead[ReportT]:
+def read_pinned_reference[ReportT](
+    read: Callable[[PinnedAuthorityOperation], ReportT], *, operation: PinnedAuthorityOperation
+) -> PinnedReferenceRead[ReportT]:
     """Answer one public reference read under a single pin of the published authority.
 
-    The generation is taken while the pin is still held, so the report and the
-    provenance it is returned with always name the same publication. A missing
-    or corrupt publication refuses here; no source tree is read in its place.
+    The report and the generation returned with it come from the one pin, so the
+    provenance always names the publication that answered.
     """
-    with bundled_indexed_authority().operation() as operation:
-        return PinnedReferenceRead(report=read(operation), generation=operation.generation)
+    return PinnedReferenceRead(report=read(operation), generation=operation.generation)
 
 
 @dataclass(frozen=True, slots=True)

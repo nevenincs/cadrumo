@@ -6,6 +6,7 @@ from typing import Any
 
 from cadrumo.application.corpus_search.reference_search import search_reference_corpus
 from cadrumo.application.reference_catalogue import read_pinned_reference
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .bounded_pages import REPLY_BYTES, CursorRefusedError, encoded_size, page_text
 from .protocol_contract import public_value
@@ -25,7 +26,10 @@ def corpus_query(args: dict[str, Any], language: str) -> dict[str, Any]:
     """
     query = args["query"]
     limit = args.get("limit", _CORPUS_LIMIT)
-    answer = read_pinned_reference(lambda operation: search_reference_corpus(query, limit=limit, operation=operation))
+    with bundled_indexed_authority().operation() as operation:
+        answer = read_pinned_reference(
+            lambda pinned: search_reference_corpus(query, limit=limit, operation=pinned), operation=operation
+        )
     terminology = [public_value(hit) for hit in answer.report.terminology]
     envelope = {
         "outcome": "found",

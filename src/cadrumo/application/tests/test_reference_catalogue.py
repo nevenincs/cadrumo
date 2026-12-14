@@ -405,7 +405,7 @@ def test_a_pinned_reference_read_reports_the_generation_its_reader_was_given(
         seen.append(pinned)
         return catalogue.read_support_matrix(operation=pinned)
 
-    answer = catalogue.read_pinned_reference(read)
+    answer = catalogue.read_pinned_reference(read, operation=operation)
 
     assert len(seen) == 1
     assert answer.generation == seen[0].generation
@@ -415,9 +415,10 @@ def test_a_pinned_reference_read_reports_the_generation_its_reader_was_given(
 
 
 def test_a_pinned_reference_read_lets_the_readers_refusal_through_unchanged() -> None:
-    with pytest.raises(catalogue.CededAutonomicModeloError):
+    with pytest.raises(catalogue.CededAutonomicModeloError), bundled_indexed_authority().operation() as operation:
         catalogue.read_pinned_reference(
-            lambda pinned: catalogue.describe_modelo(_CEDED[0], year=None, period=None, as_of=None, operation=pinned)
+            lambda pinned: catalogue.describe_modelo(_CEDED[0], year=None, period=None, as_of=None, operation=pinned),
+            operation=operation,
         )
 
 

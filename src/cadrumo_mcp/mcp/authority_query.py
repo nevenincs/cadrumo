@@ -23,6 +23,7 @@ from cadrumo.core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
 from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.tax_domain import TaxDomain
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
 from cadrumo.domain.portals.categories import PortalCategory
 from cadrumo.domain.portals.errors import PortalRegistryError
@@ -78,32 +79,41 @@ def _identifier[IdentifierT](build: Callable[[str], IdentifierT], value: str) ->
         raise ValueError("invalid authority query coordinates") from error
 
 
-def _pinned_report(query: str, args: dict[str, Any], as_of: date | None) -> PinnedReferenceRead[object]:
+def _pinned_report(
+    query: str, args: dict[str, Any], as_of: date | None, *, operation: PinnedAuthorityOperation
+) -> PinnedReferenceRead[object]:
     if query == "bindings":
         return catalogue.read_pinned_reference(
             lambda operation: catalogue.list_bindings(
                 args["modelo"], year=args["filing_year"], period=args.get("period"), as_of=as_of, operation=operation
-            )
+            ),
+            operation=operation,
         )
     if query == "support":
-        return catalogue.read_pinned_reference(lambda operation: catalogue.read_support_matrix(operation=operation))
+        return catalogue.read_pinned_reference(
+            lambda operation: catalogue.read_support_matrix(operation=operation), operation=operation
+        )
     if query == "modelos":
         domain = _identifier(TaxDomain, args["domain"]) if "domain" in args else None
         return catalogue.read_pinned_reference(
-            lambda operation: catalogue.list_modelos(year=args.get("filing_year"), domain=domain, operation=operation)
+            lambda operation: catalogue.list_modelos(year=args.get("filing_year"), domain=domain, operation=operation),
+            operation=operation,
         )
     if query in {"describe", "casillas", "casilla", "formulas"}:
-        return _scoped_report(query, args, as_of)
-    return _reference_report(query, args)
+        return _scoped_report(query, args, as_of, operation=operation)
+    return _reference_report(query, args, operation=operation)
 
 
-def _scoped_report(query: str, args: dict[str, Any], as_of: date | None) -> PinnedReferenceRead[object]:
+def _scoped_report(
+    query: str, args: dict[str, Any], as_of: date | None, *, operation: PinnedAuthorityOperation
+) -> PinnedReferenceRead[object]:
     modelo, year, period = args["modelo"], args.get("filing_year"), args.get("period")
     if query == "describe":
         return catalogue.read_pinned_reference(
             lambda operation: catalogue.describe_modelo(
                 modelo, year=year, period=period, as_of=as_of, operation=operation
-            )
+            ),
+            operation=operation,
         )
     if query == "casillas":
         input_kind = InputKind(args["input_kind"]) if "input_kind" in args else None
@@ -118,35 +128,47 @@ def _scoped_report(query: str, args: dict[str, Any], as_of: date | None) -> Pinn
                 form_number=args.get("form_number"),
                 casilla_number=args.get("casilla_number"),
                 operation=operation,
-            )
+            ),
+            operation=operation,
         )
     if query == "casilla":
         return catalogue.read_pinned_reference(
             lambda operation: catalogue.describe_casilla(
                 modelo, args["casilla"], year=year, period=period, as_of=as_of, operation=operation
-            )
+            ),
+            operation=operation,
         )
     return catalogue.read_pinned_reference(
-        lambda operation: catalogue.list_formulas(modelo, year=year, period=period, as_of=as_of, operation=operation)
+        lambda operation: catalogue.list_formulas(modelo, year=year, period=period, as_of=as_of, operation=operation),
+        operation=operation,
     )
 
 
-def _reference_report(query: str, args: dict[str, Any]) -> PinnedReferenceRead[object]:
+def _reference_report(
+    query: str, args: dict[str, Any], *, operation: PinnedAuthorityOperation
+) -> PinnedReferenceRead[object]:
     # These catalogues ship beside the authority; the answer still names the generation it was read under.
     if query == "categories":
-        return catalogue.read_pinned_reference(lambda _operation: catalogue.read_ledger_categories())
+        return catalogue.read_pinned_reference(
+            lambda _operation: catalogue.read_ledger_categories(), operation=operation
+        )
     if query == "portals":
         category = PortalCategory(args["category"]) if "category" in args else None
         modelo = _identifier(Modelo, args["modelo"]) if "modelo" in args else None
         return catalogue.read_pinned_reference(
-            lambda operation: catalogue.list_portals(category=category, modelo=modelo, operation=operation)
+            lambda operation: catalogue.list_portals(category=category, modelo=modelo, operation=operation),
+            operation=operation,
         )
     if query == "portal":
-        return catalogue.read_pinned_reference(lambda _operation: catalogue.view_portal(args["portal"]))
+        return catalogue.read_pinned_reference(
+            lambda _operation: catalogue.view_portal(args["portal"]), operation=operation
+        )
     if query == "auth_providers":
-        return catalogue.read_pinned_reference(lambda _operation: catalogue.list_auth_providers())
+        return catalogue.read_pinned_reference(lambda _operation: catalogue.list_auth_providers(), operation=operation)
     if query == "apoderado_scopes":
-        return catalogue.read_pinned_reference(lambda operation: catalogue.list_apoderado_scopes(operation=operation))
+        return catalogue.read_pinned_reference(
+            lambda operation: catalogue.list_apoderado_scopes(operation=operation), operation=operation
+        )
     raise ValueError("unknown authority query")
 
 
@@ -256,7 +278,8 @@ def authority_query(args: dict[str, Any], language: str) -> dict[str, Any]:
     """Return one canonical public report under a single publication pin, its own sentences in ``language``."""
     query, as_of = _validated_query(args)
     try:
-        answer = _pinned_report(query, args, as_of)
+        with bundled_indexed_authority().operation() as operation:
+            answer = _pinned_report(query, args, as_of, operation=operation)
         envelope = {
             "outcome": "published",
             "logical_generation": answer.generation.logical_generation,
