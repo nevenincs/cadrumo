@@ -20,8 +20,8 @@ from ....core.bucket_pointer import resolve_active_bucket_id
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ....core.json_contract import ResolvedPreconditionAction
-from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ..common import emit_envelope, resolve_cli_precondition_action
+from ..state_projection_support import authority_operation
 from .operation_profile_view import profile_view_cli_notices, resolve_profile_output_language
 from .status_rendering import blocked_readiness_status
 
@@ -30,8 +30,7 @@ _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iv
 
 def _unregistered_status(ctx: typer.Context) -> None:
     """Retain public empty/dangling diagnostics without opening profile custody."""
-    with bundled_indexed_authority().operation() as operation:
-        health = assess_active_profile_health(operation=operation, include_private_record=False)
+    health = assess_active_profile_health(operation=authority_operation(ctx), include_private_record=False)
     # Dispatch permits this route only when public discovery found no live
     # capsule. A concurrent registration must not turn it into a private read.
     if health.status not in {ProfileHealthStatus.NONE, ProfileHealthStatus.DANGLING_POINTER}:
