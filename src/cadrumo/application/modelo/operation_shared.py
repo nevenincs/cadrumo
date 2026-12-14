@@ -104,7 +104,9 @@ def resolve_active_workflow_profile(operation: PinnedAuthorityOperation) -> Taxp
     from ..wizard.status import load_active_taxpayer_profile
     from ..workflow.persistence import workflow_state_repository
 
-    return load_active_taxpayer_profile(workflow_state_repository().load(), schema=operation.profile_schema())
+    return load_active_taxpayer_profile(
+        workflow_state_repository().load(), operation=operation, schema=operation.profile_schema()
+    )
 
 
 def require_owning_work_unit_subject(

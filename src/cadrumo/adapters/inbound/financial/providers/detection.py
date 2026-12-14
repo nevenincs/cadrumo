@@ -20,6 +20,7 @@ from .....core.external_constants import (
     XLSX_EXTENSION,
 )
 from .....core.logging import get_logger
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .base import FinancialProvider, require_admissible_source
 from .csv import CsvProvider
 from .mapped_tabular import MappedTabularProvider
@@ -61,7 +62,7 @@ def _exact_layout_candidates(path: Path) -> tuple[FinancialProvider, ...]:
     return _header_layout_candidates(head)
 
 
-def detect_provider(path: Path) -> FinancialProvider | None:
+def detect_provider(path: Path, *, operation: PinnedAuthorityOperation) -> FinancialProvider | None:
     """Return the first provider that validates the source successfully.
 
     Walks an extension- and content-prioritised candidate list and
@@ -77,6 +78,7 @@ def detect_provider(path: Path) -> FinancialProvider | None:
 
     Args:
         path: Source document to classify.
+        operation: The caller's pinned authority context for source validation.
 
     Returns:
         The matching :class:`FinancialProvider`, the first provider blocked
@@ -91,7 +93,11 @@ def detect_provider(path: Path) -> FinancialProvider | None:
     providers = ordered_candidates(path)
     blocked_by_reader: FinancialProvider | None = None
     for provider in providers:
-        validation = provider.validate_source(path)
+        validation = (
+            provider.validate_source_with_operation(path, operation=operation)
+            if isinstance(provider, PdfStatementProvider)
+            else provider.validate_source(path)
+        )
         if validation.is_valid:
             _logger.debug("detect_provider: matched %s for %s", provider.name, path.name)
             return provider

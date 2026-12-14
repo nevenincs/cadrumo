@@ -194,6 +194,7 @@ async def test_live_capture_auth_denial_discards_staged_browser_state(
             operation="synthetic-live-capture",
             target_url=None,
             profile_decode_context=pinned.profile_decode_context(),
+            authority_operation=pinned,
             effect_guard=deny_commit,
             on_session_write=record_effect,
         )
@@ -219,6 +220,7 @@ async def test_live_capture_auth_denial_discards_staged_browser_state(
             operation="synthetic-live-capture",
             target_url=None,
             profile_decode_context=pinned.profile_decode_context(),
+            authority_operation=pinned,
             effect_guard=allow_commit,
             on_session_write=record_effect,
         )

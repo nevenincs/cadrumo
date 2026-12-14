@@ -735,10 +735,19 @@ def _prepare_import_file(
     )
     try:
         if source_provider is None:
-            prepared = prepare_ledger_source_import(command, ports=ports.import_ports, own_accounts=own_accounts)
+            prepared = prepare_ledger_source_import(
+                command,
+                ports=ports.import_ports,
+                operation=ports.operation,
+                own_accounts=own_accounts,
+            )
         else:
             prepared = prepare_ledger_source_import(
-                command, ports=ports.import_ports, own_accounts=own_accounts, source_provider=source_provider
+                command,
+                ports=ports.import_ports,
+                operation=ports.operation,
+                own_accounts=own_accounts,
+                source_provider=source_provider,
             )
     except LedgerImportReaderUnavailableError as exc:
         verdict = exc.terminal_precondition_verdict

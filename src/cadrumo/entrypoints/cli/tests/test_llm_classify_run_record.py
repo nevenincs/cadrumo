@@ -94,7 +94,9 @@ def test_suggest_llm_classification_records_one_run_on_success(profile: TestRunt
 
         run_recorder = LLMRunRecorder(root_dir=storage_path(StorageCategory.LLM_RUN_RECORD, settings=profile.settings))
         assert run_recorder.load_records() == ()
-        ports = compose_ledger_llm(bucket_id=_BUCKET_ID, settings=profile.settings).ports
+        ports = compose_ledger_llm(
+            bucket_id=_BUCKET_ID, settings=profile.settings, operation=_authority_operation_for_test
+        ).ports
 
         suggestion = suggest_llm_classification(
             bucket_id=_BUCKET_ID,
@@ -129,7 +131,9 @@ def test_suggest_llm_classification_records_one_run_on_failure(profile: TestRunt
         )
 
         run_recorder = LLMRunRecorder(root_dir=storage_path(StorageCategory.LLM_RUN_RECORD, settings=profile.settings))
-        ports = compose_ledger_llm(bucket_id=_BUCKET_ID, settings=profile.settings).ports
+        ports = compose_ledger_llm(
+            bucket_id=_BUCKET_ID, settings=profile.settings, operation=_authority_operation_for_test
+        ).ports
 
         with pytest.raises(LLMClassifierError):
             suggest_llm_classification(

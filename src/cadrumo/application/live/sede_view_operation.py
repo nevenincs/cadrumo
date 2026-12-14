@@ -493,6 +493,7 @@ class SedeViewExecutor:
             certificate_secret_backend_factory=self._certificate_secret_backend_factory,
             browser_session_factory=self._browser_session_factory,
             operator_scope_ports=self._operator_scope_ports,
+            authority_operation=context.authority_operation,
         )
         browser = await self._view_browser_factory(
             SedeViewOpening(

@@ -143,6 +143,7 @@ async def test_enrolled_local_custody_never_substitutes_for_provider_verificatio
                 certificate_credentials=ActiveCertificateCredentials(),
                 operator_scope_ports=build_operator_scope_ports(),
                 profile_decode_context=operation.profile_decode_context(),
+                authority_operation=operation,
             )
 
         with (

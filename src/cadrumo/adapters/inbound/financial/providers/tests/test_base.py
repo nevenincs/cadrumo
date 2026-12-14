@@ -28,12 +28,12 @@ from ..base import (
     parse_date_value,
 )
 from ..csv import CsvProvider
-from ..detection import detect_provider
 from ..mapped_tabular import MappedTabularProvider
 from ..ofx import OfxProvider
 from ..pdf_statement import PdfStatementProvider
 from ..xls import XlsProvider
 from ..xlsx import XlsxProvider
+from .provider_detection_support import detect_provider_with_test_operation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 _YEAR = filing_year_envelope().horizon
@@ -83,7 +83,7 @@ def test_detect_provider_uses_extension_and_validation() -> None:
         ("synthetic-transactions.xlsx", "XLSX provider"),
         ("synthetic-transactions.ofx", "OFX provider"),
     ):
-        provider = detect_provider(_FIXTURES / fixture_name)
+        provider = detect_provider_with_test_operation(_FIXTURES / fixture_name)
         assert provider is not None, fixture_name
         assert provider.name == provider_name, fixture_name
 

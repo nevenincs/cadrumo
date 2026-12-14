@@ -500,13 +500,13 @@ def resolve_confirmed_establishment(
     state = workflow_state_repository().load()
     transaction_date = invoice_date if invoice_date is not None else parse_iso8601_date(draft.invoice_date)
     filer_scope, filer_item = confirm_establishment_filer_scope(
-        state.active_profile_record(),
+        state.active_profile_record(operation=operation),
         effective_date=transaction_date,
         operation=operation,
         category_stated=operator_category is not None,
     )
     try:
-        profile = load_active_taxpayer_profile(state, schema=operation.profile_schema())
+        profile = load_active_taxpayer_profile(state, operation=operation, schema=operation.profile_schema())
     except WizardStatusError:
         profile = None
 
@@ -519,7 +519,7 @@ def resolve_confirmed_establishment(
         SupplyNature.GOODS if distance_sale_to_consumer else supply_nature,
         transaction_date,
         filer_distance_sale_place(
-            state.active_profile_record(),
+            state.active_profile_record(operation=operation),
             on=transaction_date,
             dispatch_member_state=dispatch_member_state,
             operation=operation,

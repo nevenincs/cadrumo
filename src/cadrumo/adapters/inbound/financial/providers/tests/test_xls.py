@@ -21,9 +21,9 @@ from ......domain.transactions.raw_transaction import SourceFormat
 from ......tests.inventory import FIXTURES_DIR
 from ......tests.xls_fixtures import XlsFormula, xls_workbook_bytes
 from ..base import InvalidFinancialSourceError, ParsedLedgerRow
-from ..detection import detect_provider
 from ..xls import XlsProvider
 from ..xlsx import XlsxProvider
+from .provider_detection_support import detect_provider_with_test_operation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
 _YEAR = filing_year_envelope().horizon
@@ -156,5 +156,5 @@ def test_auto_detection_reads_an_xls_statement_by_suffix_and_by_signature(tmp_pa
     named.write_bytes(workbook)
     unnamed.write_bytes(workbook)
 
-    assert isinstance(detect_provider(named), XlsProvider)
-    assert isinstance(detect_provider(unnamed), XlsProvider)
+    assert isinstance(detect_provider_with_test_operation(named), XlsProvider)
+    assert isinstance(detect_provider_with_test_operation(unnamed), XlsProvider)

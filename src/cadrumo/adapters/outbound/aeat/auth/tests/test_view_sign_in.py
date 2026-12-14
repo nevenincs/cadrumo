@@ -138,6 +138,7 @@ async def _panel(
         certificate_secret_backend_factory=CERTIFICATE_SECRET_BACKEND_FACTORY,
         browser_session_factory=factory,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        authority_operation=operation,
     )
     sink = RecordingViewSink()
     playwright, session = await open_real_browser_session(boundary=boundary, settings=settings, profile_name=name)
@@ -199,6 +200,7 @@ async def _reuses_the_published_session(
         target_url=None,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
         profile_decode_context=operation.profile_decode_context(),
+        authority_operation=operation,
         effect_guard=OperationHost().effect_guard,
         on_session_write=OperationHost().report,
     )

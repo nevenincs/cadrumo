@@ -243,8 +243,8 @@ def _unused_consent_dispatch_pages(
     raise AssertionError((bucket_id, before_row_id, limit))
 
 
-def _unused_off_host_read_askable(*, bucket_id: str) -> bool:
-    raise AssertionError(bucket_id)
+def _unused_off_host_read_askable(*, bucket_id: str, operation: object) -> bool:
+    raise AssertionError((bucket_id, operation))
 
 
 class _UnopenedEvidenceRecords(EvidenceRecordsReader):

@@ -47,7 +47,7 @@ from cadrumo.application.tests.operator_scope_fakes import (
 from cadrumo.application.workflow.persistence import workflow_state_repository
 from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.config import Settings, load_settings, override_settings
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 _OPERATOR_SCOPE_PORTS = build_inward_operator_scope_ports_for_active_route()
 
@@ -67,6 +67,8 @@ _isolated_backend = bucket_session_storage_fixture(_BUCKET_ID)
 
 def _resolve_provider_kind_for_test(
     settings: Settings,
+    *,
+    operation: PinnedAuthorityOperation,
     requested_provider: AuthProviderKind | None = None,
 ) -> AuthProviderKind:
     """Bind the public provider resolver to this profile integration fixture."""
@@ -77,6 +79,7 @@ def _resolve_provider_kind_for_test(
         requested_provider=requested_provider.value if requested_provider is not None else None,
         fallback_provider=(settings.cadrumo_auth_provider or AuthProviderKind.CERTIFICATE).value,
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        operation=operation,
     )
     if resolved is None:
         raise AssertionError("provider resolver returned no provider for a live session")
@@ -91,7 +94,9 @@ def _register_profile_selecting(provider: AuthProviderKind | None) -> None:
     workflow_state_repository().update(lambda state: update_auth(state, provider=provider.value))
 
 
-def test_the_persisted_selection_is_resolved_when_settings_name_no_provider() -> None:
+def test_the_persisted_selection_is_resolved_when_settings_name_no_provider(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """The configured provider reaches the live path with no settings help.
 
     This is the operator's real machine: nothing exports a provider, so a
@@ -102,10 +107,10 @@ def test_the_persisted_selection_is_resolved_when_settings_name_no_provider() ->
 
     with override_settings(cadrumo_auth_provider=None) as settings:
         assert settings.cadrumo_auth_provider is None
-        assert _resolve_provider_kind_for_test(settings) is AuthProviderKind.CLAVE_MOVIL
+        assert _resolve_provider_kind_for_test(settings, operation=operation) is AuthProviderKind.CLAVE_MOVIL
 
 
-def test_the_persisted_selection_beats_a_divergent_settings_default() -> None:
+def test_the_persisted_selection_beats_a_divergent_settings_default(operation: PinnedAuthorityOperation) -> None:
     """Settings is a fallback, never an override.
 
     The settings value is deliberately the OTHER provider, so a pass here
@@ -115,10 +120,10 @@ def test_the_persisted_selection_beats_a_divergent_settings_default() -> None:
     _register_profile_selecting(AuthProviderKind.CLAVE_MOVIL)
 
     with override_settings(cadrumo_auth_provider=AuthProviderKind.CERTIFICATE) as settings:
-        assert _resolve_provider_kind_for_test(settings) is AuthProviderKind.CLAVE_MOVIL
+        assert _resolve_provider_kind_for_test(settings, operation=operation) is AuthProviderKind.CLAVE_MOVIL
 
 
-def test_an_explicit_kind_still_wins_over_the_persisted_selection() -> None:
+def test_an_explicit_kind_still_wins_over_the_persisted_selection(operation: PinnedAuthorityOperation) -> None:
     """A caller naming a provider outranks both other sources.
 
     Without this, the fix would have replaced a settings-shaped defect with
@@ -128,12 +133,14 @@ def test_an_explicit_kind_still_wins_over_the_persisted_selection() -> None:
     _register_profile_selecting(AuthProviderKind.CLAVE_MOVIL)
 
     with override_settings(cadrumo_auth_provider=None) as settings:
-        resolved = _resolve_provider_kind_for_test(settings, AuthProviderKind.CERTIFICATE)
+        resolved = _resolve_provider_kind_for_test(
+            settings, operation=operation, requested_provider=AuthProviderKind.CERTIFICATE
+        )
 
     assert resolved is AuthProviderKind.CERTIFICATE
 
 
-def test_the_settings_fallback_applies_only_with_nothing_persisted() -> None:
+def test_the_settings_fallback_applies_only_with_nothing_persisted(operation: PinnedAuthorityOperation) -> None:
     """With no operator choice recorded, the deployment default is honoured.
 
     Pinning this direction too keeps the precedence a three-way ordering
@@ -143,15 +150,15 @@ def test_the_settings_fallback_applies_only_with_nothing_persisted() -> None:
     _register_profile_selecting(None)
 
     with override_settings(cadrumo_auth_provider=AuthProviderKind.CLAVE_MOVIL) as settings:
-        assert _resolve_provider_kind_for_test(settings) is AuthProviderKind.CLAVE_MOVIL
+        assert _resolve_provider_kind_for_test(settings, operation=operation) is AuthProviderKind.CLAVE_MOVIL
 
 
-def test_nothing_configured_anywhere_resolves_the_certificate_default() -> None:
+def test_nothing_configured_anywhere_resolves_the_certificate_default(operation: PinnedAuthorityOperation) -> None:
     """The documented terminal default survives, so the fix narrows nothing."""
     _register_profile_selecting(None)
 
     with override_settings(cadrumo_auth_provider=None) as settings:
-        assert _resolve_provider_kind_for_test(settings) is AuthProviderKind.CERTIFICATE
+        assert _resolve_provider_kind_for_test(settings, operation=operation) is AuthProviderKind.CERTIFICATE
 
 
 class _BrowserLaunchReachedError(Exception):
@@ -212,6 +219,7 @@ def test_the_live_lane_profile_reaches_the_provider_step_on_a_clean_storage_root
                             operation="live-lane-profile-offline-proof",
                             operator_scope_ports=operator_scope_ports,
                             profile_decode_context=operation.profile_decode_context(),
+                            authority_operation=operation,
                         )
                     )
             assert keyring.get_keyring() is ambient_keyring

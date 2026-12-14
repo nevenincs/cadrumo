@@ -23,7 +23,7 @@ the result, keyed by the content address of the bytes.
 from __future__ import annotations
 
 import io
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import override
@@ -46,6 +46,7 @@ from .....core.document_shape import pdf_header_present
 from .....core.errors.error_codes import resolve_error_message
 from .....core.errors.hierarchy import CadrumoError
 from .....core.logging import get_logger
+from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.transactions.raw_transaction import SourceFormat
 from ...pdf.redaction import INPUT_PDF_SOURCE_LABEL
 from .base import (
@@ -80,6 +81,13 @@ class _StatementRead:
     page_count: int
 
 
+_ScannedPageTranscriber = Callable[
+    [StatementReaderPort, bytes | bytearray, str, tuple[str, ...]],
+    Mapping[int, DocumentTranscription],
+]
+_StatementReadKey = tuple[str, str]
+
+
 class PdfStatementProvider(FinancialProvider):
     """Ingest bank movements from a PDF statement of any layout.
 
@@ -104,11 +112,24 @@ class PdfStatementProvider(FinancialProvider):
         self.reader_factory: StatementReaderFactory | None = (
             reader_factory if reader_factory is not None else statement_reader_factory()
         )
-        self._reads: dict[str, _StatementRead] = {}
+        self._reads: dict[_StatementReadKey, _StatementRead] = {}
         self._protected_content = protected_content
 
     @override
     def validate_source(self, path: Path) -> ProviderValidation:
+        """Validate text-layer pages without asking a model for scanned pages."""
+        return self._validate_source(path, read=self._read_without_operation)
+
+    def validate_source_with_operation(self, path: Path, *, operation: PinnedAuthorityOperation) -> ProviderValidation:
+        """Validate the complete statement using the caller's pinned operation."""
+        return self._validate_source(
+            path,
+            read=lambda source_bytes: self._read_with_operation(source_bytes, operation=operation),
+        )
+
+    def _validate_source(
+        self, path: Path, *, read: Callable[[bytes | bytearray], _StatementRead]
+    ) -> ProviderValidation:
         """Read the statement and report every movement that was not accepted.
 
         Validation is the full read: every dropped proposal and every
@@ -129,7 +150,7 @@ class PdfStatementProvider(FinancialProvider):
         if self.reader_factory is None:
             return ProviderValidation(is_valid=False, warnings=(_NO_READER,))
         try:
-            read = self._read(source_bytes)
+            statement_read = read(source_bytes)
         except InvalidFinancialSourceError as exc:
             return ProviderValidation(is_valid=False, warnings=(resolve_error_message(exc),))
         except LedgerImportReaderUnavailableError as exc:
@@ -141,19 +162,30 @@ class PdfStatementProvider(FinancialProvider):
                 warnings=(statement_reader_refusal_reason(),),
                 reader_unavailable_verdict=verdict,
             )
-        statement = read.statement
+        statement = statement_read.statement
         return ProviderValidation(
             is_valid=bool(statement.movements),
             warnings=(*statement.warnings, *statement.refusals),
             detected_encoding="pdfplumber",
             detected_dialect=(
-                f"pages={read.page_count};movements={len(statement.movements)};"
+                f"pages={statement_read.page_count};movements={len(statement.movements)};"
                 f"reconciliation={statement.reconciliation.value}"
             ),
         )
 
     @override
     def ingest(self, path: Path) -> Iterator[ParsedLedgerRow]:
+        """Ingest text-layer pages without asking a model for scanned pages."""
+        yield from self._ingest(path, read=self._read_without_operation)
+
+    def ingest_with_operation(self, path: Path, *, operation: PinnedAuthorityOperation) -> Iterator[ParsedLedgerRow]:
+        """Ingest the complete statement using the caller's pinned operation."""
+        yield from self._ingest(
+            path,
+            read=lambda source_bytes: self._read_with_operation(source_bytes, operation=operation),
+        )
+
+    def _ingest(self, path: Path, *, read: Callable[[bytes | bytearray], _StatementRead]) -> Iterator[ParsedLedgerRow]:
         """Yield one :class:`ParsedLedgerRow` per anchored, reconciled movement.
 
         Raises:
@@ -171,8 +203,8 @@ class PdfStatementProvider(FinancialProvider):
         if self.reader_factory is None:
             raise InvalidFinancialSourceError(_NO_READER)
         source_sha256 = self._compute_sha256(source_bytes)
-        read = self._read(source_bytes)
-        statement = read.statement
+        statement_read = read(source_bytes)
+        statement = statement_read.statement
         if not statement.importable and statement.movements:
             invalid_lines = {(finding.page, finding.row) for finding in statement.row_findings}
             raise LedgerImportInvalidRowsError(
@@ -190,7 +222,7 @@ class PdfStatementProvider(FinancialProvider):
             raise InvalidFinancialSourceError(
                 "the PDF statement cannot be imported: " + "; ".join(statement.refusals),
             )
-        for source_row_index, movement in enumerate(read.statement.movements, start=1):
+        for source_row_index, movement in enumerate(statement_read.statement.movements, start=1):
             yield build_raw_transaction(
                 provider=self,
                 path=path,
@@ -207,7 +239,7 @@ class PdfStatementProvider(FinancialProvider):
                 currency=movement.currency,
                 counterparty=movement.counterparty,
                 description=movement.description,
-                raw_fields={**movement.printed, "read_by": read.decided_by},
+                raw_fields={**movement.printed, "read_by": statement_read.decided_by},
                 statement_reference=None,
             )
 
@@ -215,10 +247,33 @@ class PdfStatementProvider(FinancialProvider):
         """Return the borrowed original bytes or read a named source."""
         return self._read_source_bytes(path) if self._protected_content is None else self._protected_content
 
-    def _read(self, source_bytes: bytes | bytearray) -> _StatementRead:
+    def _read_without_operation(self, source_bytes: bytes | bytearray) -> _StatementRead:
+        """Read only the text layer when no pinned operation is available."""
+        return self._read(source_bytes, transcribe_scanned_pages=_transcribe_text_layer_only, read_mode="text-layer")
+
+    def _read_with_operation(
+        self, source_bytes: bytes | bytearray, *, operation: PinnedAuthorityOperation
+    ) -> _StatementRead:
+        """Read text and scanned pages through the operation supplied by the importer."""
+        return self._read(
+            source_bytes,
+            transcribe_scanned_pages=lambda reader, data, digest, page_texts: _transcribe(
+                reader, data, digest, page_texts, operation=operation
+            ),
+            read_mode="pinned-operation",
+        )
+
+    def _read(
+        self,
+        source_bytes: bytes | bytearray,
+        *,
+        transcribe_scanned_pages: _ScannedPageTranscriber,
+        read_mode: str,
+    ) -> _StatementRead:
         """Transcribe, read and ground one source once per provider instance."""
         source_sha256 = self._compute_sha256(source_bytes)
-        cached = self._reads.get(source_sha256)
+        cache_key = (source_sha256, read_mode)
+        cached = self._reads.get(cache_key)
         if cached is not None:
             return cached
         factory = self.reader_factory
@@ -227,7 +282,7 @@ class PdfStatementProvider(FinancialProvider):
         page_texts = _extract_page_texts(source_bytes)
         try:
             reader = factory()
-            transcriptions = _transcribe(reader, source_bytes, source_sha256, page_texts)
+            transcriptions = transcribe_scanned_pages(reader, source_bytes, source_sha256, page_texts)
             pages = tuple(
                 StatementPageText(
                     page_number=page_number,
@@ -256,7 +311,7 @@ class PdfStatementProvider(FinancialProvider):
                 statement_problems=(*statement.statement_problems, LedgerImportStatementProblem.PAGES_UNREAD),
             )
         read = _StatementRead(statement=statement, decided_by=reader.decided_by, page_count=len(page_texts))
-        self._reads[source_sha256] = read
+        self._reads[cache_key] = read
         return read
 
 
@@ -265,6 +320,8 @@ def _transcribe(
     source_bytes: bytes | bytearray,
     source_sha256: str,
     page_texts: tuple[str, ...],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> Mapping[int, DocumentTranscription]:
     """Return one transcription per readable page, text layer first, vision for the rest."""
     identity = text_layer_transcriber_identity()
@@ -285,9 +342,30 @@ def _transcribe(
                 bytes(source_bytes),
                 page_numbers=scanned,
                 source_content_sha256=source_sha256,
+                operation=operation,
             ),
         )
     return transcriptions
+
+
+def _transcribe_text_layer_only(
+    reader: StatementReaderPort,
+    source_bytes: bytes | bytearray,
+    source_sha256: str,
+    page_texts: tuple[str, ...],
+) -> Mapping[int, DocumentTranscription]:
+    """Build text-layer transcriptions without asking a reader to use vision."""
+    del reader, source_bytes
+    return {
+        page_number: DocumentTranscription(
+            text=text,
+            page_count=1,
+            source_content_sha256=source_sha256,
+            transcriber=text_layer_transcriber_identity(),
+        )
+        for page_number, text in enumerate(page_texts, start=1)
+        if text
+    }
 
 
 def _extract_page_texts(source_bytes: bytes | bytearray) -> tuple[str, ...]:

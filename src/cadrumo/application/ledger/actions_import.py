@@ -44,6 +44,7 @@ from ...core.optional_extras import OFX_EXTRA, OptionalExtra, optional_extra_ava
 from ...core.period import Period
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import emit_bucket_events
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.currency.models import CurrencyNormalizationStatus, MonetaryAmount
 from ...domain.currency.service import CurrencyNormalizationService
 from ...domain.transactions.errors import TransactionValidationError
@@ -430,18 +431,19 @@ def _prepare_source_import(
     *,
     ports: LedgerImportPorts,
     own_accounts: OwnAccountRegister,
+    operation: PinnedAuthorityOperation,
     source_provider: FinancialProviderProtocol | None = None,
 ) -> _PreparedSourceImport:
     """Validate, resolve, and ingest one source before touching a repository."""
     if source_provider is None:
         _require_readable_source(command.path)
-        provider = resolve_financial_provider(command.provider, command.path, ports=ports)
+        provider = resolve_financial_provider(command.provider, command.path, ports=ports, operation=operation)
         _require_readable_source(command.path)
     else:
         provider = source_provider
-    validation = _validate_import_source(provider, command.path)
+    validation = _validate_import_source(provider, command.path, operation=operation)
     source_verification = _build_source_verification(source=command.source, verify=command.verify)
-    ingested = tuple(provider.ingest(command.path))
+    ingested = tuple(provider.ingest(command.path, operation=operation))
     statement_account = _statement_account(provider, command.path, ingested)
     parsed_rows = _bind_own_accounts(
         _rows_in_period(ingested, command.period),
@@ -908,6 +910,7 @@ def prepare_ledger_source_import(
     command: LedgerSourceImportCommand,
     *,
     ports: LedgerImportPorts,
+    operation: PinnedAuthorityOperation,
     own_accounts: OwnAccountRegister | None = None,
     source_provider: FinancialProviderProtocol | None = None,
 ) -> PreparedLedgerSourceImport:
@@ -926,7 +929,11 @@ def prepare_ledger_source_import(
         command=command,
         ports=ports,
         source=_prepare_source_import(
-            command, ports=ports, own_accounts=own_accounts or OwnAccountRegister(), source_provider=source_provider
+            command,
+            ports=ports,
+            own_accounts=own_accounts or OwnAccountRegister(),
+            operation=operation,
+            source_provider=source_provider,
         ),
     )
 
@@ -987,7 +994,13 @@ def persist_prepared_ledger_source_import(
     )
 
 
-def resolve_financial_provider(provider: str, path: Path, *, ports: LedgerImportPorts) -> FinancialProviderProtocol:
+def resolve_financial_provider(
+    provider: str,
+    path: Path,
+    *,
+    ports: LedgerImportPorts,
+    operation: PinnedAuthorityOperation,
+) -> FinancialProviderProtocol:
     """Resolve the financial provider for an import from its name and file path."""
     try:
         provider_id = LedgerProviderID(provider.strip().lower())
@@ -997,7 +1010,7 @@ def resolve_financial_provider(provider: str, path: Path, *, ports: LedgerImport
             translated_message="errors.transaction.unknown_ledger_provider",
             context={"provider": provider, "providers": known},
         ) from exc
-    resolved = ports.provider_resolver.resolve(provider_id=provider_id.value, path=path)
+    resolved = ports.provider_resolver.resolve(provider_id=provider_id.value, path=path, operation=operation)
     if resolved is None:
         raise _unsupported_import_source(path)
     return resolved
@@ -1018,8 +1031,10 @@ def _require_readable_source(path: Path) -> None:
         )
 
 
-def _validate_import_source(provider: FinancialProviderProtocol, path: Path) -> ProviderValidationProtocol:
-    validation = provider.validate_source(path)
+def _validate_import_source(
+    provider: FinancialProviderProtocol, path: Path, *, operation: PinnedAuthorityOperation
+) -> ProviderValidationProtocol:
+    validation = provider.validate_source(path, operation=operation)
     if not validation.is_valid:
         reason = "; ".join(validation.warnings) or render_translation("errors.transaction.import_source_invalid")
         verdict = validation.reader_unavailable_verdict

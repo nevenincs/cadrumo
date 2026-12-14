@@ -89,6 +89,7 @@ async def test_fetch_iva_compensation_wallet_live_returns_read_observation() -> 
                 target_url=PRE303_PRESENTATION_SERVICE_URL,
                 operator_scope_ports=_OPERATOR_SCOPE_PORTS,
                 profile_decode_context=authority_operation.profile_decode_context(),
+                authority_operation=authority_operation,
             )
     except CadrumoError as exc:
         pytest.fail(f"Cl@ve-móvil live authentication is not available: {exc}")

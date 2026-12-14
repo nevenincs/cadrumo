@@ -90,7 +90,7 @@ def deadline_checker(operation: PinnedAuthorityOperation) -> DeadlineWindowCheck
     return build_revision_deadline_window_checker(profile=profile, engine=DeadlineEngine(authority=operation))
 
 
-def clave_movil_provider(*, identity: str | None) -> AuthProvider:
+def clave_movil_provider(*, identity: str | None, operation: PinnedAuthorityOperation) -> AuthProvider:
     """Select the real Cl@ve Móvil provider for a configured or empty identity."""
     settings = Settings(
         cadrumo_auth_provider=AuthProviderKind.CLAVE_MOVIL,
@@ -101,4 +101,5 @@ def clave_movil_provider(*, identity: str | None) -> AuthProvider:
         settings=settings,
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
         certificate_secret_backend_factory=build_certificate_secret_backend,
+        operation=operation,
     )

@@ -27,6 +27,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operations import OperationEffect, OperationInteractionKind, profile_operation_subject
 from ...core.period import Period
 from ...core.time.clock import now
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ids import (
     ModeloId,
     RevisionId,
@@ -276,6 +277,7 @@ def prepare_google_review_plan(
     label: ReviewLabelResolver,
     language: OutputLanguage,
     invoice_names: Mapping[str, str],
+    operation: PinnedAuthorityOperation,
 ) -> SheetExportPlan[SheetReviewMetadata]:
     """Prepare a new review after runtime disclosure, without any provider access.
 
@@ -285,7 +287,7 @@ def prepare_google_review_plan(
     ``invoice_names`` names each linked invoice by its number, counterparty and
     issue date, keyed by the invoice a movement links.
     """
-    if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT).enabled:
+    if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT, operation=operation).enabled:
         raise GoogleSheetsExportCapabilityDisabledError("Google Sheets export capability is disabled")
     _require_active_profile(selection.profile_id)
     _require_review_identity(snapshot, selection, publication, authorization)
@@ -344,6 +346,7 @@ def publish_google_review(
     label: ReviewLabelResolver,
     language: OutputLanguage,
     invoice_names: Mapping[str, str],
+    operation: PinnedAuthorityOperation,
 ) -> PublicationReceipt:
     """Hand a new baseline to admitted transport inside the supervisor's effect guard.
 
@@ -360,6 +363,7 @@ def publish_google_review(
         label=label,
         language=language,
         invoice_names=invoice_names,
+        operation=operation,
     )
     result = prepared.execute(plan, publication)
     _require_receipt_identity(result, publication)
@@ -387,9 +391,9 @@ class GoogleSheetsExportService:
         self._snapshot_resolver = snapshot_resolver
         self._plan_builder = plan_builder
 
-    def admit(self, payload: GoogleSheetsExportOperationRequest) -> str:
+    def admit(self, payload: GoogleSheetsExportOperationRequest, *, operation: PinnedAuthorityOperation) -> str:
         """Apply the active-profile and egress-capability admissions once."""
-        if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT).enabled:
+        if not resolve_active_capability(ServiceCapability.GOOGLE_EXPORT, operation=operation).enabled:
             raise GoogleSheetsExportCapabilityDisabledError("Google Sheets export capability is disabled")
         return _require_active_profile(payload.profile_id)
 
@@ -472,7 +476,7 @@ class GoogleSheetsExportOperationExecutor:
         _require_active_profile_subject(request)
         await context.events.phase(GOOGLE_SHEETS_EXPORT_PHASE_PREFLIGHT)
 
-        active_bucket_id = self._service.admit(payload)
+        active_bucket_id = self._service.admit(payload, operation=context.authority_operation)
         if not payload.dry_run:
             # The workbook a person keeps in Google is published from a saved
             # calculation review; this scenario export can only preview.

@@ -395,6 +395,7 @@ class _Runtime:
 
     settings: Settings
     service: RecordingModelRuns
+    operation: PinnedAuthorityOperation
 
     @property
     def posts(self) -> list[str]:
@@ -403,10 +404,10 @@ class _Runtime:
 
 
 @contextmanager
-def _agent_refusing(code: ModelRunRefusalCode) -> Generator[_Runtime]:
+def _agent_refusing(code: ModelRunRefusalCode, operation: PinnedAuthorityOperation) -> Generator[_Runtime]:
     """Bind an agent service refusing every lookup with ``code``."""
     with agent_refusing(code) as service:
-        yield _Runtime(settings=load_settings(), service=service)
+        yield _Runtime(settings=load_settings(), service=service, operation=operation)
 
 
 def _outcome(run: Callable[[], object]) -> object:
@@ -521,16 +522,16 @@ def _scan_only_pdf() -> bytes:
 
 
 def _drive_ledger_text_classifier(runtime: _Runtime) -> object:
-    ports = compose_ledger_llm(bucket_id=_BUCKET_ID, settings=runtime.settings).ports
-    with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
+    ports = compose_ledger_llm(bucket_id=_BUCKET_ID, settings=runtime.settings, operation=runtime.operation).ports
+    with validating_governed_facts(runtime.operation):
         transaction = _transaction()
     return ports.make_text_classifier(PromptSpec()).classify(transaction)
 
 
 def _drive_ledger_vision_classifier(runtime: _Runtime) -> object:
-    ports = compose_ledger_llm(bucket_id=_BUCKET_ID, settings=runtime.settings).ports
+    ports = compose_ledger_llm(bucket_id=_BUCKET_ID, settings=runtime.settings, operation=runtime.operation).ports
     image = EvidenceImage.from_base64(_png_base64(), ImageMediaType.PNG)
-    with bundled_indexed_authority().operation() as operation, validating_governed_facts(operation):
+    with validating_governed_facts(runtime.operation):
         transaction = _transaction()
     return ports.make_vision_classifier(PromptSpec()).classify(transaction, evidence_images=(image,))
 
@@ -621,12 +622,16 @@ def _drive_statement_text_read(runtime: _Runtime) -> object:
 
 
 def _drive_statement_scanned_page(runtime: _Runtime) -> object:
-    del runtime
     with profile_adapter_composition():
         factory = statement_reader_factory()
         if factory is None:
             raise LookupError("the composition bound no statement reader")
-        return factory().transcribe_scanned_pages(_scan_only_pdf(), page_numbers=(1,), source_content_sha256="c" * 64)
+        return factory().transcribe_scanned_pages(
+            _scan_only_pdf(),
+            page_numbers=(1,),
+            source_content_sha256="c" * 64,
+            operation=runtime.operation,
+        )
 
 
 type _Driver = Callable[[_Runtime], object]
@@ -846,11 +851,15 @@ _LOCAL_AI_DRIVES = [
 
 @pytest.mark.parametrize(("role", "driver", "code"), _LOCAL_AI_DRIVES)
 def test_a_local_ai_consumer_refuses_typed_before_any_run(
-    tmp_path: Path, role: ModelRole, driver: _Driver, code: ModelRunRefusalCode
+    tmp_path: Path,
+    role: ModelRole,
+    driver: _Driver,
+    code: ModelRunRefusalCode,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     with (
         isolated_runtime_profile(tmp_path=tmp_path / "profile", bucket_id=_BUCKET_ID),
-        _agent_refusing(code) as runtime,
+        _agent_refusing(code, operation) as runtime,
     ):
         outcome = _outcome(lambda: driver(runtime))
         problems = _local_ai_gating_problems(outcome, runtime.posts, role, code)
@@ -989,9 +998,11 @@ def test_discovery_reports_an_exemption_that_no_longer_dispatches(tmp_path: Path
     assert any(problem.startswith("cadrumo.adapters.outbound.llm.client is exempt") for problem in stale)
 
 
-def test_a_consumer_that_skips_the_check_or_answers_for_another_code_is_reported(tmp_path: Path) -> None:
+def test_a_consumer_that_skips_the_check_or_answers_for_another_code_is_reported(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     code = ModelRunRefusalCode.MODEL_NOT_INSTALLED
-    with override_settings(cadrumo_storage_root=tmp_path), _agent_refusing(code) as runtime:
+    with override_settings(cadrumo_storage_root=tmp_path), _agent_refusing(code, operation) as runtime:
         client = LLMClient(settings=runtime.settings)
         request = LLMRequest(
             prompt="Read this.", provider_override=LLMProvider.AGENT, model_role=ModelRole.TEXT_EXTRACTION

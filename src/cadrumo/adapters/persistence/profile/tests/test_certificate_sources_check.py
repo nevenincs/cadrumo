@@ -83,13 +83,18 @@ def _register_and_select_personal_source(tmp_path: Path, operation: PinnedAuthor
     return cert_path
 
 
-def _describe_and_probe_omitted(certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory):
+def _describe_and_probe_omitted(
+    certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
+    *,
+    operation: PinnedAuthorityOperation,
+):
     """Describe the certificate provider, then read the omitted-provider status and test through the operator surface."""
     provider_description = select_provider(
         AuthProviderKind.CERTIFICATE,
         settings=load_settings(),
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        operation=operation,
     ).describe()
     omitted_status = inspect_operator_auth(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -107,6 +112,7 @@ def _describe_and_probe_omitted(certificate_secret_backend_factory: InMemoryCert
 def test_resolver_returns_selected_source_path_and_secure_storage_secret(
     certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The active-credential resolver returns the selected source's path and its stored secret."""
     cert_path = register_select_with_secret(tmp_path, certificate_secret_backend_factory)
@@ -114,6 +120,7 @@ def test_resolver_returns_selected_source_path_and_secure_storage_secret(
     credentials = resolve_active_certificate_credentials(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        operation=operation,
     )
 
     assert credentials.source_name == "personal"
@@ -150,6 +157,7 @@ def test_check_opens_the_bundle_with_the_secure_storage_secret_no_global_fallbac
 def test_status_test_and_resolver_agree_on_the_selected_certificate_bytes(
     certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """``auth status``, ``auth test``, and the resolver report the same certificate path.
 
@@ -174,6 +182,7 @@ def test_status_test_and_resolver_agree_on_the_selected_certificate_bytes(
     credentials = resolve_active_certificate_credentials(
         certificate_secret_backend_factory=certificate_secret_backend_factory,
         operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        operation=operation,
     )
 
     assert credentials.certificate_path == cert_path
@@ -197,6 +206,7 @@ def test_selected_source_without_secret_fails_closed_no_global_credential_leak(
             credentials = resolve_active_certificate_credentials(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             )
 
         assert credentials.source_name == "personal"
@@ -222,6 +232,7 @@ def test_central_provider_and_explicit_or_omitted_probes_fail_closed_without_nam
                 settings=load_settings(),
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             ).describe()
             explicit_status = inspect_operator_auth(
                 AuthProviderKind.CERTIFICATE.value,
@@ -265,6 +276,7 @@ def test_central_provider_and_explicit_or_omitted_probes_fail_closed_without_nam
 def test_bound_named_secret_wins_over_wrong_global_through_central_and_omitted_routes(
     certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The selected secure-storage secret feeds the central factory and omitted probes."""
     cert_path = register_select_with_secret(tmp_path, certificate_secret_backend_factory)
@@ -276,7 +288,7 @@ def test_bound_named_secret_wins_over_wrong_global_through_central_and_omitted_r
         cadrumo_certificate_password_secret=SecretStr("intentionally-wrong-global"),
     ):
         provider_description, omitted_status, omitted_test = _describe_and_probe_omitted(
-            certificate_secret_backend_factory
+            certificate_secret_backend_factory, operation=operation
         )
 
     assert provider_description.available is True
@@ -340,12 +352,14 @@ def test_reregistering_active_source_keeps_resolver_provider_status_and_test_on_
             credentials = resolve_active_certificate_credentials(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             )
             provider_description = select_provider(
                 AuthProviderKind.CERTIFICATE,
                 settings=load_settings(),
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             ).describe()
             status = inspect_operator_auth(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -396,6 +410,7 @@ def test_resolver_preserves_unnamed_single_certificate_credential_when_no_named_
             credentials = resolve_active_certificate_credentials(
                 certificate_secret_backend_factory=certificate_secret_backend_factory,
                 operator_scope_ports=OPERATOR_SCOPE_PORTS,
+                operation=_certificate_authority_operation_for_test,
             )
 
         assert credentials.source_name is None
@@ -408,6 +423,7 @@ def test_resolver_preserves_unnamed_single_certificate_credential_when_no_named_
 def test_central_provider_preserves_unnamed_single_certificate_credential_without_selected_source(
     certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """The unnamed Settings path and password remain valid when no source is selected."""
     register_operator_profile()
@@ -429,7 +445,7 @@ def test_central_provider_preserves_unnamed_single_certificate_credential_withou
         cadrumo_certificate_friendly_name="legacy-global",
     ):
         provider_description, omitted_status, omitted_test = _describe_and_probe_omitted(
-            certificate_secret_backend_factory
+            certificate_secret_backend_factory, operation=operation
         )
 
     assert provider_description.available is True
@@ -441,6 +457,7 @@ def test_central_provider_preserves_unnamed_single_certificate_credential_withou
 def test_explicit_global_settings_path_overrides_stale_workflow_mirror_for_status_and_test(
     certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Legacy explicit Settings path is the same path emitted and probed by every surface."""
     register_operator_profile()
@@ -473,6 +490,7 @@ def test_explicit_global_settings_path_overrides_stale_workflow_mirror_for_statu
             settings=load_settings(),
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
+            operation=operation,
         ).describe()
         status = inspect_operator_auth(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
@@ -497,6 +515,7 @@ def test_explicit_global_settings_path_overrides_stale_workflow_mirror_for_statu
 def test_central_provider_uses_configured_workflow_path_when_global_path_is_absent(
     certificate_secret_backend_factory: InMemoryCertificateSecretBackendFactory,
     tmp_path: Path,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """``auth configure --file`` remains the path authority for central callers."""
     register_operator_profile()
@@ -519,12 +538,14 @@ def test_central_provider_uses_configured_workflow_path_when_global_path_is_abse
         credentials = resolve_active_certificate_credentials(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
+            operation=operation,
         )
         provider_description = select_provider(
             AuthProviderKind.CERTIFICATE,
             settings=load_settings(),
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=OPERATOR_SCOPE_PORTS,
+            operation=operation,
         ).describe()
 
     assert credentials.certificate_path == configured_path

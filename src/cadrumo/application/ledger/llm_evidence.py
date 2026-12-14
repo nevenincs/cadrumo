@@ -30,7 +30,7 @@ from .llm_classification_ports import (
 from .preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdict
 
 if TYPE_CHECKING:
-    pass
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 # The CLI binary each subprocess provider shells out to. Used by
@@ -71,6 +71,7 @@ def resolve_llm_evidence(
     bucket_id: str,
     settings: Settings,
     ports: LLMClassificationPorts,
+    operation: PinnedAuthorityOperation,
 ) -> ResolvedEvidence | None:
     """Resolve a transaction's linked evidence to its text or its page images, or ``None``.
 
@@ -120,7 +121,7 @@ def resolve_llm_evidence(
     from ...core.capabilities import ServiceCapability
     from ..user_profile.capabilities import resolve_active_capability
 
-    if not resolve_active_capability(ServiceCapability.LLM_VISION, settings=settings).enabled:
+    if not resolve_active_capability(ServiceCapability.LLM_VISION, settings=settings, operation=operation).enabled:
         raise PurchaseInvoiceEvidenceInputError(
             "image reading is disabled for this profile; enable the llm_vision capability to read scanned or image "
             "evidence",

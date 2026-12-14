@@ -40,6 +40,7 @@ from cadrumo.application.auth.operator_probe_ports import (
 from cadrumo.application.auth.operator_probes import live_auth_identity_state
 from cadrumo.core.auth_provider import AuthProviderKind
 from cadrumo.core.config import override_settings
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
@@ -79,7 +80,7 @@ _LOCKED_OPERATOR_PROBE_PORTS = _probe_ports(active_profile_session_bound=False)
 _BOUND_OPERATOR_PROBE_PORTS = _probe_ports(active_profile_session_bound=True)
 
 
-def test_the_fixture_leaves_a_readable_profile_and_no_session() -> None:
+def test_the_fixture_leaves_a_readable_profile_and_no_session(operation: PinnedAuthorityOperation) -> None:
     """Anti-tautology guard for every case below.
 
     Two things have to be true or the rest prove nothing: no session is
@@ -95,6 +96,7 @@ def test_the_fixture_leaves_a_readable_profile_and_no_session() -> None:
             AuthProviderKind.CLAVE_MOVIL,
             settings=settings,
             operator_probe_ports=_BOUND_OPERATOR_PROBE_PORTS,
+            operation=operation,
         )
 
     assert profile_present is True

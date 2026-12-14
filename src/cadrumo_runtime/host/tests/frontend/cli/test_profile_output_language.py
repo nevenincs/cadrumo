@@ -18,6 +18,7 @@ from click.testing import Result
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_cli_profile
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH
 
 from .cli_runner import invoke_cached_cli
@@ -82,8 +83,8 @@ def test_registration_writes_profile_output_language() -> None:
 
     facts = _profile_facts("default")
     assert facts[PROFILE_OUTPUT_LANGUAGE_PATH] == "en"
-    with open_test_profile_session(profile_id):
-        record = workflow_state_repository().load().active_profile_record()
+    with open_test_profile_session(profile_id), bundled_indexed_authority().operation() as operation:
+        record = workflow_state_repository().load().active_profile_record(operation=operation)
         assert record is not None
         assert fact_value(record, PROFILE_OUTPUT_LANGUAGE_PATH) == "en"
 
@@ -116,8 +117,8 @@ def test_config_profile_edit_quiet_validates_profile_output_language() -> None:
     assert "Traceback" not in invalid_result.output
 
     # The refused patch left the previously-stored value untouched.
-    with open_test_profile_session(profile_id):
-        reloaded = workflow_state_repository().load().active_profile_record()
+    with open_test_profile_session(profile_id), bundled_indexed_authority().operation() as operation:
+        reloaded = workflow_state_repository().load().active_profile_record(operation=operation)
         assert reloaded is not None
         assert fact_value(reloaded, PROFILE_OUTPUT_LANGUAGE_PATH) == "ca"
 
@@ -158,8 +159,8 @@ def test_config_profile_edit_quiet_is_a_patch_not_a_full_rewrite() -> None:
     edit_result = invoke_protected_profile("default", "edit", "--quiet", "--address-postcode", "28010")
     assert edit_result.exit_code == 0, edit_result.output
 
-    with open_test_profile_session(profile_id):
-        record = workflow_state_repository().load().active_profile_record()
+    with open_test_profile_session(profile_id), bundled_indexed_authority().operation() as operation:
+        record = workflow_state_repository().load().active_profile_record(operation=operation)
         assert record is not None
         # The supplied field is patched.
         assert fact_value(record, "contact.postcode") == "28010"

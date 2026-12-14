@@ -84,7 +84,7 @@ def build_wizard_status(
     non-activity profile must not be blocked on a regime declaration it
     does not need.
     """
-    record = state.active_profile_record()
+    record = state.active_profile_record(operation=operation)
     identity_ready = False
     missing_required: tuple[str, ...] = ()
     profile_present_keys = 0
@@ -178,6 +178,7 @@ def next_wizard_action(
 def load_active_taxpayer_profile(
     state: WorkflowState,
     *,
+    operation: PinnedAuthorityOperation,
     schema: ProfileSchemaDefinition | None = None,
 ) -> TaxpayerProfile:
     """Build an :class:`TaxpayerProfile` from the active profile values.
@@ -190,6 +191,7 @@ def load_active_taxpayer_profile(
     Args:
         state: The current :class:`WorkflowState` from which the active
             profile record is resolved.
+        operation: The enclosing operation that supplies pinned profile decoding authority.
         schema: The profile schema supplied by the enclosing authority
             operation. It is required when ``state`` contains a profile
             record; no bundled-schema fallback is permitted.
@@ -202,7 +204,7 @@ def load_active_taxpayer_profile(
         WizardStatusError: When no profile is active or the active
             profile does not carry a ``tax.id``.
     """
-    record = state.active_profile_record()
+    record = state.active_profile_record(operation=operation)
     if record is None:
         raise WizardStatusError(
             translated_message="application.wizard.status.errors.no_active_profile",

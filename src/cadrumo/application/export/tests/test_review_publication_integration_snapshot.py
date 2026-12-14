@@ -14,6 +14,7 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata, TabName
 from ...storage.calc_sheets.workbook_cells import SheetCellValue, plan_value_blocks
 from .. import google_operation
@@ -39,10 +40,17 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 def admitted_local_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     """Isolate active-profile policy; keep snapshot parsing and projection real."""
     monkeypatch.setattr(google_operation, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(google_operation, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        google_operation, "resolve_active_capability", lambda *_args, **_kwargs: SimpleNamespace(enabled=True)
+    )
 
 
-def _prepare(snapshot: ReviewSnapshot, publication: PublicationReceipt) -> SheetExportPlan[SheetReviewMetadata]:
+def _prepare(
+    snapshot: ReviewSnapshot,
+    publication: PublicationReceipt,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> SheetExportPlan[SheetReviewMetadata]:
     return prepare_google_review_plan(
         snapshot,
         selection=snapshot.selection,
@@ -52,6 +60,7 @@ def _prepare(snapshot: ReviewSnapshot, publication: PublicationReceipt) -> Sheet
         label=acceptance_label,
         language=OutputLanguage.ES,
         invoice_names={},
+        operation=operation,
     )
 
 
@@ -70,14 +79,16 @@ def _table(plan: SheetExportPlan[SheetReviewMetadata], tab: TabName) -> list[dic
     ]
 
 
-def test_selected_saved_baseline_survives_newer_local_record_and_projects_independent_values(tmp_path: Path) -> None:
+def test_selected_saved_baseline_survives_newer_local_record_and_projects_independent_values(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     selected_path = save_acceptance_snapshot(tmp_path)
     newer_path = save_acceptance_snapshot(tmp_path, newer_revision=True)
     selected_bytes, newer_bytes = selected_path.read_bytes(), newer_path.read_bytes()
     selected = ReviewSnapshot.model_validate_json(selected_bytes)
     newer = ReviewSnapshot.model_validate_json(newer_bytes)
 
-    plan = _prepare(selected, acceptance_publication(selected))
+    plan = _prepare(selected, acceptance_publication(selected), operation=operation)
     results = _table(plan, TabName.CALCULOS)
     expected = EXPECTED_SELECTED_AMOUNTS
     assert {row["casilla"]: row["result_amount"] for row in results} == {
@@ -93,9 +104,11 @@ def test_selected_saved_baseline_survives_newer_local_record_and_projects_indepe
     assert newer_path.read_bytes() == newer_bytes
 
 
-def test_capture_attribution_missing_payload_and_manual_basis_remain_explicit(tmp_path: Path) -> None:
+def test_capture_attribution_missing_payload_and_manual_basis_remain_explicit(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = ReviewSnapshot.model_validate_json(save_acceptance_snapshot(tmp_path).read_bytes())
-    plan = _prepare(snapshot, acceptance_publication(snapshot))
+    plan = _prepare(snapshot, acceptance_publication(snapshot), operation=operation)
     results = _table(plan, TabName.CALCULOS)
     sources = _table(plan, TabName.PROVENANCE)
     ledger = _table(plan, TabName.DETALLE)
@@ -131,9 +144,11 @@ def test_capture_attribution_missing_payload_and_manual_basis_remain_explicit(tm
     assert overview["finding"] == "finding_historical_payload_missing"
 
 
-def test_saved_literal_values_do_not_enter_intentional_formula_stream(tmp_path: Path) -> None:
+def test_saved_literal_values_do_not_enter_intentional_formula_stream(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = ReviewSnapshot.model_validate_json(save_acceptance_snapshot(tmp_path).read_bytes())
-    plan = _prepare(snapshot, acceptance_publication(snapshot))
+    plan = _prepare(snapshot, acceptance_publication(snapshot), operation=operation)
     values = tuple(value for block in plan_value_blocks(plan) for _, value in block.addressed_values())
     # Saved text a person reads stays literal text, never a formula.
     for literal in (LITERAL_COUNTERPARTY, "+unattributed-literal"):
@@ -153,9 +168,11 @@ def test_saved_literal_values_do_not_enter_intentional_formula_stream(tmp_path: 
     assert plan.formula_cells == ()
 
 
-def test_standalone_ledger_has_its_own_selection_and_no_calculation_authority(tmp_path: Path) -> None:
+def test_standalone_ledger_has_its_own_selection_and_no_calculation_authority(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = ReviewSnapshot.model_validate_json(save_acceptance_snapshot(tmp_path, ledger_only=True).read_bytes())
-    plan = _prepare(snapshot, acceptance_publication(snapshot))
+    plan = _prepare(snapshot, acceptance_publication(snapshot), operation=operation)
     overview = _table(plan, TabName.GUIDE)
     metadata = {row["field"]: row["value"] for row in overview}
     assert plan.metadata.kind == "ledger"
@@ -171,20 +188,22 @@ def test_standalone_ledger_has_its_own_selection_and_no_calculation_authority(tm
     assert all(row["results"] == "No captured calculation attribution" for row in _table(plan, TabName.DETALLE))
 
 
-def test_fresh_publication_plan_keeps_completed_receipt_and_saved_baseline_bytes(tmp_path: Path) -> None:
+def test_fresh_publication_plan_keeps_completed_receipt_and_saved_baseline_bytes(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     """Local version contract only; remote document preservation awaits the live route."""
     source_path = save_acceptance_snapshot(tmp_path)
     source_bytes = source_path.read_bytes()
     snapshot = ReviewSnapshot.model_validate_json(source_bytes)
     first = acceptance_publication(snapshot)
-    first_plan = _prepare(snapshot, first)
+    first_plan = _prepare(snapshot, first, operation=operation)
     completed = completed_acceptance_receipt(first)
     receipt_path = tmp_path / "completed-publication.json"
     receipt_path.write_text(completed.model_dump_json(), encoding="utf-8")
     completed_bytes = receipt_path.read_bytes()
     second = acceptance_publication(snapshot, publication_id=UUID(int=202), predecessor=first.publication_id)
 
-    second_plan = _prepare(snapshot, second)
+    second_plan = _prepare(snapshot, second, operation=operation)
     assert first_plan.metadata.publication_id != second_plan.metadata.publication_id
     assert second.predecessor_publication_id == first.publication_id
     assert first_plan.metadata.snapshot_digest == second_plan.metadata.snapshot_digest

@@ -107,6 +107,7 @@ class ClassificationConsentGrants(Protocol):
         scope: ClassificationConsentScope,
         job_id: str,
         surface: str,
+        operation: PinnedAuthorityOperation,
     ) -> ClassificationJobConsent:
         """Record the person's grant for ``lane`` and return the consent a job holds for it.
 
@@ -116,7 +117,9 @@ class ClassificationConsentGrants(Protocol):
         """
         ...
 
-    def standing_grant(self, *, bucket_id: str, lane: ClassificationJobLane) -> ClassificationJobConsent | None:
+    def standing_grant(
+        self, *, bucket_id: str, lane: ClassificationJobLane, operation: PinnedAuthorityOperation
+    ) -> ClassificationJobConsent | None:
         """Return the newest remembered grant, or grant for the agent session open now, that covers ``lane``."""
         ...
 

@@ -249,7 +249,7 @@ def test_profile_create_set_deadlines_and_filing_runtime_share_profile_bucket(
 
     with bundled_indexed_authority().operation() as operation:
         filing_profile = filing_profile_from_taxpayer(
-            load_active_taxpayer_profile(state, schema=operation.profile_schema())
+            load_active_taxpayer_profile(state, operation=operation, schema=operation.profile_schema())
         )
     assert filing_profile.tax_id == "00000000T"
 
@@ -738,12 +738,11 @@ def test_config_profile_create_iva_regime_round_trips_to_deadline_engine(
         log_in=False,
     )
 
-    with open_test_profile_session(bucket_id):
+    with open_test_profile_session(bucket_id), bundled_indexed_authority().operation() as operation:
         state = workflow_state_repository().load()
-        record = state.active_profile_record()
+        record = state.active_profile_record(operation=operation)
         assert record is not None
-        with bundled_indexed_authority().operation() as operation:
-            profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+        profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
     assert profile.iva_regime == IVARegime("GENERAL")
 
 
@@ -767,9 +766,9 @@ def test_config_profile_create_persists_situacion_familiar(
         log_in=False,
     )
 
-    with open_test_profile_session(bucket_id):
+    with open_test_profile_session(bucket_id), bundled_indexed_authority().operation() as operation:
         state = workflow_state_repository().load()
-        record = state.active_profile_record()
+        record = state.active_profile_record(operation=operation)
         assert record is not None
         values = record_to_path_values(record)
     assert values["renta_family.situacion_familiar"] == "soltero"
@@ -803,12 +802,11 @@ def test_config_profile_create_does_intracomunitario_round_trips_to_deadline_eng
     facts = {row["path"]: row["value"] for row in show_payload["facts"]}
     assert facts["iva.does_intracomunitario"] == "true"
 
-    with open_test_profile_session(bucket_id):
+    with open_test_profile_session(bucket_id), bundled_indexed_authority().operation() as operation:
         state = workflow_state_repository().load()
-        record = state.active_profile_record()
+        record = state.active_profile_record(operation=operation)
         assert record is not None
-        with bundled_indexed_authority().operation() as operation:
-            profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
+        profile = projection_for_taxpayer(record, tax_id_default="00000000T", schema=operation.profile_schema())
     assert profile.does_intracomunitario is True
 
 

@@ -219,7 +219,9 @@ def refuse_a_counterparty_that_is_the_filer(counterparty_tax_id: str, *, operati
     from ..workflow.persistence import workflow_state_repository
 
     try:
-        profile = load_active_taxpayer_profile(workflow_state_repository().load(), schema=operation.profile_schema())
+        profile = load_active_taxpayer_profile(
+            workflow_state_repository().load(), operation=operation, schema=operation.profile_schema()
+        )
     except WizardStatusError:
         return
     if not counterparty_is_the_filer(counterparty_tax_id=counterparty_tax_id, profile=profile):
@@ -296,7 +298,9 @@ def refuse_an_issued_document_the_filer_did_not_issue(
     from ..workflow.persistence import workflow_state_repository
 
     try:
-        profile = load_active_taxpayer_profile(workflow_state_repository().load(), schema=operation.profile_schema())
+        profile = load_active_taxpayer_profile(
+            workflow_state_repository().load(), operation=operation, schema=operation.profile_schema()
+        )
         printed_issuer = _without_printed_country_prefix(extracted_supplier_tax_id, operation=operation)
     except WizardStatusError:
         return

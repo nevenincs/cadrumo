@@ -130,6 +130,7 @@ def _events_of(events: BucketEventHistoryRepository, event_type: BucketEventType
 def _workflow_ports(
     repository: TransactionCatalogueRepository,
     events: BucketEventHistoryRepository,
+    operation: PinnedAuthorityOperation,
 ) -> Generator[tuple[LedgerActionPorts, LLMClassificationPorts, Settings]]:
     """Yield canonical ledger and LLM ports for one isolated profile action."""
     with ledger_ports_for_test(
@@ -139,7 +140,7 @@ def _workflow_ports(
         bucket_event_repository=events,
     ) as ledger_ports:
         settings = load_settings()
-        llm_ports = compose_ledger_llm(bucket_id=repository.bucket_id, settings=settings).ports
+        llm_ports = compose_ledger_llm(bucket_id=repository.bucket_id, settings=settings, operation=operation).ports
         yield ledger_ports, llm_ports, settings
 
 
@@ -190,11 +191,13 @@ def _child_business_projection(child: Transaction) -> dict[str, object]:
 
 def test_apply_composes_classification_primitive_with_derived_source_command(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events = repositories
     tx_id = _seed_parent(repository)
 
-    with _workflow_ports(repository, events) as (ports, _, _):
+    with _workflow_ports(repository, events, operation) as (ports, _, _):
         result = execute_reviewed_decision(
             classification_suggestion(tx_id),
             origin=LlmReviewInvocationOrigin.CLASSIFY_LLM_APPLY,
@@ -218,11 +221,13 @@ def test_apply_composes_classification_primitive_with_derived_source_command(
 
 def test_reject_composes_reject_primitive_and_mutates_nothing(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     repository, events = repositories
     tx_id = _seed_parent(repository)
 
-    with _workflow_ports(repository, events) as (ports, _, _):
+    with _workflow_ports(repository, events, operation) as (ports, _, _):
         execute_reviewed_decision(
             classification_suggestion(tx_id),
             origin=LlmReviewInvocationOrigin.CLASSIFY_LLM_REJECT,
@@ -295,7 +300,7 @@ def test_saturate_apply_composes_saturated_primitive_with_derived_source_command
     repository, events = repositories
     tx_id = _seed_parent(repository)
 
-    with _workflow_ports(repository, events) as (ports, llm_ports, settings):
+    with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
         result = execute_reviewed_decision(
             _saturated_suggestion(
                 repository,
@@ -334,7 +339,7 @@ def test_multi_child_split_apply_stamps_the_auto_split_origin_label(
     repository, events = repositories
     tx_id = _seed_parent(repository)
 
-    with _workflow_ports(repository, events) as (ports, llm_ports, settings):
+    with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
         applied = execute_reviewed_decision(
             _split_suggestion(
                 repository,
@@ -375,7 +380,7 @@ def test_split_llm_origin_stamps_its_own_distinct_source_command(
     repository, events = repositories
     tx_id = _seed_parent(repository)
 
-    with _workflow_ports(repository, events) as (ports, llm_ports, settings):
+    with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
         applied = execute_reviewed_decision(
             _split_suggestion(
                 repository,
@@ -415,7 +420,14 @@ def test_no_split_verdict_refuses_a_split_decision(
     repository, events = repositories
     tx_id = _seed_parent(repository)
 
-    with pytest.raises(TransactionValidationError), _workflow_ports(repository, events) as (ports, llm_ports, settings):
+    with (
+        pytest.raises(TransactionValidationError),
+        _workflow_ports(repository, events, operation) as (
+            ports,
+            llm_ports,
+            settings,
+        ),
+    ):
         execute_reviewed_decision(
             _split_suggestion(
                 repository,
@@ -438,7 +450,9 @@ def test_no_split_verdict_refuses_a_split_decision(
     assert parent.lifecycle_state is TransactionLifecycleState.ACTIVE
 
 
-def test_cli_route_parity_classify_apply_matches_direct_primitive(tmp_path: Path) -> None:
+def test_cli_route_parity_classify_apply_matches_direct_primitive(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
     # The cutover is behaviour-preserving: routing classify --llm --apply through
     # the workflow persists an IDENTICAL transaction and audit label to the
     # pre-cutover direct primitive call carrying the same source_command.
@@ -466,7 +480,7 @@ def test_cli_route_parity_classify_apply_matches_direct_primitive(tmp_path: Path
         repository: TransactionCatalogueRepository, events: BucketEventHistoryRepository
     ) -> tuple[dict[str, object], str]:
         tx_id = _seed_parent(repository)
-        with _workflow_ports(repository, events) as (ports, _, _):
+        with _workflow_ports(repository, events, operation) as (ports, _, _):
             result = execute_reviewed_decision(
                 classification_suggestion(tx_id),
                 origin=origin,
@@ -506,7 +520,7 @@ def test_cli_route_parity_split_apply_matches_direct_primitive(
             events: BucketEventHistoryRepository,
         ) -> list[dict[str, object]]:
             tx_id = _seed_parent(repository)
-            with _workflow_ports(repository, events) as (ports, llm_ports, settings):
+            with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
                 suggestion = _split_suggestion(
                     repository,
                     tx_id,
@@ -566,7 +580,7 @@ def test_reviewed_apply_refuses_stale_row_without_overwriting_newer_persistence(
     tx_id = _seed_parent(repository)
     reviewed = repository.load().get(tx_id)
     assert reviewed is not None
-    with _workflow_ports(repository, events) as (ports, llm_ports, settings):
+    with _workflow_ports(repository, events, operation) as (ports, llm_ports, settings):
         suggestion: LLMClassificationSuggestion | LLMSaturatedSuggestion | LLMSplitSuggestion
         if review_kind == "classification":
             suggestion = classification_suggestion(tx_id)
@@ -611,6 +625,8 @@ def test_reviewed_apply_refuses_stale_row_without_overwriting_newer_persistence(
 
 def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fields(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Declining an older proposal writes an audit event and preserves the current row."""
     repository, events = repositories
@@ -619,7 +635,7 @@ def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fi
     assert reviewed is not None
     newer = reviewed.model_copy(update={"notes": "operator changed the row after review"})
     repository.save(TransactionCatalogue.from_transactions([newer]))
-    with _workflow_ports(repository, events) as (ports, _, _):
+    with _workflow_ports(repository, events, operation) as (ports, _, _):
         result = execute_reviewed_decision(
             classification_suggestion(tx_id),
             origin=LlmReviewInvocationOrigin.CLASSIFY_LLM_REJECT,
@@ -641,6 +657,8 @@ def test_review_rejection_audits_fresh_current_row_without_replaying_reviewed_fi
 
 def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial_audit(
     repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository],
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """A real write after the decline's read makes its encrypted co-commit refuse."""
     repository, events = repositories
@@ -661,7 +679,7 @@ def test_review_rejection_refuses_actual_catalogue_revision_race_without_partial
     racing_repository = RacingRepository(bucket_id=_BUCKET, objects=repository._objects)
     before_events = events.load()
     with (
-        _workflow_ports(racing_repository, events) as (ports, _, _),
+        _workflow_ports(racing_repository, events, operation) as (ports, _, _),
         pytest.raises(LedgerPersistenceConflictError),
     ):
         execute_reviewed_decision(

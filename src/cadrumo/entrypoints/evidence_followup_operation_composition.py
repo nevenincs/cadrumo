@@ -33,6 +33,7 @@ from ..application.user_profile.capabilities import cloud_evidence_upload_eligib
 from ..core.bucket_pointer import require_active_bucket_id
 from ..core.config import Settings
 from ..core.identity.bucket import canonical_bucket_id
+from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.evidence_consent.record import EvidenceConsentRecordKind
 from ..domain.invoices.catalogue import InvoiceCatalogue
 
@@ -80,11 +81,11 @@ def _consent_dispatch_pages(
 
 
 def _off_host_read_askable(settings: Settings) -> OffHostReadAskable:
-    def askable(*, bucket_id: str) -> bool:
+    def askable(*, bucket_id: str, operation: PinnedAuthorityOperation) -> bool:
         _require_profile(bucket_id)
         return off_host_evidence_read_askable(
             settings,
-            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings),
+            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings, operation=operation),
         )
 
     return askable

@@ -66,6 +66,7 @@ def _corpus_profile(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Native
                     prepared = prepare_ledger_source_import(
                         LedgerSourceImportCommand(bucket_id=bucket_id, path=_CORPUS / name, provider="csv"),
                         ports=compose_ledger_import_ports(),
+                        operation=operation,
                     )
                     result = persist_prepared_ledger_source_import(
                         prepared,

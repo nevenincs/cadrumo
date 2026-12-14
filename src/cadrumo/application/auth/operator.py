@@ -249,6 +249,7 @@ def configure_operator_auth(
                 else None
             )
         ),
+        operation=operation,
         changed=changed,
     )
 
@@ -349,6 +350,7 @@ def test_operator_auth(
             settings=resolved_settings,
             requested_provider=requested_provider,
             operator_scope_ports=operator_scope_ports,
+            operation=operation,
         ) as snapshot:
             return _test_operator_auth_from_snapshot(
                 snapshot,
@@ -426,6 +428,7 @@ def _clave_movil_preflight_fields(
     *,
     state: WorkflowState | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> _ClaveMovilPreflightFields:
     """Return the Cl@ve Móvil preflight fields, all ``None`` for other providers.
 
@@ -451,6 +454,7 @@ def _clave_movil_preflight_fields(
         settings=settings,
         state=state,
         operator_probe_ports=operator_probe_ports,
+        operation=operation,
     )
     return {
         "prefer_non_qr": settings.cadrumo_clave_prefer_non_qr,
@@ -550,6 +554,7 @@ def _build_live_auth_preflight_report(
         requested_provider=requested_provider,
         fallback_provider=fallback_provider,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
     ) as snapshot:
         provider_kind = snapshot.provider
         probe = _test_operator_auth_from_snapshot(
@@ -567,6 +572,7 @@ def _build_live_auth_preflight_report(
             settings=resolved_settings,
             state=snapshot.state,
             operator_probe_ports=operator_probe_ports,
+            operation=operation,
         )
         certificate_path = Path(probe.certificate_path) if probe.certificate_path else None
         return LiveAuthPreflightReport(
@@ -585,6 +591,7 @@ def _build_live_auth_preflight_report(
                 settings=resolved_settings,
                 state=snapshot.state,
                 operator_probe_ports=operator_probe_ports,
+                operation=operation,
             ),
             auth_mode=live_auth_mode(provider_kind, settings=resolved_settings),
             **_clave_movil_preflight_fields(
@@ -592,6 +599,7 @@ def _build_live_auth_preflight_report(
                 provider_kind,
                 state=snapshot.state,
                 operator_probe_ports=operator_probe_ports,
+                operation=operation,
             ),
             certificate_path_configured=certificate_path is not None,
             certificate_file_present=certificate_path is not None and certificate_path.is_file(),
@@ -656,6 +664,7 @@ async def login_operator_auth(
         requested_provider=requested_provider,
         fallback_provider=fallback_provider,
         operator_scope_ports=operator_scope_ports,
+        operation=authority_operation,
     ) as snapshot:
         provider_kind = snapshot.provider
         if provider_kind is None:
@@ -684,6 +693,7 @@ async def login_operator_auth(
             provider_kind,
             certificate_credentials=certificate_credentials,
             operator_probe_ports=operator_probe_ports,
+            operation=authority_operation,
         )
 
         from ...domain.buckets.event import BucketEventType
@@ -715,6 +725,7 @@ async def login_operator_auth(
                         operation="operator-auth-login",
                         operator_scope_ports=operator_scope_ports,
                         profile_decode_context=pinned_operation.profile_decode_context(),
+                        authority_operation=pinned_operation,
                         effect_guard=effect_guard,
                     )
 
@@ -804,6 +815,7 @@ def assert_login_precondition(
     *,
     certificate_credentials: ActiveCertificateCredentials | None = None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Refuse login when a provider's local readiness is unmet.
 
@@ -828,6 +840,7 @@ def assert_login_precondition(
             provider_kind,
             settings=settings,
             operator_probe_ports=operator_probe_ports,
+            operation=operation,
         )
         if credentials is None or not credentials.dni_nie:
             raise AuthLoginPreconditionError(

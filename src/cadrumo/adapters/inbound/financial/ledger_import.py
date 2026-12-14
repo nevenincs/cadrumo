@@ -21,6 +21,7 @@ from ....application.ledger.import_ports import (
 )
 from ....application.ledger.protocols import FinancialProviderProtocol
 from ....core.errors.error_codes import resolve_error_message
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.errors import TransactionValidationError
 from ...persistence.storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from .providers.base import FinancialProvider, FinancialProviderError
@@ -39,10 +40,15 @@ class FinancialProviderBoundary(FinancialProviderProtocol):
         self._provider = provider
 
     @override
-    def ingest(self, path: Path) -> Iterator[LedgerParsedRow]:
+    def ingest(self, path: Path, *, operation: PinnedAuthorityOperation) -> Iterator[LedgerParsedRow]:
         """Yield application rows while translating provider failures."""
         try:
-            for row in self._provider.ingest(path):
+            rows = (
+                self._provider.ingest_with_operation(path, operation=operation)
+                if isinstance(self._provider, PdfStatementProvider)
+                else self._provider.ingest(path)
+            )
+            for row in rows:
                 yield LedgerParsedRow(raw=row.raw, direction=row.direction, operation_date=row.operation_date)
         except FinancialProviderError as exc:
             raise _translate_provider_error(exc, operation="ingest", path=path) from exc
@@ -56,10 +62,14 @@ class FinancialProviderBoundary(FinancialProviderProtocol):
             raise _translate_provider_error(exc, operation="statement_account", path=path) from exc
 
     @override
-    def validate_source(self, path: Path) -> LedgerProviderValidation:
+    def validate_source(self, path: Path, *, operation: PinnedAuthorityOperation) -> LedgerProviderValidation:
         """Return application validation facts while translating failures."""
         try:
-            result = self._provider.validate_source(path)
+            result = (
+                self._provider.validate_source_with_operation(path, operation=operation)
+                if isinstance(self._provider, PdfStatementProvider)
+                else self._provider.validate_source(path)
+            )
         except FinancialProviderError as exc:
             raise _translate_provider_error(exc, operation="validate", path=path) from exc
         return LedgerProviderValidation(
@@ -78,19 +88,23 @@ class FinancialProviderBoundary(FinancialProviderProtocol):
 class FinancialProviderResolverAdapter:
     """Resolve the supported provider IDs using the concrete parser registry."""
 
-    def resolve(self, *, provider_id: str, path: Path) -> FinancialProviderProtocol | None:
+    def resolve(
+        self, *, provider_id: str, path: Path, operation: PinnedAuthorityOperation
+    ) -> FinancialProviderProtocol | None:
         """Return a translated provider for ``provider_id`` and ``path``."""
         try:
-            provider = self.resolve_concrete_provider(provider_id=provider_id, path=path)
+            provider = self.resolve_concrete_provider(provider_id=provider_id, path=path, operation=operation)
         except FinancialProviderError as exc:
             raise _translate_provider_error(exc, operation="resolve", path=path) from exc
         return None if provider is None else FinancialProviderBoundary(provider)
 
     @staticmethod
-    def resolve_concrete_provider(*, provider_id: str, path: Path) -> FinancialProvider | None:
+    def resolve_concrete_provider(
+        *, provider_id: str, path: Path, operation: PinnedAuthorityOperation
+    ) -> FinancialProvider | None:
         """Select and construct the parser owned by this adapter package."""
         if provider_id == "auto":
-            return detect_provider(path)
+            return detect_provider(path, operation=operation)
         if provider_id == "csv":
             return CsvProvider()
         if provider_id in {"ofx", "qfx"}:

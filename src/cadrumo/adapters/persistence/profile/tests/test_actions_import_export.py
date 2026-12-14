@@ -23,6 +23,7 @@ from .ledger_action_persistence_support import (
     parsed_import_transaction,
     repositories,
 )
+from .published_authority_support import published_authority_operation
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -97,7 +98,9 @@ def test_prepared_ledger_source_persists_pinned_rows_after_source_is_removed(
         actor="operator-A",
     )
 
-    prepared = prepare_ledger_source_import(command, ports=build_ledger_import_ports())
+    prepared = prepare_ledger_source_import(
+        command, ports=build_ledger_import_ports(), operation=published_authority_operation()
+    )
     statement.unlink()
     result = persist_prepared_ledger_source_import(
         prepared,

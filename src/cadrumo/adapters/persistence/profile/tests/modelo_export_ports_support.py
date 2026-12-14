@@ -70,7 +70,8 @@ class _ProfileActivityReader:
 
     def load_path_values(self, *, bucket_id: str) -> Mapping[str, str] | None:
         """Return path values only when workflow state names the requested bucket."""
-        record = workflow_state_repository().load().active_profile_record()
+        with bundled_indexed_authority().operation() as operation:
+            record = workflow_state_repository().load().active_profile_record(operation=operation)
         if record is None or str(record.profile_id) != bucket_id:
             return None
         return record_to_path_values(record)

@@ -188,6 +188,7 @@ class ClassificationJobAuthoriseExecutor(_ConsentChange):
                 scope=payload.consent.scope,
                 job_id=job.job_id,
                 surface=LEDGER_CLASSIFY_JOB_AUTHORISE_DEFINITION_ID,
+                operation=context.authority_operation,
             )
             changed = authorised_job(job, lane=job_lane, consent=consent, at=max(now(), job.updated_at))
             try:

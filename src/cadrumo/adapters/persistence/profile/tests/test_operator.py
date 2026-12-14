@@ -55,6 +55,7 @@ from cadrumo.core.period import Period
 from cadrumo.core.time.clock import frozen_clock
 from cadrumo.domain.buckets.event import BucketEvent, BucketEventType
 from cadrumo.domain.calculations.registry.authority import (
+    PinnedAuthorityOperation,
     bundled_indexed_authority,
 )
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
@@ -524,7 +525,9 @@ def test_auth_status_and_test_agree_when_no_provider_configured() -> None:
     assert status.health_summary == probe.health_summary
 
 
-def test_invalid_persisted_provider_fails_closed_across_snapshot_consumers() -> None:
+def test_invalid_persisted_provider_fails_closed_across_snapshot_consumers(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A malformed stored selector never escapes the typed projection boundary.
 
     The real workflow repository persists a non-empty legacy selector that cannot
@@ -549,6 +552,7 @@ def test_invalid_persisted_provider_fails_closed_across_snapshot_consumers() -> 
     with active_auth_projection_span(
         certificate_secret_backend_factory=build_certificate_secret_backend,
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        operation=operation,
     ) as snapshot:
         assert snapshot.state is not None
         assert snapshot.state.auth.provider == invalid_selector

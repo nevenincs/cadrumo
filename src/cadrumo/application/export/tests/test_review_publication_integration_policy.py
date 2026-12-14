@@ -6,6 +6,7 @@ from uuid import UUID
 import pytest
 
 from ....core.external_constants import OutputLanguage
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...storage.calc_sheets.records import SheetExportPlan, SheetReviewMetadata
 from .. import google_operation
 from ..google_operation import (
@@ -33,7 +34,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 def admitted_local_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     """Supply policy identity while keeping the owning preparation validator real."""
     monkeypatch.setattr(google_operation, "require_active_bucket_id", lambda: str(PROFILE_ID))
-    monkeypatch.setattr(google_operation, "resolve_active_capability", lambda _: SimpleNamespace(enabled=True))
+    monkeypatch.setattr(
+        google_operation, "resolve_active_capability", lambda *_args, **_kwargs: SimpleNamespace(enabled=True)
+    )
 
 
 class _ForbiddenTransport:
@@ -56,7 +59,7 @@ class _ForbiddenTransport:
     ),
 )
 def test_exact_saved_work_revision_and_authority_mismatch_refuses_before_transport(
-    field: str, replacement: str
+    field: str, replacement: str, operation: PinnedAuthorityOperation
 ) -> None:
     snapshot = acceptance_snapshot()
     assert isinstance(snapshot.selection, CalculationReviewSelection)
@@ -73,10 +76,13 @@ def test_exact_saved_work_revision_and_authority_mismatch_refuses_before_transpo
             label=acceptance_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_changed_active_profile_refuses_before_transport(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_changed_active_profile_refuses_before_transport(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = acceptance_snapshot()
     publication = acceptance_publication(snapshot)
     monkeypatch.setattr(google_operation, "require_active_bucket_id", lambda: str(UUID(int=999)))
@@ -91,11 +97,14 @@ def test_changed_active_profile_refuses_before_transport(monkeypatch: pytest.Mon
             label=acceptance_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
 @pytest.mark.parametrize("state", (PublicationState.PARTIAL, PublicationState.UNCERTAIN, PublicationState.PUBLISHED))
-def test_incomplete_or_completed_receipt_is_never_blindly_populated(state: PublicationState) -> None:
+def test_incomplete_or_completed_receipt_is_never_blindly_populated(
+    state: PublicationState, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = acceptance_snapshot()
     prepared = acceptance_publication(snapshot)
     completed = completed_acceptance_receipt(prepared)
@@ -118,10 +127,13 @@ def test_incomplete_or_completed_receipt_is_never_blindly_populated(state: Publi
             label=acceptance_label,
             language=OutputLanguage.ES,
             invoice_names={},
+            operation=operation,
         )
 
 
-def test_review_preparation_cannot_reassemble_or_recalculate_current_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_review_preparation_cannot_reassemble_or_recalculate_current_sources(
+    monkeypatch: pytest.MonkeyPatch, operation: PinnedAuthorityOperation
+) -> None:
     snapshot = acceptance_snapshot()
     publication = acceptance_publication(snapshot)
 
@@ -139,5 +151,6 @@ def test_review_preparation_cannot_reassemble_or_recalculate_current_sources(mon
         label=acceptance_label,
         language=OutputLanguage.ES,
         invoice_names={},
+        operation=operation,
     )
     assert plan.metadata.snapshot_digest == snapshot.snapshot_digest

@@ -270,8 +270,8 @@ def test_calendar_json_matches_application_coordinates_for_every_supported_year(
     """Real CLI fleet parity consumes the canonical horizon and application projection."""
     with frozen_clock(now()):
         reference_today = today_madrid()
-        record = workflow_state_repository().load().active_profile_record()
         with bundled_indexed_authority().operation() as operation:
+            record = workflow_state_repository().load().active_profile_record(operation=operation)
             raw_values = record_to_values(record, schema=operation.profile_schema()) if record is not None else None
             profile = (
                 projection_for_taxpayer({})

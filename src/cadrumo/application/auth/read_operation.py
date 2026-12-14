@@ -102,6 +102,7 @@ class AuthReadExecutor:
                     certificate_secret_backend_factory=ports.certificate_secret_backend_factory,
                     operator_probe_ports=ports.operator_probe_ports,
                     operator_scope_ports=ports.operator_scope_ports,
+                    operation=context.authority_operation,
                 )
                 result = AuthReadResult(
                     profile_id=payload.profile_id,

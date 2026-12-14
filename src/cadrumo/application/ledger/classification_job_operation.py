@@ -212,7 +212,12 @@ class ClassificationJobEnqueueExecutor:
         if payload.consent is not None:
             job_lane = granted_lane(payload.consent, lane)
         elif lane.reads_off_host:
-            standing = await asyncio.to_thread(self._ports.consent.standing_grant, bucket_id=bucket_id, lane=job_lane)
+            standing = await asyncio.to_thread(
+                self._ports.consent.standing_grant,
+                bucket_id=bucket_id,
+                lane=job_lane,
+                operation=context.authority_operation,
+            )
             if standing is None:
                 # Nothing is stored and nothing is sent: the person grants the reads, or picks a local lane.
                 raise off_host_consent_refused(consent_present=False)
@@ -231,6 +236,7 @@ class ClassificationJobEnqueueExecutor:
                 scope=payload.consent.scope,
                 job_id=job_id,
                 surface=LEDGER_CLASSIFY_JOB_ENQUEUE_DEFINITION_ID,
+                operation=context.authority_operation,
             )
 
         def create() -> ClassificationJob:

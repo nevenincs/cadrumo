@@ -8,6 +8,7 @@ from typing import override
 
 import pytest
 
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.transactions.errors import TransactionValidationError
 from ..actions_import import LedgerProviderID, resolve_financial_provider
 from ..import_ports import LedgerImportPorts
@@ -20,13 +21,13 @@ class _FinancialProviderFake(FinancialProviderProtocol):
     """Typed provider capability used only as the resolver's returned value."""
 
     @override
-    def ingest(self, path: Path) -> Iterator[ParsedLedgerRowProtocol]:
-        del path
+    def ingest(self, path: Path, *, operation: PinnedAuthorityOperation) -> Iterator[ParsedLedgerRowProtocol]:
+        del path, operation
         raise AssertionError("provider ingestion is outside this dispatch test")
 
     @override
-    def validate_source(self, path: Path) -> ProviderValidationProtocol:
-        del path
+    def validate_source(self, path: Path, *, operation: PinnedAuthorityOperation) -> ProviderValidationProtocol:
+        del path, operation
         raise AssertionError("provider validation is outside this dispatch test")
 
 
@@ -40,8 +41,10 @@ class _ProviderResolverFake:
         self.result = result
         self.provider_ids: list[str] = []
 
-    def resolve(self, *, provider_id: str, path: Path) -> FinancialProviderProtocol | None:
-        del path
+    def resolve(
+        self, *, provider_id: str, path: Path, operation: PinnedAuthorityOperation
+    ) -> FinancialProviderProtocol | None:
+        del path, operation
         self.provider_ids.append(provider_id)
         return self.result
 
@@ -72,7 +75,10 @@ def test_ledger_provider_id_dispatch_is_case_and_whitespace_normalised() -> None
     """Application input normalization precedes the provider capability."""
     resolver = _ProviderResolverFake()
 
-    resolved = resolve_financial_provider("  CSV  ", Path("statement.csv"), ports=_ports(resolver))
+    with bundled_indexed_authority().operation() as operation:
+        resolved = resolve_financial_provider(
+            "  CSV  ", Path("statement.csv"), ports=_ports(resolver), operation=operation
+        )
 
     assert resolved is resolver.result
     assert resolver.provider_ids == ["csv"]
@@ -82,8 +88,8 @@ def test_unknown_ledger_provider_reports_known_enum_values() -> None:
     """Unknown provider refusal cites the complete application enum."""
     resolver = _ProviderResolverFake(result=None)
 
-    with pytest.raises(TransactionValidationError) as exc_info:
-        resolve_financial_provider("bank-json", Path("statement.json"), ports=_ports(resolver))
+    with bundled_indexed_authority().operation() as operation, pytest.raises(TransactionValidationError) as exc_info:
+        resolve_financial_provider("bank-json", Path("statement.json"), ports=_ports(resolver), operation=operation)
 
     assert exc_info.value.translated_message == "errors.transaction.unknown_ledger_provider"
     context = exc_info.value.context

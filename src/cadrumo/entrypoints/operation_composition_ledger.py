@@ -562,7 +562,7 @@ def compose_ledger_llm_review_operation(inputs: OperationCompositionInputs) -> O
 
         return LedgerLlmOperationPorts(
             ledger=ledger_actions(bucket_id=bucket_id, operation=operation),
-            llm=compose_ledger_llm(bucket_id=bucket_id, settings=settings).ports,
+            llm=compose_ledger_llm(bucket_id=bucket_id, settings=settings, operation=operation).ports,
             settings=settings,
         )
 

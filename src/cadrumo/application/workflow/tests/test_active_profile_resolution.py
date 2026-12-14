@@ -86,8 +86,8 @@ def test_active_profile_record_names_an_absent_capsule_as_the_reason(
         caplog.set_level(logging.DEBUG, logger="cadrumo.application.workflow.active_profile")
 
         state = WorkflowState()
-        assert state.active_profile_record() is None
         with bundled_indexed_authority().operation() as operation:
+            assert state.active_profile_record(operation=operation) is None
             resolution = resolve_active_profile_record(profile_decode_context=operation.profile_decode_context())
 
     assert resolution.record is None

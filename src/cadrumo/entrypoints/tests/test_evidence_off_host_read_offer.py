@@ -30,6 +30,7 @@ from ...core.capabilities import ServiceCapability
 from ...core.config import Settings, override_settings
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import lookup_translation
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.user_profile.values import UserProfileFact
 from ..evidence_followup_operation_composition import build_ledger_evidence_followup_operation_ports
 
@@ -54,19 +55,19 @@ def _eligible(profile: TestRuntimeProfile, value: bool) -> None:
     )
 
 
-def _offered(*, permitted: bool, barred: bool) -> bool:
+def _offered(*, permitted: bool, barred: bool, operation: PinnedAuthorityOperation) -> bool:
     with override_settings(
         cadrumo_evidence_cloud_upload_permitted=permitted, cadrumo_evidence_off_host_barred=barred
     ) as settings:
         ports = build_ledger_evidence_followup_operation_ports(settings=settings)
-        return ports.off_host_read_askable(bucket_id=str(_PROFILE))
+        return ports.off_host_read_askable(bucket_id=str(_PROFILE), operation=operation)
 
 
-def _mints(settings: Settings) -> bool:
+def _mints(settings: Settings, operation: PinnedAuthorityOperation) -> bool:
     try:
         mint_evidence_consent_token(
             settings=settings,
-            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings),
+            profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings, operation=operation),
             acknowledged=True,
             surface="test",
             evidence_content_address=_SOURCE,
@@ -76,8 +77,10 @@ def _mints(settings: Settings) -> bool:
     return True
 
 
-def test_an_untouched_deployment_and_profile_offer_no_off_host_read(profile: TestRuntimeProfile) -> None:
-    assert _offered(permitted=False, barred=False) is False
+def test_an_untouched_deployment_and_profile_offer_no_off_host_read(
+    profile: TestRuntimeProfile, operation: PinnedAuthorityOperation
+) -> None:
+    assert _offered(permitted=False, barred=False, operation=operation) is False
 
 
 @pytest.mark.parametrize(
@@ -90,36 +93,47 @@ def test_an_untouched_deployment_and_profile_offer_no_off_host_read(profile: Tes
     ],
 )
 def test_the_offer_holds_exactly_where_an_acknowledged_read_would_mint(
-    profile: TestRuntimeProfile, *, permitted: bool, barred: bool, eligible: bool
+    profile: TestRuntimeProfile,
+    operation: PinnedAuthorityOperation,
+    *,
+    permitted: bool,
+    barred: bool,
+    eligible: bool,
 ) -> None:
     _eligible(profile, eligible)
-    offered = _offered(permitted=permitted, barred=barred)
+    offered = _offered(permitted=permitted, barred=barred, operation=operation)
 
     assert offered is (permitted and not barred and eligible)
     with override_settings(
         cadrumo_evidence_cloud_upload_permitted=permitted, cadrumo_evidence_off_host_barred=barred
     ) as settings:
-        assert _mints(settings) is offered
+        assert _mints(settings, operation) is offered
 
 
-def test_the_offer_is_answered_only_for_the_active_profile(profile: TestRuntimeProfile) -> None:
+def test_the_offer_is_answered_only_for_the_active_profile(
+    profile: TestRuntimeProfile, operation: PinnedAuthorityOperation
+) -> None:
     _eligible(profile, True)
     with override_settings(cadrumo_evidence_cloud_upload_permitted=True) as settings:
         ports = build_ledger_evidence_followup_operation_ports(settings=settings)
         with pytest.raises(ProfileAccessRefusedError) as refused:
-            ports.off_host_read_askable(bucket_id=_OTHER_PROFILE)
+            ports.off_host_read_askable(bucket_id=_OTHER_PROFILE, operation=operation)
 
     assert refused.value.reason is AccessDenialCode.PROFILE_MISMATCH
 
 
 @pytest.mark.parametrize("language", list(OutputLanguage))
-def test_a_refused_off_host_read_serves_its_own_sentence(profile: TestRuntimeProfile, language: OutputLanguage) -> None:
+def test_a_refused_off_host_read_serves_its_own_sentence(
+    profile: TestRuntimeProfile, language: OutputLanguage, operation: PinnedAuthorityOperation
+) -> None:
     """The window shows why the read was refused, in the worker's language, never only that it was."""
     with override_settings(cadrumo_output_language=language.value) as settings:
         with pytest.raises(LLMConsentError) as refused:
             mint_evidence_consent_token(
                 settings=settings,
-                profile_eligible=cloud_evidence_upload_eligible_for_active_profile(settings=settings),
+                profile_eligible=cloud_evidence_upload_eligible_for_active_profile(
+                    settings=settings, operation=operation
+                ),
                 acknowledged=True,
                 surface="test",
                 evidence_content_address=_SOURCE,

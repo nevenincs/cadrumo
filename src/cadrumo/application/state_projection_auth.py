@@ -8,7 +8,7 @@ readiness from either an active-auth snapshot or direct state.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from pydantic import BaseModel
 
@@ -28,6 +28,9 @@ from .auth_credentials import ActiveCertificateCredentials
 from .workflow.state_models import WorkflowState
 
 _log = get_logger(__name__)
+
+if TYPE_CHECKING:
+    from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 
 
 class ProjectionAuthReadiness(BaseModel):
@@ -156,6 +159,7 @@ def _describe_backend_health(
     backend_settings: Settings | None,
     certificate_credentials: ActiveCertificateCredentials | None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> _BackendProbeOutcome:
     """Describe the selected backend, lowering ``configured`` and never elevating it.
 
@@ -171,6 +175,7 @@ def _describe_backend_health(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             certificate_credentials=certificate_credentials,
             operator_scope_ports=operator_scope_ports,
+            operation=operation,
         )
         description = backend.describe()
         return _BackendProbeOutcome(
@@ -205,6 +210,7 @@ def _probe_backend_readiness(
     backend_settings: Settings | None,
     certificate_credentials: ActiveCertificateCredentials | None,
     operator_scope_ports: OperatorScopePorts,
+    operation: PinnedAuthorityOperation,
 ) -> _BackendProbeOutcome:
     """Probe the live backend, downgrading readiness only.
 
@@ -227,6 +233,7 @@ def _probe_backend_readiness(
         backend_settings=backend_settings,
         certificate_credentials=certificate_credentials,
         operator_scope_ports=operator_scope_ports,
+        operation=operation,
     )
 
 
@@ -237,6 +244,7 @@ def _probe_credentials(
     backend_settings: Settings | None,
     certificate_credentials: ActiveCertificateCredentials | None,
     operator_probe_ports: OperatorProbePorts,
+    operation: PinnedAuthorityOperation,
 ) -> tuple[ProviderProbeResult, str]:
     """Probe provider credentials, returning ``(probe_result, probe_summary)``."""
     provider_probe = probe_provider_credentials(
@@ -245,6 +253,7 @@ def _probe_credentials(
         settings=backend_settings,
         certificate_credentials=certificate_credentials,
         operator_probe_ports=operator_probe_ports,
+        operation=operation,
     )
     return provider_probe.result, provider_probe.summary
 
@@ -261,6 +270,7 @@ def build_auth_readiness(
     probe_live_backend: bool,
     credential_bucket_id: str | None,
     certificate_credentials: ActiveCertificateCredentials | None,
+    operation: PinnedAuthorityOperation,
 ) -> ProjectionAuthReadiness:
     """Build redacted authentication readiness from a snapshot or direct state.
 
@@ -295,6 +305,7 @@ def build_auth_readiness(
             settings=load_settings(),
             state=state,
             operator_probe_ports=operator_probe_ports,
+            operation=operation,
         )
 
     configured = _provider_configured(
@@ -319,6 +330,7 @@ def build_auth_readiness(
             backend_settings=backend_settings,
             certificate_credentials=certificate_credentials,
             operator_scope_ports=operator_scope_ports,
+            operation=operation,
         )
         configured = probe.configured
         available = probe.available
@@ -332,6 +344,7 @@ def build_auth_readiness(
             backend_settings=backend_settings,
             certificate_credentials=certificate_credentials,
             operator_probe_ports=operator_probe_ports,
+            operation=operation,
         )
 
     authenticated = configured and bool(auth.authenticated_at)

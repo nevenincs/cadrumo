@@ -90,59 +90,95 @@ def _register(*ibans: str) -> OwnAccountRegister:
     return register
 
 
-def _bound_ids(path: Path, register: OwnAccountRegister, own_account_id: str | None = None) -> list[str | None]:
+def _bound_ids(
+    path: Path,
+    register: OwnAccountRegister,
+    operation: PinnedAuthorityOperation,
+    own_account_id: str | None = None,
+) -> list[str | None]:
     provider = LedgerProviderID.CSV if path.suffix == ".csv" else LedgerProviderID.OFX
     prepared = prepare_ledger_source_import(
         LedgerSourceImportCommand(path=path, provider=provider.value, own_account_id=own_account_id),
         ports=build_ledger_import_ports(),
+        operation=operation,
         own_accounts=register,
     )
     return [row.own_account_id for row in prepared.source.parsed_rows]
 
 
-def test_a_chosen_account_binds_rows_whose_statement_names_it(tmp_path: Path) -> None:
+def test_a_chosen_account_binds_rows_whose_statement_names_it(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The statement's ACCTID, as IBAN or as domestic account number, matches the chosen account."""
     register = _register(_IBAN_ONE, _IBAN_TWO)
 
-    assert _bound_ids(_statement(tmp_path, "iban.ofx", _IBAN_ONE), register, "acc-01") == ["acc-01", "acc-01"]
-    assert _bound_ids(_statement(tmp_path, "ccc.ofx", _IBAN_TWO[4:]), register, "acc-02") == ["acc-02", "acc-02"]
+    assert _bound_ids(_statement(tmp_path, "iban.ofx", _IBAN_ONE), register, authority_operation, "acc-01") == [
+        "acc-01",
+        "acc-01",
+    ]
+    assert _bound_ids(_statement(tmp_path, "ccc.ofx", _IBAN_TWO[4:]), register, authority_operation, "acc-02") == [
+        "acc-02",
+        "acc-02",
+    ]
 
 
-def test_a_statement_naming_another_account_refuses_the_chosen_one(tmp_path: Path) -> None:
+def test_a_statement_naming_another_account_refuses_the_chosen_one(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A chosen account the statement contradicts is refused, not silently applied."""
     with pytest.raises(TransactionValidationError) as refusal:
-        _bound_ids(_statement(tmp_path, "other.ofx", _IBAN_TWO), _register(_IBAN_ONE, _IBAN_TWO), "acc-01")
+        _bound_ids(
+            _statement(tmp_path, "other.ofx", _IBAN_TWO),
+            _register(_IBAN_ONE, _IBAN_TWO),
+            authority_operation,
+            "acc-01",
+        )
 
     assert refusal.value.translated_message == "errors.transaction.ledger_import_own_account_mismatch"
 
 
-def test_an_unregistered_chosen_account_is_refused(tmp_path: Path) -> None:
+def test_an_unregistered_chosen_account_is_refused(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """Only a registered own account can receive rows."""
     with pytest.raises(TransactionValidationError) as refusal:
-        _bound_ids(_statement(tmp_path, "one.ofx", _IBAN_ONE), _register(_IBAN_ONE), "acc-07")
+        _bound_ids(_statement(tmp_path, "one.ofx", _IBAN_ONE), _register(_IBAN_ONE), authority_operation, "acc-07")
 
     assert refusal.value.translated_message == "errors.transaction.own_account_unknown"
 
 
-def test_without_a_choice_only_a_unique_registered_match_binds(tmp_path: Path) -> None:
+def test_without_a_choice_only_a_unique_registered_match_binds(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A named registered account binds on its own; an unknown or absent identifier stays unassigned."""
     register = _register(_IBAN_ONE, _IBAN_TWO)
 
-    assert _bound_ids(_statement(tmp_path, "two.ofx", _IBAN_TWO), register) == ["acc-02", "acc-02"]
-    assert _bound_ids(_statement(tmp_path, "unknown.ofx", "ES7620770024003102575766"), register) == [None, None]
-    assert _bound_ids(_csv_statement(tmp_path), register) == [None, None]
-    assert _bound_ids(_statement(tmp_path, "empty-register.ofx", _IBAN_ONE), OwnAccountRegister()) == [None, None]
+    assert _bound_ids(_statement(tmp_path, "two.ofx", _IBAN_TWO), register, authority_operation) == [
+        "acc-02",
+        "acc-02",
+    ]
+    assert _bound_ids(
+        _statement(tmp_path, "unknown.ofx", "ES7620770024003102575766"), register, authority_operation
+    ) == [None, None]
+    assert _bound_ids(_csv_statement(tmp_path), register, authority_operation) == [None, None]
+    assert _bound_ids(
+        _statement(tmp_path, "empty-register.ofx", _IBAN_ONE), OwnAccountRegister(), authority_operation
+    ) == [None, None]
 
 
-def test_a_statement_without_an_identifier_takes_the_chosen_account(tmp_path: Path) -> None:
+def test_a_statement_without_an_identifier_takes_the_chosen_account(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """A missing ACCTID is not a contradiction of the operator's choice."""
-    assert _bound_ids(_csv_statement(tmp_path), _register(_IBAN_ONE), "acc-01") == [
+    assert _bound_ids(_csv_statement(tmp_path), _register(_IBAN_ONE), authority_operation, "acc-01") == [
         "acc-01",
         "acc-01",
     ]
 
 
-def test_identical_movements_on_two_own_accounts_both_import(tmp_path: Path) -> None:
+def test_identical_movements_on_two_own_accounts_both_import(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
     """The second account's statement is not skipped as a re-import of the first."""
     register = _register(_IBAN_ONE, _IBAN_TWO)
     ports = build_ledger_import_ports()
@@ -151,6 +187,7 @@ def test_identical_movements_on_two_own_accounts_both_import(tmp_path: Path) -> 
         prepared = prepare_ledger_source_import(
             LedgerSourceImportCommand(path=path, provider=LedgerProviderID.OFX.value),
             ports=ports,
+            operation=authority_operation,
             own_accounts=register,
         )
         return evaluate_import_rows(bucket_id="preview", stored=stored, parsed_rows=prepared.source.parsed_rows)

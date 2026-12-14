@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ...auth.tests.certificate_secret_fakes import InMemoryCertificateSecretBackendFactory
 from ...state_projection_auth import build_auth_readiness
@@ -42,7 +42,7 @@ def _state_with_auth(provider: str | None) -> WorkflowState:
     )
 
 
-def _canonical(state: WorkflowState):
+def _canonical(state: WorkflowState, *, operation: PinnedAuthorityOperation):
     return build_auth_readiness(
         state,
         certificate_secret_backend_factory=_CERTIFICATE_SECRET_BACKEND_FACTORY,
@@ -54,6 +54,7 @@ def _canonical(state: WorkflowState):
         credential_bucket_id=None,
         certificate_credentials=None,
         operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        operation=operation,
     )
 
 
@@ -90,7 +91,7 @@ def test_wizard_auth_fields_match_the_canonical_projection(provider: str | None)
     """The invariant as a relation, so the two cannot drift apart again."""
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         state = _state_with_auth(provider)
-        canonical = _canonical(state)
+        canonical = _canonical(state, operation=_authority_operation_for_test)
 
         report = build_wizard_status(state, operation=_authority_operation_for_test)
 
