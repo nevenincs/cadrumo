@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import validated_casilla_id_map
@@ -74,6 +75,7 @@ def _calculation(
         enum_bindings[_TERRITORIAL_EARNINGS] = territorial_earnings
     return calculate_registry_snapshot(
         operation.reading_snapshot("130", filing_year=year, period=period),
+        operation=pinned_operation_for_tests(),
         inputs=validated_casilla_id_map(
             {
                 "01": Decimal(income),

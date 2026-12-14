@@ -6,6 +6,8 @@ from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..formula_runtime import calculate_registry_snapshot
@@ -63,6 +65,7 @@ def calculate(snapshot: RegistrySnapshot, valor_1804: Decimal):
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={M100_CRIPTO_TRANSMISION_CASILLA: valor_1804},
         date_context={"filing_period": date(snapshot.filing_year, 12, 31)},
         binding_values=binding_values,

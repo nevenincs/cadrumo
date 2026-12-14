@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
@@ -51,6 +52,7 @@ def _calculate(revision, *, services_country="DE", include_ni_goods=False):
             continue
         values[formula.target_casilla_id] = evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values=values,
             binding_values=amounts,
             enum_binding_values=texts,

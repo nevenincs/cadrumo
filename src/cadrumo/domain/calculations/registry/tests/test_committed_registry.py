@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id, validated_casilla_id_map
@@ -46,6 +47,7 @@ def test_committed_modelo_130_registry_snapshot_is_calculable(
     snapshot = registry_snapshot("130", _YEAR, "1T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(
             {
                 "01": Decimal("10000"),
@@ -94,6 +96,7 @@ def test_committed_modelo_111_registry_snapshot_calculates_liquidacion_from_rete
     snapshot = registry_snapshot("111", _YEAR, "1T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(
             {
                 "03": Decimal("180.25"),
@@ -129,6 +132,7 @@ def test_committed_modelo_115_registry_snapshot_calculates_rental_withholding(
     snapshot = registry_snapshot("115", _YEAR, "1T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(
             {
                 "01": Decimal("1"),
@@ -155,6 +159,7 @@ def test_committed_modelo_123_registry_snapshot_calculates_current_totals(
     snapshot = registry_snapshot("123", _YEAR, "1T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(
             {
                 "01": Decimal("2"),
@@ -203,6 +208,7 @@ def _assert_retenciones_sum_shape(
     snapshot = registry_snapshot("123", filing_year, "4T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(
             {
                 "01": Decimal("2"),
@@ -239,6 +245,7 @@ def test_committed_modelo_131_registry_snapshot_calculates_objective_estimation_
     snapshot = registry_snapshot("131", filing_year, "1T", grade=RegistryAuthorityGrade.CALCULATION)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(
             {
                 "01": Decimal("10000"),
@@ -342,6 +349,7 @@ def test_committed_modelo_180_registry_snapshot_calculates_annual_summary_from_m
     binding_values = {"modelo-180-115-perceptores-anual": Decimal("2")}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         date_context={"filing_period": date(_YEAR, 12, 31)},
         binding_values=binding_values,

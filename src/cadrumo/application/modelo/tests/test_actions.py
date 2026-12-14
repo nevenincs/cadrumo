@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
@@ -155,6 +156,7 @@ def test_modelo_130_territorial_figures_gate_verification_at_the_first_unresolve
     statement_binding = "modelo-130-rentas-territoriales-art-68-4"
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={"01": Decimal(ceuta) + Decimal("20000"), "gastos-deducibles-previos": Decimal("10000")},
         date_context={},
         binding_values={
@@ -765,6 +767,7 @@ def test_revision_replay_does_not_resubmit_m100_formula_informational_casilla() 
     date_binding_values = {"renta-profile-taxpayer-birth-date": date(1975, 6, 15)}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={_M100_ACTIVIDAD_ECONOMICA_INCOME_CASILLA: Decimal("10000")},
         date_context={"filing_period": date(_M100_YEAR, 12, 31)},
         binding_values=binding_values,
@@ -776,6 +779,7 @@ def test_revision_replay_does_not_resubmit_m100_formula_informational_casilla() 
     with pytest.raises(RegistryValidationError, match="computed registry casillas cannot be supplied as inputs"):
         calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={_M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA: Decimal("10000")},
             date_context={"filing_period": date(_M100_YEAR, 12, 31)},
             binding_values=binding_values,

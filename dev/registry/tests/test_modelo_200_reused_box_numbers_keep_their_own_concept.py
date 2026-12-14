@@ -30,6 +30,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import (
     build_draft,
@@ -422,6 +423,7 @@ def rendered_edition(request: pytest.FixtureRequest):
         def render(supplied: set[str]) -> bytes:
             inputs: ModeloInputs = {**scenario.inputs, **{casilla: values[casilla] for casilla in supplied}}
             draft = build_draft(
+                operation=pinned_operation_for_tests(),
                 modelo=_MODELO,
                 period=period,
                 profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 reused numbers"),
@@ -722,6 +724,7 @@ def test_entity_flags_and_tax_adjustments_export_independently(filing_year: int,
             ),
         }
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=_MODELO,
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 flags and adjustments"),
@@ -772,6 +775,7 @@ def _export(
     identity = scenario.product_software_identity_factory
     assert identity is not None
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo=_MODELO,
         period=period,
         profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 reused box"),
@@ -801,6 +805,7 @@ def _assert_marked_regime_refuses(
     channels = draft_input_channels(snapshot, inputs)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=channels.casilla_inputs,
         date_context={"filing_period": filing_period_date(period)},
         binding_values=channels.binding_inputs,
@@ -964,6 +969,7 @@ def _reused_box_renderer(
             casilla_id, value = target_input
             inputs = {**base_inputs, casilla_id: value}
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=_MODELO,
             period=period,
             profile=ModeloOperatorProfile(

@@ -19,6 +19,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
 
@@ -124,6 +125,7 @@ def _fichero_lines(
         operation=operation,
     )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="347",
         period=Period.from_year_and_code(edition.year, "0A"),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),

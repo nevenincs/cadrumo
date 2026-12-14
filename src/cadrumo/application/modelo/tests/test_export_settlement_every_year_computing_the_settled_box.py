@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -78,6 +79,7 @@ def _draft(provider: RegistrySchemaAccessor, year: int, inputs: Mapping[str, Mod
     amounts = {key: value for key, value in stated.items() if isinstance(value, Decimal)}
     bound = resolve_available_bound_inputs_by_casilla_id(provider.get_snapshot("100").revision, amounts)
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="100",
         period=Period.from_year_and_code(year, "0A"),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),

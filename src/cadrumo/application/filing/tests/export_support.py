@@ -8,6 +8,8 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -346,6 +348,7 @@ def _assert_missing_export_layout_refusal(message: str, modelo: str) -> None:
 @cache
 def approved_registry_draft():
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(
@@ -374,6 +377,7 @@ def approved_registry_draft():
 @cache
 def _approved_modelo_131_registry_draft():
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(
@@ -397,6 +401,7 @@ def _approved_modelo_131_registry_draft():
 @cache
 def _approved_modelo_131_registry_draft_without_direct_debit():
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(
@@ -419,6 +424,7 @@ def _approved_modelo_131_registry_draft_without_direct_debit():
 @cache
 def _approved_modelo_131_zero_payable_direct_debit_draft():
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(
@@ -438,6 +444,7 @@ def _approved_modelo_131_zero_payable_direct_debit_draft():
 @cache
 def _approved_modelo_131_year_scoped_registry_draft(filing_year: int, binding_prefix: str):
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=Period.from_year_and_code(filing_year, "1T"),
         profile=ModeloOperatorProfile(
@@ -462,6 +469,7 @@ def _approved_modelo_131_year_scoped_registry_draft(filing_year: int, binding_pr
 def approved_modelo_131_historical_registry_draft():
     provider = export_schema_provider(filing_year=2023, period="4T", modelos=("131",))
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=Period.from_year_and_code(2023, "4T"),
         profile=ModeloOperatorProfile(
@@ -487,6 +495,7 @@ def approved_modelo_131_historical_registry_draft():
 @cache
 def approved_modelo_111_registry_draft():
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="111",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(
@@ -513,6 +522,7 @@ def approved_modelo_111_registry_draft():
 @cache
 def _approved_modelo_115_registry_draft():
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="115",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(
@@ -532,6 +542,7 @@ def _approved_modelo_115_registry_draft():
 @cache
 def _approved_modelo_123_registry_draft():
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="123",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(
@@ -558,6 +569,7 @@ def _approved_modelo_123_registry_draft():
 def _approved_modelo_123_2019_registry_draft():
     provider = export_schema_provider(filing_year=2023, period="4T", modelos=("123",))
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="123",
         period=Period.from_year_and_code(2023, "4T"),
         profile=ModeloOperatorProfile(
@@ -587,6 +599,7 @@ def _approved_modelo_390_registry_draft():
     # override precedent in this module).
     provider = export_schema_provider(filing_year=2025, period="0A", modelos=("390",))
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="390",
         period=Period.from_year_and_code(2025, "0A"),
         profile=ModeloOperatorProfile(
@@ -662,6 +675,7 @@ def modelo_151_export_coordinate_draft():
     """
     period = Period.from_year_and_code(2025, "0A")
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="151",
         period=period,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Emilio Export Test"),

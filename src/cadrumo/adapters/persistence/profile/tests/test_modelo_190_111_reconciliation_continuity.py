@@ -34,6 +34,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.retenciones import (
     RetencionObservation,
@@ -320,6 +321,7 @@ def _calculate_111(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": date(filing_year, 12, 31)},
@@ -345,6 +347,7 @@ def _calculate_190(
     binding_values = resolve_withholding_binding_values(snapshot.revision, withholding_observations)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         binding_values=binding_values,
         date_context={"filing_period": date(filing_year, 12, 31)},

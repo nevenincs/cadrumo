@@ -28,6 +28,7 @@ from decimal import Decimal
 from typing import Final
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import validated_casilla_id
 from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
@@ -395,6 +396,7 @@ def test_app_qa_shaped_ledger_gives_99_and_108(year: int) -> None:
     }
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         binding_values=binding_values,
         date_context={"filing_period": date(year + 1, 1, 30)},

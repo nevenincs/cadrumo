@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
@@ -30,6 +31,7 @@ def test_compensation_total_adds_the_three_independently_stated_rates(year: int)
     )
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         date_context={},
         inputs={
             "01": Decimal("1000"),

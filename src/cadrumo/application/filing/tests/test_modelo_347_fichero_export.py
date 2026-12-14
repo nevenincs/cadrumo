@@ -30,6 +30,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
@@ -235,6 +236,7 @@ def test_a_347_filer_without_leases_exports_a_fichero_that_reads_back(
         operation=operation,
     )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="347",
         period=Period.from_year_and_code(_YEAR, "0A"),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),
@@ -287,6 +289,7 @@ def _exported_lines(
         operation=operation,
     )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="347",
         period=Period.from_year_and_code(_YEAR, "0A"),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),
@@ -365,6 +368,7 @@ def _export_with_inputs(
         operation=operation,
     )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="347",
         period=Period.from_year_and_code(_YEAR, "0A"),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="DECLARANTE PRUEBA"),

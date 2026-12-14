@@ -47,6 +47,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.authored_editions import single_exercise_editions
 
@@ -163,6 +164,7 @@ def _calculate_131(
     inputs = {**bound, **casilla_inputs}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=carry_binding,
         date_context={"filing_period": snapshot.revision.valid_from},

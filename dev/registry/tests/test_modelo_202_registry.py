@@ -9,6 +9,7 @@ from functools import lru_cache
 from html import unescape
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId
@@ -500,6 +501,7 @@ def test_committed_modelo_202_modalidad_40_3_resultado_reflects_b2_only_filer() 
         operand_values: list[Decimal] = []
         result = evaluate_expression(
             modalidad_40_3_resultado_formula.expression,
+            operation=pinned_operation_for_tests(),
             values={
                 "18": Decimal("0"),
                 "26": Decimal("1000"),

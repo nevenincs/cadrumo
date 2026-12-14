@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
 from .....application.calculations.observations_repository import ResultDispositionProjection
@@ -105,6 +107,7 @@ def calculate_303(
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         relation_values=dict(relation_values),

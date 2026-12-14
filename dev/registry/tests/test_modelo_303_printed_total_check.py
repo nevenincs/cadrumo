@@ -29,6 +29,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
 from cadrumo.application.modelo.verification_predicates import evaluate_verification_predicates
@@ -249,6 +250,7 @@ def _calculated_findings(
     inputs = {**resolve_available_bound_inputs_by_casilla_id(revision, binding_values), **(casilla_inputs or {})}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": date(filing_year, 3, 31)},

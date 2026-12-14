@@ -18,6 +18,7 @@ from cadrumo.core.casilla_id import CasillaId
 from cadrumo.core.filing_year import FilingYear
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.core.time.clock import now
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.errors import (
     RegistrySnapshotError,
     RegistryValidationError,
@@ -164,18 +165,20 @@ def run_parity_scenario(
         workbook_path,
     )
     workbook = scan_workbook(workbook_path, root=workbook_root)
-    report = run_registry_workbook_parity(
-        snapshot=snapshot,
-        synthetic_input=scenario.synthetic_input,
-        workbook_path=workbook_path,
-        workbook=workbook,
-        output_cells=scenario.output_cells,
-        registry_outputs=scenario.registry_outputs,
-        date_context=scenario.date_context,
-        relation_values=scenario.relation_values,
-        tolerance=scenario.tolerance,
-        executable=executable,
-    )
+    with bundled_indexed_authority().operation() as operation:
+        report = run_registry_workbook_parity(
+            operation=operation,
+            snapshot=snapshot,
+            synthetic_input=scenario.synthetic_input,
+            workbook_path=workbook_path,
+            workbook=workbook,
+            output_cells=scenario.output_cells,
+            registry_outputs=scenario.registry_outputs,
+            date_context=scenario.date_context,
+            relation_values=scenario.relation_values,
+            tolerance=scenario.tolerance,
+            executable=executable,
+        )
     return ParityTape(
         created_at=now(),
         scenario_path=scenario_path.resolve().as_posix() if scenario_path is not None else None,

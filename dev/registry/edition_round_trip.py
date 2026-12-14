@@ -850,13 +850,15 @@ def _export_bytes_finding(
                     period=scenario.period,
                 )
                 if draft is None:
-                    draft = build_draft(
-                        modelo=modelo_id,
-                        period=scenario.period,
-                        profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Round-trip export"),
-                        inputs=scenario.inputs,
-                        schema_provider=provider,
-                    ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
+                    with bundled_indexed_authority().operation() as operation:
+                        draft = build_draft(
+                            operation=operation,
+                            modelo=modelo_id,
+                            period=scenario.period,
+                            profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Round-trip export"),
+                            inputs=scenario.inputs,
+                            schema_provider=provider,
+                        ).model_copy(update={"status": ModeloDraftStatus.APROBADO})
                     if draft.snapshot_ref.revision_id != revision_id:
                         return RoundTripFinding(
                             RoundTripFindingKind.EXPORT_UNCHECKED,

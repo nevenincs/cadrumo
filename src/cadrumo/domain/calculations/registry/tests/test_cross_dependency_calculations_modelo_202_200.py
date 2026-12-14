@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from ..errors import FilingYearOutsideSupportEnvelopeError
@@ -96,6 +97,7 @@ def test_modelo_202_modalidad_chains_calculate_for_synthetic_inputs(
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         date_context={"filing_period": date(year, 12, 31)},
         binding_values={
@@ -195,6 +197,7 @@ def _assert_pre_b2_correcciones_shape(
     )
     calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         date_context={"filing_period": date(filing_year, 12, 31)},
         binding_values={
@@ -268,6 +271,7 @@ def test_modelo_200_cuota_a_ingresar_aggregates_modelo_202_pagos_fraccionados(
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs(
             {
                 "DP200012:00501": Decimal("48000"),

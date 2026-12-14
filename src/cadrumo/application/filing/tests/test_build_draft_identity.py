@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
@@ -105,6 +106,7 @@ def test_build_draft_populates_subject_tax_id_and_snapshot_ref(operation: Pinned
     """
 
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=Period.from_year_and_code(2026, "1T"),
         profile=_profile(),
@@ -157,6 +159,7 @@ def test_build_draft_rejects_whitespace_padded_casilla_input_key(operation: Pinn
 
     with pytest.raises(ModeloBuilderError, match=re.escape("application.filing.build_draft.errors.input_key_padded")):
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="130",
             period=period,
             profile=_profile(),
@@ -203,6 +206,7 @@ def test_build_draft_rejects_noncanonical_casilla_reference_token(
         ModeloBuilderError, match=re.escape("application.filing.build_draft.errors.input_key_noncanonical_casilla")
     ) as exc_info:
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="303",
             period=period,
             profile=_profile(),
@@ -269,6 +273,7 @@ def test_build_draft_rejects_ambiguous_reused_printed_number(operation: PinnedAu
         ModeloBuilderError, match=re.escape("application.filing.build_draft.errors.input_key_noncanonical_casilla")
     ) as exc_info:
         build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=_REUSED_NUMBER_MODELO,
             period=period,
             profile=_profile(),

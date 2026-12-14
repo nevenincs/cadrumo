@@ -35,6 +35,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
@@ -454,6 +455,7 @@ def test_the_source_resolved_directly_and_the_live_calculation_agree(
     }
     relay = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=relay_inputs,
         binding_values=resolution.binding_values,
         date_context={"filing_period": date(CAPITAL_YEAR, 12, 31)},

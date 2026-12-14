@@ -472,6 +472,7 @@ def _calculate_staged_registry_values(
     )
     engine_result = calculate_registry_snapshot(
         registry_snapshot,
+        operation=operation,
         inputs=channel_inputs.casilla_inputs,
         text_inputs=channel_inputs.text_casilla_inputs or None,
         date_context={"filing_period": filing_period_date} if filing_period_date is not None else {},

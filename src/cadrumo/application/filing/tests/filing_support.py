@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from pydantic import TypeAdapter, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.hashing import content_hash_hex
@@ -117,6 +118,7 @@ def build_registry_filing_draft(
             f"registry filing test helper received duplicate casilla/binding input ids: {duplicate_input_ids!r}",
         )
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo=modelo,
         period=typed_period,
         profile=_RegistryProfile(

@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export import export_draft, render_export_layout
@@ -169,6 +170,7 @@ def _export(
         provider = _export_schema_provider(operation, modelo, period) if planted is None else _planted_provider(planted)
         revision = provider.get_snapshot(modelo).revision
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=modelo,
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Shared cells"),
@@ -314,6 +316,7 @@ def test_a_dictionary_layout_holding_a_shared_box_is_refused_like_a_fixed_width_
         planted = canonical_export_layout(snapshot.revision.export_layouts)
         assert planted is not None
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=_M200,
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Shared cells"),

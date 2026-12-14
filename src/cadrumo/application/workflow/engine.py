@@ -717,6 +717,7 @@ class WorkflowEngine:
             )
         try:
             draft = self._filing_draft_builder.build(
+                operation=self._authority_operation,
                 modelo=obligation.modelo,
                 period=obligation.period,
                 profile=profile,

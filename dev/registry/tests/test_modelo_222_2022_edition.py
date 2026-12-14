@@ -16,6 +16,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import validated_casilla_id_map
@@ -143,6 +144,7 @@ def _calculate(year: int, values: Mapping[str, str | Decimal]) -> dict[str, Deci
     assert set(values) <= set(manual)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=validated_casilla_id_map(manual, surface="modelo 222 manual boxes"),
         date_context={"filing_period": date(year, 4, 20)},
     )

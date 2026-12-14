@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..casilla_membership import casilla_noncanonical_reference_targets, format_noncanonical_casilla_reference
@@ -43,6 +44,7 @@ def check_runtime_accepts_canonical_casilla_id_for_semantic_input(_m303_2025_1t_
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={casilla.id: Decimal("1")},
         binding_values={M303_PREVIOUS_COMPENSATION_BINDING: Decimal("0")},
         date_context={"filing_period": date(snapshot.filing_year, 3, 31)},
@@ -59,6 +61,7 @@ def check_runtime_rejects_casilla_number_for_semantic_input(_m303_2025_1t_snapsh
     with pytest.raises(RegistryValidationError, match="unknown registry input casilla ids") as exc_info:
         calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={casilla.number: Decimal("1")},
             binding_values={M303_PREVIOUS_COMPENSATION_BINDING: Decimal("0")},
             date_context={"filing_period": date(snapshot.filing_year, 3, 31)},

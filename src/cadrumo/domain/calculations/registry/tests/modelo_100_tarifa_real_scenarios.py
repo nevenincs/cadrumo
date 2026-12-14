@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.aggregation import BindingSourceKind
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..formula_runtime import calculate_registry_snapshot
@@ -406,6 +408,7 @@ def check_m100_minimo_contribuyente_computed_not_zero(tariff_snapshot: RegistryS
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_INGRESOS_INTEGROS},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -441,6 +444,7 @@ def check_m100_cuota_integra_estatal_matches_lirpf_tables(tariff_snapshot: Regis
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_INGRESOS_INTEGROS},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -469,6 +473,7 @@ def check_m100_cuota_integra_autonomica_cataluna_matches_lirpf_tables(
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_INGRESOS_INTEGROS},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -495,6 +500,7 @@ def check_m100_cuota_integra_estatal_is_positive(tariff_snapshot: RegistrySnapsh
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_INGRESOS_INTEGROS},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -526,6 +532,7 @@ def check_m100_cuota_estatal_pere_age_70_with_age_supplement(
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_INGRESOS_INTEGROS},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -582,6 +589,7 @@ def check_m100_cuota_estatal_two_descendants_one_under_three(
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_INGRESOS_INTEGROS},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -625,6 +633,7 @@ def check_m100_cuota_estatal_ascendant_over_75(
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_INGRESOS_INTEGROS},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -662,6 +671,7 @@ def check_0505_computed_from_0500_no_anualidades(tariff_snapshot: RegistrySnapsh
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: BASE_19896},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -699,6 +709,7 @@ def check_anualidades_alimentos_separate_escala(tariff_snapshot: RegistrySnapsho
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: BASE_19896,
             ANUALIDADES_PRIMER_HIJO_CASILLA: ANUALIDADES_3000,
@@ -744,6 +755,7 @@ def check_anti_tautology_anualidades_changes_cuota(tariff_snapshot: RegistrySnap
     """
     result_no_anualidades = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: BASE_19896},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -754,6 +766,7 @@ def check_anti_tautology_anualidades_changes_cuota(tariff_snapshot: RegistrySnap
     )
     result_with_anualidades = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: BASE_19896,
             ANUALIDADES_PRIMER_HIJO_CASILLA: ANUALIDADES_3000,
@@ -798,6 +811,7 @@ def check_anualidades_regime_off_shared_custody_reduces_to_single_escala(
     bindings["renta-profile-anualidades-sin-minimo-descendientes"] = Decimal("0")
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: BASE_19896,
             ANUALIDADES_PRIMER_HIJO_CASILLA: ANUALIDADES_3000,
@@ -830,6 +844,7 @@ def check_anualidades_regime_off_when_anualidades_exceed_base(
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: BASE_19896,
             ANUALIDADES_PRIMER_HIJO_CASILLA: Decimal("22000"),
@@ -860,6 +875,7 @@ def check_0587_equals_sum_of_liquida_incrementada(tariff_snapshot: RegistrySnaps
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_BASE_55500},
         date_context={"filing_period": date(TARIFF_EXERCISE, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},
@@ -893,6 +909,7 @@ def check_0609_equals_retencion_trabajo_operand(tariff_snapshot: RegistrySnapsho
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_BASE_55500,
             RETENCIONES_TRABAJO_CASILLA: RETENCION_1824,
@@ -923,6 +940,7 @@ def check_0610_equals_0595_minus_0609(tariff_snapshot: RegistrySnapshot) -> None
     """
     result = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_BASE_55500,
             RETENCIONES_TRABAJO_CASILLA: RETENCION_1824,
@@ -958,6 +976,7 @@ def check_anti_tautology_higher_retencion_reduces_cuota_diferencial(
     """
     result_low = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_BASE_55500,
             RETENCIONES_TRABAJO_CASILLA: RETENCION_1824,
@@ -971,6 +990,7 @@ def check_anti_tautology_higher_retencion_reduces_cuota_diferencial(
     )
     result_high = calculate_registry_snapshot(
         tariff_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             TRABAJO_INGRESOS_INTEGROS_CASILLA: TRABAJO_BASE_55500,
             RETENCIONES_TRABAJO_CASILLA: RETENCION_3648,

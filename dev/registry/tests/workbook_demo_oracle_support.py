@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.application.storage.calc_sheets.records import OperatorInputs
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
 from cadrumo.domain.calculations.registry.formula_runtime_ops import apply_rounding
@@ -43,6 +45,7 @@ def expected_result(
         unresolved: set[str] = set()
         result = evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values=values,
             binding_values=bindings,
             enum_binding_values=text_bindings,

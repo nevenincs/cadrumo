@@ -35,6 +35,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
@@ -213,6 +214,7 @@ def test_modelo_216_resultado_is_retenciones_total_minus_anteriores() -> None:
     snapshot = build_snapshot(modelo, catalogues, source_root=bundled_path(), filing_year=exercise, period="1T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _BASE_DINERARIA: Decimal("1000.00"),
             _BASE_ESPECIE: Decimal("500.00"),

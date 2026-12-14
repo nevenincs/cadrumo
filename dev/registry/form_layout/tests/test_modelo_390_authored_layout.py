@@ -5,6 +5,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
@@ -107,6 +108,7 @@ def _evaluate(number, values, missing=(), *, year=_LAST):
     formula = next(f for f in revision.formulas if f.id == boxes[str(number)].formula)
     return evaluate_expression(
         formula.expression,
+        operation=pinned_operation_for_tests(),
         values={boxes[str(n)].id: Decimal(str(v)) for n, v in values.items()},
         binding_values={},
         parameters={},

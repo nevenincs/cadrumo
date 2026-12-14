@@ -21,6 +21,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import validated_casilla_id
@@ -131,6 +132,7 @@ def _calculated_minimo(snapshot: RegistrySnapshot, resolution: CalculationSource
     decimals |= {binding: value for binding, value in resolution.binding_values.items() if binding in minimo}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, decimals),
         date_context={"filing_period": date(snapshot.filing_year, 12, 31)},
         binding_values=decimals,

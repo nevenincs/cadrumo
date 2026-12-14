@@ -9,6 +9,7 @@ from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.outbound.workbook.calc_sheets_xlsx import materialize_export_plan
 from cadrumo.application.modelo.work_form_context_values import form_context_value
@@ -310,6 +311,7 @@ def test_303_annual_volume_matches_every_printed_addition_and_deduction(revision
         with pytest.raises(UnresolvedFormulaDependencyError):
             evaluate_expression(
                 expression,
+                operation=pinned_operation_for_tests(),
                 values={box: value for box, value in inputs.items() if box != omitted},
                 binding_values={},
                 parameters={},

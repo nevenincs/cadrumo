@@ -16,6 +16,7 @@ from decimal import Decimal
 from functools import cache
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.resources.bundled_data import bundled_path
@@ -110,6 +111,7 @@ def _engine(snapshot: RegistrySnapshot) -> tuple[Decimal, ...]:
     assert snapshot.filing_period is not None
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_UNITS,
         text_inputs={"modulos-epigrafe": _EPIGRAFE},
         date_context={"filing_period": snapshot.filing_period.end_date},

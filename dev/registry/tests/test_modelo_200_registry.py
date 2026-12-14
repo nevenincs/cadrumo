@@ -10,6 +10,7 @@ from html import unescape
 from typing import get_args
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export import export_draft
@@ -542,6 +543,7 @@ def test_modelo_200_page_14_cuota_chain_matches_aeat_manual_worked_example() -> 
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_base_inputs(Decimal("0"), cuota_liquida_positiva=Decimal("20000")),
         enum_binding_values={"modelo-200-profile-legal-entity-form": "sl"},
         binding_values={
@@ -644,6 +646,7 @@ def test_modelo_200_cuota_liquida_is_computed_and_rejects_direct_input() -> None
     with pytest.raises(RegistryValidationError, match="computed registry casillas cannot be supplied as inputs"):
         calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={_M200_CUOTA_LIQUIDA_CASILLA: Decimal("0")},
             enum_binding_values={"modelo-200-profile-legal-entity-form": "sl"},
             binding_values={
@@ -707,6 +710,7 @@ def test_modelo_200_cuota_integra_chain_applies_dispatched_rate_to_post_nivelaci
     # worked-example base that the post-nivelación and cuota chain consume.
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_base_inputs(Decimal("1000000")),
         enum_binding_values={"modelo-200-profile-legal-entity-form": "sl"},
         binding_values={
@@ -811,6 +815,7 @@ def _render_scenario_payload(scenario, *, registry_root, authority, period) -> t
             period=period,
         )
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="200",
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Modelo 200 projection pages"),

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
 from cadrumo.domain.calculations.registry.schema import FormulaDefinition
 
@@ -11,6 +13,7 @@ from cadrumo.domain.calculations.registry.schema import FormulaDefinition
 def evaluate_formula(formula: FormulaDefinition, values: dict[str, Decimal]) -> Decimal:
     return evaluate_expression(
         formula.expression,
+        operation=pinned_operation_for_tests(),
         values=values,
         binding_values={},
         parameters={},

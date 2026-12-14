@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export import export_draft
@@ -30,6 +31,7 @@ def test_populated_scenario_exports_both_parties_and_excludes_below_threshold(re
             authority, modelos=("347",), filing_year=scenario.period.filing_year, period=scenario.period
         )
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="347",
             period=scenario.period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Ejemplo ficticio"),

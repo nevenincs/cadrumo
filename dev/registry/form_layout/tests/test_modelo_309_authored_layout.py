@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
@@ -96,6 +97,7 @@ def test_total_includes_the_new_quota_and_missing_does_not_mean_zero() -> None:
     def evaluate(formula: FormulaDefinition) -> Decimal:
         return evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values=values,
             binding_values={},
             parameters={},
@@ -209,6 +211,7 @@ def test_original_paper_totals_calculate_and_preserve_missing_inputs() -> None:
     def evaluate(target: str) -> Decimal:
         return evaluate_expression(
             formulas[target].expression,
+            operation=pinned_operation_for_tests(),
             values=values,
             binding_values={},
             parameters={},

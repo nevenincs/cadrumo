@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.money.rounding import round_to_cents
 from ..formula_runtime import calculate_registry_snapshot
@@ -556,6 +558,7 @@ def run_modulos_engine(
     text_inputs = {"modulos-epigrafe": epigrafe} if (epigrafe is not None and epigrafe) else {}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             "modulos-1-unidades": modulo_1,
             "modulos-2-unidades": modulo_2,

@@ -47,6 +47,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..authority import PinnedAuthorityOperation
@@ -230,6 +231,7 @@ def _run(
     }
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         date_context={"filing_period": date(year, 12, 31)},
         enum_binding_values={"renta-profile-tax-residence-ccaa": "cataluna"},

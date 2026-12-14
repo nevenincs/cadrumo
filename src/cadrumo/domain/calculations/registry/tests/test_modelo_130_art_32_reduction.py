@@ -13,6 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import validated_casilla_id, validated_casilla_id_map
 from ..authority import PinnedAuthorityOperation
@@ -28,6 +29,7 @@ _EXPENSES = "gastos-deducibles-previos"
 def _boxes(operation: PinnedAuthorityOperation, typed: Mapping[str, str]) -> dict[str, Decimal]:
     result = calculate_registry_snapshot(
         operation.snapshot("130", filing_year=_DECLARED, period="1T"),
+        operation=pinned_operation_for_tests(),
         inputs=validated_casilla_id_map(
             {key: Decimal(value) for key, value in typed.items()},
             surface="art. 32.1 test inputs",

@@ -44,6 +44,7 @@ from functools import cache
 
 import pdfplumber
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.aggregation import RetencionClave
 from .....core.casilla_id import CasillaId, validated_casilla_id, validated_casilla_id_map
@@ -548,6 +549,7 @@ def test_annual_summary_cross_dependency_calculation_resolves_quarterly_filings(
         assert relation_values[retenciones_relation_id] == fixture_values[_DECL_RETENCIONES_TOTAL_CASILLA]
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         date_context={"filing_period": registry_filing_date(filing_year, "0A")},
         binding_values=binding_values,
@@ -622,6 +624,7 @@ def test_modelo_190_declarante_totals_sum_the_declarations_own_perceptor_records
     )
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
         date_context={"filing_period": registry_filing_date(exercise, "0A")},
         binding_values=binding_values,
@@ -651,6 +654,7 @@ def test_modelo_100_payment_calculation_resolves_cross_model_periodic_and_annual
     )
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={},
         date_context={"filing_period": registry_filing_date(_M100_YEAR, "0A")},
         relation_values=relation_values,
@@ -771,6 +775,7 @@ def test_a_filed_modelo_184_does_not_fill_the_member_share_casilla_1577(
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={casilla_1577: member_share},
         date_context={"filing_period": registry_filing_date(_M100_YEAR, "0A")},
         relation_values=relation_values,
@@ -858,6 +863,7 @@ def test_modelo_100_payment_calculation_consumes_real_modelo_130_quarterly_regis
     }.items():
         modelo_130_results[period] = calculate_registry_snapshot(
             registry_snapshot("130", filing_year, period),
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             binding_values={
                 "irpf.previous_year_economic_activity_net_income": Decimal("13000"),
@@ -887,6 +893,7 @@ def test_modelo_100_payment_calculation_consumes_real_modelo_130_quarterly_regis
     )
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={},
         date_context={"filing_period": registry_filing_date(filing_year, "0A")},
         relation_values=relation_values,

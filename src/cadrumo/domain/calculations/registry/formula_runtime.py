@@ -30,7 +30,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -81,6 +81,9 @@ from .runtime_graph import (
 from .schema import FormulaDefinition, ModeloRevision, RegistrySnapshot
 from .schema_formula import FormulaExpression, ParameterDefinition
 from .schema_surfaces import CasillaDefinition
+
+if TYPE_CHECKING:
+    from .authority import PinnedAuthorityOperation
 
 
 class RegistryCalculationEntry(BaseModel):
@@ -622,6 +625,7 @@ def _prepare_calculation_state(
 def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputValue](
     snapshot: RegistrySnapshot,
     *,
+    operation: PinnedAuthorityOperation,
     inputs: Mapping[InputKey, InputValue],
     date_context: Mapping[str, date],
     binding_values: Mapping[BindingId, Decimal] | None = None,
@@ -676,6 +680,8 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
             :class:`~domain.calculations.registry.schema.RegistrySnapshot` that
             supplies the revision, casilla definitions, and formula graph to
             evaluate.
+        operation: The caller-owned authority operation used for governed facts
+            reached while evaluating the formulas in this snapshot.
         inputs: Operator-supplied input casilla values; rejected if any value
             is not a :class:`decimal.Decimal`.
         date_context: Date-axis context (e.g. ``filing_period``) consumed by
@@ -776,6 +782,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
             snapshot,
             resolved,
             state,
+            operation=operation,
             retained=retained,
             overrides=overrides,
             recalculate_from_casilla_ids=recalculate_from_casilla_ids,
@@ -783,7 +790,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
             redirected_binding_casillas=redirected_binding_casillas or {},
         )
     else:
-        _evaluate_formulas(snapshot, resolved, state, skipped_targets=frozenset(overrides))
+        _evaluate_formulas(snapshot, resolved, state, operation=operation, skipped_targets=frozenset(overrides))
     return _materialise_calculation_result(snapshot, resolved, state)
 
 
@@ -863,6 +870,7 @@ def _evaluate_amendment_closure(
     resolved: _ResolvedCalculationInputs,
     state: _CalculationState,
     *,
+    operation: PinnedAuthorityOperation,
     retained: Mapping[CasillaId, CasillaObservation],
     overrides: Mapping[CasillaId, CasillaObservation],
     recalculate_from_casilla_ids: frozenset[CasillaId],
@@ -883,12 +891,14 @@ def _evaluate_amendment_closure(
         snapshot,
         resolved,
         state,
+        operation=operation,
         selected_targets=unrecorded_unreached.difference(overrides),
     )
     _evaluate_formulas(
         snapshot,
         resolved,
         state,
+        operation=operation,
         selected_targets=recalculated_targets,
         skipped_targets=frozenset(overrides),
     )
@@ -932,6 +942,7 @@ def _evaluate_formulas(
     resolved: _ResolvedCalculationInputs,
     state: _CalculationState,
     *,
+    operation: PinnedAuthorityOperation,
     skipped_targets: frozenset[CasillaId] = frozenset(),
     selected_targets: frozenset[CasillaId] | None = None,
 ) -> None:
@@ -946,7 +957,7 @@ def _evaluate_formulas(
             state.values.pop(target, None)
             state.computed_provenance.pop(target, None)
             state.unresolved_casilla_ids.discard(target)
-            _evaluate_formula_target(snapshot, resolved, state, target)
+            _evaluate_formula_target(snapshot, resolved, state, target, operation=operation)
 
 
 def _unrecorded_bindings_read_by(
@@ -1011,6 +1022,8 @@ def _evaluate_formula_target(
     resolved: _ResolvedCalculationInputs,
     state: _CalculationState,
     target: CasillaId,
+    *,
+    operation: PinnedAuthorityOperation,
 ) -> None:
     """Evaluate and record one formula target, including deferred outcomes."""
     formula = state.formulas[target]
@@ -1026,6 +1039,7 @@ def _evaluate_formula_target(
     try:
         value = evaluate_expression(
             formula.expression,
+            operation=operation,
             values=state.values,
             binding_values=resolved.resolved_bindings,
             parameters=state.parameters,

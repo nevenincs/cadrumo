@@ -18,6 +18,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
@@ -100,6 +101,7 @@ def _casilla(year: int, casilla_id: str, resolution: CalculationSourceResolution
     try:
         value = evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values={},
             binding_values=resolution.binding_values,
             parameters={parameter.id: parameter for parameter in snapshot.revision.parameters},

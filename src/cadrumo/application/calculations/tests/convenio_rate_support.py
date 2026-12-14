@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from ....core.casilla_id import validated_casilla_id
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
@@ -39,6 +41,7 @@ def resolve_convenio_rate(*, tipo_renta: str, country_code: str, base: str) -> t
     bound = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={**bound, **casilla_inputs},
         binding_values=binding_values,
         enum_binding_values=enum_binding_values,

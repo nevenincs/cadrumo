@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.application.calculations.observations_repository import ObservationSourceKind
@@ -96,6 +97,7 @@ def _seed_operation_backed_original(repos: Repos, *, operation: PinnedAuthorityO
     enum_bindings = {"modelo-130-estimacion-directa-modalidad": "directa_simplificada"}
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=bindings,
         enum_binding_values=enum_bindings,

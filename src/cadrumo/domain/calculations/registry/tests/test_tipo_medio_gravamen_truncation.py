@@ -16,6 +16,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
@@ -51,6 +52,7 @@ def _formula(snapshot: RegistrySnapshot, formula_id: str) -> FormulaDefinition:
 def _evaluate(snapshot: RegistrySnapshot, formula: FormulaDefinition, values: dict[CasillaId, Decimal]) -> Decimal:
     value = evaluate_expression(
         formula.expression,
+        operation=pinned_operation_for_tests(),
         values=values,
         binding_values={},
         parameters={},

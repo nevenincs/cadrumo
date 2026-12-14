@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -89,6 +90,7 @@ def _calculate(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={_BASE_CASILLA: Decimal("5000000"), **base_inputs, **inputs},
         enum_binding_values={"modelo-200-profile-legal-entity-form": "sl"},
         binding_values={

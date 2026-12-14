@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.modelo import Modelo
 from cadrumo.core.payment_election import PaymentElection
@@ -503,6 +504,7 @@ def test_revision_replay_inputs_project_m720_row_binding_values_into_draft_rows(
         replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
     with bundled_indexed_authority().operation() as operation:
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="720",
             period=work_unit.period,
             profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="TEST DECLARANTE"),
@@ -596,6 +598,7 @@ def _replayed_annual_draft(
     with bundled_indexed_authority().operation() as operation:
         replay_inputs = revision_filing_replay_inputs(revision=revision, work_unit=work_unit, operation=operation)
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo=modelo,
         period=work_unit.period,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="TEST DECLARANTE"),

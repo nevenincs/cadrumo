@@ -20,6 +20,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.aggregation import BindingSourceKind
 from .....core.authority_grade import RegistryAuthorityGrade
@@ -68,6 +69,7 @@ def _calculate(
     enums[_RESIDENCE_BINDING] = residence
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             **resolve_available_bound_inputs_by_casilla_id(snapshot.revision, decimals),
             _SALARY: Decimal("30000.00"),

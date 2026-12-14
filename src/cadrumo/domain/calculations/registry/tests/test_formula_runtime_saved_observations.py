@@ -13,6 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..bindings import CasillaObservation
@@ -76,6 +77,7 @@ def _calculate(
 ) -> RegistryCalculationResult:
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(),
         date_context={"filing_period": date(snapshot.filing_year, 3, 31)},
         enum_binding_values=M130_NORMAL_MODALITY,
@@ -281,6 +283,7 @@ def test_amendment_over_an_unrecorded_prior_year_income_leaves_the_reduction_out
 
     result = calculate_registry_snapshot(
         committed_modelo_130_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_inputs(),
         date_context={"filing_period": date(committed_modelo_130_snapshot.filing_year, 3, 31)},
         enum_binding_values=M130_NORMAL_MODALITY,
@@ -308,6 +311,7 @@ def test_unrecorded_binding_read_through_a_bound_casilla_is_named(
     with pytest.raises(RegistryValidationError) as refused:
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             date_context={"filing_period": date(committed_modelo_130_snapshot.filing_year, 3, 31)},
             enum_binding_values=M130_NORMAL_MODALITY,

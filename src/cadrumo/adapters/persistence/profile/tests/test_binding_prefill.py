@@ -8,6 +8,7 @@ from functools import cache
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.aggregation.source_mesh import CalculationSourceContext
 from .....application.calculations.bienes_inversion_regularizacion import BienesInversionRegularizacionSourceResolver
@@ -160,6 +161,7 @@ def _calculate_303_from_observations(
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": observations[-1].transaction_date},
@@ -344,6 +346,7 @@ def test_modelo_390_prefill_compares_annual_totals_to_persisted_periodic_observa
         }
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
             binding_values=binding_values,
             date_context={"filing_period": date(2025, 12, 31)},

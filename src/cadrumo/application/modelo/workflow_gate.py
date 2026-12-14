@@ -223,6 +223,7 @@ class _RevisionDraftBuilder:
     def build(
         self,
         *,
+        operation: PinnedAuthorityOperation,
         modelo: str,
         period: Period,
         profile: TaxpayerProfile,
@@ -258,6 +259,7 @@ class _RevisionDraftBuilder:
         readers cannot distinguish from an empty workspace.
         """
         draft = build_draft(
+            operation=operation,
             modelo=modelo,
             period=period,
             profile=filing_profile_from_taxpayer(profile),
@@ -275,7 +277,7 @@ class _RevisionDraftBuilder:
             approved_by=self._actor,
             schema_provider=self._schema_provider,
             ports=self._draft_review_ports,
-            operation=self._operation,
+            operation=operation,
             approved_at=self._clock,
         )
         self._drafts().save(approved)

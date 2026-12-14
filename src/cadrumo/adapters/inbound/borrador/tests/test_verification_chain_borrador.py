@@ -61,6 +61,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, RegistryValidationError
@@ -343,6 +344,7 @@ def test_verification_chain_m100_borrador_engine_recomputes_cuota_integra(year: 
     try:
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             date_context={"filing_period": date(year, 6, 30)},
             binding_values=_binding_values_for_year(year),

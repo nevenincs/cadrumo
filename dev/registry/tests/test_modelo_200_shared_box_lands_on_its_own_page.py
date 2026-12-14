@@ -31,6 +31,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.errors import ModeloApplicationError
@@ -116,6 +117,7 @@ def _export(year: int, supplied: ModeloInputs) -> tuple[bytes, ModeloRevision]:
         provider = build_runtime_schema_provider(operation=operation, modelos=(_M200,), filing_year=year, period=period)
         revision = provider.get_snapshot(_M200).revision
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=_M200,
             period=period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Shared box"),

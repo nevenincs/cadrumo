@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
@@ -200,6 +201,7 @@ def check_salary_certificate_retenciones_binding_populates_prior_edition_casilla
 
     result = calculate_registry_snapshot(
         prior_edition_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=with_bound_projection(
             prior_edition_snapshot,
             {M100_MINIMO_PERSONAL_CASILLA: Decimal("30000.00")},
@@ -233,6 +235,7 @@ def check_salary_certificate_retenciones_binding_populates_reviewed_edition_casi
 
     result = calculate_registry_snapshot(
         reviewed_edition_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=with_bound_projection(
             reviewed_edition_snapshot,
             {"0003": Decimal("30000.00")},
@@ -262,6 +265,7 @@ def check_zero_salary_certificate_retenciones_gives_zero_0596(prior_edition_snap
     binding_values = prior_base_binding_values(certificado_trabajo=Decimal("0"))
     result = calculate_registry_snapshot(
         prior_edition_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=with_bound_projection(
             prior_edition_snapshot,
             {M100_MINIMO_PERSONAL_CASILLA: Decimal("0")},
@@ -289,6 +293,7 @@ def check_capital_mobiliario_retenciones_binding_reaches_0609(prior_edition_snap
     )
     result = calculate_registry_snapshot(
         prior_edition_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=with_bound_projection(
             prior_edition_snapshot,
             {M100_MINIMO_PERSONAL_CASILLA: Decimal("0")},
@@ -318,6 +323,7 @@ def check_salary_certificate_retenciones_change_reflects_proportionally_in_0610(
     high_bindings = prior_base_binding_values(certificado_trabajo=Decimal("2000.00"))
     result_low = calculate_registry_snapshot(
         prior_edition_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=with_bound_projection(
             prior_edition_snapshot,
             {M100_MINIMO_PERSONAL_CASILLA: Decimal("0")},
@@ -332,6 +338,7 @@ def check_salary_certificate_retenciones_change_reflects_proportionally_in_0610(
     )
     result_high = calculate_registry_snapshot(
         prior_edition_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=with_bound_projection(
             prior_edition_snapshot,
             {M100_MINIMO_PERSONAL_CASILLA: Decimal("0")},

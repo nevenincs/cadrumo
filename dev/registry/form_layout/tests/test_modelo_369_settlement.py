@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.storage.calc_sheets.errors import CalcSheetsEngineError
 from cadrumo.application.storage.calc_sheets.fictional_rows import fictional_unused_form_rows
@@ -67,6 +68,7 @@ def _scenario(revision, *, country="DE", quota=Decimal(190), close_rows=True):
             continue
         values[formula.target_casilla_id] = evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values=values,
             binding_values=amounts,
             enum_binding_values=texts,

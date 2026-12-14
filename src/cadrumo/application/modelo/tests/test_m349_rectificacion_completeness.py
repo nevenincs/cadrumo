@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId
 from ....core.modelo import Modelo
@@ -79,6 +80,7 @@ def _revision_without_rows(
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     engine_result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         date_context={"filing_period": work_unit.period.end_date},
         binding_values=binding_values,

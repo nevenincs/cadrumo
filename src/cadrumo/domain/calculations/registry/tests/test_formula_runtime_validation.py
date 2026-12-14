@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId
 from ..errors import CasillaConstraintViolationError, RegistryValidationError
@@ -41,6 +42,7 @@ def test_registry_formula_runtime_rejects_non_decimal_input(
     with pytest.raises(RegistryValidationError, match="must be a Decimal"):
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={M130_INGRESOS_CASILLA: 100},
             date_context={"filing_period": date(_YEAR, 3, 31)},
             enum_binding_values=M130_NORMAL_MODALITY,
@@ -56,6 +58,7 @@ def test_registry_formula_runtime_rejects_non_string_input_key_at_entry(
     ) as refused:
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={1: Decimal("1"), "bad key": Decimal("2")},
             date_context={"filing_period": date(_YEAR, 3, 31)},
             enum_binding_values=M130_NORMAL_MODALITY,
@@ -70,6 +73,7 @@ def test_registry_formula_runtime_aggregates_malformed_input_keys_with_numeric_i
     with pytest.raises(RegistryValidationError) as refused:
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={"bad key": Decimal("1"), "also bad": Decimal("2")},
             date_context={"filing_period": date(_YEAR, 3, 31)},
             enum_binding_values=M130_NORMAL_MODALITY,
@@ -87,6 +91,7 @@ def test_registry_formula_runtime_rejects_noncanonical_text_input_keys_at_entry(
     ) as refused:
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={},
             text_inputs={1: "general", "bad key": "general"},
             date_context={"filing_period": date(_YEAR, 3, 31)},
@@ -101,6 +106,7 @@ def test_registry_formula_runtime_rejects_noncanonical_text_input_keys_at_entry(
     ) as refused:
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={},
             text_inputs={"bad key": "general", "also bad": "other"},
             date_context={"filing_period": date(_YEAR, 3, 31)},
@@ -129,6 +135,7 @@ def test_registry_formula_runtime_rejects_binding_id_supplied_as_casilla_input(
     with pytest.raises(RegistryValidationError, match="unknown registry input casilla ids"):
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={PREVIOUS_YEAR_NET_INCOME_BINDING: Decimal("13000")},
             date_context={"filing_period": date(_YEAR, 3, 31)},
             enum_binding_values=M130_NORMAL_MODALITY,
@@ -141,6 +148,7 @@ def test_registry_formula_runtime_rejects_unknown_binding_values(
     with pytest.raises(RegistryValidationError, match="unknown registry binding ids"):
         calculate_registry_snapshot(
             committed_modelo_130_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={},
             date_context={"filing_period": date(_YEAR, 3, 31)},
             enum_binding_values=M130_NORMAL_MODALITY,
@@ -157,6 +165,7 @@ def test_registry_formula_runtime_rejects_unknown_relation_values(
     with pytest.raises(RegistryValidationError, match="unknown registry binding ids"):
         calculate_registry_snapshot(
             committed_modelo_180_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={},
             date_context={"filing_period": date(_YEAR, 12, 31)},
             relation_values={
@@ -175,6 +184,7 @@ def test_registry_formula_runtime_rejects_relation_values_inactive_for_snapshot_
     with pytest.raises(RegistryValidationError, match="unknown registry relation ids"):
         calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={},
             date_context={"filing_period": date(_YEAR, 4, 20)},
             relation_values={"modelo-180-115-base-anual": Decimal("1")},
@@ -205,6 +215,7 @@ def test_registry_formula_runtime_defaults_filing_period_axis_from_snapshot(
 ) -> None:
     result = calculate_registry_snapshot(
         committed_modelo_130_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=_complete_m130_inputs(),
         date_context={},
         binding_values=_complete_m130_bindings(),
@@ -230,6 +241,7 @@ def test_registry_formula_runtime_rejects_missing_non_snapshot_parameter_axis(
     with pytest.raises(RegistryValidationError, match="requires date axis 'devengo_date'"):
         calculate_registry_snapshot(
             mutated_snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=_complete_m130_inputs(),
             date_context={},
             binding_values=_complete_m130_bindings(),
@@ -263,7 +275,12 @@ def test_numeric_manual_input_must_obey_declared_range_before_formula_execution(
 ) -> None:
     snapshot = _snapshot_with_zero_range_manual_cost(committed_modelo_130_snapshot)
     with pytest.raises(CasillaConstraintViolationError) as refused:
-        calculate_registry_snapshot(snapshot, inputs={M130_GASTOS_PREVIOS_CASILLA: value}, date_context={})
+        calculate_registry_snapshot(
+            snapshot,
+            operation=pinned_operation_for_tests(),
+            inputs={M130_GASTOS_PREVIOS_CASILLA: value},
+            date_context={},
+        )
     context = refused.value.context
     assert context is not None
     assert context["casilla_id"] == M130_GASTOS_PREVIOS_CASILLA
@@ -279,6 +296,7 @@ def test_zero_numeric_manual_input_preserves_actual_calculation_results(
     bindings = _complete_m130_bindings()
     original = calculate_registry_snapshot(
         committed_modelo_130_snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=bindings,
         enum_binding_values=M130_NORMAL_MODALITY,
@@ -286,6 +304,7 @@ def test_zero_numeric_manual_input_preserves_actual_calculation_results(
     )
     constrained = calculate_registry_snapshot(
         _snapshot_with_zero_range_manual_cost(committed_modelo_130_snapshot),
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=bindings,
         enum_binding_values=M130_NORMAL_MODALITY,
@@ -301,8 +320,11 @@ def test_input_key_and_decimal_type_refusals_remain_before_numeric_range_checks(
     with pytest.raises(RegistryValidationError, match="unknown registry input casilla ids"):
         calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={M130_GASTOS_PREVIOS_CASILLA: Decimal("1"), "unknown-casilla": Decimal("0")},
             date_context={},
         )
     with pytest.raises(RegistryValidationError, match="must be a Decimal"):
-        calculate_registry_snapshot(snapshot, inputs={M130_GASTOS_PREVIOS_CASILLA: 1}, date_context={})
+        calculate_registry_snapshot(
+            snapshot, operation=pinned_operation_for_tests(), inputs={M130_GASTOS_PREVIOS_CASILLA: 1}, date_context={}
+        )

@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....core.period import Period
@@ -147,6 +148,7 @@ def calculate_engine_values_from_inputs(
     try:
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             date_context={"filing_period": period_to_date(year, period)},
             binding_values=binding_values,
@@ -264,6 +266,7 @@ def _calculate_annual_relation_closure_or_fail(
     try:
         return calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
             date_context={"filing_period": period_to_date(year, period)},
             binding_values=binding_values,
@@ -482,6 +485,7 @@ def calculate_m303_engine_values_from_inputs(
     try:
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             date_context={"filing_period": date(year, _period_month, 1)},
             binding_values=binding_values,

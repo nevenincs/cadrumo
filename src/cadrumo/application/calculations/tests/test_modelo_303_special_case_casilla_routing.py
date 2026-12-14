@@ -41,6 +41,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -157,6 +158,7 @@ def _calculate_intracom_quarter(operation: PinnedAuthorityOperation) -> dict[Cas
     others[_STATE_RATIO_BINDING] = Decimal("100")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, ledger_values),
         binding_values=others,
         date_context={"filing_period": date(_YEAR, 12, 31)},

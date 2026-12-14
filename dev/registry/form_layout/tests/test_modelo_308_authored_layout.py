@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.formula_expression import evaluate_expression
@@ -67,6 +68,7 @@ def test_refund_total_uses_all_three_declared_quotas(amounts: tuple[str, ...], e
     def evaluate() -> Decimal:
         return evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values=values,
             binding_values={},
             parameters={},

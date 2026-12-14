@@ -24,6 +24,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....core.period import Period
@@ -270,6 +271,7 @@ def _m193_revision(
     )
     engine_result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=casilla_inputs,
         date_context={"filing_period": period.end_date},
         binding_values={binding.id: Decimal(0) for binding in snapshot.revision.bindings},

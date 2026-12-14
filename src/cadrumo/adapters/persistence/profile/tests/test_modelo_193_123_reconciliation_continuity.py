@@ -44,6 +44,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.calculations.relation_prefill import resolve_relations_from_local_store
 from .....core.aggregation import RetencionClave
@@ -215,6 +216,7 @@ def _calculate_123(
     }
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values={},
         date_context={"filing_period": date(filing_year, 12, 31)},
@@ -283,6 +285,7 @@ def _calculate_193(
     }
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         relation_values=relation_values,

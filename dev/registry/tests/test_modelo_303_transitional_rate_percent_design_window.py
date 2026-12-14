@@ -49,6 +49,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
@@ -100,6 +101,7 @@ def _calculate(*, filing_year: int, period: str) -> RegistryCalculationResult:
     filing_period_date = calculation_filing_date(Period.from_year_and_code(filing_year, period))
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         date_context={"filing_period": filing_period_date},
@@ -196,6 +198,7 @@ def test_the_expired_window_is_not_declared_in_the_revisions_that_neutralise_it(
     with pytest.raises(RegistryValidationError, match="expected exactly one dated value"):
         calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=inputs,
             binding_values=binding_values,
             date_context={"filing_period": date(_TRANSITIONAL_FLIP_EXERCISE, 12, 31)},

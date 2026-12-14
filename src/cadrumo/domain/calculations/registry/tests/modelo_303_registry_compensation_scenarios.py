@@ -6,6 +6,8 @@ from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....core.resources.bundled_data import bundled_path
 from ..binding_temporal import TargetPeriodOffset
 from ..bindings import resolve_available_bound_inputs_by_casilla_id
@@ -163,6 +165,7 @@ def check_modelo_303_compensation_calculation_applies_available_balance_and_carr
     bound_inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=bound_inputs,
         binding_values=binding_values,
         date_context={"filing_period": date(_YEAR, 6, 30)},

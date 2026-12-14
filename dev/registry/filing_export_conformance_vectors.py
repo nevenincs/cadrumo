@@ -370,18 +370,19 @@ class PinnedConformanceVectorBuilder:
             period=evidence.period,
             modelos=(modelo_id,),
         )
-        draft = build_draft(
-            modelo=modelo_id,
-            period=evidence.period,
-            profile=ModeloOperatorProfile(tax_id=producer_snapshot.taxpayer_tax_id, display_name=subject_name),
-            inputs=load_pinned_conformance_inputs(load_pinned_conformance_document(self.pinned_path)),
-            schema_provider=schema_provider,
-        )
         # The render contract requires an APPROVED draft, so the vector runs the
         # canonical review path rather than stamping the status by hand. Every
         # catalogue and fingerprint is supplied explicitly so no bucket-scoped
         # secure repository is opened for a public mechanism proof.
         with bundled_indexed_authority().operation() as operation:
+            draft = build_draft(
+                operation=operation,
+                modelo=modelo_id,
+                period=evidence.period,
+                profile=ModeloOperatorProfile(tax_id=producer_snapshot.taxpayer_tax_id, display_name=subject_name),
+                inputs=load_pinned_conformance_inputs(load_pinned_conformance_document(self.pinned_path)),
+                schema_provider=schema_provider,
+            )
             approved = approve_draft(
                 draft,
                 bucket_id=_CONFORMANCE_BUCKET_ID,

@@ -14,6 +14,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -221,6 +222,7 @@ def _m131_multi_activity_file(tmp_path: Path, *, complementaria: bool, filing_ye
     )
     provider = export_schema_provider(filing_year=filing_year, period=period, modelos=("131",))
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=Period.from_year_and_code(filing_year, period),
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Filing kind fixture"),

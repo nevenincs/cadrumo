@@ -53,6 +53,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.casilla_id import CasillaId, validated_casilla_id
 from ....domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
@@ -173,6 +174,7 @@ def _calculate_210_result(
     inputs = {**bound, **casilla_inputs}
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         enum_binding_values=enum_binding_values,

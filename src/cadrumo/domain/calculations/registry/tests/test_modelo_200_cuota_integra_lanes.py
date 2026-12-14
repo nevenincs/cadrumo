@@ -28,6 +28,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.contribuyente.entity_type import EntityType, LegalEntityForm
 from cadrumo.domain.deadlines.models import IVARegime
@@ -95,6 +96,7 @@ def _result_for(
     snapshot = _snapshot(filing_period.year)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             # 00552 is computed: 00550 - 01032 - 00547; 00550 is
             # computed: 00501 + DP200013:00417 - DP200013:00418. Supply the
@@ -515,6 +517,7 @@ def _calculate_with_estado_percentage(estado_percentage: Decimal | None):
     snapshot = _snapshot(_PERIOD_END_BEFORE_DT44.year)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             M200_RESULTADO_CONTABLE_CASILLA: Decimal("80000"),
             M200_CORRECCIONES_AUMENTO_CASILLA: Decimal("0"),

@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
+from test_support.authority_operation import pinned_operation_for_tests
+
 from .....domain.calculations.registry.bindings import (
     RegistryModeloObservation,
     resolve_available_bound_inputs_by_casilla_id,
@@ -33,6 +35,7 @@ def calculate_from_bindings(
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, values)
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=values,
         date_context={"filing_period": date(filing_year, 12, 31)},

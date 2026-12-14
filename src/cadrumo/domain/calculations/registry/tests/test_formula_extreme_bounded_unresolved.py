@@ -9,6 +9,7 @@ other unresolved operand keeps the result unresolved rather than read as zero.
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.casilla_id import validated_casilla_id
 from ..formula_expression import evaluate_expression
@@ -39,6 +40,7 @@ def _capped(cap: str) -> FormulaExpression:
 def _evaluate(expression: FormulaExpression, *, carry: str) -> Decimal:
     return evaluate_expression(
         expression,
+        operation=pinned_operation_for_tests(),
         values={},
         binding_values={"carry": Decimal(carry)},
         parameters={},

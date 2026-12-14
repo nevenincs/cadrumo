@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
@@ -84,9 +84,13 @@ from ...domain.period import calculation_filing_date
 from ...domain.submission.models import ModeloDraftStatus
 from .errors import ModeloApplicationError
 
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+
 
 def build_draft(
     *,
+    operation: PinnedAuthorityOperation,
     modelo: str,
     period: Period,
     profile: ModeloProfile,
@@ -99,6 +103,8 @@ def build_draft(
     """Build and validate a filing draft from a registry snapshot.
 
     Args:
+        operation: The caller-owned authority operation for governed facts the
+            calculation formulas resolve.
         modelo: Stable modelo string ID.
         period: Typed :class:`Period` built from a filing year and
             bare registry token.
@@ -147,6 +153,7 @@ def build_draft(
     input_channels = draft_input_channels(snapshot, inputs)
     result = _calculate_draft_result(
         snapshot=snapshot,
+        operation=operation,
         period=period,
         input_channels=input_channels,
         closed_record_row_sets=closed_record_row_sets,
@@ -259,6 +266,7 @@ def draft_input_channels(
 def _calculate_draft_result(
     *,
     snapshot: RegistrySnapshot,
+    operation: PinnedAuthorityOperation,
     period: Period,
     input_channels: _DraftInputChannels,
     closed_record_row_sets: tuple[ClosedRecordRowSet, ...],
@@ -266,6 +274,7 @@ def _calculate_draft_result(
     try:
         return calculate_registry_snapshot(
             snapshot,
+            operation=operation,
             inputs=input_channels.casilla_inputs,
             date_context={"filing_period": filing_period_date(period)},
             binding_values=input_channels.binding_inputs,

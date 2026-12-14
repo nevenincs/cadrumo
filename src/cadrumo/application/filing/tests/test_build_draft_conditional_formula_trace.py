@@ -27,6 +27,7 @@ from decimal import Decimal
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
@@ -116,6 +117,7 @@ def _build_modelo_303_1t_draft():
             operation=operation,
         )
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="303",
         period=_PERIOD,
         profile=ModeloOperatorProfile(tax_id=_TAX_ID, display_name="Conditional-trace regression"),

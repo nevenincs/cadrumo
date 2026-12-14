@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.draft_construction import build_draft
 from cadrumo.application.filing.export import export_draft
@@ -177,6 +178,7 @@ def _export(filing_year: int, supplied: dict[str, Decimal]) -> tuple[bytes, Mode
         provider = _schema_provider(operation, scenario.period)
         revision = provider.get_snapshot(_M200).revision
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo=_M200,
             period=scenario.period,
             profile=ModeloOperatorProfile(tax_id=SYNTHETIC_TAX_ID, display_name="Reused boxes"),

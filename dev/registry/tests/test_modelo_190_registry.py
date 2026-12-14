@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
@@ -344,6 +345,7 @@ def test_modelo_190_totals_sum_the_type_2_records_in_every_supported_exercise() 
         binding_values = resolve_withholding_binding_values(snapshot.revision, observations)
         result = calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs=resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values),
             date_context={"filing_period": date(year + 1, 1, 31)},
             binding_values=binding_values,

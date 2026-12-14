@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from ....core.casilla_id import CasillaId
 from ....core.decimal.constants import ONE, ZERO
@@ -25,10 +26,14 @@ from .formula_runtime_ops import (
 from .ids import BindingId, RelationId
 from .schema_formula import FormulaExpression, ParameterDefinition
 
+if TYPE_CHECKING:
+    from .authority import PinnedAuthorityOperation
+
 
 def evaluate_expression(
     expression: FormulaExpression,
     *,
+    operation: PinnedAuthorityOperation,
     values: Mapping[CasillaId, Decimal],
     binding_values: Mapping[BindingId, Decimal],
     parameters: Mapping[str, ParameterDefinition],
@@ -64,6 +69,7 @@ def evaluate_expression(
     resolved_boolean_bindings: Mapping[BindingId, bool] = boolean_binding_values or dict[BindingId, bool]()
     resolved_text_values: Mapping[CasillaId, str] = text_values or dict[CasillaId, str]()
     ctx = EvalContext(
+        operation=operation,
         values=values,
         binding_values=binding_values,
         parameters=parameters,
@@ -101,6 +107,7 @@ class EvalContext:
     what keeps every node of the tree appending to those same three lists.
     """
 
+    operation: PinnedAuthorityOperation
     values: Mapping[CasillaId, Decimal]
     binding_values: Mapping[BindingId, Decimal]
     parameters: Mapping[str, ParameterDefinition]

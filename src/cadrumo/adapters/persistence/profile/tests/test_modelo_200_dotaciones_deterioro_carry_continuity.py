@@ -35,6 +35,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....application.calculations.binding_prefill import resolve_bindings_from_local_store
 from .....application.calculations.relation_prefill import resolve_relations_from_local_store
@@ -188,6 +189,7 @@ def _calculate_200(
     inputs = resolve_available_bound_inputs_by_casilla_id(snapshot.revision, binding_values)
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         binding_values=binding_values,
         enum_binding_values=_PROFILE_ENUM_BINDINGS,

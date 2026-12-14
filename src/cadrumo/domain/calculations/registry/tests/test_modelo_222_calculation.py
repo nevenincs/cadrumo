@@ -13,6 +13,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.authority_grade import RegistryAuthorityGrade
 from ..formula_runtime import calculate_registry_snapshot
@@ -38,7 +39,10 @@ def _calculate(
     assert {formula.target_casilla_id for formula in snapshot.revision.formulas} == _FORMULA_TARGETS
     inputs = casilla_inputs({box: Decimal(values.get(box, "0")) for box in _MANUAL_BOXES})
     result = calculate_registry_snapshot(
-        snapshot, inputs=inputs, date_context={"filing_period": date(filing_year_envelope().horizon, 4, 20)}
+        snapshot,
+        operation=pinned_operation_for_tests(),
+        inputs=inputs,
+        date_context={"filing_period": date(filing_year_envelope().horizon, 4, 20)},
     )
     return {entry.target_casilla_id: entry.value for entry in result.entries}
 

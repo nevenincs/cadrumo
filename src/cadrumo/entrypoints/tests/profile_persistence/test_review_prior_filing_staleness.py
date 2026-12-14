@@ -31,6 +31,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
@@ -71,6 +72,7 @@ def _schema_provider() -> CasillaSchemaProvider:
 
 def _ready_draft(schema_provider: CasillaSchemaProvider) -> ModeloDraft:
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=_PERIOD,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Prior filing staleness test"),

@@ -11,6 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
@@ -142,6 +143,7 @@ def test_authority_snapshot_runs_real_modelo_calculation(registry_authority: Val
 
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             _M130_INGRESOS_CASILLA: Decimal("10000.00"),
             _M130_GASTOS_PREVIOS_CASILLA: Decimal("4000.00"),

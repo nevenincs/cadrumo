@@ -8,6 +8,7 @@ from typing import TypedDict
 
 import pytest
 from pydantic import TypeAdapter
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.application.filing.runtime import build_runtime_schema_provider
 from cadrumo.application.modelo.calculate_input import resolve_binding_overrides
@@ -140,6 +141,7 @@ def _calculate(
     with validating_governed_facts(authority):
         return calculate_registry_snapshot(
             snapshot,
+            operation=pinned_operation_for_tests(),
             inputs={_INCOME: Decimal(income), _PURCHASES: Decimal(purchases)},
             date_context={"filing_period": period.end_date},
             enum_binding_values=enum_bindings,

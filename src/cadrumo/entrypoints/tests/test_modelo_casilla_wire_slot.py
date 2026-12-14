@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SEEDED_AT, SeededOperatorWork, seeded_operator_work
 
@@ -86,6 +87,7 @@ def test_the_nace_slot_is_written_through_its_casilla(tmp_path: Path) -> None:
             filing_year=unit.filing_year, period=unit.period, modelos=("360",), operation=work.operation
         )
         draft = build_draft(
+            operation=pinned_operation_for_tests(),
             modelo="360",
             period=unit.period,
             profile=ModeloOperatorProfile(tax_id="00000000T", display_name="Synthetic wire-input test"),

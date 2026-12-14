@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_value_contract import BindingValueChannel
@@ -182,6 +183,7 @@ def test_precedence_merge_lets_a_later_tier_overlay_a_truth_value() -> None:
 def _calculate(snapshot: RegistrySnapshot, **kwargs: Any) -> Any:
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={},
         date_context={"filing_period": date(snapshot.filing_year, 12, 31)},
         **kwargs,
@@ -296,6 +298,7 @@ def test_boolean_operand_drives_a_real_registry_predicate_to_two_different_answe
         operand_refs: list[str] = []
         value = evaluate_expression(
             formula.expression,
+            operation=pinned_operation_for_tests(),
             values=_casilla_values_reaching_the_regimen_predicate(snapshot),
             binding_values=dict.fromkeys(
                 (binding.id for binding in snapshot.revision.bindings),
@@ -340,6 +343,7 @@ def test_the_boolean_operand_is_absent_from_the_decimal_channel_in_that_same_run
     operand_refs: list[str] = []
     value = evaluate_expression(
         formula.expression,
+        operation=pinned_operation_for_tests(),
         values=_casilla_values_reaching_the_regimen_predicate(snapshot),
         binding_values={
             binding.id: Decimal("1000") for binding in snapshot.revision.bindings if binding.id != _ANUALIDADES_BINDING

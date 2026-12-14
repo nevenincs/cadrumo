@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation
@@ -37,6 +38,7 @@ def _calculated(
     snapshot = operation.snapshot("130", filing_year=_YEAR, period="1T")
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={
             "01": Decimal(income),
             "gastos-deducibles-previos": Decimal(expenses),

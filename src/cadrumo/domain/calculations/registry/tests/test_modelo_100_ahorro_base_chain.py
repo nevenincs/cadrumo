@@ -39,6 +39,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from .....core.aggregation import BindingAggregationOp
 from .....core.authority_grade import RegistryAuthorityGrade
@@ -150,6 +151,7 @@ _BASE_IMPONIBLE_AHORRO_CASILLA: CasillaId = validated_casilla_id(
 def _run_second_newest(snapshot: RegistrySnapshot, inputs: dict[CasillaId, Decimal]) -> dict[CasillaId, Decimal]:
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         date_context={"filing_period": date(snapshot.filing_year, 12, 31)},
         enum_binding_values=_ENUM_BINDINGS,
@@ -352,6 +354,7 @@ def _run_reviewed_edition(
     )
     result = calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs=inputs,
         date_context=_DATE_REVIEWED_EDITION,
         enum_binding_values={"renta-profile-tax-residence-ccaa": "madrid"},

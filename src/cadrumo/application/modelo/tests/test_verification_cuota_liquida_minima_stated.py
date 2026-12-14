@@ -17,6 +17,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.casilla_id import CasillaId, validated_casilla_id
@@ -117,6 +118,7 @@ def _calculate(
     assert profile.legal_entity_form is not None
     return calculate_registry_snapshot(
         snapshot,
+        operation=pinned_operation_for_tests(),
         inputs={_BASE_CASILLA: Decimal("2000000"), **base_inputs, **inputs},
         enum_binding_values={"modelo-200-profile-legal-entity-form": str(profile.legal_entity_form)},
         binding_values={

@@ -16,6 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.tests.published_authority import published_snapshot
@@ -69,6 +70,7 @@ def _exported_page_one_marker(tmp_path: Path, binding: str, position: int, answe
     if answer is not None:
         inputs[binding] = answer
     draft = build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="131",
         period=EXPORT_PERIOD,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Export registry test"),

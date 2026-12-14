@@ -34,6 +34,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from test_support.authority_operation import pinned_operation_for_tests
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
@@ -74,6 +75,7 @@ def _schema_provider() -> CasillaSchemaProvider:
 
 def _ready_draft(schema_provider: CasillaSchemaProvider) -> ModeloDraft:
     return build_draft(
+        operation=pinned_operation_for_tests(),
         modelo="130",
         period=_PERIOD,
         profile=ModeloOperatorProfile(tax_id="12345678Z", display_name="Source mesh review test"),
