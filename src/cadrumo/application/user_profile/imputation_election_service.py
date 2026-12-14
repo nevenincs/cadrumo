@@ -106,7 +106,11 @@ def read_imputation_election(
     """Read one ejercicio's election from the exact current encrypted record, in the requested words."""
     profile_id = str(request.profile_id)
     decode = authority_operation.profile_decode_context()
-    record = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode).load(profile_id)
+    record = ProfileRecordRepository.for_current_session(
+        profile_id,
+        profile_decode_context=decode,
+        authority=authority_operation,
+    ).load(profile_id)
     flow = build_setup_flow(authority_operation)
     questions = _questions(flow)
     accounting = questions[ACCOUNTING_QUESTION_ID]
@@ -144,7 +148,11 @@ def apply_imputation_election(
     """
     profile_id = str(request.profile_id)
     decode = authority_operation.profile_decode_context()
-    current = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode).load(profile_id)
+    current = ProfileRecordRepository.for_current_session(
+        profile_id,
+        profile_decode_context=decode,
+        authority=authority_operation,
+    ).load(profile_id)
     supplied = {YEAR_QUESTION_ID: str(request.tax_year)}
     if request.criterion is not None:
         supplied[CRITERION_QUESTION_ID] = request.criterion
@@ -170,6 +178,7 @@ def apply_imputation_election(
         door=ProfileFactWriteDoor.MANAGER_IMPUTATION_ELECTION,
         expected_record=current,
         profile_decode_context=decode,
+        authority=authority_operation,
     )
 
 

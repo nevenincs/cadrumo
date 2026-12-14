@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from datetime import date
 from types import MappingProxyType
-from typing import Final, TypeGuard
+from typing import TYPE_CHECKING, Final, TypeGuard
 
 from pydantic import BaseModel
 
@@ -42,6 +42,9 @@ from .profile_read_recorder import (
     note_profile_projection_read,
     recorded_profile_view,
 )
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 _WINDOWLESS_SENTINEL = date.min
 """Sort position for a fact carrying no ``valid_from``.
@@ -351,6 +354,7 @@ def projection_for_taxpayer(
     schema: ProfileSchemaDefinition | None = None,
     as_of: date | None = None,
     withhold_unanswered_iva_block: bool = False,
+    authority: GovernedFactSource | None = None,
 ) -> TaxpayerProfile:
     """Return the deadline-engine :class:`TaxpayerProfile` for the supplied profile facts.
 
@@ -366,6 +370,8 @@ def projection_for_taxpayer(
         withhold_unanswered_iva_block: For a read model only: leave a claimed
             Modelo IVA block with unanswered required facts out of the
             projection and name those facts, instead of refusing.
+        authority: Optional explicit governed-fact authority used when
+            computing default IVA regime and forwarding to readiness helpers.
 
     The single coercion path goes through :func:`taxpayer_profile_from_mapping`
     so canonical-token semantics stay in lockstep with the wizard descriptor.
@@ -384,10 +390,15 @@ def projection_for_taxpayer(
     else:
         mapping = {key: str(value) for key, value in facts.items() if value is not None}
     try:
+        resolved_iva_default = (
+            iva_regime_default
+            if iva_regime_default is not None
+            else (default_iva_regime(authority=authority) if authority is not None else default_iva_regime())
+        )
         taxpayer = taxpayer_profile_from_mapping(
             mapping,
             tax_id_default=tax_id_default,
-            iva_regime_default=iva_regime_default or default_iva_regime(),
+            iva_regime_default=resolved_iva_default,
             withhold_unanswered_iva_block=withhold_unanswered_iva_block,
         )
     except ProfileFactUnreadableError as error:
@@ -544,6 +555,7 @@ def profile_path_values_for_bucket(bucket_id: str, *, operation: PinnedAuthority
         record = ProfileRecordRepository.for_current_session(
             bucket_id,
             profile_decode_context=operation.profile_decode_context(),
+            authority=operation,
         ).load(bucket_id)
     except ProfileNotFoundError:
         return None

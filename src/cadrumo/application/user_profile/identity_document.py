@@ -10,19 +10,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from ...core.identity.documents import IdentityDocument, IdentityError
-from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity
+from ...core.identity.documents import IdentityDocument, IdentityError, validate_identity
+from ...domain.calculations.registry.tax_id_format import runtime_tax_id_format
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.schema import ProfileFieldDefinition
 
 PROFILE_TAX_ID_PATH: Final = "identity.tax_id"
 """Where the profile states the taxpayer's own NIF, NIE or CIF."""
 
 
-def profile_identity_document(values: Mapping[str, str]) -> IdentityDocument | None:
+def profile_identity_document(
+    values: Mapping[str, str],
+    *,
+    authority: GovernedFactSource | None = None,
+) -> IdentityDocument | None:
     """Return the document the stated tax identifier is, or ``None`` while it is unstated or unreadable.
 
     An identifier the domain cannot classify decides nothing: a field limited
@@ -33,7 +38,7 @@ def profile_identity_document(values: Mapping[str, str]) -> IdentityDocument | N
     if raw is None or not raw.strip():
         return None
     try:
-        return validate_runtime_identity(raw.strip().upper())
+        return validate_identity(raw.strip().upper(), runtime_tax_id_format(authority=authority))
     except IdentityError:
         return None
 

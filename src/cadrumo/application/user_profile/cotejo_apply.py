@@ -39,6 +39,7 @@ from .validation import reject_invalid_profile_facts
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.values import UserProfileRecord
     from .censal_operation import CensalReviewedOperand
     from .projections import EffectiveFact
@@ -206,6 +207,7 @@ def apply_cotejo[StateT](
     divergences: Sequence[CensoDivergence] | None = None,
     reviewed_proposal: CensalReviewedOperand | None = None,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> StateT:
     """Commit a cotejo reconciliation: adopt certificate values, record divergences.
 
@@ -251,6 +253,7 @@ def apply_cotejo[StateT](
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     record = repository.load(profile_id)
     profile_context = repository.session.profile_decode_context
@@ -272,6 +275,7 @@ def apply_cotejo[StateT](
         require_complete=record.setup_state is not ProfileSetupState.INCOMPLETE,
         schema=profile_context.schema,
         current_facts=record.facts,
+        authority=authority,
     )
     replacement = repository.apply_fact_changes(
         profile_id,
@@ -283,6 +287,7 @@ def apply_cotejo[StateT](
             "adopted_count": str(len(tuple(adopted))),
             "divergence_count": str(len(divergences)),
         },
+        authority=authority,
     )
     if replacement.record_revision != record.record_revision + 1:
         # A bare assert here was stripped under optimised interpretation and,

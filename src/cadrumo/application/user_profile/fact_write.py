@@ -29,6 +29,7 @@ from ...domain.user_profile.values import (
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.schema import ProfileSchemaDefinition
 
 
@@ -170,6 +171,7 @@ def judge_profile_fact_changes(
     current: UserProfileRecord,
     changes: tuple[UserProfileFact, ...],
     schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource | None = None,
 ) -> JudgedProfileFactChanges:
     """Judge ``changes`` against ``current`` exactly as the write door does, opening no storage.
 
@@ -180,7 +182,14 @@ def judge_profile_fact_changes(
             ejercicio, or a blocking schema issue the change opens.
     """
     changes = _undated_changes_with_effect(current, changes)
-    return _judge_candidate(profile_id, current, changes, _facts_after(current.facts, changes), schema=schema)
+    return _judge_candidate(
+        profile_id,
+        current,
+        changes,
+        _facts_after(current.facts, changes),
+        schema=schema,
+        authority=authority,
+    )
 
 
 def _judge_candidate(
@@ -190,6 +199,7 @@ def _judge_candidate(
     facts: tuple[UserProfileFact, ...],
     *,
     schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource | None = None,
 ) -> JudgedProfileFactChanges:
     from .validation import reject_invalid_profile_facts
 
@@ -200,6 +210,7 @@ def _judge_candidate(
         schema=schema,
         changed_paths=frozenset(fact.path for fact in changes),
         current_facts=current.facts,
+        authority=authority,
     )
     return JudgedProfileFactChanges(current=current, changes=changes, facts=facts)
 
@@ -234,6 +245,7 @@ def publish_profile_fact_changes(
     judged: JudgedProfileFactChanges,
     door: ProfileFactWriteDoor,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """CAS-publish a judged change set onto the record it was judged against.
 
@@ -241,7 +253,11 @@ def publish_profile_fact_changes(
     compare-and-swap, so a judgement never reaches a record it did not see.
     """
     return _publish_judged(
-        profile_id=profile_id, judged=judged, door=door, profile_decode_context=profile_decode_context
+        profile_id=profile_id,
+        judged=judged,
+        door=door,
+        profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 
@@ -251,12 +267,14 @@ def _publish_judged(
     judged: JudgedProfileFactChanges,
     door: ProfileFactWriteDoor,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     from .profile_record_repository import ProfileRecordRepository
 
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     current = judged.current
     next_facts = judged.facts
@@ -276,6 +294,7 @@ def _publish_judged(
         expected_content_digest=current.content_digest,
         event_type=BucketEventType.PROFILE_VALUES_UPDATED,
         event_payload={"changed_fact_count": str(len(judged.changes)), "door": door.value},
+        authority=authority,
     )
     if PROFILE_OUTPUT_LANGUAGE_PATH in {fact.path for fact in judged.changes}:
         from .language_resolver import refresh_active_profile_output_language
@@ -292,6 +311,7 @@ def apply_profile_fact_changes(
     door: ProfileFactWriteDoor,
     expected_record: UserProfileRecord | None = None,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Publish an exact fact replacement through the active session.
 
@@ -331,6 +351,7 @@ def apply_profile_fact_changes(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     current = expected_record if expected_record is not None else repository.load(profile_id)
     judged = judge_profile_fact_changes(
@@ -338,9 +359,14 @@ def apply_profile_fact_changes(
         current=current,
         changes=changes,
         schema=repository.session.profile_decode_context.schema,
+        authority=authority,
     )
     return _publish_judged(
-        profile_id=profile_id, judged=judged, door=door, profile_decode_context=profile_decode_context
+        profile_id=profile_id,
+        judged=judged,
+        door=door,
+        profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 
@@ -372,6 +398,7 @@ def judge_manager_profile_field_mutation(
     expected_content_digest: str | None = None,
     effective_window: ProfileFactEffectiveWindow | None = None,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> JudgedProfileFactChanges:
     """Judge the manager's one-field trim-or-clear change against the current record, writing nothing."""
     from ...domain.user_profile.schema import normalize_nie_support_number
@@ -380,6 +407,7 @@ def judge_manager_profile_field_mutation(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ).load(profile_id)
     schema = profile_decode_context.schema
     if expected_revision is not None and expected_content_digest is not None:
@@ -395,12 +423,15 @@ def judge_manager_profile_field_mutation(
     if path == "auth.numero_soporte":
         value = normalize_nie_support_number(value)
     if effective_window is not None:
-        return _judge_bounded_field_change(profile_id, current, path, value, effective_window, schema=schema)
+        return _judge_bounded_field_change(
+            profile_id, current, path, value, effective_window, schema=schema, authority=authority
+        )
     return judge_profile_fact_changes(
         profile_id=profile_id,
         current=current,
         changes=(UserProfileFact(path=path, value=value or None),),
         schema=schema,
+        authority=authority,
     )
 
 
@@ -412,6 +443,7 @@ def _judge_bounded_field_change(
     window: ProfileFactEffectiveWindow,
     *,
     schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource | None = None,
 ) -> JudgedProfileFactChanges:
     if (
         path not in schema.field_paths
@@ -429,12 +461,21 @@ def _judge_bounded_field_change(
         )
     change = UserProfileFact(path=path, value=value, valid_from=window.valid_from, valid_to=window.valid_to)
     return _judge_candidate(
-        profile_id, current, (change,), _replace_effective_window(current.facts, change, window), schema=schema
+        profile_id,
+        current,
+        (change,),
+        _replace_effective_window(current.facts, change, window),
+        schema=schema,
+        authority=authority,
     )
 
 
 def publish_manager_profile_field_mutation(
-    judged: JudgedProfileFactChanges, *, profile_id: str, profile_decode_context: ProfileDecodeContext
+    judged: JudgedProfileFactChanges,
+    *,
+    profile_id: str,
+    profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """CAS-publish a judged manager field change through the manager's door."""
     return publish_profile_fact_changes(
@@ -442,6 +483,7 @@ def publish_manager_profile_field_mutation(
         judged=judged,
         door=ProfileFactWriteDoor.MANAGER_FIELD,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 
@@ -453,6 +495,7 @@ def apply_manager_profile_field_mutation(
     expected_revision: int | None = None,
     expected_content_digest: str | None = None,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Apply the manager's one-field trim-or-clear policy through the sole write door."""
     judged = judge_manager_profile_field_mutation(
@@ -462,9 +505,13 @@ def apply_manager_profile_field_mutation(
         expected_revision=expected_revision,
         expected_content_digest=expected_content_digest,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return publish_manager_profile_field_mutation(
-        judged, profile_id=profile_id, profile_decode_context=profile_decode_context
+        judged,
+        profile_id=profile_id,
+        profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 

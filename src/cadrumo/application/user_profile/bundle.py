@@ -70,7 +70,9 @@ def serialize_profile_bundle(
     each object under its own bucket data-encryption key through the
     standard repository save paths on import.
     """
+    from ...domain.calculations.registry.governed_fact_boundary import load_governed_model
     from ...domain.user_profile.portable_export import UserProfilePortableExport
+    from ...domain.user_profile.values import profile_context_extra
     from ..ledger.transaction_repository import transaction_catalogue_repository
     from ..modelo.calculation_repository import calculation_revision_catalogue_repository
     from ..modelo.filing_repository import modelo_record_catalogue_repository
@@ -81,6 +83,7 @@ def serialize_profile_bundle(
     record = ProfileRecordRepository.for_current_session(
         bucket_id,
         profile_decode_context=profile_decode_context,
+        authority=authority_operation,
     ).load(bucket_id)
 
     work_unit_catalogue = work_unit_catalogue_repository(bucket_id=bucket_id).load()
@@ -106,7 +109,8 @@ def serialize_profile_bundle(
 
     # The profile record validates only against its pinned schema, so the
     # bundle is built through the same decode context that loaded it.
-    return UserProfilePortableExport.model_validate(
+    return load_governed_model(
+        UserProfilePortableExport,
         {
             "bundle_schema_version": BUNDLE_SCHEMA_VERSION,
             "profile": record,
@@ -117,5 +121,6 @@ def serialize_profile_bundle(
             "carried_objects": carried_objects,
             "coverage_manifest": coverage_manifest,
         },
-        context=profile_decode_context,
+        authority=authority_operation,
+        extra_context=profile_context_extra(profile_decode_context),
     )

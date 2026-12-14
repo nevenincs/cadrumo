@@ -51,6 +51,7 @@ from .row_parts import ProfileRowPartInput, packed_text_of_parts
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.schema import ProfileSchemaDefinition, ProfileSectionDefinition
 
 
@@ -324,6 +325,7 @@ def add_profile_repeatable_section_row(
     current = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ).load(profile_id)
     _require_baseline(
         current,
@@ -353,6 +355,7 @@ def add_profile_repeatable_section_row(
         door=ProfileFactWriteDoor.MANAGER_ROW,
         expected_record=current,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return ProfileRepeatableRowMutationOutcome(record=record, section_key=section.key, row_index=row_index)
 
@@ -385,6 +388,7 @@ def update_profile_repeatable_section_row(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     current = repository.load(profile_id)
     _require_baseline(
@@ -422,6 +426,7 @@ def update_profile_repeatable_section_row(
         door=ProfileFactWriteDoor.MANAGER_ROW,
         expected_record=current,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return ProfileRepeatableRowChangeOutcome(
         record=record,
@@ -475,6 +480,7 @@ def remove_profile_repeatable_section_row(
     schema: ProfileSchemaDefinition,
     profile_decode_context: ProfileDecodeContext,
     rental_ledger_references: RentalLedgerReferenceReader,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileRepeatableRowChangeOutcome:
     """Remove one stable row by publishing explicit clear tombstones for its values.
 
@@ -486,6 +492,7 @@ def remove_profile_repeatable_section_row(
     repository = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     current = repository.load(profile_id)
     _require_baseline(
@@ -521,6 +528,7 @@ def remove_profile_repeatable_section_row(
         door=ProfileFactWriteDoor.MANAGER_ROW,
         expected_record=current,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return ProfileRepeatableRowChangeOutcome(record=record, section_key=section.key, row_key=row_key, changed=True)
 

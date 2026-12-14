@@ -120,6 +120,7 @@ def _prepare_exact_profile(
     record = ProfileRecordRepository.for_current_session(
         profile_id_text,
         profile_decode_context=profile_decode_context,
+        authority=authority_operation,
     ).load(profile_id_text)
     if record.profile_id != profile_id_text:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)

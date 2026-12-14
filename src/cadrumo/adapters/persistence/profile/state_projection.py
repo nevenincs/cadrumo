@@ -107,6 +107,7 @@ class StateProjectionPersistenceAdapter:
             record = ProfileRecordRepository.for_current_session(
                 pointer.bucket_id,
                 profile_decode_context=self._operation.profile_decode_context(),
+                authority=self._operation,
             ).load(pointer.bucket_id)
             return StateProjectionProfileRead(bucket_id=pointer.bucket_id, record=record)
         except ProfileAccessRefusedError:

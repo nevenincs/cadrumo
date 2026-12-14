@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -12,10 +12,14 @@ from ...core.base64_codec import b64_decode
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.external_constants import UTF_8_ENCODING
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.calculations.registry.governed_fact_boundary import dump_governed_model_json
 from ...domain.user_profile.portable_export import UserProfilePortableExport
 from .custody_ports import (
     default_profile_record_crypto_port,
 )
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 _ENCRYPTED_BUNDLE_ENVELOPE_SCHEMA_VERSION: Final[int] = 1
 _ENCRYPTED_BUNDLE_PAYLOAD_MODEL: Final[str] = "UserProfilePortableExport"
@@ -102,9 +106,14 @@ def encrypt_profile_bundle_for_passphrase(
     bundle: UserProfilePortableExport,
     *,
     passphrase: str,
+    authority: GovernedFactSource | None = None,
 ) -> EncryptedProfileBundleExport:
     """Encrypt ``bundle`` under ``passphrase`` and return a transport envelope."""
-    payload = bundle.model_dump_json().encode(UTF_8_ENCODING)
+    payload = (
+        dump_governed_model_json(bundle, authority=authority).encode(UTF_8_ENCODING)
+        if authority is not None
+        else bundle.model_dump_json().encode(UTF_8_ENCODING)
+    )
     encrypted = default_profile_record_crypto_port().seal_with_passphrase(
         payload,
         passphrase=passphrase.encode(UTF_8_ENCODING),

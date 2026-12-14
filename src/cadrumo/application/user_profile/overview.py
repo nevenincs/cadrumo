@@ -91,6 +91,7 @@ from .row_parts import ProfileFieldPart, ProfileFieldPartsSpec, field_parts
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.schema import (
         ProfileDerivedSelectorDefinition,
         ProfileFieldDefinition,
@@ -666,6 +667,7 @@ def _field_view(
     section_key: str,
     field: ProfileFieldDefinition,
     values: Mapping[str, str],
+    authority: GovernedFactSource,
     help_lines: tuple[str, ...] | None = None,
     label_suffix: str = "",
     row_index: str | None = None,
@@ -699,9 +701,6 @@ def _field_view(
         f"{section_key}.{field.key}", ()
     )
     served = field_parts(section_key, field.key, raw, masked=masked)
-    from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
-    authority = require_governed_fact_authority(None, subject="profile overview schema requirement")
     return ProfileFieldView(
         path=path,
         label=f"{profile_field_label(section_key, field) or tr('flows.manager.field_unavailable')}{label_suffix}",
@@ -745,6 +744,7 @@ def _repeatable_section_views(
     values: Mapping[str, str],
     present: frozenset[str],
     field_help: Mapping[str, tuple[str, ...]],
+    authority: GovernedFactSource,
     conditionally_required: frozenset[str] = frozenset(),
     code_lists: Mapping[ProfileFieldCodeList, tuple[str, ...]] = _NO_CODE_LISTS,
     wizard_choices: Mapping[str, tuple[ProfileFieldChoice, ...]] = _NO_WIZARD_CHOICES,
@@ -769,6 +769,7 @@ def _repeatable_section_views(
             section_key=section.key,
             field=field,
             values=values,
+            authority=authority,
             help_lines=field_help.get(f"{section.key}.{field.key}"),
             # A requirement declared for a repeatable section's field holds for
             # every row of it, the single blank row a section with no rows
@@ -863,6 +864,7 @@ def _namespace_leaf_view(
     leaf: str,
     detail_number: int,
     is_censo_divergencia: bool,
+    authority: GovernedFactSource,
 ) -> ProfileFieldView:
     """Render one indexed namespace leaf as an operator-facing row.
 
@@ -877,6 +879,7 @@ def _namespace_leaf_view(
         section_key=section_key,
         field=field,
         values=values,
+        authority=authority,
         label_suffix=(
             f" ({tr(_CENSO_DIVERGENCIA_LEAF_LABEL_LOCALE_KEYS[leaf])})"
             if is_censo_divergencia and leaf in _CENSO_DIVERGENCIA_LEAF_LABEL_LOCALE_KEYS
@@ -900,6 +903,8 @@ def _namespace_field_views(
     field: ProfileFieldDefinition,
     values: Mapping[str, str],
     schema: ProfileSchemaDefinition,
+    *,
+    authority: GovernedFactSource,
 ) -> list[ProfileFieldView]:
     """Expand one object/array field into a row per indexed leaf it holds.
 
@@ -934,6 +939,7 @@ def _namespace_field_views(
             leaf=leaf,
             detail_number=detail_number,
             is_censo_divergencia=is_censo_divergencia,
+            authority=authority,
         )
         for index in sorted(instances, key=int)
         for detail_number, leaf in enumerate(instances[index], start=1)
@@ -946,6 +952,7 @@ def _section_field_views(
     present: frozenset[str],
     schema: ProfileSchemaDefinition,
     field_help: Mapping[str, tuple[str, ...]],
+    authority: GovernedFactSource,
     derived_selectors: Iterable[ProfileDerivedSelectorDefinition] = (),
     conditionally_required: frozenset[str] = frozenset(),
     code_lists: Mapping[ProfileFieldCodeList, tuple[str, ...]] = _NO_CODE_LISTS,
@@ -964,6 +971,7 @@ def _section_field_views(
             values,
             present,
             field_help,
+            authority,
             conditionally_required,
             code_lists,
             wizard_choices,
@@ -973,7 +981,7 @@ def _section_field_views(
         if derived_selector_for_path(f"{section.key}.{field.key}", derived_selectors) is not None:
             continue
         if field.type in _NAMESPACE_FIELD_TYPES:
-            views.extend(_namespace_field_views(section.key, field, values, schema))
+            views.extend(_namespace_field_views(section.key, field, values, schema, authority=authority))
             continue
         views.append(
             _field_view(
@@ -981,6 +989,7 @@ def _section_field_views(
                 section_key=section.key,
                 field=field,
                 values=values,
+                authority=authority,
                 help_lines=field_help.get(f"{section.key}.{field.key}"),
                 conditionally_required=conditionally_required,
                 code_lists=code_lists,
@@ -999,6 +1008,8 @@ def _required_field_paths(
     record: UserProfileRecord,
     resolved_schema: ProfileSchemaDefinition,
     values: Mapping[str, str],
+    *,
+    authority: GovernedFactSource,
 ) -> tuple[list[str], frozenset[str]]:
     """Return the missing required paths and the conditionally required path set."""
     # Row-aware, and it has to be: a repeatable section's rows live at
@@ -1008,9 +1019,6 @@ def _required_field_paths(
     # the index would not have fixed it either, because a section with no
     # rows has no facts to strip; the rule that was missing is that an
     # absent row demands nothing.
-    from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
-    authority = require_governed_fact_authority(None, subject="profile overview completeness")
     missing_required: list[str] = list(missing_required_field_paths(resolved_schema, values, authority=authority))
     # Cross-field requirements come from the same completeness contract the
     # taxpayer projection enforces, so the manager never lists fewer required
@@ -1096,7 +1104,10 @@ def _entity_type_applicability(
 
 
 def _identity_document_applicability(
-    schema: ProfileSchemaDefinition, values: Mapping[str, str]
+    schema: ProfileSchemaDefinition,
+    values: Mapping[str, str],
+    *,
+    authority: GovernedFactSource | None = None,
 ) -> Callable[[ProfileFieldView], bool]:
     """Decide which rows concern the holder of the document the profile's tax identifier names.
 
@@ -1105,7 +1116,7 @@ def _identity_document_applicability(
     unstated or unreadable every row stays offered, and a stored value is
     always shown.
     """
-    document = profile_identity_document(values)
+    document = profile_identity_document(values, authority=authority)
     declared = {f"{section.key}.{field.key}": field for section in schema.sections for field in section.fields}
 
     def holds(view: ProfileFieldView) -> bool:
@@ -1136,6 +1147,7 @@ def build_profile_overview(
     flow: WizardFlow | None = None,
     code_lists: Mapping[ProfileFieldCodeList, tuple[str, ...]] = _NO_CODE_LISTS,
     registry_choices: Mapping[str, tuple[ProfileFieldChoice, ...]] = _NO_WIZARD_CHOICES,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileOverview:
     """Project ``record`` into the manager's landing-page view.
 
@@ -1167,6 +1179,8 @@ def build_profile_overview(
         registry_choices: The answers the caller's pinned authority serves for a
             text field, by ``section.field``, with the words the registry prints
             for each; they take the place of the wizard's for that field.
+        authority: Optional explicit governed-fact authority; resolves ambient
+            governed-fact authority when omitted by legacy callers.
 
     Returns:
         A :class:`ProfileOverview` covering every declared section and field.
@@ -1178,6 +1192,11 @@ def build_profile_overview(
         operator change language must rebuild the overview rather than
         re-render the existing one, or the table keeps the old language.
     """
+    from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+    selected_authority = (
+        authority if authority is not None else require_governed_fact_authority(None, subject="profile overview")
+    )
     resolved_schema = profile_schema_for_record(record, schema=schema)
     values = record_to_path_values(record)
     field_help = _NO_FIELD_HELP if flow is None else profile_field_help(flow)
@@ -1185,12 +1204,14 @@ def build_profile_overview(
     multiple_choices = profile_wizard_multiple_choice_sets(flow)
     ejercicio_answers = _NO_EJERCICIO_ANSWERS if flow is None else profile_field_ejercicio_answers(flow, record.facts)
 
-    missing_required, conditionally_required = _required_field_paths(record, resolved_schema, values)
+    missing_required, conditionally_required = _required_field_paths(
+        record, resolved_schema, values, authority=selected_authority
+    )
     # The same presence rule the completeness check reads, so the rows this
     # renders and the rows it reports missing fields for are one set.
     present = frozenset(path for path, value in values.items() if profile_value_is_present(value))
     applies, entity_type_stated = _entity_type_applicability(resolved_schema, values)
-    holds_document = _identity_document_applicability(resolved_schema, values)
+    holds_document = _identity_document_applicability(resolved_schema, values, authority=selected_authority)
     held_back = False
     sections: list[ProfileSectionView] = []
     for section in resolved_schema.sections:
@@ -1200,6 +1221,7 @@ def build_profile_overview(
             present,
             resolved_schema,
             field_help,
+            selected_authority,
             resolved_schema.derived_selectors,
             conditionally_required,
             code_lists,

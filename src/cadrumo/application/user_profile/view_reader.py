@@ -381,6 +381,7 @@ def _profile_overview(
                     for identifier, name in cnae_classification_names(authority=authority_operation).items()
                 ),
             },
+            authority=authority_operation,
         )
 
 
@@ -516,10 +517,15 @@ def read_profile_view_page(
     """Build one bounded page from the exact current encrypted record."""
     profile_decode_context = authority_operation.profile_decode_context()
     record = ProfileRecordRepository.for_current_session(
-        str(request.profile_id), profile_decode_context=profile_decode_context
+        str(request.profile_id),
+        profile_decode_context=profile_decode_context,
+        authority=authority_operation,
     ).load(str(request.profile_id))
     with override_settings(cadrumo_output_language=request.output_language):
-        report = ProfileValidationService(schema=profile_decode_context.schema).validate_record(record)
+        report = ProfileValidationService(
+            schema=profile_decode_context.schema,
+            authority=authority_operation,
+        ).validate_record(record)
         valid = _is_profile_view_valid(record, report)
         common: ProfileViewCommon = {
             "profile_id": request.profile_id,

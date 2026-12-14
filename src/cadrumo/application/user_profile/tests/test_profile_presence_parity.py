@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....domain.calculations.registry.tests.published_authority import (
@@ -51,8 +51,10 @@ def test_canonical_predicate_accepts_a_value_with_surrounding_whitespace() -> No
 
 
 @pytest.mark.parametrize("blank", _BLANK_VALUES)
-def test_completeness_reports_a_whitespace_only_required_field_missing(blank: str) -> None:
-    missing = missing_required_field_paths(published_profile_schema(), {_TAX_ID_PATH: blank})
+def test_completeness_reports_a_whitespace_only_required_field_missing(
+    operation: PinnedAuthorityOperation, blank: str
+) -> None:
+    missing = missing_required_field_paths(published_profile_schema(), {_TAX_ID_PATH: blank}, authority=operation)
 
     assert _TAX_ID_PATH in missing
 
@@ -67,7 +69,9 @@ def test_overview_and_key_authority_agree_on_whitespace_only(blank: str) -> None
             context=leased_profile_create_context(),
         )
 
-        overview = build_profile_overview(record, schema=published_profile_schema())
+        overview = build_profile_overview(
+            record, schema=published_profile_schema(), authority=_authority_operation_for_test
+        )
         field = next(view for section in overview.sections for view in section.fields if view.path == _TAX_ID_PATH)
         cli = validate_profile_values({_TAX_ID_PATH: blank}, operation=_authority_operation_for_test)
 
@@ -86,7 +90,9 @@ def test_overview_and_key_authority_agree_on_a_real_value() -> None:
             context=leased_profile_create_context(),
         )
 
-        overview = build_profile_overview(record, schema=published_profile_schema())
+        overview = build_profile_overview(
+            record, schema=published_profile_schema(), authority=_authority_operation_for_test
+        )
         field = next(view for section in overview.sections for view in section.fields if view.path == _TAX_ID_PATH)
 
         assert field.present is True
@@ -99,9 +105,9 @@ def test_overview_and_key_authority_agree_on_a_real_value() -> None:
         )
 
 
-def test_cleared_and_absent_values_are_equally_absent() -> None:
+def test_cleared_and_absent_values_are_equally_absent(operation: PinnedAuthorityOperation) -> None:
     schema = published_profile_schema()
 
-    assert _TAX_ID_PATH in missing_required_field_paths(schema, {})
-    assert _TAX_ID_PATH in missing_required_field_paths(schema, {_TAX_ID_PATH: ""})
+    assert _TAX_ID_PATH in missing_required_field_paths(schema, {}, authority=operation)
+    assert _TAX_ID_PATH in missing_required_field_paths(schema, {_TAX_ID_PATH: ""}, authority=operation)
     assert profile_value_is_present(None) is False

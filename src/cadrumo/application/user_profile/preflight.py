@@ -381,6 +381,7 @@ class ProfilePreflightService:
                     period=period,
                     existing=missing,
                     grounding_index=grounding_index,
+                    authority=authority,
                 ),
             )
         return ProfilePreflightReport(
@@ -507,7 +508,9 @@ class ProfilePreflightService:
         with pinned_registry_scope(authority):
             requirement = modelo_scoped_requirement(
                 field,
-                profile=projection_for_taxpayer(record, schema=self._schema, as_of=period.end_date),
+                profile=projection_for_taxpayer(
+                    record, schema=self._schema, as_of=period.end_date, authority=authority
+                ),
                 schema=self._schema,
                 effective_date=period.end_date,
             )
@@ -568,6 +571,7 @@ class ProfilePreflightService:
         period: Period,
         existing: list[ProfilePreflightRequirement],
         grounding_index: Mapping[str, ProfileKeyGrounding],
+        authority: GovernedFactSource,
     ) -> list[ProfilePreflightRequirement]:
         """Name the unanswered profile facts that decide which filing schedule covers ``period``.
 
@@ -580,7 +584,7 @@ class ProfilePreflightService:
         taxpayer model refuses to build without.
         """
         try:
-            taxpayer = projection_for_taxpayer(record, schema=self._schema)
+            taxpayer = projection_for_taxpayer(record, schema=self._schema, authority=authority)
         except (ProfileError, ValidationError):
             return []
         already_missing = {(item.section_key, item.field_key) for item in existing}

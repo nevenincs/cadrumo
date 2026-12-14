@@ -145,7 +145,9 @@ def test_identity_and_conditional_groups_partition_the_refusal(
 ) -> None:
     """The two groups never overlap, and identity wins overlaps."""
     with validating_governed_facts(operation):
-        identity, conditional = missing_filing_baseline_flag_groups(values, profile_path_flags=_PROFILE_PATH_FLAGS)
+        identity, conditional = missing_filing_baseline_flag_groups(
+            values, profile_path_flags=_PROFILE_PATH_FLAGS, authority=operation
+        )
 
     assert not set(identity) & set(conditional)
     assert identity == identity_expected

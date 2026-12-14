@@ -53,6 +53,7 @@ from .profile_schema_migration import migrate_profile_record_on_open
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +199,7 @@ def profile_record_session_if_authenticated(
     profile_id: str | UUID,
     *,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileRecordSession | None:
     """Return the record authority serving this UUID, or ``None`` when none is live.
 
@@ -265,19 +267,29 @@ def profile_record_session_if_authenticated(
         identity = UUID(str(profile_id))
     except ValueError as exc:
         raise ProfileNotFoundError("profile identity is not a canonical UUID") from exc
-    authority = ACTIVE_RECORD_AUTHORITY.get()
-    if authority is not None and authority.session.profile_id == identity and not authority.session.closed:
-        session = authority.session
+    record_authority = ACTIVE_RECORD_AUTHORITY.get()
+    if (
+        record_authority is not None
+        and record_authority.session.profile_id == identity
+        and not record_authority.session.closed
+    ):
+        session = record_authority.session
         if profile_decode_context != session.profile_decode_context:
             raise ProfileRecordIntegrityError(
                 "profile record access crossed the pinned authority generation boundary",
             )
-        if not authority.session_derived:
+        if authority is not None and session.authority is None:
+            session.authority = authority
+        if not record_authority.session_derived:
             return session
         if _live_custody_session_backs(identity):
             return session
         return None
-    derived = _record_session_from_live_custody_session(identity, profile_decode_context=profile_decode_context)
+    derived = _record_session_from_live_custody_session(
+        identity,
+        profile_decode_context=profile_decode_context,
+        authority=authority,
+    )
     if derived is None:
         return None
     activate_profile_record_session(derived)
@@ -288,6 +300,7 @@ def require_profile_record_session(
     profile_id: str | UUID,
     *,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileRecordSession:
     """Return the record authority that serves this exact UUID, or refuse.
 
@@ -299,7 +312,11 @@ def require_profile_record_session(
         ProfileNotFoundError: When no authenticated session serves this UUID,
             or when ``profile_id`` is not a canonical UUID.
     """
-    session = profile_record_session_if_authenticated(profile_id, profile_decode_context=profile_decode_context)
+    session = profile_record_session_if_authenticated(
+        profile_id,
+        profile_decode_context=profile_decode_context,
+        authority=authority,
+    )
     if session is None:
         raise ProfileNotFoundError("profile facts require an authenticated session for this committed capsule")
     return session
@@ -327,6 +344,7 @@ def _record_session_from_live_custody_session(
     profile_id: UUID,
     *,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileRecordSession | None:
     """Derive record authority only from the exact already-open custody session."""
     material = profile_custody_record_session_material(profile_id)
@@ -336,6 +354,7 @@ def _record_session_from_live_custody_session(
         envelope=material.envelope,
         dek=material.dek,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 
@@ -354,10 +373,15 @@ class ProfileRecordRepository:
         *,
         root: Path | None = None,
         profile_decode_context: ProfileDecodeContext,
+        authority: GovernedFactSource | None = None,
     ) -> ProfileRecordRepository:
         """Create a repository using the authenticated session for this profile."""
         return cls(
-            session=require_profile_record_session(profile_id, profile_decode_context=profile_decode_context),
+            session=require_profile_record_session(
+                profile_id,
+                profile_decode_context=profile_decode_context,
+                authority=authority,
+            ),
             root=root,
         )
 
@@ -405,6 +429,7 @@ class ProfileRecordRepository:
         expected_revision: int,
         expected_content_digest: str,
         now: datetime | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> UserProfileRecord:
         """CAS-complete setup; the lifecycle owns the physical replacement.
 
@@ -443,11 +468,13 @@ class ProfileRecordRepository:
         if current.setup_state is ProfileSetupState.COMPLETE:
             return current
         profile_context = self.session.profile_decode_context
+        selected_authority = authority if authority is not None else self.session.authority
         reject_invalid_profile_facts(
             str(identity),
             current.facts,
             require_complete=True,
             schema=profile_context.schema,
+            authority=selected_authority,
         )
         occurred_at = (now or clock_utc_now()).astimezone(UTC)
         replacement = create_user_profile_record(
@@ -459,6 +486,7 @@ class ProfileRecordRepository:
             previous_record_digest=current.content_digest,
             created_at=current.created_at,
             updated_at=occurred_at,
+            authority=selected_authority,
         )
         from .lifecycle import ProfileCapsuleLifecycle
 
@@ -487,6 +515,7 @@ class ProfileRecordRepository:
         event_type: BucketEventType,
         event_payload: Mapping[str, str],
         now: datetime | None = None,
+        authority: GovernedFactSource | None = None,
     ) -> UserProfileRecord:
         """CAS-publish an explicit fact replacement and its command event.
 
@@ -519,6 +548,7 @@ class ProfileRecordRepository:
                 current, expected_revision=expected_revision, expected_digest=expected_content_digest
             )
         occurred_at = (now or clock_utc_now()).astimezone(UTC)
+        selected_authority = authority if authority is not None else self.session.authority
         replacement = create_user_profile_record(
             context=self.session.create_context(),
             profile_id=current.profile_id,
@@ -528,6 +558,7 @@ class ProfileRecordRepository:
             previous_record_digest=current.content_digest,
             created_at=current.created_at,
             updated_at=occurred_at,
+            authority=selected_authority,
         )
         from .lifecycle import ProfileCapsuleLifecycle
 

@@ -75,6 +75,7 @@ if TYPE_CHECKING:
     from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.portable_export import UserProfilePortableExport
     from ..workflow.profile_bucket_models import ProfileBucketPointer
 
@@ -310,13 +311,17 @@ def prepare_profile_export(
     target = ProfileBundleExportTarget(destination=request.destination)
     pointer = _resolve_export_profile(request.profile_name, authorized_profile_id=authorized_profile_id)
     _refuse_link_target(request.destination)
-    require_profile_record_session(pointer.bucket_id, profile_decode_context=profile_decode_context)
+    require_profile_record_session(
+        pointer.bucket_id,
+        profile_decode_context=profile_decode_context,
+        authority=authority_operation,
+    )
     bundle = _serialize_export_bundle(
         pointer.bucket_id,
         authority_operation=authority_operation,
         profile_decode_context=profile_decode_context,
     )
-    payload = _render_export_payload(bundle, request=request)
+    payload = _render_export_payload(bundle, request=request, authority=authority_operation)
     payload_bytes = payload.encode(UTF_8_ENCODING)
     categories = bundle_data_categories(bundle)
     excluded_categories = bundle_excluded_data_categories(bundle)
@@ -705,6 +710,7 @@ def _render_export_payload(
     bundle: UserProfilePortableExport,
     *,
     request: ProfileBundleExportRequest,
+    authority: GovernedFactSource | None = None,
 ) -> str:
     if request.transport is ProfileBundleExportTransport.CLEARTEXT_LOCAL:
         if request.passphrase is not None:
@@ -712,6 +718,10 @@ def _render_export_payload(
                 translated_message="errors.fail.profile_export",
                 context={"export_mode": "cleartext", "passphrase_supplied": True},
             )
+        if authority is not None:
+            from ...domain.calculations.registry.governed_fact_boundary import dump_governed_model_json
+
+            return dump_governed_model_json(bundle, authority=authority, indent=2)
         return bundle.model_dump_json(indent=2)
     if request.passphrase is None:
         raise ProfileExportError(
@@ -723,6 +733,7 @@ def _render_export_payload(
     encrypted = encrypt_profile_bundle_for_passphrase(
         bundle,
         passphrase=request.passphrase.get_secret_value(),
+        authority=authority,
     )
     return encrypted.model_dump_json(indent=2)
 

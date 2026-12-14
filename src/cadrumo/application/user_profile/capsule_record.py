@@ -51,6 +51,7 @@ from .custody_record_ports import (
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileCreateContext, ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from .custody_record_ports import ProfileCustodyEnvelopePort
 
 
@@ -142,6 +143,7 @@ class ProfileRecordSession:
     dek_epoch: str
     _dek: bytearray
     profile_decode_context: ProfileDecodeContext
+    authority: GovernedFactSource | None = None
 
     @classmethod
     def from_envelope(
@@ -150,6 +152,7 @@ class ProfileRecordSession:
         envelope: ProfileCustodyEnvelopePort,
         dek: bytes,
         profile_decode_context: ProfileDecodeContext,
+        authority: GovernedFactSource | None = None,
     ) -> ProfileRecordSession:
         """Create a record authority from an unlocked envelope and its DEK."""
         if len(dek) != 32:
@@ -161,6 +164,7 @@ class ProfileRecordSession:
             dek_epoch=envelope.dek_epoch,
             _dek=bytearray(dek),
             profile_decode_context=profile_decode_context,
+            authority=authority,
         )
 
     def close(self) -> None:
@@ -428,6 +432,7 @@ class ProfileRecordStore:
                 previous_record_digest=current.record.content_digest,
                 created_at=current.record.created_at,
                 updated_at=max(instant, current.record.updated_at),
+                authority=self.session.authority,
             )
             self.session.assert_replacement(current.record, replacement)
             self._write_with_event(
@@ -530,6 +535,7 @@ class ProfileRecordStore:
                 previous_record_digest=current.record.content_digest,
                 created_at=current.record.created_at,
                 updated_at=datetime.fromisoformat(event.occurred_at).astimezone(UTC),
+                authority=rotated.authority or self.session.authority,
             )
             rotated.assert_replacement(current.record, replacement)
             before_write(self.session.write_provenance(current.record), rotated.write_provenance(replacement))
@@ -557,7 +563,7 @@ class ProfileRecordStore:
         context = self.session.profile_decode_context
         if legacy_version is not None:
             context = replace(context, schema=legacy_profile_schema(context.schema, version=legacy_version))
-        record = _decode_profile_record(loaded, context=context)
+        record = _decode_profile_record(loaded, context=context, authority=self.session.authority)
         self.session.assert_row_binding(raw, record)
         event_id, event = _load_profile_record_event(objects, raw)
         _assert_event_binding(self.session, record, event_id, event)
@@ -590,13 +596,20 @@ class ProfileRecordStore:
         events = default_profile_bucket_event_history_repository(objects=objects)
         if events.catalogue_revision() != expected_event_revision_id:
             raise ProfileRecordConflictError("bucket event history changed before the profile record command committed")
+        payload_bytes: bytes
+        if writer.authority is not None:
+            from ...adapters.persistence.storage.envelope.governed_fact_codec import encode_governed_json
+
+            payload_bytes = encode_governed_json(record, authority=writer.authority)
+        else:
+            payload_bytes = record.model_dump_json().encode(UTF_8_ENCODING)
         record_write = SecureObjectWrite(
             namespace=profile_custody_secure_object_namespace().namespace,
             object_key=profile_record_object_key(writer.profile_id),
             classification=profile_custody_secure_object_namespace().sensitivity,
             schema_version=profile_custody_secure_object_namespace().schema_version,
             written_at=record.updated_at,
-            payload=record.model_dump_json().encode(UTF_8_ENCODING),
+            payload=payload_bytes,
             write_provenance=writer.write_provenance(record),
             source_event_id=event_value.event_id,
             expected_revision_id=expected_row_revision_id,
@@ -652,6 +665,7 @@ def _decode_profile_record(
     loaded: ProfileCustodySecureObjectRecordPort,
     *,
     context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Decode the strict current profile record payload.
 
@@ -661,6 +675,16 @@ def _decode_profile_record(
     repository can carry it forward from exactly that version.
     """
     try:
+        if authority is not None:
+            from ...adapters.persistence.storage.envelope.governed_fact_codec import decode_governed_json
+            from ...domain.user_profile.values import profile_context_extra
+
+            return decode_governed_json(
+                UserProfileRecord,
+                loaded.payload,
+                authority=authority,
+                extra_context=profile_context_extra(context),
+            )
         from ...domain.user_profile.values import decode_user_profile_record
 
         return decode_user_profile_record(loaded.payload, context=context)
@@ -696,6 +720,7 @@ def _replacement_record(
     previous_record_digest: str | None,
     created_at: datetime,
     updated_at: datetime,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Build a replacement through the context-required profile factory."""
     from ...domain.user_profile.values import create_user_profile_record
@@ -710,6 +735,7 @@ def _replacement_record(
         content_digest="",
         created_at=created_at,
         updated_at=updated_at,
+        authority=authority,
     )
 
 

@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 
 from ....core.hashing import content_hash_hex
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.authority_artifact import AuthorityGenerationPin, ProfileCreateContext
 from ....domain.calculations.registry.irpf_regimes import irpf_estimation_regime_objetiva_token
 from ....domain.calculations.registry.iva_regime_vocabulary import (
@@ -167,7 +168,9 @@ def test_projection_for_taxpayer_uses_defaults_when_record_is_blank() -> None:
     assert profile.iva_regime == default_iva_regime()
 
 
-def test_projection_for_taxpayer_carries_section_prefixed_withholding_facts() -> None:
+def test_projection_for_taxpayer_carries_section_prefixed_withholding_facts(
+    operation: PinnedAuthorityOperation,
+) -> None:
     """A record whose facts live under section-prefixed schema paths
     (irpf.*, withholding.*) must project those values onto the
     TaxpayerProfile.
@@ -197,9 +200,9 @@ def test_projection_for_taxpayer_carries_section_prefixed_withholding_facts() ->
             UserProfileFact(path="withholding.has_employees", value=True),
         ),
     )
-    profile = projection_for_taxpayer(record, schema=_SCHEMA)
+    profile = projection_for_taxpayer(record, schema=_SCHEMA, authority=operation)
     assert profile.art109_activity_income_withholding_ge_70pct is True
-    assert profile.irpf_estimation_regime == irpf_estimation_regime_objetiva_token()
+    assert profile.irpf_estimation_regime == irpf_estimation_regime_objetiva_token(authority=operation)
     assert profile.has_employees is True
 
 

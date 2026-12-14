@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from ...core.identity.digest import ContentDigest
 from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
@@ -32,6 +33,9 @@ from .fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
 from .profile_read_recorder import profile_facts_under
 from .profile_record_repository import ProfileRecordRepository
 from .projections import in_window_order
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 _SUBFIELDS = ("year", "average_workforce", "state")
 
@@ -100,10 +104,16 @@ def _next_index(effective: dict[str, object]) -> int:
     return max(used) + 1 if used else 0
 
 
-def _load(profile_id: str, profile_decode_context: ProfileDecodeContext) -> UserProfileRecord:
+def _load(
+    profile_id: str,
+    profile_decode_context: ProfileDecodeContext,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> UserProfileRecord:
     return ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ).load(profile_id)
 
 
@@ -114,6 +124,7 @@ def _publish(
     record: UserProfileRecord,
     surface: PlantillaMediaWriteSurface,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     if surface is PlantillaMediaWriteSurface.CLI:
         return apply_profile_fact_changes(
@@ -122,6 +133,7 @@ def _publish(
             door=ProfileFactWriteDoor.CLI_PLANTILLA_MEDIA,
             expected_record=record,
             profile_decode_context=profile_decode_context,
+            authority=authority,
         )
     return apply_profile_fact_changes(
         profile_id=profile_id,
@@ -129,6 +141,7 @@ def _publish(
         door=ProfileFactWriteDoor.MANAGER_PLANTILLA_MEDIA,
         expected_record=record,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 
@@ -153,9 +166,10 @@ def set_plantilla_media_year(
     profile_decode_context: ProfileDecodeContext,
     expected_revision: int | None = None,
     expected_content_digest: ContentDigest | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> PlantillaMediaMutation:
     """Declare or replace one year's average workforce with its commit witness."""
-    record = _load(profile_id, profile_decode_context)
+    record = _load(profile_id, profile_decode_context, authority=authority)
     _require_baseline(record, expected_revision=expected_revision, expected_content_digest=expected_content_digest)
     effective = _effective_values(record)
     index = _index_of_year(effective, year)
@@ -173,6 +187,7 @@ def set_plantilla_media_year(
         record=record,
         surface=surface,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return _mutation(record, published)
 
@@ -185,13 +200,14 @@ def remove_plantilla_media_year(
     profile_decode_context: ProfileDecodeContext,
     expected_revision: int | None = None,
     expected_content_digest: ContentDigest | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> PlantillaMediaMutation:
     """Withdraw one declared year and return its commit witness.
 
     Raises:
         UserProfileValidationError: When the year is not declared.
     """
-    record = _load(profile_id, profile_decode_context)
+    record = _load(profile_id, profile_decode_context, authority=authority)
     _require_baseline(record, expected_revision=expected_revision, expected_content_digest=expected_content_digest)
     index = _index_of_year(_effective_values(record), year)
     if index is None:
@@ -205,6 +221,7 @@ def remove_plantilla_media_year(
         record=record,
         surface=surface,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     return _mutation(record, published)
 

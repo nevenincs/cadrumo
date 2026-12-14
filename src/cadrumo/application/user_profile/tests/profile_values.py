@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 
 from cadrumo.application.user_profile.completeness import conditional_profile_missing_required
 from cadrumo.application.user_profile.validation import COMPLETENESS_ISSUE_CODES, ProfileValidationService
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.user_profile.tests.schema_value_support import (
     REQUIRED_PROFILE_PLACEHOLDERS,
     schema_valid_placeholder,
@@ -35,13 +37,20 @@ def _placeholder(path: str, field: ProfileFieldDefinition) -> UserProfileFactVal
 def complete_conditional_facts(
     schema: ProfileSchemaDefinition,
     facts: Iterable[UserProfileFact],
+    *,
+    authority: GovernedFactSource | None = None,
 ) -> tuple[UserProfileFact, ...]:
     """Append schema-required conditional facts until the set is complete."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as op:
+            return complete_conditional_facts(schema, facts, authority=op)
     completed = list(facts)
     fields = {f"{section.key}.{field.key}": field for section in schema.sections for field in section.fields}
     for _ in range(len(fields) + 1):
         values = {fact.path: fact.value for fact in completed if fact.value is not None}
-        missing = tuple(path for path in conditional_profile_missing_required(values) if path in fields)
+        missing = tuple(
+            path for path in conditional_profile_missing_required(values, authority=authority) if path in fields
+        )
         if not missing:
             break
         completed.extend(UserProfileFact(path=path, value=_placeholder(path, fields[path])) for path in missing)

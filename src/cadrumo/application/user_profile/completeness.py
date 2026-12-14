@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generator
+from typing import TYPE_CHECKING
 
 from ...domain.calculations.registry.applicability import taxpayer_model_required_facts
 from ...domain.calculations.registry.applicability_models import TaxpayerModelFact
@@ -129,11 +129,14 @@ def _conditional_profile_required_paths(
 ) -> tuple[str, ...]:
     """Derive the conditional requirements inside a pinned registry scope."""
     entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower() or None
-    required: list[str] = [fact.value for fact in taxpayer_model_required_facts(entity_type)]
+    required: list[str] = [fact.value for fact in taxpayer_model_required_facts(entity_type, authority=authority)]
     required.extend(modelo_iva_profile_required_paths(values))
     required.extend(filing_cadence_profile_required_paths(values))
 
-    if _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower() == entity_type_legal_entity_token().value:
+    if (
+        _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower()
+        == entity_type_legal_entity_token(authority=authority).value
+    ):
         # A legal entity without a declared form has no selector for its
         # corporate tax rate schedule; the schema's `required` axis is
         # unconditional so the conditional requirement lives here.
@@ -147,13 +150,13 @@ def _conditional_profile_required_paths(
         # rather than merely redundant.
         required.append(LEGAL_NAME_PATH)
 
-    if _joint_return_of_married_unit(values):
+    if _joint_return_of_married_unit(values, authority=authority):
         required.append(SPOUSE_TAX_ID_PATH)
 
-    if _declares_activity(values):
+    if _declares_activity(values, authority=authority):
         required.append(ACTIVITY_START_DATE_PATH)
 
-    if _natural_person_with_economic_activity(values):
+    if _natural_person_with_economic_activity(values, authority=authority):
         # LIRPF art. 16.2 determines activity income only through a stated
         # method, estimación directa (normal or simplificada) or estimación
         # objetiva, and art. 31.1.1.ª makes the objective method apply unless
@@ -163,9 +166,11 @@ def _conditional_profile_required_paths(
     residency = _token(values.get(FISCAL_RESIDENCY_PATH))
     # An undeclared token is refused by value validation; it cannot say whether
     # a country of residence is owed, so it adds no conditional requirement.
-    if residency and residency not in {str(token) for token in resolve_fiscal_residency_catalogue().all_residencies}:
+    if residency and residency not in {
+        str(token) for token in resolve_fiscal_residency_catalogue(authority=authority).all_residencies
+    }:
         return tuple(required)
-    if not fiscal_residency_requires_country(residency):
+    if not fiscal_residency_requires_country(residency, authority=authority):
         return tuple(required)
 
     country = _token(values.get(COUNTRY_OF_FISCAL_RESIDENCE_PATH)).upper()
@@ -187,9 +192,11 @@ def _representante_fiscal_required_paths(
     is decided by verification, which holds the period of the filing.
     """
     residency = _token(values.get(FISCAL_RESIDENCY_PATH))
-    if residency and residency not in {str(token) for token in resolve_fiscal_residency_catalogue().all_residencies}:
+    if residency and residency not in {
+        str(token) for token in resolve_fiscal_residency_catalogue(authority=authority).all_residencies
+    }:
         return ()
-    if not fiscal_residency_requires_country(residency):
+    if not fiscal_residency_requires_country(residency, authority=authority):
         return ()
     country = _token(values.get(COUNTRY_OF_FISCAL_RESIDENCE_PATH)).upper()
     if country and irnr_representante_fiscal_required_on_every_date(country) is True:
@@ -208,7 +215,9 @@ def representante_fiscal_missing_paths(
     """
     with pinned_registry_scope(authority):
         return tuple(
-            path for path in _representante_fiscal_required_paths(values, authority=authority) if not _has_value(values, path)
+            path
+            for path in _representante_fiscal_required_paths(values, authority=authority)
+            if not _has_value(values, path)
         )
 
 
@@ -228,14 +237,16 @@ def conditional_profile_followup_paths(
     Facts already stated or already asked are not repeated.
     """
     with pinned_registry_scope(authority):
-        return _conditional_profile_followup_paths(values, frozenset(asked))
+        return _conditional_profile_followup_paths(values, frozenset(asked), authority=authority)
 
 
-def _conditional_profile_followup_paths(values: Mapping[str, object], asked: frozenset[str]) -> tuple[str, ...]:
+def _conditional_profile_followup_paths(
+    values: Mapping[str, object], asked: frozenset[str], *, authority: GovernedFactSource
+) -> tuple[str, ...]:
     entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value))
     entity_asked = TaxpayerModelFact.ENTITY_TYPE.value in asked
     categories_asked = TaxpayerModelFact.IRPF_INCOME_CATEGORIES.value in asked
-    natural_person = entity_type == entity_type_natural_person_token().value
+    natural_person = entity_type == entity_type_natural_person_token(authority=authority).value
     followups: list[str] = []
     if entity_asked:
         followups.extend((LEGAL_ENTITY_FORM_PATH, LEGAL_NAME_PATH))
@@ -266,7 +277,7 @@ def _conditional_profile_followup_paths(values: Mapping[str, object], asked: fro
     return tuple(path for path in dict.fromkeys(followups) if path not in asked and not _has_value(values, path))
 
 
-def _declares_activity(values: Mapping[str, object]) -> bool:
+def _declares_activity(values: Mapping[str, object], *, authority: GovernedFactSource) -> bool:
     """Whether the profile carries on an activity, and so owes its censo alta date (RGAT art. 9).
 
     A legal entity always does. A natural person does when economic-activity
@@ -275,11 +286,11 @@ def _declares_activity(values: Mapping[str, object]) -> bool:
     activity row, the same row the modelo-work baseline asks it for.
     """
     entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)).lower()
-    if entity_type == entity_type_legal_entity_token().value:
+    if entity_type == entity_type_legal_entity_token(authority=authority).value:
         return True
-    if entity_type == entity_type_attribution_entity_token().value:
+    if entity_type == entity_type_attribution_entity_token(authority=authority).value:
         return _declares_censo_activity(values)
-    return _natural_person_with_economic_activity(values)
+    return _natural_person_with_economic_activity(values, authority=authority)
 
 
 def _declares_censo_activity(values: Mapping[str, object]) -> bool:
@@ -288,19 +299,22 @@ def _declares_censo_activity(values: Mapping[str, object]) -> bool:
     return bool(profile_section_rows(ACTIVITIES_SECTION, present))
 
 
-def _natural_person_with_economic_activity(values: Mapping[str, object]) -> bool:
+def _natural_person_with_economic_activity(values: Mapping[str, object], *, authority: GovernedFactSource) -> bool:
     """Whether a natural person declares economic-activity income among their IRPF categories."""
-    if _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value)) != entity_type_natural_person_token().value:
+    if (
+        _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value))
+        != entity_type_natural_person_token(authority=authority).value
+    ):
         return False
     categories = {
         token.strip()
         for token in _token(values.get(TaxpayerModelFact.IRPF_INCOME_CATEGORIES.value)).split(",")
         if token.strip()
     }
-    return irpf_income_category_actividad_economica_token().value in categories
+    return irpf_income_category_actividad_economica_token(authority=authority).value in categories
 
 
-def _joint_return_of_married_unit(values: Mapping[str, object]) -> bool:
+def _joint_return_of_married_unit(values: Mapping[str, object], *, authority: GovernedFactSource) -> bool:
     """Whether a joint return may be the married unit's, which declares the spouse.
 
     Art. 82.1 LIRPF knows two units: spouses not legally separated, and a single
@@ -308,11 +322,11 @@ def _joint_return_of_married_unit(values: Mapping[str, object]) -> bool:
     situation that is unstated or undeclared could still be the married unit, so
     it keeps the requirement; only a declared single-parent situation drops it.
     """
-    joint_code = RentaDeclaracionType.form_codes()[RentaDeclaracionType.JOINT]
+    joint_code = RentaDeclaracionType.JOINT.code_for(authority)
     if _token(values.get(DECLARATION_TYPE_PATH)) != joint_code:
         return False
     situacion = _token(values.get(SITUACION_FAMILIAR_PATH))
-    catalogue = resolve_situacion_familiar_catalogue()
+    catalogue = resolve_situacion_familiar_catalogue(authority=authority)
     if situacion not in {str(token) for token in catalogue.all_situaciones}:
         return True
     return not catalogue.definition(situacion).monoparental_required
@@ -327,9 +341,7 @@ def conditional_profile_missing_required(
     )
 
 
-def modelo_iva_block_missing_paths(
-    values: Mapping[str, object], *, authority: GovernedFactSource
-) -> tuple[str, ...]:
+def modelo_iva_block_missing_paths(values: Mapping[str, object], *, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the Modelo IVA block paths a claimed block owes and ``values`` leaves unanswered.
 
     These are the facts the taxpayer projection refuses to build without: an
@@ -409,21 +421,18 @@ def iva_regime_required(values: Mapping[str, object], *, authority: GovernedFact
     pure-landlord profile must not be forced into ``GENERAL`` just to pass
     profile persistence.
     """
-    with pinned_registry_scope(authority):
-        entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value))
-        if entity_type != entity_type_natural_person_token().value:
-            return True
-        categories = {
-            token.strip()
-            for token in _token(values.get(TaxpayerModelFact.IRPF_INCOME_CATEGORIES.value)).split(",")
-            if token.strip()
-        }
-        return irpf_income_category_actividad_economica_token().value in categories
+    entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value))
+    if entity_type != entity_type_natural_person_token(authority=authority).value:
+        return True
+    categories = {
+        token.strip()
+        for token in _token(values.get(TaxpayerModelFact.IRPF_INCOME_CATEGORIES.value)).split(",")
+        if token.strip()
+    }
+    return irpf_income_category_actividad_economica_token(authority=authority).value in categories
 
 
-def schema_requirement_applies(
-    path: str, values: Mapping[str, object], *, authority: GovernedFactSource
-) -> bool:
+def schema_requirement_applies(path: str, values: Mapping[str, object], *, authority: GovernedFactSource) -> bool:
     """Return whether a field the schema marks required is owed by this profile.
 
     The schema grammar has one unconditional ``required`` axis, and the IVA
@@ -512,7 +521,9 @@ def profile_completeness_gaps(
     """
     schema_required = missing_required_field_paths(schema, values, authority=authority)
     conditional = tuple(
-        path for path in conditional_profile_missing_required(values, authority=authority) if path not in schema_required
+        path
+        for path in conditional_profile_missing_required(values, authority=authority)
+        if path not in schema_required
     )
     return ProfileCompletenessGaps(schema_required=schema_required, conditional=conditional)
 
