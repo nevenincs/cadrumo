@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated, Protocol, override
+from typing import TYPE_CHECKING, Annotated, Protocol, Self, override
 
 from pydantic import (
     BaseModel,
@@ -29,14 +29,19 @@ from pydantic import (
     model_validator,
 )
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
 from ...core.citation_grounding import CitationGrounding
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.registry_token import RegistryToken, StrictRegistryToken
 from ...core.validity_window import ValidityWindow
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from .errors import IvaValidationError
 
 if TYPE_CHECKING:
@@ -263,7 +268,7 @@ class EUMemberState(RegistryToken):
 
     @classmethod
     def __get_pydantic_core_schema__(cls, _source_type: object, _handler: object) -> object:
-        """Validate Pydantic values against the selected member-state fact."""
+        """Validate Pydantic values structurally as 2-character member-state codes."""
         from pydantic_core import core_schema
 
         return core_schema.no_info_after_validator_function(
@@ -273,7 +278,44 @@ class EUMemberState(RegistryToken):
 
     @classmethod
     def _project_pydantic(cls, value: object) -> EUMemberState:
-        return require_eu_member_state(value)
+        if isinstance(value, cls):
+            return value
+        if isinstance(value, str):
+            stripped = value.strip()
+            if len(stripped) != 2 or not stripped.isascii() or not stripped.isalpha():
+                raise IvaValidationError(f"EU member-state token must be a 2-letter ISO code (got {value!r})")
+            return cls.from_registry(stripped.lower())
+        raise IvaValidationError("EU member-state token must be a string")
+
+    def validate_governed_facts(
+        self,
+        authority: GovernedFactSource,
+        *,
+        effective_date: date | None = None,
+    ) -> Self:
+        """Validate this member-state token against ``authority``."""
+        selected = require_explicit_authority(authority, subject="EU member state catalogue")
+        validate_eu_member_state(self, effective_date=effective_date, authority=selected)
+        return self
+
+
+def validate_eu_member_state(
+    value: object,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
+) -> EUMemberState:
+    """Validate and project one EU member-state token using explicit ``authority``."""
+    from ..calculations.registry.eu_member_state_catalogue import (
+        require_eu_member_state as _require_eu_member_state,
+    )
+
+    selected = require_explicit_authority(authority, subject="EU member state catalogue")
+    return _require_eu_member_state(
+        value,
+        effective_date=effective_date,
+        authority=selected,
+    )
 
 
 def require_eu_member_state(
@@ -435,13 +477,8 @@ class _IvaStrictMutable(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
 
-def _require_grounded_rate_refs(record: IvaRateRecord) -> None:
-    """Refuse duplicate, absent, or jurisdiction-inappropriate registry grounding.
-
-    A Spanish rate is established by binding domestic law, so it must cite
-    ``legal_refs``; a foreign member-state rate is observed rather than enacted
-    here, so it must cite ``source_refs`` instead.
-    """
+def _require_unique_and_present_rate_refs(record: IvaRateRecord) -> None:
+    """Refuse duplicate or completely absent registry grounding structurally."""
     label = f"IvaRateRecord[{record.member_state.value}/{record.kind.value}]"
     if len(set(record.legal_refs)) != len(record.legal_refs):
         raise IvaValidationError(f"{label}: legal_refs must be unique")
@@ -449,10 +486,6 @@ def _require_grounded_rate_refs(record: IvaRateRecord) -> None:
         raise IvaValidationError(f"{label}: source_refs must be unique")
     if not record.legal_refs and not record.source_refs:
         raise IvaValidationError(f"{label}: missing registry legal_refs/source_refs")
-    if record.member_state == spanish_eu_member_state() and not record.legal_refs:
-        raise IvaValidationError(f"{label}: Spanish rates require binding registry legal_refs")
-    if record.member_state != spanish_eu_member_state() and not record.source_refs:
-        raise IvaValidationError(f"{label}: foreign rates require registry source_refs")
 
 
 class IvaRateRecord(_IvaStrictFrozen):
@@ -536,8 +569,54 @@ class IvaRateRecord(_IvaStrictFrozen):
                 f"IvaRateRecord[{self.member_state.value}/{self.kind.value}]: "
                 f"effective_from {self.effective_from} is after effective_until {self.effective_until}",
             )
-        _require_grounded_rate_refs(self)
+        _require_unique_and_present_rate_refs(self)
         return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate member state, rate kind, and domestic/foreign refs against ``authority``."""
+        from ..calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
+
+        selected = require_explicit_authority(authority, subject="IVA rate schedule")
+        vocabulary_date = selected.supported_filing_years().date_envelope().clamp_coordinate(self.effective_from)
+        validate_eu_member_state(self.member_state, effective_date=vocabulary_date, authority=selected)
+        require_iva_rate_kind(self.kind.value, effective_date=vocabulary_date, authority=selected)
+        label = f"IvaRateRecord[{self.member_state.value}/{self.kind.value}]"
+        spanish = spanish_eu_member_state(effective_date=vocabulary_date, authority=selected)
+        if self.member_state == spanish and not self.legal_refs:
+            raise IvaValidationError(f"{label}: Spanish rates require binding registry legal_refs")
+        if self.member_state != spanish and not self.source_refs:
+            raise IvaValidationError(f"{label}: foreign rates require registry source_refs")
+        return self
+
+
+def validate_iva_rate_record(record: IvaRateRecord, *, authority: GovernedFactSource) -> IvaRateRecord:
+    """Validate an existing :class:`IvaRateRecord` against ``authority``."""
+    return validate_governed_model(record, authority=authority)
+
+
+def create_iva_rate_record(*, authority: GovernedFactSource, **fields: object) -> IvaRateRecord:
+    """Construct and govern-validate an :class:`IvaRateRecord`."""
+    return load_governed_model(IvaRateRecord, fields, authority=authority)
+
+
+def load_iva_rate_record(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaRateRecord:
+    """Decode and govern-validate an :class:`IvaRateRecord` from raw data."""
+    return load_governed_model(IvaRateRecord, data, authority=authority, strict=strict)
+
+
+def load_iva_rate_record_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> IvaRateRecord:
+    """Decode and govern-validate an :class:`IvaRateRecord` from JSON."""
+    return load_governed_model_json(IvaRateRecord, payload, authority=authority, strict=strict)
 
 
 class IvaCitation(_IvaStrictFrozen):

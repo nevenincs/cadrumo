@@ -5,15 +5,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 from pydantic import ValidationError
 
 from ....core.aggregation import BindingSourceKind
+from ....core.errors.hierarchy import InternalInvariantError
 from ....core.i18n.translatable import Translatable as tr
 from ....tests.aeat_literal_fixtures import RENTA_DEDUCIBILIDAD_CITATION_URL_FIXTURE
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.errors import RegistryValidationError
+from ...calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from ...calculations.registry.tests.published_authority import published_supported_filing_years
 from ...categories.profile import CategoryProfile
 from ...categories.proportionality import (
@@ -31,15 +34,22 @@ from ..errors import RentaValidationError
 from ..ledger_expenses import (
     RentaDeductibilityContext,
     RentaDeductibilityRefusal,
+    RentaDeductibilityResult,
     RentaDeductibilityStatus,
     RentaDeductibleExpenseFact,
+    RentaDeductibleExpenseObservation,
     RentaExpenseDirection,
     RentaInvoiceEvidenceStatus,
     RentaReconciliationStatus,
     build_renta_deductible_expense_observation,
     evaluate_renta_deductibility,
+    load_renta_deductibility_result,
+    load_renta_deductible_expense_observation,
     normalize_spending_category,
     renta_first_slice_expense_routing,
+    resolve_region_category_profiles,
+    validate_renta_deductibility_result,
+    validate_renta_deductible_expense_observation,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -627,53 +637,94 @@ def test_fact_model_rejects_boolean_and_float_amounts() -> None:
 
 def test_result_model_rejects_mismatched_category_family(
     category_profiles: Mapping[SpendingCategory, CategoryProfile],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     fact = _fact(category=SpendingCategory.from_registry("gastos_bancarios"))
     result = evaluate_renta_deductibility(
         fact,
         category_profiles[SpendingCategory.from_registry("gastos_bancarios")],
         _context(),
+        authority=operation,
     )
     payload = result.model_dump()
     payload["category_family"] = SpendingCategoryFamily.PREMISES
 
-    with pytest.raises(ValidationError, match="category_family must match category"):
-        type(result).model_validate(payload)
+    with outside_governed_fact_validation(), pytest.raises(RentaValidationError, match="category_family must match"):
+        load_renta_deductibility_result(payload, authority=operation)
 
 
 def test_observation_model_rejects_mismatched_first_slice_casilla(
     category_profiles: Mapping[SpendingCategory, CategoryProfile],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     fact = _fact(category=SpendingCategory.from_registry("gastos_bancarios"))
     result = evaluate_renta_deductibility(
         fact,
         category_profiles[SpendingCategory.from_registry("gastos_bancarios")],
         _context(),
+        authority=operation,
     )
-    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025)
+    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
     payload = observation.model_dump()
     payload["target_casilla_id"] = "0199"
 
-    with pytest.raises(ValidationError, match="target_casilla_id must match"):
-        type(observation).model_validate(payload)
+    with outside_governed_fact_validation(), pytest.raises(RentaValidationError, match="target_casilla_id must match"):
+        load_renta_deductible_expense_observation(payload, authority=operation)
 
 
 def test_observation_model_rejects_legacy_target_casilla_key(
     category_profiles: Mapping[SpendingCategory, CategoryProfile],
+    operation: PinnedAuthorityOperation,
 ) -> None:
     fact = _fact(category=SpendingCategory.from_registry("gastos_bancarios"))
     result = evaluate_renta_deductibility(
         fact,
         category_profiles[SpendingCategory.from_registry("gastos_bancarios")],
         _context(),
+        authority=operation,
     )
-    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025)
+    observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
     payload = observation.model_dump()
     payload["target_casilla"] = payload.pop("target_casilla_id")
 
-    with pytest.raises(ValidationError) as exc_info:
+    with outside_governed_fact_validation(), pytest.raises(ValidationError) as exc_info:
         type(observation).model_validate(payload)
 
     detail = str(exc_info.value)
     assert "target_casilla_id" in detail
     assert "target_casilla" in detail
+
+
+def test_renta_models_governed_boundaries_run_outside_ambient_scope(
+    category_profiles: Mapping[SpendingCategory, CategoryProfile],
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Explicit authority evaluates, validates, loads JSON, and rejects malformed modelo/None authority."""
+    fact = _fact(category=SpendingCategory.from_registry("gastos_bancarios"))
+    with outside_governed_fact_validation():
+        assert normalize_spending_category("gastos_bancarios", authority=operation) == SpendingCategory.from_registry(
+            "gastos_bancarios"
+        )
+        assert dict(resolve_region_category_profiles(2025, authority=operation)) == {}
+        assert renta_first_slice_expense_routing(effective_date=date(2025, 3, 8), authority=operation)
+        result = evaluate_renta_deductibility(
+            fact,
+            category_profiles[SpendingCategory.from_registry("gastos_bancarios")],
+            _context(),
+            authority=operation,
+        )
+        assert isinstance(result, RentaDeductibilityResult)
+        assert validate_renta_deductibility_result(result, authority=operation) is result
+
+        observation = build_renta_deductible_expense_observation(fact, result, tax_year=2025, authority=operation)
+        assert isinstance(observation, RentaDeductibleExpenseObservation)
+        assert validate_renta_deductible_expense_observation(observation, authority=operation) is observation
+        reloaded = load_renta_deductible_expense_observation(observation.model_dump(), authority=operation)
+        assert reloaded == observation
+
+        wrong_modelo = observation.model_copy(update={"modelo": "303"})
+        with pytest.raises(RentaValidationError, match="modelo must equal"):
+            validate_renta_deductible_expense_observation(wrong_modelo, authority=operation)
+
+        with pytest.raises(InternalInvariantError, match="explicit GovernedFactSource"):
+            observation.validate_governed_facts(cast(Any, None))

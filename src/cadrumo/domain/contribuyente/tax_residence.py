@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date
 from enum import StrEnum
-from typing import cast
+from typing import TYPE_CHECKING, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -18,9 +18,19 @@ from ...core.parsing.dates import parse_iso8601_date
 from ...core.text_fold import fold_diacritics
 from ..calculations.registry.ccaa_catalogue import resolve_ccaa_catalogue
 from ..calculations.registry.errors import RegistryValidationError
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from .ccaa import CCAA
 from .constants import SUPPORTED_PROFILE_SCHEMA_VERSION, ProfileSchemaVersion
 from .errors import ForalRegimeError, TaxResidenceProfileError
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 
 class ResidenceChange(BaseModel, frozen=True, strict=True):
@@ -33,14 +43,6 @@ class ResidenceChange(BaseModel, frozen=True, strict=True):
     effective_from: date
     reason: str | None = None
 
-    @field_validator("from_ccaa", "to_ccaa", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _parse_ccaa(cls, value: object) -> object:
-        if isinstance(value, str):
-            return parse_tax_region(value)
-        return value
-
     @field_validator("effective_from", mode="before")
     @classmethod
     @pydantic_validation_boundary
@@ -48,6 +50,17 @@ class ResidenceChange(BaseModel, frozen=True, strict=True):
         if isinstance(value, str):
             return parse_iso8601_date(value)
         return value
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate and canonicalize CCAA tokens against ``authority``."""
+        selected = require_explicit_authority(authority, subject="CCAA catalogue")
+        canonical_from = (
+            parse_tax_region(str(self.from_ccaa), authority=selected) if self.from_ccaa is not None else None
+        )
+        canonical_to = parse_tax_region(str(self.to_ccaa), authority=selected)
+        if canonical_from == self.from_ccaa and canonical_to == self.to_ccaa:
+            return self
+        return self.model_copy(update={"from_ccaa": canonical_from, "to_ccaa": canonical_to})
 
 
 class TaxResidenceProfile(BaseModel, frozen=True, strict=True):
@@ -59,14 +72,6 @@ class TaxResidenceProfile(BaseModel, frozen=True, strict=True):
     ccaa: CCAA
     tax_residence_since: date | None = None
     tax_residence_change_history: tuple[ResidenceChange, ...] = ()
-
-    @field_validator("ccaa", mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _parse_ccaa(cls, value: object) -> object:
-        if isinstance(value, str):
-            return parse_tax_region(value)
-        return value
 
     @field_validator("tax_residence_change_history", mode="before")
     @classmethod
@@ -88,11 +93,68 @@ class TaxResidenceProfile(BaseModel, frozen=True, strict=True):
             return parse_iso8601_date(value)
         return value
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate and canonicalize ``ccaa`` against ``authority``."""
+        selected = require_explicit_authority(authority, subject="CCAA catalogue")
+        canonical = parse_tax_region(str(self.ccaa), authority=selected)
+        if canonical == self.ccaa:
+            return self
+        return self.model_copy(update={"ccaa": canonical})
 
-def parse_tax_region(raw: str) -> CCAA:
+
+def validate_residence_change(
+    change: ResidenceChange,
+    *,
+    authority: GovernedFactSource,
+) -> ResidenceChange:
+    """Validate a :class:`ResidenceChange` against ``authority``."""
+    return validate_governed_model(change, authority=authority)
+
+
+def create_residence_change(*, authority: GovernedFactSource, **fields: object) -> ResidenceChange:
+    """Construct and govern-validate a :class:`ResidenceChange`."""
+    return load_governed_model(ResidenceChange, fields, authority=authority)
+
+
+def validate_tax_residence_profile(
+    profile: TaxResidenceProfile,
+    *,
+    authority: GovernedFactSource,
+) -> TaxResidenceProfile:
+    """Validate a :class:`TaxResidenceProfile` against ``authority``."""
+    return validate_governed_model(profile, authority=authority)
+
+
+def create_tax_residence_profile(*, authority: GovernedFactSource, **fields: object) -> TaxResidenceProfile:
+    """Construct and govern-validate a :class:`TaxResidenceProfile`."""
+    return load_governed_model(TaxResidenceProfile, fields, authority=authority)
+
+
+def load_tax_residence_profile(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> TaxResidenceProfile:
+    """Decode and govern-validate a :class:`TaxResidenceProfile` from raw data."""
+    return load_governed_model(TaxResidenceProfile, data, authority=authority, strict=strict)
+
+
+def load_tax_residence_profile_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> TaxResidenceProfile:
+    """Decode and govern-validate a :class:`TaxResidenceProfile` from JSON."""
+    return load_governed_model_json(TaxResidenceProfile, payload, authority=authority, strict=strict)
+
+
+def parse_tax_region(raw: str, *, authority: GovernedFactSource | None = None) -> CCAA:
     """Parse a CLI/user tax-region token through the dated CCAA catalogue."""
     normalized = _normalize_region_token(raw)
-    catalogue = resolve_ccaa_catalogue()
+    selected = require_governed_fact_authority(authority, subject="CCAA catalogue")
+    catalogue = resolve_ccaa_catalogue(authority=selected)
     if catalogue.is_foral_alias(normalized):
         raise ForalRegimeError(raw)
     try:
@@ -115,7 +177,7 @@ class ResidenceTerritory(StrEnum):
     """A residence is recorded, but no recorded fact is in force on the date asked about."""
 
 
-def classify_tax_region(raw: str | None) -> ResidenceTerritory:
+def classify_tax_region(raw: str | None, *, authority: GovernedFactSource | None = None) -> ResidenceTerritory:
     """Classify a recorded tax-region token as common, foral or unresolved.
 
     An absent reading is common: nothing was recorded that could place the
@@ -125,7 +187,7 @@ def classify_tax_region(raw: str | None) -> ResidenceTerritory:
     if raw is None:
         return ResidenceTerritory.COMMON
     try:
-        parse_tax_region(raw)
+        parse_tax_region(raw, authority=authority)
     except ForalRegimeError:
         return ResidenceTerritory.FORAL
     except TaxResidenceProfileError:

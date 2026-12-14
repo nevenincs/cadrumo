@@ -71,7 +71,7 @@ from ..calculations.registry.descendant_relacion_catalogue import (
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.tax_id_format import runtime_tax_id_format
-from .descendant import DescendantInfo
+from .descendant import DescendantInfo, create_descendant_info
 from .family_types import GuarderiaMonthSpend
 from .guarderia_mensual import (
     is_plain_whole_number,
@@ -183,7 +183,8 @@ def _identity_fact_values(
         (
             "relacion",
             None
-            if descendant.relacion == descendant_relacion_default_token(authority=authority)
+            if descendant.relacion is None
+            or descendant.relacion == descendant_relacion_default_token(authority=authority)
             else descendant.relacion.value,
         ),
         (
@@ -416,15 +417,18 @@ def _descendant_from_stored_row(
         key=f"renta_family.descendiente.{index}.relacion",
         authority=authority,
     )
-    return DescendantInfo(
-        birth_date=birth_date,
+    fields: dict[str, object] = {
+        "birth_date": birth_date,
         **relacion_kwarg(relacion),
         **_stored_civil_fields(row, index=index, authority=authority),
         **_stored_family_fields(row, index=index),
         **_stored_maternity_fields(row, index=index),
-        nif=row.get("nif"),
-        apellidos_nombre=row.get("apellidos_nombre"),
-    )
+        "nif": row.get("nif"),
+        "apellidos_nombre": row.get("apellidos_nombre"),
+    }
+    if authority is not None:
+        return create_descendant_info(authority=authority, **fields)
+    return DescendantInfo.model_validate(fields)
 
 
 def _stored_optional_date(raw: str | None) -> date | None:
@@ -878,15 +882,18 @@ def parse_descendiente_flag(
     family_fields = _flag_family_fields(parts)
     maternity_fields = _flag_maternity_fields(parts)
 
-    return DescendantInfo(
-        birth_date=birth_date,
+    fields: dict[str, object] = {
+        "birth_date": birth_date,
         **relacion_kwarg(relacion),
         **civil_fields,
         **family_fields,
         **maternity_fields,
-        nif=_flag_nif(parts.get("NIF"), authority=authority),
-        apellidos_nombre=parts.get("APELLIDOS_NOMBRE") or None,
-    )
+        "nif": _flag_nif(parts.get("NIF"), authority=authority),
+        "apellidos_nombre": parts.get("APELLIDOS_NOMBRE") or None,
+    }
+    if authority is not None:
+        return create_descendant_info(authority=authority, **fields)
+    return DescendantInfo.model_validate(fields)
 
 
 def _flag_nif(raw: str | None, *, authority: GovernedFactSource | None) -> str | None:

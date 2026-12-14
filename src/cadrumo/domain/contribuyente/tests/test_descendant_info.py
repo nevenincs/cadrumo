@@ -25,10 +25,12 @@ from pydantic import ValidationError
 
 from cadrumo.core.descendant_relacion import DescendantRelacion
 from cadrumo.core.errors.hierarchy import ProfileAnswerTypeError
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..descendant import DescendantInfo
+from ..descendant import DescendantInfo, create_descendant_info, load_descendant_info
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
@@ -207,14 +209,24 @@ class TestDescendantInfoValidation:
             d = DescendantInfo(birth_date=date(FILING_YEAR - 14, 1, 1), discapacidad_grado=grade)
             assert d.discapacidad_grado == grade
 
-    def test_discapacidad_grado_rejects_invalid_value(self) -> None:
+    def test_discapacidad_grado_rejects_invalid_value(self, operation: PinnedAuthorityOperation) -> None:
         # NEGATIVE TEST: deliberately invalid grado.
-        with pytest.raises(ValidationError):
-            DescendantInfo.model_validate({"birth_date": date(FILING_YEAR - 14, 1, 1), "discapacidad_grado": 50})
+        with outside_governed_fact_validation(), pytest.raises(ValueError, match="governed catalogue accepts"):
+            load_descendant_info(
+                {"birth_date": date(FILING_YEAR - 14, 1, 1), "discapacidad_grado": 50},
+                authority=operation,
+            )
 
-    def test_nif_must_be_9_characters(self) -> None:
-        with pytest.raises((ValidationError, ValueError), match="9 characters"):
-            DescendantInfo(birth_date=date(FILING_YEAR - 14, 1, 1), nif="12345")
+    def test_nif_must_be_9_characters(self, operation: PinnedAuthorityOperation) -> None:
+        with (
+            outside_governed_fact_validation(),
+            pytest.raises((ValidationError, ValueError, ProfileValidationError), match="9 characters"),
+        ):
+            create_descendant_info(
+                authority=operation,
+                birth_date=date(FILING_YEAR - 14, 1, 1),
+                nif="12345",
+            )
 
     def test_blank_nif_is_rejected(self) -> None:
         with pytest.raises((ValidationError, ValueError)):
@@ -406,8 +418,9 @@ class TestDescendantFactsRoundtrip:
 
 
 class TestParseDescendienteFlag:
-    def test_nacimiento_only(self) -> None:
-        d = parse_descendiente_flag(f"{_BIRTH_FLAG}")
+    def test_nacimiento_only(self, operation: PinnedAuthorityOperation) -> None:
+        with outside_governed_fact_validation():
+            d = parse_descendiente_flag(f"{_BIRTH_FLAG}", authority=operation)
         assert d.birth_date == date(FILING_YEAR - 4, 3, 15)
         assert d.relacion == DescendantRelacion.from_registry("descendiente")
         assert d.inscripcion_registro_civil_date is None

@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from math import ceil
-from typing import Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
@@ -19,10 +19,20 @@ from ...core.filing_projection_ref import M303_MESA_FACTS, M303_REPEATING_FACTS,
 from ...core.filing_year import FilingYear
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.registry_token import StrictRegistryToken
-from ..calculations.registry.form_codes import exceeds_form_bound, form_codes_in_scope, resolve_form_codes
+from ..calculations.registry.form_codes import resolve_form_codes
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 from ..filing_evidence import FilingEvidenceReference
 from .errors import IvaValidationError
 from .schema import validate_orden_module_identities
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
 
 _Token = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)]
 _OfficialActivityName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
@@ -311,12 +321,13 @@ class HechoActividadSimplificado(BaseModel):
             raise IvaValidationError("a Mesa simplified-regime fact requires sub_index")
         if self.fact not in M303_REPEATING_FACTS and self.sub_index is not None:
             raise IvaValidationError("a singleton simplified-regime fact must not carry sub_index")
-        codes = form_codes_in_scope()
-        if (
-            self.sub_index is not None
-            and codes is not None
-            and str(self.sub_index) not in codes.codes("m303.dp30302.sub_indices")
-        ):
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate DP30302 ``sub_index`` membership against ``authority``."""
+        selected = require_explicit_authority(authority, subject="form row codes")
+        codes = resolve_form_codes("form-row-codes", authority=selected)
+        if self.sub_index is not None and str(self.sub_index) not in codes.codes("m303.dp30302.sub_indices"):
             raise IvaValidationError("sub_index is not a row the DP30302 record declares")
         return self
 
@@ -385,16 +396,6 @@ class ActividadNoAgricolaSimplificado(BaseModel):
     facts: tuple[HechoActividadSimplificado, ...] = ()
     evidence_reference: FilingEvidenceReference
 
-    @field_validator("modulos")
-    @classmethod
-    @pydantic_validation_boundary
-    def _modules_fit_the_declared_rows(
-        cls, modulos: tuple[EntradaModuloSimplificado, ...]
-    ) -> tuple[EntradaModuloSimplificado, ...]:
-        if exceeds_form_bound(len(modulos), "m303.orden.modules_per_activity"):
-            raise IvaValidationError("an activity holds more modules than the record declares")
-        return modulos
-
     @model_validator(mode="after")
     def _entries_are_unique(self) -> ActividadNoAgricolaSimplificado:
         _require_unique_identities(
@@ -402,6 +403,14 @@ class ActividadNoAgricolaSimplificado(BaseModel):
             "a filing activity contains duplicate module identities",
         )
         _require_unique_fact_identities(self.facts)
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate module cardinality against ``authority``'s form bounds."""
+        selected = require_explicit_authority(authority, subject="form row codes")
+        codes = resolve_form_codes("form-row-codes", authority=selected)
+        if len(self.modulos) > codes.integer("m303.orden.modules_per_activity"):
+            raise IvaValidationError("an activity holds more modules than the record declares")
         return self
 
 
@@ -429,23 +438,75 @@ class RegimenSimplificadoFilingRows(BaseModel):
             "simplified-regime activity identities must be unique",
         )
         agricultural, non_agricultural = _activities_by_kind(self.activities)
-        key = "m303.dp30302.activities_per_kind"
-        if exceeds_form_bound(len(agricultural), key) or exceeds_form_bound(len(non_agricultural), key):
-            raise IvaValidationError("DP30302 permits fewer activities of each kind")
         if self.activities != agricultural + non_agricultural:
             raise IvaValidationError("activities must be ordered agricultural then non-agricultural")
         return self
 
-    def records(self) -> tuple[tuple[RegimenSimplificadoActivity, ...], ...]:
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate activity-kind multiplicity against ``authority``'s form bounds."""
+        selected = require_explicit_authority(authority, subject="form row codes")
+        agricultural, non_agricultural = _activities_by_kind(self.activities)
+        codes = resolve_form_codes("form-row-codes", authority=selected)
+        max_per_kind = codes.integer("m303.dp30302.activities_per_kind")
+        if len(agricultural) > max_per_kind or len(non_agricultural) > max_per_kind:
+            raise IvaValidationError("DP30302 permits fewer activities of each kind")
+        return self
+
+    def records(
+        self,
+        *,
+        authority: GovernedFactSource | None = None,
+    ) -> tuple[tuple[RegimenSimplificadoActivity, ...], ...]:
         """Pack each kind's activities into the page the record design declares for them."""
         agricultural, non_agricultural = _activities_by_kind(self.activities)
-        per_record = int(resolve_form_codes("form-row-codes").code("m303.dp30302.activities_per_record"))
+        selected = require_governed_fact_authority(authority, subject="form row codes")
+        per_record = int(
+            resolve_form_codes("form-row-codes", authority=selected).code("m303.dp30302.activities_per_record")
+        )
         count = max(ceil(len(agricultural) / per_record), ceil(len(non_agricultural) / per_record))
         return tuple(
             agricultural[index * per_record : (index + 1) * per_record]
             + non_agricultural[index * per_record : (index + 1) * per_record]
             for index in range(count)
         )
+
+
+def validate_regimen_simplificado_filing_rows(
+    rows: RegimenSimplificadoFilingRows,
+    *,
+    authority: GovernedFactSource,
+) -> RegimenSimplificadoFilingRows:
+    """Validate an existing :class:`RegimenSimplificadoFilingRows` against ``authority``."""
+    return validate_governed_model(rows, authority=authority)
+
+
+def create_regimen_simplificado_filing_rows(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> RegimenSimplificadoFilingRows:
+    """Construct and govern-validate :class:`RegimenSimplificadoFilingRows`."""
+    return load_governed_model(RegimenSimplificadoFilingRows, fields, authority=authority)
+
+
+def load_regimen_simplificado_filing_rows(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RegimenSimplificadoFilingRows:
+    """Decode and govern-validate :class:`RegimenSimplificadoFilingRows` from raw data."""
+    return load_governed_model(RegimenSimplificadoFilingRows, data, authority=authority, strict=strict)
+
+
+def load_regimen_simplificado_filing_rows_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RegimenSimplificadoFilingRows:
+    """Decode and govern-validate :class:`RegimenSimplificadoFilingRows` from JSON."""
+    return load_governed_model_json(RegimenSimplificadoFilingRows, payload, authority=authority, strict=strict)
 
 
 def _activities_by_kind(
@@ -465,8 +526,11 @@ def validate_regimen_simplificado_rows(
     applicable: bool,
     censo_iae_epigraphs: frozenset[str],
     orden_ejercicio: int | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> None:
     """Fail closed on applicability, annual taxonomy, order, and censo conflicts."""
+    if authority is not None:
+        validate_regimen_simplificado_filing_rows(rows, authority=authority)
     if not applicable:
         if rows.activities:
             raise IvaValidationError("non-applicable regimen simplificado cannot carry activity rows")
@@ -593,5 +657,9 @@ __all__ = [
     "ReduccionLorcaOrdenAnual",
     "RegimenSimplificadoActivity",
     "RegimenSimplificadoFilingRows",
+    "create_regimen_simplificado_filing_rows",
+    "load_regimen_simplificado_filing_rows",
+    "load_regimen_simplificado_filing_rows_json",
+    "validate_regimen_simplificado_filing_rows",
     "validate_regimen_simplificado_rows",
 ]

@@ -23,9 +23,9 @@ from datetime import date
 from functools import cache
 
 import pytest
-from pydantic import ValidationError
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.tests.fact_scope import outside_governed_fact_validation
 from cadrumo.domain.calculations.registry.tests.published_authority import PublishedGovernedFactSource
 
 from ....core.descendant_relacion import DescendantRelacion
@@ -35,13 +35,14 @@ from ...calculations.registry.descendant_relacion_catalogue import (
     descendant_relacion_tokens,
 )
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..descendant import DescendantInfo
+from ..descendant import DescendantInfo, create_descendant_info
 from ..descendant_facts import (
     descendant_facts_from_list,
     descendant_list_from_facts,
     parse_descendiente_flag,
 )
 from ..descendant_maternity import art_81_1_maternity_relations
+from ..errors import ProfileValidationError
 from ..family_fact_context import FamilyFactResolutionContext
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
@@ -179,7 +180,7 @@ def test_a_fostered_then_adopted_child_gets_three_periods_in_total_not_six() -> 
         inscripcion_registro_civil_date=date(first_year + 2, 6, 1),
     )
 
-    assert child.art_58_2_entry_date() == fostering
+    assert child.art_58_2_entry_date(authority=_FACT_CONTEXT.authority) == fostering
     granted = [
         year
         for year in range(first_year, first_year + 4)
@@ -205,7 +206,7 @@ def test_the_madrid_window_anchors_on_the_adoption_while_art_58_2_anchors_earlie
     )
 
     assert child.entry_year() == (_YEAR - 2)
-    assert child.art_58_2_entry_date() == date(_YEAR - 5, 5, 1)
+    assert child.art_58_2_entry_date(authority=_FACT_CONTEXT.authority) == date(_YEAR - 5, 5, 1)
 
 
 # ── coherence: refuse the excluded case, allow the incomplete one ────────────
@@ -235,11 +236,21 @@ def test_an_entry_date_under_an_excluded_relacion_refuses(
     re-checking the relación would grant the increase.
     """
     anchor = date(_YEAR - 4, 1, 1)
-    with pytest.raises(ValidationError):
+    with outside_governed_fact_validation(), pytest.raises(ProfileValidationError):
         if field == "inscripcion_registro_civil_date":
-            DescendantInfo(birth_date=_OLD_BIRTH, relacion=relacion, inscripcion_registro_civil_date=anchor)
+            create_descendant_info(
+                authority=_FACT_CONTEXT.authority,
+                birth_date=_OLD_BIRTH,
+                relacion=relacion,
+                inscripcion_registro_civil_date=anchor,
+            )
         else:
-            DescendantInfo(birth_date=_OLD_BIRTH, relacion=relacion, acogimiento_resolucion_date=anchor)
+            create_descendant_info(
+                authority=_FACT_CONTEXT.authority,
+                birth_date=_OLD_BIRTH,
+                relacion=relacion,
+                acogimiento_resolucion_date=anchor,
+            )
 
 
 def test_an_unstated_relacion_with_an_inscription_reads_as_adoptado() -> None:
@@ -251,7 +262,12 @@ def test_an_unstated_relacion_with_an_inscription_reads_as_adoptado() -> None:
     which is why the acogimiento date, compatible with two members the statute
     treats oppositely, gets no equivalent.
     """
-    child = DescendantInfo(birth_date=_OLD_BIRTH, inscripcion_registro_civil_date=date(_YEAR, 2, 1))
+    with outside_governed_fact_validation():
+        child = create_descendant_info(
+            authority=_FACT_CONTEXT.authority,
+            birth_date=_OLD_BIRTH,
+            inscripcion_registro_civil_date=date(_YEAR, 2, 1),
+        )
 
     assert child.relacion == DescendantRelacion.from_registry("adoptado")
     assert child.is_eligible_minimo_incremento_menor_tres(_YEAR, context=_FACT_CONTEXT) is True
@@ -259,7 +275,9 @@ def test_an_unstated_relacion_with_an_inscription_reads_as_adoptado() -> None:
 
 def test_an_unstated_relacion_defaults_to_the_ordinary_descendant() -> None:
     """Absence of the fact means an ordinary descendant, the overwhelming case."""
-    assert DescendantInfo(birth_date=_OLD_BIRTH).relacion == DescendantRelacion.from_registry("descendiente")
+    with outside_governed_fact_validation():
+        child = create_descendant_info(authority=_FACT_CONTEXT.authority, birth_date=_OLD_BIRTH)
+    assert child.relacion == DescendantRelacion.from_registry("descendiente")
 
 
 # ── the entry doors carry the axis ──────────────────────────────────────────
@@ -271,12 +289,16 @@ def test_the_flag_parser_reads_every_relacion_member() -> None:
     A member the CLI cannot express is a member the operator does not have, and
     the temporal carer would be back to choosing an entitling relación.
     """
-    for member in descendant_relacion_tokens(
-        effective_date=_FACT_CONTEXT.filing_period,
-        authority=_FACT_CONTEXT.authority,
-    ):
-        parsed = parse_descendiente_flag(f"NACIMIENTO=2010-01-01,RELACION={member.value}")
-        assert parsed.relacion == member
+    with outside_governed_fact_validation():
+        for member in descendant_relacion_tokens(
+            effective_date=_FACT_CONTEXT.filing_period,
+            authority=_FACT_CONTEXT.authority,
+        ):
+            parsed = parse_descendiente_flag(
+                f"NACIMIENTO=2010-01-01,RELACION={member.value}",
+                authority=_FACT_CONTEXT.authority,
+            )
+            assert parsed.relacion == member
 
 
 def test_the_flag_parser_refuses_a_relacion_outside_the_closed_set() -> None:
@@ -286,18 +308,23 @@ def test_the_flag_parser_refuses_a_relacion_outside_the_closed_set() -> None:
     ``acogimiento_temporal`` onto it would strip the record of the one
     distinction keeping the Art. 58.2 increase away from that carer.
     """
-    with pytest.raises(ProfileAnswerTypeError):
-        parse_descendiente_flag(f"NACIMIENTO={date(_YEAR - 14, 1, 1).isoformat()},RELACION=acogimiento")
+    with outside_governed_fact_validation(), pytest.raises(ProfileAnswerTypeError):
+        parse_descendiente_flag(
+            f"NACIMIENTO={date(_YEAR - 14, 1, 1).isoformat()},RELACION=acogimiento",
+            authority=_FACT_CONTEXT.authority,
+        )
 
 
 def test_the_flag_parser_carries_both_entry_dates_for_a_fostered_then_adopted_child() -> None:
     """The cap shape has to be expressible non-interactively, not only in the wizard."""
-    parsed = parse_descendiente_flag(
-        f"NACIMIENTO={_OLD_BIRTH.isoformat()},RELACION=adoptado,"
-        f"ACOGIMIENTO={date(_YEAR - 5, 5, 1).isoformat()},INSCRIPCION={date(_YEAR - 2, 6, 1).isoformat()}",
-    )
+    with outside_governed_fact_validation():
+        parsed = parse_descendiente_flag(
+            f"NACIMIENTO={_OLD_BIRTH.isoformat()},RELACION=adoptado,"
+            f"ACOGIMIENTO={date(_YEAR - 5, 5, 1).isoformat()},INSCRIPCION={date(_YEAR - 2, 6, 1).isoformat()}",
+            authority=_FACT_CONTEXT.authority,
+        )
 
-    assert parsed.art_58_2_entry_date() == date(_YEAR - 5, 5, 1)
+    assert parsed.art_58_2_entry_date(authority=_FACT_CONTEXT.authority) == date(_YEAR - 5, 5, 1)
 
 
 # ── persistence boundary ────────────────────────────────────────────────────
@@ -363,7 +390,11 @@ def test_every_relacion_survives_the_fact_boundary_with_strict_equality() -> Non
     """
     original = _maximal_descendants()
 
-    reloaded = descendant_list_from_facts(dict(descendant_facts_from_list(original)))
+    with outside_governed_fact_validation():
+        reloaded = descendant_list_from_facts(
+            dict(descendant_facts_from_list(original, authority=_FACT_CONTEXT.authority)),
+            authority=_FACT_CONTEXT.authority,
+        )
 
     assert reloaded == original
 
@@ -377,11 +408,16 @@ def test_deleting_the_stored_relacion_changes_the_reloaded_record() -> None:
     record degrades to an ordinary descendant, which withholds nothing it was
     entitled to, rather than silently becoming an entitling one.
     """
-    temporal = DescendantInfo(birth_date=_OLD_BIRTH, relacion=DescendantRelacion.from_registry("acogimiento_temporal"))
-    facts = dict(descendant_facts_from_list((temporal,)))
-    assert facts.pop("renta_family.descendiente.0.relacion") == "acogimiento_temporal"
+    with outside_governed_fact_validation():
+        temporal = create_descendant_info(
+            authority=_FACT_CONTEXT.authority,
+            birth_date=_OLD_BIRTH,
+            relacion=DescendantRelacion.from_registry("acogimiento_temporal"),
+        )
+        facts = dict(descendant_facts_from_list((temporal,), authority=_FACT_CONTEXT.authority))
+        assert facts.pop("renta_family.descendiente.0.relacion") == "acogimiento_temporal"
 
-    (reloaded,) = descendant_list_from_facts(facts)
+        (reloaded,) = descendant_list_from_facts(facts, authority=_FACT_CONTEXT.authority)
 
     assert reloaded != temporal
     assert reloaded.relacion == DescendantRelacion.from_registry("descendiente")
@@ -390,12 +426,17 @@ def test_deleting_the_stored_relacion_changes_the_reloaded_record() -> None:
 
 def test_corrupting_the_stored_relacion_refuses_rather_than_coercing() -> None:
     """A present-but-unreadable token is refused, not resolved to the default."""
-    child = DescendantInfo(birth_date=_OLD_BIRTH, relacion=DescendantRelacion.from_registry("tutela"))
-    facts = dict(descendant_facts_from_list((child,)))
-    facts["renta_family.descendiente.0.relacion"] = "acogimiento"
+    with outside_governed_fact_validation():
+        child = create_descendant_info(
+            authority=_FACT_CONTEXT.authority,
+            birth_date=_OLD_BIRTH,
+            relacion=DescendantRelacion.from_registry("tutela"),
+        )
+        facts = dict(descendant_facts_from_list((child,), authority=_FACT_CONTEXT.authority))
+        facts["renta_family.descendiente.0.relacion"] = "acogimiento"
 
-    with pytest.raises(ProfileAnswerTypeError):
-        descendant_list_from_facts(facts)
+        with pytest.raises(ProfileAnswerTypeError):
+            descendant_list_from_facts(facts, authority=_FACT_CONTEXT.authority)
 
 
 def test_a_stored_entry_date_under_an_excluded_relacion_refuses_on_reload() -> None:
@@ -404,12 +445,17 @@ def test_a_stored_entry_date_under_an_excluded_relacion_refuses_on_reload() -> N
     The coherence rule is enforced by the canonical record itself, so it holds
     on every read path rather than only at the doors that happen to check.
     """
-    child = DescendantInfo(birth_date=_OLD_BIRTH, relacion=DescendantRelacion.from_registry("acogimiento_temporal"))
-    facts = dict(descendant_facts_from_list((child,)))
-    facts["renta_family.descendiente.0.acogimiento_resolucion"] = date(_YEAR - 4, 1, 1).isoformat()
+    with outside_governed_fact_validation():
+        child = create_descendant_info(
+            authority=_FACT_CONTEXT.authority,
+            birth_date=_OLD_BIRTH,
+            relacion=DescendantRelacion.from_registry("acogimiento_temporal"),
+        )
+        facts = dict(descendant_facts_from_list((child,), authority=_FACT_CONTEXT.authority))
+        facts["renta_family.descendiente.0.acogimiento_resolucion"] = date(_YEAR - 4, 1, 1).isoformat()
 
-    with pytest.raises(ValidationError):
-        descendant_list_from_facts(facts)
+        with pytest.raises(ProfileValidationError):
+            descendant_list_from_facts(facts, authority=_FACT_CONTEXT.authority)
 
 
 class TestGuardaYCustodiaJudicial:
@@ -465,8 +511,13 @@ class TestGuardaYCustodiaJudicial:
         this is the behavioural half of the assertion above rather than a
         restatement of it.
         """
-        with pytest.raises(ValidationError):
-            self._child(acogimiento_resolucion_date=date(_YEAR - 4, 1, 1))
+        with outside_governed_fact_validation(), pytest.raises(ProfileValidationError):
+            create_descendant_info(
+                authority=_FACT_CONTEXT.authority,
+                birth_date=_OLD_BIRTH,
+                relacion=DescendantRelacion.from_registry("guarda_y_custodia_judicial"),
+                acogimiento_resolucion_date=date(_YEAR - 4, 1, 1),
+            )
 
     def test_it_is_excluded_from_the_art_81_1_maternidad_population(self) -> None:
         """Excluded by NAME, not merely by absence from the admitted set.
@@ -484,7 +535,11 @@ class TestGuardaYCustodiaJudicial:
 
     def test_the_entry_surface_ships_with_the_member(self) -> None:
         """A member no operator can select is not a modelled case."""
-        parsed = parse_descendiente_flag(f"NACIMIENTO={_OLD_BIRTH.isoformat()},RELACION=guarda_y_custodia_judicial")
+        with outside_governed_fact_validation():
+            parsed = parse_descendiente_flag(
+                f"NACIMIENTO={_OLD_BIRTH.isoformat()},RELACION=guarda_y_custodia_judicial",
+                authority=_FACT_CONTEXT.authority,
+            )
 
         assert parsed.relacion == DescendantRelacion.from_registry("guarda_y_custodia_judicial")
 
@@ -496,7 +551,11 @@ class TestGuardaYCustodiaJudicial:
         over-grant this member removes.
         """
         original = (self._child(),)
-        reloaded = descendant_list_from_facts(dict(descendant_facts_from_list(original)))
+        with outside_governed_fact_validation():
+            reloaded = descendant_list_from_facts(
+                dict(descendant_facts_from_list(original, authority=_FACT_CONTEXT.authority)),
+                authority=_FACT_CONTEXT.authority,
+            )
 
         assert reloaded == original
         assert reloaded[0].relacion == DescendantRelacion.from_registry("guarda_y_custodia_judicial")

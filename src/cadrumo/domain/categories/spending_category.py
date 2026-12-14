@@ -16,9 +16,9 @@ from typing import TYPE_CHECKING, Self
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import CoreSchema, core_schema
 
-from cadrumo.domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
 from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
+from ..calculations.registry.governed_fact_boundary import require_explicit_authority
+from ..calculations.registry.governed_fact_scope import require_governed_fact_authority
 
 if TYPE_CHECKING:
     from ..calculations.registry.governed_fact_scope import GovernedFactSource
@@ -50,15 +50,23 @@ class SpendingCategory(str):
 
     @classmethod
     def _require_registry_token(cls, value: object) -> Self:
-        """Coerce Pydantic/string input through the facts authority."""
+        """Coerce Pydantic/string input structurally without reading registry authority."""
         if isinstance(value, cls):
             return value
         if isinstance(value, str):
-            from .spending_category_catalogue import require_spending_category
-
-            token = require_spending_category(value)
-            return cls.from_registry(token.value)
+            stripped = value.strip()
+            if not stripped:
+                raise CoreValidationError("SpendingCategory token must be a non-empty string")
+            return cls.from_registry(stripped)
         raise CoreValidationError("SpendingCategory must be a registry-projected token")
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate this category token against ``authority``'s governed catalogue."""
+        from .spending_category_catalogue import require_spending_category
+
+        selected = require_explicit_authority(authority, subject="spending category catalogue")
+        require_spending_category(str(self), authority=selected)
+        return self
 
     @classmethod
     def __get_pydantic_core_schema__(
@@ -118,6 +126,28 @@ HOME_OFFICE_FAMILIES: frozenset[SpendingCategoryFamily] = frozenset(
 )
 
 
+def validate_spending_category(
+    value: object,
+    *,
+    effective_date: date | None = None,
+    authority: GovernedFactSource,
+) -> SpendingCategory:
+    """Validate and resolve a spending category token using explicit ``authority``."""
+    from .spending_category_catalogue import require_spending_category
+
+    selected = require_explicit_authority(authority, subject="spending category catalogue")
+    if isinstance(value, SpendingCategory):
+        raw = str(value)
+    elif isinstance(value, str):
+        raw = value
+    else:
+        raise CoreValidationError("SpendingCategory must be a string or SpendingCategory token")
+    token = require_spending_category(raw, effective_date=effective_date, authority=selected)
+    if isinstance(value, SpendingCategory) and str(value) == str(token):
+        return value
+    return token
+
+
 def family_for(
     category: SpendingCategory,
     *,
@@ -168,4 +198,5 @@ __all__ = [
     "categories_for_family",
     "family_for",
     "home_office_categories",
+    "validate_spending_category",
 ]

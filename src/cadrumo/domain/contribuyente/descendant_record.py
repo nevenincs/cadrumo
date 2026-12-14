@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import cast
+from typing import TYPE_CHECKING, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -18,8 +18,15 @@ from ..calculations.registry.descendant_relacion_catalogue import (
     descendant_relacion_adoption_token,
     descendant_relacion_default_token,
     descendant_relacion_entitling_tokens,
+    require_descendant_relacion,
 )
-from ..calculations.registry.tax_id_format import spanish_tax_id_width_in_scope
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.tax_id_format import runtime_tax_id_format
 from .errors import ProfileValidationError
 from .family_fact_context import FamilyFactResolutionContext
 from .family_types import (
@@ -27,7 +34,60 @@ from .family_types import (
     MinimoDescendientesThresholds,
     coerce_iso_date_field,
 )
-from .household_person_name import require_household_person_name
+from .household_person_name import structural_household_person_name, validate_household_person_name
+
+if TYPE_CHECKING:
+    from ..calculations.registry.governed_fact_scope import GovernedFactSource
+
+
+def _resolve_governed_relacion(
+    relacion: DescendantRelacion | None,
+    *,
+    inscripcion_registro_civil_date: date | None,
+    authority: GovernedFactSource,
+) -> DescendantRelacion:
+    """Resolve explicit or inscription-anchored relationship against ``authority``."""
+    if relacion is not None:
+        return require_descendant_relacion(relacion, authority=authority)
+    if inscripcion_registro_civil_date is not None:
+        return descendant_relacion_adoption_token(authority=authority)
+    return descendant_relacion_default_token(authority=authority)
+
+
+def _validate_descendant_nif_width(nif: str | None, *, authority: GovernedFactSource) -> None:
+    if nif is None:
+        return
+    width = runtime_tax_id_format(authority=authority).width
+    if len(nif) != width:
+        raise ProfileValidationError(f"nif must be {width} characters, got {len(nif)!r} for {nif!r}")
+
+
+def _refuse_incoherent_entry_dates(
+    *,
+    relacion: DescendantRelacion,
+    inscripcion_registro_civil_date: date | None,
+    acogimiento_resolucion_date: date | None,
+    authority: GovernedFactSource,
+) -> None:
+    """Refuse an entry-event date the declared relación cannot carry."""
+    adoption = descendant_relacion_adoption_token(authority=authority)
+    entitling = descendant_relacion_entitling_tokens(authority=authority)
+    if inscripcion_registro_civil_date is not None and relacion != adoption:
+        raise ProfileValidationError(
+            f"inscripcion_registro_civil_date is the Art. 58.2 anchor for an adoption and cannot be "
+            f"carried by relacion={relacion.value!r}. Set relacion="
+            f"{adoption.value!r}, or record the placement date as "
+            f"acogimiento_resolucion_date if this is an acogimiento.",
+        )
+    if acogimiento_resolucion_date is not None and relacion not in entitling:
+        accepted_names = ", ".join(sorted(member.value for member in entitling))
+        raise ProfileValidationError(
+            f"acogimiento_resolucion_date is the first ENTITLING acogimiento resolución (Art. 58.2 "
+            f"names acogimiento 'tanto preadoptivo como permanente') and cannot be carried by "
+            f"relacion={relacion.value!r}; accepted values are {accepted_names}. A temporal "
+            f"acogimiento is assimilated by Art. 58.1 for the tranches but excluded from the "
+            f"Art. 58.2 increase, so it carries no entry date.",
+        )
 
 
 class DescendantRecordFields(BaseModel):
@@ -36,7 +96,7 @@ class DescendantRecordFields(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     birth_date: date
-    relacion: DescendantRelacion = Field(default_factory=descendant_relacion_default_token)
+    relacion: DescendantRelacion | None = None
     inscripcion_registro_civil_date: date | None = None
     acogimiento_resolucion_date: date | None = None
     death_date: date | None = None
@@ -56,19 +116,69 @@ class DescendantRecordFields(BaseModel):
     nif: str | None = None
     apellidos_nombre: str | None = None
 
-    @field_validator("discapacidad_grado")
-    @classmethod
-    @pydantic_validation_boundary
-    def _require_governed_disability_grade(cls, value: int | None) -> int | None:
-        if value is not None and value not in accepted_descendant_disability_grades():
-            raise ValueError("discapacidad_grado must be a grade the governed catalogue accepts")
-        return value
-
     @field_validator("apellidos_nombre")
     @classmethod
     @pydantic_validation_boundary
     def _collapse_apellidos_nombre(cls, value: str | None) -> str | None:
-        return require_household_person_name(value)
+        return structural_household_person_name(value)
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Fill governed defaults and validate descendant facts against ``authority``."""
+        selected = require_explicit_authority(authority, subject="descendant record")
+        if self.discapacidad_grado is not None and self.discapacidad_grado not in accepted_descendant_disability_grades(
+            authority=selected
+        ):
+            raise ValueError("discapacidad_grado must be a grade the governed catalogue accepts")
+        validate_household_person_name(self.apellidos_nombre, authority=selected)
+        _validate_descendant_nif_width(self.nif.strip().upper() if self.nif is not None else None, authority=selected)
+        resolved_relacion = _resolve_governed_relacion(
+            self.relacion,
+            inscripcion_registro_civil_date=self.inscripcion_registro_civil_date,
+            authority=selected,
+        )
+        _refuse_incoherent_entry_dates(
+            relacion=resolved_relacion,
+            inscripcion_registro_civil_date=self.inscripcion_registro_civil_date,
+            acogimiento_resolucion_date=self.acogimiento_resolucion_date,
+            authority=selected,
+        )
+        if resolved_relacion == self.relacion:
+            return self
+        return self.model_copy(update={"relacion": resolved_relacion})
+
+
+def validate_descendant_record_fields(
+    record: DescendantRecordFields,
+    *,
+    authority: GovernedFactSource,
+) -> DescendantRecordFields:
+    """Validate an existing :class:`DescendantRecordFields` against ``authority``."""
+    return validate_governed_model(record, authority=authority)
+
+
+def create_descendant_record_fields(*, authority: GovernedFactSource, **fields: object) -> DescendantRecordFields:
+    """Construct and govern-validate a :class:`DescendantRecordFields`."""
+    return load_governed_model(DescendantRecordFields, fields, authority=authority)
+
+
+def load_descendant_record_fields(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> DescendantRecordFields:
+    """Decode and govern-validate a :class:`DescendantRecordFields` from raw data."""
+    return load_governed_model(DescendantRecordFields, data, authority=authority, strict=strict)
+
+
+def load_descendant_record_fields_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> DescendantRecordFields:
+    """Decode and govern-validate a :class:`DescendantRecordFields` from JSON."""
+    return load_governed_model_json(DescendantRecordFields, payload, authority=authority, strict=strict)
 
 
 class DescendantRecordBase(DescendantRecordFields):
@@ -299,48 +409,6 @@ class DescendantRecordBase(DescendantRecordFields):
             return False
         return self.death_date < date(filing_year, 12, 31)
 
-    @model_validator(mode="before")
-    @classmethod
-    @pydantic_validation_boundary
-    def _infer_relacion_from_inscripcion(cls, data: object) -> object:
-        """Read an unstated relación off an inscription date rather than guessing.
-
-        A Registro Civil inscription date is the adoption anchor and nothing
-        else carries it, so a record supplying one while saying nothing about
-        the relación has already stated it — resolving that to
-        the registry-declared adoption token is a reading of the
-        same information, not an inference about a case the operator left open.
-
-        Deliberately NOT symmetric with the acogimiento date. That date is
-        compatible with two members and the statute treats them oppositely, so
-        picking one would be the guess this axis exists to remove; an
-        acogimiento date with no stated relación is refused below instead, and
-        the refusal names both members so the operator resolves it themselves.
-
-        Runs ``mode="before"`` because the default makes an ABSENT relación and
-        an explicitly-ordinary one indistinguishable afterwards, and those two
-        get opposite treatment: absent is read, explicit is a contradiction the
-        coherence check refuses.
-
-        An explicit ``None`` counts as unstated, which is what lets every entry
-        door express "the operator did not answer" without each inventing its
-        own sentinel: the flag parser, the fact-index reader and the wizard
-        projection all pass the optional token straight through. The key is then
-        dropped so the field default applies.
-        """
-        if not isinstance(data, dict):
-            return data
-        # CAST-RATIONALE-PRE-VALIDATION-INPUT: untyped by construction, this
-        # is raw pre-validation input, and pydantic re-validates every value
-        # against the declared field type immediately after.
-        # nosemgrep: no-cast-in-domain-application
-        raw = cast("dict[str, object]", data)
-        if raw.get("relacion") is not None:
-            return raw
-        if raw.get("inscripcion_registro_civil_date") is not None:
-            return {**raw, "relacion": descendant_relacion_adoption_token()}
-        return {key: value for key, value in raw.items() if key != "relacion"}
-
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_guarderia_spend(self) -> DescendantRecordBase:
@@ -399,7 +467,6 @@ class DescendantRecordBase(DescendantRecordFields):
         visible advisory for exactly that state.
         """
         self._refuse_out_of_range_entry_dates()
-        self._refuse_incoherent_entry_dates()
         return self
 
     @field_validator("meses_madre_trabajo")
@@ -502,27 +569,6 @@ class DescendantRecordBase(DescendantRecordFields):
                     f"{field_name} {value} must not be in the future (today={today})",
                 )
 
-    def _refuse_incoherent_entry_dates(self) -> None:
-        """Refuse an entry-event date the declared relación cannot carry."""
-        adoption = descendant_relacion_adoption_token()
-        entitling = descendant_relacion_entitling_tokens()
-        if self.inscripcion_registro_civil_date is not None and self.relacion != adoption:
-            raise ProfileValidationError(
-                f"inscripcion_registro_civil_date is the Art. 58.2 anchor for an adoption and cannot be "
-                f"carried by relacion={self.relacion.value!r}. Set relacion="
-                f"{adoption.value!r}, or record the placement date as "
-                f"acogimiento_resolucion_date if this is an acogimiento.",
-            )
-        if self.acogimiento_resolucion_date is not None and self.relacion not in entitling:
-            entitling = ", ".join(sorted(member.value for member in entitling))
-            raise ProfileValidationError(
-                f"acogimiento_resolucion_date is the first ENTITLING acogimiento resolución (Art. 58.2 "
-                f"names acogimiento 'tanto preadoptivo como permanente') and cannot be carried by "
-                f"relacion={self.relacion.value!r}; accepted values are {entitling}. A temporal "
-                f"acogimiento is assimilated by Art. 58.1 for the tranches but excluded from the "
-                f"Art. 58.2 increase, so it carries no entry date.",
-            )
-
     @field_validator("nif")
     @classmethod
     @pydantic_validation_boundary
@@ -532,9 +578,6 @@ class DescendantRecordBase(DescendantRecordFields):
         stripped = value.strip().upper()
         if not stripped:
             raise ProfileValidationError("nif must not be blank when provided")
-        width = spanish_tax_id_width_in_scope()
-        if width is not None and len(stripped) != width:
-            raise ProfileValidationError(f"nif must be {width} characters, got {len(stripped)!r} for {value!r}")
         return stripped
 
     def age_at_year_end(self, filing_year: int) -> int:
@@ -590,7 +633,24 @@ class DescendantRecordBase(DescendantRecordFields):
             else self.birth_date
         )
 
-    def art_58_2_entry_date(self) -> date | None:
+    def _resolved_relacion(
+        self,
+        *,
+        authority: GovernedFactSource | None = None,
+        effective_date: date | None = None,
+    ) -> DescendantRelacion:
+        if self.relacion is not None:
+            return self.relacion
+        if self.inscripcion_registro_civil_date is not None:
+            return descendant_relacion_adoption_token(effective_date=effective_date, authority=authority)
+        return descendant_relacion_default_token(effective_date=effective_date, authority=authority)
+
+    def art_58_2_entry_date(
+        self,
+        *,
+        authority: GovernedFactSource | None = None,
+        effective_date: date | None = None,
+    ) -> date | None:
         """The FIRST entitling entry event for the Art. 58.2 window, or ``None``.
 
         Art. 58.2's three periods are a cap rather than a restart: where the
@@ -605,7 +665,11 @@ class DescendantRecordBase(DescendantRecordFields):
         (tutela, temporal acogimiento, an ordinary descendant) and for an
         entitling relación whose date is not yet recorded.
         """
-        if self.relacion not in descendant_relacion_entitling_tokens():
+        relacion = self._resolved_relacion(authority=authority, effective_date=effective_date)
+        if relacion not in descendant_relacion_entitling_tokens(
+            effective_date=effective_date,
+            authority=authority,
+        ):
             return None
         candidates = [
             value
@@ -789,7 +853,11 @@ class DescendantRecordBase(DescendantRecordFields):
         a non-cohabiting descendant reaching the mínimo through the economic
         dependency assimilation loses exactly what a cohabiting one does.
         """
-        if self.relacion not in descendant_relacion_entitling_tokens():
+        relacion = self._resolved_relacion(effective_date=context.filing_period, authority=context.authority)
+        if relacion not in descendant_relacion_entitling_tokens(
+            effective_date=context.filing_period,
+            authority=context.authority,
+        ):
             return False
         if not self.meets_non_income_conditions(
             filing_year,
@@ -799,4 +867,10 @@ class DescendantRecordBase(DescendantRecordFields):
             return False
         if self.age_at_year_end(filing_year) < context.integer("lirpf-art-58-under-three-maximum-age"):
             return False
-        return self.art_58_2_entry_date() is None
+        return (
+            self.art_58_2_entry_date(
+                effective_date=context.filing_period,
+                authority=context.authority,
+            )
+            is None
+        )

@@ -16,11 +16,10 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
-from functools import partial
 from types import MappingProxyType
-from typing import Annotated, Literal
+from typing import Literal, Self
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId, validated_casilla_id
@@ -32,8 +31,14 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.unit_proportion import UnitProportion, is_unit_proportion
 from ..calculations.registry.authority_artifact import AuthorityComponentCodecError
-from ..calculations.registry.form_codes import form_for_role, form_role_validator
-from ..calculations.registry.governed_fact_scope import GovernedFactSource
+from ..calculations.registry.form_codes import form_for_role
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.renta_expense_policy import renta_expense_policy_declarations
 from ..categories.profile import CategoryProfile
 from ..categories.proportionality import (
@@ -307,12 +312,51 @@ class RentaDeductibilityResult(_RentaStrictFrozenModel):
             _require_decimal(value, "deductibility result amount")
         return value
 
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_category_family(self) -> RentaDeductibilityResult:
-        if self.category_family is not family_for(self.category):
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate category token and family membership against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Renta deductibility result")
+        require_spending_category(str(self.category), authority=selected)
+        if self.category_family is not family_for(self.category, authority=selected):
             raise RentaValidationError("category_family must match category")
         return self
+
+
+def validate_renta_deductibility_result(
+    result: RentaDeductibilityResult,
+    *,
+    authority: GovernedFactSource,
+) -> RentaDeductibilityResult:
+    """Validate an existing :class:`RentaDeductibilityResult` against ``authority``."""
+    return validate_governed_model(result, authority=authority)
+
+
+def create_renta_deductibility_result(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> RentaDeductibilityResult:
+    """Construct and govern-validate a :class:`RentaDeductibilityResult`."""
+    return load_governed_model(RentaDeductibilityResult, fields, authority=authority)
+
+
+def load_renta_deductibility_result(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RentaDeductibilityResult:
+    """Decode and govern-validate a :class:`RentaDeductibilityResult` from raw data."""
+    return load_governed_model(RentaDeductibilityResult, data, authority=authority, strict=strict)
+
+
+def load_renta_deductibility_result_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RentaDeductibilityResult:
+    """Decode and govern-validate a :class:`RentaDeductibilityResult` from JSON."""
+    return load_governed_model_json(RentaDeductibilityResult, payload, authority=authority, strict=strict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,6 +401,7 @@ def _routable_category_tokens(
 def renta_first_slice_expense_routing(
     *,
     effective_date: date,
+    authority: GovernedFactSource | None = None,
 ) -> Mapping[SpendingCategory, CasillaId]:
     """Resolve the selected dated first-slice route for production consumers.
 
@@ -364,6 +409,7 @@ def renta_first_slice_expense_routing(
         The governed mapping from spending category to its Modelo 100 first-slice
         destination, for the revision selected at ``effective_date``.
     """
+    selected = require_governed_fact_authority(authority, subject="first-slice routing")
     try:
         routing = resolve_first_slice_expense_routing(
             category_type=SpendingCategory,
@@ -372,6 +418,7 @@ def renta_first_slice_expense_routing(
             model_code=Modelo("100").value,
             fact_id="modelo-100-first-slice-expense-routing-mapping",
             effective_date=effective_date,
+            authority=selected,
         )
     except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
         raise RentaValidationError(
@@ -383,6 +430,7 @@ def renta_first_slice_expense_routing(
 def renta_first_slice_regularization_routing(
     *,
     effective_date: date,
+    authority: GovernedFactSource | None = None,
 ) -> Mapping[tuple[SpendingCategory, RegularizationFlow], CasillaId]:
     """Resolve where the edition selected at ``effective_date`` places a regularisation paid or refunded.
 
@@ -390,6 +438,7 @@ def renta_first_slice_regularization_routing(
         The governed mapping from (category, flow) to the Modelo 100 box; empty
         when the edition declares no regularisation route.
     """
+    selected = require_governed_fact_authority(authority, subject="first-slice routing")
     try:
         return resolve_first_slice_regularization_routing(
             category_type=SpendingCategory,
@@ -398,11 +447,17 @@ def renta_first_slice_regularization_routing(
             model_code=Modelo("100").value,
             fact_id="modelo-100-first-slice-expense-routing-mapping",
             effective_date=effective_date,
+            authority=selected,
         )
     except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
         raise RentaValidationError(
             "first-slice expense routing declaration is absent or malformed",
         ) from exc
+
+
+def renta_observation_defaults(authority: GovernedFactSource) -> Mapping[str, object]:
+    """Supply governed default fields for :class:`RentaDeductibleExpenseObservation`."""
+    return {"modelo": form_for_role("renta.annual", authority=authority)}
 
 
 class RentaDeductibleExpenseObservation(_RentaStrictFrozenModel):
@@ -412,9 +467,7 @@ class RentaDeductibleExpenseObservation(_RentaStrictFrozenModel):
     source_kind: Literal[BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION] = (
         BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION
     )
-    modelo: Annotated[str, AfterValidator(form_role_validator("renta.annual"))] = Field(
-        default_factory=partial(form_for_role, "renta.annual")
-    )
+    modelo: str = Field(min_length=1, max_length=16)
     period: Literal["0A"] = "0A"
     tax_year: FilingYear
     activity_key: str = Field(min_length=1, max_length=128)
@@ -457,27 +510,89 @@ class RentaDeductibleExpenseObservation(_RentaStrictFrozenModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_period_and_invoice_state(self) -> RentaDeductibleExpenseObservation:
-        _validate_expense_period_and_category(self)
+        if not Period.from_year_and_code(self.tax_year, "0A").contains(self.filing_date):
+            raise RentaValidationError("filing_date must fall inside the observation tax year")
         _validate_expense_invoice_state(self)
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate model role, category family, and target box routing against ``authority``."""
+        selected = require_explicit_authority(authority, subject="Renta expense observation")
+        expected_modelo = form_for_role("renta.annual", authority=selected)
+        if self.modelo != expected_modelo:
+            raise RentaValidationError(f"modelo must equal {expected_modelo!r}; got {self.modelo!r}")
+        require_spending_category(str(self.category), authority=selected)
+        if self.category_family is not family_for(self.category, authority=selected):
+            raise RentaValidationError("category_family must match category")
+        if self.regularized_year is None:
+            target_casilla_id = renta_first_slice_expense_routing(
+                effective_date=self.filing_date,
+                authority=selected,
+            ).get(self.category)
+        else:
+            flow = _regularization_flow(self.direction)
+            target_casilla_id = renta_first_slice_regularization_routing(
+                effective_date=self.filing_date,
+                authority=selected,
+            ).get((self.category, flow))
+        if target_casilla_id is None or self.target_casilla_id != target_casilla_id:
+            raise RentaValidationError("target_casilla_id must match the first-slice category mapping")
+        return self
 
-def _validate_expense_period_and_category(observation: RentaDeductibleExpenseObservation) -> None:
-    if observation.category_family is not family_for(observation.category):
-        raise RentaValidationError("category_family must match category")
-    if not Period.from_year_and_code(observation.tax_year, "0A").contains(observation.filing_date):
-        raise RentaValidationError("filing_date must fall inside the observation tax year")
-    if observation.regularized_year is None:
-        target_casilla_id = renta_first_slice_expense_routing(effective_date=observation.filing_date).get(
-            observation.category,
-        )
-    else:
-        flow = _regularization_flow(observation.direction)
-        target_casilla_id = renta_first_slice_regularization_routing(effective_date=observation.filing_date).get(
-            (observation.category, flow),
-        )
-    if target_casilla_id is None or observation.target_casilla_id != target_casilla_id:
-        raise RentaValidationError("target_casilla_id must match the first-slice category mapping")
+
+def validate_renta_deductible_expense_observation(
+    observation: RentaDeductibleExpenseObservation,
+    *,
+    authority: GovernedFactSource,
+) -> RentaDeductibleExpenseObservation:
+    """Validate an existing :class:`RentaDeductibleExpenseObservation` against ``authority``."""
+    return validate_governed_model(observation, authority=authority)
+
+
+def create_renta_deductible_expense_observation(
+    *,
+    authority: GovernedFactSource,
+    **fields: object,
+) -> RentaDeductibleExpenseObservation:
+    """Construct and govern-validate a :class:`RentaDeductibleExpenseObservation`."""
+    return load_governed_model(
+        RentaDeductibleExpenseObservation,
+        fields,
+        authority=authority,
+        defaults=renta_observation_defaults,
+    )
+
+
+def load_renta_deductible_expense_observation(
+    data: object,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RentaDeductibleExpenseObservation:
+    """Decode and govern-validate a :class:`RentaDeductibleExpenseObservation` from raw data."""
+    return load_governed_model(
+        RentaDeductibleExpenseObservation,
+        data,
+        authority=authority,
+        defaults=renta_observation_defaults,
+        strict=strict,
+    )
+
+
+def load_renta_deductible_expense_observation_json(
+    payload: str | bytes | bytearray,
+    *,
+    authority: GovernedFactSource,
+    strict: bool | None = None,
+) -> RentaDeductibleExpenseObservation:
+    """Decode and govern-validate a :class:`RentaDeductibleExpenseObservation` from JSON."""
+    return load_governed_model_json(
+        RentaDeductibleExpenseObservation,
+        payload,
+        authority=authority,
+        defaults=renta_observation_defaults,
+        strict=strict,
+    )
 
 
 def _regularization_flow(direction: RentaExpenseDirection) -> RegularizationFlow:
@@ -492,6 +607,7 @@ def split_regularization_refund(
     observation: RentaDeductibleExpenseObservation,
     *,
     excess: Decimal,
+    authority: GovernedFactSource | None = None,
 ) -> tuple[RentaDeductibleExpenseObservation, ...]:
     """Split a regularisation refund into the part that lowers the year's charges and its ``excess``.
 
@@ -511,16 +627,18 @@ def split_regularization_refund(
     refunded = -observation.deductible_amount
     if not Decimal(0) < excess <= refunded:
         raise RentaValidationError(f"a refund of {refunded} cannot leave an excess of {excess}")
-    target_casilla_id = renta_first_slice_regularization_routing(effective_date=observation.filing_date).get(
-        (observation.category, RegularizationFlow.REFUND_EXCESS)
-    )
+    selected = require_governed_fact_authority(authority, subject="Renta expense observation")
+    target_casilla_id = renta_first_slice_regularization_routing(
+        effective_date=observation.filing_date,
+        authority=selected,
+    ).get((observation.category, RegularizationFlow.REFUND_EXCESS))
     if target_casilla_id is None:
         raise RentaRegularizationUnroutedError(
             f"the {observation.tax_year} edition gives no box to a regularisation refund above the year's "
             f"{observation.category.value!r} charges"
         )
     payload = observation.model_dump()
-    excess_part = RentaDeductibleExpenseObservation.model_validate(
+    excess_part = load_renta_deductible_expense_observation(
         payload
         | {
             "observation_id": f"{observation.observation_id}:regularization-excess",
@@ -531,16 +649,18 @@ def split_regularization_refund(
             "iva_amount": None,
             "deductible_amount": -excess,
             "non_deductible_amount": Decimal("0.00"),
-        }
+        },
+        authority=selected,
     )
     if excess == refunded:
         return (excess_part,)
-    lowering_part = RentaDeductibleExpenseObservation.model_validate(
+    lowering_part = load_renta_deductible_expense_observation(
         payload
         | {
             "gross_amount": observation.gross_amount + excess,
             "deductible_amount": observation.deductible_amount + excess,
-        }
+        },
+        authority=selected,
     )
     return (lowering_part, excess_part)
 
@@ -557,19 +677,28 @@ def _validate_expense_invoice_state(observation: RentaDeductibleExpenseObservati
         raise RentaValidationError("linked invoice observations must declare linked invoice evidence")
 
 
-def normalize_spending_category(value: SpendingCategory | str) -> SpendingCategory:
+def normalize_spending_category(
+    value: SpendingCategory | str,
+    *,
+    authority: GovernedFactSource | None = None,
+) -> SpendingCategory:
     """Normalize persisted category identifiers to closed enum members.
 
     Returns:
         The :class:`SpendingCategory` member for the given value.
     """
     if isinstance(value, SpendingCategory):
+        if authority is not None:
+            return require_spending_category(str(value), authority=authority)
         return value
-    return require_spending_category(value)
+    selected = require_governed_fact_authority(authority, subject="spending category catalogue")
+    return require_spending_category(value, authority=selected)
 
 
 def resolve_region_category_profiles(
     profile_year: int,
+    *,
+    authority: GovernedFactSource | None = None,
 ) -> Mapping[CCAA, Mapping[SpendingCategory, CategoryProfile]]:
     """Return the territorial-regime category-profile overrides for a filing year.
 
@@ -588,7 +717,8 @@ def resolve_region_category_profiles(
         Mapping from :class:`CCAA` to a per-:class:`SpendingCategory` override
         profile mapping; empty until a territorial regime is enrolled.
     """
-    declarations = renta_expense_policy_declarations(profile_year)
+    selected = require_governed_fact_authority(authority, subject="Renta expense policy")
+    declarations = renta_expense_policy_declarations(profile_year, authority=selected)
     if declarations.get("territorial_variant_state") != "empty":
         raise RentaValidationError("Renta expense territorial policy is not an empty catalogue")
     empty: dict[CCAA, Mapping[SpendingCategory, CategoryProfile]] = {}
@@ -779,6 +909,8 @@ def evaluate_renta_deductibility(
     fact: RentaDeductibleExpenseFact,
     profile: CategoryProfile,
     context: RentaDeductibilityContext,
+    *,
+    authority: GovernedFactSource | None = None,
 ) -> RentaDeductibilityResult:
     """Evaluate one classified ledger fact and return a :class:`RentaDeductibilityResult`.
 
@@ -791,6 +923,7 @@ def evaluate_renta_deductibility(
         raise RentaValidationError(
             f"profile category {profile.category.value!r} does not match fact category {fact.category.value!r}",
         )
+    selected = require_governed_fact_authority(authority, subject="Renta deductibility result")
     rule = profile.proportionality
     deductible_basis = _deductible_basis_amount(fact, context)
     evaluator = _evaluator_for_proportionality_kind(rule.kind)
@@ -800,11 +933,12 @@ def evaluate_renta_deductibility(
 
     signed_deductible = decision.deductible_amount * fact.sign
     signed_non_deductible = (fact.gross_amount - decision.deductible_amount) * fact.sign
-    return RentaDeductibilityResult(
+    return create_renta_deductibility_result(
+        authority=selected,
         transaction_id=fact.transaction_id,
         invoice_id=fact.invoice_id,
         category=fact.category,
-        category_family=family_for(fact.category),
+        category_family=family_for(fact.category, authority=selected),
         profile_year=context.profile_year,
         proportionality_kind=rule.kind,
         status=decision.status,
@@ -846,6 +980,7 @@ def build_renta_deductible_expense_observation(
     *,
     tax_year: int,
     imputed_on: date | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> RentaDeductibleExpenseObservation:
     """Build a first-slice Modelo 100 observation from an eligible result.
 
@@ -862,18 +997,23 @@ def build_renta_deductible_expense_observation(
     filing_date = fact.filing_date if imputed_on is None else imputed_on
     if not Period.from_year_and_code(tax_year, "0A").contains(filing_date):
         raise RentaValidationError("fact filing date falls outside the requested tax year")
+    selected = require_governed_fact_authority(authority, subject="Renta expense observation")
     flow = fact.regularization_flow
     if flow is None:
-        target_casilla_id = renta_first_slice_expense_routing(effective_date=filing_date).get(fact.category)
+        target_casilla_id = renta_first_slice_expense_routing(
+            effective_date=filing_date,
+            authority=selected,
+        ).get(fact.category)
     else:
         if fact.regularized_year is not None and fact.regularized_year >= tax_year:
             raise RentaValidationError(
                 f"a regularisation paid or refunded in {tax_year} must settle an earlier ejercicio, "
                 f"not {fact.regularized_year}"
             )
-        target_casilla_id = renta_first_slice_regularization_routing(effective_date=filing_date).get(
-            (fact.category, flow)
-        )
+        target_casilla_id = renta_first_slice_regularization_routing(
+            effective_date=filing_date,
+            authority=selected,
+        ).get((fact.category, flow))
         if target_casilla_id is None:
             raise RentaRegularizationUnroutedError(
                 f"the {tax_year} edition gives no box to a regularisation of category {fact.category.value!r}"
@@ -888,7 +1028,8 @@ def build_renta_deductible_expense_observation(
         if fact.invoice_id is not None
         else RentaReconciliationStatus.TRANSACTION_ONLY
     )
-    return RentaDeductibleExpenseObservation(
+    return create_renta_deductible_expense_observation(
+        authority=selected,
         observation_id=_observation_id(fact),
         tax_year=tax_year,
         activity_key=fact.activity_key,
@@ -1168,11 +1309,21 @@ __all__ = [
     "RentaReconciliationStatus",
     "StatutoryCapClaim",
     "build_renta_deductible_expense_observation",
+    "create_renta_deductibility_result",
+    "create_renta_deductible_expense_observation",
     "evaluate_renta_deductibility",
+    "load_renta_deductibility_result",
+    "load_renta_deductibility_result_json",
+    "load_renta_deductible_expense_observation",
+    "load_renta_deductible_expense_observation_json",
     "normalize_spending_category",
     "renta_first_slice_expense_routing",
+    "renta_first_slice_regularization_routing",
+    "renta_observation_defaults",
     "resolve_region_category_profiles",
     "select_deductibility_profile",
     "split_regularization_refund",
     "statutory_cap_trims",
+    "validate_renta_deductibility_result",
+    "validate_renta_deductible_expense_observation",
 ]

@@ -14,6 +14,7 @@ from typing import Final
 
 from ...core.errors.hierarchy import CoreValidationError
 from ..calculations.registry.form_codes import form_codes_in_scope, resolve_form_codes
+from ..calculations.registry.governed_fact_boundary import require_explicit_authority
 from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import ProfileValidationError
 
@@ -50,6 +51,31 @@ def admitted_household_person_name(raw: str, *, authority: GovernedFactSource) -
     return collapsed
 
 
+def structural_household_person_name(value: str | None) -> str | None:
+    """Collapse a stated name structurally without reading governed form bounds."""
+    if value is None:
+        return None
+    collapsed = collapsed_person_name(value)
+    if collapsed is None:
+        raise ProfileValidationError("apellidos_nombre must not be blank when provided")
+    return collapsed
+
+
+def validate_household_person_name(
+    value: str | None,
+    *,
+    authority: GovernedFactSource,
+) -> str | None:
+    """Validate and return a stated name held to ``authority``'s form-length bound."""
+    collapsed = structural_household_person_name(value)
+    if collapsed is None:
+        return None
+    selected = require_explicit_authority(authority, subject="household person name limit")
+    if len(collapsed) > household_person_name_limit(authority=selected):
+        raise CoreValidationError("apellidos_nombre is longer than the form declares")
+    return collapsed
+
+
 def require_household_person_name(value: str | None) -> str | None:
     """Return a stated name in its collapsed form, for a model validator.
 
@@ -60,11 +86,9 @@ def require_household_person_name(value: str | None) -> str | None:
         ProfileValidationError: The name is blank once its whitespace is collapsed.
         CoreValidationError: The name is longer than the design admits.
     """
-    if value is None:
-        return None
-    collapsed = collapsed_person_name(value)
+    collapsed = structural_household_person_name(value)
     if collapsed is None:
-        raise ProfileValidationError("apellidos_nombre must not be blank when provided")
+        return None
     limit = household_person_name_limit_in_scope()
     if limit is not None and len(collapsed) > limit:
         raise CoreValidationError("apellidos_nombre is longer than the form declares")
@@ -77,4 +101,6 @@ __all__ = [
     "household_person_name_limit",
     "household_person_name_limit_in_scope",
     "require_household_person_name",
+    "structural_household_person_name",
+    "validate_household_person_name",
 ]

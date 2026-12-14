@@ -58,7 +58,10 @@ class DescendantGuarderiaMixin(DescendantMaternityMixin):
         past the period they turn three
         (:meth:`guarderia_qualifying_meses`).
         """
-        if self.relacion not in self.art_81_1_maternity_relations(context=context):
+        if self._resolved_relacion(
+            effective_date=context.filing_period,
+            authority=context.authority,
+        ) not in self.art_81_1_maternity_relations(context=context):
             return 0
         if not self.is_eligible_ordinary(
             filing_year,
@@ -124,7 +127,10 @@ class DescendantGuarderiaMixin(DescendantMaternityMixin):
             (filing_year + 1, 1),
             filing_year,
         ) | self._maternidad_entry_window_months(filing_year, context=context)
-        anchor = self.art_58_2_entry_date()
+        anchor = self.art_58_2_entry_date(
+            effective_date=context.filing_period,
+            authority=context.authority,
+        )
         if anchor is None:
             return entitling
         return frozenset(month for month in entitling if (filing_year, month) >= (anchor.year, anchor.month))
@@ -449,7 +455,10 @@ class DescendantGuarderiaMixin(DescendantMaternityMixin):
             return False
         if self.age_at_year_end(filing_year) < context.integer("lirpf-art-58-under-three-maximum-age"):
             return True
-        entry_date = self.art_58_2_entry_date()
+        entry_date = self.art_58_2_entry_date(
+            effective_date=context.filing_period,
+            authority=context.authority,
+        )
         if entry_date is None:
             return False
         periods_since_entry = filing_year - entry_date.year
