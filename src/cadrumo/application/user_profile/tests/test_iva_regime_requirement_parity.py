@@ -41,15 +41,15 @@ _PROFILE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 
 
 def _values(*, economic_activity: bool) -> dict[str, str]:
-    with bundled_indexed_authority().operation():
-        activity = irpf_income_category_actividad_economica_token().value
+    with bundled_indexed_authority().operation() as auth_op:
+        activity = irpf_income_category_actividad_economica_token(authority=auth_op).value
         category = (
             activity
             if economic_activity
             else next(choice.value for choice in irpf_income_category_choices() if choice.value != activity)
         )
         return {
-            TaxpayerModelFact.ENTITY_TYPE.value: entity_type_natural_person_token().value,
+            TaxpayerModelFact.ENTITY_TYPE.value: entity_type_natural_person_token(authority=auth_op).value,
             TaxpayerModelFact.IRPF_INCOME_CATEGORIES.value: category,
         }
 
@@ -57,19 +57,19 @@ def _values(*, economic_activity: bool) -> dict[str, str]:
 def _surfaces_owing_the_regime(values: Mapping[str, str]) -> dict[str, bool]:
     """Whether each readiness surface reports the blank IVA regime as missing."""
     schema = published_profile_schema()
-    with bundled_indexed_authority().operation():
+    with bundled_indexed_authority().operation() as auth_op:
         record = create_user_profile_record(
             setup_state=ProfileSetupState.INCOMPLETE,
             profile_id=_PROFILE_ID,
             facts=tuple(UserProfileFact(path=path, value=value) for path, value in values.items()),
             context=leased_profile_create_context(),
         )
-        overview = build_profile_overview(record, schema=schema)
+        overview = build_profile_overview(record, schema=schema, authority=auth_op)
         field = next(view for section in overview.sections for view in section.fields if view.path == IVA_REGIME_PATH)
-        validation = ProfileValidationService(schema=schema).validate_record(record)
+        validation = ProfileValidationService(schema=schema, authority=auth_op).validate_record(record)
         return {
-            "requirement": schema_requirement_applies(IVA_REGIME_PATH, values),
-            "completeness": IVA_REGIME_PATH in missing_required_field_paths(schema, values),
+            "requirement": schema_requirement_applies(IVA_REGIME_PATH, values, authority=auth_op),
+            "completeness": IVA_REGIME_PATH in missing_required_field_paths(schema, values, authority=auth_op),
             "overview_missing": IVA_REGIME_PATH in overview.missing_required,
             "overview_marked_required": field.required,
             "setup_validation": any(

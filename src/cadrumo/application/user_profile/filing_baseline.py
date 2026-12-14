@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
-
 from ...domain.contribuyente.entity_type import (
     entity_type_attribution_entity_token,
     entity_type_legal_entity_token,
@@ -13,19 +12,19 @@ from ...domain.contribuyente.entity_type import (
 from .completeness import conditional_profile_missing_required
 
 
-def _identity_baseline_flags(values: Mapping[str, object]) -> tuple[str, ...]:
+def _identity_baseline_flags(values: Mapping[str, object], *, authority: GovernedFactSource) -> tuple[str, ...]:
     """Return the identity flags this entity type owes, ignoring conditionals."""
     missing: list[str] = []
     entity_type = _profile_token(values, "taxpayer_type.entity_type")
     if not entity_type:
         missing.append("entity-type")
-    if entity_type == entity_type_legal_entity_token().value:
+    if entity_type == entity_type_legal_entity_token(authority=authority).value:
         if not _profile_token(values, "taxpayer_type.legal_entity_form"):
             missing.append("legal-entity-form")
         if not _profile_token(values, "identity.legal_name"):
             missing.append("legal-name")
         return tuple(missing)
-    if entity_type == entity_type_attribution_entity_token().value:
+    if entity_type == entity_type_attribution_entity_token(authority=authority).value:
         if not _profile_token(values, "identity.name"):
             missing.append("name")
         return tuple(missing)
@@ -54,7 +53,7 @@ def missing_filing_baseline_flag_groups(
     entity, so subtracting the conditional set instead would empty the identity
     group and report a missing legal name as a Modelo 303 requirement.
     """
-    identity = tuple(dict.fromkeys(_identity_baseline_flags(values)))
+    identity = tuple(dict.fromkeys(_identity_baseline_flags(values, authority=authority)))
     identity_set = set(identity)
     conditional = tuple(
         flag

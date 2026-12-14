@@ -79,6 +79,7 @@ from .stale_revision import profile_baseline_conflict
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 CENSAL_PREVIEW_OPERATION_DEFINITION_ID = "user-profile.censo-preview"
 CENSAL_PREVIEW_PHASE_PREFLIGHT = "user-profile.censo-preview.preflight"
@@ -205,6 +206,7 @@ def _load_exact_baseline(
     baseline: CensalProfileBaseline,
     *,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Load the full encrypted record and reject a stale or mis-scoped baseline."""
     profile_id = require_active_bucket_id()
@@ -213,6 +215,7 @@ def _load_exact_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ).load(profile_id)
     if record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("censal preview baseline does not identify the active profile")
@@ -342,6 +345,7 @@ class CensalPreviewOperationExecutor:
             _load_exact_baseline,
             baseline,
             profile_decode_context=decode_context,
+            authority=context.authority_operation,
         )
         self._provider_preflight(UUID(profile_id), context.authority_operation)
 
@@ -361,6 +365,7 @@ class CensalPreviewOperationExecutor:
                 _load_exact_baseline,
                 baseline,
                 profile_decode_context=decode_context,
+                authority=context.authority_operation,
             )
         except ProfileRecordConflictError:
             # The read wrote nothing to the profile; only a recorded sign-in session is an effect.

@@ -378,7 +378,11 @@ def read_profile_record_groups(
     """Build one bounded page of the groups from the exact current encrypted record, its ledger and certificates."""
     profile_id = str(request.profile_id)
     decode = authority_operation.profile_decode_context()
-    record = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode).load(profile_id)
+    record = ProfileRecordRepository.for_current_session(
+        profile_id,
+        profile_decode_context=decode,
+        authority=authority_operation,
+    ).load(profile_id)
     with override_settings(cadrumo_output_language=request.output_language.value):
         stream = _stream(
             request,

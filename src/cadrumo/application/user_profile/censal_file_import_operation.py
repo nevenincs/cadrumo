@@ -42,6 +42,7 @@ from .cotejo_apply import apply_cotejo
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 CENSAL_FILE_IMPORT_OPERATION_DEFINITION_ID = "user-profile.censo-file-import"
 CENSAL_FILE_IMPORT_PHASE_APPLY = "user-profile.censo-file-import.apply"
@@ -164,6 +165,7 @@ def apply_censal_file_facts(
     profile_id: str,
     facts: tuple[CensalFileImportFact, ...],
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> CensalFileImportOperationResult:
     """Apply the complete file fact set through the one cotejo authority."""
     from ..workflow.persistence import workflow_state_repository
@@ -180,6 +182,7 @@ def apply_censal_file_facts(
         adopted=domain_facts,
         divergences=(),
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     repository.save(updated_state)
     return CensalFileImportOperationResult(
@@ -214,6 +217,7 @@ class CensalFileImportOperationExecutor:
                     profile_id=profile_id,
                     facts=payload.facts,
                     profile_decode_context=profile_decode_context,
+                    authority=context.authority_operation,
                 )
                 await context.events.effect(OperationEffect.UPDATED)
                 await context.events.phase(CENSAL_FILE_IMPORT_PHASE_RESULT)

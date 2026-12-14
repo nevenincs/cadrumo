@@ -50,18 +50,23 @@ _BASE_VALUES: dict[str, str] = {
 }
 
 
-def test_an_unchosen_clave_movil_route_never_makes_a_profile_incomplete() -> None:
+def test_an_unchosen_clave_movil_route_never_makes_a_profile_incomplete(operation: PinnedAuthorityOperation) -> None:
     """An unchosen route resolves to the app request, so it is never owed."""
     taxpayer_model = {
         **{path: str(value) for path, value in ACTIVE_NATURAL_PERSON_PLACEHOLDERS.items()},
         "taxpayer_type.entity_type": "natural_person",
         "taxpayer_type.irpf_income_categories": "actividad_economica",
     }
-    unchosen_route = conditional_profile_missing_required({**taxpayer_model, "auth.provider": "clave_movil"})
+    unchosen_route = conditional_profile_missing_required(
+        {**taxpayer_model, "auth.provider": "clave_movil"}, authority=operation
+    )
     configured_qr = conditional_profile_missing_required(
         {**taxpayer_model, "auth.provider": "clave_movil", "auth.clave_movil_route": "qr"},
+        authority=operation,
     )
-    certificate = conditional_profile_missing_required({**taxpayer_model, "auth.provider": "certificate"})
+    certificate = conditional_profile_missing_required(
+        {**taxpayer_model, "auth.provider": "certificate"}, authority=operation
+    )
 
     assert unchosen_route == ()
     assert configured_qr == ()

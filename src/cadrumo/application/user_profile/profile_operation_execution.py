@@ -209,6 +209,7 @@ class ProfileFieldMutationOperationExecutor:
                 expected_content_digest=payload.expected_content_digest,
                 effective_window=payload.effective_window,
                 profile_decode_context=decode,
+                authority=context.authority_operation,
             ),
             context,
             profile_id=payload.profile_id,
@@ -225,6 +226,7 @@ class ProfileFieldMutationOperationExecutor:
                     judged,
                     profile_id=str(payload.profile_id),
                     profile_decode_context=decode,
+                    authority=context.authority_operation,
                 ),
                 task_name="profile-field-mutation",
             )
@@ -330,6 +332,7 @@ class ProfilePlantillaMediaOperationExecutor:
                         expected_revision=payload.expected_revision,
                         expected_content_digest=payload.expected_content_digest,
                         profile_decode_context=decode,
+                        authority=context.authority_operation,
                     )
                 else:
                     mutation = await asyncio.to_thread(
@@ -340,6 +343,7 @@ class ProfilePlantillaMediaOperationExecutor:
                         expected_revision=payload.expected_revision,
                         expected_content_digest=payload.expected_content_digest,
                         profile_decode_context=decode,
+                        authority=context.authority_operation,
                     )
                 result_ref = await _result_reference(
                     ProfilePlantillaMediaOperationResult(
@@ -585,6 +589,7 @@ class ProfileRepeatableRowRemoveOperationExecutor:
                     schema=context.authority_operation.profile_schema(),
                     profile_decode_context=context.authority_operation.profile_decode_context(),
                     rental_ledger_references=self._rental_ledger_references,
+                    authority=context.authority_operation,
                 ),
                 task_name="profile-repeatable-row-remove",
             )
@@ -615,10 +620,12 @@ class ProfileCompleteSetupOperationExecutor:
                     lambda: ProfileRecordRepository.for_current_session(
                         payload.profile_id,
                         profile_decode_context=context.authority_operation.profile_decode_context(),
+                        authority=context.authority_operation,
                     ).complete_setup(
                         payload.profile_id,
                         expected_revision=payload.expected_revision,
                         expected_content_digest=payload.expected_content_digest,
+                        authority=context.authority_operation,
                     )
                 ),
                 task_name="profile-complete-setup",

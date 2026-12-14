@@ -94,6 +94,7 @@ from .stale_revision import profile_baseline_conflict, profile_stale_revision_re
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from .censal_preview_operation import CensalPreviewProviderPreflight
 
 CENSAL_OPERATION_DEFINITION_ID = "user-profile.censo-review"
@@ -475,6 +476,7 @@ def _load_exact_baseline(
     request: OperationRequest[CensalOperationRequest],
     *,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     profile_id = require_active_bucket_id()
     baseline = request.payload.baseline
@@ -483,6 +485,7 @@ def _load_exact_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ).load(profile_id)
     if record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("censal operation baseline does not identify the active profile")
@@ -541,6 +544,7 @@ class CensalOperationExecutor:
         record = _load_exact_baseline(
             request,
             profile_decode_context=context.authority_operation.profile_decode_context(),
+            authority=context.authority_operation,
         )
         session_receipt = LiveSessionWriteReceipt(context.events.effect)
         stored = request.payload.stored_observation
@@ -586,6 +590,7 @@ class CensalOperationExecutor:
         current = _load_exact_baseline(
             request,
             profile_decode_context=context.authority_operation.profile_decode_context(),
+            authority=context.authority_operation,
         )
         reconcile_censal_read(
             current,
@@ -657,6 +662,7 @@ class CensalOperationExecutor:
         _require_current_operand_baseline(
             operand,
             profile_decode_context=context.authority_operation.profile_decode_context(),
+            authority=context.authority_operation,
         )
         await self._before_irreversible_section()
         return await self._apply_consumed_review(proposal_digest, operand, context)
@@ -695,6 +701,7 @@ class CensalOperationExecutor:
                         _apply_reviewed_cotejo(
                             operand,
                             profile_decode_context=context.authority_operation.profile_decode_context(),
+                            authority=context.authority_operation,
                         )
                     else:
                         self._apply(operand)
@@ -756,6 +763,7 @@ def _require_current_operand_baseline(
     operand: CensalReviewedOperand,
     *,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> None:
     """Keep proven stale state at NONE before entering the ambiguous write window."""
     profile_id = require_active_bucket_id()
@@ -763,6 +771,7 @@ def _require_current_operand_baseline(
     record = ProfileRecordRepository.for_current_session(
         profile_id,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     ).load(profile_id)
     if profile_id != baseline.profile_id or record.profile_id != baseline.profile_id:
         raise ProfileRecordConflictError("reviewed censal proposal baseline does not identify the active profile")
@@ -778,12 +787,14 @@ def _apply_reviewed_cotejo(
     operand: CensalReviewedOperand,
     *,
     profile_decode_context: ProfileDecodeContext,
+    authority: PinnedAuthorityOperation | None = None,
 ) -> None:
     """Delegate to the sole exact censal mutation authority."""
     apply_cotejo(
         None,
         reviewed_proposal=operand,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 

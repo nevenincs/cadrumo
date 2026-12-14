@@ -8,7 +8,7 @@ against an operation-pinned schema definition and returns structured
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from ...core.errors.severity import BaseSeverity
 from ...domain.user_profile.errors import ProfileSchemaValidationError, UserProfileError, UserProfileValidationError
@@ -45,6 +45,9 @@ from .completeness import (
 )
 from .identity_document import PROFILE_TAX_ID_PATH, field_concerns_document, profile_identity_document
 from .projections import in_window_order
+
+if TYPE_CHECKING:
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 REQUIRED_FIELD_MISSING_CODE: Final[str] = "required_field_missing"
 """Issue code for a schema-required field absent from the fact set."""
@@ -252,13 +255,26 @@ class ProfileValidationService:
     so the same instance can validate many records or commands.
     """
 
-    def __init__(self, *, schema: ProfileSchemaDefinition) -> None:
-        """Bind the validator to a loaded schema and index its section fields."""
+    def __init__(
+        self,
+        *,
+        schema: ProfileSchemaDefinition,
+        authority: GovernedFactSource | None = None,
+    ) -> None:
+        """Bind the validator to a loaded schema and optional explicit governed-fact authority."""
         self._schema = schema
+        self._authority = authority
         self._field_index: dict[str, tuple[ProfileSectionDefinition, ProfileFieldDefinition]] = {}
         for section in schema.sections:
             for field in section.fields:
                 self._field_index[f"{section.key}.{field.key}"] = (section, field)
+
+    def _resolve_authority(self, *, subject: str) -> GovernedFactSource:
+        if self._authority is not None:
+            return self._authority
+        from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
+
+        return require_governed_fact_authority(None, subject=subject)
 
     @property
     def schema(self) -> ProfileSchemaDefinition:
@@ -506,7 +522,9 @@ class ProfileValidationService:
         for fact in in_window_order(facts):
             effective[fact.path] = fact.value
         values = {path: self._render_fact_value(value) for path, value in effective.items() if value is not None}
-        document = profile_identity_document(values)
+        document = profile_identity_document(
+            values, authority=self._resolve_authority(subject="profile identity document")
+        )
         if document is None:
             return ()
         issues: list[ProfileValidationIssue] = []
@@ -578,9 +596,7 @@ class ProfileValidationService:
         # refuses completing setup and the gate that refuses modelo work name
         # the same facts.
         values = {fact.path: self._render_fact_value(fact.value) for fact in facts if fact.value is not None}
-        from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
-        authority = require_governed_fact_authority(None, subject="profile validation completeness")
+        authority = self._resolve_authority(subject="profile validation completeness")
         gaps = profile_completeness_gaps(self._schema, values, authority=authority)
         return (
             *(
@@ -621,9 +637,7 @@ class ProfileValidationService:
         produced the double-defaulted country elsewhere in this tree: a green
         suite is then consistent with nothing being enforced at all.
         """
-        from ...domain.calculations.registry.governed_fact_scope import require_governed_fact_authority
-
-        authority = require_governed_fact_authority(None, subject="profile validation attribution-socio country")
+        authority = self._resolve_authority(subject="profile validation attribution-socio country")
         values = {fact.path: self._render_fact_value(fact.value) for fact in facts if fact.value is not None}
         return (
             *(
@@ -697,6 +711,7 @@ def reject_invalid_profile_facts(
     schema: ProfileSchemaDefinition,
     changed_paths: frozenset[str] | None = None,
     current_facts: Iterable[UserProfileFact] | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> None:
     """Refuse a fact set on blocking schema issues, or return silently.
 
@@ -730,7 +745,7 @@ def reject_invalid_profile_facts(
         ProfileSchemaValidationError: When any blocking issue remains, naming
             the refused paths and why.
     """
-    service = ProfileValidationService(schema=schema)
+    service = ProfileValidationService(schema=schema, authority=authority)
     report = service.validate_facts(profile_id, facts)
     blocking = _editable_issues(_blocking_profile_issues(report, require_complete=require_complete), changed_paths)
     if current_facts is not None and blocking:
@@ -950,14 +965,19 @@ def _refuse_first_field_issue(
             )
 
 
-def refuse_overlong_profile_text(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> None:
+def refuse_overlong_profile_text(
+    record: UserProfileRecord,
+    *,
+    schema: ProfileSchemaDefinition,
+    authority: GovernedFactSource | None = None,
+) -> None:
     """Refuse a stored :class:`UserProfileRecord` holding a text past the record carrying its field, naming that field.
 
     Such a value is present rather than missing, so it must not read as an
     incomplete profile. Only a filing record's capacity refuses here: the entry
     bound every door shares judges a write, not a value stored before it.
     """
-    report = ProfileValidationService(schema=schema).validate_record(record)
+    report = ProfileValidationService(schema=schema, authority=authority).validate_record(record)
     _refuse_first_text_length_issue(
         tuple(
             issue

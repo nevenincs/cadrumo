@@ -370,7 +370,11 @@ def replace_profile_ascendants(
             or no row is stored at ``remove_row_index``.
     """
     decode = operation.profile_decode_context()
-    current = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode).load(profile_id)
+    current = ProfileRecordRepository.for_current_session(
+        profile_id,
+        profile_decode_context=decode,
+        authority=operation,
+    ).load(profile_id)
     require_profile_edit_baseline(
         current,
         expected_revision=expected_revision,
@@ -386,6 +390,7 @@ def replace_profile_ascendants(
             door=ProfileFactWriteDoor.MANAGER_ASCENDANTS,
             expected_record=current,
             profile_decode_context=decode,
+            authority=operation,
         )
     return AscendantFamilyMutation(
         record=published,

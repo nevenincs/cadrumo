@@ -61,6 +61,7 @@ from .validation import reject_invalid_profile_facts
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileCreateContext, ProfileDecodeContext
+    from ...domain.calculations.registry.governed_fact_scope import GovernedFactSource
     from ...domain.user_profile.values import UserProfileFact
 
 
@@ -194,6 +195,7 @@ def _commit_profile_capsule(
     facts: tuple[UserProfileFact, ...],
     profile_create_context: ProfileCreateContext,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> bytes:
     """Commit a new capsule at ``identity`` and its first record; return its unlocked key."""
     _require_one_generation(profile_create_context, profile_decode_context)
@@ -212,6 +214,7 @@ def _commit_profile_capsule(
         envelope=envelope,
         dek=dek,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     # A profile is born incomplete, so missing filing fields are legitimate
     # here -- but an unknown path, an engine-derived path, or a mis-shaped
@@ -222,6 +225,7 @@ def _commit_profile_capsule(
         facts,
         require_complete=False,
         schema=profile_create_context.schema,
+        authority=authority,
     )
     try:
         try:
@@ -236,6 +240,7 @@ def _commit_profile_capsule(
                     profile_id=str(identity),
                     facts=facts,
                     setup_state=ProfileSetupState.INCOMPLETE,
+                    authority=authority,
                 ),
                 record_session=session,
             )
@@ -312,6 +317,7 @@ def register_profile_with_credentials(
     facts: tuple[UserProfileFact, ...] = (),
     profile_create_context: ProfileCreateContext,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileRegistrationOutcome:
     """Create a profile from a label and a passphrase, and unlock it.
 
@@ -337,6 +343,8 @@ def register_profile_with_credentials(
         profile_decode_context: Schema context pinned for the authenticated
             record session. It must share the authority generation with
             ``profile_create_context``.
+        authority: Optional explicit governed-fact authority used for validation
+            and initial record construction.
 
     The created profile is left unlocked for this process: its live bucket
     session and record authority are published exactly as a login publishes
@@ -368,6 +376,7 @@ def register_profile_with_credentials(
         facts=facts,
         profile_create_context=profile_create_context,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
 
 
@@ -379,6 +388,7 @@ def create_registered_profile(
     facts: tuple[UserProfileFact, ...] = (),
     profile_create_context: ProfileCreateContext,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileRegistrationOutcome:
     """Create the profile ``profile_id`` from a label and a passphrase, and unlock it, as registration does.
 
@@ -398,6 +408,7 @@ def create_registered_profile(
         facts=facts,
         profile_create_context=profile_create_context,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     # Publish before the best-effort snapshots below, not after: they write
     # through the profile's encrypted store, so they need the session this
@@ -426,6 +437,7 @@ def create_profile_signed_out(
     facts: tuple[UserProfileFact, ...] = (),
     profile_create_context: ProfileCreateContext,
     profile_decode_context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> ProfileRegistrationOutcome:
     """Create a profile from a label and a passphrase, and leave it selected and signed out.
 
@@ -448,6 +460,7 @@ def create_profile_signed_out(
         facts=facts,
         profile_create_context=profile_create_context,
         profile_decode_context=profile_decode_context,
+        authority=authority,
     )
     _record_creation_snapshots(identity)
     return ProfileRegistrationOutcome(

@@ -48,7 +48,11 @@ def schema() -> ProfileSchemaDefinition:
 
 
 def _missing(schema: ProfileSchemaDefinition, values: dict[str, str]) -> tuple[str, ...]:
-    return (*missing_required_field_paths(schema, values), *conditional_profile_missing_required(values))
+    with bundled_indexed_authority().operation() as operation:
+        return (
+            *missing_required_field_paths(schema, values, authority=operation),
+            *conditional_profile_missing_required(values, authority=operation),
+        )
 
 
 @pytest.mark.parametrize("shape", list(_SHAPES))

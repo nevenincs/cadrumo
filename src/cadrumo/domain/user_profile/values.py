@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Annotated, Final
+from typing import TYPE_CHECKING, Annotated, Final, Self, TypeIs
 from uuid import uuid4
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationInfo, field_validator, model_validator
@@ -28,6 +28,13 @@ from ...core.parsing.dates import parse_iso8601_date
 from ...core.parsing.utils import parse_bool
 from ...core.time.clock import now
 from ...core.time.utc import UtcInstant
+from ..calculations.registry.governed_fact_boundary import (
+    load_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+    validate_governed_model,
+)
+from ..calculations.registry.governed_fact_scope import GovernedFactSource
 from .errors import UserProfileValidationError
 from .schema import ProfileSchemaDefinition
 
@@ -68,11 +75,35 @@ else:
     ProfileContext = object
 
 
+PROFILE_CONTEXT_KEY: Final[str] = "profile_context"
+"""Canonical Pydantic ``extra_context`` key carrying :class:`ProfileCreateContext` or :class:`ProfileDecodeContext`."""
+
+
 def authority_context_types() -> tuple[type[ProfileCreateContext], type[ProfileDecodeContext]]:
     """Resolve the frozen authority context classes after package import."""
     from ..calculations.registry.authority_artifact import ProfileCreateContext, ProfileDecodeContext
 
     return ProfileCreateContext, ProfileDecodeContext
+
+
+def profile_context_extra(context: ProfileContext) -> dict[str, object]:
+    """Build an ``extra_context`` mapping carrying ``context`` for ``governed_fact_boundary`` codecs."""
+    return {PROFILE_CONTEXT_KEY: context_for_schema(context)}
+
+
+def _is_object_mapping(candidate: object) -> TypeIs[Mapping[object, object]]:
+    return isinstance(candidate, Mapping)
+
+
+def _extract_profile_context(raw: object) -> ProfileContext | None:
+    context_types = authority_context_types()
+    if isinstance(raw, context_types):
+        return raw
+    if _is_object_mapping(raw):
+        candidate = raw.get(PROFILE_CONTEXT_KEY)
+        if isinstance(candidate, context_types):
+            return candidate
+    return None
 
 
 def _schema_from_context(info: ValidationInfo, *, surface: str) -> ProfileSchemaDefinition:
@@ -84,20 +115,21 @@ def _schema_from_context(info: ValidationInfo, *, surface: str) -> ProfileSchema
     building a pending edit; the record factory supplies the context when it
     validates the complete payload.
     """
-    context = info.context
-    if isinstance(context, authority_context_types()):
-        return context.schema
+    extracted = _extract_profile_context(info.context)
+    if extracted is not None:
+        return extracted.schema
     raise UserProfileValidationError(f"{surface}: validation requires an explicit pinned profile context")
 
 
 def context_for_schema(context: object) -> ProfileContext:
     """Validate the small context contract before entering pydantic."""
-    if not isinstance(context, authority_context_types()):
+    extracted = _extract_profile_context(context)
+    if extracted is None:
         raise TypeError("profile operations require ProfileCreateContext or ProfileDecodeContext")
-    schema = context.schema
+    schema = extracted.schema
     if not isinstance(schema, ProfileSchemaDefinition):
         raise TypeError("profile context schema must be a ProfileSchemaDefinition")
-    return context
+    return extracted
 
 
 def section_field_key(path: str) -> str:
@@ -384,6 +416,11 @@ class UserProfileRecord(BaseModel):
             raise UserProfileValidationError("profile record content digest does not match its canonical content")
         return self
 
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Confirm an explicit ``authority`` is held at the governed-model boundary."""
+        require_explicit_authority(authority, subject="UserProfileRecord.validate_governed_facts")
+        return self
+
 
 class UserProfileSnapshot(BaseModel):
     """Immutable filing/export profile snapshot."""
@@ -438,6 +475,11 @@ class UserProfileSnapshot(BaseModel):
                 f"the derived hash {derived!r} for profile "
                 f"{self.profile_id!r}; facts or hash drifted post-save",
             )
+        return self
+
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Confirm an explicit ``authority`` is held at the governed-model boundary."""
+        require_explicit_authority(authority, subject="UserProfileSnapshot.validate_governed_facts")
         return self
 
 
@@ -499,6 +541,7 @@ def create_user_profile_record(
     content_digest: ContentDigestOrAbsent = "",
     created_at: datetime | None = None,
     updated_at: datetime | None = None,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Create a profile record under one pinned compiled schema.
 
@@ -526,6 +569,13 @@ def create_user_profile_record(
         "created_at": instant_created,
         "updated_at": instant_updated,
     }
+    if authority is not None:
+        return load_governed_model(
+            UserProfileRecord,
+            payload,
+            authority=authority,
+            extra_context=profile_context_extra(checked),
+        )
     return UserProfileRecord.model_validate(payload, context=checked)
 
 
@@ -533,12 +583,18 @@ def decode_user_profile_record(
     payload: bytes | str | Mapping[str, object],
     *,
     context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
 ) -> UserProfileRecord:
     """Decode a secure profile record against the operation-pinned schema."""
     checked = context_for_schema(context)
     _, decode_context_type = authority_context_types()
     if not isinstance(checked, decode_context_type):
         raise TypeError("decoding a profile record requires ProfileDecodeContext")
+    if authority is not None:
+        extra = profile_context_extra(checked)
+        if isinstance(payload, Mapping):
+            return load_governed_model(UserProfileRecord, payload, authority=authority, extra_context=extra)
+        return load_governed_model_json(UserProfileRecord, payload, authority=authority, extra_context=extra)
     if isinstance(payload, Mapping):
         record = UserProfileRecord.model_validate(payload, context=checked)
     else:
@@ -546,7 +602,47 @@ def decode_user_profile_record(
     return record
 
 
+def validate_user_profile_record(
+    record: UserProfileRecord,
+    *,
+    authority: GovernedFactSource,
+) -> UserProfileRecord:
+    """Validate ``record`` against an explicit ``authority``."""
+    return validate_governed_model(record, authority=authority)
+
+
+def decode_user_profile_snapshot(
+    payload: bytes | str | Mapping[str, object],
+    *,
+    context: ProfileDecodeContext,
+    authority: GovernedFactSource | None = None,
+) -> UserProfileSnapshot:
+    """Decode an immutable profile snapshot against the operation-pinned schema."""
+    checked = context_for_schema(context)
+    _, decode_context_type = authority_context_types()
+    if not isinstance(checked, decode_context_type):
+        raise TypeError("decoding a profile snapshot requires ProfileDecodeContext")
+    if authority is not None:
+        extra = profile_context_extra(checked)
+        if isinstance(payload, Mapping):
+            return load_governed_model(UserProfileSnapshot, payload, authority=authority, extra_context=extra)
+        return load_governed_model_json(UserProfileSnapshot, payload, authority=authority, extra_context=extra)
+    if isinstance(payload, Mapping):
+        return UserProfileSnapshot.model_validate(payload, context=checked)
+    return UserProfileSnapshot.model_validate_json(payload, context=checked)
+
+
+def validate_user_profile_snapshot(
+    snapshot: UserProfileSnapshot,
+    *,
+    authority: GovernedFactSource,
+) -> UserProfileSnapshot:
+    """Validate ``snapshot`` against an explicit ``authority``."""
+    return validate_governed_model(snapshot, authority=authority)
+
+
 __all__ = [
+    "PROFILE_CONTEXT_KEY",
     "PROFILE_FACT_PATH_MAX_LENGTH",
     "PayloadSchemaVersion",
     "ProfileContext",
@@ -559,9 +655,13 @@ __all__ = [
     "create_user_profile_record",
     "declared_provenance_sources",
     "decode_user_profile_record",
+    "decode_user_profile_snapshot",
     "new_profile_id",
+    "profile_context_extra",
     "restore_profile_fact_value",
     "section_field_key",
     "validate_profile_fact",
     "validate_profile_schema_identity",
+    "validate_user_profile_record",
+    "validate_user_profile_snapshot",
 ]

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 
 from ....domain.deadlines.errors import ProfileError
 from ....domain.deadlines.profiles import (
@@ -77,7 +77,9 @@ def test_the_general_regime_settles_the_composition_but_not_the_rest_of_the_bloc
 
         assert result.valid is False
         assert "iva.m303_regime_composition" not in result.missing_required
-        assert "iva.m303_regime_composition" not in conditional_profile_missing_required(values)
+        assert "iva.m303_regime_composition" not in conditional_profile_missing_required(
+            values, authority=_authority_operation_for_test
+        )
         assert "tax_residence.jurisdiction_scope" in result.missing_required
 
 
@@ -95,7 +97,7 @@ def test_profile_with_no_iva_facts_is_never_asked_for_the_block() -> None:
 
         assert profile_claims_modelo_iva_block(values) is False
         assert modelo_iva_profile_required_paths(values) == ()
-        assert conditional_profile_missing_required(values) == ()
+        assert conditional_profile_missing_required(values, authority=_authority_operation_for_test) == ()
         assert validate_profile_values(values, operation=_authority_operation_for_test).valid is True
 
 
@@ -141,7 +143,7 @@ def test_iva_block_claim_reads_paths_in_a_stable_order() -> None:
         assert [entry.selector for entry in recorder.entries(())] == paths[: index + 1]
 
 
-def test_a_satisfied_block_leaves_nothing_outstanding() -> None:
+def test_a_satisfied_block_leaves_nothing_outstanding(operation: PinnedAuthorityOperation) -> None:
     values = {
         "taxpayer_type.entity_type": "natural_person",
         "taxpayer_type.irpf_income_categories": "actividad_economica",
@@ -157,7 +159,7 @@ def test_a_satisfied_block_leaves_nothing_outstanding() -> None:
         "censo.large_company": "false",
     }
 
-    assert conditional_profile_missing_required(values) == ()
+    assert conditional_profile_missing_required(values, authority=operation) == ()
 
 
 def test_completeness_demands_exactly_what_the_resolver_refuses_without() -> None:

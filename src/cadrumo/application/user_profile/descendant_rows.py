@@ -256,7 +256,11 @@ def replace_profile_descendants(
     publication.
     """
     decode = operation.profile_decode_context()
-    current = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode).load(profile_id)
+    current = ProfileRecordRepository.for_current_session(
+        profile_id,
+        profile_decode_context=decode,
+        authority=operation,
+    ).load(profile_id)
     if current.record_revision != expected_revision or current.content_digest != expected_content_digest:
         raise ProfileRecordConflictError("descendant family replacement baseline is stale")
     with validating_governed_facts(operation):
@@ -275,6 +279,7 @@ def replace_profile_descendants(
             door=ProfileFactWriteDoor.MANAGER_DESCENDANTS,
             expected_record=current,
             profile_decode_context=decode,
+            authority=operation,
         )
     return DescendantFamilyMutation(
         record=published,
