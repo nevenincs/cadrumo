@@ -177,9 +177,9 @@ def _include_desktop_catalogue_leaves(
     from .paths import LOCALES_DIR
 
     if manager.locales_dir == LOCALES_DIR:
-        from .desktop_chrome import DESKTOP_CHROME_KEYS, desktop_chrome_strings
+        from .desktop_chrome import desktop_chrome_keys, desktop_chrome_strings
 
-        composed = desktop_chrome_strings(manager.locales_dir, keys=DESKTOP_CHROME_KEYS)
+        composed = desktop_chrome_strings(manager.locales_dir, keys=desktop_chrome_keys())
         for locale, strings in composed.items():
             if locale not in leaves_by_locale:
                 from .errors import LocaleError

@@ -194,9 +194,9 @@ def _wizard_descriptor_keys() -> Iterable[str]:
 
 
 def _desktop_chrome_keys() -> Iterable[str]:
-    from .desktop_chrome import DESKTOP_CHROME_KEYS
+    from .desktop_chrome import desktop_chrome_keys
 
-    return DESKTOP_CHROME_KEYS
+    return desktop_chrome_keys()
 
 
 def _manager_chrome_keys() -> Iterable[str]:

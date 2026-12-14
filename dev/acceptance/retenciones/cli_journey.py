@@ -32,9 +32,9 @@ from .scenario import (
     INSTALLED_CLI_SCENARIO_VERSION,
     PATTERN_ID,
     PATTERN_REVISION,
-    SUPPORTED_YEAR,
     build_installed_annual_cli_slices,
     build_installed_periodic_cli_slices,
+    supported_year,
 )
 
 
@@ -229,7 +229,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--storage-root", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--receipt", required=True, type=Path)
-    parser.add_argument("--year", type=int, default=SUPPORTED_YEAR)
+    parser.add_argument("--year", type=int, default=None)
     parser.add_argument(
         "--as-of",
         type=date.fromisoformat,
@@ -262,13 +262,14 @@ def _run_requested_journey(
     args: argparse.Namespace, is_annual: bool
 ) -> RetencionesAnnualCliJourneyEvidence | RetencionesCliJourneyEvidence:
     """Run the selected public acceptance campaign with its own slice vocabulary."""
+    year = supported_year() if args.year is None else args.year
     if is_annual:
         evidence = run_retenciones_annual_cli_journey(
             executable=args.cli,
             authority_root=args.authority_root,
             storage_root=args.storage_root,
             output_dir=args.output_dir,
-            year=args.year,
+            year=year,
             as_of=args.as_of,
             source_identity=args.source_identity,
             package_identity=args.package_identity,
@@ -280,7 +281,7 @@ def _run_requested_journey(
             authority_root=args.authority_root,
             storage_root=args.storage_root,
             output_dir=args.output_dir,
-            year=args.year,
+            year=year,
             as_of=args.as_of,
             source_identity=args.source_identity,
             package_identity=args.package_identity,

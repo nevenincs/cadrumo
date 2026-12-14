@@ -15,7 +15,7 @@ from cadrumo.core.casilla_id import CasillaId
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises, revision_covering
 
 from ..workbook_demo import build_demonstration_plan, demonstration_snapshot
-from ..workbook_demo_cases import DEMO_CASES, DemoCase
+from ..workbook_demo_cases import DemoCase, demo_cases
 from ..workbook_demo_inputs import demonstration_inputs
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
@@ -192,7 +192,7 @@ def test_surcharge_form_uses_rate_inputs_and_total_ignores_aggregate_aliases(yea
 
 @pytest.mark.parametrize("year", _DEMO_EXERCISES)
 def test_historical_demo_seeds_only_the_declared_deduction_scenario(year: int) -> None:
-    case = next(c for c in DEMO_CASES if c.modelo == "390" and c.filing_year == year)
+    case = next(c for c in demo_cases() if c.modelo == "390" and c.filing_year == year)
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     assert bindings == {} and len(inputs.values) == 27

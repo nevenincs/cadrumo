@@ -574,7 +574,9 @@ def test_signal_catalogue_reads_cross_owner_desktop_projection(tmp_path, monkeyp
     (tmp_path / "en.yml").write_text("cli:\n  save: Save\n", encoding="utf-8")
     manager = LocaleManager(tmp_path, tmp_path)
     monkeypatch.setattr(paths, "LOCALES_DIR", tmp_path)
-    monkeypatch.setattr(desktop_chrome, "DESKTOP_CHROME_KEYS", frozenset({"desktop.attendance.title", "desktop.other"}))
+    monkeypatch.setattr(
+        desktop_chrome, "desktop_chrome_keys", lambda: frozenset({"desktop.attendance.title", "desktop.other"})
+    )
     monkeypatch.setattr(
         desktop_chrome,
         "desktop_chrome_strings",

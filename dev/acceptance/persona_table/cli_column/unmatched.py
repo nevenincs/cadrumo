@@ -20,6 +20,8 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ..frontend import MATCHED, NOT_COMPARABLE, FrontendResultError, compare_frontend, read_results
 from ..planner import registry_envelope
 from ..rows import TableRow, latest_rows, read_rows
@@ -98,7 +100,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Write the keys file and print the per-persona counts; the exit code is 2 for a refused input."""
     args = _parser().parse_args(argv)
     try:
-        rows = latest_rows(read_rows([args.rows], horizon=registry_envelope().horizon))
+        with bundled_indexed_authority().operation() as operation:
+            horizon = registry_envelope(operation).horizon
+        rows = latest_rows(read_rows([args.rows], horizon=horizon))
         found = unmatched_keys(rows.values(), args.frontend, include_not_comparable=args.include_not_comparable)
     except (FrontendResultError, OSError, ValueError) as refusal:
         sys.stderr.write(f"unmatched keys not computed: {refusal}\n")

@@ -15,18 +15,17 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
 from datetime import UTC, datetime
-from functools import cache
 from importlib.metadata import version
 from pathlib import Path
 from threading import Event
-from typing import override
+from typing import Self, override
 from uuid import UUID, uuid4
 
 import keyring
 import keyring.backends.null
 import keyring.core
 import pytest
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from cadrumo.adapters.outbound.fx.tests.recorded_ecb_rates import recorded_ecb_rate_provider
 from cadrumo.application.exchange_rate_provider import bind_exchange_rate_provider_factory
@@ -35,9 +34,20 @@ from cadrumo.application.user_profile.automation_custody_port import NativeSecre
 from cadrumo.core.config import load_settings, override_settings
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.core.time.clock import frozen_clock
-from cadrumo.domain.calculations.registry.authority import IndexedRegistryAuthority, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import (
+    IndexedRegistryAuthority,
+    PinnedAuthorityOperation,
+    bundled_indexed_authority,
+)
 from cadrumo.domain.calculations.registry.authority_location import bundled_authority_descriptor_path
 from cadrumo.domain.calculations.registry.authority_store import AUTHORITY_DESCRIPTOR_FILENAME
+from cadrumo.domain.calculations.registry.governed_fact_boundary import (
+    GovernedProjectionCache,
+    create_governed_model,
+    load_governed_model_json,
+    require_explicit_authority,
+)
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.filing import software_identity
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
 from cadrumo.tests.authority_run_snapshot import freeze_authority_root
@@ -64,10 +74,11 @@ from dev.dependency_observation.observation import active_observation
 from dev.docs.sequences.observed_journals import WORKER_SCRIPT_NAME, prepare_worker_journals
 from dev.docs.sequences.receipt_fixture import RECEIPT_FIXTURE_DIRECTORY, SequenceReceiptKeyring
 
+_SANDBOX_INSTANT_CACHE: GovernedProjectionCache[str, datetime] = GovernedProjectionCache()
 
-@cache
-def sandbox_instant() -> datetime:
-    """The frozen instant: 1 April, 09:00 UTC, of the newest filing year the pinned authority supports.
+
+def sandbox_instant(authority: GovernedFactSource | None = None) -> datetime:
+    """The frozen instant: 1 April, 09:00 UTC, of the newest filing year ``authority`` supports.
 
     The isolated worker child carries no authority setting, so it reads the
     generation the sandbox published beside its storage; every other caller
@@ -75,15 +86,22 @@ def sandbox_instant() -> datetime:
     not at import, so the child's argument parser answers before that
     generation exists.
     """
+    if authority is not None:
+        selected: GovernedFactSource = authority
+        return _SANDBOX_INSTANT_CACHE.get_or_compute(
+            selected,
+            "sandbox_instant",
+            lambda: datetime(selected.supported_filing_years().horizon, 4, 1, 9, 0, 0, tzinfo=UTC),
+        )
     if __name__ != "__main__":
         with bundled_indexed_authority().operation() as operation:
-            return datetime(operation.supported_filing_years().horizon, 4, 1, 9, 0, 0, tzinfo=UTC)
+            return sandbox_instant(operation)
     published = IndexedRegistryAuthority(
         Path(load_settings().cadrumo_storage_root).parent / "docs-authority" / AUTHORITY_DESCRIPTOR_FILENAME
     )
     try:
         with published.operation() as operation:
-            return datetime(operation.supported_filing_years().horizon, 4, 1, 9, 0, 0, tzinfo=UTC)
+            return sandbox_instant(operation)
     finally:
         published.close()
 
@@ -118,29 +136,33 @@ class _RecordedExportVersion(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
     package_version: str = Field(min_length=1, max_length=32)
 
-    @field_validator("package_version")
-    @classmethod
-    def _canonical_aux_version(cls, value: str) -> str:
+    def validate_governed_facts(self, authority: GovernedFactSource) -> Self:
+        """Validate the package version against the canonical AEAT Aux/VERSION contract."""
+        require_explicit_authority(authority, subject="_RecordedExportVersion")
         with pytest.MonkeyPatch.context() as selected:
-            selected.setattr(software_identity, "PACKAGE_VERSION", value)
+            selected.setattr(software_identity, "PACKAGE_VERSION", self.package_version)
             software_identity.aeat_aux_version()
-        return value
+        return self
 
 
 @contextmanager
-def export_version_authority(sandbox_root: Path) -> Generator[None]:
+def export_version_authority(sandbox_root: Path) -> Generator[PinnedAuthorityOperation]:
     """Validate against the exact public generation copied for this sandbox."""
     authority = IndexedRegistryAuthority(sandbox_root / "docs-authority" / AUTHORITY_DESCRIPTOR_FILENAME)
     try:
-        with authority.operation():
-            yield
+        with authority.operation() as operation:
+            yield operation
     finally:
         authority.close()
 
 
 def publish_export_version(sandbox_root: Path) -> None:
-    with export_version_authority(sandbox_root):
-        recorded = _RecordedExportVersion(package_version=software_identity.PACKAGE_VERSION)
+    with export_version_authority(sandbox_root) as operation:
+        recorded = create_governed_model(
+            _RecordedExportVersion,
+            authority=operation,
+            package_version=software_identity.PACKAGE_VERSION,
+        )
     with (sandbox_root / EXPORT_VERSION_FILE).open("x", encoding="utf-8") as destination:
         destination.write(recorded.model_dump_json())
 
@@ -151,8 +173,8 @@ def recorded_export_version(sandbox_root: Path) -> Generator[None]:
         raw = source.read(_EXPORT_VERSION_BYTES + 1)
     if len(raw) > _EXPORT_VERSION_BYTES:
         raise ValueError("recorded documentation export version exceeds its finite limit")
-    with export_version_authority(sandbox_root):
-        recorded = _RecordedExportVersion.model_validate_json(raw)
+    with export_version_authority(sandbox_root) as operation:
+        recorded = load_governed_model_json(_RecordedExportVersion, raw, authority=operation)
     with pytest.MonkeyPatch.context() as selected:
         selected.setattr(software_identity, "PACKAGE_VERSION", recorded.package_version)
         yield

@@ -21,26 +21,39 @@ from cadrumo.domain.calculations.registry.export_parse import parse_export_paylo
 from dev.packaging.command_execution import run_command
 from dev.paths import REPO_ROOT, UTF_8
 
-from .prepare_cli_demo import DEMO_REVISION_ID, DEMO_ROOT, DEMO_YEAR, demo_environment, prepare_demo
+from .prepare_cli_demo import DEMO_ROOT, demo_coordinate, demo_environment, prepare_demo
 
 _UTF_8: Final[str] = UTF_8
 
 OUTPUT_PATH = REPO_ROOT / "docs" / "_static" / "readme" / "cli-demo.gif"
 FONT_PATH = REPO_ROOT / "docs" / "_static" / "readme" / "fonts" / "CascadiaMono-Regular.ttf"
 FICHERO_PATH = DEMO_ROOT / "m115.boe"
-DISPLAY_COMMAND = (
-    f"aeat app quickfile --modelo=115 --year={DEMO_YEAR} --period=1T --casilla=04=0 --output=var/readme-demo/m115.boe"
-)
 CLI_BOOTSTRAP = "from cadrumo_runtime.host.frontend.cli.bootstrap import main; main()"
-CLI_ARGUMENTS = (
-    "app",
-    "quickfile",
-    "--modelo=115",
-    f"--year={DEMO_YEAR}",
-    "--period=1T",
-    "--casilla=04=0",
-    "--output=var/readme-demo/m115.boe",
-)
+
+
+def display_command() -> str:
+    """Return the README display command for the active demo filing year."""
+    demo_year, _ = demo_coordinate()
+    return (
+        f"aeat app quickfile --modelo=115 --year={demo_year}"
+        " --period=1T --casilla=04=0 --output=var/readme-demo/m115.boe"
+    )
+
+
+def cli_arguments() -> tuple[str, ...]:
+    """Return the CLI arguments executed for the README demo."""
+    demo_year, _ = demo_coordinate()
+    return (
+        "app",
+        "quickfile",
+        "--modelo=115",
+        f"--year={demo_year}",
+        "--period=1T",
+        "--casilla=04=0",
+        "--output=var/readme-demo/m115.boe",
+    )
+
+
 _VISIBLE_FIELDS = frozenset(
     {
         "operation",
@@ -70,12 +83,13 @@ _FONT_SHA256 = "06520d032ec274fa5040b22c6f4a1d829081b24ba40b2da56dae89bf10c7b481
 
 def _require_quickfile_progress(fields: dict[str, list[tuple[str, ...]]]) -> None:
     """Require quickfile progress."""
+    demo_year, demo_revision_id = demo_coordinate()
     expected_scalars = {
         "operation": ("quickfile",),
         "modelo": ("115",),
-        "filing_year": (str(DEMO_YEAR),),
+        "filing_year": (str(demo_year),),
         "period": ("1T",),
-        "registry_revision_id": (DEMO_REVISION_ID,),
+        "registry_revision_id": (demo_revision_id,),
         "completed": ("true",),
     }
     for field, expected in expected_scalars.items():
@@ -99,10 +113,11 @@ def _require_quickfile_export(fields: dict[str, list[tuple[str, ...]]]) -> None:
     actual_hash = sha256(payload).hexdigest()
     if reported_hash != actual_hash:
         raise RuntimeError(f"quickfile digest drifted: reported {reported_hash}, computed {actual_hash}")
-    period = Period.from_year_and_code(DEMO_YEAR, "1T")
+    demo_year, _ = demo_coordinate()
+    period = Period.from_year_and_code(demo_year, "1T")
     with bundled_indexed_authority().operation() as operation:
         provider = build_runtime_schema_provider(
-            modelos=("115",), filing_year=DEMO_YEAR, period=period, operation=operation
+            modelos=("115",), filing_year=demo_year, period=period, operation=operation
         )
     layout = provider.get_subview("115").export_layouts[0]
     parsed = parse_export_payload(layout, payload)
@@ -113,7 +128,7 @@ def _require_quickfile_export(fields: dict[str, list[tuple[str, ...]]]) -> None:
 def _run_quickfile() -> tuple[str, ...]:
     """Run the production CLI and return the stable, reader-relevant output rows."""
     result = run_command(
-        [sys.executable, "-c", CLI_BOOTSTRAP, *CLI_ARGUMENTS],
+        [sys.executable, "-c", CLI_BOOTSTRAP, *cli_arguments()],
         cwd=REPO_ROOT,
         environment=demo_environment(),
         errors="replace",
@@ -217,14 +232,15 @@ def _render(rows: tuple[str, ...]) -> None:
     frames: list[Image.Image] = []
     durations: list[int] = []
 
+    command = display_command()
     frames.append(_draw_frame("", ()))
     durations.append(500)
-    for end in range(3, len(DISPLAY_COMMAND) + 3, 3):
-        frames.append(_draw_frame(DISPLAY_COMMAND[:end], ()))
+    for end in range(3, len(command) + 3, 3):
+        frames.append(_draw_frame(command[:end], ()))
         durations.append(55)
     durations[-1] = 450
     for count in range(1, len(rows) + 1):
-        frames.append(_draw_frame(DISPLAY_COMMAND, rows[:count]))
+        frames.append(_draw_frame(command, rows[:count]))
         durations.append(170)
     durations[-1] = 2600
 

@@ -37,7 +37,7 @@ from ..desktop_assets_keys import (
     INVENTORY_KEYS,
     INVENTORY_LABEL_NAMESPACE,
 )
-from ..desktop_chrome import DESKTOP_CHROME_KEYS, DESKTOP_LOCALES, desktop_chrome_strings
+from ..desktop_chrome import DESKTOP_LOCALES, desktop_chrome_keys, desktop_chrome_strings
 from ..paths import LOCALES_DIR
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -70,7 +70,7 @@ def test_the_declared_families_are_exactly_the_enums_and_reasons_the_backend_ser
     assert declared == {family: tuple(sorted(member.value for member in enum)) for family, enum in _SERVED.items()}
     assert set(INVENTORY_ENUM_FAMILIES.values()) == set(_SERVED.values())
     assert INVENTORY_FAMILIES[INVENTORY_ADVISORY_FAMILY]
-    assert INVENTORY_KEYS <= DESKTOP_CHROME_KEYS
+    assert desktop_chrome_keys() >= INVENTORY_KEYS
 
 
 @pytest.mark.parametrize("locale", DESKTOP_LOCALES)

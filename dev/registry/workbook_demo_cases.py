@@ -6,43 +6,66 @@ edition serves for the scenario's period. The authority says which revision that
 covers; nothing here writes a revision id or a year.
 """
 
-from dataclasses import dataclass, field
+from __future__ import annotations
+
+from dataclasses import dataclass
 from decimal import Decimal
-from functools import cache
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import (
+    GovernedProjectionCache,
+    create_governed_dataclass,
+)
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 from .compiler.authority import compiled_bundled_authority
 
-
-def supported_horizon_year() -> int:
-    """The newest filing year the pinned authority supports."""
-    with bundled_indexed_authority().operation() as operation:
-        return operation.supported_filing_years().horizon
+_HORIZON_YEAR_CACHE: GovernedProjectionCache[str, int] = GovernedProjectionCache()
+_EDITION_IDS_CACHE: GovernedProjectionCache[str, tuple[str, ...]] = GovernedProjectionCache(maxsize=128)
+_DEMO_CASES_CACHE: GovernedProjectionCache[str, tuple[DemoCase, ...]] = GovernedProjectionCache()
 
 
-@cache
-def edition_ids(modelo_id: str) -> tuple[str, ...]:
-    """Every edition (revision id) the pinned authority carries for ``modelo_id``, oldest first."""
-    with bundled_indexed_authority().operation() as operation:
-        editions = operation.modelo_directory(modelo_id).revisions
+def supported_horizon_year(authority: GovernedFactSource | None = None) -> int:
+    """The newest filing year ``authority`` (or the pinned authority) supports."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return supported_horizon_year(operation)
+    selected: GovernedFactSource = authority
+    return _HORIZON_YEAR_CACHE.get_or_compute(
+        selected,
+        "horizon_year",
+        lambda: selected.supported_filing_years().horizon,
+    )
+
+
+def edition_ids(modelo_id: str, *, authority: PinnedAuthorityOperation | None = None) -> tuple[str, ...]:
+    """Every edition (revision id) ``authority`` carries for ``modelo_id``, oldest first."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return edition_ids(modelo_id, authority=operation)
+    selected: PinnedAuthorityOperation = authority
+
+    def _compute() -> tuple[str, ...]:
+        editions = selected.modelo_directory(modelo_id).revisions
         return tuple(str(item.id) for item in sorted(editions, key=lambda item: (item.valid_from, str(item.id))))
 
+    return _EDITION_IDS_CACHE.get_or_compute(selected, modelo_id, _compute)
 
-def edition_id(modelo_id: str, position: int) -> str:
+
+def edition_id(modelo_id: str, position: int, *, authority: PinnedAuthorityOperation | None = None) -> str:
     """The edition at ``position`` among the Modelo's editions, oldest first."""
-    return edition_ids(modelo_id)[position]
+    return edition_ids(modelo_id, authority=authority)[position]
 
 
-def oldest_edition_id(modelo_id: str) -> str:
+def oldest_edition_id(modelo_id: str, *, authority: PinnedAuthorityOperation | None = None) -> str:
     """The Modelo's oldest edition."""
-    return edition_ids(modelo_id)[0]
+    return edition_ids(modelo_id, authority=authority)[0]
 
 
-def newest_edition_id(modelo_id: str) -> str:
+def newest_edition_id(modelo_id: str, *, authority: PinnedAuthorityOperation | None = None) -> str:
     """The Modelo's newest edition."""
-    return edition_ids(modelo_id)[-1]
+    return edition_ids(modelo_id, authority=authority)[-1]
 
 
 def edition_declares(modelo_id: str, revision_id: str, casilla_id: str) -> bool:
@@ -100,9 +123,34 @@ class DemoCase:
     revision: str
     result_casilla: str | None
     expected_result: Decimal | None
-    filing_year: int = field(default_factory=supported_horizon_year)
+    filing_year: int
     authority_grade: RegistryAuthorityGrade = RegistryAuthorityGrade.FILING
     period: str = "4T"
+
+
+def create_demo_case(
+    modelo: str,
+    revision: str,
+    result_casilla: str | None,
+    expected_result: Decimal | None,
+    *,
+    authority: GovernedFactSource,
+    filing_year: int | None = None,
+    authority_grade: RegistryAuthorityGrade = RegistryAuthorityGrade.FILING,
+    period: str = "4T",
+) -> DemoCase:
+    """Construct a :class:`DemoCase` with ``filing_year`` defaulted from ``authority``."""
+    return create_governed_dataclass(
+        DemoCase,
+        authority=authority,
+        modelo=modelo,
+        revision=revision,
+        result_casilla=result_casilla,
+        expected_result=expected_result,
+        filing_year=supported_horizon_year(authority) if filing_year is None else filing_year,
+        authority_grade=authority_grade,
+        period=period,
+    )
 
 
 _SECTOR_DEDUCTION_SUM_PREFIX = "iva.anual.sector-diferenciado-"
@@ -211,33 +259,41 @@ _SPECS = (
 )
 
 
-def _demo_cases(specs: tuple[_Spec, ...]) -> tuple[DemoCase, ...]:
+def _demo_cases(specs: tuple[_Spec, ...], *, authority: PinnedAuthorityOperation) -> tuple[DemoCase, ...]:
     """Resolve each spec's edition and the newest supported year in which it serves the spec's period."""
     cases: list[DemoCase] = []
-    with bundled_indexed_authority().operation() as operation:
-        support = operation.supported_filing_years()
-        for spec in specs:
-            revision_id = edition_id(spec.modelo, spec.edition)
-            revision = operation.revision(spec.modelo, revision_id)
-            selector = revision.period_selector
-            year = next(
-                year
-                for year in reversed(support.years)
-                if selector.includes_year(year)
-                and spec.period in {str(token) for token in selector.periods_for_year(year)}
+    support = authority.supported_filing_years()
+    for spec in specs:
+        revision_id = edition_id(spec.modelo, spec.edition, authority=authority)
+        revision = authority.revision(spec.modelo, revision_id)
+        selector = revision.period_selector
+        year = next(
+            year
+            for year in reversed(support.years)
+            if selector.includes_year(year) and spec.period in {str(token) for token in selector.periods_for_year(year)}
+        )
+        cases.append(
+            DemoCase(
+                spec.modelo,
+                revision_id,
+                spec.result_casilla,
+                spec.expected_result,
+                filing_year=year,
+                authority_grade=spec.grade,
+                period=spec.period,
             )
-            cases.append(
-                DemoCase(
-                    spec.modelo,
-                    revision_id,
-                    spec.result_casilla,
-                    spec.expected_result,
-                    filing_year=year,
-                    authority_grade=spec.grade,
-                    period=spec.period,
-                )
-            )
+        )
     return tuple(cases)
 
 
-DEMO_CASES = _demo_cases(_SPECS)
+def demo_cases(authority: PinnedAuthorityOperation | None = None) -> tuple[DemoCase, ...]:
+    """Return the fictional registry workbook demo cases resolved against ``authority``."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return demo_cases(operation)
+    selected: PinnedAuthorityOperation = authority
+    return _DEMO_CASES_CACHE.get_or_compute(
+        selected,
+        "demo_cases",
+        lambda: _demo_cases(_SPECS, authority=selected),
+    )

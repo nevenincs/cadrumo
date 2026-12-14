@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.tests.persona_expectations import per_period_modelos, values_in_force
 from cadrumo.tests.persona_types import ExpectedDeadline, ExpectedObligation, ExpectedValue, Persona, YearEnvelope
 
@@ -143,7 +144,8 @@ def _stated_figures(year: int, value: ExpectedValue) -> list[tuple[str, str | No
         ("casilla", casilla, amount, None) for casilla, amount in value.casillas
     ]
     if value.roles:
-        held = edition_identities(value.modelo, year, value.period)
+        with bundled_indexed_authority().operation() as operation:
+            held = edition_identities(value.modelo, year, value.period, authority=operation)
         for key, amount in value.roles:
             casilla = resolve(held, key)
             stated.append(("casilla", casilla, amount, None if casilla is not None else f"role:{key}"))

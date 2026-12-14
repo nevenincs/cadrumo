@@ -145,7 +145,7 @@ def _composed_families(
     }
 
 
-def _workspace_families() -> Mapping[str, tuple[str, ...]]:
+def workspace_families() -> Mapping[str, tuple[str, ...]]:
     """Return the shared wording families the desktop Modelo workspace composes, as ``prefix -> members``.
 
     Each member set is the application vocabulary the window renders, read from
@@ -199,14 +199,7 @@ def _workspace_families() -> Mapping[str, tuple[str, ...]]:
     return MappingProxyType(families)
 
 
-#: The Modelo and declarations wording every frontend shares, as the desktop
-#: workspace composes it at runtime. Unlike the shell's own families, the
-#: members are not spelled out again: :data:`WORKSPACE_KEYS` expands them.
-WORKSPACE_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = _workspace_families()
-
-#: The keys the Modelo workspace names literally, shared and desktop-only,
-#: with every family member.
-WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
+_LITERAL_WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
     {
         "desktop.declarations.aeat_sync",
         "desktop.declarations.close",
@@ -690,7 +683,15 @@ WORKSPACE_KEYS: Final[frozenset[str]] = frozenset(
         "workspace.modelo.value.not_known_yet",
         "workspace.modelo.was",
     }
-) | frozenset(f"{prefix}{member}" for prefix, members in WORKSPACE_FAMILIES.items() for member in members)
+)
+
+
+def workspace_keys() -> frozenset[str]:
+    """Return the Modelo workspace keys, literal and family-expanded."""
+    return _LITERAL_WORKSPACE_KEYS | frozenset(
+        f"{prefix}{member}" for prefix, members in workspace_families().items() for member in members
+    )
+
 
 #: The spending categories the ledger names, and finds by the words a
 #: statement prints for them.

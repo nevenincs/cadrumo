@@ -68,9 +68,9 @@ from ..desktop_assets_keys import (
     ASSET_SHARED_KEYS,
 )
 from ..desktop_chrome import (
-    DESKTOP_CHROME_FAMILIES,
-    DESKTOP_CHROME_KEYS,
     DESKTOP_LOCALES,
+    desktop_chrome_families,
+    desktop_chrome_keys,
     desktop_chrome_strings,
     shell_key_references,
 )
@@ -217,5 +217,5 @@ def test_the_shell_names_the_families_and_every_member_is_declared() -> None:
     _, templates = shell_key_references(_FRONTEND_SOURCE)
 
     assert set(ASSET_FAMILIES) <= templates
-    assert set(ASSET_FAMILIES) <= DESKTOP_CHROME_FAMILIES.keys()
-    assert ASSET_KEYS <= DESKTOP_CHROME_KEYS
+    assert set(ASSET_FAMILIES) <= desktop_chrome_families().keys()
+    assert desktop_chrome_keys() >= ASSET_KEYS

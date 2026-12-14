@@ -76,7 +76,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from decimal import Decimal
-from functools import cache, partial
+from functools import partial
 from pathlib import Path
 from typing import Final
 
@@ -241,7 +241,6 @@ __all__ = [
 ]
 
 
-@cache
 def _presenter() -> PresenterIdentity:
     """Build the example presenter on first use.
 
@@ -259,7 +258,6 @@ _TAXPAYER: Final = TaxpayerIdentityFacts(legal_name=None, given_name="Ana", surn
 _CHARGE_IBAN: Final = "ES9121000418450200051332"
 
 
-@cache
 def _m390_product_software_identity() -> AeatProductSoftwareIdentity:
     """Build Modelo 390's example software identity on first use; see :func:`_presenter`."""
     return AeatProductSoftwareIdentity(
@@ -269,7 +267,6 @@ def _m390_product_software_identity() -> AeatProductSoftwareIdentity:
     )
 
 
-@cache
 def _product_software_identity() -> AeatProductSoftwareIdentity:
     """Build Modelo 303's example software identity on first use; see :func:`_presenter`."""
     return AeatProductSoftwareIdentity(
@@ -775,12 +772,10 @@ _M190_PERCEPTOR_ROW_TOTAL_BINDINGS: Final = (
 )
 
 
-@cache
 def _bundled_modelo(modelo_id: str) -> ModeloDefinition:
     return load_modelo_directory(bundled_path("registry", "aeat") / "modelos" / modelo_id)
 
 
-@cache
 def _bundled_support() -> SupportedFilingYearsCatalogue:
     return load_shared_catalogues(bundled_path("registry", "aeat")).require_supported_filing_years()
 

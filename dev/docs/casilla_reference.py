@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cadrumo.core.directory_scan import scan_directory
+from cadrumo.domain.calculations.registry.authority import ValidatedRegistryAuthority
 from dev.paths import REPO_ROOT, UTF_8
 from dev.registry.compiler.authority import compiled_bundled_authority
 from dev.registry.compiler.authority_state import compiler_generation
@@ -113,8 +113,8 @@ def generate_casilla_reference(docs_root: Path, *, repo_root: Path | None = None
     language = display_language()
     # Compile first, then read the generation: compiling is what advances it, so
     # reading it first would file this render under the previous generation.
-    compiled_bundled_authority()
-    result, index_rst = _bundled_reference(repo_root, language, compiler_generation())
+    compiled = compiled_bundled_authority()
+    result, index_rst = _bundled_reference(repo_root, language, compiler_generation(), compiled)
     out_dir = docs_root / CASILLA_REFERENCE_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     index_path = out_dir / "index.rst"
@@ -128,11 +128,16 @@ def generate_casilla_reference(docs_root: Path, *, repo_root: Path | None = None
     return result
 
 
-@lru_cache(maxsize=4)
+_BUNDLED_REFERENCE_CACHE: OrderedDict[tuple[Path, OutputLanguage, int], tuple[CasillaReferenceResult, str]] = (
+    OrderedDict()
+)
+
+
 def _bundled_reference(
     repo_root: Path,
     language: OutputLanguage,
     registry_generation: int,
+    authority: ValidatedRegistryAuthority,
 ) -> tuple[CasillaReferenceResult, str]:
     """Render the whole bundled reference once per (root, language, registry).
 
@@ -149,14 +154,24 @@ def _bundled_reference(
         registry_generation: :func:`~dev.registry.compiler.authority_state.compiler_generation`
             observed after the bundled authority was compiled, so an edit to any
             registry source, or a compiler reset, rerenders.
+        authority: The compiled bundled authority to project from.
 
     Returns:
         The render result and the rendered toctree index page.
     """
-    records = project_casilla_search_records()[0]
+    cache_key = (repo_root, language, registry_generation)
+    cached = _BUNDLED_REFERENCE_CACHE.get(cache_key)
+    if cached is not None:
+        _BUNDLED_REFERENCE_CACHE.move_to_end(cache_key)
+        return cached
+    records = project_casilla_search_records(authority)[0]
     schema = compile_schema(records, language)
     result = render_casilla_reference(repo_root, records=records, language=language, schema=schema)
-    return result, render_index(result.pages, schema, language)
+    rendered = (result, render_index(result.pages, schema, language))
+    _BUNDLED_REFERENCE_CACHE[cache_key] = rendered
+    while len(_BUNDLED_REFERENCE_CACHE) > 4:
+        _BUNDLED_REFERENCE_CACHE.popitem(last=False)
+    return rendered
 
 
 def _remove_generated_rst(out_dir: Path, keep: frozenset[Path]) -> None:

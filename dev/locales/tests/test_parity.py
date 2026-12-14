@@ -14,7 +14,7 @@ from cadrumo.tests.log_records import delivered_records
 from ..ast_scanner import scan_namespace_markers, scan_source_tree
 from ..casilla_keys import is_delta_keyed_leaf
 from ..cli import app
-from ..desktop_chrome import DESKTOP_CHROME_KEYS, desktop_chrome_strings
+from ..desktop_chrome import desktop_chrome_keys, desktop_chrome_strings
 from ..errors import LocaleError
 from ..form_layout_heading_scan import scan_form_layout_heading_keys
 from ..locale_nodes import LocaleNode
@@ -211,7 +211,7 @@ def locales_state(manager):
     # Desktop shell keys are projected from the app, runtime, and service owners
     # into one generated locale resource. Compare those concrete references with
     # the same composed output, not only the app catalogue directory.
-    desktop_strings = desktop_chrome_strings(manager.locales_dir, keys=DESKTOP_CHROME_KEYS)
+    desktop_strings = desktop_chrome_strings(manager.locales_dir, keys=desktop_chrome_keys())
     # Casilla leaves are stored only where a locale holds distinct text, so their key sets differ
     # by design; their coverage is judged through resolution by the casilla catalogue.
     # Form layout headings are optional registry-declared translations, judged by the layout heading tests.

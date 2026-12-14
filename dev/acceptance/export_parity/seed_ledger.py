@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from .scenario import (
-    ASSETS,
     build_year,
+    scenario_assets,
 )
 from .seed_assets import AssetSeedStage
 from .seed_invoices import InvoiceSeedStage
@@ -12,7 +12,7 @@ from .seed_invoices import InvoiceSeedStage
 
 def _register_year_assets(self: LedgerSeedStage, year: int) -> None:
     """Register year assets."""
-    for asset in ASSETS:
+    for asset in scenario_assets():
         carried_in = year == self.first_year and asset.in_service.year < year
         if (asset.in_service.year == year or carried_in) and self._pending(f"register-{asset.asset_id}"):
             self._asset(asset, carried_in=carried_in)

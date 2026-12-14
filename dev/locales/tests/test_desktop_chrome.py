@@ -21,9 +21,9 @@ from dev.paths import REPO_ROOT
 from .. import chrome_projection, desktop_chrome
 from ..desktop_chrome import (
     DESKTOP_CHROME_AWAITING_CONSUMER,
-    DESKTOP_CHROME_FAMILIES,
-    DESKTOP_CHROME_KEYS,
     DESKTOP_LOCALES,
+    desktop_chrome_families,
+    desktop_chrome_keys,
     desktop_chrome_strings,
     main,
     refuse_unbuilt_shell_keys,
@@ -183,7 +183,7 @@ def test_every_declared_key_is_authored_in_all_four_canonical_catalogues(tmp_pat
     for locale in DESKTOP_LOCALES:
         assert (
             set(written[locale])
-            == DESKTOP_CHROME_KEYS
+            == desktop_chrome_keys()
             | desktop_chrome.DESKTOP_NAVIGATION_LABEL_KEYS
             | desktop_chrome.DESKTOP_NAVIGATION_KEYWORD_KEYS
         ), locale
@@ -268,14 +268,14 @@ _AWAITING_CONSUMER_CEILING = frozenset(
 
 
 def test_keys_awaiting_their_consumer_are_declared_and_only_ever_shrink() -> None:
-    assert DESKTOP_CHROME_AWAITING_CONSUMER <= DESKTOP_CHROME_KEYS, "an awaiting key must still be declared"
+    assert desktop_chrome_keys() >= DESKTOP_CHROME_AWAITING_CONSUMER, "an awaiting key must still be declared"
     assert DESKTOP_CHROME_AWAITING_CONSUMER <= _AWAITING_CONSUMER_CEILING, (
         "a new key belongs in the regular declaration with the shell source that names it, not in the awaiting set"
     )
 
 
 def test_no_key_awaiting_its_consumer_is_named_by_the_shell() -> None:
-    named = sorted(_used_keys(_FRONTEND_SOURCE, DESKTOP_CHROME_FAMILIES) & DESKTOP_CHROME_AWAITING_CONSUMER)
+    named = sorted(_used_keys(_FRONTEND_SOURCE, desktop_chrome_families()) & DESKTOP_CHROME_AWAITING_CONSUMER)
 
     assert named == [], (
         "the shell now names these keys: remove them from DESKTOP_CHROME_AWAITING_CONSUMER "
@@ -302,9 +302,10 @@ def test_the_locale_key_scan_reads_the_declaration(tmp_path: Path) -> None:
     # The tax key source excludes independently owned service chrome; generation merges both catalogues.
     keys = LocaleManager(tmp_path, LOCALES_DIR).get_codebase_keys()
 
+    chrome_keys = desktop_chrome_keys()
     service_prefixes = tuple(f"{namespace}.{family}." for namespace, family in SERVICE_FAMILIES)
-    service_keys = {key for key in DESKTOP_CHROME_KEYS if key.startswith(service_prefixes) or key in SERVICE_KEYS}
-    assert keys >= DESKTOP_CHROME_KEYS - service_keys
+    service_keys = {key for key in chrome_keys if key.startswith(service_prefixes) or key in SERVICE_KEYS}
+    assert keys >= chrome_keys - service_keys
     assert keys.isdisjoint(service_keys)
 
 
@@ -367,10 +368,10 @@ def _unserved_literal_calls(source: Path, served: frozenset[str]) -> dict[str, l
 def _served_keys() -> frozenset[str]:
     """Return every key the generated window catalogue carries, families expanded."""
     expanded = frozenset(
-        f"{prefix}{member}" for prefix, members in DESKTOP_CHROME_FAMILIES.items() for member in members
+        f"{prefix}{member}" for prefix, members in desktop_chrome_families().items() for member in members
     )
     return (
-        DESKTOP_CHROME_KEYS
+        desktop_chrome_keys()
         | expanded
         | desktop_chrome.DESKTOP_NAVIGATION_LABEL_KEYS
         | desktop_chrome.DESKTOP_NAVIGATION_KEYWORD_KEYS

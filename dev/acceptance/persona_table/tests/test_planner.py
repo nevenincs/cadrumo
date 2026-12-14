@@ -250,10 +250,10 @@ def test_the_sweep_still_exports_the_planner_names_it_moved() -> None:
 
 
 def test_the_sociedad_limitada_plan_builds_at_a_horizon_whose_prior_year_edition_lacks_the_incn_binding() -> None:
-    envelope = planner.registry_envelope()
-    persona = planner.persona_under_horizon("sociedad-limitada", envelope.horizon)
-    (entry,) = (item for item in persona.attested_prior_values if item.where_declared)
     with bundled_indexed_authority().operation() as operation:
+        envelope = planner.registry_envelope(operation)
+        persona = planner.persona_under_horizon(operation, "sociedad-limitada", envelope.horizon)
+        (entry,) = (item for item in persona.attested_prior_values if item.where_declared)
         lacking = [
             year
             for year in range(envelope.floor, envelope.horizon + 1)
@@ -262,6 +262,6 @@ def test_the_sociedad_limitada_plan_builds_at_a_horizon_whose_prior_year_edition
                 operation.revision_for_context(entry.modelo, filing_year=year, period=entry.period)
             )
         ]
-    assert lacking
-    plans, _emitted = planner.plan_rows("sociedad-limitada", max(lacking) + 1)
+        assert lacking
+        plans, _emitted = planner.plan_rows("sociedad-limitada", max(lacking) + 1, authority=operation)
     assert plans

@@ -22,7 +22,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import filing_
 from .. import workbook_demo
 from ..compiler.authority import compiled_bundled_authority
 from ..workbook_demo import build_demonstration_plan
-from ..workbook_demo_cases import DEMO_CASES
+from ..workbook_demo_cases import demo_cases
 from ..workbook_demo_inputs import demonstration_inputs
 from .authored_edition_support import authored_revisions
 from .workbook_demo_oracle_support import expected_result, numeric_inputs
@@ -63,7 +63,7 @@ def _assert_156_form_shows_members_and_declarant(plan, values: dict[str, Decimal
 
 
 def test_156_calendar_keeps_status_and_money_as_independent_facts() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "156")
+    case = next(case for case in demo_cases() if case.modelo == "156")
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = {str(value.casilla_id): value.value for value in inputs.values}
@@ -86,7 +86,7 @@ def test_156_calendar_keeps_status_and_money_as_independent_facts() -> None:
 
 
 def test_156_amendment_marks_share_one_source_and_preserve_unknown() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "156")
+    case = next(case for case in demo_cases() if case.modelo == "156")
     _snapshot, plan = build_demonstration_plan(case)
     marks = [
         c
@@ -111,7 +111,7 @@ def test_156_amendment_marks_share_one_source_and_preserve_unknown() -> None:
 
 
 def test_156_receipt_checks_are_derived_from_registered_predicates() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "156")
+    case = next(case for case in demo_cases() if case.modelo == "156")
     snapshot, plan = build_demonstration_plan(case)
     checks = [c for c in plan.formula_cells if c.address.tab is TabName.FORM and '"Falta dato"' in c.formula]
     assert len(checks) == len(snapshot.revision.verification_predicates) == 3
@@ -128,7 +128,7 @@ def test_156_receipt_checks_are_derived_from_registered_predicates() -> None:
 
 
 def test_308_refund_form_compiles_declared_quotas_and_preserves_unknown_branches() -> None:
-    case = next(c for c in DEMO_CASES if c.modelo == "308")
+    case = next(c for c in demo_cases() if c.modelo == "308")
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = numeric_inputs(inputs)
@@ -153,7 +153,7 @@ def test_308_refund_form_compiles_declared_quotas_and_preserves_unknown_branches
 
 
 def test_309_payment_copy_and_liquidation_share_one_live_result() -> None:
-    case = next(c for c in DEMO_CASES if c.modelo == "309")
+    case = next(c for c in demo_cases() if c.modelo == "309")
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = numeric_inputs(inputs)
@@ -179,7 +179,7 @@ def test_309_payment_copy_and_liquidation_share_one_live_result() -> None:
 def test_309_historical_example_keeps_seven_rows_and_cannot_acquire_filing_authority() -> None:
     floor = filing_year_envelope().floor
     covering = str(revision_covering("309", floor).id)
-    case = next(c for c in DEMO_CASES if c.modelo == "309" and c.revision == covering)
+    case = next(c for c in demo_cases() if c.modelo == "309" and c.revision == covering)
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = numeric_inputs(inputs)

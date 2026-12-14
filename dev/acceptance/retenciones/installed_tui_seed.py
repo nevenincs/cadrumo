@@ -11,7 +11,7 @@ from .cli_annual_source import annual_source_revision, attest_annual_no_activity
 from .cli_contracts import ACTOR, RetencionesInstalledCliError
 from .cli_observations import require_result, required_text
 from .cli_profile import create_withholding_profile
-from .scenario import SUPPORTED_YEAR, InstalledAnnualCliSlice, build_installed_annual_cli_slices
+from .scenario import InstalledAnnualCliSlice, build_installed_annual_cli_slices, supported_year
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,7 +33,7 @@ def seed_withholding_work(cli: InstalledCli, *, year: int) -> tuple[WithholdingW
     they never become invented zero filings. Modelo 115's separately attested
     zero quarters remain source work for the annual relation.
     """
-    if year != SUPPORTED_YEAR:
+    if year != supported_year():
         raise ValueError("the withholding continuation has independent oracles only for the supported year")
     _create_continuation_profile(cli, year)
     sources: list[WithholdingWork] = []

@@ -27,6 +27,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.tests.personas import persona_ids
 from dev.acceptance.installed_cli import InstalledCliError
 from dev.exit_codes import FAILED, OK
@@ -115,9 +116,9 @@ def label(plan: HorizonPlan) -> str:
     return f"{plan.persona}@{plan.horizon}"
 
 
-def _chosen_horizons(horizons: Sequence[int]) -> list[int]:
+def _chosen_horizons(horizons: Sequence[int], *, authority: PinnedAuthorityOperation) -> list[int]:
     """The registry envelope's replay horizons, newest first, narrowed to ``horizons`` when any are named."""
-    available = replay_horizons(registry_envelope())
+    available = replay_horizons(registry_envelope(authority))
     unknown = sorted(set(horizons) - set(available))
     if unknown:
         raise ValueError(f"horizons {unknown} are outside the registry envelope {list(available)}")
@@ -154,22 +155,23 @@ def horizon_plans(
     and ``periods`` narrow the rows; ``keys``, when given, keeps only the rows it names (a key with a horizon only at
     that horizon). A persona and horizon without a wanted row is not a case.
     """
-    chosen = _chosen_horizons(horizons)
-    candidates = (
-        HorizonPlan(
-            persona,
-            horizon,
-            _wanted(
-                unfiltered_plan(persona, horizon)[1],
-                modelos,
-                periods,
-                None if keys is None else allowed_at(keys, persona, horizon),
-            ),
+    with bundled_indexed_authority().operation() as operation:
+        chosen = _chosen_horizons(horizons, authority=operation)
+        candidates = (
+            HorizonPlan(
+                persona,
+                horizon,
+                _wanted(
+                    unfiltered_plan(persona, horizon, authority=operation)[1],
+                    modelos,
+                    periods,
+                    None if keys is None else allowed_at(keys, persona, horizon),
+                ),
+            )
+            for persona in personas
+            for horizon in chosen
         )
-        for persona in personas
-        for horizon in chosen
-    )
-    return [plan for plan in candidates if plan.keys]
+        return [plan for plan in candidates if plan.keys]
 
 
 def _named_keys(reason: str) -> frozenset[ReturnKey]:

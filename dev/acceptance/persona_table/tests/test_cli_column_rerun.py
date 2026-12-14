@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+
 from ..cli_column.case import CasePlace, CaseSpec
 from ..cli_column.driver import CalculateMode, CaseSummary
 from ..cli_column.hygiene import Redactor
@@ -54,7 +56,8 @@ def test_a_keys_file_round_trips_and_a_malformed_one_is_refused(tmp_path: Path) 
 
 
 def _envelope_horizons() -> list[int]:
-    envelope = registry_envelope()
+    with bundled_indexed_authority().operation() as operation:
+        envelope = registry_envelope(operation)
     return list(range(envelope.horizon, envelope.floor - 1, -1))
 
 

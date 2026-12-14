@@ -20,7 +20,8 @@ from cadrumo.application.aggregation.withholding_recognition import (
     WithholdingRecipientTaxStatus,
 )
 from cadrumo.core.link_safety import is_link_like
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from dev.packaging.command_execution import run_command
 from dev.paths import AUTHORITY_ROOT_ENV, REPO_ROOT, UTF_8
 from dev.product_environment import ambient_product_settings_removed
@@ -32,14 +33,25 @@ DEMO_ROOT = VAR_ROOT / "readme-demo"
 DEMO_VALUE = "readme-demo-only-synthetic-passphrase-2026"
 
 
-def _demo_coordinate() -> tuple[int, str]:
-    """The demo's filing year and the Modelo 115 revision the pinned authority selects for its first quarter."""
-    with bundled_indexed_authority().operation() as operation:
-        year = operation.supported_filing_years().horizon
-        return year, str(operation.revision_for_context("115", filing_year=year, period="1T").id)
+_DEMO_COORDINATE_CACHE: GovernedProjectionCache[str, tuple[int, str]] = GovernedProjectionCache()
 
 
-DEMO_YEAR, DEMO_REVISION_ID = _demo_coordinate()
+def demo_coordinate(authority: PinnedAuthorityOperation | None = None) -> tuple[int, str]:
+    """The demo's filing year and the Modelo 115 revision ``authority`` selects for its first quarter."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return demo_coordinate(operation)
+    selected: PinnedAuthorityOperation = authority
+    return _DEMO_COORDINATE_CACHE.get_or_compute(
+        selected,
+        "demo_coordinate",
+        lambda: (
+            year := selected.supported_filing_years().horizon,
+            str(selected.revision_for_context("115", filing_year=year, period="1T").id),
+        ),
+    )
+
+
 CLI_BOOTSTRAP = "from cadrumo_runtime.host.frontend.cli.bootstrap import main; main()"
 
 
@@ -149,7 +161,7 @@ def prepare_demo() -> None:
         "--activity",
         "design",
         "--activity-start-date",
-        f"{DEMO_YEAR}-01-01",
+        f"{(demo_year := demo_coordinate()[0])}-01-01",
         "--tax-residence-jurisdiction-scope",
         "common_regime",
         "--tax-residence-ccaa",
@@ -189,7 +201,7 @@ def prepare_demo() -> None:
         environment=environment,
         secrets=profile_secrets,
     )  # fmt: skip
-    paid_on = date(DEMO_YEAR, 3, 15)
+    paid_on = date(demo_year, 3, 15)
     invoice_output = _run_cli(
         "rent invoice setup",
         "--format", "json", "--profile-secrets-stdin",
@@ -197,7 +209,7 @@ def prepare_demo() -> None:
         "--kind", "received",
         "--counterparty-name", "Arrendador Ejemplo SL",
         "--counterparty-nif", "B12345674",
-        "--invoice-number", f"M115-RENT-{DEMO_YEAR}-001",
+        "--invoice-number", f"M115-RENT-{demo_year}-001",
         "--invoice-date", paid_on.isoformat(),
         "--country-code", "ES",
         "--taxable-base", "2700.00", "--iva-rate", "21",
@@ -236,7 +248,7 @@ def prepare_demo() -> None:
             ),
             recipient_province_code="28",
             modality="1",
-            accrual_year=DEMO_YEAR,
+            accrual_year=demo_year,
             withholding_percentage=Decimal("19.00"),
         ),
     )
@@ -244,7 +256,7 @@ def prepare_demo() -> None:
         "rent retencion setup",
         "--format", "json", "--profile-secrets-stdin",
         "app", "modelo", "aggregate",
-        "--modelo", "115", "--year", str(DEMO_YEAR), "--period", "1T",
+        "--modelo", "115", "--year", str(demo_year), "--period", "1T",
         "--received-invoice-retencion", request.model_dump_json(),
         environment=environment,
         secrets=profile_secrets,

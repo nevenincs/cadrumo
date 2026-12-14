@@ -35,8 +35,8 @@ def export_readback_reason(plan: PlannedRow, values: list[ExpectedValue], output
 
     A file the registry parser cannot read is itself an export defect, reported as the reason.
     """
-    casillas = edition_identities(plan.modelo, plan.year, plan.period)
     with bundled_indexed_authority().operation() as operation:
+        casillas = edition_identities(plan.modelo, plan.year, plan.period, authority=operation)
         revision = operation.revision_for_context(plan.modelo, filing_year=plan.year, period=plan.period)
         full = operation.revision_with_export_layouts(plan.modelo, revision.id)
         layout = full.export_layouts[0]

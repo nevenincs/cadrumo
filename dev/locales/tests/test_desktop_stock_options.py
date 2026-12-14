@@ -15,7 +15,7 @@ import pytest
 from cadrumo.application.inventory.registered_options_operation import INVENTORY_OPTION_FAMILIES
 from dev.paths import REPO_ROOT
 
-from ..desktop_chrome import DESKTOP_CHROME_KEYS
+from ..desktop_chrome import desktop_chrome_keys
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -64,4 +64,4 @@ def test_every_choice_served_has_its_words_declared_for_the_shell(family: str) -
     prefix = f"application.inventory.labels.{family}."
     members = {member.value for name, enum in INVENTORY_OPTION_FAMILIES if name == family for member in enum}
 
-    assert {key.removeprefix(prefix) for key in DESKTOP_CHROME_KEYS if key.startswith(prefix)} == members
+    assert {key.removeprefix(prefix) for key in desktop_chrome_keys() if key.startswith(prefix)} == members

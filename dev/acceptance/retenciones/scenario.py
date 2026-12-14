@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
-from functools import cache
 from typing import Final
 
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
 from dev.acceptance.iva.filing_year import newest_journey_year
 
 BRIEF_ID = "RETENCIONES-01"
@@ -49,15 +49,29 @@ _SCENARIO_COORDINATES: Final = (
     ("190", "0A"),
     ("193", "0A"),
 )
-# The newest filing year the pinned authority authors for every coordinate above.
-SUPPORTED_YEAR: Final = newest_journey_year(coordinates=_SCENARIO_COORDINATES).year
+_SUPPORTED_YEAR_CACHE: GovernedProjectionCache[str, int] = GovernedProjectionCache()
+_REVISION_CACHE: GovernedProjectionCache[tuple[str, int, str], str] = GovernedProjectionCache()
 
 
-@cache
-def _revision(modelo: str, year: int, period: str) -> str:
-    """The revision the pinned authority selects for the coordinate."""
-    with bundled_indexed_authority().operation() as operation:
-        return str(operation.revision_for_context(modelo, filing_year=year, period=period).id)
+def supported_year(authority: PinnedAuthorityOperation | None = None) -> int:
+    """The newest filing year the pinned authority authors for every coordinate above."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return supported_year(operation)
+    return _SUPPORTED_YEAR_CACHE.get_or_compute(
+        authority,
+        "supported_year",
+        lambda: newest_journey_year(coordinates=_SCENARIO_COORDINATES).year,
+    )
+
+
+def _revision(modelo: str, year: int, period: str, *, authority: PinnedAuthorityOperation) -> str:
+    """The revision ``authority`` selects for the coordinate."""
+    return _REVISION_CACHE.get_or_compute(
+        authority,
+        (modelo, year, period),
+        lambda: str(authority.revision_for_context(modelo, filing_year=year, period=period).id),
+    )
 
 
 class EvidenceState(StrEnum):
@@ -286,7 +300,9 @@ def money(value: Decimal) -> Decimal:
 
 
 def build_installed_periodic_cli_slices(
-    year: int = SUPPORTED_YEAR,
+    year: int | None = None,
+    *,
+    authority: PinnedAuthorityOperation | None = None,
 ) -> tuple[InstalledPeriodicCliSlice, ...]:
     """Return the two public CLI-to-periodic-return acceptance slices.
 
@@ -297,17 +313,22 @@ def build_installed_periodic_cli_slices(
     annual driver reuses these inputs rather than introducing a second capture
     channel.
     """
-    if year != SUPPORTED_YEAR:
-        raise ValueError(f"{INSTALLED_CLI_SCENARIO_VERSION} is grounded only for {SUPPORTED_YEAR}")
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return build_installed_periodic_cli_slices(year, authority=operation)
+    expected_year = supported_year(authority)
+    selected_year = expected_year if year is None else year
+    if selected_year != expected_year:
+        raise ValueError(f"{INSTALLED_CLI_SCENARIO_VERSION} is grounded only for {expected_year}")
 
     professional = InstalledPeriodicCliSlice(
         slice_id="professional-111-q2-partial-payments",
         modelo="111",
-        revision=_revision("111", year, "2T"),
+        revision=_revision("111", selected_year, "2T", authority=authority),
         layout_id="modelo-111-fichero-boe",
         period="2T",
-        invoice_number=f"RET-PROF-{year}-001",
-        invoice_date=date(year, 3, 31),
+        invoice_number=f"RET-PROF-{selected_year}-001",
+        invoice_date=date(selected_year, 3, 31),
         counterparty_name=PROFESSIONAL_RAZON_SOCIAL,
         counterparty_nif=PROFESSIONAL_NIF,
         income_kind="professional",
@@ -319,16 +340,16 @@ def build_installed_periodic_cli_slices(
         allocations=(
             PaymentAllocation(
                 allocation_id="professional-q2-payment-a",
-                payment_event_id=f"professional-payment-{year}-04-02",
-                paid_on=date(year, 4, 2),
+                payment_event_id=f"professional-payment-{selected_year}-04-02",
+                paid_on=date(selected_year, 4, 2),
                 allocated_base=Decimal("300.00"),
                 allocated_withholding=Decimal("57.00"),
                 allocated_settlement=Decimal("306.00"),
             ),
             PaymentAllocation(
                 allocation_id="professional-q2-payment-b",
-                payment_event_id=f"professional-payment-{year}-06-30",
-                paid_on=date(year, 6, 30),
+                payment_event_id=f"professional-payment-{selected_year}-06-30",
+                paid_on=date(selected_year, 6, 30),
                 allocated_base=Decimal("200.00"),
                 allocated_withholding=Decimal("38.00"),
                 allocated_settlement=Decimal("204.00"),
@@ -351,11 +372,11 @@ def build_installed_periodic_cli_slices(
     rent = InstalledPeriodicCliSlice(
         slice_id="urban-rent-115-q2-invoice",
         modelo="115",
-        revision=_revision("115", year, "2T"),
+        revision=_revision("115", selected_year, "2T", authority=authority),
         layout_id="modelo-115-fichero-boe",
         period="2T",
-        invoice_number=f"RET-RENT-{year}-001",
-        invoice_date=date(year, 6, 1),
+        invoice_number=f"RET-RENT-{selected_year}-001",
+        invoice_date=date(selected_year, 6, 1),
         counterparty_name=LANDLORD_RAZON_SOCIAL,
         counterparty_nif=LANDLORD_NIF,
         income_kind="urban_rent",
@@ -367,8 +388,8 @@ def build_installed_periodic_cli_slices(
         allocations=(
             PaymentAllocation(
                 allocation_id="urban-rent-q2-payment-a",
-                payment_event_id=f"urban-rent-payment-{year}-06-05",
-                paid_on=date(year, 6, 5),
+                payment_event_id=f"urban-rent-payment-{selected_year}-06-05",
+                paid_on=date(selected_year, 6, 5),
                 allocated_base=Decimal("3000.00"),
                 allocated_withholding=Decimal("570.00"),
                 allocated_settlement=Decimal("3060.00"),
@@ -388,7 +409,7 @@ def build_installed_periodic_cli_slices(
             cadastral_reference="1234567VK4713C0001XY",
             recipient_province_code="28",
             modality="1",
-            accrual_year=year,
+            accrual_year=selected_year,
             withholding_percentage=Decimal("19.00"),
             province_code="28",
             postal_code="28001",
@@ -400,7 +421,9 @@ def build_installed_periodic_cli_slices(
 
 
 def build_installed_annual_cli_slices(
-    year: int = SUPPORTED_YEAR,
+    year: int | None = None,
+    *,
+    authority: PinnedAuthorityOperation | None = None,
 ) -> tuple[InstalledAnnualCliSlice, ...]:
     """Return the independent public-capture annual acceptance scenarios.
 
@@ -410,18 +433,23 @@ def build_installed_annual_cli_slices(
     detail row for the same recipient.  That proves grouping without turning
     the annual declaration into a new user-authored total.
     """
-    if year != SUPPORTED_YEAR:
-        raise ValueError(f"{INSTALLED_ANNUAL_CLI_SCENARIO_VERSION} is grounded only for {SUPPORTED_YEAR}")
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return build_installed_annual_cli_slices(year, authority=operation)
+    expected_year = supported_year(authority)
+    selected_year = expected_year if year is None else year
+    if selected_year != expected_year:
+        raise ValueError(f"{INSTALLED_ANNUAL_CLI_SCENARIO_VERSION} is grounded only for {expected_year}")
 
-    professional_primary, _periodic_rent = build_installed_periodic_cli_slices(year)
-    professional_second = _scenario_professional_second(year)
+    professional_primary, _periodic_rent = build_installed_periodic_cli_slices(selected_year, authority=authority)
+    professional_second = _scenario_professional_second(selected_year, authority=authority)
     property_a = Modelo180PropertyInput(
         property_key="urban-rent-property-a",
         situation="1",
         cadastral_reference="1234567VK4713C0001XY",
         recipient_province_code="28",
         modality="1",
-        accrual_year=year,
+        accrual_year=selected_year,
         withholding_percentage=Decimal("19.00"),
         province_code="28",
         postal_code="28001",
@@ -432,19 +460,21 @@ def build_installed_annual_cli_slices(
         cadastral_reference="9872023VH5797S0001WX",
         recipient_province_code="28",
         modality="1",
-        accrual_year=year,
+        accrual_year=selected_year,
         withholding_percentage=Decimal("19.00"),
         province_code="28",
         postal_code="28002",
     )
-    rent_a_q1 = _scenario_rent_a_q1(year, property_a)
-    rent_a_q2 = _scenario_rent_a_q2(year, property_a)
-    rent_b_q2 = _scenario_rent_b_q2(year, property_b)
+    rent_a_q1 = _scenario_rent_a_q1(selected_year, property_a, authority=authority)
+    rent_a_q2 = _scenario_rent_a_q2(selected_year, property_a, authority=authority)
+    rent_b_q2 = _scenario_rent_b_q2(selected_year, property_b, authority=authority)
     for capture in (professional_primary, professional_second, rent_a_q1, rent_a_q2, rent_b_q2):
         _assert_slice_consistency(capture)
 
-    modelo_180 = _scenario_modelo_180(year, property_a, property_b, rent_a_q1, rent_a_q2, rent_b_q2)
-    modelo_190 = _scenario_modelo_190(year, professional_primary, professional_second)
+    modelo_180 = _scenario_modelo_180(
+        selected_year, property_a, property_b, rent_a_q1, rent_a_q2, rent_b_q2, authority=authority
+    )
+    modelo_190 = _scenario_modelo_190(selected_year, professional_primary, professional_second, authority=authority)
     return (modelo_180, modelo_190)
 
 
@@ -512,7 +542,11 @@ def _annual_oracle(payments: tuple[Payment, ...]) -> tuple[AnnualOracle, ...]:
     return tuple(result)
 
 
-def build_scenario(year: int = SUPPORTED_YEAR) -> RetencionesScenario:
+def build_scenario(
+    year: int | None = None,
+    *,
+    authority: PinnedAuthorityOperation | None = None,
+) -> RetencionesScenario:
     """Build the pinned resident/common-regime withholding scenario.
 
     The professional 15% and urban-rental 19% rates are grounded in RIRPF
@@ -520,10 +554,15 @@ def build_scenario(year: int = SUPPORTED_YEAR) -> RetencionesScenario:
     payroll fact, not a rate engine. Capital income is deliberately scoped to
     the supported 123/193 branch and uses a supplied 19% payment fact.
     """
-    if year != SUPPORTED_YEAR:
-        raise ValueError(f"{SCENARIO_VERSION} is grounded only for {SUPPORTED_YEAR}")
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return build_scenario(year, authority=operation)
+    expected_year = supported_year(authority)
+    selected_year = expected_year if year is None else year
+    if selected_year != expected_year:
+        raise ValueError(f"{SCENARIO_VERSION} is grounded only for {expected_year}")
 
-    payments = _scenario_payments(year)
+    payments = _scenario_payments(selected_year)
     own_sale = Payment(
         source_id="own-sale-withholding",
         recipient_id="12345678Z",
@@ -531,8 +570,8 @@ def build_scenario(year: int = SUPPORTED_YEAR) -> RetencionesScenario:
         modelo="111",
         annual_modelo="190",
         scheme="actividades_profesionales",
-        invoice_date=date(year, 2, 1),
-        paid_on=date(year, 2, 10),
+        invoice_date=date(selected_year, 2, 1),
+        paid_on=date(selected_year, 2, 10),
         taxable_base=Decimal("1000"),
         withheld=Decimal("150"),
         direction=Direction.SUFFERED_ON_OWN_SALE,
@@ -546,13 +585,13 @@ def build_scenario(year: int = SUPPORTED_YEAR) -> RetencionesScenario:
         modelo="216",
         annual_modelo="296",
         scheme="nonresident_unscoped",
-        invoice_date=date(year, 9, 1),
-        paid_on=date(year, 9, 5),
+        invoice_date=date(selected_year, 9, 1),
+        paid_on=date(selected_year, 9, 5),
         taxable_base=Decimal("1000"),
         withheld=Decimal("190"),
     )
     return RetencionesScenario(
-        year=year,
+        year=selected_year,
         payments=payments,
         own_sale_withholding=own_sale,
         nonresident_boundary=nonresident,
@@ -561,22 +600,22 @@ def build_scenario(year: int = SUPPORTED_YEAR) -> RetencionesScenario:
         periodic_oracle=_periodic_oracle(payments),
         annual_oracle=_annual_oracle(payments),
         revisions=(
-            ("111", _revision("111", year, "2T")),
-            ("115", _revision("115", year, "2T")),
-            ("123", _revision("123", year, "1T")),
-            ("180", _revision("180", year, "0A")),
-            ("190", _revision("190", year, "0A")),
-            ("193", _revision("193", year, "0A")),
+            ("111", _revision("111", selected_year, "2T", authority=authority)),
+            ("115", _revision("115", selected_year, "2T", authority=authority)),
+            ("123", _revision("123", selected_year, "1T", authority=authority)),
+            ("180", _revision("180", selected_year, "0A", authority=authority)),
+            ("190", _revision("190", selected_year, "0A", authority=authority)),
+            ("193", _revision("193", selected_year, "0A", authority=authority)),
         ),
     )
 
 
-def _scenario_professional_second(year: int) -> InstalledPeriodicCliSlice:
+def _scenario_professional_second(year: int, *, authority: PinnedAuthorityOperation) -> InstalledPeriodicCliSlice:
     """Construct the independently authored professional second scenario facts."""
     return InstalledPeriodicCliSlice(
         slice_id="professional-111-q2-distinct-subclave",
         modelo="111",
-        revision=_revision("111", year, "2T"),
+        revision=_revision("111", year, "2T", authority=authority),
         layout_id="modelo-111-fichero-boe",
         period="2T",
         invoice_number=f"RET-PROF-{year}-002",
@@ -615,12 +654,14 @@ def _scenario_professional_second(year: int) -> InstalledPeriodicCliSlice:
     )
 
 
-def _scenario_rent_a_q1(year: int, property_a: Modelo180PropertyInput) -> InstalledPeriodicCliSlice:
+def _scenario_rent_a_q1(
+    year: int, property_a: Modelo180PropertyInput, *, authority: PinnedAuthorityOperation
+) -> InstalledPeriodicCliSlice:
     """Construct the independently authored rent a q1 scenario facts."""
     return InstalledPeriodicCliSlice(
         slice_id="urban-rent-115-q1-property-a",
         modelo="115",
-        revision=_revision("115", year, "1T"),
+        revision=_revision("115", year, "1T", authority=authority),
         layout_id="modelo-115-fichero-boe",
         period="1T",
         invoice_number=f"RET-RENT-{year}-101",
@@ -655,12 +696,14 @@ def _scenario_rent_a_q1(year: int, property_a: Modelo180PropertyInput) -> Instal
     )
 
 
-def _scenario_rent_a_q2(year: int, property_a: Modelo180PropertyInput) -> InstalledPeriodicCliSlice:
+def _scenario_rent_a_q2(
+    year: int, property_a: Modelo180PropertyInput, *, authority: PinnedAuthorityOperation
+) -> InstalledPeriodicCliSlice:
     """Construct the independently authored rent a q2 scenario facts."""
     return InstalledPeriodicCliSlice(
         slice_id="urban-rent-115-q2-property-a",
         modelo="115",
-        revision=_revision("115", year, "2T"),
+        revision=_revision("115", year, "2T", authority=authority),
         layout_id="modelo-115-fichero-boe",
         period="2T",
         invoice_number=f"RET-RENT-{year}-102",
@@ -695,12 +738,14 @@ def _scenario_rent_a_q2(year: int, property_a: Modelo180PropertyInput) -> Instal
     )
 
 
-def _scenario_rent_b_q2(year: int, property_b: Modelo180PropertyInput) -> InstalledPeriodicCliSlice:
+def _scenario_rent_b_q2(
+    year: int, property_b: Modelo180PropertyInput, *, authority: PinnedAuthorityOperation
+) -> InstalledPeriodicCliSlice:
     """Construct the independently authored rent b q2 scenario facts."""
     return InstalledPeriodicCliSlice(
         slice_id="urban-rent-115-q2-property-b",
         modelo="115",
-        revision=_revision("115", year, "2T"),
+        revision=_revision("115", year, "2T", authority=authority),
         layout_id="modelo-115-fichero-boe",
         period="2T",
         invoice_number=f"RET-RENT-{year}-103",
@@ -742,12 +787,14 @@ def _scenario_modelo_180(
     rent_a_q1: InstalledPeriodicCliSlice,
     rent_a_q2: InstalledPeriodicCliSlice,
     rent_b_q2: InstalledPeriodicCliSlice,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> InstalledAnnualCliSlice:
     """Construct the independently authored modelo 180 scenario facts."""
     return InstalledAnnualCliSlice(
         slice_id="urban-rent-180-annual-properties",
         modelo="180",
-        revision=_revision("180", year, "0A"),
+        revision=_revision("180", year, "0A", authority=authority),
         layout_id="modelo-180-fichero-boe",
         source_modelo="115",
         captures=(rent_a_q1, rent_a_q2, rent_b_q2),
@@ -836,13 +883,17 @@ def _scenario_modelo_180(
 
 
 def _scenario_modelo_190(
-    year: int, professional_primary: InstalledPeriodicCliSlice, professional_second: InstalledPeriodicCliSlice
+    year: int,
+    professional_primary: InstalledPeriodicCliSlice,
+    professional_second: InstalledPeriodicCliSlice,
+    *,
+    authority: PinnedAuthorityOperation,
 ) -> InstalledAnnualCliSlice:
     """Construct the independently authored modelo 190 scenario facts."""
     return InstalledAnnualCliSlice(
         slice_id="professional-190-annual-detail",
         modelo="190",
-        revision=_revision("190", year, "0A"),
+        revision=_revision("190", year, "0A", authority=authority),
         layout_id="modelo-190-fichero-boe",
         source_modelo="111",
         captures=(professional_primary, professional_second),

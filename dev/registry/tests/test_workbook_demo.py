@@ -43,7 +43,7 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import (
 from .. import workbook_demo, workbook_demo_formula_inputs
 from ..compiler.authority import compiled_bundled_authority
 from ..workbook_demo import build_demonstration_plan
-from ..workbook_demo_cases import DEMO_CASES, DemoCase
+from ..workbook_demo_cases import DemoCase, demo_cases
 from ..workbook_demo_formula_graph import scenario_leaves
 from ..workbook_demo_inputs import demonstration_inputs, demonstration_text_bindings
 from ..workbook_demo_m303 import m303_demonstration_facts
@@ -64,7 +64,7 @@ _M390_YEARS = filing_grade_exercises("390")
 
 
 def test_390_demo_preserves_live_annual_totals_and_unknown_detail() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "390")
+    case = next(case for case in demo_cases() if case.modelo == "390")
     snapshot, plan = build_demonstration_plan(case)
     assert case.authority_grade is RegistryAuthorityGrade.APPLICABILITY
     inputs, bindings = demonstration_inputs(snapshot, case)
@@ -244,7 +244,7 @@ def test_390_prorrata_keeps_each_description_with_its_five_live_fields(year: int
 
 def test_303_early_2024_demo_omits_year_end_facts_and_pages() -> None:
     early, _late = split_exercise_revisions("303", early_period="2T", late_period="3T")
-    case = next(case for case in DEMO_CASES if case.modelo == "303" and case.revision == early.id)
+    case = next(case for case in demo_cases() if case.modelo == "303" and case.revision == early.id)
     snapshot, plan = build_demonstration_plan(case)
     assert snapshot.period == "2T"
     saved, _ = m303_demonstration_facts(snapshot)
@@ -267,7 +267,7 @@ def test_303_early_2024_demo_omits_year_end_facts_and_pages() -> None:
 @pytest.mark.parametrize("year", filing_year_envelope().years)
 def test_303_demo_renders_saved_facts_and_live_registry_totals(year: int) -> None:
     case = next(
-        case for case in DEMO_CASES if case.modelo == "303" and case.filing_year == year and case.period == "4T"
+        case for case in demo_cases() if case.modelo == "303" and case.filing_year == year and case.period == "4T"
     )
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
@@ -287,10 +287,53 @@ def test_303_demo_renders_saved_facts_and_live_registry_totals(year: int) -> Non
     assert explanation.height_pixels >= 160
 
 
-@pytest.mark.parametrize(
-    ("revision", "year", "period"),
-    [(case.revision, case.filing_year, case.period) for case in DEMO_CASES if case.modelo == "303"],
-)
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Parametrize demo-case tests lazily at collection time rather than import time."""
+    name = metafunc.definition.name
+    if name == "test_303_annual_volume_matches_every_printed_addition_and_deduction":
+        metafunc.parametrize(
+            ("revision", "year", "period"),
+            [(case.revision, case.filing_year, case.period) for case in demo_cases() if case.modelo == "303"],
+        )
+        return
+    if name in {
+        "test_194_summary_and_form_share_five_transactions",
+        "test_193_expense_rows_do_not_leak_into_recipient_sections",
+        "test_190_sections_keep_recipient_identity_and_unknown_circumstances",
+        "test_189_valuation_is_not_invented_from_nominal_value",
+        "test_184_member_amounts_are_saved_declarations_not_invented_formulas",
+        "test_180_saved_recipients_remain_separate_and_missing_fields_unknown",
+        "test_136_context_is_generated_from_inputs_and_payment_remains_unknown",
+        "test_202_regime_details_do_not_invent_unavailable_profile_values",
+    }:
+        modelo = name.split("_", 2)[1]
+        metafunc.parametrize("case", [case for case in demo_cases() if case.modelo == modelo], ids=lambda c: c.revision)
+    elif name == "test_historical_222_keeps_its_year_rates_and_group_adjustments":
+        metafunc.parametrize(
+            "case",
+            [c for c in demo_cases() if c.modelo == "222" and c.filing_year < newest_authored_edition("222")],
+            ids=lambda c: c.revision,
+        )
+    elif name == "test_202_historical_rate_rows_do_not_import_later_rates":
+        metafunc.parametrize(
+            "case",
+            [c for c in demo_cases() if c.modelo == "202" and c.revision != str(open_ended_revision("202").id)],
+            ids=lambda c: c.revision,
+        )
+    elif name == "test_current_registry_generates_form_geometry_and_xlsx":
+        metafunc.parametrize("case", demo_cases(), ids=lambda case: case.modelo)
+    elif name == "test_fictional_form_projects_only_declared_identity_facts":
+        metafunc.parametrize(
+            "case",
+            [
+                case
+                for case in demo_cases()
+                if case.modelo in {"111", "115", "117", "123", "126", "128", "130", "131", "216"}
+            ],
+            ids=lambda case: f"{case.modelo}-{case.revision}",
+        )
+
+
 def test_303_annual_volume_matches_every_printed_addition_and_deduction(revision: str, year: int, period: str) -> None:
     snapshot = workbook_demo.demonstration_snapshot(
         DemoCase("303", revision, "71", Decimal("1680"), filing_year=year, period=period)
@@ -326,7 +369,7 @@ def test_303_annual_volume_matches_every_printed_addition_and_deduction(revision
 
 
 def test_322_form_uses_printed_calculations_and_independent_activity_description() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "322")
+    case = next(case for case in demo_cases() if case.modelo == "322")
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = numeric_inputs(inputs)
@@ -353,7 +396,6 @@ def test_322_form_uses_printed_calculations_and_independent_activity_description
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-@pytest.mark.parametrize("case", [case for case in DEMO_CASES if case.modelo == "194"], ids=lambda case: case.revision)
 def test_194_summary_and_form_share_five_transactions(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     with validating_governed_facts(compiled_bundled_authority()):
@@ -401,7 +443,6 @@ def test_194_summary_and_form_share_five_transactions(case: DemoCase) -> None:
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-@pytest.mark.parametrize("case", [case for case in DEMO_CASES if case.modelo == "193"], ids=lambda case: case.revision)
 def test_193_expense_rows_do_not_leak_into_recipient_sections(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     saved = annual_capital_records(snapshot)
@@ -439,7 +480,6 @@ def test_193_expense_rows_do_not_leak_into_recipient_sections(case: DemoCase) ->
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-@pytest.mark.parametrize("case", [case for case in DEMO_CASES if case.modelo == "190"], ids=lambda case: case.revision)
 def test_190_sections_keep_recipient_identity_and_unknown_circumstances(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     revision = annual_employment_records(snapshot)
@@ -480,7 +520,6 @@ def test_190_sections_keep_recipient_identity_and_unknown_circumstances(case: De
     assert plan.metadata.registry_sha not in "\n".join(str(v) for v in form_values)
 
 
-@pytest.mark.parametrize("case", [case for case in DEMO_CASES if case.modelo == "189"], ids=lambda case: case.revision)
 def test_189_valuation_is_not_invented_from_nominal_value(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     assert not snapshot.revision.formulas
@@ -501,7 +540,7 @@ def test_189_valuation_is_not_invented_from_nominal_value(case: DemoCase) -> Non
 
 
 def test_188_recipient_projection_preserves_codes_and_independent_declared_values() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "188")
+    case = next(case for case in demo_cases() if case.modelo == "188")
     snapshot, plan = build_demonstration_plan(case)
     assert not snapshot.revision.formulas
     inputs = {c.casilla_id: c for c in plan.value_cells if c.address.tab is TabName.ENTRADAS}
@@ -522,7 +561,7 @@ def test_188_recipient_projection_preserves_codes_and_independent_declared_value
 
 
 def test_188_code_constraints_reach_xlsx_even_when_input_is_unknown() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "188")
+    case = next(case for case in demo_cases() if case.modelo == "188")
     _, plan = build_demonstration_plan(case)
     workbook = load_workbook(BytesIO(materialize_export_plan(plan)), data_only=False)
     for identifier, allowed in (
@@ -542,7 +581,7 @@ def test_188_code_constraints_reach_xlsx_even_when_input_is_unknown() -> None:
 
 
 def test_188_empty_annuity_identifier_keeps_its_24_character_limit_in_xlsx() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "188")
+    case = next(case for case in demo_cases() if case.modelo == "188")
     _, plan = build_demonstration_plan(case)
     constraint = next(c for c in plan.cell_constraints if c.casilla_id == "perceptor.renta-vitalicia-identificacion")
     assert constraint.max_length == 24
@@ -556,7 +595,7 @@ def test_188_empty_annuity_identifier_keeps_its_24_character_limit_in_xlsx() -> 
 
 
 def test_185_three_months_keep_independent_sources_and_affiliation_zeros() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "185")
+    case = next(case for case in demo_cases() if case.modelo == "185")
     snapshot, plan = build_demonstration_plan(case)
     assert snapshot.filing_year == filing_year_envelope().horizon and not snapshot.revision.formulas
     inputs = {c.casilla_id: c for c in plan.value_cells if c.address.tab is TabName.ENTRADAS}
@@ -572,7 +611,7 @@ def test_185_three_months_keep_independent_sources_and_affiliation_zeros() -> No
 
 
 def test_181_compact_date_has_a_human_projection_without_changing_source() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "181")
+    case = next(case for case in demo_cases() if case.modelo == "181")
     snapshot, plan = build_demonstration_plan(case)
     assert not snapshot.revision.formulas
     source = next(
@@ -592,7 +631,6 @@ def test_181_compact_date_has_a_human_projection_without_changing_source() -> No
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-@pytest.mark.parametrize("case", [case for case in DEMO_CASES if case.modelo == "184"], ids=lambda case: case.revision)
 def test_184_member_amounts_are_saved_declarations_not_invented_formulas(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     assert not snapshot.revision.formulas
@@ -640,7 +678,7 @@ def test_184_member_amounts_are_saved_declarations_not_invented_formulas(case: D
     "raw, expected", [("0", Decimal("0")), ("-125.50", Decimal("-125.50")), ("NaN", None), ("invalid", None)]
 )
 def test_184_saved_amount_uses_numeric_casilla_despite_text_wire_slot(raw: str, expected: Decimal | None) -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "184")
+    case = next(case for case in demo_cases() if case.modelo == "184")
     snapshot, _ = build_demonstration_plan(case)
     with validating_governed_facts(compiled_bundled_authority()):
         revision = member_attribution_records(snapshot)
@@ -657,7 +695,6 @@ def test_184_saved_amount_uses_numeric_casilla_despite_text_wire_slot(raw: str, 
 
 
 @pytest.mark.usefixtures("governed_fact_scope")
-@pytest.mark.parametrize("case", [case for case in DEMO_CASES if case.modelo == "180"], ids=lambda case: case.revision)
 def test_180_saved_recipients_remain_separate_and_missing_fields_unknown(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     revision = annual_rent_records(snapshot)
@@ -700,7 +737,7 @@ def test_180_saved_recipients_remain_separate_and_missing_fields_unknown(case: D
 
 @pytest.mark.parametrize("modelo", ["117", "126", "128", "222"])
 def test_demonstration_does_not_promote_calculation_authority_to_filing(modelo: str) -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == modelo)
+    case = next(case for case in demo_cases() if case.modelo == modelo)
     assert case.authority_grade is RegistryAuthorityGrade.CALCULATION
     with pytest.raises(RegistryValidationError, match="cannot satisfy the requested 'filing'"):
         compiled_bundled_authority().snapshot(
@@ -789,7 +826,7 @@ def _assert_232_text_discloses_declared_data_only(plan) -> None:
 
 
 def test_232_populated_related_parties_remain_separate_rows() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "232")
+    case = next(case for case in demo_cases() if case.modelo == "232")
     snapshot, plan = build_demonstration_plan(case)
     assert case.result_casilla is None
     assert not snapshot.revision.formulas
@@ -854,7 +891,7 @@ def _assert_122_input_rows_hide_context_fields(plan, text: str) -> None:
 
 
 def test_122_uses_annual_frame_and_discloses_manual_result() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "122")
+    case = next(case for case in demo_cases() if case.modelo == "122")
     snapshot, plan = build_demonstration_plan(case)
     assert case.period == snapshot.period == "0A"
     assert case.authority_grade is RegistryAuthorityGrade.APPLICABILITY
@@ -876,7 +913,6 @@ def test_122_uses_annual_frame_and_discloses_manual_result() -> None:
     _assert_122_input_rows_hide_context_fields(plan, text)
 
 
-@pytest.mark.parametrize("case", [case for case in DEMO_CASES if case.modelo == "136"], ids=lambda c: c.revision)
 def test_136_context_is_generated_from_inputs_and_payment_remains_unknown(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     inputs, _ = demonstration_inputs(snapshot, case)
@@ -936,7 +972,7 @@ def _assert_145_spanish_caption_and_guide(snapshot) -> None:
 
 
 def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "145")
+    case = next(case for case in demo_cases() if case.modelo == "145")
     snapshot, plan = build_demonstration_plan(case)
     inputs, _ = demonstration_inputs(snapshot, case)
     _assert_145_is_a_communication_not_a_calculation(snapshot, plan, case)
@@ -959,7 +995,7 @@ def test_145_family_cells_reference_distinct_inputs_and_do_not_invent_receipt() 
 
 
 def test_202_four_rate_rows_feed_the_result_independently() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "202")
+    case = next(case for case in demo_cases() if case.modelo == "202")
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = numeric_inputs(inputs)
@@ -974,7 +1010,7 @@ def test_202_four_rate_rows_feed_the_result_independently() -> None:
 
 
 def test_222_preserves_pre_group_adjustments_in_live_result_formulas() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "222")
+    case = next(case for case in demo_cases() if case.modelo == "222")
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = numeric_inputs(inputs)
@@ -993,11 +1029,6 @@ def test_222_preserves_pre_group_adjustments_in_live_result_formulas() -> None:
     assert not any("clave del resultado" in str(c.value) for c in plan.value_cells)
 
 
-@pytest.mark.parametrize(
-    "case",
-    [c for c in DEMO_CASES if c.modelo == "222" and c.filing_year < newest_authored_edition("222")],
-    ids=lambda c: c.revision,
-)
 def test_historical_222_keeps_its_year_rates_and_group_adjustments(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
@@ -1016,7 +1047,6 @@ def test_historical_222_keeps_its_year_rates_and_group_adjustments(case: DemoCas
     assert plan.guide and "dos porcentajes son ficticios" in plan.guide.paragraphs[0]
 
 
-@pytest.mark.parametrize("case", [c for c in DEMO_CASES if c.modelo == "202"], ids=lambda c: c.revision)
 def test_202_regime_details_do_not_invent_unavailable_profile_values(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     section = next(s for s in snapshot.revision.form_layouts[0].pages[0].sections if s.id == "datos-adicionales")
@@ -1032,11 +1062,6 @@ def test_202_regime_details_do_not_invent_unavailable_profile_values(case: DemoC
             assert lookup_translation(block.heading_key, locale=locale) is not None
 
 
-@pytest.mark.parametrize(
-    "case",
-    [c for c in DEMO_CASES if c.modelo == "202" and c.revision != str(open_ended_revision("202").id)],
-    ids=lambda c: c.revision,
-)
 def test_202_historical_rate_rows_do_not_import_later_rates(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
@@ -1048,7 +1073,7 @@ def test_202_historical_rate_rows_do_not_import_later_rates(case: DemoCase) -> N
 
 
 def test_demo_and_oracle_refuse_calculated_input_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
-    case = next(c for c in DEMO_CASES if c.modelo == "222")
+    case = next(c for c in demo_cases() if c.modelo == "222")
     snapshot, _ = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     with pytest.raises(ValueError, match="oracle inputs cannot override"):
@@ -1059,7 +1084,6 @@ def test_demo_and_oracle_refuse_calculated_input_overrides(monkeypatch: pytest.M
         demonstration_inputs(snapshot, case)
 
 
-@pytest.mark.parametrize("case", DEMO_CASES, ids=lambda case: case.modelo)
 def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> None:
     snapshot, plan = build_demonstration_plan(case)
     assert plan.tabs[0] == TabName.FORM
@@ -1111,8 +1135,9 @@ def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> No
 
 
 def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero() -> None:
-    snapshot, plan = build_demonstration_plan(DEMO_CASES[1])
-    inputs, _ = demonstration_inputs(snapshot, DEMO_CASES[1])
+    cases = demo_cases()
+    snapshot, plan = build_demonstration_plan(cases[1])
+    inputs, _ = demonstration_inputs(snapshot, cases[1])
     supplied = inputs.by_casilla_id()
     unseeded = [
         cell
@@ -1123,11 +1148,6 @@ def test_fictional_303_does_not_turn_unrelated_unknown_inputs_into_zero() -> Non
     assert all(cell.value is None for cell in unseeded)
 
 
-@pytest.mark.parametrize(
-    "case",
-    [case for case in DEMO_CASES if case.modelo in {"111", "115", "117", "123", "126", "128", "130", "131", "216"}],
-    ids=lambda case: f"{case.modelo}-{case.revision}",
-)
 def test_fictional_form_projects_only_declared_identity_facts(case: DemoCase) -> None:
     _, plan = build_demonstration_plan(case)
     form_values = [cell.value for cell in plan.value_cells if cell.address.tab is TabName.FORM]
@@ -1144,7 +1164,7 @@ def test_fictional_form_projects_only_declared_identity_facts(case: DemoCase) ->
 
 
 def test_216_nonwithheld_income_changes_its_totals_without_changing_amount_payable() -> None:
-    case = next(case for case in DEMO_CASES if case.modelo == "216")
+    case = next(case for case in demo_cases() if case.modelo == "216")
     snapshot, _ = build_demonstration_plan(case)
     inputs, bindings = demonstration_inputs(snapshot, case)
     values = numeric_inputs(inputs)
@@ -1158,9 +1178,10 @@ def test_216_nonwithheld_income_changes_its_totals_without_changing_amount_payab
 
 
 def test_fictional_130_recalculates_after_an_income_change() -> None:
-    snapshot, _ = build_demonstration_plan(DEMO_CASES[0])
-    inputs, bindings = demonstration_inputs(snapshot, DEMO_CASES[0])
-    text_bindings = demonstration_text_bindings(snapshot, DEMO_CASES[0])
+    first_case = demo_cases()[0]
+    snapshot, _ = build_demonstration_plan(first_case)
+    inputs, bindings = demonstration_inputs(snapshot, first_case)
+    text_bindings = demonstration_text_bindings(snapshot, first_case)
     values = numeric_inputs(inputs)
     values["01"] += Decimal("100")
     assert expected_result(snapshot, values, bindings, "19", text_bindings=text_bindings) == Decimal("6393")

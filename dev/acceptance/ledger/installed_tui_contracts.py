@@ -4,20 +4,26 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from decimal import Decimal
-from typing import Final, Literal, cast
+from typing import Literal, cast
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_boundary import GovernedProjectionCache
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 
 SCHEMA_VERSION = "ledger-01-installed-tui-v1"
+_SUPPORTED_YEAR_CACHE: GovernedProjectionCache[str, int] = GovernedProjectionCache()
 
 
-def _supported_year() -> int:
-    """The newest filing year the pinned authority supports."""
-    with bundled_indexed_authority().operation() as operation:
-        return operation.supported_filing_years().horizon
-
-
-YEAR: Final = _supported_year()
+def supported_year(authority: GovernedFactSource | None = None) -> int:
+    """The newest filing year ``authority`` (or the bundled authority) supports."""
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            return supported_year(operation)
+    return _SUPPORTED_YEAR_CACHE.get_or_compute(
+        authority,
+        "supported_year",
+        lambda: authority.supported_filing_years().horizon,
+    )
 
 
 COUNTERPARTY_NIF = "B00000281"

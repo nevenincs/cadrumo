@@ -6,9 +6,9 @@ from collections.abc import Iterator
 from decimal import Decimal
 
 from .scenario import (
-    ASSETS,
     ReceivedInvoice,
     m303_compensation_pending_after,
+    scenario_assets,
 )
 
 
@@ -41,7 +41,7 @@ def m303_opening_balance_args(year: int, period: str) -> tuple[str, ...]:
 
 def is_investment_good(item: ReceivedInvoice) -> bool:
     """Report whether the invoice's asset is an IVA investment good."""
-    return any(asset.asset_id == item.asset_id and asset.is_iva_investment_good for asset in ASSETS)
+    return any(asset.asset_id == item.asset_id and asset.is_iva_investment_good for asset in scenario_assets())
 
 
 def investment_asset_args(item: ReceivedInvoice) -> tuple[str, ...]:

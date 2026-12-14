@@ -19,11 +19,11 @@ from .installed_tui_child_runs import run_installed_tui_child
 from .installed_tui_continuations import run_cli_to_tui, run_tui_only, run_tui_to_cli
 from .installed_tui_contracts import (
     SCHEMA_VERSION,
-    YEAR,
     ChildMode,
     InstalledLedgerTuiReceipt,
     LedgerInstalledTuiError,
     TuiOnlyCliOracleReceipt,
+    supported_year,
 )
 from .installed_tui_storage import require_empty_directory
 
@@ -36,9 +36,10 @@ def run_installed_ledger_tui_journey(
     authority_root: Path,
     output_root: Path,
     package_identity: str,
-    year: int = YEAR,
+    year: int | None = None,
 ) -> InstalledLedgerTuiReceipt:
     """Run installed TUI-only and both direction continuations against fresh secure stores."""
+    selected_year = supported_year() if year is None else year
     workspace = workspace_root.resolve(strict=True)
     authority = authority_root.resolve(strict=True)
     cli = cli_executable.resolve(strict=True)
@@ -53,7 +54,7 @@ def run_installed_ledger_tui_journey(
         workspace_root=workspace,
         authority_root=authority,
         output_root=require_empty_directory(root / "tui-only", label="TUI-only Ledger output root"),
-        year=year,
+        year=selected_year,
     )
     cli_to_tui, cli_to_tui_child = run_cli_to_tui(
         cli_executable=cli,
@@ -61,7 +62,7 @@ def run_installed_ledger_tui_journey(
         workspace_root=workspace,
         authority_root=authority,
         output_root=require_empty_directory(root / "cli-to-tui", label="CLI-to-TUI Ledger output root"),
-        year=year,
+        year=selected_year,
     )
     tui_to_cli, tui_to_cli_child = run_tui_to_cli(
         cli_executable=cli,
@@ -69,7 +70,7 @@ def run_installed_ledger_tui_journey(
         workspace_root=workspace,
         authority_root=authority,
         output_root=require_empty_directory(root / "tui-to-cli", label="TUI-to-CLI Ledger output root"),
-        year=year,
+        year=selected_year,
     )
     product_hashes = {
         tui_only_run.receipt.product_init_sha256,
@@ -82,7 +83,7 @@ def run_installed_ledger_tui_journey(
         schema_version=SCHEMA_VERSION,
         status="proven",
         package_identity=package_identity,
-        year=year,
+        year=selected_year,
         product_origin="site-packages",
         product_init_sha256=product_hashes.pop(),
         tui_only_observations=tui_only_run.receipt.observations,
@@ -99,9 +100,10 @@ def run_installed_tui_only_cli_oracle(
     authority_root: Path,
     output_root: Path,
     package_identity: str,
-    year: int = YEAR,
+    year: int | None = None,
 ) -> TuiOnlyCliOracleReceipt:
     """Run only the independent TUI path plus read-only installed CLI proof."""
+    selected_year = supported_year() if year is None else year
     workspace = workspace_root.resolve(strict=True)
     authority = authority_root.resolve(strict=True)
     cli = cli_executable.resolve(strict=True)
@@ -116,7 +118,7 @@ def run_installed_tui_only_cli_oracle(
         workspace_root=workspace,
         authority_root=authority,
         output_root=require_empty_directory(root / "tui-only", label="supplemental TUI-only Ledger output root"),
-        year=year,
+        year=selected_year,
         cli_executable=cli,
     )
     if not tui_only.cli_oracle_observations:
@@ -126,7 +128,7 @@ def run_installed_tui_only_cli_oracle(
         status="proven",
         journey="tui_only_cli_oracle",
         package_identity=package_identity,
-        year=year,
+        year=selected_year,
         product_origin="site-packages",
         product_init_sha256=tui_only.receipt.product_init_sha256,
         tui_only_observations=tui_only.receipt.observations,
@@ -145,7 +147,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--package-identity")
     parser.add_argument("--supplemental-tui-only", action="store_true")
     parser.add_argument("--receipt", required=True, type=Path)
-    parser.add_argument("--year", type=int, default=YEAR)
+    parser.add_argument("--year", type=int, default=None)
     parser.add_argument(
         "--mode",
         choices=(
@@ -173,6 +175,8 @@ def _write_receipt(path: Path, document: dict[str, object]) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run an installed outer journey or one stdin-credentialed installed TUI child."""
     args = _parser().parse_args(argv)
+    if args.year is None:
+        args.year = supported_year()
     try:
         if args.mode is not None:
             if args.supplemental_tui_only or any(

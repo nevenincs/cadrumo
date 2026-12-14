@@ -19,14 +19,14 @@ from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from ...compiler.authority import compiled_bundled_authority
 from ...pipeline.record_design_intermediate import RecordDesignIntermediateField
 from ..dp30302_field_matrix import (
-    DP30302_EPOCH_COORDINATES,
-    DP30302_EPOCHS,
     DP30302EpochFieldMatrix,
     DP30302FieldPartition,
     DP30302RepeatingModuleFamily,
     DP30302RepeatingModuleFamilyEpoch,
     classify_dp30302_field_description,
     dp30302_activity_slot,
+    dp30302_epoch_coordinates,
+    dp30302_epochs,
     generalize_dp30302_field_description,
     load_dp30302_epoch_intermediates,
     load_dp30302_field_matrix,
@@ -53,8 +53,12 @@ _MINIMUM_DP30302_EPOCHS = 5
 _MINIMUM_DP30302_FIELDS_PER_EPOCH = 100
 
 
-_FIRST_EPOCH = DP30302_EPOCHS[0]
-_FIRST_SOURCE_REF = DP30302_EPOCH_COORDINATES[0].source_ref
+def _first_epoch() -> str:
+    return dp30302_epochs()[0]
+
+
+def _first_source_ref() -> str:
+    return dp30302_epoch_coordinates()[0].source_ref
 
 
 @cache
@@ -63,7 +67,7 @@ def _epoch_revision_ids() -> tuple[str, ...]:
     authority = compiled_bundled_authority()
     return tuple(
         authority.inspect_revision("303", filing_year=coordinate.filing_year, period=coordinate.period).revision_id
-        for coordinate in DP30302_EPOCH_COORDINATES
+        for coordinate in dp30302_epoch_coordinates()
     )
 
 
@@ -142,7 +146,7 @@ def test_module_sub_indices_are_contiguous_and_gapless_against_real_fields() -> 
 
 def test_resolve_module_sub_indices_refuses_a_duplicate_ordinal_within_one_group() -> None:
     """A corrupted or re-partitioned anchor sharing an ordinal must refuse, not guess an order."""
-    fields = _dp30302_sheets()[_FIRST_EPOCH]
+    fields = _dp30302_sheets()[_first_epoch()]
     mesas_capacidad = [
         field
         for field in fields
@@ -171,8 +175,9 @@ def test_every_epoch_measurement_uses_its_selected_validated_registry_inspection
     """The parser may read only the source the selected M303 revision admits."""
     authority = compiled_bundled_authority()
     intermediates = load_dp30302_epoch_intermediates(authority)
-    assert len(intermediates) == len(DP30302_EPOCH_COORDINATES)
-    for coordinate, intermediate in zip(DP30302_EPOCH_COORDINATES, intermediates, strict=True):
+    coordinates = dp30302_epoch_coordinates()
+    assert len(intermediates) == len(coordinates)
+    for coordinate, intermediate in zip(coordinates, intermediates, strict=True):
         inspection = authority.inspect_revision("303", filing_year=coordinate.filing_year, period=coordinate.period)
         assert intermediate.source.source_ref == coordinate.source_ref
         assert intermediate.source.source_ref in inspection.revision_source_refs
@@ -183,9 +188,10 @@ def test_persisted_matrix_reflects_the_two_corrected_constants() -> None:
     """The artefact must retain the two corrections, not the earlier deficit-audit constants."""
     persisted = load_dp30302_field_matrix(_ARTEFACT_PATH)
     by_epoch = {epoch.epoch: epoch for epoch in persisted.epochs}
-    assert tuple(by_epoch[epoch].no_agricola for epoch in DP30302_EPOCHS) == (114, 110, 116, 122, 122)
-    assert tuple(by_epoch[epoch].agricola for epoch in DP30302_EPOCHS) == (20, 20, 24, 20, 20)
-    assert tuple(by_epoch[epoch].simplified for epoch in DP30302_EPOCHS) == (134, 130, 140, 142, 142)
+    epochs = dp30302_epochs()
+    assert tuple(by_epoch[epoch].no_agricola for epoch in epochs) == (114, 110, 116, 122, 122)
+    assert tuple(by_epoch[epoch].agricola for epoch in epochs) == (20, 20, 24, 20, 20)
+    assert tuple(by_epoch[epoch].simplified for epoch in epochs) == (134, 130, 140, 142, 142)
 
 
 class _ProjectionEndpoint(TypedDict):
@@ -217,7 +223,7 @@ def _projection_endpoints(revision_id: str) -> tuple[_ProjectionEndpoint, ...]:
 
 def test_real_dp30302_anchors_keep_other_countries_refund_distinct_from_quarterly_quotas() -> None:
     """The two adjacent 4T concepts are distinct typed declarations, never a shared fact."""
-    fields = _dp30302_sheets()[_FIRST_EPOCH]
+    fields = _dp30302_sheets()[_first_epoch()]
     descriptions = tuple(field.normalized_description for field in fields)
     assert any("Devolución cuotas soportadas otros países" in item for item in descriptions)
     assert any("Cuotas soportadas - 4T" in item for item in descriptions)
@@ -317,7 +323,7 @@ def test_a_repartitioned_real_anchor_desynchronises_the_persisted_matrix() -> No
     intermediate = next(
         item
         for item in load_dp30302_epoch_intermediates(compiled_bundled_authority())
-        if item.source.design_epoch == _FIRST_EPOCH
+        if item.source.design_epoch == _first_epoch()
     )
     sheet = next(item for item in intermediate.sheets if item.record_identity == "DP30302")
     anchor = next(
@@ -341,11 +347,12 @@ def test_a_repartitioned_real_anchor_desynchronises_the_persisted_matrix() -> No
             ),
         },
     )
+    first_epoch = _first_epoch()
     reclassified_epoch, _, _ = measure_dp30302_epoch(
         repartitioned_intermediate,
-        epoch=_FIRST_EPOCH,
+        epoch=first_epoch,
     )
-    persisted_epoch = next(epoch for epoch in persisted.epochs if epoch.epoch == _FIRST_EPOCH)
+    persisted_epoch = next(epoch for epoch in persisted.epochs if epoch.epoch == first_epoch)
     assert reclassified_epoch.no_agricola == persisted_epoch.no_agricola - 1
     assert reclassified_epoch.reserve == persisted_epoch.reserve + 1
 
@@ -356,8 +363,8 @@ def test_a_repartitioned_real_anchor_desynchronises_the_persisted_matrix() -> No
 def test_epoch_matrix_refuses_a_partition_sum_that_does_not_equal_the_total() -> None:
     with pytest.raises(ValidationError, match="expected total"):
         DP30302EpochFieldMatrix(
-            epoch=_FIRST_EPOCH,
-            source_ref=_FIRST_SOURCE_REF,
+            epoch=_first_epoch(),
+            source_ref=_first_source_ref(),
             source_sha256="0" * 64,
             total=153,
             agricola=20,
@@ -373,8 +380,8 @@ def test_epoch_matrix_refuses_a_partition_sum_that_does_not_equal_the_total() ->
 def test_epoch_matrix_refuses_a_simplified_count_that_is_not_its_two_cohort_total() -> None:
     with pytest.raises(ValidationError, match="must equal agrícola plus no agrícola"):
         DP30302EpochFieldMatrix(
-            epoch=_FIRST_EPOCH,
-            source_ref=_FIRST_SOURCE_REF,
+            epoch=_first_epoch(),
+            source_ref=_first_source_ref(),
             source_sha256="0" * 64,
             total=153,
             agricola=20,
@@ -391,7 +398,7 @@ def test_repeating_family_refuses_a_cardinality_that_never_exceeds_one() -> None
     with pytest.raises(ValidationError, match="never exceeds one occurrence per slot"):
         DP30302RepeatingModuleFamily(
             generalized_description="not actually repeating",
-            epochs=(DP30302RepeatingModuleFamilyEpoch(epoch=_FIRST_EPOCH, sub_index_cardinality=1),),
+            epochs=(DP30302RepeatingModuleFamilyEpoch(epoch=_first_epoch(), sub_index_cardinality=1),),
         )
 
 
@@ -401,7 +408,7 @@ def test_repeating_family_refuses_an_unknown_epoch_name() -> None:
             generalized_description="a family",
             epochs=(
                 DP30302RepeatingModuleFamilyEpoch(epoch="no-such-epoch", sub_index_cardinality=4),
-                DP30302RepeatingModuleFamilyEpoch(epoch=_FIRST_EPOCH, sub_index_cardinality=1),
+                DP30302RepeatingModuleFamilyEpoch(epoch=_first_epoch(), sub_index_cardinality=1),
             ),
         )
 

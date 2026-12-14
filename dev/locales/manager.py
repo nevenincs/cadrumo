@@ -320,9 +320,9 @@ class LocaleManager:
             # generated consumer receives, while keeping each source catalogue
             # in its owning package and preserving the service-key exclusion
             # from the product codebase set.
-            from .desktop_chrome import DESKTOP_CHROME_KEYS, desktop_chrome_strings
+            from .desktop_chrome import desktop_chrome_keys, desktop_chrome_strings
 
-            composed = desktop_chrome_strings(self.locales_dir, keys=DESKTOP_CHROME_KEYS)
+            composed = desktop_chrome_strings(self.locales_dir, keys=desktop_chrome_keys())
             for locale, strings in composed.items():
                 catalogue = locale_leaves.get(f"{locale}.yml")
                 if catalogue is None:

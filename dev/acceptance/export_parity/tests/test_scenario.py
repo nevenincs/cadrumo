@@ -12,15 +12,15 @@ from decimal import Decimal
 import pytest
 
 from ..scenario import (
-    ASSETS,
     IVA_INVESTMENT_GOOD_FLOOR,
     QUARTERS,
-    YEARS,
     WithholdingDuty,
     build_year,
     m303_compensation_pending_after,
     m303_quarter,
     m303_results_with_compensation,
+    scenario_assets,
+    scenario_years,
     withholding_practised,
 )
 
@@ -33,7 +33,7 @@ def test_first_quarter_of_the_first_year_input_iva_is_current_because_the_laptop
     # Issued base 3000 x 21 % = 630.00. Received: material 150 + software 60 +
     # adviser 300 + rent 900 = 1410 x 21 % = 296.10, laptop 1500 x 21 % = 315.00,
     # exempt insurance 0.00.
-    quarter = m303_quarter(YEARS[0], "1T")
+    quarter = m303_quarter(scenario_years()[0], "1T")
 
     assert quarter.devengado == Decimal("630.00")
     assert quarter.deducible_current == Decimal("611.10")
@@ -45,11 +45,12 @@ def test_furniture_above_the_floor_is_the_only_investment_input_and_opens_a_comp
     # furniture 3600 x 21 % = 756.00 investment. 1T 315.00 - 296.10 = 18.90;
     # 2T 210.00 - 1472.10 = -1262.10 carried; 3T 924.00 - 296.10 - 1262.10 = -634.20
     # carried; 4T 945.00 - 296.10 - 634.20 = 14.70.
-    second = m303_quarter(YEARS[1], "2T")
+    years = scenario_years()
+    second = m303_quarter(years[1], "2T")
 
     assert second.deducible_current == Decimal("716.10")
     assert second.deducible_investment == Decimal("756.00")
-    assert m303_results_with_compensation(YEARS[1]) == (
+    assert m303_results_with_compensation(years[1]) == (
         Decimal("18.90"),
         Decimal("0"),
         Decimal("0"),
@@ -60,53 +61,59 @@ def test_furniture_above_the_floor_is_the_only_investment_input_and_opens_a_comp
 def test_a_negative_quarter_leaves_its_excess_for_later_periods_until_absorbed() -> None:
     # Second year: 2T 210.00 - 1472.10 = -1262.10 left; 3T 924.00 - 296.10 - 1262.10 = -634.20
     # left; 4T 945.00 - 296.10 - 634.20 = 14.70 a ingresar, so nothing is left.
-    assert m303_compensation_pending_after(YEARS[1], "1T") == Decimal("0")
-    assert m303_compensation_pending_after(YEARS[1], "2T") == Decimal("1262.10")
-    assert m303_compensation_pending_after(YEARS[1], "3T") == Decimal("634.20")
-    assert m303_compensation_pending_after(YEARS[1], "4T") == Decimal("0")
+    years = scenario_years()
+    assert m303_compensation_pending_after(years[1], "1T") == Decimal("0")
+    assert m303_compensation_pending_after(years[1], "2T") == Decimal("1262.10")
+    assert m303_compensation_pending_after(years[1], "3T") == Decimal("634.20")
+    assert m303_compensation_pending_after(years[1], "4T") == Decimal("0")
 
 
 def test_a_fourth_quarter_a_ingresar_leaves_a_proven_zero_for_the_next_year() -> None:
     # Third year 4T: issued 5600 x 21 % = 1176.00; received material 150 + software 60 +
     # adviser 300 + rent 900 = 1410 x 21 % = 296.10; 1176.00 - 296.10 = 879.90 a ingresar.
-    quarter = m303_quarter(YEARS[2], "4T")
+    years = scenario_years()
+    quarter = m303_quarter(years[2], "4T")
 
     assert quarter.devengado == Decimal("1176.00")
     assert quarter.deducible == Decimal("296.10")
     assert quarter.quarter_result == Decimal("879.90")
-    assert m303_compensation_pending_after(YEARS[2], "4T") == Decimal("0")
+    assert m303_compensation_pending_after(years[2], "4T") == Decimal("0")
 
 
 def test_every_scenario_year_closes_its_fourth_quarter_without_a_cross_year_carry() -> None:
-    for year in YEARS:
+    for year in scenario_years():
         assert len(m303_results_with_compensation(year)) == len(QUARTERS)
 
 
 def test_only_tangible_assets_above_the_floor_are_iva_investment_goods() -> None:
-    investment = {asset.asset_id for asset in ASSETS if asset.is_iva_investment_good}
+    years = scenario_years()
+    assets = scenario_assets()
+    investment = {asset.asset_id for asset in assets if asset.is_iva_investment_good}
 
-    assert investment == {f"furniture-{YEARS[1]}"}
+    assert investment == {f"furniture-{years[1]}"}
     assert all(
         asset.basis > IVA_INVESTMENT_GOOD_FLOOR and asset.kind == "material"
-        for asset in ASSETS
+        for asset in assets
         if asset.asset_id in investment
     )
 
 
 def test_quarterly_professional_withholding_is_fifteen_percent_of_one_adviser() -> None:
-    base, withholding, recipients = withholding_practised(YEARS[3], "3T", WithholdingDuty.PROFESSIONAL)
+    base, withholding, recipients = withholding_practised(scenario_years()[3], "3T", WithholdingDuty.PROFESSIONAL)
 
     assert (base, withholding, recipients) == (Decimal("300.00"), Decimal("45.00"), 1)
 
 
 def test_rent_withholding_is_nineteen_percent_every_quarter() -> None:
+    year = scenario_years()[2]
     for period in QUARTERS:
-        base, withholding, recipients = withholding_practised(YEARS[2], period, WithholdingDuty.URBAN_RENT)
+        base, withholding, recipients = withholding_practised(year, period, WithholdingDuty.URBAN_RENT)
         assert (base, withholding, recipients) == (Decimal("900.00"), Decimal("171.00"), 1)
 
 
 def test_the_exempt_insurance_premium_carries_no_iva() -> None:
-    insurance = next(item for item in build_year(YEARS[0]).received if item.key == f"insurance-{YEARS[0]}")
+    first_year = scenario_years()[0]
+    insurance = next(item for item in build_year(first_year).received if item.key == f"insurance-{first_year}")
 
     assert insurance.iva == Decimal("0")
     assert insurance.base == Decimal("480.00")

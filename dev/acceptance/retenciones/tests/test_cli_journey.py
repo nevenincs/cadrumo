@@ -23,9 +23,9 @@ from ..scenario import (
     LANDLORD_RAZON_SOCIAL,
     PROFESSIONAL_NIF,
     PROFESSIONAL_RAZON_SOCIAL,
-    SUPPORTED_YEAR,
     build_installed_annual_cli_slices,
     build_installed_periodic_cli_slices,
+    supported_year,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -108,7 +108,7 @@ def test_failure_receipt_keeps_redacted_command_evidence_and_artifact_roots(tmp_
             commands=(command,),
         ),
         executable=tmp_path / "missing-aeat.exe",
-        year=SUPPORTED_YEAR,
+        year=supported_year(),
         source_identity="source-id",
         package_identity="package-id",
         storage_root=tmp_path / "storage",
@@ -127,9 +127,10 @@ def test_synthetic_withholding_profile_explicitly_attests_not_a_colegio_concerta
     """M111 readiness must not depend on a defaulted profile fact."""
     cli = _ProfileCli()
 
-    create_withholding_profile(cast(InstalledCli, cli), year=SUPPORTED_YEAR)
+    year = supported_year()
+    create_withholding_profile(cast(InstalledCli, cli), year=year)
 
-    assert cli.created_year == SUPPORTED_YEAR
+    assert cli.created_year == year
     assert "--no-colegio-concertado" in cli.calls[0]
 
 
@@ -137,7 +138,7 @@ def test_each_perceptor_filing_name_is_declared_once_under_its_own_tax_id() -> N
     """A filing name is keyed by tax id, so two perceptors must not share one."""
     cli = _ProfileCli()
     captures = tuple(
-        capture for slice_ in build_installed_annual_cli_slices(SUPPORTED_YEAR) for capture in slice_.captures
+        capture for slice_ in build_installed_annual_cli_slices(supported_year()) for capture in slice_.captures
     )
 
     declare_perceptor_filing_names(cast(InstalledCli, cli), captures)
@@ -166,7 +167,7 @@ def test_each_perceptor_filing_name_is_declared_once_under_its_own_tax_id() -> N
 
 def test_perceptor_filing_names_refuse_two_names_for_one_tax_id() -> None:
     cli = _ProfileCli()
-    first, second = build_installed_periodic_cli_slices(SUPPORTED_YEAR)
+    first, second = build_installed_periodic_cli_slices(supported_year())
     clashing = replace(second, counterparty_nif=first.counterparty_nif)
 
     with pytest.raises(RetencionesInstalledCliError) as raised:
@@ -181,23 +182,24 @@ def test_m190_no_activity_uses_the_public_profile_attestation_not_zero_filings()
     _rent, professional = build_installed_annual_cli_slices()
     cli = _ProfileCli()
 
+    year = supported_year()
     tokens = attest_annual_no_activity_periods(
         cli=cast(InstalledCli, cli),
         slice_=professional,
         captures_by_period={"2T": professional.captures},
-        year=SUPPORTED_YEAR,
+        year=year,
     )
 
-    assert tokens == frozenset({f"{SUPPORTED_YEAR}:1T", f"{SUPPORTED_YEAR}:3T", f"{SUPPORTED_YEAR}:4T"})
+    assert tokens == frozenset({f"{year}:1T", f"{year}:3T", f"{year}:4T"})
     assert cli.calls == [
         (
             "config",
             "profile",
             "edit",
-            f"income-{SUPPORTED_YEAR}",
+            f"income-{year}",
             "--quiet",
             "--modelo-111-no-retenciones-periods",
-            f"{SUPPORTED_YEAR}:1T,{SUPPORTED_YEAR}:3T,{SUPPORTED_YEAR}:4T",
+            f"{year}:1T,{year}:3T,{year}:4T",
         )
     ]
 
@@ -206,24 +208,25 @@ def test_m180_no_activity_uses_its_public_no_relevant_payment_attestation() -> N
     """The annual M180 chain sends supported public zero-history evidence."""
     rent, _professional = build_installed_annual_cli_slices()
     cli = _ProfileCli()
+    year = supported_year()
 
     tokens = attest_annual_no_activity_periods(
         cli=cast(InstalledCli, cli),
         slice_=rent,
         captures_by_period={"1T": (rent.captures[0],), "2T": rent.captures[1:]},
-        year=SUPPORTED_YEAR,
+        year=year,
     )
 
-    assert tokens == frozenset({f"{SUPPORTED_YEAR}:3T", f"{SUPPORTED_YEAR}:4T"})
+    assert tokens == frozenset({f"{year}:3T", f"{year}:4T"})
     assert cli.calls == [
         (
             "config",
             "profile",
             "edit",
-            f"income-{SUPPORTED_YEAR}",
+            f"income-{year}",
             "--quiet",
             "--modelo-115-no-relevant-payment-periods",
-            f"{SUPPORTED_YEAR}:3T,{SUPPORTED_YEAR}:4T",
+            f"{year}:3T,{year}:4T",
         )
     ]
 
@@ -240,7 +243,7 @@ def test_m180_no_activity_refuses_without_the_public_attestation_before_work_cre
             source_revision=rent.captures[0].revision,
             source_period=rent.source_periods[2],
             captures=(),
-            year=SUPPORTED_YEAR,
+            year=supported_year(),
             no_activity_attestations=frozenset(),
         )
 

@@ -7,20 +7,22 @@ expectations stay in the suites that own them.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import date
 from decimal import Decimal
-from functools import cache
 
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.calculations.registry.governed_fact_scope import GovernedFactSource
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision, RegistrySnapshot
 from cadrumo.domain.calculations.registry.schema_catalogues import RegistryCatalogues
 from cadrumo.domain.calculations.registry.schema_formula import KeyedBracketEntry
 from cadrumo.domain.calculations.registry.tests.snapshot_support import build_snapshot
 
 from ..compiler.authority import compiled_bundled_authority
+from ..compiler.authority_state import compiler_generation
 
 __all__ = [
     "NUMERIC_CASILLA_01",
@@ -43,7 +45,13 @@ _REGISTRY_ROOT = bundled_path("registry", "aeat")
 NUMERIC_CASILLA_01: CasillaId = validated_casilla_id("01", surface="NUMERIC_CASILLA_01")
 
 
-@cache
+_COMMITTED_TREE_CACHE: OrderedDict[int, tuple[tuple[ModeloDefinition, ...], RegistryCatalogues]] = OrderedDict()
+_COMMITTED_MODELO_CACHE: OrderedDict[tuple[str, int], tuple[ModeloDefinition, RegistryCatalogues]] = OrderedDict()
+_COMMITTED_SNAPSHOT_CACHE: OrderedDict[
+    tuple[str, int, str, RegistryAuthorityGrade, date | None, int], RegistrySnapshot
+] = OrderedDict()
+
+
 def committed_registry_tree() -> tuple[tuple[ModeloDefinition, ...], RegistryCatalogues]:
     """Return the compiled bundled registry tree and its catalogues.
 
@@ -54,17 +62,32 @@ def committed_registry_tree() -> tuple[tuple[ModeloDefinition, ...], RegistryCat
     authority had already validated in the same process.
     """
     authority = compiled_bundled_authority()
-    return authority.modelos, authority.catalogues
+    generation = compiler_generation()
+    cached = _COMMITTED_TREE_CACHE.get(generation)
+    if cached is not None:
+        return cached
+    value = (authority.modelos, authority.catalogues)
+    _COMMITTED_TREE_CACHE[generation] = value
+    while len(_COMMITTED_TREE_CACHE) > 2:
+        _COMMITTED_TREE_CACHE.popitem(last=False)
+    return value
 
 
-@cache
 def committed_modelo(modelo_id: str) -> tuple[ModeloDefinition, RegistryCatalogues]:
     """Return one bundled modelo and the catalogues that govern it."""
     modelos, catalogues = committed_registry_tree()
-    return next(modelo for modelo in modelos if modelo.id == modelo_id), catalogues
+    generation = compiler_generation()
+    cache_key = (modelo_id, generation)
+    cached = _COMMITTED_MODELO_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    value = (next(modelo for modelo in modelos if modelo.id == modelo_id), catalogues)
+    _COMMITTED_MODELO_CACHE[cache_key] = value
+    while len(_COMMITTED_MODELO_CACHE) > 64:
+        _COMMITTED_MODELO_CACHE.popitem(last=False)
+    return value
 
 
-@cache
 def committed_snapshot(
     modelo_id: str,
     filing_year: int,
@@ -80,6 +103,12 @@ def committed_snapshot(
     narrower question (formula-runtime calculation, applicability/scheduling)
     should pass a lower grade explicitly.
     """
+    authority = compiled_bundled_authority()
+    generation = compiler_generation()
+    cache_key = (modelo_id, filing_year, period, grade, on, generation)
+    cached = _COMMITTED_SNAPSHOT_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
     if modelo_id == "303":
         # M303 snapshots include the compiled annual-Orden authority.  The
         # production access point is the only source of that cross-cutting
@@ -88,17 +117,22 @@ def committed_snapshot(
         # -- one per revision, all six -- so the rung costs it nothing; the
         # reason it cannot take a lower one is that this branch goes through
         # the authority accessor for the annual-Orden projection.
-        return compiled_bundled_authority().snapshot(modelo_id, filing_year=filing_year, period=period, on=on)
-    modelo, catalogues = committed_modelo(modelo_id)
-    return build_snapshot(
-        modelo,
-        catalogues,
-        source_root=bundled_path(),
-        filing_year=filing_year,
-        period=period,
-        on=on,
-        grade=grade,
-    )
+        snapshot = authority.snapshot(modelo_id, filing_year=filing_year, period=period, on=on)
+    else:
+        modelo, catalogues = committed_modelo(modelo_id)
+        snapshot = build_snapshot(
+            modelo,
+            catalogues,
+            source_root=bundled_path(),
+            filing_year=filing_year,
+            period=period,
+            on=on,
+            grade=grade,
+        )
+    _COMMITTED_SNAPSHOT_CACHE[cache_key] = snapshot
+    while len(_COMMITTED_SNAPSHOT_CACHE) > 128:
+        _COMMITTED_SNAPSHOT_CACHE.popitem(last=False)
+    return snapshot
 
 
 def committed_registry() -> tuple[ModeloDefinition, RegistryCatalogues]:
@@ -152,10 +186,18 @@ def as_communication_revision(revision: ModeloRevision) -> ModeloRevision:
     )
 
 
-def keyed_bracket(key: str, value: str = "0.24") -> KeyedBracketEntry:
+def keyed_bracket(
+    key: str,
+    value: str = "0.24",
+    *,
+    authority: GovernedFactSource | None = None,
+) -> KeyedBracketEntry:
     """Build a one-year keyed bracket fixture over the published support horizon."""
-    with bundled_indexed_authority().operation() as operation:
-        year = operation.supported_filing_years().horizon
+    if authority is None:
+        with bundled_indexed_authority().operation() as operation:
+            year = operation.supported_filing_years().horizon
+    else:
+        year = authority.supported_filing_years().horizon
     return KeyedBracketEntry(
         key=key,
         value=Decimal(value),

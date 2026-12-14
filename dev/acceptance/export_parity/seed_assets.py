@@ -10,8 +10,8 @@ from typing import cast
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .scenario import (
-    ASSETS,
     ActivityAsset,
+    scenario_assets,
 )
 from .seed_contracts import SeedError
 from .seed_inputs import (
@@ -167,7 +167,7 @@ class AssetSeedStage(SeedState):
         if not self._stage(stage):
             return
         settled = True
-        for asset in ASSETS:
+        for asset in scenario_assets():
             if asset.in_service.year > year or not self._pending(f"claim-{asset.asset_id}-{year}"):
                 continue
             settled &= self._attempt(lambda asset=asset: self._claim(asset, year))

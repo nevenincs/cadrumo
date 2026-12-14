@@ -26,7 +26,7 @@ from typing import Any, Final
 
 from dev.acceptance.installed_cli import InstalledCli, InstalledCliError
 
-from .scenario import ASSETS, QUARTERS, YEARS, YearScenario, build_year
+from .scenario import QUARTERS, YearScenario, build_year, scenario_assets, scenario_years
 
 REPORT_SCHEMA: Final = "export-parity.completeness/v1"
 _PERIODIC: Final = ("303", "130", "111", "115")
@@ -155,7 +155,7 @@ def _asset_checks(reader: _StoreReader, year: int, receipt: dict[str, Any]) -> l
     identifiers = receipt.get("identifiers", {})
     blocked = receipt.get("blocked", {})
     checks: list[GateCheck] = []
-    for asset in ASSETS:
+    for asset in scenario_assets():
         if asset.in_service.year > year:
             continue
         registered = f"done:register-{asset.asset_id}" in identifiers
@@ -200,8 +200,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--cli", required=True, type=Path)
     parser.add_argument("--authority-root", required=True, type=Path)
     parser.add_argument("--run-dir", required=True, type=Path)
-    parser.add_argument("--years", type=int, nargs="+", default=list(YEARS))
+    parser.add_argument("--years", type=int, nargs="+", default=None)
     args = parser.parse_args(argv)
+    if args.years is None:
+        args.years = list(scenario_years())
     run_dir = args.run_dir.resolve()
     passphrase = (run_dir / "passphrase").read_text(encoding="utf-8").strip()
     cli = InstalledCli(

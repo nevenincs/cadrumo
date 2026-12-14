@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import OrderedDict
 from collections.abc import Mapping
 from functools import cache
 from pathlib import Path
@@ -12,6 +13,7 @@ from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.domain.calculations.registry.schema import ModeloDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
+from ..compiler.authority_state import compiler_generation
 from ..compiler.loader import load_modelo_directory, load_modelo_source, load_registry_tree
 from ..compiler.loader_cache import ModeloSource, discover_modelo_sources
 from ..compiler.loader_grammar import REVISION_SECTION_FIELDS
@@ -54,16 +56,24 @@ def committed_modelo_sources_by_id() -> dict[str, ModeloSource]:
     return {source.modelo_id: source for source in committed_modelo_sources()}
 
 
-@cache
+_COMMITTED_MODELOS_CACHE: OrderedDict[int, tuple[ModeloDefinition, ...]] = OrderedDict()
+
+
 def committed_modelo(modelo_id: str) -> ModeloDefinition:
     """Load one bundled modelo definition by identifier."""
     return load_modelo_source(committed_modelo_sources_by_id()[modelo_id])
 
 
-@cache
 def committed_registry_modelos() -> tuple[ModeloDefinition, ...]:
     """Load all bundled modelo definitions for registry conformance tests."""
+    generation = compiler_generation()
+    cached = _COMMITTED_MODELOS_CACHE.get(generation)
+    if cached is not None:
+        return cached
     modelos, _catalogues = load_registry_tree(committed_registry_root())
+    _COMMITTED_MODELOS_CACHE[generation] = modelos
+    while len(_COMMITTED_MODELOS_CACHE) > 2:
+        _COMMITTED_MODELOS_CACHE.popitem(last=False)
     return modelos
 
 

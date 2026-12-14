@@ -67,7 +67,7 @@ from .desktop_modelo_lifecycle_keys import DESKTOP_MODELO_LIFECYCLE_KEYS
 from .desktop_operations_keys import DESKTOP_OPERATIONS_FAMILIES, DESKTOP_OPERATIONS_KEYS
 from .desktop_reference_keys import DESKTOP_REFERENCE_KEYS
 from .desktop_withholding_keys import DESKTOP_WITHHOLDING_KEYS
-from .desktop_workspace_keys import WORKSPACE_FAMILIES, WORKSPACE_KEYS
+from .desktop_workspace_keys import workspace_families, workspace_keys
 from .errors import LocaleError
 from .invoice_figures_preview_keys import FINDING_KEYS, RATE_SLOT_KEYS, RULE_FINDING_KEYS
 from .paths import LOCALES_DIR
@@ -80,7 +80,7 @@ DESKTOP_LOCALES: Final[tuple[str, ...]] = ("en", "es", "ca", "hu")
 #: such as ```desktop.example.kind_${kind}``` names ``desktop.example.kind_``
 #: here with every member it can produce, and each resulting key is also
 #: spelled out in :data:`DESKTOP_CHROME_KEYS`.
-DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType[str, tuple[str, ...]](
+_STATIC_DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType[str, tuple[str, ...]](
     {
         "desktop.dock.": ("left", "right", "top", "bottom", "tab"),
         "desktop.dock.target_": ("left", "right", "top", "bottom", "tab", "before", "after"),
@@ -914,7 +914,6 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "category",
             "invalid_command",
         ),
-        **WORKSPACE_FAMILIES,
         **ASSET_FAMILIES,
         **INVENTORY_FAMILIES,
         **ENTRY_OPTION_FAMILIES,
@@ -925,7 +924,13 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
     }
 )
 
-DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
+
+def desktop_chrome_families() -> Mapping[str, tuple[str, ...]]:
+    """Return all desktop chrome families, composing workspace families lazily."""
+    return MappingProxyType({**_STATIC_DESKTOP_CHROME_FAMILIES, **workspace_families()})
+
+
+_STATIC_DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     DESKTOP_LEDGER_DOCUMENT_KEYS
     | DESKTOP_LEDGER_WORKFLOW_KEYS
     | DESKTOP_LEDGER_CATALOGUE_KEYS
@@ -935,7 +940,6 @@ DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | DESKTOP_OPERATIONS_KEYS
     | DESKTOP_REFERENCE_KEYS
     | DESKTOP_WITHHOLDING_KEYS
-    | WORKSPACE_KEYS
     | ASSET_KEYS
     | INVENTORY_KEYS
     | INVENTORY_EFFECT_KEYS
@@ -948,6 +952,12 @@ DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
     | RATE_SLOT_KEYS
     | EVIDENCE_STRUCTURED_LABEL_KEYS
 )
+
+
+def desktop_chrome_keys() -> frozenset[str]:
+    """Return all desktop chrome keys, composing workspace keys lazily."""
+    return _STATIC_DESKTOP_CHROME_KEYS | workspace_keys()
+
 
 #: Declared keys no shell source names yet, because their view is still being
 #: written. They are authored and generated like every other key; the drift
@@ -1025,16 +1035,20 @@ def shell_named_keys(
 
 def shell_drift(
     source: Path,
-    keys: frozenset[str] = DESKTOP_CHROME_KEYS - DESKTOP_CHROME_AWAITING_CONSUMER - DESKTOP_CHROME_SERVED_KEYS,
-    families: Mapping[str, tuple[str, ...]] = DESKTOP_CHROME_FAMILIES,
+    keys: frozenset[str] | None = None,
+    families: Mapping[str, tuple[str, ...]] | None = None,
 ) -> dict[str, list[str]]:
     """Compare what the shell source names with a key declaration."""
+    selected_keys = (
+        desktop_chrome_keys() - DESKTOP_CHROME_AWAITING_CONSUMER - DESKTOP_CHROME_SERVED_KEYS if keys is None else keys
+    )
+    selected_families = desktop_chrome_families() if families is None else families
     literals, templates = shell_key_references(source)
-    used = shell_named_keys(literals, templates, families)
+    used = shell_named_keys(literals, templates, selected_families)
     return {
-        "undeclared_templates": sorted(templates - families.keys()),
-        "undeclared": sorted(used - keys),
-        "unused": sorted(keys - used),
+        "undeclared_templates": sorted(templates - selected_families.keys()),
+        "undeclared": sorted(used - selected_keys),
+        "unused": sorted(selected_keys - used),
     }
 
 
@@ -1045,7 +1059,7 @@ def refuse_unbuilt_shell_keys(source: Path) -> None:
     itself; the build stops instead. A declared key nothing names yet is the drift
     test's concern and does not stop a build.
     """
-    drift = shell_drift(source, DESKTOP_CHROME_KEYS, DESKTOP_CHROME_FAMILIES)
+    drift = shell_drift(source, desktop_chrome_keys(), desktop_chrome_families())
     missing = drift["undeclared_templates"] + drift["undeclared"]
     if missing:
         raise LocaleError("The desktop shell names keys the chrome declaration does not carry: " + ", ".join(missing))
@@ -1091,7 +1105,7 @@ def _in_shell_form(key: str, value: str) -> str:
 def desktop_chrome_strings(
     locales_dir: Path = LOCALES_DIR,
     *,
-    keys: frozenset[str] = DESKTOP_CHROME_KEYS | DESKTOP_NAVIGATION_LABEL_KEYS | DESKTOP_NAVIGATION_KEYWORD_KEYS,
+    keys: frozenset[str] | None = None,
     locales: Sequence[str] = DESKTOP_LOCALES,
 ) -> dict[str, dict[str, str]]:
     """Project the declared keys out of every locale catalogue.
@@ -1101,7 +1115,12 @@ def desktop_chrome_strings(
             locale, or its placeholders differ between locales or use a form
             the shell does not substitute.
     """
-    return project_catalogue_strings(locales_dir, keys=keys, locales=locales, shell_form=_in_shell_form)
+    selected_keys = (
+        desktop_chrome_keys() | DESKTOP_NAVIGATION_LABEL_KEYS | DESKTOP_NAVIGATION_KEYWORD_KEYS
+        if keys is None
+        else keys
+    )
+    return project_catalogue_strings(locales_dir, keys=selected_keys, locales=locales, shell_form=_in_shell_form)
 
 
 def render_desktop_chrome(strings: Mapping[str, Mapping[str, str]]) -> str:
